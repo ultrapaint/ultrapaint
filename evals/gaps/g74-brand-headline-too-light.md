@@ -20,3 +20,16 @@ sections: []
 **Result.**
 
 - `held-ship`, `held-pp`: 2026-11-11, six `held-*` pages from facts briefs, 2 runs each, Opus designs and judges. The per-run judge raised a display weight lighter than the brand: shipped 2 ("Thin literary serif where the brand asks for bold type", held-brand-2), candidate 3 ("Display weight not read from the brand", held-form-page ×2, held-auth-docs). Still no rule: the person's reading of the in-sample Kit B headlines comes first.
+- `lab-nov20`, answered (the person, 2026-11-20): of four held-out brand pages beside a shipped
+  run, Brand 2, Kit B and Brand 8 set the headline lighter than the brand asks; Brand 7 does not.
+- `fx-opus-dw`: 2026-11-20, `held-brand-2`, `held-auth-docs`, `kit-b-waitlist` and `held-form-page`
+  (the control, whose brand is regular), 2 runs each, Opus in Claude Code designing with
+  `candidates/display-weight` (the display weight by character, technical `600`, humanistic `500`,
+  expressive `800`, a thin face only for a literary or luxury brand; T7 turned to flag a headline
+  lighter than its character), against `held-ship` and `out-land` (the same "regular or medium"
+  rule). The hero's computed weight, read in Chrome at 1440px, shipped → candidate: Brand 2 `400`
+  serif → `800`, `700`; Brand 8 `500`, `600` → `600`, `600`; Kit B `500`, `500` → `600`, `600`;
+  Brand 7 `500`, `500` → `700`, `600`, against a brand set at about `400`. The three brands the
+  person flagged move toward their brand; the control moves away from it. The pairs are asked in
+  `decisions/lab-nov20b`.
+
