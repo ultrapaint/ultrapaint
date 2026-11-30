@@ -1058,6 +1058,7 @@ const EVERY_ACTION = {
     copy: true,
     copyCode: true,
     copyLink: true,
+    copyPng: true,
     copyRef: true,
     copyStyle: true,
     cut: true,
@@ -1086,6 +1087,7 @@ const EVERY_ACTION = {
     adopt: true,
     comment: true,
     copyLink: true,
+    copyPng: true,
     copyTo: true,
     delete: true,
     duplicate: true,
@@ -1127,6 +1129,8 @@ const everyTarget = (): MenuTarget[] => [
   nodeAt(HOME, "hero"),
   nodeAt(HOME, "promo"),
   homePage,
+  // Right-clicked in its frame: Copy as › PNG (ADR 0174).
+  { at: { x: 10, y: 10 }, kind: "page", pageId: HOME },
   { kind: "page", pageId: ABOUT },
   { kind: "page", pageId: BOLD },
   { canvasId: "", kind: "canvasEntry" },
@@ -1184,18 +1188,42 @@ const setUpForEvery = () => {
   }));
 };
 
-describe("Copy as code (ADR 0150)", () => {
+describe("Copy as code (ADR 0150, 0174)", () => {
   it("puts the element's HTML, as the server writes it, on the clipboard", async () => {
     fakeApi.respond("code.write", ({ format, node }) => ({
       code: `<p>${node.id}</p>`,
       language: format ?? "tsx",
     }));
-    await choose(nodeAt(HOME, "title"), { format: "html", kind: "copyCode" });
+    // Copy as › Code › HTML with Tailwind classes (ADR 0174).
+    const code = submenu(nodeAt(HOME, "title"), "copyAs")?.entries.find(
+      (e) => e.kind === "submenu" && e.id === "code"
+    );
+    const html =
+      code?.kind === "submenu" &&
+      code.entries.find((e) => e.kind === "item" && e.label.startsWith("HTML"));
+    expect(html).toMatchObject({
+      action: { act: { format: "html", kind: "copyCode" } },
+    });
+    await runMenuAction((html as Extract<MenuEntry, { kind: "item" }>).action);
     expect(fakeApi.calls.at(-1)).toMatchObject({
       input: { format: "html", imports: false, node: { id: "title" } },
       method: "code.write",
     });
     expect(await navigator.clipboard.readText()).toBe("<p>title</p>");
+  });
+});
+
+describe("Copy as PNG (ADR 0174)", () => {
+  it("pictures the page as the frame its menu was right-clicked in draws it, its root at 2×", async ({
+    onTestFinished,
+  }) => {
+    const shot = vi
+      .spyOn(EditorFrame.prototype, "screenshot")
+      .mockResolvedValue(null);
+    onTestFinished(() => shot.mockRestore());
+    await choose({ ...homePage, at: { x: 10, y: 10 } }, { kind: "copyPng" });
+    expect((shot.mock.contexts[0] as EditorFrame | undefined)?.id).toBe(HOME);
+    expect(shot.mock.calls).toEqual([[["home"], 2]]);
   });
 });
 

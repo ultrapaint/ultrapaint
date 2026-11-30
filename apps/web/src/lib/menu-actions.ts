@@ -85,6 +85,7 @@ import {
   takeOverLook,
 } from "./component-actions.ts";
 import { copyCode } from "./copy-code.ts";
+import { copyPng } from "./copy-png.ts";
 import { exportScreens } from "./export-screens.ts";
 import { linkToPage } from "./links.ts";
 import {
@@ -273,7 +274,7 @@ const nodeMenu = (target: Selection & { at?: Point }) => {
  */
 const pageOfTarget = (pageId: string) => pageById(ownFrameOf(pageId));
 
-const pageMenu = (pageId: string) => {
+const pageMenu = (pageId: string, onFrame: boolean) => {
   const page = pageOfTarget(pageId);
   if (!page) {
     return null;
@@ -291,6 +292,7 @@ const pageMenu = (pageId: string) => {
     count: pagesActedOn(page.id).length,
     name: page.name,
     onCanvas: onCanvas(),
+    onFrame: onFrame && onCanvas(),
     preset: useEditor.getState().frames[page.id]?.preset ?? null,
     ...(page.route !== undefined && { route: page.route }),
     ...(page.state !== undefined && { state: page.state }),
@@ -355,7 +357,8 @@ export const menuFor = (target: MenuTarget): MenuEntry[] | null => {
       return entries && bind("node", target, entries);
     }
     case "page": {
-      const entries = pageMenu(target.pageId);
+      // Right-clicked in its frame, the menu has a point in it (ADR 0174's Copy as › PNG).
+      const entries = pageMenu(target.pageId, target.at !== undefined);
       return entries && bind("page", target, entries);
     }
     case "canvasEntry": {
@@ -536,6 +539,8 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
       return select(sel);
     case "copyCode":
       return copyCode(sel, act.format);
+    case "copyPng":
+      return copyPng(sel);
     case "comment":
       return commentOn(sel, target.at);
     case "makeApp":
@@ -619,6 +624,15 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
         requestAsk();
       }
       return;
+    }
+    case "copyPng": {
+      // The frame the menu was opened on: a view's draws the page at its own width (ADR 0036).
+      const root = rootOfFrame(
+        useDocuments.getState().docs,
+        useEditor.getState().canvas,
+        target.pageId
+      );
+      return root && copyPng({ frame: target.pageId, nodeId: root.id });
     }
     case "newVariation": {
       const root = useDocuments.getState().docs[page.id]?.root;

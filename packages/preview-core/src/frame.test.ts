@@ -15,7 +15,11 @@ import { scriptedPreview } from "./testing.ts";
 const { pictured } = vi.hoisted(() => ({
   pictured: vi.fn((_node: HTMLElement, _options: { pixelRatio?: number }) =>
     Promise.resolve({
-      canvas: { toDataURL: () => "data:image/png;base64,AA==" },
+      canvas: {
+        height: 2000,
+        toDataURL: () => "data:image/png;base64,AA==",
+        width: 2000,
+      },
       undrawn: [],
     })
   ),
@@ -791,9 +795,23 @@ describe("the design's look (ADR 0042)", () => {
   });
 });
 
+/** A PNG, as a picture's data URL is. */
+const PNG_URL = /^data:image\/png/;
+
 describe("a frame's picture", () => {
+  /** The part of the whole picture each crop was cut from: x, y, width, height. */
+  const cuts: number[][] = [];
   beforeEach(() => {
     pictured.mockClear();
+    cuts.length = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: (_source: unknown, ...rest: number[]) => {
+        cuts.push(rest.slice(0, 4));
+      },
+    } as unknown as CanvasRenderingContext2D);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("draws a page at the scale asked, for a person's export, and at its own pixels when none is (ADR 0169)", async () => {
@@ -804,5 +822,91 @@ describe("a frame's picture", () => {
     expect(
       pictured.mock.calls.map(([, options]) => options.pixelRatio)
     ).toEqual([2, 1]);
+  });
+
+  /** Elements of the drawn page, each of a node and at the box a browser would give it. */
+  const placed = (
+    body: HTMLElement,
+    boxes: Record<string, readonly [number, number, number, number]>
+  ) => {
+    for (const [id, [x, y, w, h]] of Object.entries(boxes)) {
+      const el = document.createElement("div");
+      el.setAttribute(NODE_ATTRIBUTE, id);
+      el.getBoundingClientRect = () => new DOMRect(x, y, w, h);
+      body.append(el);
+    }
+  };
+
+  it("cuts several nodes out as one, the smallest box holding every one that draws (ADR 0174)", async () => {
+    const { body, draw, runtime } = open("a", "light");
+    draw(() => undefined);
+    placed(body, {
+      empty: [600, 600, 0, 0],
+      price: [10, 20, 100, 40],
+      title: [200, 5, 50, 10],
+    });
+    expect(
+      await runtime.screenshot(["price", "title", "empty"], 2)
+    ).toMatchObject({ dataUrl: expect.stringMatching(PNG_URL) });
+    // From (10, 5) to (250, 60), at 2×.
+    expect(cuts).toEqual([[20, 10, 480, 110]]);
+  });
+
+  it("cuts one node out by its id alone, as before several were taken", async () => {
+    const { body, draw, runtime } = open("a", "light");
+    draw(() => undefined);
+    placed(body, { price: [10, 20, 100, 40], title: [200, 5, 50, 10] });
+    await runtime.screenshot("price", 2);
+    expect(cuts).toEqual([[20, 40, 200, 80]]);
+  });
+
+  it("draws a frame that is away from the screen as if it were on it, and puts it away again after", async () => {
+    const { body, draw, host, runtime } = open("a", "light", { away: true });
+    draw(() => undefined);
+    placed(body, { title: [0, 0, 50, 10] });
+    expect(host.style.contentVisibility).toBe("hidden");
+    const during: string[] = [];
+    pictured.mockImplementationOnce(() => {
+      during.push(host.style.contentVisibility);
+      return Promise.resolve({
+        canvas: {
+          height: 100,
+          toDataURL: () => "data:image/png;base64,AA==",
+          width: 100,
+        },
+        undrawn: [],
+      });
+    });
+    expect(await runtime.screenshot("title", 2)).not.toBeNull();
+    expect(during).toEqual([""]);
+    expect(host.style.contentVisibility).toBe("hidden");
+  });
+
+  it("keeps a frame that is away laid out until the last of two pictures taken at once is done", async () => {
+    const { body, draw, host, runtime } = open("a", "light", { away: true });
+    draw(() => undefined);
+    placed(body, { title: [0, 0, 50, 10] });
+    let finishFirst: () => void = () => undefined;
+    const whole = {
+      canvas: {
+        height: 100,
+        toDataURL: () => "data:image/png;base64,AA==" as const,
+        width: 100,
+      },
+      undrawn: [],
+    };
+    pictured.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirst = () => resolve(whole);
+        })
+    );
+    const first = runtime.screenshot("title", 2);
+    const second = runtime.screenshot("title", 2);
+    await second;
+    expect(host.style.contentVisibility).toBe("");
+    finishFirst();
+    await first;
+    expect(host.style.contentVisibility).toBe("hidden");
   });
 });

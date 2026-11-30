@@ -289,12 +289,19 @@ const mountFrame = (
     host.setAttribute(STILL_ATTRIBUTE, "");
   }
   let shown: FrameShown = { ...NOT_SHOWN, ...options.shown };
+  /** Pictures being taken, which lay out a frame that is away (ADR 0174). */
+  let pictures = 0;
   /**
    * The host as the editor shows it; while a text of it is edited, it takes the pointer too, so
    * a click on that text reaches it through the editor's layer over the frame.
    */
   const showShown = () =>
-    showHost(host, editing ? { ...shown, interactive: true } : shown);
+    showHost(host, {
+      ...shown,
+      ...(editing && { interactive: true }),
+      // A frame away from the screen lays nothing out: it is laid out while a picture is taken.
+      ...(pictures > 0 && { away: false }),
+    });
   showHost(host, shown);
   // ---- Where the frame is ----
   /** The frame's place on the screen and the canvas's zoom, which its pixels are scaled by. */
@@ -811,15 +818,19 @@ const mountFrame = (
 
   // ---- Pictures ----
   const capture = async (
-    nodeId: string | undefined,
+    nodeIds: string | readonly string[] | undefined,
     scale: number | undefined
   ) => {
     const target = mode === "fit" ? canvas : body;
+    pictures += 1;
+    showShown();
     const restore = showPlaceholders([target, shadow]);
     try {
-      return await captureOf(target, nodeId, scale);
+      return await captureOf(target, nodeIds, scale);
     } finally {
       restore();
+      pictures -= 1;
+      showShown();
     }
   };
 
@@ -830,10 +841,10 @@ const mountFrame = (
 
   const captureOf = async (
     target: HTMLElement,
-    nodeId: string | undefined,
+    nodeIds: string | readonly string[] | undefined,
     scale: number | undefined
   ) => {
-    if (nodeId === undefined) {
+    if (nodeIds === undefined) {
       const { canvas: drawn, undrawn } = await pictureOf(
         target,
         { ...PICTURE_OPTIONS, pixelRatio: scale ?? (mode === "fit" ? 2 : 1) },
@@ -841,7 +852,10 @@ const mountFrame = (
       );
       return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
     }
-    const els = elementsOf(nodeId, shadow);
+    // Several are cut out as one: the smallest box holding every one of them that draws.
+    const els = (typeof nodeIds === "string" ? [nodeIds] : nodeIds).flatMap(
+      (id) => elementsOf(id, shadow)
+    );
     if (els.length === 0) {
       return null;
     }
@@ -889,7 +903,7 @@ const mountFrame = (
     measure,
     pageAt: (x, y) => pageChainAt(drawnAt(x, y)),
     render,
-    screenshot: (nodeId, scale) => capture(nodeId, scale).catch(() => null),
+    screenshot: (nodeIds, scale) => capture(nodeIds, scale).catch(() => null),
     scrollIntoView: (nodeId) => {
       elementsOf(nodeId, shadow)[0]?.scrollIntoView({ block: "nearest" });
     },

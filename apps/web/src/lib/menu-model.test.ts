@@ -257,44 +257,63 @@ describe("the node menu", () => {
   });
 });
 
-describe("Copy as code", () => {
-  it("offers an element's code as JSX or HTML in Tailwind classes, beside View code, for several as for one", () => {
-    const menu = nodeEntries(facts());
-    expect(find(menu, "code")).toMatchObject({
-      kind: "submenu",
-      label: "Copy as code",
-    });
-    expect(inside(find(menu, "code"))).toEqual([
+describe("Copy as", () => {
+  const board = facts({
+    frame: { item: "Promo", kind: "board", name: "component", view: "library" },
+  });
+  const layer = facts({ layer: true, node: text });
+  const labelsIn = (entry: Entry | undefined) =>
+    entry?.kind === "submenu"
+      ? entry.entries.map((e) => ("label" in e ? e.label : e.kind))
+      : [];
+
+  it("follows View code", () => {
+    const order = kinds(nodeEntries(facts()));
+    expect(order.indexOf("copyAs")).toBe(order.indexOf("viewCode") + 1);
+  });
+
+  it("holds Code, then PNG", () => {
+    const copyAs = find(nodeEntries(facts()), "copyAs");
+    expect(copyAs).toMatchObject({ kind: "submenu", label: "Copy as" });
+    expect(labelsIn(copyAs)).toEqual(["Code", "PNG"]);
+    expect(inside(copyAs)).toEqual(["submenu", { kind: "copyPng" }]);
+  });
+
+  it("has in Code the choices Copy as code had: JSX or HTML in Tailwind classes", () => {
+    const code = find(nodeEntries(facts()), "code");
+    expect(labelsIn(code)).toEqual([
+      "JSX with Tailwind classes",
+      "HTML with Tailwind classes",
+    ]);
+    expect(inside(code)).toEqual([
       { format: "tsx", kind: "copyCode" },
       { format: "html", kind: "copyCode" },
     ]);
-    const code = find(menu, "code");
-    expect(
-      code?.kind === "submenu" &&
-        code.entries.map((e) => e.kind === "item" && e.label)
-    ).toEqual(["JSX with Tailwind classes", "HTML with Tailwind classes"]);
-    const order = kinds(menu);
-    expect(order.indexOf("code")).toBe(order.indexOf("viewCode") + 1);
-    expect(find(nodeEntries(facts({ count: 3 })), "code")).not.toMatchObject({
-      disabled: true,
-    });
   });
 
-  it("is not offered on a board's node, which has no code, nor on an instance's layer, whose code is its main component's", () => {
-    const board = nodeEntries(
-      facts({
-        frame: {
-          item: "Promo",
-          kind: "board",
-          name: "component",
-          view: "library",
-        },
-      })
+  it("copies several as it copies one", () => {
+    const several = nodeEntries(facts({ count: 3 }));
+    expect(find(several, "code")).not.toMatchObject({ disabled: true });
+    expect(find(several, "copyPng")).not.toMatchObject({ disabled: true });
+  });
+
+  it("holds PNG alone on a board's node, which has no code, and on an instance's layer, whose code is its main component's", () => {
+    for (const f of [board, layer]) {
+      const menu = nodeEntries(f);
+      expect(inside(find(menu, "copyAs"))).toEqual([{ kind: "copyPng" }]);
+      expect(kinds(menu)).not.toContain("code");
+    }
+  });
+
+  it("greys PNG out when every node it acts on is hidden", () => {
+    expect(find(nodeEntries(facts({ hidden: true })), "copyPng")).toMatchObject(
+      {
+        disabled: true,
+      }
     );
-    expect(kinds(board)).not.toContain("code");
-    expect(
-      kinds(nodeEntries(facts({ layer: true, node: text })))
-    ).not.toContain("code");
+    expect(find(nodeEntries(facts()), "copyPng")).not.toMatchObject({
+      disabled: true,
+    });
   });
 });
 
@@ -368,9 +387,23 @@ describe("the page menu", () => {
     variantsFree: ["bold"],
   };
 
-  it("offers no Copy as code, which is an element's", () => {
-    expect(kinds(pageEntries(base))).not.toContain("code");
-    expect(kinds(pageEntries(base))).not.toContain("copyCode");
+  it("offers Copy as › PNG alone before Export screens…, right-clicked in the page's frame, which it pictures", () => {
+    const menu = pageEntries({ ...base, onFrame: true });
+    expect(inside(find(menu, "copyAs"))).toEqual([{ kind: "copyPng" }]);
+    const order = kinds(menu);
+    expect(order.indexOf("exportScreens")).toBe(order.indexOf("copyPng") + 1);
+  });
+
+  it("offers no Copy as opened anywhere but in the page's frame: the Layers panel, its title, the keyboard", () => {
+    for (const kind of ["copyAs", "code", "copyCode", "copyPng"]) {
+      expect(kinds(pageEntries(base))).not.toContain(kind);
+    }
+  });
+
+  it("greys Copy as › PNG out for several pages, which are several frames", () => {
+    expect(
+      find(pageEntries({ ...base, count: 2, onFrame: true }), "copyPng")
+    ).toMatchObject({ disabled: true });
   });
 
   it("marks the current viewport", () => {

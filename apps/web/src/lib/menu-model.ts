@@ -40,8 +40,10 @@ export interface Item<A> {
 /** The submenus, by what they gather: their icon is told by it. */
 export type SubmenuId =
   | "arrange"
-  /** An element's code, copied as JSX or HTML (ADR 0150). */
+  /** An element's code, copied as JSX or HTML (ADR 0150), in Copy as. */
   | "code"
+  /** An element or a page put on the clipboard in another format: code or a PNG (ADR 0174). */
+  | "copyAs"
   | "copyTo"
   /** The layers under the point the menu was right-clicked at (ADR 0143). */
   | "layers"
@@ -136,6 +138,8 @@ export type NodeAction =
   | { kind: "viewCode" }
   /** The element's code, the outermost of those it acts on, put on the clipboard (ADR 0150). */
   | { kind: "copyCode"; format: CodeFormat }
+  /** A 2× picture of the outermost of those it acts on, cut out as one, put on the clipboard (ADR 0174). */
+  | { kind: "copyPng" }
   | { kind: "comment" }
   | { kind: "makeApp" }
   /** An app component's instance: its component edited in place, or the instance detached from it (ADR 0041). */
@@ -301,19 +305,45 @@ const copyCodeEntry: Entry<NodeAction> = {
   ],
   id: "code",
   kind: "submenu",
-  label: "Copy as code",
+  label: "Code",
 };
 
+/** Copy as (ADR 0174): the formats something is copied in, a list a format at a time. */
+const copyAsOf = <A>(
+  entries: readonly (Entry<A> | false)[],
+  pngDisabled: boolean
+): Entry<A> => ({
+  entries: tidy<A>([
+    ...entries,
+    item({ kind: "copyPng" } as A, "PNG", { disabled: pngDisabled }),
+  ]),
+  id: "copyAs",
+  kind: "submenu",
+  label: "Copy as",
+});
+
 /**
- * What a node's frame gives it: its code to view or copy, a comment and an app component made of
- * it on a page; the code alone beside the pages; none of them on a board, whose document is
- * generated.
+ * The formats an element is copied in (ADR 0174): its code, but not on a board's node, which is
+ * generated (ADR 0045), nor on an instance's layer, whose code is its main component's; and a PNG
+ * on every element, which a board's and a layer have, being drawn. Several make one picture; all
+ * hidden make none.
+ */
+const copyAsEntry = (f: NodeFacts): Entry<NodeAction> =>
+  copyAsOf<NodeAction>(
+    [f.frame.kind !== "board" && f.layer !== true && copyCodeEntry],
+    f.hidden
+  );
+
+/**
+ * What a node's frame gives it: its code to view, a comment and an app component made of it on
+ * a page; the code alone beside the pages; none of them on a board, whose document is generated.
+ * Copy as follows View code wherever it is.
  */
 const frameEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const one = { disabled: f.count > 1 };
   return [
     f.frame.kind !== "board" && item({ kind: "viewCode" }, "View code", one),
-    f.frame.kind !== "board" && copyCodeEntry,
+    copyAsEntry(f),
     takesComments(f.frame) && item({ kind: "comment" }, "Comment on this", one),
     // Part of the page, siblings, made one of the project's own components (ADR 0041).
     pageOfRef(f.frame) !== null &&
@@ -403,7 +433,7 @@ export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] => {
         command: "editText",
       }),
     !layer && item({ kind: "rename" }, "Rename…", one),
-    ...(layer ? [] : frameEntries(f)),
+    ...(layer ? [copyAsEntry(f)] : frameEntries(f)),
     ...instanceEntries(f),
     linkEntries(f),
     f.parentSelectable &&
@@ -507,6 +537,8 @@ export type PageAction =
   | { kind: "unlink" }
   | { kind: "comment" }
   | { kind: "copyLink" }
+  /** The page as the frame the menu was opened on draws it, at 2×, put on the clipboard (ADR 0174). */
+  | { kind: "copyPng" }
   /** The pages acted on as PNG files, at 2× and at each of their widths, in one zip (ADR 0169). */
   | { kind: "exportScreens" }
   | { kind: "delete" };
@@ -522,6 +554,11 @@ interface PageFacts {
   name: string;
   /** The canvas is on screen: the prototype has no frames to zoom to. */
   onCanvas: boolean;
+  /**
+   * The menu was opened by a right-click in the page's frame on the canvas, which Copy as › PNG
+   * pictures (ADR 0174); not from the Layers panel, the frame's title or the keyboard.
+   */
+  onFrame?: boolean;
   preset: ViewportPreset | null;
   /** The URL it serves in the prototype; absent when it has none. */
   route?: string;
@@ -650,6 +687,10 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
     ...codeEntries(f),
     f.onCanvas && item({ kind: "comment" }, "Add a comment"),
     item({ kind: "copyLink" }, "Copy link to page"),
+    // The page's root is the page (ADR 0075): right-clicked in its frame, its picture is copied
+    // here, as an element's is in the element's Copy as; its code has its own items. One frame
+    // makes one picture.
+    f.onFrame === true && copyAsOf<PageAction>([], f.count > 1),
     item({ kind: "exportScreens" }, "Export screens…"),
     separator,
     item({ kind: "delete" }, "Delete page", { destructive: true }),

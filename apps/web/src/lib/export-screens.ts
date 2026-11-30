@@ -17,15 +17,8 @@ import { api } from "../state/connection.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { reportError, useProject } from "../state/project.ts";
 import { download } from "./download.ts";
+import { pngBytesOf } from "./png.ts";
 import { type ZipEntry, zipOf } from "./zip.ts";
-
-const PNG_DATA_URL = "data:image/png;base64,";
-
-/** A PNG data URL's bytes. */
-const bytesOf = (dataUrl: string) =>
-  Uint8Array.from(atob(dataUrl.slice(PNG_DATA_URL.length)), (c) =>
-    c.charCodeAt(0)
-  );
 
 /** A name for the zip from the canvas's, safe in any file system. */
 const zipName = (canvas: string) =>
@@ -47,9 +40,8 @@ const drawn = async (
       width: screen.width,
     }
   ).catch(() => ({ picture: null }));
-  return picture?.startsWith(PNG_DATA_URL)
-    ? { bytes: bytesOf(picture), name: screen.file }
-    : null;
+  const bytes = picture ? pngBytesOf(picture) : null;
+  return bytes ? { bytes, name: screen.file } : null;
 };
 
 /**

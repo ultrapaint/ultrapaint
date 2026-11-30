@@ -4,10 +4,9 @@
  * The outermost of them, in the order the Layers panel lists them, each against its own parent's
  * layout as the Code tab writes it.
  *
- * The clipboard is written while the click's gesture holds: its write opens at once, its text a
- * promise the server's answers settle. Written after they return, a browser that asks for the
- * gesture would refuse it. One answer that fails takes the whole write down, so nothing half
- * written reaches the clipboard.
+ * The clipboard is written while the click's gesture holds (`putOnClipboard`): its write opens at
+ * once, its text a promise the server's answers settle. One answer that fails takes the whole
+ * write down, so nothing half written reaches the clipboard.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { CodeFormat } from "@ultrapaint/contracts/rpc";
@@ -21,6 +20,7 @@ import { api } from "../state/connection.ts";
 import { appFileOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";
+import { putOnClipboard } from "./clipboard-write.ts";
 import { actedOn, outermost } from "./node-actions.ts";
 
 /** An element to write: itself, its parent's layout, and its place in its frame's tree. */
@@ -60,32 +60,6 @@ const subjectsOf = (target: Selection): Subject[] => {
     .sort((a, b) => a.place - b.place);
 };
 
-/** The clipboard's write opened now, its text whatever `text` settles to. */
-const putOnClipboard = async (text: Promise<string>) => {
-  // A request that failed is reported once, by the `await text` below, whatever the write does
-  // first: never left unhandled.
-  text.catch(() => undefined);
-  const clipboard = navigator.clipboard as Clipboard | undefined;
-  if (clipboard?.write && typeof ClipboardItem !== "undefined") {
-    const blob = text.then((t) => new Blob([t], { type: "text/plain" }));
-    // The clipboard reads it, or it fails with the request: handled either way.
-    blob.catch(() => undefined);
-    const written = clipboard.write([
-      new ClipboardItem({ "text/plain": blob }),
-    ]);
-    // The write fails with the request: the request's failure is the one reported.
-    written.catch(() => undefined);
-    await text;
-    await written;
-    return;
-  }
-  const code = await text;
-  if (!clipboard) {
-    throw new Error("This browser has no clipboard to copy the code to.");
-  }
-  await clipboard.writeText(code);
-};
-
 /** Copies the elements' code in `format`, one after the other, and says so. */
 export const copyCode = async (target: Selection, format: CodeFormat) => {
   const subjects = subjectsOf(target);
@@ -105,7 +79,7 @@ export const copyCode = async (target: Selection, format: CodeFormat) => {
     )
   ).then((answers) => answers.map((a) => a.code).join("\n\n"));
   try {
-    await putOnClipboard(code);
+    await putOnClipboard("text/plain", code);
     toast.success(format === "html" ? "HTML copied" : "JSX copied");
   } catch (error) {
     reportError(error);

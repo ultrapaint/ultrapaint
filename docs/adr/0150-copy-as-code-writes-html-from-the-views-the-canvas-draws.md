@@ -1,6 +1,7 @@
 # ADR 0150: Copy as code writes HTML from the views the canvas draws
 
-Status: accepted, 2026-11-25. Follows 0024 (the style system writes classes), 0040 (system
+Status: accepted, 2026-11-25. The menu: amended by 0174, Copy as › Code › JSX or HTML. Follows
+0024 (the style system writes classes), 0040 (system
 components) and 0041 (app components); the Code tab stays as 0102 has it.
 
 ## Context
