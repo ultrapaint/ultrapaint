@@ -3,7 +3,7 @@
  * connects to nothing but its own servers (ADR 0100), so a picture asks here for an image a design
  * links (an icon set's file on a CDN, an avatar), as the canvas draws it: an `http` or `https`
  * URL, answered with an image of at most 20 MB in 10 seconds. What was fetched is kept for the
- * server's life; what could not be is asked again the next time.
+ * server's life, up to 1 MB each; what could not be is asked again the next time.
  */
 import { Cache, Context, Duration, Effect, Exit, Layer, Schema } from "effect";
 import { MAX_IMAGE_BYTES } from "./documents.ts";
@@ -21,8 +21,10 @@ export interface RemoteImage {
 }
 
 const FETCH_SECONDS = 10;
-/** How many images are kept: more than any canvas links, far fewer than would fill the memory. */
+/** How many images are kept: more than any canvas links. */
 const KEPT = 256;
+/** The largest image kept, so that what is kept stays small: an icon, an avatar; a photo is fetched again. */
+const KEPT_BYTES = 1024 * 1024;
 
 /** The body, or null once it is longer than `cap`: the rest is not read. */
 const readCapped = async (
@@ -41,47 +43,47 @@ const readCapped = async (
   return new Uint8Array(Buffer.concat(chunks));
 };
 
-/** What a fetch gave: the image, or why it is not one to give. */
-type Fetched = RemoteImage | { readonly problem: string };
-
-const fetchImage = Effect.fnUntraced(function* (url: string) {
+/** The image at `url`, or why it is not given: one fetch, its body read within the time. */
+const fetchImage = Effect.fn("RemoteImages.fetch")(function* (url: string) {
   const refused = (why: string) =>
     new RemoteImageRefused({ message: `${url} ${why}` });
   const at = URL.canParse(url) ? new URL(url) : undefined;
   if (!(at && (at.protocol === "http:" || at.protocol === "https:"))) {
     return yield* refused("is not an http or https URL");
   }
-  const answer = yield* Effect.tryPromise({
-    catch: () => refused("could not be fetched"),
-    try: async (signal): Promise<Fetched> => {
-      const response = await fetch(at, { signal });
-      const type = response.headers.get("content-type") ?? "";
-      const declared = Number(response.headers.get("content-length") ?? 0);
-      if (!(response.ok && type.startsWith("image/"))) {
-        await response.body?.cancel();
-        return { problem: `answered ${response.status} ${type}` };
-      }
-      const bytes =
-        declared > MAX_IMAGE_BYTES
-          ? null
-          : await readCapped(response.body, MAX_IMAGE_BYTES);
-      if (bytes === null) {
-        await response.body?.cancel();
-        return { problem: "is larger than 20 MB" };
-      }
-      return { bytes, type };
-    },
+  return yield* Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      catch: () => refused("could not be fetched"),
+      try: (signal) => fetch(at, { signal }),
+    });
+    // The body not read is given back to the connection, whatever ends the read.
+    yield* Effect.addFinalizer(() =>
+      Effect.promise(() => response.body?.cancel() ?? Promise.resolve())
+    );
+    const type = response.headers.get("content-type") ?? "";
+    if (!(response.ok && type.startsWith("image/"))) {
+      return yield* refused(`answered ${response.status} ${type}`);
+    }
+    const declared = Number(response.headers.get("content-length") ?? 0);
+    const bytes =
+      declared > MAX_IMAGE_BYTES
+        ? null
+        : yield* Effect.tryPromise({
+            catch: () => refused("could not be read"),
+            try: () => readCapped(response.body, MAX_IMAGE_BYTES),
+          });
+    if (bytes === null) {
+      return yield* refused("is larger than 20 MB");
+    }
+    return { bytes, type } satisfies RemoteImage;
   }).pipe(
+    Effect.scoped,
     Effect.timeoutOrElse({
       duration: Duration.seconds(FETCH_SECONDS),
       orElse: () =>
         Effect.fail(refused(`did not answer in ${FETCH_SECONDS} seconds`)),
     })
   );
-  if ("problem" in answer) {
-    return yield* refused(answer.problem);
-  }
-  return answer;
 });
 
 export class RemoteImages extends Context.Service<
@@ -98,13 +100,16 @@ export class RemoteImages extends Context.Service<
     Effect.gen(function* () {
       const kept = yield* Cache.makeWith(fetchImage, {
         capacity: KEPT,
-        // A host that did not answer may the next time: only an image is kept.
+        // A host that did not answer may the next time: only an image is kept, a small one.
         timeToLive: (exit) =>
-          Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
+          Exit.isSuccess(exit) && exit.value.bytes.byteLength <= KEPT_BYTES
+            ? Duration.infinity
+            : Duration.zero,
       });
-      return RemoteImages.of({
-        get: (url) => Cache.get(kept, url),
+      const get = Effect.fn("RemoteImages.get")(function* (url: string) {
+        return yield* Cache.get(kept, url);
       });
+      return RemoteImages.of({ get });
     })
   );
 }

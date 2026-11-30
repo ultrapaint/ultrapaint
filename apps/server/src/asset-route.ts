@@ -3,7 +3,8 @@
  * (`assets/hero.png`), and a canvas may keep its own `assets/`, whose files take the place of the
  * shared ones of the same name at the root of the designs directory (ADR 0019). The editor draws
  * the frames itself, so it asks here: `GET /api/asset?canvas=&src=`. The project's own images,
- * its icon among them, are at `GET /api/project-image?path=` (ADR 0107).
+ * its icon among them, are at `GET /api/project-image?path=` (ADR 0107), and an image from the web
+ * a picture draws at `GET /api/remote-image?url=` (ADR 0166).
  */
 import path from "node:path";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";

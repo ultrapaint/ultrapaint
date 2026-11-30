@@ -405,8 +405,8 @@ describe("server over WebSocket RPC", () => {
       Effect.gen(function* () {
         const { port } = yield* TestEnv;
         const host = `127.0.0.1:${port}`;
-        // Nothing answers there: an editor let in is told it is not found.
-        const target = `/api/remote-image?url=${encodeURIComponent("http://127.0.0.1:9/x.svg")}`;
+        // Not a URL it fetches: an editor let in is told it is not found, nothing asked of the web.
+        const target = `/api/remote-image?url=${encodeURIComponent("ftp://example.com/x.svg")}`;
         const status = (headers: Record<string, string>) =>
           statusOf(port, target, { Host: host, ...headers });
         assert.strictEqual(yield* status({ Origin: APP_ORIGIN }), 404);

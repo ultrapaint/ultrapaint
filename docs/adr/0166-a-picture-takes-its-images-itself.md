@@ -30,7 +30,8 @@ fetched once and written in as a data URL.
   the fix is the pictures', and the server fetches only when a picture is taken.
 - **The route** takes `http` and `https` only, waits 10 seconds, answers only an image of at most
   20 MB (`MAX_IMAGE_BYTES`, the cap an uploaded image has) with `IMAGE_HEADERS`, keeps what it
-  fetched for the server's life (256 at most) and asks again for what it could not have. It
+  fetched for the server's life (256 at most, each of 1 MB at most: an icon, an avatar; a photo is
+  fetched again) and asks again for what it could not have. It
   reaches out of the machine, so it answers the editor alone (`fromEditor`): a page of another
   origin is refused as on the other routes, and a request with no origin from another site's page,
   which an image of that page sends, is refused too.

@@ -46,13 +46,13 @@ const DATA_URL_RE = /^data:/i;
 export type ImageSource = (url: string) => Promise<string | null>;
 
 /** What a picture drew, and the images it could not: their URLs, each once. */
-export interface Picture {
+export interface DrawnPicture {
   readonly canvas: HTMLCanvasElement;
   readonly undrawn: readonly string[];
 }
 
 /** The file an `<img>` or an SVG `<image>` draws; none for any other element. */
-const sourceOf = (el: Element): string | undefined => {
+const fileOf = (el: Element): string | undefined => {
   if (el instanceof HTMLImageElement) {
     return el.src;
   }
@@ -76,7 +76,7 @@ const imagesOf = (el: Element): { url: string; mask: boolean }[] => {
       }
     }
   }
-  const src = sourceOf(el);
+  const src = fileOf(el);
   if (src) {
     found.push({ mask: false, url: src });
   }
@@ -122,7 +122,7 @@ export const takeImages = async (
         );
       }
     }
-    const src = sourceOf(el);
+    const src = fileOf(el);
     if (!src || DATA_URL_RE.test(src)) {
       continue;
     }
@@ -141,7 +141,7 @@ export const pictureOf = async (
   node: HTMLElement,
   options: Options,
   source: ImageSource
-): Promise<Picture> => {
+): Promise<DrawnPicture> => {
   const { width, height } = getImageSize(node, options);
   const copy = await cloneNode(node, options, true);
   if (!copy) {

@@ -46,7 +46,7 @@ export const GetScreenshot = Tool.make("get_screenshot", {
  * The line beside a picture: what it shows, and the images it could not draw (ADR 0166), so a
  * place left empty or grey is not read as the design.
  */
-export const whatItShows = (what: string, undrawn: readonly string[]) =>
+const whatItShows = (what: string, undrawn: readonly string[]) =>
   undrawn.length === 0
     ? what
     : `${what}\nImages that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`;

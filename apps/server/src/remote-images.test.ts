@@ -26,6 +26,10 @@ const ANSWERS: Record<string, (res: ServerResponse) => void> = {
     res.writeHead(200, { "content-type": "text/html" });
     res.end("<p>not an image</p>");
   },
+  "/photo.png": (res) => {
+    res.writeHead(200, { "content-type": "image/png" });
+    res.end(Buffer.alloc(2 * 1024 * 1024));
+  },
 };
 
 /** A host on the web, here: its address, and the paths it was asked for. */
@@ -81,32 +85,71 @@ describe("RemoteImages", () => {
       }).pipe(Effect.provide(RemoteImages.layer), Effect.scoped)
   );
 
-  // real clock: what is under test is a fetch from a server over a socket.
-  it.live(
-    "refuses what is not an image, is larger than 20 MB, or is not http or https, and asks again for what it could not have",
-    () =>
+  /** A test of the service against a host of its own, on the real clock. */
+  const onAHost = (
+    name: string,
+    body: (
+      host: Effect.Success<typeof aHost>
+    ) => Effect.Effect<void, never, RemoteImages>,
+    timeout?: number
+  ) =>
+    // real clock: what is under test is a fetch from a server over a socket.
+    it.live(
+      name,
+      () =>
+        Effect.flatMap(aHost, body).pipe(
+          Effect.provide(RemoteImages.layer),
+          Effect.scoped
+        ),
+      timeout
+    );
+
+  onAHost("refuses what is not an image", (host) =>
+    Effect.gen(function* () {
+      assert.include(
+        yield* refusalOf(`${host.url}/page.html`),
+        "answered 200 text/html"
+      );
+    })
+  );
+
+  onAHost(
+    "refuses an image larger than 20 MB, read no further than the cap",
+    (host) =>
       Effect.gen(function* () {
-        const host = yield* aHost;
-        assert.include(
-          yield* refusalOf(`${host.url}/page.html`),
-          "answered 200 text/html"
-        );
         assert.include(
           yield* refusalOf(`${host.url}/huge.png`),
           "is larger than 20 MB"
         );
-        assert.include(
-          yield* refusalOf("file:///etc/passwd"),
-          "is not an http or https URL"
-        );
-        assert.include(yield* refusalOf("not a url"), "is not an http");
-        yield* refusalOf(`${host.url}/gone.svg`);
-        yield* refusalOf(`${host.url}/gone.svg`);
-        assert.deepStrictEqual(
-          host.asked.filter((p) => p === "/gone.svg"),
-          ["/gone.svg", "/gone.svg"]
-        );
-      }).pipe(Effect.provide(RemoteImages.layer), Effect.scoped),
+      }),
+    // 20 MB written over a socket: more than the second a test is given by default.
     30_000
+  );
+
+  onAHost("refuses a URL that is not http or https", () =>
+    Effect.gen(function* () {
+      assert.include(
+        yield* refusalOf("file:///etc/passwd"),
+        "is not an http or https URL"
+      );
+      assert.include(yield* refusalOf("not a url"), "is not an http");
+    })
+  );
+
+  onAHost("keeps no image larger than 1 MB: a photo is fetched again", (host) =>
+    Effect.gen(function* () {
+      const images = yield* RemoteImages;
+      yield* images.get(`${host.url}/photo.png`);
+      yield* images.get(`${host.url}/photo.png`);
+      assert.deepStrictEqual(host.asked, ["/photo.png", "/photo.png"]);
+    }).pipe(Effect.orDie)
+  );
+
+  onAHost("asks again for an image it could not have", (host) =>
+    Effect.gen(function* () {
+      yield* refusalOf(`${host.url}/gone.svg`);
+      yield* refusalOf(`${host.url}/gone.svg`);
+      assert.deepStrictEqual(host.asked, ["/gone.svg", "/gone.svg"]);
+    })
   );
 });
