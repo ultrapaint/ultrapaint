@@ -175,7 +175,7 @@ describe("Screenshots", () => {
         yield* Ref.set(stopping, false);
         yield* Ref.set(other, true);
         const shot = yield* screenshots.capture(request);
-        assert.isAbove(shot.length, 0);
+        assert.isAbove(shot.png.length, 0);
       }).pipe(Effect.provide(world), Effect.scoped)
   );
 });

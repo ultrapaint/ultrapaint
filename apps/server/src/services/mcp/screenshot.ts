@@ -42,6 +42,15 @@ export const GetScreenshot = Tool.make("get_screenshot", {
   }),
 }).annotateMerge(doing("read"));
 
+/**
+ * The line beside a picture: what it shows, and the images it could not draw (ADR 0166), so a
+ * place left empty or grey is not read as the design.
+ */
+export const whatItShows = (what: string, undrawn: readonly string[]) =>
+  undrawn.length === 0
+    ? what
+    : `${what}\nImages that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`;
+
 /** `get_screenshot`, answered with the picture and a line on what it shows. */
 export const screenshotTool = Effect.gen(function* () {
   const screenshots = yield* Screenshots;
@@ -64,7 +73,7 @@ export const screenshotTool = Effect.gen(function* () {
         `no node ${nodeId} on the canvas; ${TOOLS.read_canvas} lists them`
       );
     }
-    const bytes = yield* reported(
+    const picture = yield* reported(
       screenshots.capture({
         canvas,
         height: CANVAS_HEIGHT,
@@ -74,7 +83,7 @@ export const screenshotTool = Effect.gen(function* () {
         ...(placed.id !== nodeId && { nodeId }),
       })
     );
-    return { bytes, what: `node ${nodeId} on the canvas` };
+    return { picture, what: `node ${nodeId} on the canvas` };
   });
 
   /** A page as a window of its frame's size shows it, or one node of it in place. */
@@ -101,7 +110,7 @@ export const screenshotTool = Effect.gen(function* () {
     );
     const frame = layout.frames[page.path] ?? presetSize.desktop;
     const viewport = width ?? frame.width;
-    const bytes = yield* reported(
+    const picture = yield* reported(
       screenshots.capture({
         canvas: page.canvas,
         height: frame.height,
@@ -113,7 +122,7 @@ export const screenshotTool = Effect.gen(function* () {
     );
     const shown = `${page.route ?? page.file} at ${viewport}px wide`;
     return {
-      bytes,
+      picture,
       what: nodeId === undefined ? shown : `node ${nodeId} of ${shown}`,
     };
   });
@@ -132,11 +141,11 @@ export const screenshotTool = Effect.gen(function* () {
   return rawTool(GetScreenshot, (parameters) =>
     Effect.map(
       draw(parameters),
-      ({ bytes, what }) =>
+      ({ picture, what }) =>
         new McpSchema.CallToolResult({
           content: [
-            { data: bytes, mimeType: "image/png", type: "image" },
-            { text: what, type: "text" },
+            { data: picture.png, mimeType: "image/png", type: "image" },
+            { text: whatItShows(what, picture.undrawn), type: "text" },
           ],
           isError: false,
         })

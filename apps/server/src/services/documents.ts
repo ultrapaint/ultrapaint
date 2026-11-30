@@ -97,7 +97,8 @@ const IMAGE_EXTENSIONS = new Set([
   "svg",
   "webp",
 ]);
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+/** The largest image a design takes, uploaded or, for a picture, from the web (ADR 0166). */
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 /** How many documents' trees are kept by their text, so the same text is parsed once. */
 const PARSED_KEPT = 64;
 

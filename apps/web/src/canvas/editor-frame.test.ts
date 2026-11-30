@@ -40,7 +40,9 @@ const fakePreview = () => {
         ),
         pageAt: vi.fn((x: number, y: number) => [`held at ${x},${y}`]),
         render: vi.fn(),
-        screenshot: vi.fn(() => Promise.resolve("data:image/png;base64,")),
+        screenshot: vi.fn(() =>
+          Promise.resolve({ dataUrl: "data:image/png;base64,", undrawn: [] })
+        ),
         scrollIntoView: vi.fn(),
         show: vi.fn(),
         skeleton: vi.fn(),

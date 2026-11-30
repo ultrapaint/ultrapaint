@@ -2,12 +2,13 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
 import type {
   FrameEvents,
+  FramePicture,
   FrameRuntime,
   Preview,
 } from "@ultrapaint/preview-core/preview";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  drawMeasuredSpecimen,
+  drawPicture,
   drawSpecimen,
   pictureKey,
   provideCanvasDefaults,
@@ -29,14 +30,15 @@ vi.mock("./rendered-checks.ts", () => ({
 }));
 
 /**
- * A preview whose frame draws on its own turn, as React does, and is captured as `picture`: each
- * capture as `captures` says, in turn, once they run out as `picture`. The first `silent` renders
- * never say they drew.
+ * A preview whose frame draws on its own turn, as React does, and is captured as `picture`, every
+ * image drawn but `undrawn`: each capture as `captures` says, in turn, once they run out as
+ * `picture`. The first `silent` renders never say they drew.
  */
 const fakePreview = (
   picture: string | null,
-  captures: (() => Promise<string | null>)[] = [],
-  silent = 0
+  captures: (() => Promise<FramePicture | null>)[] = [],
+  silent = 0,
+  undrawn: readonly string[] = []
 ) => {
   let unheard = silent;
   const drawn: unknown[] = [];
@@ -57,7 +59,11 @@ const fakePreview = (
           }
           queueMicrotask(() => options.events.rendered?.(request.renderId));
         },
-        screenshot: () => captures.shift()?.() ?? Promise.resolve(picture),
+        screenshot: () =>
+          captures.shift()?.() ??
+          Promise.resolve(
+            picture === null ? null : { dataUrl: picture, undrawn }
+          ),
         show: () => undefined,
         skeleton: () => undefined,
         unmount: () => {
@@ -183,7 +189,7 @@ describe("drawSpecimen", () => {
   });
 });
 
-describe("drawMeasuredSpecimen", () => {
+describe("drawPicture", () => {
   const touching: RenderedFinding = {
     box: { height: 84, width: 200, x: 0, y: 40 },
     kind: "touching-rows",
@@ -194,11 +200,12 @@ describe("drawMeasuredSpecimen", () => {
   it("gives what the checks found on the frame with its picture", async () => {
     preview = fakePreview("data:image/png;base64,AA").value;
     checks = () => [touching];
-    const drawn = drawMeasuredSpecimen(node, null, { canvas: "m" });
+    const drawn = drawPicture(node, null, { canvas: "m", measure: true });
     await vi.advanceTimersByTimeAsync(200);
     await expect(drawn).resolves.toEqual({
       findings: [touching],
       picture: "data:image/png;base64,AA",
+      undrawn: [],
     });
   });
 
@@ -207,10 +214,23 @@ describe("drawMeasuredSpecimen", () => {
     checks = () => {
       throw new Error("no layout");
     };
-    const drawn = drawMeasuredSpecimen(node, null, { canvas: "t" });
+    const drawn = drawPicture(node, null, { canvas: "t", measure: true });
     await vi.advanceTimersByTimeAsync(200);
     await expect(drawn).resolves.toEqual({
       picture: "data:image/png;base64,AA",
+      undrawn: [],
+    });
+  });
+
+  it("names the images its picture could not draw, and measures nothing unasked (ADR 0166)", async () => {
+    const icon = "https://cdn.example/icons/heart.svg";
+    preview = fakePreview("data:image/png;base64,AA", [], 0, [icon]).value;
+    checks = () => [touching];
+    const drawn = drawPicture(node, null, { canvas: "u" });
+    await vi.advanceTimersByTimeAsync(200);
+    await expect(drawn).resolves.toEqual({
+      picture: "data:image/png;base64,AA",
+      undrawn: [icon],
     });
   });
 });

@@ -7,10 +7,14 @@
  */
 import path from "node:path";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";
+import { REMOTE_IMAGE_ROUTE } from "@ultrapaint/contracts/screenshots";
 import { Effect, FileSystem } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { ServerConfig } from "./config.ts";
+import { fromEditor, originRefused } from "./origins.ts";
 import { OpenProject } from "./project.ts";
 import { imageType, ProjectImages } from "./services/project-images.ts";
+import { RemoteImages } from "./services/remote-images.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
 
 export const ASSET_ROUTE = "/api/asset";
@@ -118,6 +122,42 @@ export const ProjectImageRoute = HttpRouter.use(
           contentType: type,
           headers: IMAGE_HEADERS,
         });
+      })
+    );
+  })
+);
+
+/**
+ * An image from the web, for a picture the editor takes (ADR 0166): `GET /api/remote-image?url=`.
+ * The editor's page in the desktop app connects to its own servers only (ADR 0100). Answered to
+ * the editor alone, since it reaches out of the machine; what is not an image, or not to be had,
+ * is not found.
+ */
+export const RemoteImageRoute = HttpRouter.use(
+  Effect.fnUntraced(function* (router) {
+    const images = yield* RemoteImages;
+    const { allowedOrigins } = yield* ServerConfig;
+    yield* router.add(
+      "GET",
+      REMOTE_IMAGE_ROUTE,
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        if (!fromEditor(request.headers, allowedOrigins)) {
+          return originRefused();
+        }
+        const url =
+          new URL(request.url, "http://localhost").searchParams.get("url") ??
+          "";
+        return yield* images.get(url).pipe(
+          Effect.map(({ bytes, type }) =>
+            HttpServerResponse.uint8Array(bytes, {
+              contentType: type,
+              headers: IMAGE_HEADERS,
+            })
+          ),
+          // Why it is not given is the picture's to say, by its URL: the editor knows it.
+          Effect.catchTag("RemoteImageRefused", () => Effect.succeed(notFound))
+        );
       })
     );
   })

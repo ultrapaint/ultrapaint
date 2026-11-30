@@ -145,6 +145,8 @@ export interface MeasuredPicture {
   readonly findings?: readonly RenderedFinding[];
   /** A PNG data URL, or null when it could not be drawn. */
   readonly picture: string | null;
+  /** The images the picture could not draw, as the design names them (ADR 0166). */
+  readonly undrawn: readonly string[];
 }
 
 /** The checks on the frame as it is drawn; none when they could not run. */
@@ -215,12 +217,16 @@ const draw = (
     // A frame that has not drawn in time is not used again: the next picture opens one anew.
     if (!(await rendered(id, RENDER_MS))) {
       close();
-      return { picture: null };
+      return { picture: null, undrawn: [] };
     }
     await settle();
-    const picture = await captureWithin(options.nodeId, close);
+    const shot = await captureWithin(options.nodeId, close);
+    const picture = shot?.dataUrl ?? null;
+    const undrawn = shot?.undrawn ?? [];
     const findings = measure && picture !== null ? measured(host) : undefined;
-    return findings === undefined ? { picture } : { findings, picture };
+    return findings === undefined
+      ? { picture, undrawn }
+      : { findings, picture, undrawn };
   });
   // A picture that failed fails alone; the next one in line is still drawn.
   queue = task.catch(() => null);
@@ -239,14 +245,18 @@ export const drawSpecimen = (
   draw(node, designSystem, options, false).then(({ picture }) => picture);
 
 /**
- * A PNG of a page for the review, and what the groups-apart and touching-rows checks measured
- * on it once its frame settled (ADR 0081); the picture alone when they could not run.
+ * A PNG of the node, and the images it could not draw (ADR 0166). With `measure`, for the
+ * review's picture of a page, what the groups-apart and touching-rows checks measured on it once
+ * its frame settled (ADR 0081); the picture alone when they could not run.
  */
-export const drawMeasuredSpecimen = (
+export const drawPicture = (
   node: DesignNode,
   designSystem: DesignSystem | null,
-  options: SpecimenOptions = {}
-): Promise<MeasuredPicture> => draw(node, designSystem, options, true);
+  {
+    measure = false,
+    ...options
+  }: SpecimenOptions & { readonly measure?: boolean } = {}
+): Promise<MeasuredPicture> => draw(node, designSystem, options, measure);
 
 /** A short, stable key for what thumbnails were drawn from. */
 export const hashOf = (text: string) => {

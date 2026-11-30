@@ -13,7 +13,7 @@
   "dependencies": {
     "@ultrapaint/contracts": "workspace:*",
     "@ultrapaint/design-document": "workspace:*",
-    "html-to-image": "^1.11.13"
+    "html-to-image": "1.11.13"
   },
   "devDependencies": {
     "happy-dom": "^20.14.5",

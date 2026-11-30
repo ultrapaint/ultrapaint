@@ -3,6 +3,12 @@ import { DesignNode } from "./document.ts";
 import { RenderMode } from "./preview.ts";
 
 /**
+ * Where the server answers with an image from the web, for a picture the editor takes
+ * (`?url=`, ADR 0166): the desktop app's page connects to nothing but its own servers (ADR 0100).
+ */
+export const REMOTE_IMAGE_ROUTE = "/api/remote-image";
+
+/**
  * A picture an agent asked for. The server has no browser: it asks the editors that are open
  * to draw the node with the preview, and the first that manages answers.
  */
@@ -75,5 +81,10 @@ export const ScreenshotResult = Schema.Struct({
   findings: Schema.optional(Schema.Array(RenderedFinding)),
   problem: Schema.optional(Schema.String),
   requestId: Schema.String,
+  /**
+   * The images the picture could not draw, by the design's `src` or `url()` (ADR 0166): a mask
+   * drawn clear, anything else grey. Absent when it drew them all.
+   */
+  undrawn: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ScreenshotResult = typeof ScreenshotResult.Type;

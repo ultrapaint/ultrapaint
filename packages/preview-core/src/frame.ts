@@ -26,7 +26,6 @@ import {
   underlinedThrough,
 } from "@ultrapaint/design-document/text-runs";
 import { findNode, sameJson } from "@ultrapaint/design-document/tree";
-import { toCanvas, toPng } from "html-to-image";
 import {
   chainAt,
   directText,
@@ -36,6 +35,7 @@ import {
 } from "./dom.ts";
 import { clearHost, showHost, writeClasses, writeStyle } from "./frame-host.ts";
 import { elementAt, type HitScope } from "./hit.ts";
+import { imageSource, pictureOf } from "./picture.ts";
 import type {
   FrameRect,
   FrameRuntime,
@@ -48,7 +48,7 @@ import type {
   RenderRequest,
   RenderToCanvas,
 } from "./preview.ts";
-import { renderSetup } from "./render-setup.ts";
+import { renderSetup, srcOf } from "./render-setup.ts";
 import {
   BODY_ATTRIBUTE,
   frameSheet,
@@ -90,15 +90,11 @@ const WHOLE_RE = /^\d+$/;
 const SHARP_CROP_WIDTH = 800;
 
 /**
- * Every image of a canvas is one URL told apart by its query, and html-to-image caches what it
- * fetched by the URL without its query unless told otherwise. An image it cannot fetch (a server
- * that sends no CORS header, as avatar services often do) draws as a grey placeholder: without
- * one, that image failed the whole picture, and every `get_screenshot` of its page.
+ * html-to-image caches what it fetched (the fonts, now that a picture takes its own images) by
+ * the URL without its query unless told otherwise.
  */
 const PICTURE_OPTIONS = {
   cacheBust: true,
-  imagePlaceholder:
-    "data:image/gif;base64,R0lGODlhAQABAIAAAMzMzAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==",
   includeQueryParams: true,
 };
 
@@ -824,12 +820,19 @@ const mountFrame = (
     }
   };
 
+  const source = imageSource(input.remoteImages);
+  /** A picture's images that could not be drawn, as the design names them. */
+  const named = (undrawn: readonly string[]) =>
+    undrawn.map((url) => srcOf(input.assets, url));
+
   const captureOf = async (target: HTMLElement, nodeId: string | undefined) => {
     if (nodeId === undefined) {
-      return await toPng(target, {
-        ...PICTURE_OPTIONS,
-        pixelRatio: mode === "fit" ? 2 : 1,
-      });
+      const { canvas: drawn, undrawn } = await pictureOf(
+        target,
+        { ...PICTURE_OPTIONS, pixelRatio: mode === "fit" ? 2 : 1 },
+        source
+      );
+      return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
     }
     const els = elementsOf(nodeId, shadow);
     if (els.length === 0) {
@@ -839,7 +842,11 @@ const mountFrame = (
     const node = toFrame(unionRect(els), at);
     const origin = toFrame(target.getBoundingClientRect(), at);
     const pixelRatio = mode === "fit" || node.width <= SHARP_CROP_WIDTH ? 2 : 1;
-    const whole = await toCanvas(target, { ...PICTURE_OPTIONS, pixelRatio });
+    const { canvas: whole, undrawn } = await pictureOf(
+      target,
+      { ...PICTURE_OPTIONS, pixelRatio },
+      source
+    );
     const x = Math.max(0, Math.floor((node.x - origin.x) * pixelRatio));
     const y = Math.max(0, Math.floor((node.y - origin.y) * pixelRatio));
     const width = Math.min(whole.width - x, Math.ceil(node.width * pixelRatio));
@@ -856,7 +863,7 @@ const mountFrame = (
     cut
       .getContext("2d")
       ?.drawImage(whole, x, y, width, height, 0, 0, width, height);
-    return cut.toDataURL("image/png");
+    return { dataUrl: cut.toDataURL("image/png"), undrawn: named(undrawn) };
   };
 
   /** The element drawn under a point of the frame. */

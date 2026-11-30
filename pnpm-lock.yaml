@@ -535,7 +535,7 @@ importers:
         specifier: workspace:*
         version: link:../design-document
       html-to-image:
-        specifier: ^1.11.13
+        specifier: 1.11.13
         version: 1.11.13
     devDependencies:
       happy-dom:

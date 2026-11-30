@@ -36,10 +36,15 @@ export class ScreenshotFailure extends Schema.TaggedError<ScreenshotFailure>()(
   { message: Schema.String }
 ) {}
 
-/** A picture, and what the checks measured on it when they were asked for (ADR 0081). */
-export interface CheckedPicture {
-  readonly findings: readonly RenderedFinding[];
+/** A picture, and the images it could not draw, by the design's `src` or `url()` (ADR 0166). */
+export interface Picture {
   readonly png: Uint8Array;
+  readonly undrawn: readonly string[];
+}
+
+/** A picture, and what the checks measured on it when they were asked for (ADR 0081). */
+export interface CheckedPicture extends Picture {
+  readonly findings: readonly RenderedFinding[];
 }
 
 /**
@@ -70,7 +75,7 @@ export class Screenshots extends Context.Service<
     /** A PNG of the node, drawn by one of the open editors. */
     readonly capture: (
       request: Omit<ScreenshotRequest, "requestId" | "checks">
-    ) => Effect.Effect<Uint8Array, ScreenshotFailure>;
+    ) => Effect.Effect<Picture, ScreenshotFailure>;
     /**
      * A PNG of the page for the review, with what the editor's checks measured on the page it
      * drew (ADR 0081): none from an editor that does not measure, or whose measuring failed.
@@ -146,7 +151,8 @@ export class Screenshots extends Context.Service<
       const capture = Effect.fn("Screenshots.capture")(function* (
         request: Omit<ScreenshotRequest, "requestId" | "checks">
       ) {
-        return (yield* ask(request)).png;
+        const { png, undrawn } = yield* ask(request);
+        return { png, undrawn };
       });
 
       const captureChecked = Effect.fn("Screenshots.captureChecked")(function* (
@@ -160,6 +166,7 @@ export class Screenshots extends Context.Service<
         findings,
         problem,
         requestId,
+        undrawn,
       }: ScreenshotResult) {
         const png = dataUrl?.startsWith(PNG_DATA_URL) ? dataUrl : undefined;
         // Drawn, even too late for whoever asked: the preview draws again.
@@ -175,6 +182,7 @@ export class Screenshots extends Context.Service<
           yield* Deferred.succeed(entry.deferred, {
             findings: findings ?? [],
             png: new Uint8Array(bytes),
+            undrawn: undrawn ?? [],
           });
           return;
         }

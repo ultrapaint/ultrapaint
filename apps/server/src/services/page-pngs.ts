@@ -238,7 +238,7 @@ export class PagePngs extends Context.Service<
           yield* Effect.orDie(
             writeAtomic(
               absPng,
-              withPngText(picture.value, KEYWORD, keyFor(now.value.hash))
+              withPngText(picture.value.png, KEYWORD, keyFor(now.value.hash))
             )
           );
           return "drawn" as const;

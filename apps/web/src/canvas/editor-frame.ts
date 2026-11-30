@@ -38,6 +38,7 @@ import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { RenderMode } from "@ultrapaint/contracts/preview";
 import type {
   FrameEvents,
+  FramePicture,
   FrameRect,
   RenderRequest as FrameRequest,
   FrameRuntime,
@@ -596,8 +597,8 @@ export class EditorFrame {
     return this.mount?.runtime.measure(nodeIds) ?? {};
   }
 
-  /** A PNG of what the frame draws, or of one node of it in place. */
-  screenshot(nodeId?: string): Promise<string | null> {
+  /** A picture of what the frame draws, or of one node of it in place. */
+  screenshot(nodeId?: string): Promise<FramePicture | null> {
     return this.mount?.runtime.screenshot(nodeId) ?? Promise.resolve(null);
   }
 

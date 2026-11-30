@@ -17,7 +17,11 @@ import {
 } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { AppLog } from "./app-log.ts";
-import { AssetRoute, ProjectImageRoute } from "./asset-route.ts";
+import {
+  AssetRoute,
+  ProjectImageRoute,
+  RemoteImageRoute,
+} from "./asset-route.ts";
 import { ApplicationLayer, ServerAdapters } from "./composition.ts";
 import {
   connectHost,
@@ -29,6 +33,7 @@ import {
 import { editorBuild } from "./editor-build.ts";
 import { EditorsConnected } from "./editors-connected.ts";
 import { ListenPort } from "./listen-port.ts";
+import { originAllowed, originRefused } from "./origins.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
 import { RpcHandlers } from "./rpc-handlers.ts";
 import { Announce } from "./run-file.ts";
@@ -66,26 +71,6 @@ const HostGuard = HttpRouter.middleware(
 
 /** The name a Figma file's upload carries, URI-encoded (`/api/figma/import`). */
 const FIG_HEADER = "x-file-name";
-
-const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-
-/** The page came from this server, whatever address it was reached at. */
-const sameOrigin = (origin: string, host: string | undefined) =>
-  host !== undefined && URL.canParse(origin) && new URL(origin).host === host;
-
-/**
- * Whether a request may be answered: a browser page is let in when it came from this machine,
- * from this server's own address, or from an origin it was told of (the desktop app's own
- * editor, ADR 0100); a native client sends no origin.
- */
-const originAllowed = (
-  { host, origin }: Readonly<Record<string, string | undefined>>,
-  allowed: readonly string[]
-) =>
-  !origin ||
-  LOCAL_ORIGIN_RE.test(origin) ||
-  sameOrigin(origin, host) ||
-  allowed.includes(origin);
 
 /**
  * A page from an origin the server was told of (`--allowed-origin`: the desktop app's own
@@ -128,9 +113,6 @@ const AllowedOrigins = HttpRouter.middleware(
   ),
   { global: true }
 );
-
-const originRefused = () =>
-  HttpServerResponse.text("origin not allowed", { status: 403 });
 
 /**
  * The editor's API: one WebSocket that carries every RPC and every event stream. A browser
@@ -423,6 +405,7 @@ const Routes = Layer.mergeAll(
   FigmaImportRoute,
   AssetRoute,
   ProjectImageRoute,
+  RemoteImageRoute,
   McpRoute,
   StaticRoute,
   Boot

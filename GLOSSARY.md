@@ -689,6 +689,10 @@ refactor and the board view left.
   (`Screenshots`, `PreviewState`): still asked, but waited for 5 seconds, not 30, and the agent
   told to have the person reload the editor, until a picture is drawn again. Before its first
   picture it is _starting_, and an unanswered request says it may be.
+- **Undrawn image**: an image a picture could not have (ADR 0166, `undrawn`): a mask drawn clear,
+  anything else grey, and named by the design's `src` or URL in the picture's answer and in
+  `get_screenshot`'s. A picture takes its images itself (`pictureOf`), one from the web through the
+  server's **remote image** route (`/api/remote-image`, `RemoteImages`).
 - **The design's look**: the project's components and the stylesheet drawn from them and the
   design system (`designCss`), set once on the preview (`setLook`, which `followLook` keeps
   current) and shared by every frame; a board's own `css` is the only other stylesheet a frame

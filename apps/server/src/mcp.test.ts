@@ -2587,6 +2587,36 @@ describe("get_screenshot", () => {
         );
       })
   );
+
+  inAProject(
+    "names beside the picture the images the editor could not draw, so their places are not read as the design (ADR 0166)",
+    () =>
+      Effect.gen(function* () {
+        const screenshots = yield* Screenshots;
+        const icon = "https://cdn.example/icons/heart.svg";
+        // This test is the editor: its picture could not have the icon.
+        yield* Effect.forkScoped(
+          screenshots.requests.pipe(
+            Stream.tap((asked) =>
+              screenshots.deliver({
+                dataUrl:
+                  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                requestId: asked.requestId,
+                undrawn: [icon, "assets/logo.svg"],
+              })
+            ),
+            Stream.runHead
+          ),
+          { startImmediately: true }
+        );
+        yield* Stream.runHead(
+          screenshots.editors.pipe(Stream.filter((n) => n > 0))
+        );
+        const line = textOf(yield* shoot({ route: "/home" }));
+        assert.include(line, `${icon}, assets/logo.svg`);
+        assert.include(line, "not as designed");
+      })
+  );
 });
 
 describe("get_screenshot, once the preview stopped drawing", () => {

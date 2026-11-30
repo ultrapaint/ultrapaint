@@ -399,6 +399,33 @@ describe("server over WebSocket RPC", () => {
       })
   );
 
+  onAServer(
+    "fetches an image from the web for the editor alone, never for another site's page (ADR 0166)",
+    () =>
+      Effect.gen(function* () {
+        const { port } = yield* TestEnv;
+        const host = `127.0.0.1:${port}`;
+        // Nothing answers there: an editor let in is told it is not found.
+        const target = `/api/remote-image?url=${encodeURIComponent("http://127.0.0.1:9/x.svg")}`;
+        const status = (headers: Record<string, string>) =>
+          statusOf(port, target, { Host: host, ...headers });
+        assert.strictEqual(yield* status({ Origin: APP_ORIGIN }), 404);
+        assert.strictEqual(
+          yield* status({ "Sec-Fetch-Site": "same-origin" }),
+          404
+        );
+        // An image on another site's page sends no origin; a fetch of that page sends its own.
+        assert.strictEqual(
+          yield* status({ "Sec-Fetch-Site": "cross-site" }),
+          403
+        );
+        assert.strictEqual(
+          yield* status({ Origin: "https://elsewhere.example" }),
+          403
+        );
+      })
+  );
+
   onAServer("takes a Figma file from the desktop app's own editor", () =>
     Effect.gen(function* () {
       const { port } = yield* TestEnv;

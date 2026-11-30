@@ -127,7 +127,7 @@ const collectAttachments = async (
   if (!shotOf) {
     return attachments;
   }
-  const dataUrl = await frameOf(shotOf.frameId).screenshot();
+  const dataUrl = (await frameOf(shotOf.frameId).screenshot())?.dataUrl;
   if (!dataUrl) {
     throw new Error(`The screenshot of ${shotOf.name} couldn’t be taken`);
   }

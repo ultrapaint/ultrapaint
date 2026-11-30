@@ -39,6 +39,19 @@ export const assetUrlOf = (
   return `${assets}?${query.toString()}`;
 };
 
+/**
+ * What an image's URL is in the design: the file `assetUrlOf` gave the server's URL of
+ * (`assets/hero.png`), any other URL as it is.
+ */
+export const srcOf = (assets: string, url: string): string => {
+  const at = new URL(url, "http://localhost");
+  const base = new URL(assets, "http://localhost");
+  const src = at.searchParams.get("src");
+  return at.origin === base.origin && at.pathname === base.pathname && src
+    ? src
+    : url;
+};
+
 /** The setup frame `options` of the preview `input` mounts its renderer with. */
 export const renderSetup = (
   input: Pick<PreviewSetup, "assets">,

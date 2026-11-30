@@ -4,13 +4,13 @@
  * cannot draw says why, so the server is not left waiting on it.
  */
 import type { ScreenshotRequest } from "@ultrapaint/contracts/screenshots";
-import { drawMeasuredSpecimen, drawSpecimen } from "../canvas/specimens.ts";
+import { drawPicture } from "../canvas/specimens.ts";
 import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
 
 /**
- * The picture asked for, and with `checks` what the checks measured on it (ADR 0081): the
- * review's picture of a page.
+ * The picture asked for, the images it could not draw (ADR 0166), and with `checks` what the
+ * checks measured on it (ADR 0081): the review's picture of a page.
  */
 const draw = async (request: ScreenshotRequest) => {
   const { designSystem } = useDesignSystem.getState();
@@ -21,14 +21,20 @@ const draw = async (request: ScreenshotRequest) => {
     width: request.width,
     ...(request.nodeId !== undefined && { nodeId: request.nodeId }),
   };
-  const { findings, picture: dataUrl } = request.checks
-    ? await drawMeasuredSpecimen(request.root, designSystem, options)
-    : {
-        findings: undefined,
-        picture: await drawSpecimen(request.root, designSystem, options),
-      };
+  const {
+    findings,
+    picture: dataUrl,
+    undrawn,
+  } = await drawPicture(request.root, designSystem, {
+    ...options,
+    measure: request.checks === true,
+  });
   return dataUrl
-    ? { dataUrl, ...(findings !== undefined && { findings }) }
+    ? {
+        dataUrl,
+        ...(findings !== undefined && { findings }),
+        ...(undrawn.length > 0 && { undrawn }),
+      }
     : {
         problem:
           "the preview could not draw it: it did not render in time, or the node draws nothing",

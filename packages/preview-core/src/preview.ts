@@ -209,8 +209,8 @@ export interface FrameRuntime {
    */
   readonly pageAt: (x: number, y: number) => readonly string[];
   readonly render: (request: RenderRequest) => void;
-  /** A PNG of what the frame draws, or of one node of it in place. */
-  readonly screenshot: (nodeId?: string) => Promise<string | null>;
+  /** A picture of what the frame draws, or of one node of it in place. */
+  readonly screenshot: (nodeId?: string) => Promise<FramePicture | null>;
   readonly scrollIntoView: (nodeId: string) => void;
   /** How the frame is shown from now on: what is left out stays as it was. */
   readonly show: (shown: Partial<FrameShown>) => void;
@@ -218,6 +218,14 @@ export interface FrameRuntime {
   readonly skeleton: (nodeIds: readonly string[]) => void;
   readonly unmount: () => void;
   readonly watchRects: (nodeIds: readonly string[]) => void;
+}
+
+/** A picture a frame took: a PNG, and the images it could not draw (ADR 0166). */
+export interface FramePicture {
+  /** PNG data URL. */
+  readonly dataUrl: string;
+  /** By the design's `src` or `url()`, each once; empty when it drew them all. */
+  readonly undrawn: readonly string[];
 }
 
 /** How the editor shows a frame, which the core writes on its host. */
@@ -255,6 +263,11 @@ export interface PreviewSetup {
   readonly assets: string;
   /** The components' own stylesheet, which every frame adopts first (ADR 0040). */
   readonly css?: string | undefined;
+  /**
+   * Where the server fetches an image from the web for a picture (`/api/remote-image`, ADR
+   * 0166): the editor's page may connect to its own servers only (ADR 0100).
+   */
+  readonly remoteImages: string;
   /** Written on every frame as `data-theme`. */
   readonly theme: string;
 }

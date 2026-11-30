@@ -4,6 +4,7 @@
  * project with no code at all draws the same.
  */
 
+import { REMOTE_IMAGE_ROUTE } from "@ultrapaint/contracts/screenshots";
 import { createPreview } from "@ultrapaint/preview-core/frame";
 import type { Preview } from "@ultrapaint/preview-core/preview";
 import { renderToCanvas } from "@ultrapaint/renderer-react/render";
@@ -27,6 +28,7 @@ export const thePreview = (): Preview => {
     preview = createPreview(renderToCanvas, {
       assets: assetsAddress(),
       css: SYSTEM_COMPONENTS_CSS,
+      remoteImages: serverAddress(REMOTE_IMAGE_ROUTE),
       theme: "light",
     });
     previewLoaded(preview);
