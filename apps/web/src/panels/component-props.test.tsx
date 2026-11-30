@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+import "../testing/fake-browser.ts";
+import type { JsonValue } from "@ultrapaint/contracts/base";
+import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
+import type { InstanceNode } from "@ultrapaint/contracts/document";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ComponentProps } from "./component-props.tsx";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let mounted: Root;
+let container: HTMLElement;
+let set: [string, JsonValue][];
+
+const placed = (
+  component: string,
+  props: Record<string, JsonValue>
+): InstanceNode => ({
+  component,
+  from: SYSTEM_FROM,
+  id: "c",
+  props,
+  type: "instance",
+});
+
+const show = (node: InstanceNode) =>
+  act(() =>
+    mounted.render(
+      <ComponentProps
+        node={node}
+        onSet={(name, value) => set.push([name, value])}
+        title="Component"
+      />
+    )
+  );
+
+const field = (name: string) =>
+  container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
+
+/** Types into a field as React hears it, then leaves it. */
+const typeAndLeave = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.blur();
+  });
+
+beforeEach(() => {
+  set = [];
+  container = document.createElement("div");
+  document.body.append(container);
+  mounted = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => mounted.unmount());
+  container.remove();
+});
+
+describe("a list prop in the inspector (UP-250)", () => {
+  it("is edited as its labels between commas, a RadioGroup's options as a Select's", () => {
+    show(placed("RadioGroup", { items: ["Starter", "Pro", "Enterprise"] }));
+    const items = field("items");
+    expect(items?.value).toBe("Starter, Pro, Enterprise");
+    typeAndLeave(items as HTMLInputElement, "Starter, Pro , ,Team");
+    expect(set).toEqual([["items", ["Starter", "Pro", "Team"]]]);
+  });
+
+  it("sits beside a RadioGroup's selected option, its orientation and disabled, each a field of its own", () => {
+    show(placed("RadioGroup", { items: ["Starter", "Pro"], value: "Pro" }));
+    expect(field("value")?.value).toBe("Pro");
+    expect(container.querySelector('[aria-label="disabled"]')).not.toBeNull();
+    expect(container.textContent).toContain("orientation");
+  });
+
+  it("goes back to the default when emptied", () => {
+    show(placed("Select", { items: ["Active", "Paused"] }));
+    typeAndLeave(field("items") as HTMLInputElement, " ");
+    expect(set).toEqual([["items", null]]);
+  });
+
+  it("is shown as it is while a label has a comma, which typing would split", () => {
+    show(placed("Select", { items: ["Pro, monthly", "Pro, yearly"] }));
+    expect(field("items")).toBeNull();
+    expect(container.textContent).toContain("Pro, monthly");
+  });
+
+  it("is shown as it is while an item has a picture, which a label cannot say", () => {
+    show(
+      placed("Select", {
+        items: [{ image: "ada.png", label: "Ada" }, "Grace"],
+      })
+    );
+    expect(field("items")).toBeNull();
+    expect(container.textContent).toContain("ada.png");
+  });
+});

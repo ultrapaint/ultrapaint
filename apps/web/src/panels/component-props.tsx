@@ -244,6 +244,87 @@ const TextControl = ({
   );
 };
 
+/** Labels typed between commas, as a list prop's string is read: each trimmed, none empty. */
+const splitLabels = (typed: string): string[] =>
+  typed
+    .split(",")
+    .map((label) => label.trim())
+    .filter((label) => label !== "");
+
+/**
+ * The labels of a list prop a field can show and write back as they are: its items' labels, or
+ * null for a list it cannot say as labels between commas (an item with a picture, a label with a
+ * comma in it, a value that is no list), which is shown as it is.
+ */
+const labelsOf = (value: JsonValue): string[] | null => {
+  if (value === null) {
+    return [];
+  }
+  if (typeof value === "string") {
+    return splitLabels(value);
+  }
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const labels = value.map((item) => {
+    if (typeof item === "string") {
+      return item;
+    }
+    const labelOnly =
+      typeof item === "object" &&
+      item !== null &&
+      !Array.isArray(item) &&
+      typeof item.label === "string" &&
+      Object.keys(item).every((key) => key === "label");
+    return labelOnly ? (item.label as string) : null;
+  });
+  return labels.every((label) => label !== null && !label.includes(","))
+    ? (labels as string[])
+    : null;
+};
+
+/** A list of labels, a Select's or a RadioGroup's items, typed between commas. */
+const ListControl = ({
+  name,
+  labels,
+  mixed,
+  onSet,
+}: {
+  name: string;
+  labels: readonly string[];
+  mixed: boolean;
+  onSet: SetProp;
+}) => {
+  const [draft, setDraft] = useDraft<string>();
+  const onBlur = () => {
+    if (draft === null) {
+      return;
+    }
+    setDraft(null);
+    const typed = splitLabels(draft);
+    onSet(name, typed.length === 0 ? null : typed);
+  };
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+    setDraft(e.target.value);
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    blurOnEnter(e);
+    if (e.key === "Escape") {
+      setDraft(null);
+    }
+  };
+  return (
+    <Input
+      aria-label={name}
+      className="font-body"
+      onBlur={onBlur}
+      onChange={onChange}
+      onKeyDown={onKeyDown}
+      placeholder={mixed ? MIXED : "Separated by commas"}
+      value={draft ?? labels.join(", ")}
+    />
+  );
+};
+
 /** A prop's control, by its type; one the catalogue does not declare shown as it is. */
 const PropControl = ({
   name,
@@ -281,6 +362,17 @@ const PropControl = ({
   if (kind === "number") {
     return (
       <NumberControl mixed={mixed} name={name} onSet={onSet} value={value} />
+    );
+  }
+  const labels = kind === "list" ? labelsOf(value) : null;
+  if (labels) {
+    return (
+      <ListControl
+        labels={mixed ? [] : labels}
+        mixed={mixed}
+        name={name}
+        onSet={onSet}
+      />
     );
   }
   if (kind !== "string") {
