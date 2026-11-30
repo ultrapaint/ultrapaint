@@ -15,6 +15,7 @@ import {
   goneThemeOf,
   onGrid,
   overlapsOf,
+  pictureFrameOf,
   pinnedFrames,
   placeArrivals,
   placeAtRowEnd,
@@ -682,6 +683,51 @@ describe("goneThemeOf", () => {
 
   it("names none for a theme there is", () => {
     expect(goneThemeOf(page, "sepia", ["light", "sepia"])).toBeUndefined();
+  });
+});
+
+describe("pictureFrameOf (ADR 0178)", () => {
+  const page: FrameLayout = {
+    ...frame(0, 0),
+    theme: "dim",
+    views: [{ ...view("w390-dark", 1520, 0, 390, 844), theme: "dark" }],
+  };
+
+  it("is the page's frame in its own theme", () => {
+    expect(pictureFrameOf(page)).toEqual({ frame: page, theme: "dim" });
+  });
+
+  it("is in the theme of the one view at the width asked", () => {
+    expect(pictureFrameOf(page, 390).theme).toBe("dark");
+  });
+
+  it("is in the page's theme at a width no view is drawn at", () => {
+    expect(pictureFrameOf(page, 768).theme).toBe("dim");
+  });
+
+  it("is the desktop's size for a page with no frame", () => {
+    expect(pictureFrameOf(undefined)).toEqual({
+      frame: { height: 900, width: 1440 },
+      theme: undefined,
+    });
+  });
+});
+
+describe("sizeFrame's theme (ADR 0178)", () => {
+  it("sets the page's own theme", () => {
+    expect(sizeFrame(frame(0, 0), { theme: "dark" }).theme).toBe("dark");
+  });
+
+  it("takes it off for null", () => {
+    expect(
+      sizeFrame({ ...frame(0, 0), theme: "dark" }, { theme: null })
+    ).not.toHaveProperty("theme");
+  });
+
+  it("keeps it when none is given", () => {
+    expect(
+      sizeFrame({ ...frame(0, 0), theme: "dark" }, { height: 1200 }).theme
+    ).toBe("dark");
   });
 });
 

@@ -5,12 +5,14 @@
  * frame draws them (ADR 0040), then captured; for the review's picture, measured too (ADR 0081).
  */
 
+import { frameThemeOf } from "@ultrapaint/contracts/canvas-layout";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { RenderMode } from "@ultrapaint/contracts/preview";
 import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import {
   breakpointAt,
   breakpointsOf,
@@ -138,8 +140,30 @@ interface SpecimenOptions {
   readonly nodeId?: string;
   /** Image pixels to a CSS pixel; the frame's own when absent (ADR 0169). */
   readonly scale?: number;
+  /**
+   * The theme it is drawn in, over the canvas's (ADR 0178): one the design system does not have
+   * is drawn in its default (`frameThemeOf`).
+   */
+  readonly theme?: string;
   readonly width?: number;
 }
+
+/** The canvas's defaults, in the theme asked for when one is. */
+const inTheme = (
+  defaults: PageDefaults | undefined,
+  designSystem: DesignSystem | null,
+  theme: string | undefined
+): PageDefaults | undefined => {
+  const drawn = frameThemeOf(
+    theme === undefined ? undefined : { theme },
+    null,
+    defaults?.theme,
+    designSystem ? themesOf(designSystem) : undefined
+  );
+  return drawn === undefined || drawn === defaults?.theme
+    ? defaults
+    : { ...defaults, theme: drawn };
+};
 
 /** A picture of a node, and what the checks measured on the page drawn. */
 export interface MeasuredPicture {
@@ -208,7 +232,11 @@ const draw = (
       options.width ?? WIDTH,
       options.height ?? HEIGHT
     );
-    const defaults = await defaultsWithin(options.canvas ?? "");
+    const defaults = inTheme(
+      await defaultsWithin(options.canvas ?? ""),
+      designSystem,
+      options.theme
+    );
     // As the page is at the window's width: its breakpoints' values (ADR 0036).
     const breakpoints = breakpointsOf(designSystem);
     const at = breakpointAt(breakpoints, options.width ?? WIDTH)?.name;

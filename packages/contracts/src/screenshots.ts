@@ -33,6 +33,11 @@ export const ScreenshotRequest = Schema.Struct({
    * frame's own, 1 for a whole page, as an agent's picture, the review's and `pagePngs` take.
    */
   scale: Schema.optional(Schema.Number),
+  /**
+   * The theme it is drawn in, over the canvas's (ADR 0178): a page's own, or a view's. One the
+   * design system does not have is drawn in its default; the canvas's when absent.
+   */
+  theme: Schema.optional(Schema.String),
   width: Schema.Number,
 });
 export type ScreenshotRequest = typeof ScreenshotRequest.Type;

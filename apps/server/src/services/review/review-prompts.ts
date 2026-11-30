@@ -26,6 +26,13 @@ import {
   shownRequest,
 } from "./review-rounds.ts";
 
+/** A view of a page in a theme of its own, as the editor draws it (PNG, base64). */
+export interface ThemeView {
+  readonly data: string;
+  readonly theme: string;
+  readonly width: number;
+}
+
 /** A page as a review model is shown it. */
 export interface PageView {
   /**
@@ -43,6 +50,8 @@ export interface PageView {
     | { readonly data: string; readonly kind: "png" }
     | { readonly kind: "none"; readonly why: string };
   readonly route?: string | undefined;
+  /** Its views in a theme of their own, each drawn in it at its width (ADR 0178). */
+  readonly themeViews?: readonly ThemeView[] | undefined;
   /**
    * The nodes the turns the round covers touched on it (ADR 0171), what the review judges; none
    * when it judges the whole page: one the turns made, or with no before.
@@ -277,6 +286,13 @@ export const reviewerPrompt = (
           },
         ]
       : []),
+    ...(page.themeViews ?? []).flatMap((view): ContentBlock[] => [
+      {
+        text: `The same page in the ${view.theme} theme, ${view.width}px wide:`,
+        type: "text",
+      },
+      { data: view.data, mimeType: "image/png", type: "image" },
+    ]),
     {
       text: `Its design document (\`${page.file}\`):\n\n\`\`\`json\n${page.document}\n\`\`\``,
       type: "text",

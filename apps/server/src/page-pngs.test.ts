@@ -116,6 +116,59 @@ describe("page PNGs", () => {
       )
   );
 
+  /** An editor that draws every picture asked, and keeps the theme each was asked in. */
+  const anEditorKeepingThemes = Effect.gen(function* () {
+    const screenshots = yield* Screenshots;
+    const themes = yield* Ref.make<(string | undefined)[]>([]);
+    yield* screenshots.requests.pipe(
+      Stream.runForEach((request) =>
+        Effect.andThen(
+          Ref.update(themes, (all) => [...all, request.theme]),
+          screenshots.deliver({
+            dataUrl: `data:image/png;base64,${PNG}`,
+            requestId: request.requestId,
+          })
+        )
+      ),
+      Effect.forkScoped
+    );
+    yield* Stream.runHead(Stream.filter(screenshots.editors, (n) => n > 0));
+    return themes;
+  });
+  const refreshed = project(Effect.flatMap(PagePngs, (p) => p.refresh));
+  const homeIn = (theme: string) =>
+    project(
+      Effect.flatMap(PagesService, (p) =>
+        p.arrangeFrames("", [{ path: "home.page.json", size: { theme } }])
+      )
+    );
+
+  it.effect("draw a page in its own theme (ADR 0178)", () =>
+    Effect.gen(function* () {
+      const themes = yield* anEditorKeepingThemes;
+      yield* homeIn("dark");
+      yield* refreshed;
+      assert.deepStrictEqual(yield* Ref.get(themes), ["dark"]);
+    }).pipe(
+      Effect.provide(ProjectTest({ settings: { pagePngs: true } })),
+      Effect.scoped
+    )
+  );
+
+  it.effect("draw a page again when its theme changes", () =>
+    Effect.gen(function* () {
+      yield* anEditorKeepingThemes;
+      yield* refreshed;
+      yield* homeIn("dark");
+      assert.deepStrictEqual((yield* refreshed).drawn, [
+        "designs/home.page.png",
+      ]);
+    }).pipe(
+      Effect.provide(ProjectTest({ settings: { pagePngs: true } })),
+      Effect.scoped
+    )
+  );
+
   it.effect(
     "read neither a page nor its PNG again while neither was written",
     () => {

@@ -5,11 +5,13 @@
  * agent works.
  */
 import { Json } from "@ultrapaint/contracts/base";
+import { frameThemeOf } from "@ultrapaint/contracts/canvas-layout";
 import { type Catalogue, metaOf } from "@ultrapaint/contracts/catalogue";
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { type DesignNode, DocOp } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
 import { fillIds } from "@ultrapaint/design-document/ids";
 import { inertFields } from "@ultrapaint/design-document/inert-fields";
@@ -33,6 +35,7 @@ import { EventBus } from "../../events.ts";
 import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { DocumentService } from "../documents.ts";
+import { PagesService } from "../pages.ts";
 import { refusedAt } from "../refused-at.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import {
@@ -182,7 +185,7 @@ const Match = Schema.Struct({
 
 const ReadPage = Tool.make("read_page", {
   description:
-    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. A reference (/orders#c_8x2k1q) names page and node. variation: one not in use, by name. match ($token, CSS or px): the nodes holding it, every page's without route.",
+    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. /orders#c_8x2k1q names page and node. variation: one not in use, by name. match ($token, CSS or px): the nodes holding it, every page's without route.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
@@ -209,6 +212,18 @@ const ReadPage = Tool.make("read_page", {
     outline: Schema.optional(Schema.String),
     /** The files of the canvas's pages a match could not read, and so did not search. */
     skipped: Schema.optional(Schema.Array(Schema.String)),
+    /** The theme the page is drawn in (ADR 0178): its own, else its canvas's; absent for none. */
+    theme: Schema.optional(Schema.String),
+    /** The page's views, each with the theme it is drawn in when one is named. */
+    views: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          theme: Schema.optional(Schema.String),
+          width: Schema.Number,
+        })
+      )
+    ),
   }),
 }).annotateMerge(doing("read"));
 
@@ -537,6 +552,37 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         hash: edited.hash,
         ...(ignored.length > 0 && { ignored: capped(ignored) }),
         ...(warnings.length > 0 && { warnings: capped(warnings) }),
+      };
+    });
+
+    /**
+     * The theme a page is drawn in and its views', as the editor draws them (`frameThemeOf`,
+     * ADR 0178); nothing of a page that names none and has no views.
+     */
+    const themesOfPage = Effect.fnUntraced(function* (page: Page) {
+      const layout = yield* reported(
+        project.use(
+          Effect.flatMap(PagesService, (pages) => pages.readCanvas(page.canvas))
+        )
+      );
+      const { designSystem } = yield* reported(
+        project.use(Effect.flatMap(DesignSystemService, (d) => d.get))
+      );
+      const themes = designSystem ? themesOf(designSystem) : undefined;
+      const frame = layout.frames[page.path];
+      const canvasTheme = layout.defaults?.theme;
+      const theme = frameThemeOf(frame, null, canvasTheme, themes);
+      const views = (frame?.views ?? []).map((v) => {
+        const drawn = frameThemeOf(frame, v.id, canvasTheme, themes);
+        return {
+          id: v.id,
+          ...(drawn !== undefined && { theme: drawn }),
+          width: v.width,
+        };
+      });
+      return {
+        ...(theme !== undefined && { theme }),
+        ...(views.length > 0 && { views }),
       };
     });
 
@@ -872,7 +918,10 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         }
         const at = yield* treeWhere({ canvas, node, route, variation });
         yield* sources.worked(at);
-        return yield* treeRead(at, depth);
+        const read = yield* treeRead(at, depth);
+        return at.page === null
+          ? read
+          : { ...read, ...(yield* themesOfPage(at.page)) };
       }),
     });
   })

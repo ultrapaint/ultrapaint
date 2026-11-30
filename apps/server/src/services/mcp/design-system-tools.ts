@@ -101,7 +101,7 @@ const ReadDesignSystem = Tool.make("read_design_system", {
 
 const WriteDesignSystem = Tool.make("write_design_system", {
   description:
-    'Save designSystem whole or edits to tokens (get_document_format "design-system"), and/or DESIGN.md whole as designMd; refused with why. A token is color-primary, referenced $color-primary.',
+    'Save designSystem whole or edits to tokens (get_document_format "design-system"), and/or DESIGN.md whole as designMd. A token is color-primary, referenced $color-primary.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** The whole of DESIGN.md; the front-matter keys it leaves out are kept. */

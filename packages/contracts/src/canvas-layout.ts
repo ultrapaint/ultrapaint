@@ -394,10 +394,12 @@ export type ViewAsked =
 const askedOf = (asked: ViewAsked) =>
   typeof asked === "number" ? { theme: undefined, width: asked } : asked;
 
-/** What a frame is sized to: a preset, pixels, and its views. */
+/** What a frame is sized to: a preset, pixels, its views, and the theme it is drawn in. */
 export interface FrameSize {
   readonly height?: number | undefined;
   readonly preset?: Exclude<ViewportPreset, "custom"> | undefined;
+  /** The page's own theme (ADR 0178); null takes it off, for its canvas's; kept when absent. */
+  readonly theme?: string | null | undefined;
   /**
    * The views it is drawn in, side by side: each at a width, or a width in a theme. Its views stay
    * as they are when absent; given as widths alone, its views in a theme stay too.
@@ -427,7 +429,8 @@ const withThemeViews = (
 /**
  * The frame sized as asked, where it is: the preset's size or its own, the pixels given over
  * either. It keeps its preset unless pixels are given, which make it custom; its views are the
- * ones given (with its views in a theme, when they are widths alone), or those it has.
+ * ones given (with its views in a theme, when they are widths alone), or those it has; its
+ * theme the one given, none for null, or its own.
  */
 export const sizeFrame = (frame: FrameLayout, size: FrameSize): FrameLayout => {
   const base = size.preset ? presetSize[size.preset] : frame;
@@ -443,9 +446,11 @@ export const sizeFrame = (frame: FrameLayout, size: FrameSize): FrameLayout => {
         }
       )
     : frame.views;
-  const { views: _, ...rest } = frame;
+  const { theme: had, views: _, ...rest } = frame;
+  const theme = size.theme === undefined ? had : (size.theme ?? undefined);
   return {
     ...rest,
+    ...(theme !== undefined && { theme }),
     height,
     preset:
       size.width === undefined && size.height === undefined
@@ -625,12 +630,46 @@ export const frameThemeOf = (
   canvas: string | undefined,
   themes?: readonly string[]
 ): string | undefined => {
-  const own =
-    (view === null ? undefined : viewOf(frame, view)?.theme) ?? frame?.theme;
+  const own = ownThemeOf(frame, view);
   if (own === undefined) {
     return canvas;
   }
   return themes === undefined || themes.includes(own) ? own : themes[0];
+};
+
+/**
+ * The theme a view or a page is set to itself: the view's, else the page's; undefined when it
+ * follows its canvas. A picture taken without the editor's canvas at hand is drawn in it, over
+ * the canvas's (`ScreenshotRequest.theme`).
+ */
+export const ownThemeOf = (
+  frame: Pick<FrameLayout, "theme" | "views"> | undefined,
+  view: string | null
+): string | undefined =>
+  (view === null ? undefined : viewOf(frame, view)?.theme) ?? frame?.theme;
+
+/**
+ * What a picture of a page is drawn at (ADR 0178): its saved frame, or the desktop's size for a
+ * page with none, and its own theme (`ownThemeOf`); a view's at `width`, the one view drawn
+ * there, when a width other than the frame's is asked and one view alone is drawn at it.
+ */
+export const pictureFrameOf = (
+  saved: FrameLayout | undefined,
+  width?: number
+): {
+  frame: Pick<FrameLayout, "height" | "width">;
+  theme: string | undefined;
+} => {
+  const frame = saved ?? presetSize.desktop;
+  const there =
+    width === undefined || width === frame.width
+      ? []
+      : (saved?.views ?? []).filter((v) => v.width === width);
+  const [view] = there;
+  return {
+    frame,
+    theme: ownThemeOf(saved, there.length === 1 && view ? view.id : null),
+  };
 };
 
 /**
@@ -642,8 +681,7 @@ export const goneThemeOf = (
   view: string | null,
   themes: readonly string[]
 ): string | undefined => {
-  const own =
-    (view === null ? undefined : viewOf(frame, view)?.theme) ?? frame?.theme;
+  const own = ownThemeOf(frame, view);
   return own === undefined || themes.includes(own) ? undefined : own;
 };
 

@@ -1,3 +1,4 @@
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
 import type {
@@ -42,6 +43,8 @@ const fakePreview = (
 ) => {
   let unheard = silent;
   const drawn: unknown[] = [];
+  /** The defaults each render drew in: the canvas's, in the theme asked for. */
+  const defaults: unknown[] = [];
   /** The scale each capture was asked at; undefined for the frame's own. */
   const scales: (number | undefined)[] = [];
   const mounted: string[] = [];
@@ -53,8 +56,13 @@ const fakePreview = (
     ) => {
       mounted.push(options.canvas);
       return {
-        render: (request: { renderId: number; root: unknown }) => {
+        render: (request: {
+          defaults?: unknown;
+          renderId: number;
+          root: unknown;
+        }) => {
           drawn.push(request.root);
+          defaults.push(request.defaults);
           if (unheard > 0) {
             unheard -= 1;
             return;
@@ -79,7 +87,7 @@ const fakePreview = (
       } as unknown as FrameRuntime;
     },
   } as unknown as Preview;
-  return { drawn, mounted, scales, unmounted, value };
+  return { defaults, drawn, mounted, scales, unmounted, value };
 };
 
 /** A step of a picture that never settles. */
@@ -223,6 +231,30 @@ describe("drawPicture", () => {
     await vi.advanceTimersByTimeAsync(400);
     await Promise.all([sharp, plain]);
     expect(fake.scales).toEqual([2, undefined]);
+  });
+
+  it("draws in the theme asked for, over the canvas's (ADR 0178)", async () => {
+    const fake = fakePreview("data:image/png;base64,AA");
+    preview = fake.value;
+    provideCanvasDefaults(() =>
+      Promise.resolve({ fill: "$bg", theme: "light" })
+    );
+    const ds = { ...emptyDesignSystem(), themes: ["light", "dark"] };
+    const drawn = drawPicture(node, ds, { canvas: "d", theme: "dark" });
+    await vi.advanceTimersByTimeAsync(200);
+    await drawn;
+    expect(fake.defaults).toEqual([{ fill: "$bg", theme: "dark" }]);
+  });
+
+  it("draws a theme the design system does not have in its default", async () => {
+    const fake = fakePreview("data:image/png;base64,AA");
+    preview = fake.value;
+    provideCanvasDefaults(() => Promise.resolve({ theme: "dark" }));
+    const ds = { ...emptyDesignSystem(), themes: ["light", "dark"] };
+    const drawn = drawPicture(node, ds, { canvas: "e", theme: "sepia" });
+    await vi.advanceTimersByTimeAsync(200);
+    await drawn;
+    expect(fake.defaults).toEqual([{ theme: "light" }]);
   });
 
   it("gives its picture alone when the checks throw", async () => {

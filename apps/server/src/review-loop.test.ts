@@ -1639,6 +1639,60 @@ describe("the checks' findings", () => {
   );
 
   drawnTest(
+    "show the reviewers a page's views in a theme, each drawn in it (ADR 0178)",
+    () =>
+      Effect.gen(function* () {
+        const asked = yield* anEditor();
+        const fs = yield* FileSystem.FileSystem;
+        const { repo } = yield* ThreadFixture;
+        yield* fs.makeDirectory(path.join(repo, "designs"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(repo, "designs/canvas.json"),
+          JSON.stringify({
+            frames: {
+              "home.page.json": {
+                height: 900,
+                preset: "desktop",
+                views: [
+                  { height: 844, id: "w390", width: 390, x: 1520, y: 0 },
+                  {
+                    height: 844,
+                    id: "w390-dark",
+                    theme: "dark",
+                    width: 390,
+                    x: 1990,
+                    y: 0,
+                  },
+                ],
+                width: 1440,
+                x: 0,
+                y: 0,
+              },
+            },
+            version: 1,
+          })
+        );
+        yield* designed();
+        const reviewing = yield* nextReviewer;
+        assert.include(
+          reviewing.turn.texts.join("\n"),
+          "The same page in the dark theme, 390px wide:"
+        );
+        assert.deepStrictEqual(
+          (yield* Ref.get(asked)).map((r) => [r.width, r.theme]),
+          [
+            [1440, undefined],
+            [390, "dark"],
+          ]
+        );
+        yield* reviewing.turn.say(answer([], true));
+        yield* reviewing.turn.end();
+      }).pipe(Effect.scoped)
+  );
+
+  drawnTest(
     "are sent alone when the reviewers approve, the review still ending approved",
     () =>
       Effect.gen(function* () {

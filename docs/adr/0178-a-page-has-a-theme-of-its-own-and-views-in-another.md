@@ -52,11 +52,28 @@ shown (even with one theme left) saying the theme is not in the design system.
 that knows nothing of themes, as `set_frame`'s `views` of widths, sets the views at widths and
 takes none in a theme away; a list that names a view in a theme sets them all.
 
+**Agents and pictures (the story's second stage).** `set_frame` takes a page's `theme` (`""`
+gives it back to its canvas's) and views in a theme as a width and the theme in one string,
+`"390 dark"`, beside plain widths: an object `{width, theme}` costs the MCP tool budget (13,600
+characters, never raised) more than the trims found, and the string reads as the view's label
+does. A theme the design system lacks is refused with the themes it has. `get_screenshot` draws
+a page in its own theme, at a view's width the theme of the one view drawn there, and takes a
+`theme` over either; `read_page` answers with the theme the
+page is drawn in and each view's. The server, which does not read the design system to draw,
+sends a picture's own theme (`ownThemeOf`: the view's, else the page's) in the screenshot request
+(`ScreenshotRequest.theme`) and none for a page that follows its canvas; the editor that draws it
+puts it over the canvas's defaults by `frameThemeOf`, so a theme gone is drawn in the default
+there as on the canvas. The page PNGs, Export screens (`saveTo`, a `theme` given drawing
+them all in it) and the review's picture are each page in its own theme (`pictureFrameOf`), a page
+PNG drawn again when its theme changes; Export screens leave out a view in a theme, the page in
+another theme rather than another width. A review shows the reviewers each of a page's views in
+another theme than the page's, drawn in it at its width, after the page's picture.
+Views at a width alone stay out of the review, as before.
+
 ## Consequences
 
 - Nothing drawn before changes: a page without a theme and views without one draw as they did.
 - A view at the page's width only in another theme used to be meaningless and now is the way to
   see light and dark side by side.
-- Agents (`set_frame`, `get_screenshot`, `read_page`), the page PNGs and the review's pictures
-  take a page's and a view's theme in the story's second stage; DESIGN.md's line on the themes a
-  product ships in its third.
+- DESIGN.md's line on the themes a product ships, and the implement task's word on a page's
+  theme views, come in the story's third stage.

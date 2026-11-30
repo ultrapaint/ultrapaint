@@ -1,9 +1,6 @@
+import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
-import {
-  type CanvasLayout,
-  type Page,
-  presetSize,
-} from "@ultrapaint/contracts/pages";
+import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import {
   Context,
   Effect,
@@ -188,13 +185,14 @@ export class PagePngs extends Context.Service<
         /** The size the page is drawn at, and the key of a PNG drawn from a file of this hash. */
         const drawingOf = Effect.fnUntraced(function* (page: Page) {
           const layout = yield* layoutOf(page.canvas);
-          const frame = layout?.frames[page.path] ?? presetSize.desktop;
+          // In the page's own theme, else its canvas's (ADR 0178).
+          const { frame, theme } = pictureFrameOf(layout?.frames[page.path]);
           // The canvas's page defaults draw on every page of it (its fill, its type).
           const keyFor = (hash: string) =>
             hashContent(
-              `${context}:${hash}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}`
+              `${context}:${hash}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${theme === undefined ? "" : `:${theme}`}`
             );
-          return { frame, keyFor };
+          return { frame, keyFor, theme };
         });
 
         /** How the page's PNG is drawn, when it is not of the page as it is; null when it is. */
@@ -216,7 +214,7 @@ export class PagePngs extends Context.Service<
         const draw = Effect.fnUntraced(function* (
           page: Page,
           absPng: string,
-          { frame, keyFor }: Effect.Success<ReturnType<typeof drawingOf>>
+          { frame, keyFor, theme }: Effect.Success<ReturnType<typeof drawingOf>>
         ) {
           // Read as it is drawn: the picture and its key are of the same file.
           const now = yield* pageOf(page);
@@ -230,6 +228,7 @@ export class PagePngs extends Context.Service<
               mode: "page",
               root: now.value.root,
               width: frame.width,
+              ...(theme !== undefined && { theme }),
             })
           );
           if (Option.isNone(picture)) {

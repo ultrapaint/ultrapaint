@@ -7,8 +7,9 @@
  * and what the editor measured on the page it drew, when it could, on what the turns changed
  * (ADR 0156).
  */
-import { PageDocument } from "@ultrapaint/contracts/document";
-import { presetSize } from "@ultrapaint/contracts/pages";
+import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
+import { type DesignNode, PageDocument } from "@ultrapaint/contracts/document";
+import type { FrameView } from "@ultrapaint/contracts/pages";
 import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
 import { offSystemValues } from "@ultrapaint/design-document/off-system";
 import {
@@ -25,7 +26,7 @@ import { DocumentService } from "../documents.ts";
 import { PagesService } from "../pages.ts";
 import { Screenshots } from "../screenshots.ts";
 import { checksOnChanges } from "./check-findings.ts";
-import type { PageView } from "./review-prompts.ts";
+import type { PageView, ThemeView } from "./review-prompts.ts";
 import type { Befores } from "./turn-befores.ts";
 
 const encodeDocument = Schema.encodeEffect(
@@ -41,7 +42,7 @@ const decodePage = Schema.decodeUnknownEffect(PageDocument);
 const UNMEASURED: readonly RenderedFinding[] = [];
 
 /** A page's picture, or why it has none, and what the editor measured on the page it drew. */
-type Drawn = Pick<PageView, "name" | "picture" | "route"> & {
+type Drawn = Pick<PageView, "name" | "picture" | "route" | "themeViews"> & {
   readonly rendered: readonly RenderedFinding[];
 };
 
@@ -68,6 +69,41 @@ export const makePageViews = Effect.fnUntraced(function* () {
   const path = yield* Path.Path;
 
   /**
+   * A page's views in a theme of their own, each drawn in it at its width (ADR 0178), for the
+   * reviewers to see beside the page. A view in the theme the page is drawn in shows nothing new
+   * and is left out, as is one the editor could not draw: the page's own picture stands.
+   */
+  const themeViewsOf = Effect.fnUntraced(function* (
+    views: readonly FrameView[],
+    pageTheme: string | undefined,
+    drawing: { readonly canvas: string; readonly root: DesignNode }
+  ) {
+    const shown: ThemeView[] = [];
+    for (const view of views) {
+      if (view.theme === undefined || view.theme === pageTheme) {
+        continue;
+      }
+      const shot = yield* screenshots
+        .capture({
+          ...drawing,
+          height: view.height,
+          mode: "page",
+          theme: view.theme,
+          width: view.width,
+        })
+        .pipe(Effect.catchTag("ScreenshotFailure", () => Effect.succeed(null)));
+      if (shot) {
+        shown.push({
+          data: Buffer.from(shot.png).toString("base64"),
+          theme: view.theme,
+          width: view.width,
+        });
+      }
+    }
+    return shown;
+  });
+
+  /**
    * A page's name, its URL and its picture, as the editor lists and draws it; a page the editor
    * doesn't list has none.
    */
@@ -79,7 +115,12 @@ export const makePageViews = Effect.fnUntraced(function* () {
           const documents = yield* DocumentService;
           const page = (yield* pages.list).pages.find((p) => p.file === file);
           if (!page) {
-            return { picture: null, rendered: UNMEASURED, route: undefined };
+            return {
+              picture: null,
+              rendered: UNMEASURED,
+              route: undefined,
+              themeViews: [],
+            };
           }
           const state = yield* documents.get(page.id);
           if (!state.root) {
@@ -88,23 +129,32 @@ export const makePageViews = Effect.fnUntraced(function* () {
               picture: null,
               rendered: UNMEASURED,
               route: page.route,
+              themeViews: [],
             };
           }
           const layout = yield* pages.readCanvas(page.canvas);
-          const frame = layout.frames[page.path] ?? presetSize.desktop;
-          // Measured as it is drawn: the checks on the rendered page (ADR 0081).
+          const saved = layout.frames[page.path];
+          const { frame, theme } = pictureFrameOf(saved);
+          // Measured as it is drawn, in its own theme: the checks on the rendered page (ADR 0081).
           const { findings, png } = yield* screenshots.captureChecked({
             canvas: page.canvas,
             height: frame.height,
             mode: "page",
             root: state.root,
             width: frame.width,
+            ...(theme !== undefined && { theme }),
           });
+          const themeViews = yield* themeViewsOf(
+            saved?.views ?? [],
+            theme ?? layout.defaults?.theme,
+            { canvas: page.canvas, root: state.root }
+          );
           return {
             name: page.name,
             picture: Buffer.from(png).toString("base64"),
             rendered: findings,
             route: page.route,
+            themeViews,
           };
         })
       )
@@ -130,7 +180,7 @@ export const makePageViews = Effect.fnUntraced(function* () {
       };
       return failed;
     }
-    const { name, picture, rendered, route } = result.success;
+    const { name, picture, rendered, route, themeViews } = result.success;
     const view: Drawn = {
       name,
       picture:
@@ -139,6 +189,7 @@ export const makePageViews = Effect.fnUntraced(function* () {
           : { data: picture, kind: "png" },
       rendered,
       route,
+      ...(themeViews.length > 0 && { themeViews }),
     };
     return view;
   });

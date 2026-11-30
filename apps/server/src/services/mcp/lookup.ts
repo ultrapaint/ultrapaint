@@ -3,7 +3,9 @@ import {
   componentDocOf,
   componentFileOf,
 } from "@ultrapaint/contracts/components";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { Page } from "@ultrapaint/contracts/pages";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import {
   pageVariantId,
   targetOfRef,
@@ -20,6 +22,7 @@ import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
 import { Effect } from "effect";
 import { OpenProject } from "../../project.ts";
 import { ComponentService } from "../components.ts";
+import { DesignSystemService } from "../design-system.ts";
 import { DocumentService } from "../documents.ts";
 import { IN_CANVAS_RE, pageMissed, pageTargetNamed } from "../page-names.ts";
 import { PagesService } from "../pages.ts";
@@ -508,6 +511,29 @@ export const makeLookup = Effect.gen(function* () {
     f: (service: PagesService["Service"]) => Effect.Effect<A, E>
   ) => reported(project.use(Effect.flatMap(PagesService, f)));
 
+  /**
+   * The themes named, refused with the design system's own when one is not among them (ADR
+   * 0178): a page or a view is set to, or drawn in, a theme the design system has.
+   */
+  const themesKnown = Effect.fnUntraced(function* (
+    named: readonly (string | undefined)[]
+  ) {
+    const asked = named.filter((t): t is string => t !== undefined);
+    if (asked.length === 0) {
+      return;
+    }
+    const { designSystem } = yield* reported(
+      project.use(Effect.flatMap(DesignSystemService, (d) => d.get))
+    );
+    const themes = themesOf(designSystem ?? emptyDesignSystem());
+    const unknown = [...new Set(asked.filter((t) => !themes.includes(t)))];
+    if (unknown.length > 0) {
+      return yield* missing(
+        `${unknown.join(", ")}: not a theme of the design system, which has ${themes.join(", ")}`
+      );
+    }
+  });
+
   return {
     canvasOf,
     documents,
@@ -516,6 +542,7 @@ export const makeLookup = Effect.gen(function* () {
     pagesService,
     pageWhere,
     project,
+    themesKnown,
     treeWhere,
     where,
   };

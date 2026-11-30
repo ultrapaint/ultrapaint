@@ -5,7 +5,11 @@
  */
 
 import { Json } from "@ultrapaint/contracts/base";
-import { boundsOf, canvasFrames } from "@ultrapaint/contracts/canvas-layout";
+import {
+  boundsOf,
+  canvasFrames,
+  type ViewAsked,
+} from "@ultrapaint/contracts/canvas-layout";
 import type { FrameLayout } from "@ultrapaint/contracts/pages";
 import { SelectedNode } from "@ultrapaint/contracts/rpc";
 import type { VariationSet } from "@ultrapaint/contracts/variations";
@@ -80,14 +84,39 @@ export const GetContext = Tool.make("get_context", {
 
 const ListPages = Tool.make("list_pages", {
   description:
-    "Every page: canvas, name, file, URL, variations (the one in use is the page), frame, bounds.",
+    "Every page: canvas, name, file, URL, variations, frame, bounds.",
   failure: ToolFailure,
   success: Schema.Struct({ pages: Schema.Array(PageSummary) }),
 }).annotateMerge(doing("read"));
 
+/** A view `set_frame` asks for: a width, or a width and a theme, `"390 dark"` (ADR 0178). */
+const VIEW_WIDTH = { max: 8000, min: 200 } as const;
+const ViewParam = Schema.Union([
+  within(VIEW_WIDTH.min, VIEW_WIDTH.max),
+  Schema.String,
+]);
+
+const SPACES_RE = /\s+/;
+const DIGITS_RE = /^\d+$/;
+
+/** A view asked for as `set_frame` takes it, or why it does not read. */
+const viewAsked = (
+  view: typeof ViewParam.Type
+): ViewAsked | { readonly unread: string } => {
+  if (typeof view === "number") {
+    return view;
+  }
+  const [digits = "", ...words] = view.trim().split(SPACES_RE);
+  const theme = words.join(" ");
+  const width = DIGITS_RE.test(digits) ? Number(digits) : Number.NaN;
+  return theme !== "" && width >= VIEW_WIDTH.min && width <= VIEW_WIDTH.max
+    ? { theme, width }
+    : { unread: view };
+};
+
 const SetFrame = Tool.make("set_frame", {
   description:
-    "Size or move frames: preset or width/height (tall for a long page), views: widths beside it, x/y.",
+    'Size or move frames: preset or width/height (tall for a long page), x/y, theme ("" its canvas\'s), views beside it: widths or "390 dark".',
   failure: ToolFailure,
   parameters: Schema.Struct({
     canvas: opt(Schema.String),
@@ -96,7 +125,10 @@ const SetFrame = Tool.make("set_frame", {
         height: opt(within(100, 20_000)),
         preset: opt(Schema.Literals(["mobile", "tablet", "desktop"])),
         route: Schema.String,
-        views: opt(Schema.Array(within(200, 8000))),
+        /** A theme of the design system the page is drawn in (ADR 0178); "" for its canvas's. */
+        theme: opt(Schema.String),
+        /** All its views; widths alone leave its views in a theme as they are. */
+        views: opt(Schema.Array(ViewParam)),
         width: opt(within(200, 8000)),
         x: opt(Schema.Finite),
         y: opt(Schema.Finite),
@@ -113,7 +145,7 @@ const SetFrame = Tool.make("set_frame", {
 
 const CreatePage = Tool.make("create_page", {
   description:
-    "Add a page, its file named after it (billing-settings.page.json); route for a screen of the application, none for a sketch.",
+    "Add a page, its file named after it; route for a screen of the application, none for a sketch.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     canvas: opt(Schema.String),
@@ -235,6 +267,7 @@ export const PageToolsLive = PageTools.toLayer(
       pagesOf,
       pagesService,
       project,
+      themesKnown,
     } = yield* makeLookup;
     const selected = yield* EditorSelection;
     const sources = yield* makeSourcePageLookup;
@@ -418,22 +451,43 @@ export const PageToolsLive = PageTools.toLayer(
         if (!head) {
           return yield* missing("frames is empty: name a page's frame in it");
         }
+        const read = frames.map((f) => (f.views ?? []).map(viewAsked));
+        const unread = read
+          .flat()
+          .flatMap((v) => (typeof v === "object" && "unread" in v ? [v] : []));
+        if (unread[0] !== undefined) {
+          return yield* missing(
+            `a view is a width, or a width and a theme ("390 dark"), not ${JSON.stringify(unread[0].unread)}`
+          );
+        }
+        const views = read as ViewAsked[][];
+        yield* themesKnown([
+          ...frames.map((f) => (f.theme === "" ? undefined : f.theme)),
+          ...views
+            .flat()
+            .map((v) => (typeof v === "number" ? undefined : v.theme)),
+        ]);
         // One canvas per call: the one given, or the one the first page is in.
         const id = canvas ?? (yield* pageAt(head.route, undefined)).canvas;
-        const named = yield* Effect.forEach(frames, (frame) =>
-          Effect.map(pageIn(frame.route, id), (page) => ({ frame, page }))
+        const named = yield* Effect.forEach(frames, (frame, i) =>
+          Effect.map(pageIn(frame.route, id), (page) => ({
+            frame,
+            page,
+            views: frame.views === undefined ? undefined : views[i],
+          }))
         );
         // Sized and placed from the layout as it is when the frames are written, and those
         // alone written: the others may have moved since the agent last looked.
         const placed = yield* pagesService((service) =>
           service.arrangeFrames(
             id,
-            named.map(({ frame, page }) => ({
+            named.map(({ frame, page, views: asked }) => ({
               path: page.path,
               size: {
                 height: frame.height,
                 preset: frame.preset,
-                views: frame.views,
+                theme: frame.theme === "" ? null : frame.theme,
+                views: asked,
                 width: frame.width,
               },
               x: frame.x,

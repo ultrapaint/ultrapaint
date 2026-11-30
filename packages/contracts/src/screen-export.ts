@@ -55,11 +55,15 @@ const stemOf = (page: Page) =>
     : page.path
   ).replace(/[/@\\]/g, "-");
 
-/** A frame's widths, its own first, each once, with the height it is drawn at. */
+/**
+ * A frame's widths, its own first, each once, with the height it is drawn at. A view in a theme of
+ * its own (ADR 0178) is the page in another theme, not another width: its screen would be drawn in
+ * the page's theme, so it is left out.
+ */
 const sizesOf = (frame: FrameLayout) => {
   const sizes = new Map<number, number>([[frame.width, frame.height]]);
   for (const view of frame.views ?? []) {
-    if (!sizes.has(view.width)) {
+    if (view.theme === undefined && !sizes.has(view.width)) {
       sizes.set(view.width, view.height);
     }
   }

@@ -6,7 +6,11 @@
  * Every other tool answers with JSON, which the toolkit turns into text. A picture has to reach
  * the agent as an image, so this one is answered by hand (`rawTool`).
  */
-import { type Page, presetSize } from "@ultrapaint/contracts/pages";
+import {
+  ownThemeOf,
+  pictureFrameOf,
+} from "@ultrapaint/contracts/canvas-layout";
+import type { Page } from "@ultrapaint/contracts/pages";
 import {
   EXPORT_SCALE,
   type ExportedScreen,
@@ -39,7 +43,7 @@ const CANVAS_HEIGHT = 900;
 
 export const GetScreenshot = Tool.make("get_screenshot", {
   description:
-    "A page or node as drawn, at its frame's size or width: look after a change; fix spacing, alignment, overflow, contrast. node may be a node reference; loose: true for a loose one. saveTo: a repo folder for 2× PNGs, all pages without route, all widths without width.",
+    "A page or node as drawn, at its frame's size or width: look after a change. node may be a reference; loose: true for a loose one. saveTo: a repo folder for 2× PNGs, all pages without route, all widths without width.",
   parameters: Schema.Struct({
     /** Needed only when the project has several canvases. */
     canvas: opt(Schema.String),
@@ -55,6 +59,8 @@ export const GetScreenshot = Tool.make("get_screenshot", {
      * every page's of the canvas (ADR 0169).
      */
     saveTo: opt(Schema.String),
+    /** A theme of the design system it is drawn in, a view's (ADR 0178); the page's own when absent. */
+    theme: opt(Schema.String),
     /** Viewport width in CSS pixels, for a page: 390 for a phone, 1440 for a desktop. */
     width: opt(within(200, 4000)),
   }),
@@ -87,13 +93,15 @@ export const screenshotTool = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const writeAtomic = makeWriteAtomic(fs, path);
-  const { canvasOf, documents, pagesOf, project, where } = yield* makeLookup;
+  const { canvasOf, documents, pagesOf, project, themesKnown, where } =
+    yield* makeLookup;
   const sources = yield* makeSourcePageLookup;
 
   /** A node on the canvas, drawn inside the one placed there that holds it, at its own size. */
   const drawOnCanvas = Effect.fnUntraced(function* (
     { canvas, doc, nodeId }: Where,
-    width: number | undefined
+    width: number | undefined,
+    theme: string | undefined
   ) {
     if (nodeId === undefined) {
       return yield* missing(
@@ -115,6 +123,7 @@ export const screenshotTool = Effect.gen(function* () {
         root: placed,
         width: width ?? CANVAS_WIDTH,
         ...(placed.id !== nodeId && { nodeId }),
+        ...(theme !== undefined && { theme }),
       })
     );
     return { picture, what: `node ${nodeId} on the canvas` };
@@ -124,7 +133,8 @@ export const screenshotTool = Effect.gen(function* () {
   const drawPage = Effect.fnUntraced(function* (
     page: Page,
     nodeId: string | undefined,
-    width: number | undefined
+    width: number | undefined,
+    asked: string | undefined
   ) {
     const state = yield* documents((d) => d.get(page.id));
     if (state.problem !== undefined || !state.root) {
@@ -142,8 +152,14 @@ export const screenshotTool = Effect.gen(function* () {
         Effect.flatMap(PagesService, (pages) => pages.readCanvas(page.canvas))
       )
     );
-    const frame = layout.frames[page.path] ?? presetSize.desktop;
+    // In the theme asked for, else the page's own or that of its one view at the width asked;
+    // the canvas's when it has none.
+    const { frame, theme: own } = pictureFrameOf(
+      layout.frames[page.path],
+      width
+    );
     const viewport = width ?? frame.width;
+    const theme = asked ?? own;
     const picture = yield* reported(
       screenshots.capture({
         canvas: page.canvas,
@@ -152,9 +168,10 @@ export const screenshotTool = Effect.gen(function* () {
         root: state.root,
         width: viewport,
         ...(nodeId !== undefined && { nodeId }),
+        ...(theme !== undefined && { theme }),
       })
     );
-    const shown = `${page.route ?? page.file} at ${viewport}px wide`;
+    const shown = `${page.route ?? page.file} at ${viewport}px wide${theme === undefined ? "" : `, in ${theme}`}`;
     return {
       picture,
       what: nodeId === undefined ? shown : `node ${nodeId} of ${shown}`,
@@ -162,7 +179,10 @@ export const screenshotTool = Effect.gen(function* () {
   });
 
   /** A screen drawn at 2×, or why it is not: the page is not a valid one. */
-  const drawScreen = Effect.fnUntraced(function* (screen: ExportedScreen) {
+  const drawScreen = Effect.fnUntraced(function* (
+    screen: ExportedScreen,
+    theme: string | undefined
+  ) {
     const state = yield* documents((d) => d.get(screen.page.id));
     if (state.problem !== undefined || state.root?.type !== "page") {
       return `not a valid page: ${state.problem ?? "it is empty"}`;
@@ -174,13 +194,15 @@ export const screenshotTool = Effect.gen(function* () {
       root: state.root,
       scale: EXPORT_SCALE,
       width: screen.width,
+      ...(theme !== undefined && { theme }),
     });
   });
 
   /** The screens `saveTo` writes: the page's, or with no `route` every page's of the canvas. */
   const screensAsked = Effect.fnUntraced(function* (
     width: number | undefined,
-    given: Given
+    given: Given,
+    asked: string | undefined
   ) {
     if (given.node !== undefined || given.loose !== undefined) {
       return yield* missing(
@@ -200,8 +222,12 @@ export const screenshotTool = Effect.gen(function* () {
       layout.frames,
       { pages: page ? [page.id] : undefined, width }
     );
+    // Each screen in the theme asked for, else its page's own, as its frame draws it (ADR 0178).
     return screens.length > 0
-      ? screens
+      ? screens.map((screen) => ({
+          screen,
+          theme: asked ?? ownThemeOf(layout.frames[screen.page.path], null),
+        }))
       : yield* missing(`the canvas ${JSON.stringify(canvas)} has no pages`);
   });
 
@@ -214,9 +240,10 @@ export const screenshotTool = Effect.gen(function* () {
   const save = Effect.fnUntraced(function* (
     saveTo: string,
     width: number | undefined,
-    given: Given
+    { theme, ...given }: Given & { readonly theme?: string | undefined }
   ) {
-    const screens = yield* screensAsked(width, given);
+    yield* themesKnown([theme]);
+    const screens = yield* screensAsked(width, given, theme);
     const paths = yield* reported(project.use(RepoPaths));
     /** Where a file of `saveTo` goes, refused outside the repository. */
     const inFolder = (name: string) =>
@@ -238,7 +265,7 @@ export const screenshotTool = Effect.gen(function* () {
       );
     const written: string[] = [];
     const missed: string[] = [];
-    for (const screen of screens) {
+    for (const { screen, theme: drawnIn } of screens) {
       const file = yield* inFolder(screen.file);
       if (yield* someoneElses(file)) {
         missed.push(
@@ -246,7 +273,7 @@ export const screenshotTool = Effect.gen(function* () {
         );
         continue;
       }
-      const drawn = yield* drawScreen(screen).pipe(
+      const drawn = yield* drawScreen(screen, drawnIn).pipe(
         Effect.catchTag("ScreenshotFailure", (failure) =>
           failure.drawsOthers === true
             ? Effect.succeed(failure.message)
@@ -277,14 +304,16 @@ export const screenshotTool = Effect.gen(function* () {
   /** Where it is, by the one rule every tool reads it by (`where`): a reference says it all. */
   const draw = Effect.fnUntraced(function* ({
     saveTo: _,
+    theme,
     width,
     ...given
   }: typeof GetScreenshot.parametersSchema.Type) {
+    yield* themesKnown([theme]);
     const at = yield* where(given);
     yield* sources.worked(at);
     return at.page === null
-      ? yield* drawOnCanvas(at, width)
-      : yield* drawPage(at.page, at.nodeId, width);
+      ? yield* drawOnCanvas(at, width, theme)
+      : yield* drawPage(at.page, at.nodeId, width, theme);
   });
 
   return rawTool(GetScreenshot, (parameters) =>

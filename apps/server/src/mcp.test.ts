@@ -837,6 +837,19 @@ describe("ask_user", () => {
   );
 });
 
+/** A design system in a light and a dark theme (ADR 0178). */
+const lightAndDark = tool("write_design_system", {
+  designSystem: {
+    colors: [],
+    radius: [],
+    shadows: [],
+    spacing: { base: "0.25rem" },
+    themes: ["light", "dark"],
+    typography: { fonts: [], sizes: [], styles: [], weights: [] },
+    version: 1,
+  },
+});
+
 describe("the tools for pages", () => {
   inAProject(
     "makes a page named as asked at the URL given, and one without a URL named by its file",
@@ -933,6 +946,110 @@ describe("the tools for pages", () => {
       assert.strictEqual(frames["home.page.json"]?.preset, "mobile");
       assert.strictEqual(frames["plans.page.json"]?.height, 2000);
       assert.strictEqual(frames["plans.page.json"]?.preset, "custom");
+    })
+  );
+
+  inAProject("sets a page's own theme (ADR 0178)", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      yield* tool("set_frame", { frames: [{ route: "/home", theme: "dark" }] });
+      assert.strictEqual((yield* framesNow)["home.page.json"]?.theme, "dark");
+    })
+  );
+
+  inAProject('gives a page back to its canvas\'s theme with ""', () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      yield* tool("set_frame", { frames: [{ route: "/home", theme: "dark" }] });
+      yield* tool("set_frame", { frames: [{ route: "/home", theme: "" }] });
+      assert.notProperty((yield* framesNow)["home.page.json"], "theme");
+    })
+  );
+
+  inAProject(
+    'adds a view in a theme as a width and the theme, "390 dark"',
+    () =>
+      Effect.gen(function* () {
+        yield* lightAndDark;
+        yield* tool("set_frame", {
+          frames: [{ route: "/home", views: [390, "1440 dark", "390 dark"] }],
+        });
+        assert.deepStrictEqual(
+          (yield* framesNow)["home.page.json"]?.views?.map((v) => [
+            v.id,
+            v.theme,
+          ]),
+          [
+            ["w390", undefined],
+            ["dark", "dark"],
+            ["w390-dark", "dark"],
+          ]
+        );
+      })
+  );
+
+  inAProject(
+    "keeps a page's views in a theme when the views asked are widths",
+    () =>
+      Effect.gen(function* () {
+        yield* lightAndDark;
+        yield* tool("set_frame", {
+          frames: [{ route: "/home", views: ["1440 dark"] }],
+        });
+        yield* tool("set_frame", {
+          frames: [{ route: "/home", views: [390] }],
+        });
+        assert.deepStrictEqual(
+          (yield* framesNow)["home.page.json"]?.views?.map((v) => v.id),
+          ["w390", "dark"]
+        );
+      })
+  );
+
+  inAProject(
+    "refuses a theme the design system does not have, naming those it has",
+    () =>
+      Effect.gen(function* () {
+        yield* lightAndDark;
+        const why = yield* refusal("set_frame", {
+          frames: [{ route: "/home", views: ["390 sepia"] }],
+        });
+        assert.include(why, "sepia");
+        assert.include(why, "light, dark");
+      })
+  );
+
+  inAProject(
+    "refuses a view that is neither a width nor a width and a theme",
+    () =>
+      Effect.gen(function* () {
+        yield* lightAndDark;
+        assert.include(
+          yield* refusal("set_frame", {
+            frames: [{ route: "/home", views: ["dark"] }],
+          }),
+          '"390 dark"'
+        );
+      })
+  );
+
+  inAProject("names the page's theme and its views' in read_page", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      yield* tool("set_frame", {
+        frames: [{ route: "/home", theme: "dark", views: [390, "1440 light"] }],
+      });
+      const read = yield* tool("read_page", { route: "/home" });
+      assert.deepStrictEqual(
+        { theme: read.theme, views: read.views },
+        {
+          theme: "dark",
+          views: [
+            { id: "w390", theme: "dark", width: 390 },
+            { id: "light", theme: "light", width: 1440 },
+          ],
+        }
+      );
     })
   );
 
@@ -3079,6 +3196,80 @@ describe("get_screenshot", () => {
           { mode: "page", root: "page", width: 390 }
         );
       })
+  );
+
+  /** The test is the editor: it draws every picture asked, and keeps the themes asked. */
+  const anEditorKeepingThemes = Effect.gen(function* () {
+    const screenshots = yield* Screenshots;
+    const themes: (string | undefined)[] = [];
+    yield* Effect.forkScoped(
+      screenshots.requests.pipe(
+        Stream.tap((asked) => {
+          themes.push(asked.theme);
+          return screenshots.deliver({
+            dataUrl:
+              "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+            requestId: asked.requestId,
+          });
+        }),
+        Stream.runDrain
+      ),
+      { startImmediately: true }
+    );
+    yield* Stream.runHead(
+      screenshots.editors.pipe(Stream.filter((n) => n > 0))
+    );
+    return themes;
+  });
+
+  inAProject("draws a page in its own theme (ADR 0178)", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      yield* tool("set_frame", { frames: [{ route: "/home", theme: "dark" }] });
+      const themes = yield* anEditorKeepingThemes;
+      const line = textOf(yield* shoot({ route: "/home" }));
+      assert.deepStrictEqual(themes, ["dark"]);
+      assert.include(line, "in dark");
+    })
+  );
+
+  inAProject("draws the theme asked for", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      const themes = yield* anEditorKeepingThemes;
+      yield* shoot({ route: "/home", theme: "dark", width: 390 });
+      assert.deepStrictEqual(themes, ["dark"]);
+    })
+  );
+
+  inAProject("draws a view's theme at its width, its only view there", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      yield* tool("set_frame", {
+        frames: [{ route: "/home", views: ["390 dark"] }],
+      });
+      const themes = yield* anEditorKeepingThemes;
+      yield* shoot({ route: "/home", width: 390 });
+      assert.deepStrictEqual(themes, ["dark"]);
+    })
+  );
+
+  inAProject("draws a page with no theme of its own in its canvas's", () =>
+    Effect.gen(function* () {
+      const themes = yield* anEditorKeepingThemes;
+      yield* shoot({ route: "/home" });
+      assert.deepStrictEqual(themes, [undefined]);
+    })
+  );
+
+  inAProject("refuses a theme the design system does not have", () =>
+    Effect.gen(function* () {
+      yield* lightAndDark;
+      assert.include(
+        textOf(yield* shoot({ route: "/home", theme: "sepia" })),
+        "not a theme of the design system"
+      );
+    })
   );
 
   inAProject(

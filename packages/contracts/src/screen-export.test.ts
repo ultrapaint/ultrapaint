@@ -49,6 +49,26 @@ describe("screensOf", () => {
     ]);
   });
 
+  it("leaves out a view in a theme of its own, the page in another theme (ADR 0178)", () => {
+    const saved = {
+      "home.page.json": frame(0, 0, {
+        views: [
+          {
+            height: 844,
+            id: "w390-dark",
+            theme: "dark",
+            width: 390,
+            x: 1520,
+            y: 0,
+          },
+        ],
+      }),
+    };
+    expect(files(screensOf([page("home.page.json")], saved))).toEqual([
+      "01-home@1440.png",
+    ]);
+  });
+
   it("takes a page at its frame's width and at each of its views' widths, each at its own height", () => {
     const saved = {
       "home.page.json": frame(0, 0, {
