@@ -4,7 +4,7 @@ import type { RequestPrompt } from "./review-rounds.ts";
 
 /** What the reviewer's prompt says the person asked. */
 const askedBlock = (request: readonly RequestPrompt[]) => {
-  const block = reviewerPrompt(request, []).find(
+  const block = reviewerPrompt(request, [], "").find(
     (b) => b.type === "text" && b.text.startsWith("## What the person asked")
   );
   return block?.type === "text" ? block.text : "";

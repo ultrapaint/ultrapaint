@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DESIGN_MD_LIMIT,
   type Finding,
   formatReviewModel,
   type Goal,
@@ -11,6 +12,7 @@ import {
   reviewSettingsOf,
   type Score,
   sectionScore,
+  toldProductChoices,
   verdictOf,
   withLevel,
 } from "./review.ts";
@@ -312,5 +314,83 @@ describe("a review model's lab name", () => {
     });
     expect(parseReviewModel("cursor:grok-4.7-high").agentId).toBe("cursor");
     expect(parseReviewModel("opus").agentId).toBe("claude-code");
+  });
+});
+
+describe("toldProductChoices", () => {
+  const COMPONENTS = [
+    "Button — variant: default|ghost",
+    "Badge (app) — tone: info",
+  ];
+  const CUT = "(The rest of this section is cut, for length.)";
+  const LACKS =
+    "A fix that needs a component not listed here says the design system lacks it.";
+
+  it("tells every section of DESIGN.md in its order and every component line, nothing cut", () => {
+    const told = toldProductChoices(
+      {
+        path: "DESIGN.md",
+        sections: [
+          { heading: "Overview", text: "Quiet paper." },
+          { heading: "Typography", text: "Headings in Fraunces." },
+          { heading: "Do's and Don'ts", text: "- Don't use a neutral Badge." },
+        ],
+      },
+      COMPONENTS
+    );
+    expect(told).toContain("`DESIGN.md`");
+    expect(told).toContain(
+      "<design-md>\n## Overview\n\nQuiet paper.\n\n## Typography\n\nHeadings in Fraunces.\n\n## Do's and Don'ts\n\n- Don't use a neutral Badge.\n</design-md>"
+    );
+    expect(told).toContain(
+      "<components>\n- Button — variant: default|ghost\n- Badge (app) — tone: info\n</components>"
+    );
+    expect(told).toContain(LACKS);
+    expect(told).not.toContain(CUT);
+  });
+
+  it("tells nothing without a DESIGN.md, or one whose sections say nothing", () => {
+    expect(toldProductChoices(null, COMPONENTS)).toBe("");
+    expect(
+      toldProductChoices(
+        { path: "DESIGN.md", sections: [{ heading: "Colors", text: "" }] },
+        COMPONENTS
+      )
+    ).toBe("");
+  });
+
+  it("cuts a long DESIGN.md evenly from each long section's end, saying so, a short section whole", () => {
+    const words = (n: number) => "word ".repeat(n / 5).trim();
+    const short = words(1000);
+    const sections = [
+      { heading: "Overview", text: short },
+      { heading: "Colors", text: words(9000) },
+      { heading: "Typography", text: words(8000) },
+    ];
+    const told = toldProductChoices({ path: "DESIGN.md", sections }, []);
+    const [overview = "", colors = "", typography = ""] = sections.map((s) => {
+      const from = told.indexOf(`## ${s.heading}\n\n`) + s.heading.length + 5;
+      return told.slice(from, told.indexOf("\n\n", from));
+    });
+    expect(overview).toBe(short);
+    expect(Math.abs(colors.length - typography.length)).toBeLessThan(6);
+    const total = overview.length + colors.length + typography.length;
+    expect(total).toBeLessThanOrEqual(DESIGN_MD_LIMIT);
+    expect(total).toBeGreaterThan(DESIGN_MD_LIMIT - 20);
+    expect(told.split(CUT)).toHaveLength(3);
+    expect(told).toContain(`${typography}\n\n${CUT}\n</design-md>`);
+  });
+
+  it("lists the first 60 components and says how many more there are, which it may lack", () => {
+    const told = toldProductChoices(
+      { path: "DESIGN.md", sections: [{ heading: "Overview", text: "Calm." }] },
+      Array.from({ length: 75 }, (_, i) => `Component${i}`)
+    );
+    expect(told).toContain("- Component59\n</components>");
+    expect(told).not.toContain("Component60");
+    expect(told).toContain(
+      "15 more are not listed: a fix that needs a component not listed here says the design system may lack it."
+    );
+    expect(told).not.toContain(LACKS);
   });
 });

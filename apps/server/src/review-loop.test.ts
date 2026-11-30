@@ -30,6 +30,7 @@ import { Screenshots } from "./services/screenshots.ts";
 import { ChatPreferences } from "./services/threads/chat-preferences.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
+import { writeComponentFile } from "./testing/components.ts";
 import { perTest } from "./testing/each-test.ts";
 import {
   type LaunchedAgent,
@@ -934,6 +935,75 @@ const TOUCHING: RenderedFinding = {
   list: "Files",
   rowHeight: 28,
 };
+
+describe("what the product chose (ADR 0168)", () => {
+  /** A DESIGN.md with front matter and a token block, which the review models are not told. */
+  const DESIGN_MD = [
+    "---",
+    "name: Handout",
+    "---",
+    "## Overview",
+    "Quiet paper for a careful team.",
+    "",
+    "## Colors",
+    "Ink is for text, never for fills.",
+    "",
+    "```yaml",
+    "colors:",
+    "  ink: '#1E1A14'",
+    "```",
+    "",
+  ].join("\n");
+
+  /** What the first review model of a design turn is shown. */
+  const shownToReviewer = Effect.gen(function* () {
+    yield* designed();
+    const { turn } = yield* nextReviewer;
+    const shown = turn.texts.join("\n");
+    yield* turn.say(answer([], true));
+    yield* turn.end();
+    return shown;
+  });
+
+  drawnTest(
+    "is told the review models: DESIGN.md's sections and the components, after the rules and before the request",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { repo } = yield* ThreadFixture;
+        yield* fs.writeFileString(path.join(repo, "DESIGN.md"), DESIGN_MD);
+        yield* writeComponentFile(path.join(repo, "designs"), {
+          name: "PlanCard",
+          origin: "app",
+          properties: [],
+          slots: [],
+          tree: { children: [], id: "r", type: "row" },
+          version: 1,
+        });
+        const shown = yield* shownToReviewer;
+        assert.include(
+          shown,
+          "## Overview\n\nQuiet paper for a careful team.\n\n## Colors\n\nInk is for text, never for fills.\n</design-md>"
+        );
+        assert.notInclude(shown, "name: Handout");
+        assert.notInclude(shown, "#1E1A14");
+        assert.include(shown, "<components>\n- Button");
+        assert.include(shown, "\n- PlanCard (app)\n");
+        const at = (text: string) => shown.indexOf(text);
+        assert.isTrue(at("</rules>") < at("<design-md>"));
+        assert.isTrue(at("</design-md>") < at("## What the person asked"));
+      }).pipe(Effect.scoped)
+  );
+
+  drawnTest("is told nothing of when the project has no DESIGN.md", () =>
+    Effect.gen(function* () {
+      const shown = yield* shownToReviewer;
+      assert.include(shown, "## What the person asked");
+      assert.notInclude(shown, "<design-md>");
+      assert.notInclude(shown, "<components>");
+    }).pipe(Effect.scoped)
+  );
+});
 
 describe("a question left for the designer (ADR 0151)", () => {
   const QUESTIONS: readonly Question[] = [

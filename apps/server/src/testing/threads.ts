@@ -39,7 +39,7 @@ import { EditService } from "../services/edit.ts";
 import { History } from "../services/history.ts";
 import { RepoPaths } from "../services/repo-paths.ts";
 import { AgentSandbox } from "../services/threads/agent-sandbox.ts";
-import { ProjectBriefing } from "../services/threads/briefing.ts";
+import { forReviewOf, ProjectBriefing } from "../services/threads/briefing.ts";
 import { SlashCommands } from "../services/threads/commands.ts";
 import {
   type ThreadSession,
@@ -210,23 +210,36 @@ const commands = Layer.effect(
   )
 );
 
-const briefing = Layer.succeed(
-  ProjectBriefing,
-  ProjectBriefing.of({
-    changed: (skills) => Effect.succeed(skillsNoteFor(skills)),
-    text: (purpose, options = {}) =>
-      Effect.succeed(
-        briefingFor(
-          purpose,
-          options.tools,
-          // Only a design thread is told of the review, as in the briefing itself.
-          purpose !== "design" || options.reviewed !== false
-        )
-      ),
-    // The project's default is the design skill; a choice is told as it names.
-    told: (skills) => Effect.succeed(skills ?? [DESIGN_SKILL]),
-  })
-);
+/**
+ * The briefing as threads are told it, fixed; on a project with every service, its review models
+ * are told what the product chose as the briefing reads it, and nothing on one without.
+ */
+const briefingOn = (full: boolean) =>
+  Layer.effect(
+    ProjectBriefing,
+    Effect.map(OpenProject, (project) =>
+      ProjectBriefing.of({
+        changed: (skills) => Effect.succeed(skillsNoteFor(skills)),
+        forReview: full
+          ? project.use(forReviewOf).pipe(
+              // No project open: the reviewers are told nothing, as the briefing's `orNothing`.
+              Effect.catchTag("NotConfigured", () => Effect.succeed(""))
+            )
+          : Effect.succeed(""),
+        text: (purpose, options = {}) =>
+          Effect.succeed(
+            briefingFor(
+              purpose,
+              options.tools,
+              // Only a design thread is told of the review, as in the briefing itself.
+              purpose !== "design" || options.reviewed !== false
+            )
+          ),
+        // The project's default is the design skill; a choice is told as it names.
+        told: (skills) => Effect.succeed(skills ?? [DESIGN_SKILL]),
+      })
+    )
+  );
 
 /** What `scripted`'s configuration sends to stop a sandbox of its own, where it is confined. */
 export const SCRIPTED_SANDBOX_META = { scripted: { sandbox: false } };
@@ -292,7 +305,7 @@ export const threadTest = (
       return Layer.mergeAll(ThreadsLayer, listening).pipe(
         Layer.provideMerge(
           Layer.mergeAll(
-            briefing,
+            briefingOn(options.fullProject === true),
             Layer.provideMerge(commands, held),
             Layer.provideMerge(
               ReplayAgents.layer(options.replay ?? null),

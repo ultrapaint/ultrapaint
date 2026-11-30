@@ -4,6 +4,7 @@
  * two of them is an error, as it is there. The text is kept, and every part points into it, so
  * a rewrite touches only what changed.
  */
+import type { ProseSection } from "@ultrapaint/contracts/review";
 import { type Document, isMap, isScalar, parseDocument } from "yaml";
 import { type SectionName, sectionOf } from "./format.ts";
 
@@ -191,6 +192,41 @@ const bodyOf = (text: string, from: number) => {
     };
   });
   return { blocks, sections, title };
+};
+
+const BLANK_LINES_RE = /\n{3,}/g;
+
+/**
+ * Each `##` section's prose, in order: its text without the fenced `yaml` token blocks, fence
+ * lines and all, which the pages' documents carry as values. Other fences are prose and stay.
+ * What a review model is told of DESIGN.md (contracts' `toldProductChoices`, ADR 0168).
+ */
+export const proseOf = (doc: DesignMd): readonly ProseSection[] => {
+  const fences = doc.blocks
+    .filter((block) => block.kind === "fence")
+    .map((block) => {
+      // From the opening line's start to the closing line's end.
+      const close = doc.text.indexOf("\n", block.end);
+      return {
+        end: close < 0 ? doc.text.length : close + 1,
+        start: doc.text.lastIndexOf("\n", block.start - 2) + 1,
+      };
+    });
+  return doc.sections.map((section) => {
+    let at = section.end - section.text.length;
+    let text = "";
+    for (const fence of fences) {
+      if (fence.start >= at && fence.end <= section.end) {
+        text += doc.text.slice(at, fence.start);
+        at = fence.end;
+      }
+    }
+    text += doc.text.slice(at, section.end);
+    return {
+      heading: section.heading,
+      text: text.replace(BLANK_LINES_RE, "\n\n").trim(),
+    };
+  });
 };
 
 const where = (block: TokenBlock) =>

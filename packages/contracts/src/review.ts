@@ -18,6 +18,7 @@
  * - A **level** (ADR 0063) names the usual combinations: Off, Quick, Standard, Thorough.
  */
 import { Schema } from "effect";
+import { COMPONENT_LIMIT } from "./catalogue.ts";
 
 /**
  * The categories a finding is in: the concerns of a design the design skill holds rules for,
@@ -670,6 +671,99 @@ export const toldRules = (core: string, table: string | undefined) => {
           "<review>",
           table.trim(),
           "</review>",
+        ]),
+    "",
+  ].join("\n");
+};
+
+/** A `##` section of DESIGN.md as prose: its heading, and its text without the token blocks. */
+export interface ProseSection {
+  readonly heading: string;
+  readonly text: string;
+}
+
+/** How much of DESIGN.md's prose a review model is told, its sections' text together (ADR 0168). */
+export const DESIGN_MD_LIMIT = 12_000;
+
+/** Where a section was cut, as the review model reads it. */
+const CUT = "(The rest of this section is cut, for length.)";
+
+const LAST_WORD_RE = /\s+\S*$/;
+const SPACE_RE = /\s/;
+
+/** The largest length each text can keep so that they fit `limit` together, the short ones whole. */
+const evenShare = (lengths: readonly number[], limit: number) => {
+  const sorted = [...lengths].sort((a, b) => a - b);
+  let left = limit;
+  for (const [i, length] of sorted.entries()) {
+    const share = Math.floor(left / (sorted.length - i));
+    if (length > share) {
+      return share;
+    }
+    left -= length;
+  }
+  return Number.POSITIVE_INFINITY;
+};
+
+/** A text cut to `length` at a word's end. */
+const cutTo = (text: string, length: number) => {
+  const cut = text.slice(0, length);
+  return SPACE_RE.test(text.charAt(length))
+    ? cut
+    : cut.replace(LAST_WORD_RE, "");
+};
+
+/**
+ * What the product chose, as a review model is told it (ADR 0168): DESIGN.md's prose, every
+ * section in its order as the designer is told it (design-md's `proseOf`: no front matter, no
+ * token blocks), past `DESIGN_MD_LIMIT` each long section cut evenly from its end and saying so;
+ * and the design system's components, one line each as the designer is given them
+ * (`componentLine`), the first `COMPONENT_LIMIT` and a count of the rest. Nothing without a
+ * DESIGN.md that says something: the review reads as it did. The lab tells its reviewers the same
+ * once it adopts it.
+ */
+export const toldProductChoices = (
+  designMd: {
+    readonly path: string;
+    readonly sections: readonly ProseSection[];
+  } | null,
+  components: readonly string[]
+): string => {
+  const sections = (designMd?.sections ?? []).filter((s) => s.text !== "");
+  if (designMd === null || sections.length === 0) {
+    return "";
+  }
+  const share = evenShare(
+    sections.map((s) => s.text.length),
+    DESIGN_MD_LIMIT
+  );
+  const prose = sections.map(({ heading, text }) =>
+    text.length > share
+      ? `## ${heading}\n\n${cutTo(text, share)}\n\n${CUT}`
+      : `## ${heading}\n\n${text}`
+  );
+  const shown = components.slice(0, COMPONENT_LIMIT);
+  const more = components.length - shown.length;
+  return [
+    "",
+    `What the product chose, in its DESIGN.md (\`${designMd.path}\`): each section as the designer is told it, its tokens left out, as the pages' documents carry the values they use.`,
+    "",
+    "<design-md>",
+    prose.join("\n\n"),
+    "</design-md>",
+    ...(shown.length === 0
+      ? []
+      : [
+          "",
+          `The components of its design system the designer can place, one line each as the designer is given them: the project's own marked (app), the slot its children fill by default *. ${
+            more > 0
+              ? `${more} more are not listed: a fix that needs a component not listed here says the design system may lack it.`
+              : "A fix that needs a component not listed here says the design system lacks it."
+          }`,
+          "",
+          "<components>",
+          ...shown.map((line) => `- ${line}`),
+          "</components>",
         ]),
     "",
   ].join("\n");

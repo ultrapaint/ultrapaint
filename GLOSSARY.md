@@ -514,6 +514,10 @@ refactor and the board view left.
   review loop adds, shown together as the **run card** (web's `design-run.ts`). A round waits
   while a question of the turn just ended **waits for the answers** (contracts'
   `waitsForAnswers`, ADR 0151): the round after the turn they begin looks at both turns' pages.
+- **What the product chose** (told a review): DESIGN.md's sections without its tokens and the
+  design system's components, told the review models after the skill's rules as the designer is
+  told them, capped (contracts' `toldProductChoices`, design-md's `proseOf`, ADR 0168); what it
+  decides is not a finding unless it fails accessibility, and a finding against it quotes its line.
 - **Request** (of a review): what the review models keep to, what the person said since the
   thread's **brief** (its last prompt that is a task the editor knows, variations aside, else
   its first), oldest

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parse } from "./parse.ts";
+import { parse, proseOf } from "./parse.ts";
 import { documentPathOf, documentTokens, groupsOf } from "./tokens.ts";
 
 const upstream = (name: string) =>
@@ -75,6 +75,45 @@ describe("parse", () => {
     expect(doc.values.colors).toEqual({ ink: "#1E1A14" });
     expect(doc.problems).toEqual([
       "`colors` is given in both the front matter and a yaml block.",
+    ]);
+  });
+
+  it("gives each section's prose in order, its yaml token blocks left out and other fences kept", () => {
+    const doc = parse(
+      [
+        "---",
+        "name: Handout",
+        "---",
+        "# Handout",
+        "",
+        "## Overview",
+        "Quiet paper.",
+        "",
+        "## Colors",
+        "Ink is for text, never for fills.",
+        "",
+        "```yaml",
+        "colors:",
+        "  ink: '#1E1A14'",
+        "```",
+        "",
+        "Paper is the page.",
+        "",
+        "```md",
+        "## Not a section",
+        "```",
+        "## Do's and Don'ts",
+        "- Don't use a neutral Badge.",
+        "",
+      ].join("\n")
+    );
+    expect(proseOf(doc)).toEqual([
+      { heading: "Overview", text: "Quiet paper." },
+      {
+        heading: "Colors",
+        text: "Ink is for text, never for fills.\n\nPaper is the page.\n\n```md\n## Not a section\n```",
+      },
+      { heading: "Do's and Don'ts", text: "- Don't use a neutral Badge." },
     ]);
   });
 

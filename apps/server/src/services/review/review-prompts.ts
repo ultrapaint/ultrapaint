@@ -1,8 +1,8 @@
 /**
  * What the review loop says (ADR 0063): to a review model, its role, the skill's rules (ADR 0077),
- * the person's request (what they said since the brief, ADR 0159) and the pages as it is shown
- * them; to the designer, a round's findings to fix or decline. How a review judges is the
- * skill's (its review job and `references/review.md`, ADR 0111), told as the lab's `told`
+ * what the product chose (its DESIGN.md and components, ADR 0168), the person's request (what they
+ * said since the brief, ADR 0159) and the pages as it is shown them; to the designer, a round's
+ * findings to fix or decline. How a review judges is the skill's (its review job and `references/review.md`, ADR 0111), told as the lab's `told`
  * reviewers are told it (`toldRules`); the answer's shape is the lab's
  * (`evals/prompts/review-section.md`, `evals/src/section-review.ts`), so the editor and the lab
  * review a design alike.
@@ -50,6 +50,8 @@ export interface PageView {
 export const REVIEWER_ROLE = `You review a design with Ultrapaint's design skill: you are a fresh designer seeing it for the first time. You only look. The repository is read-only to you and every file, terminal and permission you ask for is refused: read what you are given here, and change nothing. The designer makes the fixes.
 
 Review it as the skill's review job below says, by its rules and its review: what to judge first, within the person's request and its scope, one finding per problem, each with its severity, and whether each page is done. The pages are often one screen in its states (empty, loading, an error): a problem they share is one finding, given on the first page that has it, its \`where\` naming the others.
+
+What the product's DESIGN.md decides, given below when it has one, is the product's choice and not a finding, unless it fails accessibility (a text's contrast, a target's size). A finding against DESIGN.md, or that holds DESIGN.md itself wrong, quotes the line it goes against, so the designer can tell a product choice from a mistake.
 
 Answer with one fenced \`\`\`json block, and nothing after it:
 
@@ -132,16 +134,24 @@ ${[...left, ...tagged].join("\n")}
 </request>`;
 };
 
-/** What a review model is given: its role, the request, and each page's picture and document. */
+/**
+ * What a review model is given: its role, the skill's rules, what the product chose, the request,
+ * and each page's picture and document.
+ */
 export const reviewerPrompt = (
   /** What the person said since the thread's brief, oldest first (`requestOf`). */
   request: readonly RequestPrompt[],
   pages: readonly PageView[],
+  /** What the product chose, as it is told it (`toldProductChoices`); empty without a DESIGN.md. */
+  productChoices: string,
   /** On a second look, the findings it checks; absent on a first. */
   open?: readonly RoundFinding[]
 ): ContentBlock[] => [
   { text: REVIEWER_ROLE, type: "text" },
   { text: REVIEWER_RULES, type: "text" },
+  ...(productChoices === ""
+    ? []
+    : [{ text: productChoices, type: "text" as const }]),
   { text: askedOf(request), type: "text" },
   ...pages.flatMap((page): ContentBlock[] => [
     {

@@ -52,6 +52,7 @@ import { ProfileService } from "../profile.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { AgentConfigs } from "../threads/agent-configs.ts";
 import { agentWays } from "../threads/agent-ways.ts";
+import { ProjectBriefing } from "../threads/briefing.ts";
 import { ChatPreferences } from "../threads/chat-preferences.ts";
 import { ThreadStore } from "../threads/thread-store.ts";
 import { type Checked, checksOf } from "./check-findings.ts";
@@ -226,6 +227,8 @@ interface Review {
   models: readonly ReviewModel[];
   /** With none chosen, the strongest models refused for the account, said in every round. */
   passedOver: readonly PassedOver[];
+  /** What the product chose, as its review models are told it, read once a review (ADR 0168). */
+  readonly productChoices: string;
   readonly projectName: string;
   /** The question tool as the designer knows it, which its findings name (ADR 0157). */
   readonly questionTool: string;
@@ -297,6 +300,7 @@ export class ReviewLoop extends Context.Service<
       const beforesOf = yield* makeTurnBefores();
       const findingsLog = yield* makeFindingsLog();
       const profile = yield* ProfileService;
+      const briefing = yield* ProjectBriefing;
       const newItemId = makeId("item");
 
       /** The pages each thread's turns changed since its last round. */
@@ -829,7 +833,12 @@ export class ReviewLoop extends Context.Service<
             inRound: new Set(who.map(formatReviewModel)),
             left: [],
             open,
-            prompt: reviewerPrompt(review.request, review.views, open),
+            prompt: reviewerPrompt(
+              review.request,
+              review.views,
+              review.productChoices,
+              open
+            ),
             // The models passed over have no score in it, as the transcript keeps the round.
             scores: Object.fromEntries(
               passed.map((r): [string, ReviewerRound] => [
@@ -931,6 +940,7 @@ export class ReviewLoop extends Context.Service<
           maxRounds: settings.goal?.maxRounds ?? MAX_ROUNDS,
           models,
           passedOver,
+          productChoices: yield* briefing.forReview,
           projectName: path.basename(paths.root),
           questionTool: agentWays(tools).questionTool,
           request: round.request,

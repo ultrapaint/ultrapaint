@@ -116,6 +116,9 @@ export const applicationNameOf = (component: string, slot?: string) => {
     .join("");
 };
 
+/** Enough of the components to choose from, as an agent is told them; it reads the rest when it needs to. */
+export const COMPONENT_LIMIT = 60;
+
 /**
  * A component in one line, as an agent picks one: the project's own marked (app), its variants,
  * with `props` its other props, and the slots its children fill, the default one marked `*`

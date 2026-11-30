@@ -9,7 +9,10 @@
  * It is plain text sent with the first prompt of a session, so it works with any ACP agent
  * rather than only those with a system prompt to append to.
  */
-import { componentLine } from "@ultrapaint/contracts/catalogue";
+import {
+  COMPONENT_LIMIT,
+  componentLine,
+} from "@ultrapaint/contracts/catalogue";
 import {
   APP_FROM,
   type ComponentFile,
@@ -22,10 +25,12 @@ import {
   type TextStyle,
 } from "@ultrapaint/contracts/design-system";
 import type { PageList } from "@ultrapaint/contracts/pages";
+import { toldProductChoices } from "@ultrapaint/contracts/review";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
 import { listedTokens } from "@ultrapaint/contracts/token-table";
 import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
 import { groupTextStyles } from "@ultrapaint/design-document/text-styles";
+import { parse, proseOf } from "@ultrapaint/design-md/parse";
 import { catalogueOf } from "@ultrapaint/system-components/catalogue";
 import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { Context, Effect, Layer } from "effect";
@@ -114,9 +119,6 @@ const DETAILED_NOTE = `Its colours are named by property and meaning: text-color
 fills, border-color-* for borders (in the code, text-subtle, bg-danger-subtle, border-focus). Use
 each only for its own property, the one whose meaning fits: never a background colour on text.`;
 
-/** Enough of the components to choose from; the agent reads the rest when it needs to. */
-const COMPONENT_LIMIT = 60;
-
 /** Enough of the tokens to design with; the agent reads the rest from the design system. */
 const TOKEN_LIMIT = 80;
 
@@ -163,6 +165,28 @@ Conventions of this design system (${document.path}):
 ${document.body.trim()}
 `
     : "";
+
+/**
+ * What the product chose, as a review model is told it (ADR 0168): DESIGN.md's sections and the
+ * components, as the designer is told them (`toldProductChoices`); nothing without DESIGN.md.
+ */
+export const forReviewOf = Effect.gen(function* () {
+  const { document } = yield* Effect.flatMap(
+    DesignSystemService,
+    (service) => service.get
+  );
+  if (document === null) {
+    return "";
+  }
+  const files = yield* Effect.flatMap(
+    ComponentService,
+    (service) => service.components
+  );
+  return toldProductChoices(
+    { path: document.path, sections: proseOf(parse(document.text)) },
+    catalogueOf(files).map((component) => componentLine(component))
+  );
+}).pipe(Effect.withSpan("ProjectBriefing.forReview"));
 
 const pageLine = (page: PageList["pages"][number]) =>
   `- ${page.name}, ${page.route ?? "no URL"} → ${page.file}`;
@@ -383,6 +407,12 @@ export class ProjectBriefing extends Context.Service<
         readonly tools: boolean;
       }
     ) => Effect.Effect<string | undefined>;
+    /**
+     * What the product chose, as a review model is told it, read once a review (ADR 0168):
+     * DESIGN.md's sections and the components as the designer is told them; nothing without
+     * DESIGN.md or an open project.
+     */
+    readonly forReview: Effect.Effect<string>;
   }
 >()("ultrapaint/server/ProjectBriefing") {
   static readonly layer = Layer.effect(
@@ -551,6 +581,7 @@ never write it; when styles are missing, send the user to Sync in the Design sys
 
       return ProjectBriefing.of({
         changed: (skills, options) => orNothing(changed(skills, options)),
+        forReview: Effect.map(orNothing(forReviewOf), (told) => told ?? ""),
         text: (purpose, options = {}) =>
           orNothing(
             build(
