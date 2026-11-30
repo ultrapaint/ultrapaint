@@ -692,6 +692,15 @@ export const RoundFinding = Schema.Struct({
 });
 export type RoundFinding = typeof RoundFinding.Type;
 
+/** A page a review round judged from its document alone, and why the editor drew no picture of it. */
+export const PageWithoutPicture = Schema.Struct({
+  /** Repository-relative, as the round's `pages`. */
+  file: Schema.String,
+  /** Why: "no editor was open to draw it.", or what the editor said when it couldn't. */
+  why: Schema.String,
+});
+export type PageWithoutPicture = typeof PageWithoutPicture.Type;
+
 /** Why a design's review stopped (contracts' `review` `StopReason`), or that it couldn't start. */
 export const ReviewEnd = Schema.Literals([
   "approved",
@@ -900,6 +909,12 @@ export const ThreadItem = Schema.Union([
     reviewers: Schema.Array(RoundReviewer),
     /** From 1. */
     round: Schema.Number,
+    /**
+     * The pages it reviewed from their document alone, the editor having drawn no picture of
+     * them, each with why (UP-221): what they said of how a page looks counts as minor at most.
+     * None when every page had its picture.
+     */
+    withoutPictures: Schema.optional(Schema.Array(PageWithoutPicture)),
   }),
 ]);
 export type ThreadItem = typeof ThreadItem.Type;

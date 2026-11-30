@@ -502,7 +502,9 @@ refactor and the board view left.
   one of its models and its effort (contracts' `ReviewModel`). They have no score of their own:
   each scores the design out of 100, overall and per **category** (a concern the design skill
   holds rules for), from its own findings, each with a **severity**; one that gave no review has **no
-  score**. None chosen, the strongest model of each agent reviews; one its account refuses is
+  score**. A page the editor drew no picture of is **reviewed without its picture**, from its
+  document: a finding in a **visual category** (how a page looks, contracts' `VISUAL_CATEGORIES`)
+  counts as minor on it at most (UP-221). None chosen, the strongest model of each agent reviews; one its account refuses is
   **passed over** until the server restarts or the agent is signed in again in the editor, its
   agent's next model reviewing (`strongestOf`, UP-222). A **goal** says when the loop stops:
   every review model reaches its target score, or, with none asked, every one **approves** (its

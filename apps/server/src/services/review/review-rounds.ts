@@ -22,6 +22,7 @@ import {
   sectionScore,
   pageScore as toPageScore,
   type Verdict,
+  VISUAL_CATEGORIES,
 } from "@ultrapaint/contracts/review";
 import { parseCommand } from "@ultrapaint/contracts/tasks";
 import {
@@ -280,8 +281,14 @@ export const answerOf = (
 /** A page under review: its file and, where it has one, its URL. */
 export interface ReviewedPage {
   readonly file: string;
+  /** Whether the editor drew it for the review models; unknown, judged as seen. */
+  readonly picture?: { readonly kind: "png" | "none" } | undefined;
   readonly route?: string | undefined;
 }
+
+/** A page the review models judged from its document alone: the editor drew no picture of it. */
+export const isWithoutPicture = (page: ReviewedPage) =>
+  page.picture?.kind === "none";
 
 /** The answers given to each page, by name where the model named it, else in order. */
 export const answersByPage = (
@@ -568,6 +575,8 @@ export interface Found {
   /** A check's: what it is about, so that a decline of it is remembered (ADR 0156). */
   readonly places?: readonly CheckPlace[] | undefined;
   readonly reviewer: string;
+  /** A review model's: whether every page it is on was judged without its picture (UP-221). */
+  readonly withoutPicture?: boolean | undefined;
 }
 
 const SEVERITY_RANK: Readonly<Record<Finding["severity"], number>> = {
@@ -581,6 +590,17 @@ const SEVERITY_RANK: Readonly<Record<Finding["severity"], number>> = {
 export const shortPage = (page: string) =>
   page.split("/").at(-1)?.replace(PAGE_SUFFIX_RE, "") ?? page;
 const PAGE_SUFFIX_RE = /\.page\.json$/;
+
+/**
+ * A finding on a page judged without its picture (UP-221): one on how the page looks
+ * (`VISUAL_CATEGORIES`) is a guess from its document, and counts as minor at most, so it stays in
+ * the round and is never sent. One the document shows for certain keeps its severity.
+ */
+export const withoutPictureFinding = (finding: Finding): Finding =>
+  VISUAL_CATEGORIES.includes(finding.category) &&
+  SEVERITY_RANK[finding.severity] < SEVERITY_RANK.minor
+    ? { ...finding, severity: "minor" }
+    : finding;
 
 /**
  * A review model's findings with each problem once: the same title in the same category on
@@ -614,6 +634,9 @@ export const mergeFound = (
       ...worst,
       ...(files.length > 0 && { files }),
       ...(places.length > 0 && { places }),
+      ...(worst.withoutPicture !== undefined && {
+        withoutPicture: group.every((f) => f.withoutPicture === true),
+      }),
       finding: {
         ...worst.finding,
         where: `${worst.finding.where}, on ${pages.length} pages (${pages.map(pageName).join(", ")})`,
@@ -766,7 +789,13 @@ export const reviewerResult = (
     ...a,
     findings: a.findings.filter(keep),
   }));
-  const answers = answersByPage(pages, answered);
+  // Scored on what it could see: how a page it had no picture of looks counts as minor at most.
+  const answers = answersByPage(pages, answered).map((a, i) => {
+    const page = pages[i];
+    return a === undefined || page === undefined || !isWithoutPicture(page)
+      ? a
+      : { ...a, findings: a.findings.map(withoutPictureFinding) };
+  });
   const { approved, score } = reviewerScore(pages, answers);
   const found: Found[] = [];
   const left: string[] = [];
@@ -777,8 +806,15 @@ export const reviewerResult = (
       left.push(`${who.name} said nothing of ${view.route ?? view.file}.`);
       return;
     }
+    const withoutPicture = isWithoutPicture(view);
     for (const finding of answer.findings) {
-      found.push({ files: [view.file], finding, page, reviewer: who.key });
+      found.push({
+        files: [view.file],
+        finding,
+        page,
+        reviewer: who.key,
+        withoutPicture,
+      });
     }
     if (!approves(answer)) {
       left.push(

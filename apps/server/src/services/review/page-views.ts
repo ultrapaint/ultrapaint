@@ -46,7 +46,7 @@ type Drawn = Pick<PageView, "name" | "picture" | "route"> & {
 };
 
 /** Why a page has no picture when no editor is open. */
-const NO_EDITOR = "no editor is open to draw it.";
+const NO_EDITOR = "no editor was open to draw it.";
 
 const DATA_URL_RE = /data:([\w.+-]+\/[\w.+-]+);base64,[A-Za-z0-9+/=]+/g;
 

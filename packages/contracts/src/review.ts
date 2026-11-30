@@ -47,6 +47,27 @@ export const Category = Schema.Literals(CATEGORIES);
 export type Category = typeof Category.Type;
 
 /**
+ * The categories judged by how a page looks, which a review model can't see without its picture
+ * (ADR 0063, UP-221): a finding in one, on a page reviewed from its document alone, counts as
+ * minor at most. `picture` is among them: keeping to a picture the person gave can't be judged
+ * without the page's own. The rest the document shows for certain: its words, its states, which
+ * component is used and how, a control's label and the colour values a contrast is computed from.
+ */
+export const VISUAL_CATEGORIES: readonly Category[] = [
+  "hierarchy",
+  "restraint",
+  "layout",
+  "spacing",
+  "typography",
+  "color",
+  "elevation",
+  "borders",
+  "iconography",
+  "motion",
+  "picture",
+];
+
+/**
  * The file of the design skill (`skills/ultrapaint/`) that holds each category's rules, by its
  * path there: the core (`SKILL.md`) for what every screen needs, a reference for the rest. Two
  * categories may share a file.
@@ -444,6 +465,11 @@ export const LoggedFinding = Schema.Struct({
   section: Schema.String,
   /** The skill's version: the commit the reviewer read it at. */
   skill: Schema.String,
+  /**
+   * A review model's finding: whether it judged the page from its document alone, the editor
+   * having drawn no picture of it (UP-221). Absent on a check's, and on one logged before.
+   */
+  withoutPicture: Schema.optional(Schema.Boolean),
 });
 export type LoggedFinding = typeof LoggedFinding.Type;
 

@@ -2,7 +2,11 @@
  * A design run in the chat (ADR 0063): the run card that follows Outline, Build and Review, and
  * each review round with who looked, what they scored, and what the designer did with it.
  */
-import type { RoundReviewer, ThreadItem } from "@ultrapaint/contracts/threads";
+import type {
+  PageWithoutPicture,
+  RoundReviewer,
+  ThreadItem,
+} from "@ultrapaint/contracts/threads";
 import { pageNameOf } from "@ultrapaint/shared/route";
 import { plural } from "@ultrapaint/shared/text";
 import {
@@ -158,15 +162,20 @@ const declinedAs = (f: ReviewItem["findings"][number]) => {
     : "Declined check";
 };
 
+/** A page's name as the canvas gives it; a page gone since, by the name its file gives it. */
+const usePageName = () => {
+  const pages = useProject((s) => s.pages);
+  return (file: string) =>
+    pages.find((p) => p.file === file)?.name ?? pageNameOf(file);
+};
+
 /**
  * The pages a round looked at (ADR 0171), by the names the canvas gives them; a page gone since
  * by the name its file gives it. A round stored before it kept its pages names none.
  */
 const LookedAt = ({ files }: { files: readonly string[] }) => {
-  const pages = useProject((s) => s.pages);
-  const names = files.map(
-    (file) => pages.find((p) => p.file === file)?.name ?? pageNameOf(file)
-  );
+  const nameOf = usePageName();
+  const names = files.map(nameOf);
   return (
     <p className="font-body-small text-muted-foreground">
       Looked at {names.join(", ")}
@@ -175,10 +184,45 @@ const LookedAt = ({ files }: { files: readonly string[] }) => {
 };
 
 /**
- * A round's body: the pages it looked at, who looked, and what the designer fixed and declined
- * with its reasons. A declined check's finding says so (ADR 0081), as a measurement and not a
- * reviewer's judgement, and one declined in an earlier round, which held back what the checks
- * measured again, says that too (ADR 0156): it is not this round's answer.
+ * The pages a round reviewed from their document alone (UP-221): how many, under its reviewers,
+ * opening to each page and why the editor drew no picture of it. What the reviewers said of how
+ * those pages look counts as minor, so this says how far to trust the round.
+ */
+const WithoutPictures = ({
+  pages,
+}: {
+  pages: readonly PageWithoutPicture[];
+}) => {
+  const nameOf = usePageName();
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group/without flex items-center gap-1 rounded-sm text-left font-body-small text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Reviewed without {pages.length === 1 ? "a picture" : "pictures"}:{" "}
+        {plural(pages.length, "page")}
+        <ChevronRight
+          aria-hidden
+          className="size-3.5 shrink-0 transition-transform duration-150 group-data-panel-open/without:rotate-90"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ul className="mt-0.5 flex flex-col font-body-small text-muted-foreground">
+          {pages.map((p) => (
+            <li key={p.file}>
+              {nameOf(p.file)}: {p.why}
+            </li>
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+};
+
+/**
+ * A round's body: the pages it looked at, who looked, those it reviewed without their pictures
+ * (UP-221), and what the designer fixed and declined with its reasons. A declined check's finding
+ * says so (ADR 0081), as a measurement and not a reviewer's judgement, and one declined in an
+ * earlier round, which held back what the checks measured again, says that too (ADR 0156): it is
+ * not this round's answer.
  */
 const RoundBody = ({ item }: { item: ReviewItem }) => {
   const declined = item.findings.filter((f) => f.declined !== undefined);
@@ -200,6 +244,9 @@ const RoundBody = ({ item }: { item: ReviewItem }) => {
             <ReviewerLine key={r.key} reviewer={r} />
           ))}
         </div>
+      ) : null}
+      {item.withoutPictures !== undefined && item.withoutPictures.length > 0 ? (
+        <WithoutPictures pages={item.withoutPictures} />
       ) : null}
       {item.fixed === undefined ? null : (
         <p className="font-body-small text-muted-foreground">

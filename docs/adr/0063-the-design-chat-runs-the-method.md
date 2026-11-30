@@ -1,6 +1,6 @@
 # ADR 0063: The design chat runs the method, and the person sets how much review it gets
 
-Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222 (see "As built"). Builds on 0060 (the council) and 0061 (checks before reviews), and
+Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, and a page with no picture reviewed for what its document shows with UP-221 (see "As built"). Builds on 0060 (the council) and 0061 (checks before reviews), and
 replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 `docs/plans/done/PLAN-design-chat.md`, mocks in `docs/plans/done/design-chat/`.
 
@@ -122,3 +122,15 @@ model looks, in turn; then all check the fixes), Thorough (all look, then all ch
   of what the designer didn't leave open it keeps only blockers, as it did before. With nothing fixed or declined (the closing round after a satisfied first look),
   every model is told "A first look found nothing the designer had to fix", the first look's own
   included: no model is told another looked first.
+- **A page with no picture is reviewed for what its document shows** (UP-221). When the editor
+  draws no picture of a page (no editor open, or one that couldn't), the round goes ahead from
+  its document rather than wait: waiting would hold the designer's turn on the person reloading,
+  and a review put off to the next turn waits on a prompt only the person sends (ADR 0074). The
+  review model is told to judge what the document shows for certain (its words, states,
+  components, labels, the colour values a contrast is computed from) and to give how the page
+  looks at most as minor. Its answer is read that way: a finding in a category of how a page looks
+  (contracts' `VISUAL_CATEGORIES`, `picture` among them) on such a page counts as minor, so it
+  stays in the round and is never sent, and the score is computed from what is kept. The round
+  lists those pages with why (`withoutPictures`), its card says "Reviewed without pictures", the
+  designer's findings prompt names them, and the findings log marks each such finding
+  `withoutPicture` (ADR 0066).

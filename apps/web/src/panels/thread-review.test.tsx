@@ -170,3 +170,64 @@ describe("a review round's pages (ADR 0171)", () => {
     expect(host.textContent).not.toContain("Looked at");
   });
 });
+
+describe("a round that reviewed pages without their pictures (UP-221)", () => {
+  let host: HTMLElement;
+  let root: Root;
+
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    useProject.setState({
+      pages: [{ file: "designs/home.page.json", name: "Home" } as Page],
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    useProject.setState({ pages: [] });
+  });
+
+  it("says how many under the reviewers, opening to each page and why", () => {
+    act(() =>
+      root.render(
+        <Rounds
+          rounds={[
+            {
+              ...round([]),
+              withoutPictures: [
+                {
+                  file: "designs/home.page.json",
+                  why: "no editor was open to draw it.",
+                },
+                {
+                  file: "designs/pricing-table.page.json",
+                  why: "the editor couldn't draw it.",
+                },
+              ],
+            },
+          ]}
+        />
+      )
+    );
+    const note = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Reviewed without pictures: 2 pages")
+    );
+    expect(note).toBeDefined();
+    expect(host.textContent).not.toContain("no editor was open");
+    act(() => note?.click());
+    expect(
+      [...host.querySelectorAll("li li")].map((li) => li.textContent)
+    ).toEqual([
+      "Home: no editor was open to draw it.",
+      "Pricing table: the editor couldn't draw it.",
+    ]);
+  });
+
+  it("says nothing of pictures when every page had its own", () => {
+    act(() => root.render(<Rounds rounds={[round([])]} />));
+    expect(host.textContent).not.toContain("without");
+  });
+});

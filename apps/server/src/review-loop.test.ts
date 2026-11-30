@@ -73,11 +73,15 @@ const drawnTest = <A, E>(
 const PAGE = "designs/home.page.json";
 const REQUEST = "A calm settings page";
 
+/**
+ * A reviewer's major. In `content`, which a page with no picture (no editor is open here) keeps at
+ * its severity: one on how the page looks would count as minor (UP-221).
+ */
 const finding = (title: string) => ({
-  category: "spacing",
+  category: "content",
   fix: "Use the 16px step.",
   problem: "The gap between the groups is uneven.",
-  rule: "references/spacing.md › one step between groups",
+  rule: "references/words/interface.md › one step between groups",
   severity: "major",
   title,
   where: "the settings groups",
@@ -309,7 +313,7 @@ describe("a design's review", () => {
       );
       assert.include(said, REQUEST);
       assert.include(said, PAGE);
-      assert.include(said, "no editor is open to draw it");
+      assert.include(said, "no editor was open to draw it");
       assert.include(said, '"type":"page"');
       // Nothing the checks measured (ADR 0081).
       assert.notInclude(said, "What the checks measured");
@@ -435,6 +439,53 @@ describe("a design's review", () => {
           ["Tight label", "minor"],
         ]
       );
+    }));
+
+  test("reviews a page with no picture, says so on its round, and sends what its document shows but not how it looks (UP-221)", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* designed({
+        review: { findingsLog: true },
+      });
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(
+        answer(
+          [
+            { ...finding("Uneven gap"), category: "spacing" },
+            finding("No error"),
+          ],
+          false
+        )
+      );
+      yield* reviewing.turn.end();
+      const asked = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(asked, "No error");
+      assert.notInclude(asked, "Uneven gap");
+      assert.include(
+        asked,
+        `The review models had no picture of ${PAGE} and judged it from its document alone`
+      );
+      const { items } = yield* threadWhen(
+        threadId,
+        (t) => t.status === "running"
+      );
+      const [round] = reviewsOf(items);
+      assert.deepStrictEqual(round?.withoutPictures, [
+        { file: PAGE, why: "no editor was open to draw it." },
+      ]);
+      assert.deepStrictEqual(
+        round?.findings.map((f) => [f.title, f.severity]),
+        [
+          ["No error", "major"],
+          ["Uneven gap", "minor"],
+        ]
+      );
+      // Still scored, on what it could see.
+      assert.isNumber(round?.reviewers[0]?.score);
+      // Logged as made without a picture, for the findings' triage (ADR 0066).
+      assert.deepInclude((yield* logged)[0], {
+        title: "Uneven gap",
+        withoutPicture: true,
+      });
     }));
 
   test("looks a second time at what it sent and new blockers only, then ends at the cap", () =>
@@ -1353,7 +1404,7 @@ describe("the checks' findings", () => {
         const told = (yield* designer.nextTurn).texts.join("\n");
         assert.include(
           told,
-          "1. **Loud title** (the settings groups; spacing, major)"
+          "1. **Loud title** (the settings groups; content, major)"
         );
         assert.include(
           told,
@@ -1426,6 +1477,8 @@ describe("the checks' findings", () => {
         const rounds = reviewsOf(items);
         assert.strictEqual(rounds.length, 1);
         assert.strictEqual(rounds[0]?.end?.reason, "approved");
+        // Every page drawn: the round names none as reviewed without its picture (UP-221).
+        assert.isUndefined(rounds[0]?.withoutPictures);
       }).pipe(Effect.scoped)
   );
 

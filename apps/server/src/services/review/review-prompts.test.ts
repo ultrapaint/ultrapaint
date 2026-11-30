@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
 import {
+  findingsPrompt,
   type PageView,
   reviewerPrompt,
   type SecondLook,
@@ -130,7 +131,7 @@ describe("what a review model is told the designer just changed (ADR 0171)", () 
   const page: PageView = {
     document: "{}",
     file: "designs/home.page.json",
-    picture: { kind: "none", why: "no editor is open to draw it." },
+    picture: { kind: "none", why: "no editor was open to draw it." },
     touched: [
       { how: "changed", id: "t_1", label: "Title", type: "text" },
       {
@@ -191,5 +192,57 @@ describe("what a review model is told was fixed before (ADR 0171)", () => {
 
   it("is left out when there is none", () => {
     expect(fixedBlock([])).toBeUndefined();
+  });
+});
+
+describe("a page with no picture (UP-221)", () => {
+  const home: PageView = {
+    document: "{}",
+    file: "designs/home.page.json",
+    picture: { kind: "none", why: "no editor was open to draw it." },
+    route: "/",
+  };
+  const drawn: PageView = {
+    document: "{}",
+    file: "designs/files.page.json",
+    picture: { data: "iVBOR", kind: "png" },
+    route: "/files",
+  };
+  const pageText = (page: PageView) =>
+    reviewerPrompt([], [page], "")
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .find((t) => t.startsWith("## The page")) ?? "";
+
+  it("is judged on what its document shows for certain, and how it looks at most as minor", () => {
+    const said = pageText(home);
+    expect(said).toContain(
+      "There is no picture of it: no editor was open to draw it. Review it from its document, on what the document shows for certain"
+    );
+    expect(said).toContain("`spacing`");
+    expect(said).toContain("`picture` as `minor` at most.");
+    expect(said).not.toContain("`states`");
+    expect(pageText(drawn)).not.toContain("minor");
+  });
+
+  const finding: RoundFinding = {
+    category: "states",
+    fix: "Add its error.",
+    problem: "The load has no error.",
+    reviewer: "m0",
+    severity: "major",
+    title: "No error",
+    where: "the list",
+  };
+
+  it("is named to the designer as reviewed from its document alone", () => {
+    expect(findingsPrompt([home, drawn], [finding], [], "ask_user")).toContain(
+      "The review models had no picture of / (designs/home.page.json) and judged it from its document alone: weigh their findings on it knowing they never saw it."
+    );
+  });
+
+  it("is not named when every page had its picture", () => {
+    expect(findingsPrompt([drawn], [finding], [], "ask_user")).not.toContain(
+      "no picture"
+    );
   });
 });

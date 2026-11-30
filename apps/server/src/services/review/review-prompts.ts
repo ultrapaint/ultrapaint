@@ -12,14 +12,17 @@ import {
   CATEGORIES,
   REVIEW_TABLE_FILE,
   toldRules,
+  VISUAL_CATEGORIES,
 } from "@ultrapaint/contracts/review";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
 import type { TouchedNode } from "@ultrapaint/design-document/diff";
 import { coreText, skillFiles } from "../../skills/index.ts";
 import type { PageChecks } from "./check-findings.ts";
 import {
+  isWithoutPicture,
   newestPromptOf,
   type RequestPrompt,
+  type ReviewedPage,
   shownRequest,
 } from "./review-rounds.ts";
 
@@ -81,6 +84,19 @@ export const REVIEWER_RULES = toldRules(
   coreText,
   skillFiles[REVIEW_TABLE_FILE]
 );
+
+/** The categories of how a page looks, as a review model is told them: `a`, `b` or `c`. */
+const VISUAL_LIST = `${VISUAL_CATEGORIES.slice(0, -1)
+  .map((c) => `\`${c}\``)
+  .join(", ")} or \`${VISUAL_CATEGORIES.at(-1)}\``;
+
+/**
+ * What a review model is told of a page the editor drew no picture of (UP-221): judge what the
+ * document shows for certain, and how the page looks at most as minor, which is how its answer is
+ * read (`withoutPictureFinding`).
+ */
+const withoutPictureText = (why: string) =>
+  `There is no picture of it: ${why} Review it from its document, on what the document shows for certain: its words, its states, which components it uses and how, its controls' labels and the colour values a contrast is computed from. How it looks can't be seen without its picture: give a finding in ${VISUAL_LIST} as \`minor\` at most.`;
 
 /** A page's name as the review says it. */
 export const pageName = (page: {
@@ -247,7 +263,7 @@ export const reviewerPrompt = (
       text: `## The page ${pageName(page)}\n\n${touchedOn(page.touched, look === undefined)}${
         page.picture.kind === "png"
           ? "Its picture, as the editor draws it:"
-          : `There is no picture of it: ${page.picture.why} Review it from its document.`
+          : withoutPictureText(page.picture.why)
       }`,
       type: "text",
     },
@@ -274,6 +290,21 @@ export const reviewerPrompt = (
 ];
 
 /**
+ * The pages the review models had no picture of, as the designer is told them (UP-221): none when
+ * every page had its picture.
+ */
+const withoutPicturesLine = (pages: readonly ReviewedPage[]): string[] => {
+  const without = pages.filter(isWithoutPicture);
+  if (without.length === 0) {
+    return [];
+  }
+  const one = without.length === 1;
+  return [
+    `The review models had no picture of ${without.map(pageName).join(", ")} and judged ${one ? "it from its document" : "them from their documents"} alone: weigh their findings on ${one ? "it" : "them"} knowing they never saw ${one ? "it" : "them"}.`,
+  ];
+};
+
+/**
  * A round's findings, as the designer is asked to fix or decline each, with what the review
  * models still want of the pages where it isn't in a finding. The checks' findings come after the
  * reviewers', each marked as a check's (ADR 0081); with none of the reviewers', the review is over
@@ -282,10 +313,8 @@ export const reviewerPrompt = (
  * written as theirs; a check's is never asked (ADR 0157).
  */
 export const findingsPrompt = (
-  pages: readonly {
-    readonly file: string;
-    readonly route?: string | undefined;
-  }[],
+  /** Those the editor drew no picture of are named (UP-221). */
+  pages: readonly ReviewedPage[],
   findings: readonly RoundFinding[],
   left: readonly string[],
   /** The question tool as the designer knows it (`AgentWays.questionTool`). */
@@ -300,10 +329,13 @@ export const findingsPrompt = (
   const reviewed = findings.some((f) => f.check === undefined);
   const checked = findings.some((f) => f.check !== undefined);
   const one = pages.length === 1;
+  // The review models' say is in it: their findings, or what they still want.
+  const looked = reviewed || left.length > 0;
   return [
-    reviewed || left.length > 0
+    looked
       ? `The review models looked at ${named}.`
       : `The review of ${named} is over.`,
+    ...(looked ? withoutPicturesLine(pages) : []),
     ...(checked
       ? [
           `The checks measured ${one ? "it" : "them"}${reviewed ? " too" : ""}, ${one ? "on the page the editor drew and in its document" : "on the pages the editor drew and in their documents"}: their findings are marked as a check's, with what each measured. A check's finding is minor, and doesn't hold back approval.`,

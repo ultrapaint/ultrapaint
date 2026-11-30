@@ -390,6 +390,9 @@ export class ReviewLoop extends Context.Service<
             round: entry.round,
             section: f.page,
             skill: version,
+            ...(f.withoutPicture !== undefined && {
+              withoutPicture: f.withoutPicture,
+            }),
           }))
         );
       });
@@ -797,6 +800,12 @@ export class ReviewLoop extends Context.Service<
       ) {
         const id = yield* newItemId;
         review.current = id;
+        // The pages the editor drew no picture of, which the card names with why (UP-221).
+        const withoutPictures = review.views.flatMap((v) =>
+          v.picture.kind === "none"
+            ? [{ file: v.file, why: v.picture.why }]
+            : []
+        );
         yield* store.push(review.threadId, {
           at: yield* Clock.currentTimeMillis,
           findings: [],
@@ -806,6 +815,7 @@ export class ReviewLoop extends Context.Service<
           pages: review.views.map((v) => v.file),
           reviewers: [],
           round: number,
+          ...(withoutPictures.length > 0 && { withoutPictures }),
           ...fields,
         } satisfies ThreadItem);
         return id;

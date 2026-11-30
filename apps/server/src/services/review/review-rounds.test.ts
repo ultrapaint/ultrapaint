@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { formatReviewModel } from "@ultrapaint/contracts/review";
+import { CATEGORIES, formatReviewModel } from "@ultrapaint/contracts/review";
 import type { RoundFinding, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Option } from "effect";
 import { withoutDataUrls } from "./page-views.ts";
@@ -16,6 +16,7 @@ import {
   type PageAnswer,
   refusesModel,
   requestOf,
+  reviewerResult,
   reviewerScore,
   runOf,
   shownRequest,
@@ -391,6 +392,115 @@ describe("a review model's answer", () => {
       [answer({ signOff: { done: false, left: "" } })]
     );
     expect(scored.approved).toBe(true);
+  });
+});
+
+describe("a page reviewed without its picture (UP-221)", () => {
+  const home = "designs/home.page.json";
+  const notDrawn = {
+    file: home,
+    picture: { kind: "none", why: "no editor was open to draw it." },
+  } as const;
+  const seen = { file: home, picture: { kind: "png" } } as const;
+  const who = { key: "opus", name: "Opus" };
+  const major = (category: (typeof CATEGORIES)[number], title: string) => ({
+    ...finding,
+    category,
+    severity: "major" as const,
+    title,
+  });
+  const given = [
+    answer({
+      findings: [major("spacing", "Uneven gap"), major("states", "No error")],
+      reached: ["states"],
+      signOff: { done: false, left: "The gap and the error." },
+    }),
+  ];
+
+  it("keeps a finding on how it looks as minor, and one the document shows at its severity", () => {
+    const result = reviewerResult([notDrawn], given, who);
+    expect(
+      result.found.map((f) => [
+        f.finding.title,
+        f.finding.severity,
+        f.withoutPicture,
+      ])
+    ).toEqual([
+      ["No error", "major", true],
+      ["Uneven gap", "minor", true],
+    ]);
+  });
+
+  it("scores it on the severities it keeps", () => {
+    const judgedBlind = reviewerResult([notDrawn], given, who).result.score;
+    const looked = reviewerResult([seen], given, who).result.score;
+    expect(judgedBlind.kind === "scored" && looked.kind === "scored").toBe(
+      true
+    );
+    if (judgedBlind.kind === "scored" && looked.kind === "scored") {
+      expect(judgedBlind.overall).toBeGreaterThan(looked.overall);
+    }
+  });
+
+  it("approves when what is left to send is only how it looks", () => {
+    const result = reviewerResult(
+      [notDrawn],
+      [
+        answer({
+          findings: [major("color", "Loud accent")],
+          signOff: { done: false, left: "The accent." },
+        }),
+      ],
+      who
+    );
+    expect(result.patch.approved).toBe(true);
+    expect(result.left).toEqual([]);
+  });
+
+  it("keeps every severity on a page it saw", () => {
+    const result = reviewerResult([seen], given, who);
+    expect(result.found.map((f) => f.finding.severity)).toEqual([
+      "major",
+      "major",
+    ]);
+    expect(result.found.every((f) => f.withoutPicture === false)).toBe(true);
+  });
+
+  it("caps the categories of how a page looks, picture among them, and no other", () => {
+    const capped = CATEGORIES.filter((category) => {
+      const [kept] = reviewerResult(
+        [notDrawn],
+        [answer({ findings: [major(category, category)] })],
+        who
+      ).found;
+      return kept?.finding.severity === "minor";
+    });
+    expect(capped).toEqual([
+      "hierarchy",
+      "restraint",
+      "layout",
+      "spacing",
+      "typography",
+      "color",
+      "elevation",
+      "borders",
+      "iconography",
+      "motion",
+      "picture",
+    ]);
+  });
+
+  it("is said of a problem shared by several pages only when none of them had a picture", () => {
+    const pages = [notDrawn, { ...seen, file: "designs/home-empty.page.json" }];
+    const both = [
+      answer({ findings: [major("states", "No error")], page: home }),
+      answer({
+        findings: [major("states", "No error")],
+        page: "designs/home-empty.page.json",
+      }),
+    ];
+    const [merged] = reviewerResult(pages, both, who).found;
+    expect(merged?.withoutPicture).toBe(false);
   });
 });
 
