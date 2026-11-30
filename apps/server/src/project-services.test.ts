@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
+import { overlapsOf } from "@ultrapaint/contracts/canvas-layout";
 import type { CanvasLayout } from "@ultrapaint/contracts/pages";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import { renderTemplate } from "@ultrapaint/design-document/factories";
@@ -247,6 +248,46 @@ describe("a project in-process", () => {
             ...HOME_WITH_A_VIEW.frames["home.page.json"],
             x: 3510 + 1440 + 80,
           });
+        })
+      )
+  );
+
+  it.effect(
+    "keeps a page with no frame saved where it is drawn when a copy, a state or a new frame is placed, and places them past it (UP-171)",
+    () =>
+      withHomeView(
+        Effect.gen(function* () {
+          // Plans has no frame saved: drawn a gap past Home's view, where a copy of Home goes.
+          yield* pages((p) => p.create("", { name: "Plans" }, "blank"));
+          const plans = {
+            height: 900,
+            preset: "desktop",
+            width: 1440,
+            x: 1990,
+            y: 0,
+          };
+          const copy = yield* pages((p) => p.duplicate("home.page.json"));
+          assert.deepStrictEqual((yield* framesNow)["plans.page.json"], plans);
+          assert.strictEqual(
+            (yield* framesNow)[copy.path]?.x,
+            1990 + 1440 + 80
+          );
+          const state = yield* pages((p) =>
+            p.createState("home.page.json", "open")
+          );
+          yield* pages((p) =>
+            p.createWith(
+              "",
+              { name: "Login" },
+              renderTemplate("blank", "Login"),
+              { height: 600, width: 400 }
+            )
+          );
+          const frames = yield* framesNow;
+          assert.deepStrictEqual(frames["plans.page.json"], plans);
+          assert.isDefined(frames[state.path]);
+          assert.isDefined(frames["login.page.json"]);
+          assert.deepStrictEqual(overlapsOf(frames, Object.keys(frames)), {});
         })
       )
   );

@@ -43,6 +43,10 @@ import {
 } from "./pages-layout.ts";
 import { RepoPaths } from "./repo-paths.ts";
 
+/** The paths of a canvas's pages, in the list's order: the pages its frames are drawn for. */
+export const pathsIn = (all: PageList, canvas: string) =>
+  all.pages.filter((p) => p.canvas === canvas).map((p) => p.path);
+
 export const makePagesReading = Effect.gen(function* () {
   const paths = yield* RepoPaths;
   const edit = yield* EditService;
@@ -348,10 +352,7 @@ export const makePagesReading = Effect.gen(function* () {
     update: (routes: Record<string, string>) => Record<string, string>
   ) =>
     updateCanvas(tx, canvas, (layout) => {
-      const before = routesOf(
-        layout.routes,
-        all.pages.filter((p) => p.canvas === canvas).map((p) => p.path)
-      );
+      const before = routesOf(layout.routes, pathsIn(all, canvas));
       const routes = update(before);
       const { home: _, ...rest } = layout;
       const home = followHome(layout.home, before, routes);

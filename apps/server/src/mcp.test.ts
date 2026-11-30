@@ -1419,6 +1419,75 @@ describe("the tools for canvases", () => {
       );
     })
   );
+
+  inAProject(
+    "brings a page into a canvas at its place when that is clear, past everything when a frame is there (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* pageAt("Plans", "/plans");
+        yield* tool("set_frame", {
+          frames: [{ route: "/home" }, { route: "/plans", x: 0, y: 2000 }],
+        });
+        const { id } = yield* tool("create_canvas", { name: "Archive" });
+        yield* tool("create_page", { canvas: id, name: "Note" });
+        yield* tool("set_frame", {
+          canvas: id,
+          frames: [{ route: "note.page.json", width: 1200 }],
+        });
+        // Home's place, at the origin, is Note's in Archive; Plans's, under it, is clear.
+        yield* tool("copy_pages", {
+          canvas: "",
+          pages: ["/home", "/plans"],
+          to: id,
+        });
+        const framesIn = Effect.map(tool("list_pages", {}), ({ pages }) =>
+          Object.fromEntries(
+            pages.filter((p) => p.canvas === id).map((p) => [p.file, p.frame])
+          )
+        );
+        assert.deepStrictEqual(yield* framesIn, {
+          "designs/archive/home.page.json": {
+            height: 900,
+            width: 1440,
+            x: 1280,
+            y: 0,
+          },
+          "designs/archive/note.page.json": {
+            height: 900,
+            width: 1200,
+            x: 0,
+            y: 0,
+          },
+          "designs/archive/plans.page.json": {
+            height: 900,
+            width: 1440,
+            x: 0,
+            y: 2000,
+          },
+        });
+      })
+  );
+
+  inAProject(
+    "brings a page with no frame saved to the place it was drawn at (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* pageAt("Plans", "/plans");
+        yield* tool("set_frame", { frames: [{ route: "/home" }] });
+        // Plans has no frame saved: drawn a gap past Home.
+        yield* tool("copy_pages", {
+          canvas: "",
+          move: true,
+          newCanvas: "Later",
+          pages: ["/plans"],
+        });
+        const { pages } = yield* tool("list_pages", {});
+        assert.deepStrictEqual(
+          pages.find((p) => p.file === "designs/later/plans.page.json")?.frame,
+          { height: 900, width: 1440, x: 1520, y: 0 }
+        );
+      })
+  );
 });
 
 describe("the tools for documents", () => {

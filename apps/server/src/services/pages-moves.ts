@@ -14,6 +14,12 @@
  * A copy is a new design: it arrives in a canvas with its frame and URL (`arriveIn`), and with no
  * comments and no link to the code.
  */
+
+import {
+  canvasFrames,
+  pinnedFrames,
+  placeArrivals,
+} from "@ultrapaint/contracts/canvas-layout";
 import type { Comment } from "@ultrapaint/contracts/comments";
 import {
   COMPONENT_EXTENSION,
@@ -50,7 +56,7 @@ import {
 import { pageText, parseDocument } from "./document-file.ts";
 import type { EditTransaction } from "./edit.ts";
 import { implementationCodec, rebind } from "./implementation-files.ts";
-import type { PagesReading } from "./pages-reading.ts";
+import { type PagesReading, pathsIn } from "./pages-reading.ts";
 
 /** A page's id, from its canvas and its path inside it. */
 export const idOf = (canvas: string, pagePath: string) =>
@@ -221,8 +227,9 @@ export const makePageMoves = (
   });
 
   /**
-   * Pages arriving in a canvas, inside an action: their frames where they were, their URLs (none
-   * may be one the canvas serves already), and the states they are drawn in listed.
+   * Pages arriving in a canvas, inside an action: their frames where they were drawn unless that
+   * lies over a frame drawn there (then past everything), their URLs (none may be one the canvas
+   * serves already), and the states they are drawn in listed.
    */
   const arriveIn = Effect.fnUntraced(function* (
     tx: EditTransaction,
@@ -245,21 +252,24 @@ export const makePageMoves = (
       ].filter((n) => !(listed ?? []).includes(n));
       return added.length > 0 ? [...(listed ?? []), ...added] : listed;
     };
+    const arrivingFrames = Object.fromEntries(
+      arrivals.flatMap(({ frame, path: at }) =>
+        frame ? [[at, frame] as const] : []
+      )
+    );
     yield* updateCanvas(tx, canvas, (layout) => {
       const states = listedIn(
         layout.states,
         arrivals.map((a) => a.page.state)
       );
+      // Each where it was when that lies over nothing drawn here, else past everything.
+      const frames =
+        Object.keys(arrivingFrames).length === 0
+          ? layout.frames
+          : pinnedFrames(pathsIn(all, canvas), layout.frames);
       return {
         ...layout,
-        frames: {
-          ...layout.frames,
-          ...Object.fromEntries(
-            arrivals.flatMap(({ frame, path: at }) =>
-              frame ? [[at, frame] as const] : []
-            )
-          ),
-        },
+        frames: { ...frames, ...placeArrivals(frames, arrivingFrames) },
         ...(states !== undefined && { states }),
       };
     });
@@ -364,10 +374,14 @@ export const makePageMoves = (
     moves: readonly PageMove[]
   ) {
     const sources = [...new Set(moves.map((m) => m.page.canvas))];
-    // Each canvas as it was, for the frames that go elsewhere.
-    const layouts = new Map<string, CanvasLayout>();
+    // Each canvas's frames as they were drawn, for the pages that go elsewhere: a page with no
+    // frame saved has the place it is drawn at.
+    const drawnIn = new Map<string, CanvasLayout["frames"]>();
     for (const canvas of sources) {
-      layouts.set(canvas, yield* canvasIn(tx, canvas));
+      drawnIn.set(
+        canvas,
+        canvasFrames(pathsIn(all, canvas), (yield* canvasIn(tx, canvas)).frames)
+      );
     }
     // A move is the old file gone and the new one there, which is also how it is undone.
     for (const { page, to } of moves) {
@@ -416,7 +430,7 @@ export const makePageMoves = (
         to?.canvas === target && page.canvas !== target
           ? [
               {
-                frame: layouts.get(page.canvas)?.frames[page.path],
+                frame: drawnIn.get(page.canvas)?.[page.path],
                 page,
                 path: to.path,
               },

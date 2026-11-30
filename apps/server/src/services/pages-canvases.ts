@@ -10,6 +10,7 @@ import {
   familyOf,
   onGrid,
   overlapsOf,
+  pinnedFrames,
   sizeFrame,
 } from "@ultrapaint/contracts/canvas-layout";
 import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
@@ -33,7 +34,7 @@ import { COMMENTS_FILE } from "./comments-file.ts";
 import type { EditTransaction } from "./edit.ts";
 import type { CopyTarget, FramePlacement } from "./pages.ts";
 import { makePageMoves } from "./pages-moves.ts";
-import type { PagesReading } from "./pages-reading.ts";
+import { type PagesReading, pathsIn } from "./pages-reading.ts";
 import { copyVariationsFile } from "./variations-file.ts";
 
 export const makeCanvasOperations = (
@@ -414,6 +415,8 @@ export const makeCanvasOperations = (
             // Read in the action, so an edit made meanwhile is carried rather than lost. A copy
             // is a new design: no comments, no link to the code.
             const source = yield* canvasIn(tx, from);
+            // A page with no frame saved has the place it is drawn at.
+            const drawnFrom = canvasFrames(pathsIn(all, from), source.frames);
             for (const page of chosen) {
               yield* copyPage(tx, page, to);
             }
@@ -422,7 +425,7 @@ export const makeCanvasOperations = (
               all,
               to,
               chosen.map((page) => ({
-                frame: source.frames[page.path],
+                frame: drawnFrom[page.path],
                 page,
                 path: page.path,
               }))
@@ -559,15 +562,10 @@ export const makeCanvasOperations = (
           // A page with no frame saved is drawn after the saved ones, so it would move with a
           // frame moved: a call that moves one saves it where it is drawn now, as the editor's
           // own save does. A call that only sizes leaves it to follow, as before.
-          const pinned =
+          const before =
             moved.length === 0
-              ? {}
-              : Object.fromEntries(
-                  Object.entries(canvasFrames(drawn, layout.frames)).filter(
-                    ([key]) => !(key in layout.frames)
-                  )
-                );
-          const before = { ...layout.frames, ...pinned };
+              ? layout.frames
+              : pinnedFrames(drawn, layout.frames);
           const frames = placeFrames(drawn, before, placements);
           const over = Object.entries(
             overlapsOf({ ...before, ...frames }, [...new Set(moved)])
@@ -585,7 +583,7 @@ export const makeCanvasOperations = (
           }
           yield* updateCanvas(tx, canvas, (now) => ({
             ...now,
-            frames: { ...now.frames, ...pinned, ...frames },
+            frames: { ...now.frames, ...before, ...frames },
           }));
           return frames;
         })

@@ -11,6 +11,8 @@ import {
   GRID,
   onGrid,
   overlapsOf,
+  pinnedFrames,
+  placeArrivals,
   placeFrame,
   placeFrameAt,
   placeView,
@@ -300,6 +302,51 @@ describe("canvasFrames", () => {
     expect(drawnFrame(paths, saved, "new.page.json").x).toBe(
       3 * (1440 + FRAME_GAP)
     );
+  });
+});
+
+describe("pinnedFrames", () => {
+  it("keeps the saved frames and saves each page with none where it is drawn", () => {
+    const saved = {
+      "gone.page.json": frame(0, 4000),
+      "home.page.json": frame(0, 0),
+    };
+    expect(pinnedFrames(["home.page.json", "plans.page.json"], saved)).toEqual({
+      ...saved,
+      "plans.page.json": {
+        height: 900,
+        preset: "desktop",
+        width: 1440,
+        x: 1440 + FRAME_GAP,
+        y: 0,
+      },
+    });
+  });
+});
+
+describe("placeArrivals", () => {
+  const home = frame(0, 0, 1440, 900, [view("w390", 1520, 0)]);
+
+  it("keeps each frame at its place when it lies over nothing there", () => {
+    const low = frame(0, 2000);
+    // Closer than the gap to Home's view, but over nothing.
+    const near = frame(1520 + 390 + 10, 0, 400);
+    expect(placeArrivals({ home }, { low, near })).toEqual({ low, near });
+  });
+
+  it("puts a frame that would lie over a frame or its views past everything", () => {
+    expect(
+      placeArrivals({ home }, { onView: frame(1600, 100, 400, 400) })
+    ).toEqual({ onView: frame(1520 + 390 + FRAME_GAP, 0, 400, 400) });
+  });
+
+  it("places them in turn, each against those placed before it", () => {
+    const placed = placeArrivals(
+      { home },
+      { a: frame(0, 2000), b: frame(100, 2100) }
+    );
+    expect(placed.a).toEqual(frame(0, 2000));
+    expect(placed.b).toEqual(frame(1520 + 390 + FRAME_GAP, 0));
   });
 });
 

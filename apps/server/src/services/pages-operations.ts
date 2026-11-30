@@ -8,6 +8,7 @@ import {
   FRAME_GAP,
   familyOf,
   frameRight,
+  pinnedFrames,
   placeFrame,
   placeFrameAt,
 } from "@ultrapaint/contracts/canvas-layout";
@@ -32,7 +33,7 @@ import { Effect } from "effect";
 import type { CommentsService } from "./comments.ts";
 import type { NewPage } from "./pages.ts";
 import { makePageMoves } from "./pages-moves.ts";
-import type { PagesReading } from "./pages-reading.ts";
+import { type PagesReading, pathsIn } from "./pages-reading.ts";
 import { copyVariationsFile } from "./variations-file.ts";
 
 /**
@@ -119,10 +120,13 @@ export const makePageOperations = (
           route === undefined ? routes : { ...routes, [pagePath]: route }
         );
         if (frame) {
-          yield* updateFrames(tx, canvas, (frames) => ({
-            ...frames,
-            [pagePath]: placeFrame(frames, { ...frame, preset: "custom" }),
-          }));
+          yield* updateFrames(tx, canvas, (saved) => {
+            const frames = pinnedFrames(pathsIn(all, canvas), saved);
+            return {
+              ...frames,
+              [pagePath]: placeFrame(frames, { ...frame, preset: "custom" }),
+            };
+          });
         }
         return { abs, pagePath };
       })
@@ -281,9 +285,10 @@ export const makePageOperations = (
         yield* copyVariationsFile(tx, page.file, paths.relative(target));
         // The copy serves no URL: two pages cannot serve one.
         yield* updateRoutes(tx, all, page.canvas, (routes) => routes);
-        yield* updateFrames(tx, page.canvas, (frames) => {
-          const frame = frames[page.path];
-          // Beside its page, unless another page or its views are there.
+        yield* updateFrames(tx, page.canvas, (saved) => {
+          const frame = saved[page.path];
+          const frames = pinnedFrames(pathsIn(all, page.canvas), saved);
+          // Beside its page, unless another page or its views are drawn there.
           return frame
             ? {
                 ...frames,
@@ -318,7 +323,8 @@ export const makePageOperations = (
     }
     const drawn = yield* edit.transaction("Draw a state", (tx) =>
       Effect.gen(function* () {
-        const { page } = yield* byId(id, yield* list);
+        const all = yield* list;
+        const { page } = yield* byId(id, all);
         yield* tx.name(`Draw ${page.name} ${name}`);
         const basePath = basePathOf(page.path);
         const statePath = suffixedPathOf(basePath, name);
@@ -339,11 +345,15 @@ export const makePageOperations = (
         yield* updateCanvas(tx, page.canvas, (current) => {
           const listed = current.states ?? [];
           const frame = current.frames[basePath];
+          const frames = pinnedFrames(
+            pathsIn(all, page.canvas),
+            current.frames
+          );
           // To the right of everything on the page's row: a state reads across from its base.
-          // Past everything when another page or its views are there.
+          // Past everything when another page or its views are drawn there.
           const right = frame
             ? Math.max(
-                ...Object.values(current.frames)
+                ...Object.values(frames)
                   .filter((f) => f.y === frame.y)
                   .map(frameRight)
               ) + FRAME_GAP
@@ -352,8 +362,8 @@ export const makePageOperations = (
             ...current,
             frames: frame
               ? {
-                  ...current.frames,
-                  [statePath]: placeFrameAt(current.frames, {
+                  ...frames,
+                  [statePath]: placeFrameAt(frames, {
                     ...frame,
                     x: right,
                   }),

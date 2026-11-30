@@ -329,7 +329,8 @@ describe("importing a Figma file", () => {
             type: "instance",
             width: "fill",
           });
-          // The picture came along, and the frame is sized as in Figma.
+          // The picture came along, and the frame is sized as in Figma, past Home, which has no
+          // frame saved and stays where it is drawn (UP-171).
           assert.isTrue(
             yield* fs.exists(
               path.join(repo, "designs", "assets", "figma-abababababab.png")
@@ -340,9 +341,10 @@ describe("importing a Figma file", () => {
             height: 600,
             preset: "custom",
             width: 400,
-            x: 0,
+            x: 1440 + 80,
             y: 0,
           });
+          assert.strictEqual(canvas.frames["home.page.json"]?.x, 0);
 
           // A second write at the same route is refused.
           const again = yield* tool("write_figma_frame", {

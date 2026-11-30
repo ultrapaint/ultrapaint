@@ -169,6 +169,40 @@ export const canvasFrames = (
 };
 
 /**
+ * The layout's frames with every page of `paths` where the editor draws it: what a step that
+ * saves a frame saves, and places it against. A page with no frame saved is drawn after the saved
+ * ones, so a frame saved without it would make it jump; saved where it is drawn, it stays
+ * (UP-171, as `set_frame`'s moves do, ADR 0154).
+ */
+export const pinnedFrames = (
+  paths: readonly string[],
+  saved: Frames
+): Record<string, FrameLayout> => ({
+  ...saved,
+  ...canvasFrames(paths, saved),
+});
+
+/**
+ * Frames brought into a canvas from another, by key, in turn: each at the place it had when it
+ * and its views lie over nothing there, those placed before it counted; else where `placeFrame`
+ * puts a new frame, past everything.
+ */
+export const placeArrivals = (
+  frames: Frames,
+  arriving: Readonly<Record<string, FrameLayout>>
+): Record<string, FrameLayout> => {
+  const placed: Record<string, FrameLayout> = {};
+  for (const [key, frame] of Object.entries(arriving)) {
+    const around = { ...frames, ...placed };
+    placed[key] =
+      overlapsOf({ ...around, [key]: frame }, [key])[key] === undefined
+        ? frame
+        : placeFrame(around, frame);
+  }
+  return placed;
+};
+
+/**
  * The frame the editor draws a page of `paths` in: its saved one, or where `canvasFrames` puts
  * it, after the others when the list does not have it yet.
  */
