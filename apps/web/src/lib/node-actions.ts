@@ -43,6 +43,7 @@ import {
   childrenOf,
   idsOf,
   isContainer,
+  isPlaced,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
 import { promptDialog } from "../components/dialogs.tsx";
@@ -222,12 +223,22 @@ interface Point {
 
 /**
  * Where nodes go: into a container of a frame, at an index among its children (at the end
- * without one), or onto the canvas, at a point (where they are without one) and an index among
+ * without one) and, in a group, at a point of it; or onto the canvas, at a point (where they are without one) and an index among
  * its nodes. The frame is the one the edit is made in: a view's says where an insert lands.
  */
 export type Place =
   | {
+      /**
+       * Where in its group it is drawn (ADR 0176), from the group's top left: a drop placing it
+       * at the point it was let go.
+       */
+      readonly at?: Point;
       readonly frame: string;
+      /**
+       * The height the group was drawn at, given to a group that has none as its first child is
+       * placed, so that it keeps it.
+       */
+      readonly groupHeight?: number;
       readonly index?: number;
       readonly kind: "into";
       readonly parent: string;
@@ -242,13 +253,19 @@ const CASCADE = 24;
 
 /**
  * A node as it goes to a place, the `i`th of those put there together: in a page without the
- * position it had on the canvas; on the canvas at the point, each a little below and to the right
- * of the one before.
+ * position it had on the canvas, or at the point of a group it is placed at; on the canvas at the
+ * point; each a little below and to the right of the one before.
  */
 const placedAt = (node: DesignNode, place: Place, i: number): DesignNode => {
   if (place.kind === "into") {
     const { x: _x, y: _y, ...unplaced } = node;
-    return unplaced as DesignNode;
+    return place.at
+      ? ({
+          ...unplaced,
+          x: Math.round(place.at.x + i * CASCADE),
+          y: Math.round(place.at.y + i * CASCADE),
+        } as DesignNode)
+      : (unplaced as DesignNode);
   }
   return place.at
     ? {
@@ -257,6 +274,79 @@ const placedAt = (node: DesignNode, place: Place, i: number): DesignNode => {
         y: Math.round(place.at.y + i * CASCADE),
       }
     : node;
+};
+
+/** The group given the height it was drawn at, where its first child is placed in it. */
+const keptHeight = (place: Place): DocOp[] =>
+  place.kind === "into" && place.groupHeight !== undefined
+    ? [
+        {
+          id: place.parent,
+          op: "update",
+          set: { height: Math.round(place.groupHeight) },
+        },
+      ]
+    : [];
+
+/** Where a layer is drawn in its group, and how tall the group is drawn, as its frame measures them. */
+export type DrawnInGroup = (
+  frame: string,
+  node: string,
+  group: string
+) => { readonly at: Point; readonly groupHeight: number } | null;
+
+/**
+ * Places the selected layers of a group at `value` on one axis (ADR 0176), each kept where it is
+ * drawn on the other; `null` takes their place off, and they stack again. A group that has no
+ * height and holds no placed child yet keeps the height it is drawn at, in the same step. A
+ * selected node outside a group is left as it is.
+ */
+export const placeSelection = (
+  axis: "x" | "y",
+  value: number | null,
+  drawn: DrawnInGroup
+) => {
+  const { canvas } = useEditor.getState();
+  const { docs } = useDocuments.getState();
+  const other = axis === "x" ? "y" : "x";
+  const byDoc = new Map<string, DocOp[]>();
+  const kept = new Set<string>();
+  for (const { doc, frame, node } of nodesOf(actedOn())) {
+    const group = pathIn(docs, canvas, frame, node.id)?.at(-2);
+    if (group?.type !== "group") {
+      continue;
+    }
+    const ops = byDoc.get(doc) ?? [];
+    byDoc.set(doc, ops);
+    if (value === null) {
+      ops.push({ id: node.id, op: "update", set: { x: null, y: null } });
+      continue;
+    }
+    const measured = drawn(frame, node.id, group.id);
+    const where = isPlaced(node) ? (node[other] ?? 0) : measured?.at[other];
+    ops.push({
+      id: node.id,
+      op: "update",
+      set: { [axis]: Math.round(value), [other]: Math.round(where ?? 0) },
+    });
+    const unsized =
+      group.height === undefined && !childrenOf(group).some(isPlaced);
+    if (unsized && measured && !kept.has(group.id)) {
+      kept.add(group.id);
+      ops.push(
+        ...keptHeight({
+          frame,
+          groupHeight: measured.groupHeight,
+          kind: "into",
+          parent: group.id,
+        })
+      );
+    }
+  }
+  const edits = [...byDoc].flatMap(([doc, ops]) =>
+    ops.length > 0 ? [{ doc, ops }] : []
+  );
+  return edits.length > 0 ? applyEdits(edits, "Place") : Promise.resolve(null);
 };
 
 /**
@@ -285,7 +375,10 @@ export const insertNodesAt = async (
       parent: place.kind === "into" ? place.parent : null,
     })
   );
-  const result = await applyEdits([{ doc, ops }], label);
+  const result = await applyEdits(
+    [{ doc, ops: [...ops, ...keptHeight(place)] }],
+    label
+  );
   const created = result?.created ?? [];
   selectLanded(doc, place.kind === "into" ? place.frame : null, created);
   return created;
@@ -327,9 +420,20 @@ export const moveNode = async (target: Selection, place: Place) => {
             doc,
             ops: [
               { id, ...index, op: "move", parent },
-              ...(at
-                ? [{ id, op: "update" as const, set: { x: at.x, y: at.y } }]
+              // Where it lands: a point of the canvas, or of the group it is placed in.
+              ...(place.at
+                ? [
+                    {
+                      id,
+                      op: "update" as const,
+                      set: {
+                        x: Math.round(place.at.x),
+                        y: Math.round(place.at.y),
+                      },
+                    },
+                  ]
                 : []),
+              ...keptHeight(place),
             ],
           },
         ]

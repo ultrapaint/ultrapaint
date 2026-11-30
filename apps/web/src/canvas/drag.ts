@@ -19,6 +19,7 @@ import {
   canvasDocOf,
   childrenOf,
   findPath,
+  isPlaced,
 } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
 import {
@@ -70,6 +71,16 @@ export type Drop =
       line: Rect | null;
       kind: "into";
       parent: string;
+      /**
+       * Set when the container is a group, which places what lands in it where it is let go
+       * (ADR 0176): the group's top left on the canvas, and the height it is drawn at when it
+       * keeps none of its own and holds no placed child yet.
+       */
+      placing?: {
+        readonly height?: number;
+        readonly x: number;
+        readonly y: number;
+      };
     }
   | { kind: "canvas" };
 
@@ -172,6 +183,36 @@ const draggedIn = (dragged: Dragged, doc: string): string | null => {
   return null;
 };
 
+/**
+ * Something dropped in a group (ADR 0176): placed where it is let go, the group outlined. What
+ * is moved within it keeps its place among the group's children, which is the order they are
+ * drawn in; what comes in goes on top.
+ */
+const placingIn = (
+  frameId: string,
+  group: DesignNode,
+  own: Rect,
+  exclude: string | null
+): Drop => {
+  const children = childrenOf(group);
+  const at = children.findIndex((c) => c.id === exclude);
+  const others = children.filter((c) => c.id !== exclude);
+  const keepsHeight = group.height === undefined && !others.some(isPlaced);
+  return {
+    box: own,
+    frame: frameId,
+    index: at >= 0 ? at : others.length,
+    kind: "into",
+    line: null,
+    parent: group.id,
+    placing: {
+      ...(keepsHeight && { height: own.height }),
+      x: own.x,
+      y: own.y,
+    },
+  };
+};
+
 /** Where something dropped inside `container` goes: before the first child the pointer is above. */
 export const dropInside = (
   frameId: string,
@@ -243,14 +284,23 @@ export const dropAt = (spot: Spot, px: number, py: number): Drop | null => {
   const siblings = parent
     ? childrenOf(parent).filter((c) => c.id !== exclude)
     : [];
+  const inGroup = parent?.type === "group" ? parent : null;
   // The siblings too: which way they run is read off where they are drawn.
-  const ids = new Set([node, ...inner, ...siblings].map((n) => n.id));
+  const ids = new Set(
+    [node, ...inner, ...siblings, ...(inGroup ? [inGroup] : [])].map(
+      (n) => n.id
+    )
+  );
   const rects = frameOf(frameId).measure([...ids]);
   const own = rects[node.id];
   if (!own) {
     return null;
   }
   const r = offset(own, frame);
+  if (node.type === "group" && holds) {
+    // A group takes what lands anywhere on it, placed where it lands.
+    return placingIn(frameId, node, r, exclude);
+  }
   const row = parent
     ? runsInRow(
         parent,
@@ -261,6 +311,11 @@ export const dropAt = (spot: Spot, px: number, py: number): Drop | null => {
   const edge = edgeOf(node, holds);
   const at = siblings.findIndex((c) => c.id === node.id);
   if (parent && at >= 0 && (!holds || t < edge || t > 1 - edge)) {
+    const box = inGroup && rects[inGroup.id];
+    if (inGroup && box) {
+      // Beside a group's child is in the group, placed where it lands.
+      return placingIn(frameId, inGroup, offset(box, frame), exclude);
+    }
     const after = t >= 0.5;
     return {
       box: null,
@@ -386,9 +441,26 @@ const round = (p: { x: number; y: number }) => ({
   y: Math.round(p.y),
 });
 
-/** The place a drop puts something, `at` being where it lands on the canvas. */
-export const placeOfDrop = (drop: Drop, at: { x: number; y: number }): Place =>
-  drop.kind === "canvas" ? { at, kind: "canvas" } : drop;
+/**
+ * The place a drop puts something, `at` being where its top left lands on the canvas: in a group,
+ * that point of the group (ADR 0176).
+ */
+export const placeOfDrop = (
+  drop: Drop,
+  at: { x: number; y: number }
+): Place => {
+  if (drop.kind === "canvas") {
+    return { at, kind: "canvas" };
+  }
+  const { placing, ...into } = drop;
+  return placing
+    ? {
+        ...into,
+        at: round({ x: at.x - placing.x, y: at.y - placing.y }),
+        ...(placing.height !== undefined && { groupHeight: placing.height }),
+      }
+    : into;
+};
 
 /** Carries the drop out. `created` is the node a Library drag inserts. */
 export const endDrag = async (created?: DesignNode) => {

@@ -120,6 +120,37 @@ describe("the inspector's sections", () => {
     expect(container.textContent).toContain("Prototype");
   });
 
+  it("place a group's layer at its X and Y, and nothing else (ADR 0176)", () => {
+    useDocuments.setState({
+      docs: {
+        [HOME]: {
+          ...home,
+          root: {
+            ...home.root,
+            children: [
+              ...(home.root as { children: DesignNode[] }).children,
+              {
+                children: [{ ...text("badge"), x: 12, y: 8 }],
+                id: "free",
+                type: "group",
+              },
+            ],
+          } as DesignNode,
+        },
+      },
+    });
+    act(() => select({ frame: HOME, nodeId: "badge" }));
+    const position = [...container.querySelectorAll("section")].find((s) =>
+      s.textContent?.startsWith("Position")
+    );
+    const values = [...(position?.querySelectorAll("input") ?? [])].map(
+      (input) => input.value
+    );
+    expect(values).toEqual(["12", "8"]);
+    act(() => select({ frame: HOME, nodeId: "caption" }));
+    expect(container.textContent).not.toContain("Position");
+  });
+
   it("say a text whose words link leads nowhere as a whole, rather than offer it a link (ADR 0163)", () => {
     const legal = {
       id: "legal",

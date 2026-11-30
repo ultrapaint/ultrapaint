@@ -138,6 +138,7 @@ export const displayOf = (value: JsonValue | undefined): string => {
 };
 
 export const ValueField = ({
+  anyValue = false,
   autoOpen,
   clearable = true,
   colors,
@@ -153,6 +154,8 @@ export const ValueField = ({
   className,
   title,
 }: {
+  /** Takes pixels that no token stands for, never marked outside the design system: a position. */
+  anyValue?: boolean;
   /** Opens the list as soon as it is drawn: the field was just added, to be given a value. */
   autoOpen?: boolean;
   /** Whether the list offers Clear, which takes the value off; a field it would mean nothing in has none. */
@@ -237,7 +240,7 @@ export const ValueField = ({
         }
         options={withUnset}
         outside={(option) =>
-          isOutsideDesignSystem(option, options, ways?.field)
+          !anyValue && isOutsideDesignSystem(option, options, ways?.field)
         }
         title={title}
       />

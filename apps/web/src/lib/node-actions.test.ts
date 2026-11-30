@@ -21,6 +21,7 @@ import {
   duplicateSelection,
   insertNodesAt,
   moveNode,
+  placeSelection,
   resetAt,
   setField,
   setHidden,
@@ -655,6 +656,90 @@ describe("moving", () => {
     expect(selected()).toEqual([{ frame: "node:note", nodeId: "note" }]);
   });
 
+  it("moves a layer dragged in a group to where it was let go, as one step that sets its x and y (ADR 0176)", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [HOME]: stateOf(HOME, {
+          children: [
+            {
+              children: [text("badge"), text("title")],
+              id: "card",
+              type: "group",
+            },
+            column("list", [text("a")]),
+          ],
+          id: "home",
+          type: "page",
+        }),
+      },
+    }));
+    useDrag.setState({
+      dragged: {
+        frame: HOME,
+        kind: "node",
+        node: text("badge"),
+        rect: { height: 20, width: 40, x: 0, y: 0 },
+      },
+      drop: {
+        box: { height: 48, width: 300, x: 20, y: 30 },
+        frame: HOME,
+        index: 0,
+        kind: "into",
+        line: null,
+        parent: "card",
+        placing: { height: 48, x: 20, y: 30 },
+      },
+      grab: { x: 5, y: 5 },
+      pointer: { x: 125, y: 45 },
+    });
+    await endDrag();
+    expect(applied()).toEqual([
+      {
+        edits: [
+          {
+            doc: HOME,
+            ops: [
+              { id: "badge", index: 0, op: "move", parent: "card" },
+              { id: "badge", op: "update", set: { x: 100, y: 10 } },
+              { id: "card", op: "update", set: { height: 48 } },
+            ],
+          },
+        ],
+        label: "Move",
+      },
+    ]);
+    const card = useDocuments.getState().docs[HOME]?.root;
+    expect(JSON.stringify(card)).toContain('"x":100');
+  });
+
+  it("puts a layer dragged out of a group into a column without its place", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [HOME]: stateOf(HOME, {
+          children: [
+            {
+              children: [text("badge", { x: 4, y: 4 })],
+              height: 40,
+              id: "card",
+              type: "group",
+            },
+            column("list", [text("a")]),
+          ],
+          id: "home",
+          type: "page",
+        }),
+      },
+    }));
+    await moveNode(
+      { frame: HOME, nodeId: "badge" },
+      { frame: HOME, index: 0, kind: "into", parent: "list" }
+    );
+    const list = useDocuments.getState().docs[HOME]?.root;
+    expect(JSON.stringify(list)).not.toContain('"x"');
+  });
+
   it("copies a node dragged with Alt into a view as an insert there", async () => {
     const drop = {
       box: null,
@@ -700,6 +785,78 @@ describe("moving", () => {
     const [copy] = selected();
     expect(copy?.frame).toBe(TABLET);
     expect(copy?.nodeId).not.toBe("title");
+  });
+});
+
+describe("a layer of a group placed from the inspector (ADR 0176)", () => {
+  beforeEach(() => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [HOME]: stateOf(HOME, {
+          children: [
+            {
+              children: [text("badge"), text("dot", { x: 4, y: 6 })],
+              id: "card",
+              type: "group",
+            },
+            { children: [text("lone")], id: "plain", type: "group" },
+            column("list", [text("a")]),
+          ],
+          id: "home",
+          type: "page",
+        }),
+      },
+    }));
+  });
+  /** Where each layer is drawn in its group, and the group's height, as the frame measures them. */
+  const drawn = () => ({ at: { x: 0, y: 24 }, groupHeight: 48 });
+
+  it("places a stacked layer at the X typed, its Y where it is drawn, a group with no height and no placed layer keeping the height it is drawn at, in one step", async () => {
+    select({ frame: TABLET, nodeId: "lone" });
+    await placeSelection("x", 30, drawn);
+    select({ frame: HOME, nodeId: "badge" });
+    await placeSelection("x", 30, drawn);
+    expect(applied()).toEqual([
+      {
+        edits: [
+          {
+            doc: HOME,
+            ops: [
+              { id: "lone", op: "update", set: { x: 30, y: 24 } },
+              { id: "plain", op: "update", set: { height: 48 } },
+            ],
+          },
+        ],
+        label: "Place",
+      },
+      {
+        edits: [
+          {
+            doc: HOME,
+            // Its group holds a placed layer already, which keeps it from collapsing.
+            ops: [{ id: "badge", op: "update", set: { x: 30, y: 24 } }],
+          },
+        ],
+        label: "Place",
+      },
+    ]);
+  });
+
+  it("moves a placed layer on one axis, and takes its place off when the field is cleared", async () => {
+    select({ frame: HOME, nodeId: "dot" });
+    await placeSelection("y", 12, drawn);
+    await placeSelection("x", null, drawn);
+    expect(applied().map((a) => a.edits[0]?.ops)).toEqual([
+      [{ id: "dot", op: "update", set: { x: 4, y: 12 } }],
+      [{ id: "dot", op: "update", set: { x: null, y: null } }],
+    ]);
+  });
+
+  it("places nothing outside a group", async () => {
+    select({ frame: HOME, nodeId: "a" });
+    await placeSelection("x", 30, drawn);
+    expect(applied()).toEqual([]);
   });
 });
 

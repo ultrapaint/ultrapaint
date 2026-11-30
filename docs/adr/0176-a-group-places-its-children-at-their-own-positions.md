@@ -52,10 +52,24 @@ pile. UP-202 asks for a group's children at their own positions.
   it as inert ("only a group places a node at x and y"). The MCP tools' descriptions are
   unchanged.
 
+- **In the editor, a group is a free container** (the owner's call, 2026-11-30). Whatever lands in a
+  group on the canvas is placed where it is let go: a layer dragged inside or into it, one copied
+  with Alt, one from the Library, a group or text drawn in it, a paste at the pointer
+  (`placingIn` in `canvas/drag.ts`, `Place`'s `at` in `node-actions`). The drop outlines the group
+  and draws no line between its children; a layer moved within its group keeps its place among
+  them, which is the order they are drawn in, and one that comes in goes on top. The move and the
+  position are one step, with the group's height where it has none and holds no placed layer
+  yet: the height it was drawn at, so it does not collapse. Children nobody drags stay stacked.
+  Rejected: reordering with the drop line unless the group already holds a placed child, which
+  would make one gesture do two things.
+- **The inspector's Position** (`PositionSection`) shows X and Y for layers whose parent is a
+  group, Auto while they stack. Typing one places the layer, its other axis where it is drawn,
+  the group keeping its height as a drag does; clearing it, or the section's −, stacks it again.
+
 ## Consequences
 
 - A group that only holds placed children has the height it is given, and none when it is given
-  none: the importers write the source's size, and the editor's drag, which places a layer
-  dropped in a group (UP-202's second stage), gives the group the height it was drawn at.
+  none: the importers write the source's size, and the editor's drag and Position give the group
+  the height it was drawn at.
 - Constraints (pinning to the right or the bottom, scaling with the group) are not part of the
   format: a position is from the top left only.

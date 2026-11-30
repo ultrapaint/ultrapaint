@@ -3,6 +3,7 @@ import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode, Padding } from "@ultrapaint/contracts/document";
 import { layoutOf } from "@ultrapaint/design-document/css";
 import { fillWarnings } from "@ultrapaint/design-document/sizing";
+import { isPlaced } from "@ultrapaint/design-document/tree";
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -25,17 +26,22 @@ import {
 } from "lucide-react";
 import type { SyntheticEvent } from "react";
 import { cn } from "@/lib/cn";
+import { frameOf } from "../canvas/editor-frame.ts";
 import { Segmented } from "../components/segmented.tsx";
 import { SidesIcon } from "../components/sides-icon.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
 import { ValueField } from "../components/value-field.tsx";
-import { updateSelection } from "../lib/node-actions.ts";
+import {
+  type DrawnInGroup,
+  placeSelection,
+  updateSelection,
+} from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
 import { MIXED, type Shared, shownAs } from "../lib/shared-value.ts";
 import { axesSplit, type Side, sharedSide } from "../lib/sides.ts";
 import { type FieldTokenKind, useTokenOptions } from "../lib/token-options.tsx";
 import { useComponents } from "../state/components.ts";
-import { rootOfFrame, useDocuments } from "../state/documents.ts";
+import { pathIn, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import {
   EachSide,
@@ -348,6 +354,90 @@ export const SizeSection = ({
           </Row>
         </>
       ) : null}
+    </Section>
+  );
+};
+
+// ---- Position ----
+
+/** Where a layer is drawn in its group, and how tall the group is drawn, read off its frame. */
+const drawnInGroup: DrawnInGroup = (frame, node, group) => {
+  const rects = frameOf(frame).measure([node, group]);
+  const own = rects[node];
+  const box = rects[group];
+  return own && box
+    ? { at: { x: own.x - box.x, y: own.y - box.y }, groupHeight: box.height }
+    : null;
+};
+
+/** Whether every node is a group's child, which the group places where it says (ADR 0176). */
+const useInGroups = (frame: string, nodes: readonly DesignNode[]) =>
+  useDocuments((s) => {
+    const { canvas } = useEditor.getState();
+    return nodes.every(
+      (n) => pathIn(s.docs, canvas, frame, n.id)?.at(-2)?.type === "group"
+    );
+  });
+
+const PositionField = ({
+  axis,
+  value,
+}: {
+  axis: "x" | "y";
+  value: Shared<JsonValue>;
+}) => (
+  <ValueField
+    accept={(q) => NUMBER_RE.test(q.trim())}
+    anyValue
+    leading={<Axis>{axis.toUpperCase()}</Axis>}
+    onChange={(v) => {
+      if (typeof v === "number" || v === null) {
+        placeSelection(axis, v, drawnInGroup);
+      }
+    }}
+    options={[]}
+    title={`${axis.toUpperCase()}, from the group's ${axis === "x" ? "left" : "top"}`}
+    {...shownAs(value, "Auto")}
+  />
+);
+
+const NUMBER_RE = /^-?\d*\.?\d+$/;
+
+/**
+ * Where a group's layers are drawn in it (ADR 0176): X and Y from its top left, Auto while they
+ * stack; the − stacks them again. Shown when every node inspected is a group's.
+ */
+export const PositionSection = ({
+  frame,
+  nodes,
+}: {
+  frame: string;
+  nodes: readonly DesignNode[];
+}) => {
+  const inGroups = useInGroups(frame, nodes);
+  if (!inGroups) {
+    return null;
+  }
+  const of = (axis: "x" | "y") => sharedOf(nodes, (n) => n[axis]);
+  const placed = nodes.some(isPlaced);
+  return (
+    <Section
+      action={
+        placed ? (
+          <SectionAction
+            onClick={() => placeSelection("x", null, drawnInGroup)}
+            tooltip="Stack in the group"
+          >
+            <Minus />
+          </SectionAction>
+        ) : undefined
+      }
+      title="Position"
+    >
+      <Row fields={["x", "y"]} label="">
+        <PositionField axis="x" value={of("x")} />
+        <PositionField axis="y" value={of("y")} />
+      </Row>
     </Section>
   );
 };

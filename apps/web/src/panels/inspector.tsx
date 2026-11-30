@@ -113,6 +113,7 @@ import {
 } from "./inspector-instance.tsx";
 import {
   LayoutSection,
+  PositionSection,
   SizeSection,
   SpacingSection,
   type WriteSides,
@@ -187,6 +188,8 @@ export const Inspector = () => {
           {allOf(nodes, "text") && <TextSection frame={frame} nodes={nodes} />}
           {allOf(nodes, "image") && <ImageSection nodes={nodes} />}
           {allStacks(nodes) && <LayoutSection nodes={nodes} />}
+          {/* A layer of an instance is placed in its main component (ADR 0114). */}
+          {!layer && <PositionSection frame={frame} nodes={nodes} />}
           <SizeSection frame={frame} nodes={nodes} />
           <SpacingSection nodes={nodes} write={writeSides} />
           <AppearanceSection nodes={nodes} />

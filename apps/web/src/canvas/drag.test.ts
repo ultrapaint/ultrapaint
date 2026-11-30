@@ -259,6 +259,74 @@ describe("dropAt", () => {
   });
 });
 
+describe("a drop in a group (ADR 0176)", () => {
+  const measured = (rects: Record<string, Rect>) =>
+    vi.spyOn(frameOf("p1"), "measure").mockReturnValue(rects);
+  const badge = { ...text("badge"), x: 40, y: 10 } as DesignNode;
+  const group = (height?: number, children = [text("a"), badge]): DesignNode =>
+    ({
+      children,
+      id: "card",
+      type: "group",
+      ...(height !== undefined && { height }),
+    }) as DesignNode;
+  const spot = (
+    node: DesignNode,
+    parent: DesignNode | null,
+    exclude: string | null = null
+  ) => ({
+    exclude,
+    frame: { ...frame, x: 1000, y: 500 },
+    frameId: "p1",
+    node,
+    parent,
+  });
+
+  it("places what lands beside a group's child in the group, outlined, at no line", () => {
+    measured({
+      a: rect(0, 0),
+      badge: rect(40, 10),
+      card: rect(20, 30, 300, 200),
+    });
+    const card = group(200);
+    expect(dropAt(spot(text("a"), card), 1030, 535)).toEqual({
+      box: rect(1020, 530, 300, 200),
+      frame: "p1",
+      index: 2,
+      kind: "into",
+      line: null,
+      parent: "card",
+      placing: { x: 1020, y: 530 },
+    });
+  });
+
+  it("places what lands on the group itself, a child moved within it keeping its place among the others", () => {
+    measured({ a: rect(0, 0), card: rect(20, 30, 300, 200) });
+    expect(dropAt(spot(group(200), null, "badge"), 1100, 600)).toMatchObject({
+      index: 1,
+      line: null,
+      parent: "card",
+    });
+  });
+
+  it("keeps the height a group is drawn at when it has none and holds no placed child yet", () => {
+    measured({ a: rect(0, 0), card: rect(20, 30, 300, 20) });
+    const stacked = group(undefined, [text("a")]);
+    expect(dropAt(spot(stacked, null), 1100, 540)).toMatchObject({
+      placing: { height: 20, x: 1020, y: 530 },
+    });
+    measured({
+      a: rect(0, 0),
+      badge: rect(40, 10),
+      card: rect(20, 30, 300, 60),
+    });
+    expect(
+      dropAt(spot(group(), null), 1100, 540)?.kind === "into" &&
+        dropAt(spot(group(), null), 1100, 540)
+    ).not.toHaveProperty("placing.height");
+  });
+});
+
 describe("a node dragged out of an app component's tree on its board (ADR 0045)", () => {
   const price = text("price");
   /** Plan's board, its tree edited in place there. */
