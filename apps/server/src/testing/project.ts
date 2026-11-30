@@ -84,6 +84,8 @@ export interface ProjectTestOptions {
    * file written by hand that the watcher must see. Without, a test tells `DesignFiles` itself.
    */
   readonly watch?: boolean;
+  /** The built editor the server serves (`--web-dist`), so it names the editor's address. */
+  readonly webDist?: string;
 }
 
 const storageOf = (
@@ -165,6 +167,7 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
             mcp: options.mcp ?? true,
             storage: storageOf(options.storage ?? "managed", home),
             userDir: home,
+            webDist: options.webDist,
           })
         )
       );

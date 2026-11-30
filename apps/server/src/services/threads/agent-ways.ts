@@ -188,6 +188,12 @@ export interface AgentWays {
    * (UP-235): a clause, its verb first. The page as the text names it.
    */
   readonly noteDeparture: (target: string) => string;
+  /**
+   * What the update's last message says of a redraw never compared with its picture (UP-122): a
+   * sentence, its space first, after the one on the running screen; nothing without the tools,
+   * which draw no picture.
+   */
+  readonly pictureUnchecked: string;
   /** What Define, proposing a design system, works with. */
   readonly proposeWith: string;
   /**
@@ -287,6 +293,7 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   noteBehaviour: `write it down with ${handoffCall("note")}: on the node it belongs to, or on a component (target component:<Name>, node a part)`,
   noteDeparture: (target) =>
     `write it on its node with ${handoffCall("note", "plain true")}, target ${target}, node its id and text what the code does instead and why`,
+  pictureUnchecked: ` Where you could not compare your redraw with its picture from ${TOOLS.get_screenshot}, say that too.`,
   proposeWith: `${TOOLS.scan_design_system} has what the theme declares; ${TOOLS.ask_user} puts a card of questions to the user; ${TOOLS.write_design_system} saves the result.`,
   questionTool: TOOLS.ask_user,
   readDesignSystem: () =>
@@ -357,6 +364,7 @@ page format: ${pageSchema()}`,
   noteBehaviour: "write it down as a comment on the node",
   noteDeparture: () =>
     "write it as a comment on its node, saying what the code does instead and why",
+  pictureUnchecked: "",
   proposeWith:
     "Without the editor's MCP server, read the code yourself, ask in the thread and write the files by hand.",
   questionTool: "your own question tool",

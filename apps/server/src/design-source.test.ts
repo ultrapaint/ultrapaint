@@ -366,6 +366,11 @@ describe("the design as the source, and its link to the code (ADR 0028–0030)",
         assert.include(task, '<ultrapaint-task command="update-from-code">');
         assert.include(task, "These files changed since: src/home.tsx.");
         assert.include(task, 'handoff with action "mark"');
+        // An agent outside the editor may have no picture to compare with (UP-122).
+        assert.include(
+          task,
+          "Where you could not compare your redraw with its picture from get_screenshot, say that too"
+        );
 
         // The agent has rewritten the page, and marks it by the files that draw it.
         assert.include(

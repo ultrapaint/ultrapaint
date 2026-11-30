@@ -20,10 +20,12 @@ import { findNode, findPath } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { McpSchema, Tool } from "effect/ai";
 import { makeWriteAtomic } from "../../atomic-write.ts";
+import { connectHost, ServerConfig } from "../../config.ts";
+import { ListenPort } from "../../listen-port.ts";
 import { readPngText, withPngText } from "../../png-text.ts";
 import { PagesService } from "../pages.ts";
 import { RepoPaths } from "../repo-paths.ts";
-import { Screenshots } from "../screenshots.ts";
+import { type ScreenshotFailure, Screenshots } from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { type Given, makeLookup, type Where } from "./lookup.ts";
 import { makeSourcePageLookup } from "./source-page-lookup.ts";
@@ -96,6 +98,29 @@ export const screenshotTool = Effect.gen(function* () {
   const { canvasOf, documents, pagesOf, project, themesKnown, where } =
     yield* makeLookup;
   const sources = yield* makeSourcePageLookup;
+  const { host, webDist } = yield* ServerConfig;
+  const listening = yield* ListenPort;
+
+  /**
+   * Why there is no picture, for the agent: with no editor open, where it opens one (UP-122), the
+   * address where this server serves the editor, else the project in the person's Ultrapaint.
+   */
+  const noPicture = Effect.fnUntraced(function* (failure: ScreenshotFailure) {
+    if (failure.noEditor !== true) {
+      return yield* missing(failure.message);
+    }
+    const open =
+      webDist === undefined
+        ? "ask the person to open the project in Ultrapaint"
+        : `open http://${connectHost(host)}:${yield* listening.get}/ in a browser you can drive, or ask the person to`;
+    return yield* missing(
+      `no editor is open to draw it, and pictures are drawn by the editor's preview: ${open}, then ask again, or go on without the picture and say so`
+    );
+  });
+
+  /** A picture the editor draws, or why not, in the agent's words. */
+  const pictured = <A>(capture: Effect.Effect<A, ScreenshotFailure>) =>
+    capture.pipe(Effect.catchTag("ScreenshotFailure", noPicture));
 
   /** A node on the canvas, drawn inside the one placed there that holds it, at its own size. */
   const drawOnCanvas = Effect.fnUntraced(function* (
@@ -115,7 +140,7 @@ export const screenshotTool = Effect.gen(function* () {
         `no node ${nodeId} on the canvas; ${TOOLS.read_canvas} lists them`
       );
     }
-    const picture = yield* reported(
+    const picture = yield* pictured(
       screenshots.capture({
         canvas,
         height: CANVAS_HEIGHT,
@@ -160,7 +185,7 @@ export const screenshotTool = Effect.gen(function* () {
     );
     const viewport = width ?? frame.width;
     const theme = asked ?? own;
-    const picture = yield* reported(
+    const picture = yield* pictured(
       screenshots.capture({
         canvas: page.canvas,
         height: frame.height,
@@ -277,7 +302,7 @@ export const screenshotTool = Effect.gen(function* () {
         Effect.catchTag("ScreenshotFailure", (failure) =>
           failure.drawsOthers === true
             ? Effect.succeed(failure.message)
-            : missing(failure.message)
+            : noPicture(failure)
         )
       );
       if (typeof drawn === "string") {

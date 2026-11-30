@@ -996,6 +996,11 @@ describe("bringing pages up to date from their code (ADR 0115)", () => {
           assert.include(update.text, "a view at a width");
           assert.include(update.text, "a browser");
           assert.include(update.text, "could not see the running screen");
+          // Or its picture, which needs an editor open to draw it (UP-122).
+          assert.include(
+            update.text,
+            "Where you could not compare your redraw with its picture from get_screenshot, say that too"
+          );
           // What no code draws stays as it is.
           assert.include(update.text, "leave it as it is");
           assert.include(update.text, "history");
@@ -1194,6 +1199,8 @@ describe("bringing pages up to date from their code (ADR 0115)", () => {
             "note its files: without the editor's MCP server"
           );
           assert.include(text, "Edit the files above directly");
+          // Without the tools there is no picture to compare with.
+          assert.notInclude(text, "compare your redraw");
         })
     );
   });

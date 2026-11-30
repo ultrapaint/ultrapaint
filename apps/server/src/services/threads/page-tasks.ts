@@ -932,7 +932,7 @@ ${numbered([
         : null,
       `End with a table: ${rows.join("; ")}; for a ${singular} whose design changed too, which of its changes you kept for the code to
    follow and which the code had already overtaken, and what the user decided. Say whether you saw the running screen; where you could not see the running screen,
-   say so: it was updated from the code alone and not checked against the application.`,
+   say so: it was updated from the code alone and not checked against the application.${anyPage ? ways.pictureUnchecked : ""}`,
     ];
   };
 

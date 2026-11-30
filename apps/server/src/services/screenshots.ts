@@ -40,6 +40,8 @@ export class ScreenshotFailure extends Schema.TaggedError<ScreenshotFailure>()(
      */
     drawsOthers: Schema.optional(Schema.Boolean),
     message: Schema.String,
+    /** No editor is open to draw it: whoever asked says where one is opened (UP-122). */
+    noEditor: Schema.optional(Schema.Boolean),
   }
 ) {}
 
@@ -126,8 +128,9 @@ export class Screenshots extends Context.Service<
         const listening = yield* SubscriptionRef.get(editors);
         if (listening === 0) {
           return yield* new ScreenshotFailure({
-            message:
-              "no editor is open to draw it: pictures are drawn by the editor's preview in the browser, so open the editor and ask again",
+            // What to do about it is the asker's to say: `get_screenshot` names the editor's address.
+            message: "no editor is open to draw it",
+            noEditor: true,
           });
         }
         const requestId = yield* makeId("shot");
