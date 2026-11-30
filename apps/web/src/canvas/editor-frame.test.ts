@@ -123,11 +123,15 @@ describe("a frame opened in the editor's page", () => {
       away: true,
       className: "x",
       interactive: true,
+      still: false,
       style: "",
       title: "Home",
     });
     frame.setInteractive(false);
-    expect(runtime.show).toHaveBeenLastCalledWith({ interactive: false });
+    expect(runtime.show).toHaveBeenLastCalledWith({
+      interactive: false,
+      still: false,
+    });
   });
 });
 
@@ -150,6 +154,7 @@ describe("the host, drawn by the preview core", () => {
         holder: holder(),
         keep: true,
         preview: core.preview,
+        stillAsPicture: true,
       });
     return { frame, open };
   };
@@ -167,6 +172,29 @@ describe("the host, drawn by the preview core", () => {
     expect(host.style.pointerEvents).toBe("none");
     frame.setAway(true);
     expect(host.style.contentVisibility).toBe("hidden");
+  });
+
+  it("is still while it is a picture on the canvas, and moves in interact mode (ADR 0179)", () => {
+    const { frame, open } = openReal("p3");
+    const host = open()?.host as HTMLElement;
+    // Its animations at their end: an endless one would cost the editor at every change.
+    expect(host.hasAttribute("data-ed-still")).toBe(true);
+    frame.setInteractive(true);
+    expect(host.hasAttribute("data-ed-still")).toBe(false);
+    frame.setInteractive(false);
+    expect(host.hasAttribute("data-ed-still")).toBe(true);
+  });
+
+  it("moves while it is a picture off the page canvas: the prototype's, a board's", () => {
+    opened.push("p4");
+    const frame = m.frameOf("p4");
+    const { host } = frame.open({
+      canvas: "c",
+      holder: holder(),
+      preview: core.preview,
+    });
+    frame.setInteractive(false);
+    expect(host.hasAttribute("data-ed-still")).toBe(false);
   });
 
   it("is where the editor's keys leave an event alone: the core's frames, not a mark", async () => {

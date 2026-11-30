@@ -16,6 +16,10 @@ cluster go). Plan: `docs/plans/done/PLAN-editor-renderer.md`.
 > editor's own primitives, run by the editor's React; the repository's components, the preview's
 > server, `/preview/` and the guards go. The frames stay shadow roots of the editor's page.
 
+> Amended by [0179](0179-the-canvas-is-a-layer-of-its-own-and-its-frames-are-still.md),
+> 2026-11-30: a frame of the canvas is still while it is a picture (its animations at their end,
+> its transitions cut), and moves in interact mode and the prototype.
+
 ## Context
 
 The canvas draws pages with the repository's real components, the design's tokens (0028) and

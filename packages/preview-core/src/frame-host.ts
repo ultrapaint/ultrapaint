@@ -10,6 +10,9 @@ import type { FrameShown } from "./preview.ts";
 
 const SPACE_RE = /\s+/;
 
+/** A frame's host that draws at once, without transitions (`FrameShown.still`). */
+export const STILL_ATTRIBUTE = "data-ed-still";
+
 /** The style last written on each element, as its text. */
 const styles = new WeakMap<HTMLElement, string>();
 
@@ -50,9 +53,9 @@ export const writeStyle = (
 };
 
 /**
- * Shows the frame on its host as the editor asks: its class and style, its title, and whether it
- * takes input (otherwise the pointer goes past it) and is away (kept as it is, skipped by the
- * browser).
+ * Shows the frame on its host as the editor asks: its class and style, its title, whether it
+ * takes input (otherwise the pointer goes past it), is away (kept as it is, skipped by the
+ * browser) and is still (its animations at their end).
  */
 export const showHost = (host: HTMLElement, shown: FrameShown) => {
   writeClasses(host, shown.className.split(SPACE_RE).filter(Boolean));
@@ -65,6 +68,9 @@ export const showHost = (host: HTMLElement, shown: FrameShown) => {
   writeStyle(host, declared.cssText);
   if (host.title !== shown.title) {
     host.title = shown.title;
+  }
+  if (host.hasAttribute(STILL_ATTRIBUTE) !== shown.still) {
+    host.toggleAttribute(STILL_ATTRIBUTE, shown.still);
   }
 };
 

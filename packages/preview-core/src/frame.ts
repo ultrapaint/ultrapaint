@@ -33,7 +33,13 @@ import {
   pageChainAt,
   unionRect,
 } from "./dom.ts";
-import { clearHost, showHost, writeClasses, writeStyle } from "./frame-host.ts";
+import {
+  clearHost,
+  STILL_ATTRIBUTE,
+  showHost,
+  writeClasses,
+  writeStyle,
+} from "./frame-host.ts";
 import { elementAt, type HitScope } from "./hit.ts";
 import { imageSource, pictureOf } from "./picture.ts";
 import type {
@@ -65,8 +71,6 @@ const FRAME_HOST_ATTRIBUTE = "data-ed-frame-host";
 const DRAWN_ATTRIBUTE = "data-ed-drawn";
 /** A frame's host while it is as big as what it draws (`fit`). */
 const FIT_ATTRIBUTE = "data-ed-fit";
-/** A frame's host that draws at once, without transitions. */
-const STILL_ATTRIBUTE = "data-ed-still";
 const THEME_ATTRIBUTE = "data-theme";
 /** What a frame marks its host with, taken off again when it is unmounted. */
 const HOST_MARKS = [
@@ -268,6 +272,7 @@ const NOT_SHOWN: FrameShown = {
   away: false,
   className: "",
   interactive: false,
+  still: false,
   style: "",
   title: "",
 };
@@ -285,10 +290,11 @@ const mountFrame = (
   // marks (this one, and `data-ed-drawn` once it has drawn) are what scripts and tests find a
   // frame's host by.
   host.setAttribute(FRAME_HOST_ATTRIBUTE, options.frame);
-  if (options.still) {
-    host.setAttribute(STILL_ATTRIBUTE, "");
-  }
-  let shown: FrameShown = { ...NOT_SHOWN, ...options.shown };
+  let shown: FrameShown = {
+    ...NOT_SHOWN,
+    ...options.shown,
+    ...(options.still && { still: true }),
+  };
   /** Pictures being taken, which lay out a frame that is away (ADR 0174). */
   let pictures = 0;
   /**
@@ -301,6 +307,8 @@ const mountFrame = (
       ...(editing && { interactive: true }),
       // A frame away from the screen lays nothing out: it is laid out while a picture is taken.
       ...(pictures > 0 && { away: false }),
+      // What pictures are taken of stays still, however it is shown.
+      ...(options.still && { still: true }),
     });
   showHost(host, shown);
   // ---- Where the frame is ----

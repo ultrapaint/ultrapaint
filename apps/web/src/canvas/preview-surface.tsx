@@ -20,6 +20,7 @@ export const PreviewSurface = ({
   hostClassName = "block h-full w-full",
   interactive = false,
   listeners,
+  stillAsPicture = false,
   style,
   title,
 }: {
@@ -35,6 +36,8 @@ export const PreviewSurface = ({
    * says with `useFrameDrawing`.
    */
   listeners?: FrameListeners;
+  /** Still while it is a picture: on the page canvas, a variation beside its page (ADR 0179). */
+  stillAsPicture?: boolean;
   style?: CSSProperties;
   title?: string;
 }) => {
@@ -50,8 +53,9 @@ export const PreviewSurface = ({
       className: hostClassName,
       holder: el,
       preview,
+      stillAsPicture,
     }).close;
-  }, [preview, frameId, canvas, hostClassName]);
+  }, [preview, frameId, canvas, hostClassName, stillAsPicture]);
   // What changes without drawing the page anew: the title it is read by, whether it takes input.
   useLayoutEffect(() => {
     const frame = frameOf(frameId);

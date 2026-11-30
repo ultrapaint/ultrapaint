@@ -233,7 +233,12 @@ export const CanvasGround = ({
       onPointerLeave={onLeave}
       onPointerMove={onMove}
       ref={ref}
-      style={pansAll ? undefined : { cursor: groundCursor }}
+      style={{
+        ...(!pansAll && { cursor: groundCursor }),
+        // A compositor layer of its own (ADR 0179): a change outside the canvas, a word streamed
+        // into a chat, repaints a layer without the canvas's frames in it.
+        willChange: "transform",
+      }}
     >
       {/* Moved by the camera, not by rendering: see `useCamera`. */}
       <div

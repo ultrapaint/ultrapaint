@@ -9,6 +9,10 @@ documents the editor sends).
 > pool go. The pool keeps shadow hosts instead, a frame that leaves the screen keeps its page where
 > it is (`content-visibility: hidden`), and the camera's `--inv` is pinned above each host. The
 > camera, the nearest-first queue, the Layers panel and `pnpm bench:canvas` stay.
+
+> Amended by [0179](0179-the-canvas-is-a-layer-of-its-own-and-its-frames-are-still.md),
+> 2026-11-30: the canvas's ground is a compositor layer of its own at rest too; the camera still
+> promotes the layer under it only while the view moves.
 ## Context
 
 With many screens on a canvas, panning and zooming lagged, and a screen coming back into view went

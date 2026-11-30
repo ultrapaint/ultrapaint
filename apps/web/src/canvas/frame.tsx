@@ -388,8 +388,8 @@ Frame.displayName = "Frame";
 
 /**
  * The frame's page, drawn in a shadow root of the editor's page (ADR 0034). Outside interact
- * mode the page is a picture: the pointer goes past it, and the frame takes no input. Only this
- * reads the mode, so Space or another tool draws no frame again.
+ * mode the page is a picture: the pointer goes past it, the frame takes no input, and it is still
+ * (ADR 0179). Only this reads the mode, so Space or another tool draws no frame again.
  */
 const PreviewHost = ({
   away,
@@ -424,6 +424,7 @@ const PreviewHost = ({
       holder: holder.current,
       keep: true,
       preview,
+      stillAsPicture: true,
     }).close;
   }, [frameId, canvas, isNode, preview]);
   useEffect(() => {

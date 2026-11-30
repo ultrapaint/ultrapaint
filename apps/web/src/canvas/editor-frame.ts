@@ -31,6 +31,10 @@
  * Only so many are kept: the one not seen for longest goes first. New frames draw a few at a time
  * (`mounting.ts`), the nearest to the middle of the screen first: `isWarm` and `onPoolChange` say
  * which have drawn.
+ *
+ * A frame of the page canvas (opened with `stillAsPicture`: a page's, a variation's beside it) is
+ * still while it is a picture, out of interact mode: its animations finish at once and its
+ * transitions are cut (ADR 0179).
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -98,8 +102,10 @@ interface OpenOptions {
   /** Parked when closed, for when it comes back: the canvas's frames. Otherwise thrown away. */
   readonly keep?: boolean;
   readonly preview: Preview;
-  /** Drawn at once, without transitions: what pictures are taken of. */
+  /** Drawn at once, without transitions, always: what pictures are taken of. */
   readonly still?: boolean;
+  /** Still while it is a picture, not taking input: a frame of the page canvas (ADR 0179). */
+  readonly stillAsPicture?: boolean;
   /** The host's own style, shown whenever it is opened. */
   readonly style?: string;
 }
@@ -122,6 +128,8 @@ interface Mount {
   placed: boolean;
   readonly preview: Preview;
   readonly runtime: FrameRuntime;
+  /** Still while it is a picture, as its opener said (`OpenOptions.stillAsPicture`). */
+  stillAsPicture: boolean;
   /** When it was last placed or parked, for the oldest to go first. */
   touched: number;
 }
@@ -139,6 +147,14 @@ interface Shown {
   readonly root: DesignNode | null;
   readonly runtime: FrameRuntime;
 }
+
+/**
+ * A frame of the page canvas is still while it is a picture (ADR 0179): an animation that never
+ * ends would have the browser composite apart again what overlaps it, at every change anywhere in
+ * the editor.
+ */
+const stillWhen = (asPicture: boolean | undefined, interactive: boolean) =>
+  asPicture === true && !interactive;
 
 const frames = new Map<string, EditorFrame>();
 const poolListeners = new Set<() => void>();
@@ -200,6 +216,7 @@ export class EditorFrame {
     away: false,
     className: "",
     interactive: false,
+    still: false,
     style: "",
     title: "",
   };
@@ -334,14 +351,17 @@ export class EditorFrame {
     this.shownAs = {
       ...this.shownAs,
       className: options.className ?? "",
+      still: stillWhen(options.stillAsPicture, this.shownAs.interactive),
       style: options.style ?? "",
     };
     if (m) {
       m.placed = true;
+      m.stillAsPicture = options.stillAsPicture === true;
       m.touched = clock;
       // As it is asked for now: the size it was parked at goes.
       m.runtime.show({
         className: this.shownAs.className,
+        still: this.shownAs.still,
         style: this.shownAs.style,
       });
       if (m.host.parentElement !== options.holder) {
@@ -381,6 +401,7 @@ export class EditorFrame {
       placed: true,
       preview: options.preview,
       runtime,
+      stillAsPicture: options.stillAsPicture === true,
       touched: clock,
     };
     mounted = m;
@@ -641,10 +662,13 @@ export class EditorFrame {
 
   /**
    * Whether the page responds to input: in the prototype and in interact mode. Otherwise it is a
-   * picture, which the pointer goes past.
+   * picture, which the pointer goes past, and a frame of the canvas is still.
    */
   setInteractive(interactive: boolean) {
-    this.show({ interactive });
+    this.show({
+      interactive,
+      still: stillWhen(this.mount?.stillAsPicture, interactive),
+    });
   }
 
   /** What the frame is read by. */

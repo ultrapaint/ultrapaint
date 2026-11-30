@@ -244,6 +244,12 @@ export interface FrameShown {
   readonly className: string;
   /** The page responds to input: the prototype, interact mode. Otherwise the pointer goes past. */
   readonly interactive: boolean;
+  /**
+   * Its animations finish at once and its transitions are cut, as in what pictures are taken of:
+   * a frame of the page canvas while it is a picture (ADR 0179). A skeleton's shimmer moves even
+   * so.
+   */
+  readonly still: boolean;
   /** The host's own style, as a style attribute writes it. */
   readonly style: string;
   /** What the frame is read by. */
@@ -261,7 +267,10 @@ export interface MountFrameOptions {
   readonly frame: string;
   /** How it is shown at first: a picture, in view, with no class, style or title of its own. */
   readonly shown?: Partial<FrameShown>;
-  /** Drawn at once, without transitions: what pictures are taken of. */
+  /**
+   * Drawn at once, without transitions, however it is shown later (`FrameShown.still` always):
+   * what pictures are taken of.
+   */
   readonly still?: boolean;
 }
 

@@ -781,9 +781,13 @@ refactor and the board view left.
   frame's width, a node on the canvas at the size it is held at.
 - **A frame's host**: the element a frame's shadow root is on, the page's `<html>`; the editor
   places it, the core writes it (`frame-host`), its one writer. The editor says how the frame is
-  **shown** (class, style, title, input, away). An event is **from a frame** when a host the core drew is on its
+  **shown** (class, style, title, input, away, still). An event is **from a frame** when a host the core drew is on its
   path. A frame **runs** while it takes input (the prototype, interact mode): its system components
   behave, kept to the frame; designed, it is inert and its overlays are open where the design says.
+- **Still frame**: a frame whose animations finish at once and whose transitions are cut
+  (`FrameShown.still`, the host's `data-ed-still`, ADR 0179): what a picture is taken of, and a
+  frame of the page canvas (a page's, a variation's beside it) while it is a picture, out of
+  interact mode. A skeleton's shimmer moves even so.
 - **Page error**: what went wrong drawing a frame's page (preview-core's `PageError`): a part
   threw. The editor frame keeps its latest, whoever listens and on screen or parked, until the
   frame draws again.

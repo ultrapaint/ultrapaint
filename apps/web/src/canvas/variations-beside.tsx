@@ -233,6 +233,7 @@ const VariationFrame = memo(
           )}
           frameId={frameId}
           listeners={listeners}
+          stillAsPicture
           style={page ? { height: box.height, width: box.width } : undefined}
           title={variation.name}
         />

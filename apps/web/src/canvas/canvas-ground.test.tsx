@@ -103,3 +103,13 @@ describe("a pointer on the canvas", () => {
     expect(canvasPoint(150, 150)).toEqual({ x: 150, y: 150 });
   });
 });
+
+describe("the ground", () => {
+  it("is a compositor layer of its own, apart from the editor's panels (ADR 0179)", () => {
+    // A word streamed into a chat repaints a layer without the canvas's frames in it.
+    const ground = host.querySelector("[data-canvas]") as HTMLElement;
+    expect(ground.style.willChange).toBe("transform");
+    act(() => useEditor.setState({ spacePan: true }));
+    expect(ground.style.willChange).toBe("transform");
+  });
+});

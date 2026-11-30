@@ -49,6 +49,11 @@ img[data-ed-skeleton] { opacity: 0.35; }
  * gave. What the page opens in the body, after the root, takes rows of its own below, the root's
  * row staying the frame's height at least.
  *
+ * A still frame (what a picture is taken of, and a frame of the page canvas while it is a
+ * picture, ADR 0179) finishes its animations at once and cuts its transitions: an animation that
+ * never ends would have the browser composite apart what overlaps it, at every change anywhere in
+ * the editor. The shimmer of a node an agent is rewriting moves even so.
+ *
  * The reset is a layer of its own, the frames' first: every later rule on the page's root (the
  * system components' layer, the design's tokens) wins over it as it would over the browser's defaults.
  */
@@ -76,7 +81,8 @@ const BASE_CSS = `
   min-height: 100%;
 }
 :host([data-ed-fit]) [${BODY_ATTRIBUTE}] { display: block; min-height: 0; }
-:host([data-ed-still]) *, :host([data-ed-still]) *::before, :host([data-ed-still]) *::after {
+:host([data-ed-still]) *:not([data-ed-skeleton]), :host([data-ed-still]) *::before,
+:host([data-ed-still]) *::after {
   transition: none !important;
   animation-duration: 0s !important;
   animation-delay: 0s !important;

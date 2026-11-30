@@ -73,6 +73,32 @@ const open = (
   return { body, draw, host, navigateTo, runtime };
 };
 
+describe("a still frame (ADR 0179)", () => {
+  it("is marked while the editor shows it still, and not once it does not", () => {
+    const { host, runtime } = open("still", "light", { still: true });
+    expect(host.hasAttribute("data-ed-still")).toBe(true);
+    runtime.show({ still: false });
+    expect(host.hasAttribute("data-ed-still")).toBe(false);
+    runtime.show({ still: true });
+    expect(host.hasAttribute("data-ed-still")).toBe(true);
+  });
+
+  it("stays still when mounted for a picture, however the editor shows it", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const runtime = preview.mountFrame(host, {
+      canvas: "canvas",
+      events: {},
+      frame: "picture",
+      shown: { still: false },
+      still: true,
+    });
+    opened.push(runtime);
+    runtime.show({ interactive: true, still: false });
+    expect(host.hasAttribute("data-ed-still")).toBe(true);
+  });
+});
+
 const key = (target: EventTarget) =>
   target.dispatchEvent(
     new KeyboardEvent("keydown", { bubbles: true, composed: true, key: "/" })
