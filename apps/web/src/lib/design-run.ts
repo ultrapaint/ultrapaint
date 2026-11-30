@@ -64,7 +64,7 @@ export const reviewStep = (
   if (last.end) {
     const met = last.end.reason === "approved" || last.end.reason === "goal";
     return {
-      detail: endLine(last, last.round),
+      detail: endLine(last, last.round, rounds.at(-2)),
       status: met ? "completed" : "stopped",
       title: "Review",
     };
@@ -188,16 +188,35 @@ export const scoreRange = (round: ReviewItem): string | null => {
   return low === high ? String(low) : `${low}–${high}`;
 };
 
-const approvedBy = (round: ReviewItem) => {
-  const n = round.reviewers.length;
-  if (n === 1) {
-    return `Approved by ${round.reviewers[0]?.name}`;
+/**
+ * Who approved, by name: the round's models that approved, and on a closing round, which only the
+ * models that hadn't looked take, those that approved the round before it too (ADR 0172).
+ */
+const approvedBy = (round: ReviewItem, before: ReviewItem | undefined) => {
+  const lines = [
+    ...(round.closing === true ? (before?.reviewers ?? []) : []),
+    ...round.reviewers,
+  ];
+  const names = [
+    ...new Map(
+      lines.flatMap((r) => (r.approved === true ? [[r.key, r.name]] : []))
+    ).values(),
+  ];
+  if (names.length <= 1) {
+    return names[0] === undefined ? "Approved" : `Approved by ${names[0]}`;
   }
-  return n === 2 ? "Approved by both" : `Approved by all ${n}`;
+  return names.length === 2
+    ? "Approved by both"
+    : `Approved by all ${names.length}`;
 };
 
 /** How the review ended, in a line: "Approved by all 3 · 90–94 · 3 rounds". */
-export const endLine = (round: ReviewItem, count: number): string => {
+export const endLine = (
+  round: ReviewItem,
+  count: number,
+  /** The round before it, whose approvals a closing round's line counts too. */
+  before?: ReviewItem
+): string => {
   const { end } = round;
   const rounds = plural(count, "round", "rounds");
   const scores = scoreRange(round);
@@ -207,7 +226,11 @@ export const endLine = (round: ReviewItem, count: number): string => {
       : "";
   switch (end?.reason) {
     case "approved":
-      return [approvedBy(round), scores, rounds].filter(Boolean).join(" · ");
+      return [approvedBy(round, before), scores, rounds]
+        .filter(Boolean)
+        .join(" · ");
+    case "declined":
+      return "Declined: the designer declined every finding";
     case "goal":
       return ["Goal met", scores, rounds].filter(Boolean).join(" · ");
     case "max-rounds":

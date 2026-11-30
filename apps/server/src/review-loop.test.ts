@@ -19,6 +19,7 @@ import type { Settings } from "@ultrapaint/contracts/settings";
 import type { Question, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Clock, Effect, Fiber, FileSystem, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import { AppLog } from "./app-log.ts";
 import { OpenProject } from "./project.ts";
 import { History } from "./services/history.ts";
 import { ProfileService } from "./services/profile.ts";
@@ -159,6 +160,21 @@ const designTurn = Effect.fnUntraced(function* (
   yield* turn.end();
 });
 
+/** The designer's turn `sessionId` writes the page with a padding of `padding`: its tree changed. */
+const rewritesPage = (
+  designer: LaunchedAgent,
+  sessionId: string,
+  padding: number
+) =>
+  Effect.gen(function* () {
+    const { repo } = yield* ThreadFixture;
+    yield* designer.host.writeTextFile({
+      content: `{ "version": 1, "root": { "id": "c_1", "type": "page", "padding": ${padding}, "children": [] } }\n`,
+      path: path.join(repo, PAGE),
+      sessionId,
+    });
+  });
+
 /** The next review model started, and the prompt it was given. */
 const nextReviewer = Effect.gen(function* () {
   const agents = yield* ScriptedAgents;
@@ -246,6 +262,22 @@ const reviewEnded = (
   thread: { readonly status: string },
   items: readonly ThreadItem[]
 ) => reviewsOf(items).at(-1)?.end !== undefined && thread.status === "idle";
+
+/**
+ * What the thread's review runs spent, as the loop logs each when it ends: its reviewer sessions
+ * and the characters of their prompts, oldest run first.
+ */
+const spentOn = (threadId: string) =>
+  Effect.gen(function* () {
+    const lines = yield* (yield* AppLog).recent(500);
+    return lines.flatMap((line) => {
+      const spent = line.text.includes(threadId) ? SPENT.exec(line.text) : null;
+      return spent === null
+        ? []
+        : [{ characters: Number(spent[2]), sessions: Number(spent[1]) }];
+    });
+  });
+const SPENT = /(\d+) reviewer sessions?, (\d+) prompt characters/;
 
 /** The findings log's lines, as they were written. */
 const logged = Effect.gen(function* () {
@@ -410,6 +442,46 @@ describe("a design's review", () => {
       assert.strictEqual(next?.round, 2);
     }));
 
+  test("ends declined, starting no reviewer, when the designer declined every finding and changed no page (UP-223)", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      const { designer, threadId } = yield* designed({
+        review: { findingsLog: true },
+      });
+      const first = yield* nextReviewer;
+      yield* first.turn.say(
+        answer([finding("Uneven gap"), finding("Loud title")], false)
+      );
+      yield* first.turn.end();
+      const declining = yield* designer.nextTurn;
+      yield* declining.say(
+        "Declined: 1 — the grid sets that gap\nDeclined: 2 — the brand is loud"
+      );
+      yield* declining.end();
+      const { items } = yield* threadWhen(
+        threadId,
+        (thread, all) => reviewEnded(thread, all) && turnsEnded(2)(thread, all)
+      );
+      assert.deepStrictEqual(
+        reviewsOf(items).map((r) => [r.round, r.end, r.fixed]),
+        [[1, { reason: "declined", unmet: [] }, 0]]
+      );
+      // The designer and the first look: no second.
+      assert.strictEqual(yield* agents.launched, 2);
+      assert.deepStrictEqual(
+        (yield* spentOn(threadId)).map((s) => s.sessions),
+        [1]
+      );
+      // The log keeps what the designer did with each.
+      assert.deepStrictEqual(
+        (yield* logged).map((l) => [l.title, l.designer]),
+        [
+          ["Uneven gap", { did: "declined", reason: "the grid sets that gap" }],
+          ["Loud title", { did: "declined", reason: "the brand is loud" }],
+        ]
+      );
+    }));
+
   test("sends the designer only blockers and majors, the minor ones kept in the round", () =>
     Effect.gen(function* () {
       const { designer, threadId } = yield* designed();
@@ -542,13 +614,14 @@ describe("a design's review", () => {
       yield* second.turn.end();
     }));
 
-  test("tells a second look after the designer declined everything what it declined, never that nothing was found (UP-224)", () =>
+  test("tells a second look after the designer declined everything and changed the page what it declined, never that nothing was found (UP-224)", () =>
     Effect.gen(function* () {
       const { designer } = yield* designed();
       const first = yield* nextReviewer;
       yield* first.turn.say(answer([finding("Uneven gap")], false));
       yield* first.turn.end();
       const fixing = yield* designer.nextTurn;
+      yield* rewritesPage(designer, fixing.sessionId, 24);
       yield* fixing.say("Declined: 1 — the grid sets that gap");
       yield* fixing.end();
       const second = yield* nextReviewer;
@@ -569,6 +642,7 @@ describe("a design's review", () => {
       );
       yield* first.turn.end();
       const fixing = yield* designer.nextTurn;
+      yield* rewritesPage(designer, fixing.sessionId, 24);
       yield* fixing.say(
         "Declined: 1 — the grid sets that gap\nDeclined: 2 — the brand is loud"
       );
@@ -629,7 +703,86 @@ describe("a design's review", () => {
       assert.strictEqual(round?.end?.reason, "approved");
     }));
 
-  test("has every review model look before it ends when all are to approve", () =>
+  test("has the review models that didn't look take the closing round when all are to approve (UP-223)", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      const { threadId } = yield* designed({
+        review: {
+          reviewModels: [
+            { agentId: "scripted", model: "fast" },
+            { agentId: "other", model: "fast" },
+          ],
+        },
+      });
+      const first = yield* nextReviewer;
+      assert.strictEqual(first.reviewer.config.id, "scripted");
+      yield* first.turn.say(answer([], true));
+      yield* first.turn.end();
+      // No designer turn between: the same page, by the model that hasn't seen it, told only what
+      // is true of it (UP-224).
+      const closing = yield* nextReviewer;
+      assert.strictEqual(closing.reviewer.config.id, "other");
+      const said = closing.turn.texts.join("\n");
+      assert.include(
+        said,
+        "A first look found nothing the designer had to fix. Give back only blockers."
+      );
+      assert.notInclude(said, "Another review model");
+      yield* closing.turn.say(answer([], true));
+      yield* closing.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      const rounds = reviewsOf(items);
+      assert.deepStrictEqual(
+        rounds.map((r) => [r.round, r.closing, r.reviewers.map((x) => x.key)]),
+        [
+          [1, undefined, ["scripted:fast"]],
+          [2, true, ["other:fast"]],
+        ]
+      );
+      assert.isUndefined(rounds[0]?.end);
+      assert.strictEqual(rounds[1]?.end?.reason, "approved");
+      assert.strictEqual(items.filter((i) => i.kind === "user").length, 1);
+      // The designer and one session each.
+      assert.strictEqual(yield* agents.launched, 3);
+      assert.deepStrictEqual(
+        (yield* spentOn(threadId)).map((s) => s.sessions),
+        [2]
+      );
+    }));
+
+  test("ends approved with no closing round when the only working model approved (UP-223)", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      const { threadId } = yield* designed({
+        review: {
+          reviewModels: [
+            { agentId: "scripted", model: "fast" },
+            { agentId: "other", model: "fast" },
+          ],
+        },
+      });
+      const failing = yield* nextReviewer;
+      assert.strictEqual(failing.reviewer.config.id, "scripted");
+      yield* failsAsCodex(failing.turn, "Scripted isn't signed in.");
+      const working = yield* nextReviewer;
+      assert.strictEqual(working.reviewer.config.id, "other");
+      yield* working.turn.say(answer([], true));
+      yield* working.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      const rounds = reviewsOf(items);
+      assert.deepStrictEqual(
+        rounds.map((r) => [r.round, r.closing, r.end?.reason]),
+        [[1, undefined, "approved"]]
+      );
+      // The designer, the model that failed and the one that approved, once.
+      assert.strictEqual(yield* agents.launched, 3);
+      assert.deepStrictEqual(
+        (yield* spentOn(threadId)).map((s) => s.sessions),
+        [2]
+      );
+    }));
+
+  test("keeps the first look's approval when the closing round's model gives no review (UP-223)", () =>
     Effect.gen(function* () {
       const { threadId } = yield* designed({
         review: {
@@ -642,31 +795,23 @@ describe("a design's review", () => {
       const first = yield* nextReviewer;
       yield* first.turn.say(answer([], true));
       yield* first.turn.end();
-      // No designer turn between: the same page, by both, each told only what is true of it, the
-      // first look's model included (UP-224).
-      const closing = [yield* nextReviewer, yield* nextReviewer];
-      for (const { turn } of closing) {
-        const said = turn.texts.join("\n");
-        assert.include(
-          said,
-          "A first look found nothing the designer had to fix. Give back only blockers."
-        );
-        assert.notInclude(said, "Another review model");
-        yield* turn.say(answer([], true));
-        yield* turn.end();
-      }
+      // The model that approved doesn't stand in for the one that fails.
+      const closing = yield* nextReviewer;
+      assert.strictEqual(closing.reviewer.config.id, "other");
+      yield* failsAsCodex(closing.turn, "Other isn't signed in.");
       const { items } = yield* threadWhen(threadId, reviewEnded);
       const rounds = reviewsOf(items);
       assert.deepStrictEqual(
-        rounds.map((r) => [r.round, r.closing, r.reviewers.map((x) => x.key)]),
+        rounds.map((r) => [
+          r.round,
+          r.reviewers.map((x) => x.key),
+          r.end?.reason,
+        ]),
         [
-          [1, undefined, ["scripted:fast"]],
-          [2, true, ["scripted:fast", "other:fast"]],
+          [1, ["scripted:fast"], undefined],
+          [2, ["other:fast"], "approved"],
         ]
       );
-      assert.isUndefined(rounds[0]?.end);
-      assert.strictEqual(rounds[1]?.end?.reason, "approved");
-      assert.strictEqual(items.filter((i) => i.kind === "user").length, 1);
     }));
 
   test("has no score from a model whose answer can't be read, and ends without scores", () =>
@@ -1316,11 +1461,9 @@ describe("a decline put to the person (ADR 0157)", () => {
         "Declined: 1 — the grid sets that gap\nDeclined by the user: 2 — they want it loud"
       );
       yield* fixing.end();
-      yield* nextReviewer;
-      const { items } = yield* threadWhen(
-        threadId,
-        (_, all) => reviewsOf(all).length === 2
-      );
+      // A decline the person kept is still the designer's answer: the run ends declined (UP-223).
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "declined");
       assert.deepStrictEqual(
         reviewsOf(items)[0]?.findings.map((f) => [
           f.title,
@@ -1986,7 +2129,7 @@ describe("what a round looks at (ADR 0171)", () => {
       yield* next.turn.end();
     }));
 
-  test("looks again at the same nodes when the designer declined everything", () =>
+  test("looks again at the same nodes when the designer said it fixed a finding and changed no page", () =>
     Effect.gen(function* () {
       const { designer, threadId } = yield* approved({
         [HOME]: pageOf({ t_1: "Title", t_2: "Body" }),
@@ -1997,15 +2140,73 @@ describe("what a round looks at (ADR 0171)", () => {
       const first = yield* nextReviewer;
       yield* first.turn.say(answer([finding("Uneven gap")], false));
       yield* first.turn.end();
-      const declining = yield* designer.nextTurn;
-      yield* declining.say("Declined: 1 — the grid sets that gap");
-      yield* declining.end();
+      const answering = yield* designer.nextTurn;
+      yield* answering.say("Evened the gap out.");
+      yield* answering.end();
       const second = yield* nextReviewer;
       const told = second.turn.texts.join("\n");
       assert.deepStrictEqual(pagesShown(told), [HOME]);
       assert.include(told, '- changed text "A warmer title" (t_1)');
       yield* second.turn.say(answer([], true));
       yield* second.turn.end();
+    }));
+
+  test("gives a second look only the pages with a finding it checks, of the three the fix changed (UP-223)", () =>
+    Effect.gen(function* () {
+      const PRICING = "designs/pricing.page.json";
+      const { repo } = yield* ThreadFixture;
+      const { designer, threadId } = yield* approved({
+        [ABOUT]: pageOf({ a_1: "About" }),
+        [HOME]: pageOf({ t_1: "Title" }),
+        [PRICING]: pageOf({ p_1: "Pricing" }),
+      });
+      yield* designerWrites(threadId, designer, "Warmer words", {
+        [ABOUT]: pageOf({ a_1: "About us" }),
+        [HOME]: pageOf({ t_1: "A warmer title" }),
+        [PRICING]: pageOf({ p_1: "Plans" }),
+      });
+      const first = yield* nextReviewer;
+      assert.deepStrictEqual(pagesShown(first.turn.texts.join("\n")), [
+        ABOUT,
+        PRICING,
+        HOME,
+      ]);
+      const page = (file: string, findings: readonly object[]) => ({
+        findings,
+        page: file,
+        reached: ["content"],
+        signOff: { done: findings.length === 0, left: "" },
+      });
+      yield* first.turn.say(
+        `\`\`\`json\n${JSON.stringify({
+          pages: [
+            page(ABOUT, []),
+            page(PRICING, []),
+            page(HOME, [finding("Uneven gap")]),
+          ],
+        })}\n\`\`\``
+      );
+      yield* first.turn.end();
+      // The fix changes every page.
+      const fixing = yield* designer.nextTurn;
+      for (const [file, text] of [
+        [ABOUT, "About the team"],
+        [HOME, "An even title"],
+        [PRICING, "Our plans"],
+      ] as const) {
+        yield* designer.host.writeTextFile({
+          content: pageOf({ x_1: text }),
+          path: path.join(repo, file),
+          sessionId: fixing.sessionId,
+        });
+      }
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      assert.deepStrictEqual(pagesShown(second.turn.texts.join("\n")), [HOME]);
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(reviewsOf(items).at(-1)?.pages, [HOME]);
     }));
 
   test("after a restart, a fresh loop sends a one-node follow-up's page alone, naming the node", () =>

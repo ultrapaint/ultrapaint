@@ -701,9 +701,13 @@ export const PageWithoutPicture = Schema.Struct({
 });
 export type PageWithoutPicture = typeof PageWithoutPicture.Type;
 
-/** Why a design's review stopped (contracts' `review` `StopReason`), or that it couldn't start. */
+/**
+ * Why a design's review stopped (contracts' `review` `StopReason`), that the designer declined
+ * every finding sent and changed no page (ADR 0172), or that it couldn't start.
+ */
 export const ReviewEnd = Schema.Literals([
   "approved",
+  "declined",
   "goal",
   "max-rounds",
   "plateau",

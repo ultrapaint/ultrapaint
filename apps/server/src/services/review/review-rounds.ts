@@ -426,16 +426,17 @@ export const strongestOf = (
 
 /**
  * Whether a round's own reviewers are satisfied (the goal met or approved, or nothing found)
- * while every review model is to approve and not all of them looked: then every model looks at
- * the page as it stands, before the designer is asked anything (as the lab's loop does).
+ * while every review model is to approve and some weren't in the round: then those look at the
+ * page as it stands, before the designer is asked anything (as the lab's loop does). A model
+ * that just approved it, unchanged, doesn't look again (ADR 0172).
  */
 export const handsToAll = (options: {
   readonly approval: Approval;
   readonly closing: boolean;
   readonly found: number;
-  readonly models: number;
+  /** The review models that weren't in the round: neither looked nor tried to. */
+  readonly unseen: number;
   readonly verdict: Verdict;
-  readonly who: number;
 }) => {
   const { verdict } = options;
   const satisfied = verdict.stop
@@ -445,8 +446,33 @@ export const handsToAll = (options: {
     satisfied &&
     !options.closing &&
     options.approval === "all" &&
-    options.who < options.models
+    options.unseen > 0
   );
+};
+
+/**
+ * The pages a second look is given (ADR 0172): of those the round would look at, and those the last
+ * looked at, the pages a finding it checks is on, each once. A page the turns didn't change is
+ * named without what they touched. All of the round's, as before, when a finding stored before it
+ * kept its pages says nothing of where it is.
+ */
+export const secondLookPages = <P extends { readonly file: string }>(
+  /** What the round would look at: the pages whose tree the turns changed, else the last's. */
+  pages: readonly P[],
+  /** What the last round looked at. */
+  last: readonly P[],
+  checking: readonly Pick<RoundFinding, "pages">[],
+  untouched: (page: P) => P
+): readonly P[] => {
+  if (checking.some((f) => f.pages === undefined)) {
+    return pages;
+  }
+  const wanted = new Set(checking.flatMap((f) => f.pages ?? []));
+  const files = new Set(pages.map((p) => p.file));
+  return [
+    ...pages,
+    ...last.filter((p) => !files.has(p.file)).map(untouched),
+  ].filter((p) => wanted.has(p.file));
 };
 
 /** Why the review ended, as the transcript says it. */

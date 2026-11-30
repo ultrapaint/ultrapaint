@@ -10,9 +10,12 @@
  * A review **run** starts at the person's last prompt, and its rounds are the `review` items after
  * it, each written when the round starts and updated as its reviewers answer. The pages a turn
  * changed wait here, by thread, for the next round, which looks at those whose tree changed, told
- * the nodes the turns touched and the fixes asked for before (ADR 0171). The thread session
- * decides when a round runs (`due`, then `run`), shows the thread as reviewing meanwhile, and
- * sends the findings.
+ * the nodes the turns touched and the fixes asked for before (ADR 0171). A review spends only on
+ * what can reach the designer (ADR 0172): a designer that declined every finding and changed no page
+ * ends the run, a second look is given only the pages with a finding it checks, a model never
+ * looks again at pages it just approved unchanged, and each run's sessions are logged as it ends.
+ * The thread session decides when a round runs (`due`, then `run`), shows the thread as reviewing
+ * meanwhile, and sends the findings.
  */
 import type { ContentBlock } from "@ultrapaint/acp/acp-agent";
 import {
@@ -31,6 +34,7 @@ import { parseCommand } from "@ultrapaint/contracts/tasks";
 import {
   isModelOption,
   isReviewed,
+  type ReviewEnd,
   type RoundFinding,
   type RoundReviewer,
   type ThreadItem,
@@ -89,6 +93,7 @@ import {
   roundOf,
   runOf,
   saidSinceLastPrompt,
+  secondLookPages,
   standInFor,
   strongestOf,
   TIMED_OUT,
@@ -217,6 +222,8 @@ const waitsPastTurn = (items: readonly ThreadItem[]) =>
 
 /** A round under way: its item, who is in it, and what its reviewers gave so far. */
 interface RoundState {
+  /** How many characters of text its prompt has, which each session it starts spends. */
+  readonly characters: number;
   readonly found: Found[];
   readonly id: string;
   readonly inRound: Set<string>;
@@ -230,6 +237,19 @@ interface RoundState {
   readonly prompt: readonly ContentBlock[];
   readonly scores: Record<string, ReviewerRound>;
 }
+
+/** What a review run spent so far (ADR 0172): its reviewer sessions and their prompts' characters. */
+interface Spent {
+  readonly characters: number;
+  readonly sessions: number;
+}
+
+/** The characters of text a prompt has; its pictures are none. */
+const charactersOf = (prompt: readonly ContentBlock[]) =>
+  prompt.reduce(
+    (n, block) => n + (block.type === "text" ? block.text.length : 0),
+    0
+  );
 
 /** What every round of one review shares. */
 interface Review {
@@ -284,8 +304,8 @@ export class ReviewLoop extends Context.Service<
     readonly forget: (threadId: string) => Effect.Effect<void>;
     /**
      * Runs the round, and when its reviewers are satisfied while every review model is to
-     * approve, the closing round of all of them: the findings for the designer, or null when the
-     * review ended. Interrupted, the round under way ends "stopped".
+     * approve, the closing round of those that weren't in it (ADR 0172): the findings for the
+     * designer, or null when the review ended. Interrupted, the round under way ends "stopped".
      */
     readonly run: (
       threadId: string,
@@ -338,6 +358,8 @@ export class ReviewLoop extends Context.Service<
       const unanswered = new Map<string, Logged>();
       /** How many of a round's findings the designer was sent, the first of its list, by item. */
       const askedOf = new Map<string, number>();
+      /** What each thread's review run spent so far, logged as it ends (ADR 0172). */
+      const spent = new Map<string, Spent>();
       /**
        * The models the person's account refused this server session, with the agent's error, by
        * model (UP-222): with none chosen, they are passed over until the server restarts or the
@@ -357,6 +379,23 @@ export class ReviewLoop extends Context.Service<
         store.patchItem(threadId, itemId, (item) =>
           item.kind === "review" ? patch(item) : item
         );
+
+      /**
+       * The thread's review run ended as `reason`: what it spent is logged, so that what a review
+       * costs is measured rather than assumed (ADR 0172).
+       */
+      const settle = Effect.fnUntraced(function* (
+        threadId: string,
+        reason: ReviewEnd
+      ) {
+        const run = spent.get(threadId) ?? { characters: 0, sessions: 0 };
+        spent.delete(threadId);
+        yield* log.log(
+          "agent",
+          "info",
+          `a review of ${threadId} ended ${reason}: ${run.sessions} reviewer ${run.sessions === 1 ? "session" : "sessions"}, ${run.characters} prompt characters`
+        );
+      });
 
       /** The pages wait for the next round. */
       const wait = (threadId: string, pages: readonly string[]) =>
@@ -491,14 +530,15 @@ export class ReviewLoop extends Context.Service<
 
       /**
        * The pages the round looks at, taken from those waiting: of the pages the turns changed,
-       * those whose tree changed (ADR 0171); after a designer that answered by declining
-       * everything, which changed nothing, what the last round looked at, again.
+       * those whose tree changed (ADR 0171); after a designer that answered findings and changed
+       * nothing, what the last round looked at, again. A second look, which checks `checking`,
+       * is given only the pages they are on (ADR 0172). Whether a page's tree changed, too.
        */
       const lookAt = Effect.fn("ReviewLoop.lookAt")(function* (
         paths: RepoPaths["Service"],
         threadId: string,
         since: number,
-        answering: boolean
+        checking: readonly RoundFinding[] | undefined
       ) {
         const changed = [...(pending.get(threadId) ?? [])].sort();
         pending.delete(threadId);
@@ -506,14 +546,20 @@ export class ReviewLoop extends Context.Service<
           changed.length === 0
             ? []
             : yield* scopeOf(paths, threadId, since, changed);
+        const last = lastPages.get(threadId) ?? [];
         const pages =
-          fresh.length === 0 && answering
-            ? (lastPages.get(threadId) ?? [])
-            : fresh;
+          checking === undefined
+            ? fresh
+            : secondLookPages(
+                fresh.length === 0 ? last : fresh,
+                last,
+                checking,
+                ({ file }): LookedPage => ({ file })
+              );
         if (pages.length > 0) {
           lastPages.set(threadId, pages);
         }
-        return pages;
+        return { changed: fresh.length > 0, pages };
       });
 
       const due = Effect.fn("ReviewLoop.due")(function* (threadId: string) {
@@ -548,29 +594,41 @@ export class ReviewLoop extends Context.Service<
           return null;
         }
         const since = lastRoundAt(items);
-        const pages = yield* lookAt(
-          paths,
-          threadId,
-          since,
-          run.answering !== undefined
-        );
-        if (pages.length === 0) {
-          return null;
-        }
         // The reviewers' findings only: a second look is never shown the checks' (ADR 0081).
         const answered = (run.rounds.at(-1)?.findings ?? []).filter(
           (f) => isSent(f) && f.check === undefined
         );
+        const open = answered.filter((f) => f.declined === undefined);
+        const { answering } = run;
+        const { changed, pages } = yield* lookAt(
+          paths,
+          threadId,
+          since,
+          answering === undefined ? undefined : answered
+        );
+        if (answering !== undefined && !changed && open.length === 0) {
+          // Every finding declined and no page changed: a second look would find what the first
+          // did, so the run ends there (ADR 0172).
+          yield* patchRound(threadId, answering.id, (item) => ({
+            ...item,
+            end: { reason: "declined", unmet: [] },
+          }));
+          yield* settle(threadId, "declined");
+          return null;
+        }
+        if (pages.length === 0) {
+          return null;
+        }
         const round: DueRound = {
           declined: answered.filter((f) => f.declined !== undefined),
           declinedChecks: declinedChecksOf(items),
           fixedBefore: fixedBeforeOf(
             items,
             pages.map((p) => p.file),
-            run.answering?.id
+            answering?.id
           ),
           number: run.rounds.length + 1,
-          open: answered.filter((f) => f.declined === undefined),
+          open,
           pages,
           previous: run.rounds.map(roundOf),
           request: run.request,
@@ -601,6 +659,7 @@ export class ReviewLoop extends Context.Service<
       ) {
         pending.delete(threadId);
         lastPages.delete(threadId);
+        spent.delete(threadId);
         yield* giveUp(threadId);
       });
 
@@ -718,6 +777,14 @@ export class ReviewLoop extends Context.Service<
       ): Effect.Effect<void> =>
         Effect.gen(function* () {
           const key = formatReviewModel(model);
+          const run = spent.get(review.threadId) ?? {
+            characters: 0,
+            sessions: 0,
+          };
+          spent.set(review.threadId, {
+            characters: run.characters + state.characters,
+            sessions: run.sessions + 1,
+          });
           const answered = yield* lookWith(
             model,
             review.root,
@@ -881,7 +948,9 @@ export class ReviewLoop extends Context.Service<
 
       /**
        * One round by `who`, a first look or, with `look`, a second; then the closing one or the
-       * end, or the findings to send.
+       * end, or the findings to send. A closing round after a look that approved the pages
+       * (`approvedBy`, the models in it) never has one of them stand in, and with no score of its
+       * own keeps the look's verdict (ADR 0172).
        */
       const roundBy = (
         review: Review,
@@ -889,26 +958,32 @@ export class ReviewLoop extends Context.Service<
         closing: boolean,
         number: number,
         previous: readonly Round[],
-        look?: SecondLook
+        look?: SecondLook,
+        approvedBy?: ReadonlySet<string>
       ): Effect.Effect<ToDesigner | null> =>
         Effect.gen(function* () {
           const passed = yield* passedOverIn(review, who);
+          const prompt = reviewerPrompt(
+            review.request,
+            review.views,
+            review.productChoices,
+            look,
+            review.fixedBefore
+          );
           const state: RoundState = {
+            characters: charactersOf(prompt),
             found: [],
             id: yield* pushRound(review, number, {
               reviewers: [...passed, ...(yield* Effect.forEach(who, looking))],
               ...(closing && { closing: true }),
             }),
-            inRound: new Set(who.map(formatReviewModel)),
+            inRound: new Set([
+              ...(approvedBy ?? []),
+              ...who.map(formatReviewModel),
+            ]),
             left: [],
             open: look?.open,
-            prompt: reviewerPrompt(
-              review.request,
-              review.views,
-              review.productChoices,
-              look,
-              review.fixedBefore
-            ),
+            prompt,
             // The models passed over have no score in it, as the transcript keeps the round.
             scores: Object.fromEntries(
               passed.map((r): [string, ReviewerRound] => [
@@ -928,7 +1003,14 @@ export class ReviewLoop extends Context.Service<
             ...previous,
             { costUsd: 0, reviewers: state.scores },
           ];
-          const verdict = verdictOf(review.settings.goal ?? {}, rounds);
+          // No model of a closing round could say: the pages stand as the look before approved them.
+          const unscored =
+            approvedBy !== undefined &&
+            Object.values(state.scores).every((r) => r.score.kind === "none");
+          const verdict = verdictOf(
+            review.settings.goal ?? {},
+            unscored ? previous : rounds
+          );
           const logged: Logged = {
             found: state.found,
             project: review.projectName,
@@ -941,25 +1023,29 @@ export class ReviewLoop extends Context.Service<
             : Effect.void;
           // Blockers and majors go to the designer; the rest stays in the round (ADR 0063).
           const sent = bySeverity(state.found).filter((f) => isSent(f.finding));
+          // The models that weren't in it: a model that approved or failed here isn't asked again.
+          const unseen = review.models.filter(
+            (m) => !state.inRound.has(formatReviewModel(m))
+          );
           const toAll = handsToAll({
             approval: review.settings.approval ?? "all",
             closing,
             found: sent.length,
-            models: review.models.length,
+            unseen: unseen.length,
             verdict,
-            who: who.length,
           });
-          // Satisfied on a first look while every model is to approve: they all look a second
-          // time, for blockers only, within the cap.
+          // Satisfied on a first look while every model is to approve: the others look at the
+          // pages as they stand, for blockers only, within the cap.
           if (toAll && number < review.maxRounds) {
             yield* unsent;
             return yield* roundBy(
               review,
-              review.models,
+              unseen,
               true,
               number + 1,
               rounds,
-              { declined: [], open: [] }
+              { declined: [], open: [] },
+              state.inRound
             );
           }
           return yield* outcome(review, state, { logged, sent, verdict });
@@ -1066,14 +1152,31 @@ export class ReviewLoop extends Context.Service<
         const shared: { review: Review | null } = { review: null };
         const ending = (end: NonNullable<ReviewItem["end"]>) =>
           shared.review === null ? Effect.void : endCurrent(shared.review, end);
-        return yield* reviewFrom(threadId, round, shared, options.tools).pipe(
+        if (round.number === 1) {
+          // A new run: one left without an end (its answer stopped) spent nothing of this one's.
+          spent.delete(threadId);
+        }
+        const toDesigner = yield* reviewFrom(
+          threadId,
+          round,
+          shared,
+          options.tools
+        ).pipe(
           Effect.onInterrupt(() =>
             // Not reviewed after all: the pages wait for the next round.
             Effect.andThen(
               ending({ reason: "stopped", unmet: [] }),
-              wait(
-                threadId,
-                round.pages.map((p) => p.file)
+              Effect.andThen(
+                wait(
+                  threadId,
+                  round.pages.map((p) => p.file)
+                ),
+                // A round stopped ends the run; none started, the run goes on.
+                Effect.suspend(() =>
+                  shared.review?.current == null
+                    ? Effect.void
+                    : settle(threadId, "stopped")
+                )
               )
             )
           ),
@@ -1094,6 +1197,11 @@ export class ReviewLoop extends Context.Service<
               );
           })
         );
+        const ended = runOf(yield* store.items(threadId)).rounds.at(-1)?.end;
+        if (ended !== undefined) {
+          yield* settle(threadId, ended.reason);
+        }
+        return toDesigner;
       });
 
       const signedIn = Effect.fn("ReviewLoop.signedIn")(function* (

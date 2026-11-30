@@ -588,7 +588,7 @@ describe("who reviews", () => {
     });
   });
 
-  it("hands a satisfied round to every model while not all of them looked", () => {
+  it("hands a satisfied round to the models that weren't in it, while there are any", () => {
     const approved = {
       best: 0,
       reason: "signed-off",
@@ -599,14 +599,13 @@ describe("who reviews", () => {
       approval: "all",
       closing: false,
       found: 2,
-      models: 3,
+      unseen: 2,
       verdict: approved,
-      who: 1,
     } as const;
     expect(handsToAll(base)).toBe(true);
     expect(handsToAll({ ...base, approval: "one" })).toBe(false);
     expect(handsToAll({ ...base, closing: true })).toBe(false);
-    expect(handsToAll({ ...base, who: 3 })).toBe(false);
+    expect(handsToAll({ ...base, unseen: 0 })).toBe(false);
     expect(
       handsToAll({
         ...base,

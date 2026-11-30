@@ -1,6 +1,6 @@
 # ADR 0171: A review round judges what the turns changed, and is told the fixes asked for before
 
-Status: accepted, 2026-11-30, built with UP-215. Amends [0063](0063-the-design-chat-runs-the-method.md)
+Status: accepted, 2026-11-30, built with UP-215; §4 amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md) (a designer that declined everything and changed nothing ends the run). Amends [0063](0063-the-design-chat-runs-the-method.md)
 §5 ("the editor's review loop pictures them": the pages a turn changed). Follows
 [0060](0060-designs-are-reviewed-in-their-loop.md) (sections edited since their last review),
 [0087](0087-the-designs-history-is-ultrapaints-and-git-is-apart.md) (the designs' history),

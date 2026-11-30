@@ -1,6 +1,6 @@
 # ADR 0063: The design chat runs the method, and the person sets how much review it gets
 
-Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, and a page with no picture reviewed for what its document shows with UP-221 (see "As built"). Builds on 0060 (the council) and 0061 (checks before reviews), and
+Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, and a page with no picture reviewed for what its document shows with UP-221 (see "As built"); what a review model gives, and the closing round, amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md). Builds on 0060 (the council) and 0061 (checks before reviews), and
 replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 `docs/plans/done/PLAN-design-chat.md`, mocks in `docs/plans/done/design-chat/`.
 

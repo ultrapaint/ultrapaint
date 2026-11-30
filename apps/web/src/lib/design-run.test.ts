@@ -105,6 +105,53 @@ describe("the run card", () => {
     expect(runSteps(building, [met], "")[2]?.status).toBe("completed");
   });
 
+  it("says a review the designer declined ended there, not approved (UP-223)", () => {
+    const declined = round(1, [70], { reason: "declined", unmet: [] });
+    expect(runSteps(building, [declined], "")[2]).toMatchObject({
+      detail: "Declined: the designer declined every finding",
+      status: "stopped",
+    });
+  });
+
+  it("names the models that approved, a closing round's and the look's before it (UP-223)", () => {
+    const first = round(1, [100]);
+    const closing: ReviewItem = {
+      ...round(2, [98, undefined], { reason: "approved", unmet: [] }),
+      closing: true,
+      reviewers: [
+        {
+          approved: true,
+          findings: 0,
+          key: "m1",
+          name: "Model 1",
+          score: 98,
+          status: "done",
+        },
+        {
+          findings: 0,
+          key: "m2",
+          name: "Model 2",
+          reason: "timed out",
+          status: "no-score",
+        },
+      ],
+    };
+    const approvedFirst: ReviewItem = {
+      ...first,
+      reviewers: [
+        {
+          ...first.reviewers[0],
+          approved: true,
+        } as ReviewItem["reviewers"][number],
+      ],
+    };
+    expect(runSteps(building, [approvedFirst, closing], "")[2]).toMatchObject({
+      detail: "Approved by both · 98 · 2 rounds",
+    });
+    // Alone, the closing round names only its own.
+    expect(endLine(closing, 2)).toBe("Approved by Model 1 · 98 · 2 rounds");
+  });
+
   it("names a capped review's kept round, and why a review couldn't start", () => {
     expect(
       endLine(round(6, [80], { best: 4, reason: "max-rounds", unmet: [] }), 6)

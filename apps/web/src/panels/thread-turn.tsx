@@ -174,7 +174,10 @@ const ReviewSection = ({ parts }: { parts: TurnParts }) => {
     return null;
   }
   const line = last.end
-    ? endLine(last, parts.rounds.length).replace(` · ${scoreRange(last)}`, "")
+    ? endLine(last, parts.rounds.length, parts.rounds.at(-2)).replace(
+        ` · ${scoreRange(last)}`,
+        ""
+      )
     : `Round ${last.round} of up to ${last.maxRounds}`;
   const scores = last.end ? scoreRange(last) : null;
   return (

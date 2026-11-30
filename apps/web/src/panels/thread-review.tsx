@@ -269,8 +269,9 @@ const RoundBody = ({ item }: { item: ReviewItem }) => {
   );
 };
 
+/** A closing round is the last look, by the models that hadn't looked yet (ADR 0172). */
 const roundTitle = (item: ReviewItem) =>
-  `Round ${item.round}${item.closing ? " · all review models" : ""}`;
+  `Round ${item.round}${item.closing ? " · last look" : ""}`;
 
 /** The rounds under the card's Review step, each its title and body. */
 export const Rounds = ({ rounds }: { rounds: readonly ReviewItem[] }) => (

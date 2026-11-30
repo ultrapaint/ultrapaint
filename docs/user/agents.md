@@ -109,7 +109,11 @@ at what it made ([ADR 0063](../adr/0063-the-design-chat-runs-the-method.md)). Ea
 agent session that can only look. Their blockers and majors go back to the designer as its next
 prompt, marked as the review's, and it fixes each or declines it with its reason; minor findings
 stay in the round for you to read. Each round shows in the chat, and **Stop** stops it. A review
-takes two rounds at most: a first look, then a second that checks the fixes.
+takes two rounds at most: a first look, then a second that checks the fixes, on the pages that had
+findings. A review model gives every blocker and major it finds, and at most three minor findings
+a page. When the designer declines every finding and changes nothing, the review ends there,
+**Declined**. When the first look approves and every review model is to approve, only those that
+haven't looked yet take a last look.
 
 How much review a design gets is its **review level**:
 

@@ -3,6 +3,7 @@ import type { RoundFinding } from "@ultrapaint/contracts/threads";
 import {
   findingsPrompt,
   type PageView,
+  REVIEWER_ROLE,
   reviewerPrompt,
   type SecondLook,
 } from "./review-prompts.ts";
@@ -21,6 +22,18 @@ const THIS_TURN = / turn="this">/g;
 const ANSWERS = "Answers to your questions:\n1. Which plan? — Pro [pro]";
 
 const prompt = (text: string): RequestPrompt => ({ answers: false, text });
+
+describe("what a review model is asked for (UP-223)", () => {
+  it("is every blocker and major, at most three minors a page and no nits", () => {
+    expect(REVIEWER_ROLE).toContain(
+      "Give every blocker and major you find, and at most three minors a page, the worst: leave out nits and the other minors."
+    );
+    expect(REVIEWER_ROLE).toContain(
+      "`severity`: `blocker`, `major` or `minor`"
+    );
+    expect(REVIEWER_ROLE).not.toContain("`nit`");
+  });
+});
 
 describe("what a review model is told the person asked", () => {
   it("is the one prompt, as it always was, in a thread of one", () => {
