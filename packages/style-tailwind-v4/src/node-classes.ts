@@ -39,6 +39,7 @@ import {
 import { shadowsOf } from "@ultrapaint/design-document/shadow";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import {
+  BORDER_SIDE_UTILITIES,
   COLOR_KEYWORDS,
   colorNamespaces,
   lengthKeywords,
@@ -541,31 +542,127 @@ const flex =
       : arbitraryProperty(property, value);
   };
 
+/** A border's width as the utility of `prefix` (`border`, `border-t`), Tailwind's own. */
+const borderWidthClass = (prefix: string, value: DeclaredValue): string => {
+  if (value === 1) {
+    return prefix;
+  }
+  if (typeof value === "number") {
+    // Tailwind has a utility for a whole number of pixels only.
+    return Number.isInteger(value) && value >= 0
+      ? `${prefix}-${value}`
+      : arbitrary(prefix, `${value}px`);
+  }
+  return isToken(value)
+    ? `${prefix}-(length:--${tokenName(value)})`
+    : arbitrary(prefix, value);
+};
+
 /** A border's width, its style with it when it is solid, Tailwind's own. */
 const borderWidth: Rule = (value, rest) => {
   if (rest.get("borderStyle") === "solid") {
     rest.delete("borderStyle");
   }
-  const sets = ["borderWidth", "borderStyle"];
-  if (value === 1) {
-    return one("border", ...sets);
-  }
-  if (typeof value === "number") {
-    // Tailwind has a utility for a whole number of pixels only.
-    return one(
-      Number.isInteger(value) && value >= 0
-        ? `border-${value}`
-        : arbitrary("border", `${value}px`),
-      ...sets
-    );
-  }
-  return one(
-    isToken(value)
-      ? `border-(length:--${tokenName(value)})`
-      : arbitrary("border", value),
-    ...sets
-  );
+  return one(borderWidthClass("border", value), "borderWidth", "borderStyle");
 };
+
+/**
+ * The sides holding one value each as the fewest utilities: every side alike as one, then each
+ * axis whose two sides are alike, then each side left (`border-x`, `border-t`).
+ */
+const sideGroups = (
+  values: Partial<Record<Side, DeclaredValue>>
+): (readonly [string, DeclaredValue, readonly Side[]])[] => {
+  const left = new Set(SIDES.filter((side) => values[side] !== undefined));
+  const out: (readonly [string, DeclaredValue, readonly Side[]])[] = [];
+  for (const [suffix, group] of BORDER_SIDE_UTILITIES) {
+    const [first] = group;
+    const value = first === undefined ? undefined : values[first];
+    if (
+      value !== undefined &&
+      group.every((side) => left.has(side) && values[side] === value)
+    ) {
+      out.push([suffix, value, group]);
+      for (const side of group) {
+        left.delete(side);
+      }
+    }
+  }
+  return out;
+};
+
+/**
+ * A border side by side (ADR 0170): the first side's declaration met takes every side's, written
+ * as each side's width, the style once for the whole box (Tailwind has no style per side; a solid
+ * one is the width utility's own), then each side's colour.
+ */
+const borderSide =
+  (property: string): Rule =>
+  (value, rest, scale) => {
+    const of = (name: string) => (name === property ? value : rest.get(name));
+    const parts = (part: string) =>
+      Object.fromEntries(
+        SIDES.flatMap((side) => {
+          const v = of(`border${side}${part}`);
+          return v === undefined ? [] : [[side, v]];
+        })
+      ) as Partial<Record<Side, DeclaredValue>>;
+    const widths = parts("Width");
+    const styles = parts("Style");
+    const colors = parts("Color");
+    for (const side of SIDES) {
+      for (const part of BORDER_PARTS) {
+        rest.delete(`border${side}${part}`);
+      }
+    }
+    const out: Utility[] = sideGroups(widths).flatMap(
+      ([suffix, width, group]) =>
+        one(
+          borderWidthClass(`border${suffix}`, width),
+          ...group.flatMap((side) => [
+            `border${side}Width`,
+            `border${side}Style`,
+          ])
+        )
+    );
+    const style = Object.values(styles).find((s) => s !== "solid");
+    if (style !== undefined) {
+      const [written] = borderStyle(style, rest, scale);
+      if (written !== undefined) {
+        out.push({
+          cls: written.cls,
+          sets: SIDES.map((side) => `border${side}Style`),
+        });
+      }
+    }
+    for (const [suffix, colour, group] of sideGroups(colors)) {
+      const [written] =
+        colour === INITIAL.borderColor
+          ? []
+          : color(`border${suffix}`, "borderColor")(colour, rest, scale);
+      if (written !== undefined) {
+        out.push({
+          cls: written.cls,
+          sets: group.map((side) => `border${side}Color`),
+        });
+      }
+    }
+    return out;
+  };
+
+const BORDER_PARTS = ["Width", "Style", "Color"] as const;
+
+const borderStyle = named("borderStyle", "border", "dashed dotted solid");
+
+/** The rule of each side's border declaration (`borderTopWidth`), all of them `borderSide`. */
+const borderSideRules = Object.fromEntries(
+  SIDES.flatMap((side) =>
+    BORDER_PARTS.map((part) => {
+      const property = `border${side}${part}`;
+      return [property, borderSide(property)];
+    })
+  )
+);
 
 /** A font size, with the line height of its token when that is the line height. */
 const fontSize: Rule = (value, rest) => {
@@ -836,8 +933,9 @@ const RULES: Record<string, Rule> = {
   background,
   borderColor: color("border", "borderColor"),
   borderRadius: radius,
-  borderStyle: named("borderStyle", "border", "dashed dotted solid"),
+  borderStyle,
   borderWidth,
+  ...borderSideRules,
   boxShadow: shadow,
   color: color("text", "color"),
   display: cut("display"),

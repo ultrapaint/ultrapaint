@@ -4,7 +4,8 @@ Status: accepted, 2026-11-25. Follows 0016 (a Figma frame is imported by fixed r
 (the style system reads and writes classes). Amended 2026-11-27 by
 [0163](0163-a-text-holds-runs-that-link-or-underline.md): an inline link and an underline are
 kept as the text's runs, and are not warned; bold, italic and other inline styles are still
-flattened.
+flattened. Amended 2026-11-30 by [0170](0170-a-border-is-drawn-side-by-side.md): a border on some
+sides is kept side by side, and only sides of different styles are warned.
 
 ## Context
 

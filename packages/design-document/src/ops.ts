@@ -9,6 +9,7 @@ import type {
   DocOp,
   TextRun,
 } from "@ultrapaint/contracts/document";
+import { settleBorder } from "./border.ts";
 import { FIXED_FIELDS } from "./breakpoints.ts";
 import { type IdGenerator, idPrefix, withNewIds } from "./ids.ts";
 import { instanceLayerOf } from "./instance-layers.ts";
@@ -126,11 +127,31 @@ const settleText = (node: Draft, set?: Record<string, unknown>) => {
   }
 };
 
-/** Settles every text of a tree put in (`settleText`). */
-const settleTexts = (node: Draft) => {
+/** An update's `set` with its border as it is written: sides that agree as one (ADR 0170). */
+const settledSet = <T extends Record<string, unknown>>(set: T): T =>
+  set.border === undefined || set.border === null
+    ? set
+    : { ...set, border: settleBorder(set.border) };
+
+/** A node's border as it is written (`settledSet`), its own and at each breakpoint. */
+const settleBorders = (node: Draft) => {
+  Object.assign(node, settledSet(node));
+  if (isRecord(node.at)) {
+    node.at = Object.fromEntries(
+      Object.entries(node.at).map(([at, over]) => [
+        at,
+        isRecord(over) ? settledSet(over) : over,
+      ])
+    );
+  }
+};
+
+/** Settles every text and border of a tree put in (`settleText`, `settleBorders`). */
+const settleTree = (node: Draft) => {
   settleText(node);
+  settleBorders(node);
   for (const child of node.children ?? []) {
-    settleTexts(child);
+    settleTree(child);
   }
 };
 
@@ -375,7 +396,7 @@ export const applyOps = (
     const [parent] = pathTo(draft, parentId(op.parent)).slice(-1) as [Draft];
     const { at, slot } = arrival(parent, op.index);
     const node = fresh(op.node);
-    settleTexts(node);
+    settleTree(node);
     place(node, parent);
     slot.splice(at, 0, node);
     created.push(node.id);
@@ -403,7 +424,7 @@ export const applyOps = (
     }
     // Taken out first: the node may keep an id of one it replaces.
     const node = fresh(op.node);
-    settleTexts(node);
+    settleTree(node);
     place(node, parent, { x: Number(was.x ?? 0), y: Number(was.y ?? 0) });
     siblings.splice(at, 0, node);
     created.push(node.id);
@@ -692,7 +713,9 @@ export const applyOps = (
     });
   };
 
-  const applyOne = (op: DocOp) => {
+  const applyOne = (given: DocOp) => {
+    const op: DocOp =
+      given.op === "update" ? { ...given, set: settledSet(given.set) } : given;
     if (op.op === "update" && isLayer(op.id)) {
       foundLayer(op);
     }

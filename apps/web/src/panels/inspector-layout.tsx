@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import type { SyntheticEvent } from "react";
 import { cn } from "@/lib/cn";
-import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { SidesIcon } from "../components/sides-icon.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
@@ -39,6 +38,7 @@ import { useComponents } from "../state/components.ts";
 import { rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import {
+  EachSide,
   NodeValueField,
   nullIfMixed,
   Row,
@@ -48,6 +48,7 @@ import {
   set,
   sharedOf,
   useDraft,
+  useEachSide,
   useReveal,
   Warning,
 } from "./inspector-fields.tsx";
@@ -506,23 +507,9 @@ export const SpacingSection = ({
   const split = nodes.some(
     (n) => axesSplit(fieldOf(n, "padding")) || axesSplit(fieldOf(n, "margin"))
   );
-  const [chosen, choose] = useDraft<boolean>();
-  const four = chosen ?? split;
+  const [four, toggle] = useEachSide(split);
   return (
-    <Section
-      action={
-        <IconButton
-          aria-pressed={four}
-          className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-          onClick={() => choose(!four)}
-          size="icon-sm"
-          tooltip="Each side"
-        >
-          <SidesIcon lit="all" />
-        </IconButton>
-      }
-      title="Spacing"
-    >
+    <Section action={<EachSide on={four} onToggle={toggle} />} title="Spacing">
       <SidesRows field="padding" four={four} nodes={nodes} write={write} />
       <SidesRows field="margin" four={four} nodes={nodes} write={write} />
     </Section>

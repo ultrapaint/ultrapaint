@@ -25,7 +25,7 @@ export const codeRules = `How the design maps to code (Tailwind v4):
 - fill: bg-*; an image in it ("url(assets/hero.jpg) center / cover no-repeat") is
   bg-[url(…)] bg-center bg-cover bg-no-repeat (bg-contain, bg-size-[100%_100%]).
 - border: border, border-* and the colour; "$border-width-*" is
-  border-(length:--border-width-*). radius: rounded-*. shadow: shadow-*; a list of shadows
+  border-(length:--border-width-*). Side by side, each side's: border-b-2 border-b-*. radius: rounded-*. shadow: shadow-*; a list of shadows
   ("$shadow-md, inset 0 1px 0 #fff") is one shadow-[…] in its order, a token as var(--name).
   backdropBlur: "$blur-md" is backdrop-blur-md, 10 is backdrop-blur-[10px]. "$container-md" in maxWidth or minWidth is max-w-md or min-w-md.
   opacity: opacity-*. hidden: leave the node out. order: order-* (-order-1 for -1).

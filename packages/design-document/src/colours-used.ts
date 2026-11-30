@@ -4,7 +4,7 @@
  * everywhere it is used.
  *
  * The fields read are a node's `fill`, a text's `color`, an image's `tint` and its border's
- * `color`, at its own level and at each breakpoint of its `at` (ADR 0036), and, on an app
+ * colour, or each side's (ADR 0170), at its own level and at each breakpoint of its `at` (ADR 0036), and, on an app
  * component's instance, its overrides by layer and theirs at a breakpoint (ADR 0114). A layer of
  * an instance selected reads that instance's overrides of it and of the layers under it, a nested
  * instance's included. A fill in layers (ADR 0134) is read colour by colour; a value that is no
@@ -15,13 +15,19 @@
  * (`sameValue`): `#fff` and `#ffffff` are one entry, `$color-primary` and its `#2563eb` two. Pure.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
+import {
+  BORDER_SIDES,
+  type BorderSideName,
+  type DesignNode,
+  type DocOp,
+} from "@ultrapaint/contracts/document";
 import {
   type Comparable,
   comparable,
   isColor,
   sameAs,
 } from "@ultrapaint/contracts/token-value";
+import { borderColours } from "./border.ts";
 import { type FillLayer, fillCss, layerColours, layeredFill } from "./fill.ts";
 import {
   type AppFileOf,
@@ -32,10 +38,15 @@ import {
   layerIdOf,
 } from "./instance-layers.ts";
 import { isToken, tokenName } from "./tokens.ts";
-import { childrenOf, findNode, isRecord, walk } from "./tree.ts";
+import { childrenOf, findNode, isRecord, sameJson, walk } from "./tree.ts";
 
-/** The fields a colour is read from. */
-export type ColourField = "fill" | "color" | "tint" | "border.color";
+/** The fields a colour is read from: a border's own, or one side's (ADR 0170). */
+export type ColourField =
+  | "fill"
+  | "color"
+  | "tint"
+  | "border.color"
+  | `border.${BorderSideName}.color`;
 
 /** One field holding a colour used. */
 export interface ColourUse {
@@ -108,9 +119,8 @@ const levelFields = (
   for (const field of ["fill", "color", "tint"] as const) {
     read(field, fields[field], fields[field] ?? null);
   }
-  const { border } = fields;
-  if (isRecord(border)) {
-    read("border.color", border.color, border as JsonValue);
+  for (const [path, colour] of borderColours(fields.border)) {
+    read(`border.${path}` as ColourField, colour, fields.border ?? null);
   }
   return found;
 };
@@ -263,6 +273,27 @@ const recolouredFill = (fill: string, from: Key, to: string): string => {
   );
 };
 
+/** A border with each colour of it that is this one, its own or a side's, changed to `to`. */
+const recolouredBorder = (
+  holds: JsonValue,
+  from: Key,
+  to: string
+): JsonValue => {
+  const swap = (part: unknown): unknown =>
+    isRecord(part) &&
+    typeof part.color === "string" &&
+    sameKey(keyOf(part.color), from)
+      ? { ...part, color: to }
+      : part;
+  const border = swap(holds) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(border).map(([key, part]) => [
+      key,
+      (BORDER_SIDES as readonly string[]).includes(key) ? swap(part) : part,
+    ])
+  ) as JsonValue;
+};
+
 /**
  * One `update` for every use of a colour, setting it to `to` where the use is stored: at its
  * breakpoint, and on an instance's layer by the layer's id (`shell/side`). A border keeps the rest
@@ -270,14 +301,12 @@ const recolouredFill = (fill: string, from: Key, to: string): string => {
  */
 export const recolourOps = (used: ColourUsed, to: string): DocOp[] => {
   const from = keyOf(used.value);
-  return used.uses.map((use): DocOp => {
+  const ops = used.uses.map((use): DocOp => {
     const id =
       use.layer === undefined ? use.node : layerIdOf(use.node, use.layer);
     let set: Record<string, JsonValue>;
-    if (use.field === "border.color") {
-      set = {
-        border: { ...(use.holds as Record<string, JsonValue>), color: to },
-      };
+    if (use.field.startsWith("border.")) {
+      set = { border: recolouredBorder(use.holds, from, to) };
     } else if (use.field === "fill" && typeof use.holds === "string") {
       set = { fill: recolouredFill(use.holds, from, to) };
     } else {
@@ -290,4 +319,6 @@ export const recolourOps = (used: ColourUsed, to: string): DocOp[] => {
       set,
     };
   });
+  // A border's sides of one colour are each a use, and one update changes them all.
+  return ops.filter((op, i) => ops.findIndex((o) => sameJson(o, op)) === i);
 };

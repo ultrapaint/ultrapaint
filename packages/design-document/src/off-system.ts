@@ -20,6 +20,7 @@
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { spacingStepAt } from "@ultrapaint/contracts/token-table";
+import { borderColours } from "./border.ts";
 import { fillLayers } from "./fill.ts";
 import { shadowsOf } from "./shadow.ts";
 import { isToken } from "./tokens.ts";
@@ -166,13 +167,8 @@ export const tokenFieldsOf = (
       found.push({ field: `${prefix}${box}`, kind: "spacing", value });
     }
   }
-  const { border } = fields;
-  if (typeof border === "object" && border !== null) {
-    found.push({
-      field: `${prefix}border.color`,
-      kind: "color",
-      value: (border as { color?: unknown }).color,
-    });
+  for (const [path, value] of borderColours(fields.border)) {
+    found.push({ field: `${prefix}border.${path}`, kind: "color", value });
   }
   return found;
 };

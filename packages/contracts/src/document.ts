@@ -80,12 +80,53 @@ export const Margin = Padding.annotate({
 });
 export type Margin = typeof Margin.Type;
 
+export const BorderStyle = Schema.Literals(["solid", "dashed", "dotted"]);
+export type BorderStyle = typeof BorderStyle.Type;
+
+/** A border the same on every side: its width 1 when left out, its colour the text's. */
 export const Border = Schema.Struct({
   color: Schema.optional(Color),
-  style: Schema.optional(Schema.Literals(["solid", "dashed", "dotted"])),
+  style: Schema.optional(BorderStyle),
   width: Schema.optional(Length),
 });
 export type Border = typeof Border.Type;
+
+/** One side of a border: its colour and width, as a border's on every side. */
+export const BorderSide = Schema.Struct({
+  color: Schema.optional(Color),
+  width: Schema.optional(Length),
+});
+export type BorderSide = typeof BorderSide.Type;
+
+export const BORDER_SIDES = ["top", "right", "bottom", "left"] as const;
+export type BorderSideName = (typeof BORDER_SIDES)[number];
+
+/**
+ * A border side by side (ADR 0170): a side left out has none, and the style is the whole box's,
+ * as the style system has no style per side. It names at least one side, which tells it from a
+ * border on every side.
+ */
+export const BorderSides = Schema.Struct({
+  bottom: Schema.optional(BorderSide),
+  left: Schema.optional(BorderSide),
+  right: Schema.optional(BorderSide),
+  style: Schema.optional(BorderStyle),
+  top: Schema.optional(BorderSide),
+}).check(
+  Schema.makeFilter(
+    (sides) =>
+      BORDER_SIDES.some((side) => sides[side] !== undefined) ||
+      "a border side by side names at least one of top, right, bottom and left"
+  )
+);
+export type BorderSides = typeof BorderSides.Type;
+
+/** A box's border: the same on every side, or side by side, as padding is (ADR 0170). */
+export const BoxBorder = Schema.Union([BorderSides, Border]).annotate({
+  description:
+    'The same on every side {color, width, style}, or side by side {style, top, right, bottom, left}, each side {color, width} and a side left out none: {top: {color: "$color-border", width: 1}}.',
+});
+export type BoxBorder = typeof BoxBorder.Type;
 
 export const MainAlign = Schema.Literals([
   "start",
@@ -153,7 +194,7 @@ interface BoxFields {
    * (CSS `backdrop-filter: blur()`): a blur token (`"$blur-md"`) or a length.
    */
   readonly backdropBlur?: Length | undefined;
-  readonly border?: Border | undefined;
+  readonly border?: BoxBorder | undefined;
   /** Background. */
   readonly fill?: string | undefined;
   readonly height?: Size | undefined;
@@ -361,7 +402,7 @@ const boxFields = {
         'How much what is behind the box is blurred, seen through a translucent fill (frosted glass): a blur token such as "$blur-md", or a length (pixels as a number).',
     })
   ),
-  border: Schema.optional(Border),
+  border: Schema.optional(BoxBorder),
   fill: Schema.optional(Fill),
   height: Schema.optional(sizeField("height")),
   hidden: Schema.optional(Schema.Boolean),

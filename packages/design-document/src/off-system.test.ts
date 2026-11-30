@@ -47,6 +47,26 @@ describe("values off the design system", () => {
     ]);
   });
 
+  it("checks each side's border colour, as a border's (ADR 0170)", () => {
+    const found = offSystemValues(
+      page([
+        {
+          border: {
+            bottom: { color: "#e5e5e5", width: 1 },
+            top: { color: "$color-border" },
+          },
+          children: [],
+          id: "row",
+          name: "Row",
+          type: "row",
+        },
+      ])
+    );
+    expect(found.map((f) => [f.node, f.field, f.value])).toEqual([
+      ["Row", "border.bottom.color", "#e5e5e5"],
+    ]);
+  });
+
   it("passes a gradient built from tokens, and flags a fill with a raw stop or a raw colour layer", () => {
     expect(
       isOffSystem(

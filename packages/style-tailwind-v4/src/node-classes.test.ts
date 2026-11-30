@@ -2,7 +2,10 @@ import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode, PageNode } from "@ultrapaint/contracts/document";
 import type { Declarations } from "@ultrapaint/contracts/node-style";
-import { toCode as writeCode } from "@ultrapaint/design-document/code";
+import {
+  toCode as writeCode,
+  toHtml as writeHtml,
+} from "@ultrapaint/design-document/code";
 import {
   declarationsOf,
   makeStyleContext,
@@ -628,6 +631,77 @@ describe("a border's width", () => {
       classesOf({ border: { width }, children: [], id: "g", type: "group" }, ds)
     );
     expect(widths).toEqual([["border-[1.5px]"], ["border-3"]]);
+  });
+});
+
+describe("a border side by side (ADR 0170)", () => {
+  const box = (border: DesignNode["border"]) =>
+    classesOf({ border, children: [], id: "g", type: "group" }, ds);
+
+  it("writes each side it draws as that side's classes", () => {
+    expect(box({ bottom: {} })).toEqual(["border-b"]);
+    expect(
+      box({
+        bottom: { color: "$border-color-focus", width: 2 },
+        top: { color: "#e5e5e5" },
+      })
+    ).toEqual([
+      "border-t",
+      "border-b-2",
+      "border-t-[#e5e5e5]",
+      "border-b-focus",
+    ]);
+  });
+
+  it("draws the bottom side alone, as Tailwind compiles the classes", async () => {
+    const classes = box({
+      bottom: { color: "#e5e5e5", width: 2 },
+      style: "dashed",
+    });
+    expect(classes).toEqual([
+      "border-b-2",
+      "border-dashed",
+      "border-b-[#e5e5e5]",
+    ]);
+    const rules = await compiledClasses(classes);
+    expect(
+      classes.map((cls) => Object.fromEntries(rules.get(cls) ?? []))
+    ).toEqual([
+      {
+        "border-bottom-style": "var(--tw-border-style)",
+        "border-bottom-width": "2px",
+      },
+      { "--tw-border-style": "dashed", "border-style": "dashed" },
+      { "border-bottom-color": "#e5e5e5" },
+    ]);
+  });
+
+  it("is written as its side's classes in the code, JSX and HTML alike", () => {
+    const row: DesignNode = {
+      border: { bottom: { color: "#e5e5e5" } },
+      children: [],
+      id: "row",
+      type: "row",
+    };
+    expect(toCode(row, ds)).toContain(
+      'className="flex border-b border-b-[#e5e5e5]"'
+    );
+    expect(writeHtml(row, tailwindClasses(ds))).toContain(
+      'class="flex border-b border-b-[#e5e5e5]"'
+    );
+  });
+
+  it("writes one class for two sides drawn alike, and the style once", () => {
+    expect(
+      box({
+        bottom: { color: "$border-color-focus" },
+        style: "dashed",
+        top: { color: "$border-color-focus" },
+      })
+    ).toEqual(["border-y", "border-dashed", "border-y-focus"]);
+    expect(box({ left: { width: 2 }, right: { width: 2 } })).toEqual([
+      "border-x-2",
+    ]);
   });
 });
 

@@ -31,6 +31,7 @@ import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { DEFAULT_THEME } from "./default-theme.ts";
 import {
   arbitraryOf,
+  BORDER_SIDE_UTILITIES,
   BORDER_STYLES,
   COLOR_KEYWORDS,
   colorNamespaces,
@@ -46,6 +47,8 @@ import {
 } from "./utilities.ts";
 
 type Declared = Record<string, DeclaredValue>;
+
+const BORDER_WIDTH_RE = /^border(?:Top|Right|Bottom|Left)?Width$/;
 
 /** What a class reads as: its declarations, or null when it says nothing the reader knows. */
 type Read = (value: string | undefined) => Declared | null;
@@ -522,6 +525,32 @@ const rulesOf = (theme: Theme): Record<string, Rule> => {
     const color = colorOf(theme, "border", value);
     return color === undefined ? null : { borderColor: color };
   });
+  // A side's or an axis's border: its width, its style left to Tailwind's reset, or its colour.
+  for (const [suffix, sides] of BORDER_SIDE_UTILITIES) {
+    if (suffix === "") {
+      continue;
+    }
+    const use = `border${suffix}`;
+    const of = (part: string, value: DeclaredValue) =>
+      Object.fromEntries(sides.map((side) => [`border${side}${part}`, value]));
+    add(
+      use,
+      (value): Declared | null => {
+        if (value === undefined) {
+          return of("Width", 1);
+        }
+        if (STEP_RE.test(value)) {
+          return of("Width", Number(value));
+        }
+        if (isLengthArbitrary(value)) {
+          return of("Width", theme.fromCss(arbitraryOf(value)?.css ?? ""));
+        }
+        const color = colorOf(theme, use, value);
+        return color === undefined ? null : of("Color", color);
+      },
+      rankOf(sides)
+    );
+  }
   for (const style of BORDER_STYLES) {
     add(`border-${style}`, bare({ borderStyle: style }), 1);
   }
@@ -721,7 +750,13 @@ export const tailwindClassReader = (
           applied.push(one);
         }
       }
-      const declarations: Declared = {};
+      // Tailwind's reset gives every element a solid border of no width: a class giving a side
+      // a width (`border-b`) draws it solid unless a style class says otherwise.
+      const declarations: Declared = applied.some(({ declared }) =>
+        Object.keys(declared).some((property) => BORDER_WIDTH_RE.test(property))
+      )
+        ? { borderStyle: "solid" }
+        : {};
       for (const { declared } of applied.toSorted((a, b) => a.rank - b.rank)) {
         Object.assign(declarations, declared);
       }

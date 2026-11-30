@@ -115,13 +115,13 @@ describe("reading an element's classes", () => {
 
   it("names a class it does not know and reads nothing from it", () => {
     expect(
-      read("transition grid-cols-3 border-t-2 bg-nowhere -p-2 [--tw-x:1] p-4")
+      read("transition grid-cols-3 divide-y-2 bg-nowhere -p-2 [--tw-x:1] p-4")
     ).toEqual({
       declarations: sides("padding", "$spacing-4"),
       unread: [
         "transition",
         "grid-cols-3",
-        "border-t-2",
+        "divide-y-2",
         "bg-nowhere",
         "-p-2",
         "[--tw-x:1]",

@@ -11,11 +11,13 @@ import type {
   DesignSystem,
   TextStyle,
 } from "@ultrapaint/contracts/design-system";
-import type {
-  DesignNode,
-  Padding,
-  Size,
-  TextNode,
+import {
+  BORDER_SIDES,
+  type BoxBorder,
+  type DesignNode,
+  type Padding,
+  type Size,
+  type TextNode,
 } from "@ultrapaint/contracts/document";
 import type {
   Declarations,
@@ -23,6 +25,7 @@ import type {
 } from "@ultrapaint/contracts/node-style";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import { lineHeightName } from "@ultrapaint/contracts/token-table";
+import { CSS_SIDE, isBorderSides } from "./border.ts";
 import { textStyleAt } from "./text-styles.ts";
 import {
   isToken,
@@ -466,6 +469,32 @@ const backdropFilterOf = (blur: string | number): string => {
     : `blur(${text})`;
 };
 
+/**
+ * A border on every side as one, as it always was; side by side, each side it draws as its own
+ * width, style and colour, so that a side left out draws nothing (ADR 0170).
+ */
+const borderDeclared = (border: BoxBorder): Declared => {
+  const style = border.style ?? "solid";
+  const out: Declared = {};
+  if (!isBorderSides(border)) {
+    // In this order: a style system writes the width, then the style, then the colour.
+    out.borderWidth = border.width ?? 1;
+    out.borderStyle = style;
+    out.borderColor = border.color ?? "currentColor";
+    return out;
+  }
+  for (const side of BORDER_SIDES) {
+    const drawn = border[side];
+    if (drawn !== undefined) {
+      const name = `border${CSS_SIDE[side]}`;
+      out[`${name}Width`] = drawn.width ?? 1;
+      out[`${name}Style`] = style;
+      out[`${name}Color`] = drawn.color ?? "currentColor";
+    }
+  }
+  return out;
+};
+
 /** Fill, border, corners, shadow, blur behind and opacity; whether the node is shown at all. */
 const appearanceDeclared = (node: DesignNode): Declared => {
   const out: Declared = {};
@@ -476,10 +505,7 @@ const appearanceDeclared = (node: DesignNode): Declared => {
     out.background = fill;
   }
   if (node.border) {
-    const { color, width } = node.border;
-    out.borderWidth = width ?? 1;
-    out.borderStyle = node.border.style ?? "solid";
-    out.borderColor = color ?? "currentColor";
+    Object.assign(out, borderDeclared(node.border));
   }
   if (node.radius !== undefined) {
     out.borderRadius = node.radius;

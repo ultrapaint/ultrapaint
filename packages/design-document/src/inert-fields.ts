@@ -12,6 +12,7 @@ import {
   NODE_FIELDS,
   type NodeFields,
 } from "@ultrapaint/contracts/document";
+import { strayOfSides } from "./border.ts";
 import { instanceLayerOf } from "./instance-layers.ts";
 import type { Found } from "./ops.ts";
 import { childrenOf, findNode, isRecord, sameJson, walk } from "./tree.ts";
@@ -120,6 +121,15 @@ const unspaced = (node: DesignNode | null, key: string): string | null => {
     : `the ${node.type} holds ${count === 0 ? "nothing" : "one node"}: ${key} needs two`;
 };
 
+/**
+ * Why a border side by side draws a colour or a width of its own on no side (ADR 0170): its sides
+ * each take theirs.
+ */
+const strayBorder = (key: string, value: unknown): string | null =>
+  key === "border" && strayOfSides(value).length > 0
+    ? 'a border side by side takes its color and width on each side: {"bottom": {"color", "width"}}'
+    : null;
+
 /** A field an operation set: at a breakpoint, or inside a whole `at` it set at once. */
 interface Setting {
   readonly at: string | undefined;
@@ -173,7 +183,8 @@ const updateWhy = (
     lacks(node?.type, `a ${node?.type}`, key, at) ??
     before ??
     sameAsOwn(asFields(node), key, at, order) ??
-    unspaced(node, key)
+    unspaced(node, key) ??
+    strayBorder(key, value)
   );
 };
 
@@ -230,7 +241,8 @@ const judged = (
               why:
                 lacks(node.type, `a ${node.type}`, s.key, s.at) ??
                 sameAsOwn(asFields(node), s.key, s.at, order) ??
-                unspaced(node, s.key),
+                unspaced(node, s.key) ??
+                strayBorder(s.key, s.value),
             }));
       }
     );

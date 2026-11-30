@@ -5,7 +5,17 @@
  * from the section's + menu.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { DesignNode } from "@ultrapaint/contracts/document";
+import {
+  BORDER_SIDES,
+  type BorderSideName,
+  type DesignNode,
+} from "@ultrapaint/contracts/document";
+import {
+  borderOfSides,
+  borderSidesOf,
+  isBorderSides,
+  withBorderSides,
+} from "@ultrapaint/design-document/border";
 import { shadowListCss, shadowsOf } from "@ultrapaint/design-document/shadow";
 import { isToken } from "@ultrapaint/design-document/tokens";
 import { Minus, Plus } from "lucide-react";
@@ -22,14 +32,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Segmented } from "../components/segmented.tsx";
+import { SidesIcon } from "../components/sides-icon.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
 import { ValueField } from "../components/value-field.tsx";
 import { setField, updateSelection } from "../lib/node-actions.ts";
 import { sharedField, TOKEN_FIELDS } from "../lib/node-fields.ts";
-import { MIXED, shownAs } from "../lib/shared-value.ts";
+import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { Swatch, useColorOf, useTokenOptions } from "../lib/token-options.tsx";
 import {
   AddOrRemove,
+  EachSide,
   NodeValueField,
   nullIfMixed,
   Row,
@@ -38,6 +50,7 @@ import {
   set,
   setEach,
   sharedOf,
+  useEachSide,
   useReveal,
 } from "./inspector-fields.tsx";
 import { FillSection } from "./inspector-fill.tsx";
@@ -62,12 +75,19 @@ export const opacityOf = (value: JsonValue): number | null => {
     : Math.min(1, Math.max(0, n > 1 ? n / 100 : n));
 };
 
-/** A border with one of its fields set, or taken off with `null`; none when nothing is left. */
+/**
+ * A border with one of its fields set on every side, or taken off with `null`: a border on every
+ * side keeps its own form, a border side by side has each side set and is joined again where they
+ * then agree (ADR 0170). None when nothing is left.
+ */
 const withBorder = (
   border: DesignNode["border"],
   field: "width" | "color" | "style",
   value: JsonValue
 ): JsonValue => {
+  if (field !== "style" && isBorderSides(border)) {
+    return withBorderSides(border, BORDER_SIDES, field, value);
+  }
   const next: Record<string, JsonValue> = { ...border };
   if (value === null) {
     delete next[field];
@@ -100,12 +120,102 @@ const LookSection = ({ nodes }: { nodes: readonly DesignNode[] }) => (
   </Section>
 );
 
-/** The border: a + that draws one pixel of it, then its width, style and colour. */
+/** The width a border field offers: none, a hairline and the usual few, then the tokens. */
+const useWidthOptions = (): StyleOption[] => [
+  ...[0, 1, 2, 4].map((w) => ({ label: String(w), value: String(w) })),
+  ...useTokenOptions("borderWidth"),
+];
+
+const SIDE_LABELS: Readonly<Record<BorderSideName, string>> = {
+  bottom: "Bottom",
+  left: "Left",
+  right: "Right",
+  top: "Top",
+};
+
+/**
+ * One side of the border: its width, which takes the side off when cleared, and its colour. A
+ * side no node draws reads empty.
+ */
+const BorderSideRow = ({
+  nodes,
+  side,
+}: {
+  nodes: readonly DesignNode[];
+  side: BorderSideName;
+}) => {
+  const widths = useWidthOptions();
+  const colors = useTokenOptions("color");
+  const read = (field: "width" | "color") =>
+    sharedOf(nodes, (n) => borderSidesOf(n.border)[side]?.[field]);
+  const color = read("color");
+  const swatch = useColorOf(color === MIXED ? undefined : color);
+  const drawn = nodes.every((n) => borderSidesOf(n.border)[side] !== undefined);
+  return (
+    <Row
+      fields={side === "top" ? ["border"] : undefined}
+      label={SIDE_LABELS[side]}
+    >
+      <div className="flex min-w-0 flex-1">
+        <ValueField
+          kind="borderWidth"
+          leading={<SidesIcon className="text-foreground" lit={[side]} />}
+          onChange={(value) =>
+            setEach("Change the border", (n) => ({
+              border:
+                value === null
+                  ? borderOfSides({
+                      ...borderSidesOf(n.border),
+                      [side]: undefined,
+                    })
+                  : withBorderSides(n.border, [side], "width", value),
+            }))
+          }
+          options={widths}
+          title={`Border width, ${side}`}
+          {...shownAs(read("width"), drawn ? "1" : "0")}
+        />
+      </div>
+      <div className="flex min-w-0 flex-1">
+        <ValueField
+          accept={(q) => CSS.supports("color", q)}
+          colors="border"
+          kind="color"
+          leading={<Swatch color={swatch} />}
+          onChange={(value) =>
+            setEach("Change the border", (n) => ({
+              border: withBorderSides(n.border, [side], "color", value),
+            }))
+          }
+          options={colors}
+          title={`Border colour, ${side}`}
+          {...shownAs(color, drawn ? "Text colour" : "")}
+        />
+      </div>
+    </Row>
+  );
+};
+
+/**
+ * The border: a + that draws one pixel of it, then its width, style and colour, the same on every
+ * side or, once the sides control splits it or its sides differ, a width and a colour per side
+ * with the style the box's (ADR 0170).
+ */
 const BorderSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
-  const borderWidths = useTokenOptions("borderWidth");
+  const widths = useWidthOptions();
   const borderColors = useTokenOptions("color");
-  const border = (field: "width" | "color" | "style") =>
-    sharedOf(nodes, (n) => n.border?.[field]);
+  const [four, toggle] = useEachSide(
+    nodes.some((n) => isBorderSides(n.border))
+  );
+  /** What every side of every node holds in a field, as one border shows it. */
+  const border = (field: "width" | "color") =>
+    sharedValue(
+      nodes.flatMap((n) =>
+        isBorderSides(n.border)
+          ? BORDER_SIDES.map((side) => borderSidesOf(n.border)[side]?.[field])
+          : [n.border?.[field]]
+      ) as (string | number | undefined)[]
+    );
   // Each node keeps the rest of its own border.
   const setBorder =
     (field: "width" | "color" | "style") => (value: JsonValue) =>
@@ -115,51 +225,58 @@ const BorderSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const borderColor = border("color");
   const swatch = useColorOf(borderColor === MIXED ? undefined : borderColor);
   const bordered = nodes.some((n) => n.border !== undefined);
+  const style = (
+    <Row label="Style">
+      <Segmented
+        onChange={(v) => setBorder("style")(v)}
+        options={[
+          { label: "Solid", value: "solid" },
+          { label: "Dashed", value: "dashed" },
+          { label: "Dotted", value: "dotted" },
+        ]}
+        value={nullIfMixed(sharedOf(nodes, (n) => n.border?.style ?? "solid"))}
+      />
+    </Row>
+  );
   return (
     <Section
       action={
-        <AddOrRemove
-          name="border"
-          onAdd={() =>
-            updateSelection({ border: { width: 1 } }, "Add a border")
-          }
-          onRemove={() =>
-            updateSelection({ border: null }, "Remove the border")
-          }
-          present={bordered}
-        />
+        <>
+          {bordered ? <EachSide on={four} onToggle={toggle} /> : null}
+          <AddOrRemove
+            name="border"
+            onAdd={() =>
+              updateSelection({ border: { width: 1 } }, "Add a border")
+            }
+            onRemove={() =>
+              updateSelection({ border: null }, "Remove the border")
+            }
+            present={bordered}
+          />
+        </>
       }
       title="Border"
     >
-      {bordered ? (
+      {bordered && four ? (
+        <>
+          {BORDER_SIDES.map((side) => (
+            <BorderSideRow key={side} nodes={nodes} side={side} />
+          ))}
+          {style}
+        </>
+      ) : null}
+      {bordered && !four ? (
         <>
           <Row fields={["border"]} label="Width">
             <ValueField
               kind="borderWidth"
               onChange={setBorder("width")}
-              options={[
-                ...[0, 1, 2, 4].map((w) => ({
-                  label: String(w),
-                  value: String(w),
-                })),
-                ...borderWidths,
-              ]}
+              options={widths}
+              title="Border width"
               {...shownAs(border("width"), "1")}
             />
           </Row>
-          <Row label="Style">
-            <Segmented
-              onChange={(v) => setBorder("style")(v)}
-              options={[
-                { label: "Solid", value: "solid" },
-                { label: "Dashed", value: "dashed" },
-                { label: "Dotted", value: "dotted" },
-              ]}
-              value={nullIfMixed(
-                sharedOf(nodes, (n) => n.border?.style ?? "solid")
-              )}
-            />
-          </Row>
+          {style}
           <Row label="Colour">
             <ValueField
               accept={(q) => CSS.supports("color", q)}
@@ -168,6 +285,7 @@ const BorderSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
               leading={<Swatch color={swatch} />}
               onChange={setBorder("color")}
               options={borderColors}
+              title="Border colour"
               {...shownAs(borderColor, "Text colour")}
             />
           </Row>

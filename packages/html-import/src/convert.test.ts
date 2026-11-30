@@ -201,6 +201,48 @@ describe("pasting HTML as layers", () => {
     });
   });
 
+  it("keeps a border on some sides only, and does not warn of it (ADR 0170)", () => {
+    const html = `<div style="border-bottom: 1px solid #e5e5e5"><p>Row</p></div>`;
+    expect(paste(html).nodes).toMatchObject([
+      { border: { bottom: { color: "#e5e5e5", width: 1 }, style: "solid" } },
+    ]);
+    expect(paste(html).nodes[0]?.border).not.toHaveProperty("top");
+    expect(warned(html)).toEqual({});
+  });
+
+  it("reads Tailwind's border classes of a side or an axis, the colour on every side", () => {
+    const [list] = paste(
+      `<div><div class="border-b border-primary"><p>Row</p></div><div class="border-x-2 border-l-[#ff0000]"><p>Tab</p></div></div>`
+    ).nodes;
+    const [row, tab] = list && "children" in list ? (list.children ?? []) : [];
+    expect(row?.border).toEqual({
+      bottom: { color: "$color-primary", width: 1 },
+      style: "solid",
+    });
+    expect(tab?.border).toEqual({
+      left: { color: "#ff0000", width: 2 },
+      right: { width: 2 },
+      style: "solid",
+    });
+  });
+
+  it("draws no border where a width is given without a line, as a browser does", () => {
+    const [box] = paste(
+      `<div style="border-bottom-width: 2px"><p>Row</p></div>`
+    ).nodes;
+    expect(box?.border).toBeUndefined();
+    const [classed] = paste(`<div class="border-b-2"><p>Row</p></div>`).nodes;
+    expect(classed?.border).toEqual({ bottom: { width: 2 }, style: "solid" });
+  });
+
+  it("still warns of a border whose sides have different styles", () => {
+    expect(
+      warned(
+        `<div style="border-top: 1px dashed #ff0000; border-bottom: 1px solid #ff0000"><p>Row</p></div>`
+      )
+    ).toEqual({ borderSides: 1 });
+  });
+
   it("writes a fill copied from a browser, in rgb(), as the token that holds it", () => {
     const [text] = paste(
       `<p style="background-color: rgb(43, 127, 255)">Hi</p>`

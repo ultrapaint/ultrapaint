@@ -5,17 +5,21 @@
  * counted in the warnings. Pure.
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
-import type {
-  Border,
-  CrossAlign,
-  MainAlign,
-  Padding,
-  Size,
-  TextAlign,
+import {
+  BORDER_SIDES,
+  type BorderSide,
+  type BorderStyle,
+  type BoxBorder,
+  type CrossAlign,
+  type MainAlign,
+  type Padding,
+  type Size,
+  type TextAlign,
 } from "@ultrapaint/contracts/document";
 import type { DeclaredValue } from "@ultrapaint/contracts/node-style";
 import { spacingStepOf, tokenOf } from "@ultrapaint/contracts/token-table";
 import { parseColor, toPx } from "@ultrapaint/contracts/token-value";
+import { borderOfSides, CSS_SIDE } from "@ultrapaint/design-document/border";
 import { JUSTIFY } from "@ultrapaint/design-document/css";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { type ElementStyle, isUnset } from "./element-style.ts";
@@ -50,11 +54,7 @@ const TEXT_ALIGN: Readonly<Record<string, TextAlign>> = {
   right: "end",
   start: "start",
 };
-const BORDER_STYLES: readonly NonNullable<Border["style"]>[] = [
-  "solid",
-  "dashed",
-  "dotted",
-];
+const BORDER_STYLES: readonly BorderStyle[] = ["solid", "dashed", "dotted"];
 const WEIGHTS: Readonly<Record<string, number>> = { bold: 700, normal: 400 };
 const HUGS = new Set(["fit-content", "max-content", "min-content"]);
 const URL_RE = /url\(/i;
@@ -204,21 +204,50 @@ export const makeFields = (
       : String(values.of("color", fill));
   };
 
-  const borderOf = (style: ElementStyle): Border | undefined => {
-    const width = style.borderWidth;
-    const line = String(style.borderStyle ?? "none");
-    if (isUnset(width) || width === undefined || line === "none") {
+  /**
+   * A border side by side (ADR 0170): a side is drawn where it has a width and a line, as a
+   * browser draws it. The style is the box's: sides of different styles are warned and drawn in
+   * the first one's.
+   */
+  const borderOf = (style: ElementStyle): BoxBorder | undefined => {
+    const sides: Record<string, BorderSide> = {};
+    const lines: string[] = [];
+    for (const side of BORDER_SIDES) {
+      const name = `border${CSS_SIDE[side]}`;
+      const width = style[`${name}Width`];
+      const line = String(style[`${name}Style`] ?? "none");
+      if (
+        isUnset(width) ||
+        width === undefined ||
+        width === 0 ||
+        line === "none" ||
+        line === "hidden"
+      ) {
+        continue;
+      }
+      lines.push(line);
+      const color = style[`${name}Color`];
+      sides[side] = compact({
+        color:
+          color === undefined || color === "currentColor" || isUnset(color)
+            ? undefined
+            : String(values.of("color", color)),
+        width: values.of("borderWidth", width),
+      });
+    }
+    const [line] = lines;
+    if (line === undefined) {
       return;
     }
-    const color = style.borderColor;
-    return compact({
-      color:
-        color === undefined || color === "currentColor"
-          ? undefined
-          : String(values.of("color", color)),
-      style: BORDER_STYLES.find((s) => s === line) ?? "solid",
-      width: values.of("borderWidth", width),
-    });
+    if (lines.some((l) => l !== line)) {
+      warn("borderSides");
+    }
+    return (
+      borderOfSides({
+        ...sides,
+        style: BORDER_STYLES.find((s) => s === line) ?? "solid",
+      }) ?? undefined
+    );
   };
 
   /** A corner's radius as a token of the design system's, a full one as it is. */

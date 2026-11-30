@@ -10,8 +10,8 @@ export const WARNINGS = {
     "background images left out",
   ],
   borderSides: [
-    "a border on some sides only left out",
-    "borders on some sides only left out",
+    "a border's sides of different styles drawn in one",
+    "borders' sides of different styles drawn in one",
   ],
   button: [
     "a button's look kept without its behaviour",

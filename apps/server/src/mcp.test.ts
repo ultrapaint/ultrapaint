@@ -1480,6 +1480,86 @@ describe("the tools for documents", () => {
       })
   );
 
+  /** A row on the home page given `border` through the tools, and its border as read back. */
+  const borderedRow = (border: Record<string, unknown>) =>
+    Effect.gen(function* () {
+      const { ignored } = yield* tool("apply_operations", {
+        ops: [
+          inserted({ children: [], id: "row", type: "row" }),
+          { id: "row", op: "update", set: { border } },
+        ],
+        route: "/home",
+      });
+      const read = yield* tool("read_page", { node: "row", route: "/home" });
+      return {
+        border: (read.document as { border?: unknown }).border,
+        ignored: (ignored ?? []).map((i) =>
+          typeof i === "string" ? i : i.field
+        ),
+      };
+    });
+  const line = { color: "$color-border", width: 1 };
+
+  inAProject(
+    "writes a border on some sides and gives it back as written (ADR 0170)",
+    () =>
+      Effect.gen(function* () {
+        const { border } = yield* borderedRow({
+          bottom: line,
+          style: "dashed",
+        });
+        assert.deepStrictEqual(border, { bottom: line, style: "dashed" });
+      })
+  );
+
+  inAProject("writes sides that all agree as one border (ADR 0170)", () =>
+    Effect.gen(function* () {
+      const { border } = yield* borderedRow({
+        bottom: line,
+        left: line,
+        right: line,
+        top: line,
+      });
+      assert.deepStrictEqual(border, line);
+    })
+  );
+
+  inAProject(
+    "names a colour given beside a border's sides, which draws on no side, and drops it (ADR 0170)",
+    () =>
+      Effect.gen(function* () {
+        const { border, ignored } = yield* borderedRow({
+          color: "#ff0000",
+          top: line,
+        });
+        assert.deepStrictEqual(ignored, ["border"]);
+        assert.deepStrictEqual(border, { top: line });
+      })
+  );
+
+  inAProject(
+    "gives a page's schema a border's sides form, for an agent to write (ADR 0170)",
+    () =>
+      Effect.gen(function* () {
+        const format = yield* tool("get_document_format", {});
+        /** Whether some object schema in `value` has every one of `keys` among its properties. */
+        const offers = (value: unknown, keys: readonly string[]): boolean => {
+          if (typeof value !== "object" || value === null) {
+            return false;
+          }
+          const { properties } = value as { properties?: object };
+          return (
+            (properties !== undefined &&
+              keys.every((key) => key in properties)) ||
+            Object.values(value).some((inner) => offers(inner, keys))
+          );
+        };
+        assert.isTrue(
+          offers(format.schema, ["top", "right", "bottom", "left", "style"])
+        );
+      })
+  );
+
   /** A group holding one text, put on the home page through the tools. */
   const cardOnHome = tool("apply_operations", {
     ops: [

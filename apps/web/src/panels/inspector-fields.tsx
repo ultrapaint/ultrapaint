@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import { SidesIcon } from "../components/sides-icon.tsx";
 import { ValueField } from "../components/value-field.tsx";
 import {
   setField,
@@ -84,6 +85,35 @@ export const Section = ({
     </div>
     {children}
   </section>
+);
+
+/**
+ * Whether a section shows a field per side: as its toggle was last set for what is inspected, or
+ * on its own while the sides differ (`split`).
+ */
+export const useEachSide = (split: boolean): readonly [boolean, () => void] => {
+  const [chosen, choose] = useDraft<boolean>();
+  const four = chosen ?? split;
+  return [four, () => choose(!four)];
+};
+
+/** The toggle that opens a section's fields to one per side, and joins them again. */
+export const EachSide = ({
+  on,
+  onToggle,
+}: {
+  on: boolean;
+  onToggle: () => void;
+}) => (
+  <IconButton
+    aria-pressed={on}
+    className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+    onClick={onToggle}
+    size="icon-sm"
+    tooltip="Each side"
+  >
+    <SidesIcon lit="all" />
+  </IconButton>
 );
 
 /**

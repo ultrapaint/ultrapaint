@@ -140,6 +140,12 @@ refactor and the board view left.
   are its `text`. A run that sets neither is plain words; a text whose runs set nothing is a
   plain text. Edited in place as words, each edit mapped onto the runs by its offsets; ⌘U
   underlines, ⌘K asks where the words lead. _Avoid_: span, rich text, inline style.
+- **Border side**: one side of a box's border, its colour and width (ADR 0170; contracts'
+  `BorderSide`, design-document's `border`). A border is the same on every side (`{ color,
+  width, style }`) or **side by side** (`{ style, top, right, bottom, left }`), as padding is a
+  length or its sides; a side left out has none, and the style is the box's. Sides that all
+  agree are written as one border. In code, a side is its own classes (`border-b`,
+  `border-b-<colour>`). _Avoid_: stroke, divider, edge.
 - **Fill layer**: one of the layers a box's `fill` is read as (ADR 0134; design-document's
   `fill`), the top one first: a **colour**, a **gradient**, an **image** (ADR 0149: its file, a
   path in the canvas, and its **fit**, cover, contain or fill, centred and drawn once), or, for a

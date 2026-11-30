@@ -3,8 +3,8 @@
  * style, as one set of declarations (ADR 0148): the classes as the style system's class reader reads them, the inline
  * style over them field by field. Both come in many shapes, a shorthand or its longhands, a corner
  * or a side each: both are taken apart into the same components, met, then folded into one, so
- * the rules that make fields read one property per field (`padding*` side by side, `border*` and
- * `borderRadius` once for every side, `background` with its image). A length in pixels is a
+ * the rules that make fields read one property per field (`padding*` and `border*` side by side,
+ * `borderRadius` once for every corner, `background` with its image). A length in pixels is a
  * number. Pure, and reads the DOM it is given.
  */
 import type {
@@ -13,7 +13,7 @@ import type {
 } from "@ultrapaint/contracts/node-style";
 import { parseColor, parseLength } from "@ultrapaint/contracts/token-value";
 import { isToken } from "@ultrapaint/design-document/tokens";
-import type { Warn, WarningKind } from "./warnings.ts";
+import type { Warn } from "./warnings.ts";
 
 /** An element's style: what its classes and inline style set, one property per field. */
 export type ElementStyle = Partial<Record<string, DeclaredValue>>;
@@ -140,37 +140,24 @@ const expanded = (declared: ElementStyle): ElementStyle => {
 const FOLDED = new Set([
   "backgroundImage",
   "backgroundColor",
-  ...BORDER_PARTS.flatMap((part) => SIDES.map((s) => `border${s}${part}`)),
   ...CORNERS.map((corner) => `border${corner}Radius`),
 ]);
 
-/** A border's and a corner's sides as one value where they agree; warned where they do not. */
-const bordersOf = (look: ElementStyle, warn: Warn): ElementStyle => {
-  const out: ElementStyle = {};
-  const fold = (names: readonly string[], into: string, kind: WarningKind) => {
-    if (names.every((name) => look[name] === undefined)) {
-      return;
-    }
-    const same = allTheSame(look, names);
-    if (same === undefined) {
-      warn(kind);
-    } else {
-      out[into] = same;
-    }
-  };
-  for (const part of BORDER_PARTS) {
-    fold(
-      SIDES.map((side) => `border${side}${part}`),
-      `border${part}`,
-      "borderSides"
-    );
+/**
+ * A corner's radii as one value where they agree; warned where they do not. A border stays side
+ * by side, as the page format holds it (ADR 0170).
+ */
+const cornersOf = (look: ElementStyle, warn: Warn): ElementStyle => {
+  const names = CORNERS.map((corner) => `border${corner}Radius`);
+  if (names.every((name) => look[name] === undefined)) {
+    return {};
   }
-  fold(
-    CORNERS.map((corner) => `border${corner}Radius`),
-    "borderRadius",
-    "corners"
-  );
-  return out;
+  const same = allTheSame(look, names);
+  if (same === undefined) {
+    warn("corners");
+    return {};
+  }
+  return { borderRadius: same };
 };
 
 /** A fill's image over its colour, as one `background`. */
@@ -182,15 +169,15 @@ const backgroundOf = (look: ElementStyle): ElementStyle => {
 };
 
 /**
- * Components folded so each field the rules read has one property: a border's and a corner's sides
- * into one where they agree (warned where they do not), a fill's image and colour into
- * `background`. Padding, margin and the inset stay side by side.
+ * Components folded so each field the rules read has one property: a corner's radii into one
+ * where they agree (warned where they do not), a fill's image and colour into `background`.
+ * Padding, margin, the inset and a border stay side by side.
  */
 const folded = (look: ElementStyle, warn: Warn): ElementStyle => ({
   ...Object.fromEntries(
     Object.entries(look).filter(([property]) => !FOLDED.has(property))
   ),
-  ...bordersOf(look, warn),
+  ...cornersOf(look, warn),
   ...backgroundOf(look),
 });
 

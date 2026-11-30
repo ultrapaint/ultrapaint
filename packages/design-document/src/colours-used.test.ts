@@ -225,6 +225,45 @@ describe("the colours a selection uses", () => {
   });
 });
 
+describe("a border side by side (ADR 0170)", () => {
+  const ruled = () =>
+    page([
+      {
+        border: {
+          bottom: { color: "#ff0000", width: 2 },
+          style: "dashed",
+          top: { color: "#ff0000" },
+        },
+        children: [],
+        id: "row",
+        type: "row",
+      },
+    ]);
+
+  it("counts each side's colour as a colour used", () => {
+    expect(listed(ruled(), ["row"])).toEqual([
+      ["#ff0000", "row border.top.color", "row border.bottom.color"],
+    ]);
+  });
+
+  it("changes the colour on every side that uses it, in one update", () => {
+    const [used] = coloursUsed(ruled(), ["row"], fileOf);
+    expect(used && recolourOps(used, "$color-border")).toEqual([
+      {
+        id: "row",
+        op: "update",
+        set: {
+          border: {
+            bottom: { color: "$color-border", width: 2 },
+            style: "dashed",
+            top: { color: "$color-border" },
+          },
+        },
+      },
+    ]);
+  });
+});
+
 describe("a colour used changed", () => {
   const only = (root: DesignNode, ids: readonly string[]): ColourUsed => {
     const [first] = coloursUsed(root, ids, fileOf);

@@ -62,6 +62,33 @@ describe("inertFields", () => {
     ).toEqual([{ field: "at.md.gap", id: "b", why: "a text has no gap" }]);
   });
 
+  it("names a border side by side given a colour or a width of its own, which it draws on no side (ADR 0170)", () => {
+    expect(
+      inert([
+        {
+          id: "row",
+          op: "update",
+          set: { border: { bottom: { width: 1 }, color: "#e5e5e5" } },
+        },
+      ])
+    ).toEqual([
+      {
+        field: "border",
+        id: "row",
+        why: 'a border side by side takes its color and width on each side: {"bottom": {"color", "width"}}',
+      },
+    ]);
+    expect(
+      inert([
+        {
+          id: "row",
+          op: "update",
+          set: { border: { bottom: { color: "#e5e5e5", width: 1 } } },
+        },
+      ])
+    ).toEqual([]);
+  });
+
   it("names a field an instance's layer does not have, by its kind as its main component draws it", () => {
     expect(
       inert(

@@ -652,3 +652,49 @@ describe("a text's case, text wrap and lines", () => {
     });
   });
 });
+
+describe("a border side by side (ADR 0170)", () => {
+  const ctx = makeStyleContext(ds);
+  const box = (border: DesignNode["border"]): DesignNode => ({
+    border,
+    children: [],
+    id: "r",
+    type: "row",
+  });
+
+  it("draws a border on the sides it names only, each in its own width and colour", () => {
+    expect(
+      declarationsOf(
+        box({
+          bottom: { color: "$color-primary", width: 2 },
+          style: "dashed",
+          top: {},
+        }),
+        ctx
+      )
+    ).toMatchObject({
+      borderBottomColor: "$color-primary",
+      borderBottomStyle: "dashed",
+      borderBottomWidth: 2,
+      borderTopColor: "currentColor",
+      borderTopStyle: "dashed",
+      borderTopWidth: 1,
+    });
+    const drawn = Object.keys(declarationsOf(box({ bottom: {} }), ctx));
+    expect(drawn.filter((p) => p.startsWith("border"))).toEqual([
+      "borderBottomWidth",
+      "borderBottomStyle",
+      "borderBottomColor",
+    ]);
+  });
+
+  it("draws a border on every side as one, as it always has", () => {
+    expect(
+      declarationsOf(box({ color: "$color-primary", width: 2 }), ctx)
+    ).toMatchObject({
+      borderColor: "$color-primary",
+      borderStyle: "solid",
+      borderWidth: 2,
+    });
+  });
+});

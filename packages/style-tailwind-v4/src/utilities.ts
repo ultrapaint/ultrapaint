@@ -411,6 +411,23 @@ export const POSITION_UTILITIES: readonly string[] = [
   "sticky",
 ];
 
+/**
+ * A border's sides as Tailwind's utilities name them (`border`, `border-x`, `border-t`), every
+ * side first, then each axis, then each side: the order the class writer groups sides in.
+ */
+export const BORDER_SIDE_UTILITIES: readonly (readonly [
+  suffix: string,
+  sides: readonly ("Top" | "Right" | "Bottom" | "Left")[],
+])[] = [
+  ["", ["Top", "Right", "Bottom", "Left"]],
+  ["-x", ["Left", "Right"]],
+  ["-y", ["Top", "Bottom"]],
+  ["-t", ["Top"]],
+  ["-r", ["Right"]],
+  ["-b", ["Bottom"]],
+  ["-l", ["Left"]],
+];
+
 /** The border styles `border-*` names. */
 export const BORDER_STYLES: readonly string[] = [
   "solid",

@@ -84,6 +84,45 @@ describe("serialiseDocument", () => {
       })
   );
 
+  it.effect(
+    "keeps a border's sides on its node's line, and reads them back (ADR 0170)",
+    () =>
+      Effect.gen(function* () {
+        const page = {
+          root: {
+            children: [
+              {
+                border: {
+                  bottom: { color: "$color-border", width: 1 },
+                  style: "dashed" as const,
+                },
+                children: [],
+                id: "row",
+                type: "row" as const,
+              },
+              {
+                border: { color: "$color-border" },
+                children: [],
+                id: "card",
+                type: "column" as const,
+              },
+            ],
+            id: "root",
+            type: "page" as const,
+          },
+          version: 1 as const,
+        };
+        const text = serialiseDocument(page);
+        expect(text).toContain(
+          `{"type": "row", "id": "row", "border": {"bottom": {"color": "$color-border", "width": 1}, "style": "dashed"}, "children": []}`
+        );
+        const read = yield* Schema.decodeUnknownEffect(PageDocument)(
+          JSON.parse(text)
+        );
+        expect(canonical(read)).toBe(canonical(page));
+      })
+  );
+
   it("writes a canvas's loose nodes one per line and its other fields as before", () => {
     const text = serialiseDocument({
       frames: { "a.page.json": { height: 900, width: 1440, x: 0, y: 0 } },

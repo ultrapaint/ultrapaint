@@ -891,3 +891,49 @@ describe("a text's runs", () => {
     ).toThrow(NAMES_RUNS_RE);
   });
 });
+
+describe("a border side by side (ADR 0170)", () => {
+  const boxed = (): PageNode => ({
+    children: [{ children: [], id: "box", type: "column" }],
+    id: "root",
+    type: "page",
+  });
+  const borderOf = (root: DesignNode, at?: string) => {
+    const node = findNode(root, "box") as unknown as Record<string, unknown>;
+    return at === undefined
+      ? node.border
+      : (node.at as Record<string, Record<string, unknown>>)[at]?.border;
+  };
+  const line = { color: "$color-border", width: 1 };
+
+  it("keeps the sides it names, as they were written", () => {
+    const set = { border: { bottom: line, style: "dashed" } };
+    const { root } = applyOps(
+      boxed(),
+      [{ id: "box", op: "update", set }],
+      options()
+    );
+    expect(borderOf(root)).toEqual({ bottom: line, style: "dashed" });
+  });
+
+  it("writes sides that all agree as one border, own, at a breakpoint and put in", () => {
+    const every = { bottom: line, left: line, right: line, top: line };
+    const { root } = applyOps(
+      boxed(),
+      [
+        { id: "box", op: "update", set: { border: every } },
+        { at: "md", id: "box", op: "update", set: { border: every } },
+        {
+          index: 0,
+          node: { border: every, children: [], id: "in", type: "row" },
+          op: "insert",
+          parent: "box",
+        },
+      ],
+      options()
+    );
+    expect(borderOf(root)).toEqual(line);
+    expect(borderOf(root, "md")).toEqual(line);
+    expect((findNode(root, "in") as DesignNode).border).toEqual(line);
+  });
+});

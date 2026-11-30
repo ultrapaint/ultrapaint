@@ -728,6 +728,29 @@ export const auditInBrowser = (options: AuditOptions): Audited => {
     }
   };
 
+  /**
+   * The contrast of a box's border against what it sits on, on the side that has the most: a
+   * border may be drawn on some sides only (ADR 0170), an underlined field's on its bottom. 1 with
+   * no border drawn.
+   */
+  const borderEdge = (
+    style: CSSStyleDeclaration,
+    fill: [number, number, number],
+    under: [number, number, number]
+  ) =>
+    Math.max(
+      1,
+      ...(["Top", "Right", "Bottom", "Left"] as const)
+        .filter(
+          (side) =>
+            px(style[`border${side}Width`]) >= 1 &&
+            !["", "none", "hidden"].includes(style[`border${side}Style`])
+        )
+        .map((side) =>
+          ratio(over(rgba(style[`border${side}Color`]), fill), under)
+        )
+    );
+
   // A control's edge against what it sits on: its fill or its border, 3:1.
   const controlEdges = () => {
     const controls = all.filter((el) =>
@@ -745,11 +768,7 @@ export const auditInBrowser = (options: AuditOptions): Audited => {
       }
       const style = getComputedStyle(el);
       const fill = over(rgba(style.backgroundColor), under);
-      const border =
-        px(style.borderTopWidth) >= 1
-          ? ratio(over(rgba(style.borderTopColor), fill), under)
-          : 1;
-      const got = Math.max(ratio(fill, under), border);
+      const got = Math.max(ratio(fill, under), borderEdge(style, fill, under));
       if (got < 3) {
         add(
           {
@@ -776,10 +795,7 @@ export const auditInBrowser = (options: AuditOptions): Audited => {
         continue;
       }
       const filled = over(fill, under);
-      const edge =
-        px(style.borderTopWidth) >= 1
-          ? ratio(over(rgba(style.borderTopColor), filled), under)
-          : 1;
+      const edge = borderEdge(style, filled, under);
       const got = ratio(filled, under);
       if (got > 1.001 && got < 1.1 && edge < 1.5) {
         add(

@@ -246,6 +246,33 @@ describe("a text's runs (ADR 0163)", () => {
   });
 });
 
+describe("a border side by side (ADR 0170)", () => {
+  it("draws a border on the side it names alone", async () => {
+    const { at } = await draw(
+      column([
+        {
+          border: { bottom: { color: "#ff0000", width: 2 }, style: "dashed" },
+          children: [text("row-label")],
+          id: "row",
+          type: "row",
+        },
+      ])
+    );
+    const row = at("row")?.style;
+    expect([
+      row?.borderBottomWidth,
+      row?.borderBottomStyle,
+      row?.borderBottomColor,
+    ]).toEqual(["2px", "dashed", "#ff0000"]);
+    // The other sides have no line: a border is drawn only where its style is.
+    expect([
+      row?.borderTopStyle,
+      row?.borderLeftStyle,
+      row?.borderRightStyle,
+    ]).toEqual(["", "", ""]);
+  });
+});
+
 describe("the design's stylesheet and the system components' looks (ADRs 0028, 0041)", () => {
   it("marks every instance with its component and its variant props", async () => {
     const { at } = await draw(
