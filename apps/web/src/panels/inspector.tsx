@@ -119,7 +119,7 @@ import {
   type WriteSides,
 } from "./inspector-layout.tsx";
 import { MainComponentSection } from "./inspector-main-component.tsx";
-import { BehaviourSection, ViewsRow } from "./inspector-page.tsx";
+import { BehaviourSection, ThemeRow, ViewsRow } from "./inspector-page.tsx";
 import { SlotsSection } from "./inspector-slots.tsx";
 import { TextSection } from "./inspector-text.tsx";
 import { VariationsSection } from "./inspector-variations.tsx";
@@ -553,6 +553,7 @@ const PageSection = ({ frame }: { frame: string }) => {
           value={presetOf(layout)}
         />
       </Row>
+      <ThemeRow pageId={frame} />
       <ViewsRow pageId={frame} />
     </Section>
   );

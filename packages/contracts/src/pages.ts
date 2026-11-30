@@ -70,14 +70,19 @@ export const presetSize: Record<
 };
 
 /**
- * Another frame of the same page at a width of its own (ADR 0036): the page drawn again, not a
- * copy, showing the values of the breakpoint its width falls in. Where it sits is counted from
- * the page's frame, so it moves with it.
+ * Another frame of the same page at a width of its own, in a theme of its own, or both (ADR 0036,
+ * 0178): the page drawn again, not a copy, showing the values of the breakpoint its width falls
+ * in and of its theme. Where it sits is counted from the page's frame, so it moves with it.
  */
 export const FrameView = Schema.Struct({
   height: Schema.Number,
-  /** What tells it from the page's other views, unique among them: `w390`, `w390-2`. */
+  /**
+   * What tells it from the page's other views, unique among them: `w390`, `w390-2`, and with a
+   * theme `w390-dark`, or `dark` at the page's width.
+   */
   id: Schema.String.check(Schema.isMinLength(1)),
+  /** A theme of the design system it is drawn in; the page's when absent. */
+  theme: Schema.optional(Schema.String),
   width: Schema.Number,
   /** From the page frame's left edge. */
   x: Schema.Number,
@@ -89,6 +94,11 @@ export type FrameView = typeof FrameView.Type;
 export const FrameLayout = Schema.Struct({
   height: Schema.Number,
   preset: ViewportPreset,
+  /**
+   * A theme of the design system the page is drawn in (ADR 0178), over the canvas's
+   * `defaults.theme`; the canvas's when absent.
+   */
+  theme: Schema.optional(Schema.String),
   /** The page's views, drawn beside its frame; absent when it has none. */
   views: Schema.optional(Schema.Array(FrameView)),
   width: Schema.Number,

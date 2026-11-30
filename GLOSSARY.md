@@ -210,9 +210,12 @@ refactor and the board view left.
   the screen's own container, a column or a row (`direction`, ADR 0075); a row or column under it
   that only fills it is a **wrapper**, which folds into it (design-document's `foldOps`). The page
   selected as a whole is its root selected (`selectedPageOf`), one selection for both. A page is
-  drawn in a **frame**, and in **views** of other widths beside it (ADR 0036); an edit lands at
-  the **breakpoint** of the view it is made in. The breakpoint a frame is at is the one its width
-  falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`). A page's **family** is its base page with its
+  drawn in a **frame**, and in **views** beside it, each at another width, in another theme or
+  both (ADRs 0036, 0178); an edit lands at the **breakpoint** of the view it is made in once the
+  page is drawn at more than one width (contracts' `drawnAtWidths`). A page's **theme** is its own
+  (`FrameLayout.theme`), else its canvas's (`defaults.theme`), and a view's its own else its
+  page's (contracts' `frameThemeOf`), a page's or view's one the design system lacks drawn in its
+  default. The breakpoint a frame is at is the one its width falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`). A page's **family** is its base page with its
   **page states** (`orders@empty.page.json`), which are named after it and move and go with it
   (`familyOf`), and which only the editor's New state makes: an agent draws a state as a page of its
   own beside the page, named for the state ("Orders, empty", UP-233); the name after a page file's `@` is its **suffix** (shared's `suffixOf`). Another way to draw a page is one of its **variations**: a **page variant**

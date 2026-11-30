@@ -4,12 +4,15 @@ import {
   boundsOf,
   boxesOf,
   canvasFrames,
+  drawnAtWidths,
   drawnFrame,
   FRAME_GAP,
   familyOf,
   frameBottom,
   frameRight,
+  frameThemeOf,
   GRID,
+  goneThemeOf,
   onGrid,
   overlapsOf,
   pinnedFrames,
@@ -565,6 +568,156 @@ describe("naming views", () => {
       ["phone", 700],
       ["w390", 900],
     ]);
+  });
+
+  it.each([
+    [390, [], "dark", "w390-dark"],
+    [1440, [], "dark", "dark"],
+    [1440, [{ id: "dark" }], "dark", "dark-2"],
+    [390, [], "dark mode", "w390-darkmode"],
+  ])("%s beside %j in %s is %s", (width, taken, theme, id) => {
+    expect(viewIdFor(width, taken, { pageWidth: 1440, theme })).toBe(id);
+  });
+
+  it("keeps a view in a theme apart from one at the same width without", () => {
+    const before = [
+      view("w390", 1520, 0, 390, 700),
+      { ...view("w390-dark", 1990, 0, 390, 600), theme: "dark" },
+    ];
+    expect(
+      viewsAt(
+        [{ theme: "dark", width: 390 }, 390, { theme: "dark", width: 1440 }],
+        before,
+        {
+          height: 900,
+          width: 1440,
+        }
+      ).map((v) => [v.id, v.theme, v.height])
+    ).toEqual([
+      ["w390-dark", "dark", 600],
+      ["w390", undefined, 700],
+      ["dark", "dark", 900],
+    ]);
+  });
+});
+
+describe("frameThemeOf", () => {
+  const page: FrameLayout = {
+    ...frame(0, 0),
+    theme: "dim",
+    views: [
+      { ...view("dark", 1520, 0, 1440, 900), theme: "dark" },
+      view("w390", 3040, 0, 390, 844),
+    ],
+  };
+  const themes = ["light", "dark", "dim"];
+
+  it("is a view's own theme", () => {
+    expect(frameThemeOf(page, "dark", "light", themes)).toBe("dark");
+  });
+
+  it("is the page's for a view with none", () => {
+    expect(frameThemeOf(page, "w390", "light", themes)).toBe("dim");
+  });
+
+  it("is the page's own for its frame", () => {
+    expect(frameThemeOf(page, null, "light", themes)).toBe("dim");
+  });
+
+  it("is the canvas's for a page with none", () => {
+    expect(frameThemeOf(frame(0, 0), null, "dark", themes)).toBe("dark");
+  });
+
+  it("is the canvas's for a page no layout places", () => {
+    expect(frameThemeOf(undefined, null, "dark", themes)).toBe("dark");
+  });
+
+  it("names none when nothing does", () => {
+    expect(frameThemeOf(frame(0, 0), null, undefined, themes)).toBeUndefined();
+  });
+
+  it("draws a page set to a theme the design system lacks in its default", () => {
+    expect(frameThemeOf(page, null, undefined, ["light", "dark"])).toBe(
+      "light"
+    );
+  });
+
+  it("keeps a page's theme as named when no themes are given", () => {
+    expect(frameThemeOf(page, null, undefined)).toBe("dim");
+  });
+
+  it("draws the canvas's theme as named, though the design system lacks it", () => {
+    expect(frameThemeOf(frame(0, 0), null, "dark", ["light"])).toBe("dark");
+  });
+});
+
+describe("goneThemeOf", () => {
+  const page: FrameLayout = {
+    ...frame(0, 0),
+    views: [{ ...view("sepia", 1520, 0, 1440, 900), theme: "sepia" }],
+  };
+
+  it("names a view's theme the design system lacks", () => {
+    expect(goneThemeOf(page, "sepia", ["light", "dark"])).toBe("sepia");
+  });
+
+  it("names none for a page with no theme of its own", () => {
+    expect(goneThemeOf(page, null, ["light", "dark"])).toBeUndefined();
+  });
+
+  it("names none for a theme there is", () => {
+    expect(goneThemeOf(page, "sepia", ["light", "sepia"])).toBeUndefined();
+  });
+});
+
+describe("sizeFrame's views in a theme", () => {
+  const page: FrameLayout = {
+    ...frame(0, 0),
+    views: [
+      view("w390", 1520, 0, 390, 844),
+      { ...view("dark", 1990, 0, 1440, 900), theme: "dark" },
+    ],
+  };
+
+  it("keeps them when the views asked are widths alone", () => {
+    expect(
+      sizeFrame(page, { views: [768] }).views?.map((v) => [v.id, v.theme])
+    ).toEqual([
+      ["w768", undefined],
+      ["dark", "dark"],
+    ]);
+  });
+
+  it("sets them as asked when the views asked name a theme", () => {
+    expect(
+      sizeFrame(page, {
+        views: [390, { theme: "dark", width: 390 }],
+      }).views?.map((v) => v.id)
+    ).toEqual(["w390", "w390-dark"]);
+  });
+});
+
+describe("drawnAtWidths", () => {
+  it("is false for a page without views", () => {
+    expect(drawnAtWidths(frame(0, 0))).toBe(false);
+  });
+
+  it("is false for a page whose only view is in a theme at its width", () => {
+    expect(
+      drawnAtWidths({
+        ...frame(0, 0),
+        views: [{ ...view("dark", 1520, 0, 1440, 900), theme: "dark" }],
+      })
+    ).toBe(false);
+  });
+
+  it("is true for a page with a view at another width", () => {
+    expect(
+      drawnAtWidths({
+        ...frame(0, 0),
+        views: [view("w390", 1520, 0, 390, 844)],
+      })
+    ).toBe(true);
   });
 });
 

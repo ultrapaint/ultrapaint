@@ -5,6 +5,10 @@ breakpoint), 0020 (a page's frame has views beside it) and 0034 (a component's `
 `innerWidth` answer for its frame). Plan: `docs/plans/done/PLAN-responsive-views.md`. A page's
 comments in its views: amended by 0097 (each is drawn in the frame it was left in).
 
+> Amended by [0178](0178-a-page-has-a-theme-of-its-own-and-views-in-another.md), 2026-11-30: a
+> view can be in another theme as well as at another width; a page is "drawn in views" for where
+> an edit lands only with a view at another width.
+
 > Amended by [0160](0160-a-text-style-steps-at-breakpoints.md), 2026-11-27: a text style's size
 > and line height follow the same rule, mobile-first in the style's own `at`, under the text's.
 

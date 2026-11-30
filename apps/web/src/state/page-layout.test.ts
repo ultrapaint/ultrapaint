@@ -9,10 +9,14 @@ import {
   addView,
   applyLayout,
   computeFrames,
+  frameThemeIn,
   layoutSaved,
   removeView,
   setFrame,
+  setPageTheme,
   showFrame,
+  themeToSay,
+  themeViewsOf,
 } from "./page-layout.ts";
 import { useProject } from "./project.ts";
 import { selectMany } from "./selection.ts";
@@ -141,7 +145,7 @@ describe("a page's views", () => {
   it("addView puts a view right of the page and its views, named by its width", async () => {
     open({ [home.path]: desktop(0), [pricing.path]: desktop(0, 2000) });
     const first = addView(home.id, 390);
-    const second = addView(home.id, 390, 600);
+    const second = addView(home.id, 390, { height: 600 });
     expect([first, second]).toEqual([
       viewFrameOf(home.id, "w390"),
       viewFrameOf(home.id, "w390-2"),
@@ -154,7 +158,7 @@ describe("a page's views", () => {
 
   it("addView puts a view under the page when another page is to its right", () => {
     open({ [home.path]: desktop(0), [pricing.path]: desktop(1520) });
-    addView(home.id, 768, 1024);
+    addView(home.id, 768, { height: 1024 });
     expect(useEditor.getState().frames[viewFrameOf(home.id, "w768")]).toEqual({
       height: 1024,
       preset: "custom",
@@ -163,6 +167,216 @@ describe("a page's views", () => {
       y: 980,
     });
   });
+
+  it("addView draws the page in another theme, named by it (ADR 0178)", async () => {
+    open({ [home.path]: desktop(0), [pricing.path]: desktop(0, 2000) });
+    const dark = addView(home.id, 1440, { theme: "dark" });
+    const phone = addView(home.id, 390, { height: 844, theme: "dark" });
+    expect([dark, phone]).toEqual([
+      viewFrameOf(home.id, "dark"),
+      viewFrameOf(home.id, "w390-dark"),
+    ]);
+    expect((await saved())?.[home.path]?.views).toEqual([
+      { height: 900, id: "dark", theme: "dark", width: 1440, x: 1520, y: 0 },
+      {
+        height: 844,
+        id: "w390-dark",
+        theme: "dark",
+        width: 390,
+        x: 1520 + 1440 + 80,
+        y: 0,
+      },
+    ]);
+  });
+
+  it("a view moved keeps its theme", async () => {
+    open({
+      [home.path]: {
+        ...desktop(0),
+        views: [
+          {
+            height: 900,
+            id: "dark",
+            theme: "dark",
+            width: 1440,
+            x: 1520,
+            y: 0,
+          },
+        ],
+      },
+    });
+    const view = viewFrameOf(home.id, "dark");
+    const box = useEditor.getState().frames[view];
+    if (!box) {
+      throw new Error("no view drawn");
+    }
+    setFrame(view, { ...box, y: 400 });
+    expect((await saved())?.[home.path]?.views).toEqual([
+      { height: 900, id: "dark", theme: "dark", width: 1440, x: 1520, y: 400 },
+    ]);
+  });
+
+  it("setPageTheme saves the page's theme, and null takes it off", async () => {
+    open({ [home.path]: desktop(0) });
+    setPageTheme(home.id, "dark");
+    expect((await saved())?.[home.path]).toMatchObject({ theme: "dark" });
+    setPageTheme(home.id, null);
+    expect((await saved())?.[home.path]).not.toHaveProperty("theme");
+  });
+});
+
+describe("a frame's theme (ADR 0178)", () => {
+  const desktop = (x: number, y = 0) => ({
+    height: 900,
+    preset: "desktop" as const,
+    width: 1440,
+    x,
+    y,
+  });
+  const themes = ["light", "dark", "dim"];
+  const editorWith = (
+    frame: CanvasLayout["frames"][string],
+    canvas?: string
+  ) => ({
+    frames: computeFrames([home, pricing], layoutOf({ [home.path]: frame })),
+    layout: {
+      ...layoutOf(),
+      ...(canvas === undefined ? {} : { defaults: { theme: canvas } }),
+    },
+  });
+  const dim = {
+    ...desktop(0),
+    theme: "dim",
+    views: [
+      { height: 900, id: "dark", theme: "dark", width: 1440, x: 1520, y: 0 },
+      { height: 844, id: "w390", width: 390, x: 3040, y: 0 },
+    ],
+  };
+
+  it("frameThemeIn is a view's own", () => {
+    expect(
+      frameThemeIn(
+        editorWith(dim, "light"),
+        viewFrameOf(home.id, "dark"),
+        themes
+      )
+    ).toBe("dark");
+  });
+
+  it("frameThemeIn is the page's for a view with none", () => {
+    expect(
+      frameThemeIn(
+        editorWith(dim, "light"),
+        viewFrameOf(home.id, "w390"),
+        themes
+      )
+    ).toBe("dim");
+  });
+
+  it("frameThemeIn is the canvas's for a page with none", () => {
+    expect(frameThemeIn(editorWith(dim, "light"), pricing.id, themes)).toBe(
+      "light"
+    );
+  });
+
+  it("frameThemeIn is the canvas's for a node beside the pages", () => {
+    expect(frameThemeIn(editorWith(dim, "light"), "node:badge", themes)).toBe(
+      "light"
+    );
+  });
+
+  it("themeToSay names a page's theme off the default", () => {
+    expect(
+      themeToSay(editorWith({ ...desktop(0), theme: "dark" }), home.id, themes)
+    ).toEqual({ gone: false, theme: "dark" });
+  });
+
+  it("themeToSay names a view's theme off its page's", () => {
+    const light = {
+      ...desktop(0),
+      theme: "dark",
+      views: [
+        {
+          height: 900,
+          id: "light",
+          theme: "light",
+          width: 1440,
+          x: 1520,
+          y: 0,
+        },
+      ],
+    };
+    expect(
+      themeToSay(editorWith(light), viewFrameOf(home.id, "light"), themes)
+    ).toEqual({ gone: false, theme: "light" });
+  });
+
+  it("themeToSay says nothing of a view in its page's theme", () => {
+    expect(
+      themeToSay(editorWith(dim), viewFrameOf(home.id, "w390"), themes)
+    ).toBeNull();
+  });
+
+  it("themeToSay says nothing of a page in the default", () => {
+    expect(themeToSay(editorWith(dim), pricing.id, themes)).toBeNull();
+  });
+
+  it("themeToSay says nothing with one theme", () => {
+    expect(
+      themeToSay(editorWith({ ...desktop(0), theme: "light" }), home.id, [
+        "light",
+      ])
+    ).toBeNull();
+  });
+
+  it("themeToSay names a view's theme the design system lacks as gone", () => {
+    expect(
+      themeToSay(editorWith(dim), viewFrameOf(home.id, "dark"), ["light"])
+    ).toEqual({ gone: true, theme: "dark" });
+  });
+
+  it("themeViewsOf offers each other theme at the page's width and its views' widths", () => {
+    const plain = {
+      ...desktop(0),
+      views: [{ height: 844, id: "w390", width: 390, x: 1520, y: 0 }],
+    };
+    expect(themeViewsOf(plain, ["light", "dark"], "light")).toEqual([
+      { height: 900, theme: "dark", width: 1440 },
+      { height: 844, theme: "dark", width: 390 },
+    ]);
+  });
+
+  it("themeViewsOf offers no theme view the page has", () => {
+    expect(themeViewsOf(dim, ["light", "dark", "dim"], "dim")).toEqual([
+      { height: 900, theme: "light", width: 1440 },
+      { height: 844, theme: "light", width: 390 },
+      { height: 844, theme: "dark", width: 390 },
+    ]);
+  });
+
+  it("themeViewsOf offers nothing with one theme", () => {
+    expect(themeViewsOf(dim, ["light"], "light")).toEqual([]);
+  });
+});
+
+describe("adding and taking away views", () => {
+  const desktop = (x: number, y = 0) => ({
+    height: 900,
+    preset: "desktop" as const,
+    width: 1440,
+    x,
+    y,
+  });
+  const open = (frames: CanvasLayout["frames"]) =>
+    useEditor.setState({
+      frames: computeFrames([home, pricing], layoutOf(frames)),
+    });
+  const saved = async () => {
+    await layoutSaved();
+    const call = fakeApi.calls.findLast((c) => c.method === "canvas.set");
+    return (call?.input as { frames: CanvasLayout["frames"] } | undefined)
+      ?.frames;
+  };
 
   it("addView on a frame the canvas does not have adds nothing", () => {
     open({});

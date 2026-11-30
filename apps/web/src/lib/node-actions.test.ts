@@ -285,6 +285,39 @@ describe("a field edited", () => {
     expect(selected()).toEqual([{ frame: TABLET, nodeId: "hero" }]);
   });
 
+  it("changes the node's own fields in a view in another theme at the page's width (ADR 0178)", async () => {
+    useEditor.setState((s) => ({
+      frames: {
+        ...s.frames,
+        [ABOUT]: {
+          height: 900,
+          preset: "desktop",
+          views: [
+            {
+              height: 900,
+              id: "dark",
+              theme: "dark",
+              width: 1440,
+              x: 1520,
+              y: 0,
+            },
+          ],
+          width: 1440,
+          x: 0,
+          y: 1200,
+        },
+      },
+    }));
+    select({ frame: `${ABOUT}#dark`, nodeId: "intro" });
+    await updateSelection({ gap: "$spacing-2" });
+    expect(applied()[0]?.edits).toEqual([
+      {
+        doc: ABOUT,
+        ops: [{ id: "intro", op: "update", set: { gap: "$spacing-2" } }],
+      },
+    ]);
+  });
+
   it("changes the node's own fields in a view below the first breakpoint", async () => {
     select({ frame: PHONE, nodeId: "hero" });
     await updateSelection({ gap: "$spacing-2" });

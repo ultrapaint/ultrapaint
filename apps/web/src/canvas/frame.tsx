@@ -1,3 +1,4 @@
+import { drawnAtWidths } from "@ultrapaint/contracts/canvas-layout";
 import type { DesignNode, TextRun } from "@ultrapaint/contracts/document";
 import type { Page, ViewportPreset } from "@ultrapaint/contracts/pages";
 import type { Rect } from "@ultrapaint/contracts/preview";
@@ -22,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   Tooltip,
   TooltipContent,
@@ -37,13 +39,17 @@ import { isPicked, useCanvasPicks } from "../state/canvas-picks.ts";
 import { holdsCard, useComments } from "../state/comments.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
 import { openMenuAt } from "../state/context-menu.ts";
-import { useDesignSystem } from "../state/design-system.ts";
+import { useDesignSystem, useThemes } from "../state/design-system.ts";
 import { drawnRootOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf, ownFrameOf, pageOfRef } from "../state/frame-ref.ts";
 import { useIsolatedRequest } from "../state/isolation.ts";
 import { useHeldSizes } from "../state/node-sizing.ts";
-import { removeView } from "../state/page-layout.ts";
+import {
+  removeView,
+  themeToSay,
+  useFrameDefaults,
+} from "../state/page-layout.ts";
 import {
   select,
   selectPage,
@@ -192,7 +198,8 @@ export const Frame = memo(
       return shown === null ? undefined : s.docs[shown]?.problem;
     });
     const designSystem = useDesignSystem((s) => s.designSystem);
-    const defaults = useEditor((s) => s.layout.defaults);
+    // The canvas's defaults in the frame's own theme: a view's, else its page's (ADR 0178).
+    const defaults = useFrameDefaults(frameId);
     const held = useEditor((s) => s.held[frameId]);
     const heldSize = useHeldSizes((s) => s.byFrame[frameId]);
     // The card is in one frame alone: the one the comment was left in (ADR 0097).
@@ -587,21 +594,48 @@ export const Marquee = ({
   />
 );
 
+/** A word at the header's right end, said whole in its tooltip. */
+const HeaderBadge = ({
+  className,
+  name,
+  tip,
+}: {
+  className?: string | undefined;
+  name: string;
+  tip: string;
+}) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <span
+          className={cn(
+            "flex h-4 items-center rounded-sm bg-foreground/8 px-1 font-body-small-medium text-muted-foreground",
+            className
+          )}
+        />
+      }
+    >
+      {name}
+    </TooltipTrigger>
+    <TooltipContent>{tip}</TooltipContent>
+  </Tooltip>
+);
+
 /**
- * The breakpoint a page's frame or view is drawn at, once the page has views (ADR 0036), at the
- * header's right end (ADR 0085); before it on a view the button that takes it away, shown while
+ * At the header's right end (ADR 0085): the theme a page's frame or view is drawn in where it
+ * differs (`themeToSay`, ADR 0178), and the breakpoint it is drawn at once the page has views
+ * at other widths (ADR 0036); before them on a view the button that takes it away, shown while
  * the pointer is over the frame.
  */
 const ViewBadge = ({ frameId }: { frameId: string }) => {
   const hand = useHand();
   const breakpoint = useFrameBreakpoint(frameId);
   const isView = frameRefOf(frameId).kind === "view";
-  const hasViews = useEditor(
-    (s) => (s.frames[ownFrameOf(frameId)]?.views?.length ?? 0) > 0
+  const atWidths = useEditor((s) =>
+    drawnAtWidths(s.frames[ownFrameOf(frameId)])
   );
-  if (!(isView || hasViews)) {
-    return null;
-  }
+  const themes = useThemes();
+  const theme = useEditor(useShallow((s) => themeToSay(s, frameId, themes)));
   const name = breakpoint ?? "base";
   return (
     <>
@@ -620,16 +654,18 @@ const ViewBadge = ({ frameId }: { frameId: string }) => {
           <X className="size-3.5" />
         </IconButton>
       ) : null}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className="flex h-4 items-center rounded-sm bg-foreground/8 px-1 font-body-small-medium text-muted-foreground" />
+      {theme === null ? null : (
+        <HeaderBadge
+          className={theme.gone ? "line-through" : undefined}
+          name={theme.theme}
+          tip={
+            theme.gone
+              ? `Theme ${theme.theme} is not in the design system: drawn in ${themes?.[0]}`
+              : `Theme ${theme.theme}`
           }
-        >
-          {name}
-        </TooltipTrigger>
-        <TooltipContent>Breakpoint {name}</TooltipContent>
-      </Tooltip>
+        />
+      )}
+      {atWidths ? <HeaderBadge name={name} tip={`Breakpoint ${name}`} /> : null}
     </>
   );
 };

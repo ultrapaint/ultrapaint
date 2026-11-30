@@ -196,6 +196,46 @@ describe("the inspector's sections", () => {
   });
 });
 
+describe("a page's Theme (ADR 0178)", () => {
+  const initialDesignSystem = useDesignSystem.getState();
+  afterEach(() => useDesignSystem.setState(initialDesignSystem, true));
+  const themeRow = () =>
+    [...container.querySelectorAll("*")].some(
+      (el) => el.children.length === 0 && el.textContent === "Theme"
+    );
+  const withThemes = (themes: string[]) =>
+    useDesignSystem.setState({
+      designSystem: { ...emptyDesignSystem(), themes },
+    });
+
+  it("is not offered with one theme", () => {
+    act(() => {
+      withThemes(["light"]);
+      select({ frame: HOME, nodeId: "home" });
+    });
+    expect(themeRow()).toBe(false);
+  });
+
+  it("is offered with two themes", () => {
+    act(() => {
+      withThemes(["light", "dark"]);
+      select({ frame: HOME, nodeId: "home" });
+    });
+    expect(themeRow()).toBe(true);
+  });
+
+  it("says a theme the design system no longer has is gone, though one is left", () => {
+    act(() => {
+      useEditor.setState((s) => ({
+        frames: { [HOME]: { ...s.frames[HOME], theme: "dark" } as never },
+      }));
+      withThemes(["light"]);
+      select({ frame: HOME, nodeId: "home" });
+    });
+    expect(container.textContent).toContain("dark (not in the design system)");
+  });
+});
+
 /** The three Wrap buttons, by their name: "Wrap in a row", or why they cannot wrap. */
 const WRAP = /wrap/i;
 

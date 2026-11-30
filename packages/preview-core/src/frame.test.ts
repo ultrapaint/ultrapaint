@@ -543,6 +543,30 @@ describe("a frame's theme", () => {
     expect(body.matches(themeSelector("dark"))).toBe(true);
   });
 
+  it("is each frame's own: a page's view in a theme beside the page in another (ADR 0178)", () => {
+    const own = open("home", "light");
+    const view = open("home#dark", "dark");
+    own.draw(() => undefined);
+    view.draw(() => undefined);
+    expect([
+      own.body.getAttribute("data-theme"),
+      view.body.getAttribute("data-theme"),
+    ]).toEqual(["light", "dark"]);
+  });
+
+  it("is the new one alone once the frame is drawn in another", () => {
+    const view = open("home#dark", "dark");
+    view.draw(() => undefined);
+    view.runtime.render({
+      defaults: { theme: "light" },
+      designSystem: null,
+      mode: "page",
+      renderId: 2,
+      root: null,
+    });
+    expect([...view.body.classList]).toEqual(["light"]);
+  });
+
   it("is its own when its name is two words, and not the theme one of them names", () => {
     const { body, draw } = open("a", "dark mode");
     draw(() => undefined);

@@ -10,6 +10,7 @@
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
 import { componentOfDoc } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { Rect as FrameRect } from "@ultrapaint/contracts/preview";
 import type {
   Variation,
@@ -42,7 +43,11 @@ import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import { canvasNodes, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf } from "../state/frame-ref.ts";
-import { framesOnCanvas, nodeFrameLayout } from "../state/page-layout.ts";
+import {
+  framesOnCanvas,
+  nodeFrameLayout,
+  useFrameDefaults,
+} from "../state/page-layout.ts";
 import { useAgentSweeps } from "../state/preferences.ts";
 import { useFrameBreakpoint } from "../state/selection.ts";
 import {
@@ -127,6 +132,7 @@ const VariationFrame = memo(
   ({
     at,
     box,
+    defaults,
     frameId,
     inUse,
     inPage,
@@ -142,6 +148,8 @@ const VariationFrame = memo(
     /** The breakpoint its page is drawn at, which a part is drawn at too. */
     at: string | null;
     box: Box;
+    /** What its page is drawn in, in the theme of the frame it is beside (ADR 0178). */
+    defaults: PageDefaults | undefined;
     frameId: string;
     /** The thing's size in its page, which a part is drawn at. */
     inPage: { readonly height: number; readonly width: number };
@@ -162,7 +170,6 @@ const VariationFrame = memo(
   }) => {
     const designSystem = useDesignSystem((s) => s.designSystem);
     const breakpoints = useBreakpoints();
-    const defaults = useEditor((s) => s.layout.defaults);
     const canvas = useEditor((s) => s.canvas) ?? "";
     // A part is drawn as its parent sizes it in its page; a page fills its own.
     const { height, width } = inPage;
@@ -588,7 +595,9 @@ export const VariationsBeside = ({
     open && !board ? s.rects[open.frame]?.[open.node] : undefined
   );
   const docs = useDocuments((s) => s.docs);
-  const at = useFrameBreakpoint(board || !open ? null : open.frame);
+  const besidePage = board || !open ? null : open.frame;
+  const at = useFrameBreakpoint(besidePage);
+  const defaults = useFrameDefaults(besidePage);
   const components = useComponents((s) => s.components);
   const docRoot = open ? rootOfDocument(docs, components, open.doc) : null;
   // By each variation's frame, which names its thing: two things' variations share ids.
@@ -659,6 +668,7 @@ export const VariationsBeside = ({
             <VariationFrame
               at={at}
               box={box}
+              defaults={defaults}
               frameId={variationFrameOf(open, variation.id)}
               inPage={thing ?? box}
               inUse={variation.id === set.inUse}

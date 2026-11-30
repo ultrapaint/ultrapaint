@@ -10,6 +10,8 @@
 import {
   type Box,
   canvasFrames,
+  frameThemeOf,
+  goneThemeOf,
   placeView,
   viewIdFor,
 } from "@ultrapaint/contracts/canvas-layout";
@@ -18,10 +20,13 @@ import type {
   FrameLayout,
   FrameView,
   Page,
+  PageDefaults,
   ViewportPreset,
 } from "@ultrapaint/contracts/pages";
+import { useMemo } from "react";
 import { sizeForPreset } from "../lib/presets.ts";
 import { api } from "./connection.ts";
+import { useThemes } from "./design-system.ts";
 import { canvasNodes, useDocuments } from "./documents.ts";
 import { type EditorState, pagesOfCanvas, useEditor } from "./editor.ts";
 import { frameRefOf, nodeFrameOf, viewFrameOf } from "./frame-ref.ts";
@@ -149,8 +154,8 @@ const framesWith = (
   const views = (page.views ?? []).map((v) =>
     v.id === view
       ? {
+          ...v,
           height: box.height,
-          id: v.id,
           width: box.width,
           x: box.x - page.x,
           y: box.y - page.y,
@@ -368,11 +373,14 @@ export const setPreset = (pageId: string, preset: ViewportPreset) => {
   setFrame(pageId, { ...f, ...sizeForPreset(preset, f), preset });
 };
 
-/** Draws a page again at another width beside its frame; the new view's frame id. */
+/**
+ * Draws a page again beside its frame, at another width, in another theme (ADR 0178) or both; the
+ * new view's frame id.
+ */
 export const addView = (
   pageId: string,
   width: number,
-  height?: number
+  options: { readonly height?: number; readonly theme?: string } = {}
 ): string | null => {
   const { frames } = useEditor.getState();
   const page = frames[pageId];
@@ -380,14 +388,146 @@ export const addView = (
     return null;
   }
   const views = page.views ?? [];
+  const { height, theme } = options;
   const size = { height: height ?? page.height, width: Math.round(width) };
   const view: FrameView = {
     ...size,
     ...placeView(pageFrames(frames), pageId, size),
-    id: viewIdFor(width, views),
+    id: viewIdFor(width, views, { pageWidth: page.width, theme }),
+    ...(theme !== undefined && { theme }),
   };
   setFrame(pageId, { ...page, views: [...views, view] });
   return viewFrameOf(pageId, view.id);
+};
+
+/**
+ * Draws a page in a theme of the design system, saved; null draws it in its canvas's again (ADR
+ * 0178). Its views in a theme of their own keep it.
+ */
+export const setPageTheme = (pageId: string, theme: string | null) => {
+  const page = useEditor.getState().frames[pageId];
+  if (!page) {
+    return;
+  }
+  const { theme: _, ...rest } = page;
+  setFrame(pageId, theme === null ? rest : { ...rest, theme });
+};
+
+/**
+ * The theme a frame of the canvas is drawn in (ADR 0178): a view's, else its page's, else the
+ * canvas's, one the design system's `themes` lack drawn in their default; a node beside the
+ * pages in the canvas's. Undefined: none is named.
+ */
+export const frameThemeIn = (
+  editor: Pick<EditorState, "frames" | "layout">,
+  frameId: string,
+  themes?: readonly string[]
+): string | undefined => {
+  const ref = frameRefOf(frameId);
+  const canvas = editor.layout.defaults?.theme;
+  if (ref.kind === "page" || ref.kind === "view") {
+    return frameThemeOf(
+      editor.frames[ref.page],
+      ref.kind === "view" ? ref.view : null,
+      canvas,
+      themes
+    );
+  }
+  return frameThemeOf(undefined, null, canvas, themes);
+};
+
+/** A theme a frame's header says (`themeToSay`): its name, and whether the design system lacks it. */
+export interface ThemeSaid {
+  readonly gone: boolean;
+  readonly theme: string;
+}
+
+/**
+ * The theme a page's frame or view is drawn in, when its header says it (ADR 0178): a page's when
+ * it is not the design system's default, a view's when it is not its page's, and the one either
+ * is set to when the design system no longer has it (drawn in the default). Null otherwise, and
+ * for a design system with one theme or none read.
+ */
+export const themeToSay = (
+  editor: Pick<EditorState, "frames" | "layout">,
+  frameId: string,
+  themes: readonly string[] | undefined
+): ThemeSaid | null => {
+  const ref = frameRefOf(frameId);
+  const [first] = themes ?? [];
+  if (
+    !themes ||
+    first === undefined ||
+    !(ref.kind === "page" || ref.kind === "view")
+  ) {
+    return null;
+  }
+  const view = ref.kind === "view" ? ref.view : null;
+  const gone = goneThemeOf(editor.frames[ref.page], view, themes);
+  if (gone !== undefined) {
+    return { gone: true, theme: gone };
+  }
+  if (themes.length < 2) {
+    return null;
+  }
+  const theme = frameThemeIn(editor, frameId, themes) ?? first;
+  const against =
+    view === null ? first : (frameThemeIn(editor, ref.page, themes) ?? first);
+  return theme === against ? null : { gone: false, theme };
+};
+
+/**
+ * The views a page in `theme` can add in another of `themes` (ADR 0178): each other theme at the
+ * page's width, then at each width its views are drawn at, as tall as the first drawn there, less
+ * those it has. None for a design system with one theme.
+ */
+export const themeViewsOf = (
+  page: FrameLayout,
+  themes: readonly string[],
+  theme: string
+): { height: number; theme: string; width: number }[] => {
+  if (themes.length < 2) {
+    return [];
+  }
+  const views = page.views ?? [];
+  const sizes = new Map([[page.width, page.height]]);
+  for (const v of views) {
+    if (v.theme === undefined && !sizes.has(v.width)) {
+      sizes.set(v.width, v.height);
+    }
+  }
+  return themes
+    .filter((t) => t !== theme)
+    .flatMap((t) =>
+      [...sizes].flatMap(([width, height]) =>
+        views.some((v) => v.theme === t && v.width === width)
+          ? []
+          : [{ height, theme: t, width }]
+      )
+    );
+};
+
+/**
+ * What a frame of the canvas is drawn in: the canvas's defaults in the frame's theme
+ * (`frameThemeIn`), the same object while neither changes. Null: the canvas's own.
+ */
+export const useFrameDefaults = (
+  frameId: string | null
+): PageDefaults | undefined => {
+  const themes = useThemes();
+  const defaults = useEditor((s) => s.layout.defaults);
+  const theme = useEditor((s) =>
+    frameId === null
+      ? s.layout.defaults?.theme
+      : frameThemeIn(s, frameId, themes)
+  );
+  return useMemo(
+    () =>
+      theme === undefined || theme === defaults?.theme
+        ? defaults
+        : { ...defaults, theme },
+    [defaults, theme]
+  );
 };
 
 /** Takes a view of a page away, by its frame id: a selection in it goes on in the page's frame. */

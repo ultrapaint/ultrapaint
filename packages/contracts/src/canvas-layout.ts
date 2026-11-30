@@ -11,6 +11,7 @@ import {
   presetSize,
   type ViewportPreset,
 } from "./pages.ts";
+import { themeWord } from "./themes.ts";
 
 /** Room between two frames on a canvas, and between a page's frame and its views. */
 export const FRAME_GAP = 80;
@@ -385,26 +386,62 @@ export const drawnFrame = (
   canvasFrames(paths.includes(path) ? paths : [...paths, path], saved)[path] ??
   placeFrame(saved, UNPLACED);
 
-/** What a frame is sized to: a preset, pixels, and the widths of its views. */
+/** A view asked for: a width, or a width in a theme of the design system (ADR 0178). */
+export type ViewAsked =
+  | number
+  | { readonly theme?: string | undefined; readonly width: number };
+
+const askedOf = (asked: ViewAsked) =>
+  typeof asked === "number" ? { theme: undefined, width: asked } : asked;
+
+/** What a frame is sized to: a preset, pixels, and its views. */
 export interface FrameSize {
   readonly height?: number | undefined;
   readonly preset?: Exclude<ViewportPreset, "custom"> | undefined;
-  /** The widths its views are drawn at, side by side; its views stay as they are when absent. */
-  readonly views?: readonly number[] | undefined;
+  /**
+   * The views it is drawn in, side by side: each at a width, or a width in a theme. Its views stay
+   * as they are when absent; given as widths alone, its views in a theme stay too.
+   */
+  readonly views?: readonly ViewAsked[] | undefined;
   readonly width?: number | undefined;
 }
 
 /**
+ * The views asked, with the frame's views in a theme after them when the views asked are widths
+ * alone: widths set the views at widths, and leave those in a theme (ADR 0178) as they are, so a
+ * caller that knows nothing of themes takes none away.
+ */
+const withThemeViews = (
+  asked: readonly ViewAsked[],
+  before: readonly FrameView[]
+): readonly ViewAsked[] =>
+  asked.some((a) => askedOf(a).theme !== undefined)
+    ? asked
+    : [
+        ...asked,
+        ...before.flatMap((v) =>
+          v.theme === undefined ? [] : [{ theme: v.theme, width: v.width }]
+        ),
+      ];
+
+/**
  * The frame sized as asked, where it is: the preset's size or its own, the pixels given over
- * either. It keeps its preset unless pixels are given, which make it custom; its views are at
- * the widths given, or those it has.
+ * either. It keeps its preset unless pixels are given, which make it custom; its views are the
+ * ones given (with its views in a theme, when they are widths alone), or those it has.
  */
 export const sizeFrame = (frame: FrameLayout, size: FrameSize): FrameLayout => {
   const base = size.preset ? presetSize[size.preset] : frame;
   const height = size.height ?? base.height;
   const width = size.width ?? base.width;
   const views = size.views
-    ? viewsAt(size.views, frame.views ?? [], { height, width })
+    ? viewsAt(
+        withThemeViews(size.views, frame.views ?? []),
+        frame.views ?? [],
+        {
+          height,
+          width,
+        }
+      )
     : frame.views;
   const { views: _, ...rest } = frame;
   return {
@@ -419,12 +456,25 @@ export const sizeFrame = (frame: FrameLayout, size: FrameSize): FrameLayout => {
   };
 };
 
-/** A view's id: its width, told apart from the page's other views (`w390`, then `w390-2`). */
+/**
+ * A view's id, told apart from the page's other views: its width (`w390`, then `w390-2`), with
+ * its theme's word when it has one (`w390-dark`), and the theme's word alone for a view at the
+ * page's own width (`dark`).
+ */
 export const viewIdFor = (
   width: number,
-  taken: readonly { readonly id: string }[]
+  taken: readonly { readonly id: string }[],
+  options: {
+    readonly pageWidth?: number | undefined;
+    readonly theme?: string | undefined;
+  } = {}
 ): string => {
-  const base = `w${Math.round(width)}`;
+  const rounded = Math.round(width);
+  const word = options.theme === undefined ? "" : themeWord(options.theme);
+  let base = `w${rounded}`;
+  if (word !== "") {
+    base = rounded === options.pageWidth ? word : `${base}-${word}`;
+  }
   let id = base;
   for (let n = 2; taken.some((v) => v.id === id); n += 1) {
     id = `${base}-${n}`;
@@ -433,25 +483,35 @@ export const viewIdFor = (
 };
 
 /**
- * A page's views at these widths, side by side to the right of its frame: one it had at a width
- * keeps its id and its height, a new one is as tall as the frame.
+ * A page's views as asked, side by side to the right of its frame: one it had at the same width
+ * and in the same theme keeps its id and its height, a new one is as tall as the frame.
  */
 export const viewsAt = (
-  widths: readonly number[],
+  asked: readonly ViewAsked[],
   before: readonly FrameView[],
   frame: { readonly height: number; readonly width: number }
 ): FrameView[] => {
   const views: FrameView[] = [];
   let x = frame.width;
-  for (const width of widths) {
+  for (const one of asked) {
+    const { theme, width } = askedOf(one);
     const rounded = Math.round(width);
     const had = before.find(
-      (v) => v.width === rounded && !views.some((w) => w.id === v.id)
+      (v) =>
+        v.width === rounded &&
+        v.theme === theme &&
+        !views.some((w) => w.id === v.id)
     );
     x += FRAME_GAP;
     views.push({
       height: had?.height ?? frame.height,
-      id: had?.id ?? viewIdFor(rounded, views),
+      id:
+        had?.id ??
+        viewIdFor(rounded, views, {
+          pageWidth: frame.width,
+          theme,
+        }),
+      ...(theme !== undefined && { theme }),
       width: rounded,
       x,
       y: 0,
@@ -545,3 +605,52 @@ export const familyOf = <
     (p) => p.canvas === page.canvas && basePathOf(p.path) === base
   );
 };
+
+/**
+ * The theme a frame of a page is drawn in (ADR 0178): its view's, else the page's, else the
+ * canvas's (`defaults.theme`); undefined when none names one, drawn in the stylesheet's own.
+ * Given the design system's themes, a view or a page set to one it does not have is drawn in its
+ * default, the first; the canvas's own is drawn as it is named, as it always was. The canvas, the
+ * pictures and the page PNGs all ask here, so a frame is in one theme wherever it is drawn.
+ */
+export const frameThemeOf = (
+  frame: Pick<FrameLayout, "theme" | "views"> | undefined,
+  view: string | null,
+  canvas: string | undefined,
+  themes?: readonly string[]
+): string | undefined => {
+  const own =
+    (view === null ? undefined : viewOf(frame, view)?.theme) ?? frame?.theme;
+  if (own === undefined) {
+    return canvas;
+  }
+  return themes === undefined || themes.includes(own) ? own : themes[0];
+};
+
+/**
+ * The theme a view or a page is set to that the design system's `themes` do not have, which is
+ * drawn in their default (`frameThemeOf`); undefined when it has none of its own, or one there is.
+ */
+export const goneThemeOf = (
+  frame: Pick<FrameLayout, "theme" | "views"> | undefined,
+  view: string | null,
+  themes: readonly string[]
+): string | undefined => {
+  const own =
+    (view === null ? undefined : viewOf(frame, view)?.theme) ?? frame?.theme;
+  return own === undefined || themes.includes(own) ? undefined : own;
+};
+
+const viewOf = (
+  frame: Pick<FrameLayout, "views"> | undefined,
+  view: string
+): FrameView | undefined => frame?.views?.find((v) => v.id === view);
+
+/**
+ * Whether a page is drawn at more than one width: a view at another width than its frame's. A
+ * view in another theme at the page's width draws the page at its one width, so an edit there
+ * still lands as on a page without views (ADR 0036, 0178).
+ */
+export const drawnAtWidths = (
+  frame: Pick<FrameLayout, "views" | "width"> | undefined
+): boolean => (frame?.views ?? []).some((v) => v.width !== frame?.width);

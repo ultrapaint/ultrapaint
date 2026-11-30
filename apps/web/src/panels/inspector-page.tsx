@@ -22,16 +22,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { OptionSelect } from "../components/option-select.tsx";
 import { viewportPresets } from "../lib/presets.ts";
 import {
   behaviourNotesOf,
   openComment,
   useComments,
 } from "../state/comments.ts";
-import { useBreakpoints } from "../state/design-system.ts";
+import { useBreakpoints, useThemes } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
 import { ownFrameOf } from "../state/frame-ref.ts";
-import { addView } from "../state/page-layout.ts";
+import {
+  addView,
+  frameThemeIn,
+  setPageTheme,
+  themeViewsOf,
+} from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { selectPage } from "../state/selection.ts";
 import { Row, Section } from "./inspector-fields.tsx";
@@ -48,15 +54,65 @@ const DEVICES = viewportPresets.flatMap((p) =>
 );
 
 /**
+ * The theme the page is drawn in (ADR 0178): its own, else its canvas's, else the design system's
+ * default. Picking the canvas's draws the page in it again, following the canvas. Shown when the
+ * design system has two themes or more, and for a page set to a theme it no longer has, which is
+ * drawn in the default and said to be gone.
+ */
+export const ThemeRow = ({ pageId }: { pageId: string }) => {
+  const themes = useThemes();
+  const own = useEditor((s) => s.frames[pageId]?.theme);
+  const canvas = useEditor((s) => s.layout.defaults?.theme);
+  if (!themes) {
+    return null;
+  }
+  const gone = own !== undefined && !themes.includes(own);
+  if (themes.length < 2 && !gone) {
+    return null;
+  }
+  const inherited =
+    canvas !== undefined && themes.includes(canvas) ? canvas : themes[0];
+  const options = [
+    ...themes.map((t) => ({ label: t, value: t })),
+    ...(gone
+      ? [{ label: `${own} (not in the design system)`, value: own }]
+      : []),
+  ];
+  return (
+    <Row label="Theme">
+      <OptionSelect
+        onChange={(t) => setPageTheme(pageId, t === inherited ? null : t)}
+        options={options}
+        value={own ?? inherited ?? ""}
+      />
+    </Row>
+  );
+};
+
+const useThemeViews = (pageId: string) => {
+  const themes = useThemes();
+  const page = useEditor((s) => s.frames[pageId]);
+  const theme = useEditor((s) => frameThemeIn(s, pageId, themes));
+  return themes && page
+    ? themeViewsOf(page, themes, theme ?? themes[0] ?? "")
+    : [];
+};
+
+/**
  * How many views the page is drawn in beside its frame (ADR 0036), and a menu that adds one: at a
- * device's width, or where a breakpoint of the design system starts. The view added is selected,
- * so what is edited next lands at its breakpoint.
+ * device's width, where a breakpoint of the design system starts, or in another of its themes at
+ * the page's width or a view's (ADR 0178). The view added is selected, so what is edited next
+ * lands at its breakpoint.
  */
 export const ViewsRow = ({ pageId }: { pageId: string }) => {
   const count = useEditor((s) => s.frames[pageId]?.views?.length ?? 0);
   const breakpoints = useBreakpoints();
-  const add = (width: number, height?: number) => {
-    const view = addView(pageId, width, height);
+  const themeViews = useThemeViews(pageId);
+  const add = (
+    width: number,
+    options?: { height?: number; theme?: string }
+  ) => {
+    const view = addView(pageId, width, options);
     if (view) {
       selectPage(view);
     }
@@ -85,7 +141,7 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
               return (
                 <DropdownMenuItem
                   key={d.value}
-                  onClick={() => add(d.size.width, d.size.height)}
+                  onClick={() => add(d.size.width, { height: d.size.height })}
                 >
                   <Icon />
                   <span className="flex-1">{d.label}</span>
@@ -106,6 +162,27 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
                     <span className="flex-1">{b.name}</span>
                     <span className="font-body-small text-muted-foreground tabular-nums">
                       {b.min}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </>
+          ) : null}
+          {themeViews.length > 0 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>In another theme</DropdownMenuLabel>
+                {themeViews.map((v) => (
+                  <DropdownMenuItem
+                    key={`${v.theme}:${v.width}`}
+                    onClick={() =>
+                      add(v.width, { height: v.height, theme: v.theme })
+                    }
+                  >
+                    <span className="flex-1">{v.theme}</span>
+                    <span className="font-body-small text-muted-foreground tabular-nums">
+                      {v.width}
                     </span>
                   </DropdownMenuItem>
                 ))}

@@ -15,12 +15,14 @@ import type {
   DesignSystemEdit,
   DesignSystemEditInput,
 } from "@ultrapaint/contracts/design-system-edit";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import {
   type Breakpoint,
   breakpointsOf,
 } from "@ultrapaint/design-document/breakpoints";
 import { applyEdits } from "@ultrapaint/design-document/design-system-edits";
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { api } from "./connection.ts";
 import { reportError } from "./project.ts";
 import { follow } from "./server-data.ts";
@@ -236,3 +238,12 @@ export const currentBreakpoints = () =>
 
 export const useBreakpoints = () =>
   useDesignSystem((s) => breakpointsFor(s.designSystem));
+
+/**
+ * The design system's themes (ADR 0028), the default first, the same list while they stay the
+ * same; undefined while no design system is read.
+ */
+export const useThemes = (): readonly string[] | undefined =>
+  useDesignSystem(
+    useShallow((s) => (s.designSystem ? themesOf(s.designSystem) : undefined))
+  );

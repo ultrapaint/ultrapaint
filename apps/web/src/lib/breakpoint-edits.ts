@@ -7,6 +7,7 @@
  * frame is drawn at: the edit goes where the value comes from, so what changes is what is seen.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
+import { drawnAtWidths } from "@ultrapaint/contracts/canvas-layout";
 import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
 import {
   breakpointBelow,
@@ -23,13 +24,15 @@ import { frameRefOf, pageOfRef } from "../state/frame-ref.ts";
 import { frameBreakpoint, useFrameBreakpoint } from "../state/selection.ts";
 import { unsetValueOf } from "./node-fields.ts";
 
+/** Whether the page a frame shows is drawn at more than one width (`drawnAtWidths`). */
 const viewsIn = (frames: EditorState["frames"], frame: string) => {
   const page = pageOfRef(frameRefOf(frame));
-  return page !== null && (frames[page]?.views?.length ?? 0) > 0;
+  return page !== null && drawnAtWidths(frames[page]);
 };
 
 /**
- * Whether the page a frame shows is drawn in views: its edits then land where they are made. A
+ * Whether the page a frame shows is drawn in views at other widths: its edits then land where
+ * they are made. A view in another theme at the page's width does not count (ADR 0178). A
  * component edited in place at one of its variants is one too: its edits land on the variant.
  */
 export const hasViews = (frame: string) =>

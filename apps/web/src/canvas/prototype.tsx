@@ -42,6 +42,7 @@ import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { goTo } from "../state/location.ts";
+import { useFrameDefaults } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { commentCursor, PrototypeComments, placeComment } from "./comments.tsx";
 import { useFrameDrawing, useFrameError } from "./editor-frame.ts";
@@ -298,7 +299,8 @@ export const Prototype = () => {
     activePage ? s.docs[activePage] : undefined
   );
   const designSystem = useDesignSystem((s) => s.designSystem);
-  const defaults = useEditor((s) => s.layout.defaults);
+  // The page in its own theme, as its frame draws it (ADR 0178).
+  const defaults = useFrameDefaults(activePage);
   useFrameDrawing(
     shown ? frameIdOf(canvas) : null,
     pageRequest({
