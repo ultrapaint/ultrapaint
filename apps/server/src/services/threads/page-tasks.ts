@@ -54,7 +54,7 @@ import { PagesService } from "../pages.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import { componentBody, memberLines } from "./agent-docs.ts";
-import { type AgentWays, handoffCall } from "./agent-ways.ts";
+import { type AgentWays, handoffCall, ownFiles } from "./agent-ways.ts";
 import { designsOnly, stackStep } from "./first-implementation.ts";
 import {
   needsTools,
@@ -451,6 +451,14 @@ const whereOf = (page: Page) => {
     : `It serves ${page.route} in the design's prototype.`;
 };
 
+/** Where a note or a comment is pinned, as a task's list starts its line: `on Hello (heading): `. */
+const pinnedOn = (n: Note) => {
+  if (!n.element) {
+    return n.nodeId ? `on ${n.nodeId}: ` : "";
+  }
+  return n.nodeId ? `on ${n.element} (${n.nodeId}): ` : `on ${n.element}: `;
+};
+
 const notesSection = (
   notes: readonly Note[],
   on: "page" | "component" = "page"
@@ -458,17 +466,23 @@ const notesSection = (
   if (notes.length === 0) {
     return "";
   }
-  const where = (n: (typeof notes)[number]) => {
-    if (!n.element) {
-      return "";
-    }
-    return n.nodeId ? `on ${n.element} (${n.nodeId}): ` : `on ${n.element}: `;
-  };
   return `
 Behaviour notes on the ${on}, what the code must do that the design cannot show:
-${notes.map((n) => `- ${where(n)}${n.text}`).join("\n")}
+${notes.map((n) => `- ${pinnedOn(n)}${n.text}`).join("\n")}
 `;
 };
+
+/**
+ * A page's open plain comments (UP-235), listed in full with their ids: what the designer asked
+ * or said on it, which the build answers in their threads.
+ */
+const commentsSection = (comments: readonly Note[]) =>
+  comments.length > 0
+    ? `
+Open comments on the page, what the designer asked or said, or where a build departed from the design:
+${comments.map((c) => `- ${pinnedOn(c)}${c.text} (id ${c.id})`).join("\n")}
+`
+    : "";
 
 const statesSection = (states: readonly Page[]) =>
   states.length > 0
@@ -540,7 +554,8 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
   /**
    * Implement (ADR 0030): a page or a component turned into the application's code. A
    * design implemented before is given with what changed since, its behaviour notes and its
-   * states; the agent marks it implemented when it is done.
+   * states, a page with its open comments; the agent answers those, marks it implemented when it
+   * is done, and writes where its code departs from the design on the page (UP-235).
    */
   const implement = ({ canvas, extra, target }: ImplementTask) =>
     project.use(
@@ -559,13 +574,11 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
         }
         const { pages } = yield* (yield* PagesService).list;
         const components = yield* (yield* ComponentService).components;
-        return yield* implementPage(
-          design.page,
-          pages,
-          components,
+        return yield* implementPage(design.page, pages, components, {
+          comments: yield* designTargets.comments(design),
+          extra,
           notes,
-          extra
-        );
+        });
       })
     );
 
@@ -1022,9 +1035,14 @@ ${used.map(waitingLine).join("\n")}
     page: Page,
     pages: readonly Page[],
     files: readonly ComponentFile[],
-    notes: readonly Note[],
-    extra: string | undefined
+    asked: {
+      readonly comments: readonly Note[];
+      readonly extra: string | undefined;
+      readonly notes: readonly Note[];
+    }
   ) {
+    const { comments, extra, notes } = asked;
+    const { settings } = yield* RepoPaths;
     const state = yield* Effect.orElseSucceed(
       (yield* DocumentService).get(page.id),
       () => null
@@ -1048,11 +1066,12 @@ The design is what it looks like and which states it has; what it does (data, pe
 validation, what a button calls) is the code's, and the behaviour notes below say what is wanted.
 
 ${before}
-${notesSection(notes)}${statesSection(states)}${ownedSection(owned)}${tokens.section}
+${notesSection(notes)}${commentsSection(comments)}${statesSection(states)}${ownedSection(owned)}${tokens.section}
 ${designOf(state?.root ?? null, ways, page)}
 
 ${codeRules}
 ${textStyles(styles)}
+${ownFiles(settings.designsDir)}
 ${numbered([
   `Find where the application's pages live and how its routes are declared${before.startsWith("It was") ? ", starting from the files that implement it" : ""}. If it is not clear
    where this page belongs, ask the user before writing anything.`,
@@ -1064,8 +1083,13 @@ ${numbered([
    where the application has none, write one in its component library's way.`,
   `Implement each behaviour note with the application's own services, guards and data; ask the
    user where one is unclear rather than inventing it.`,
+  comments.length > 0
+    ? `Answer each comment above that the build answers: ${ways.replyToComment(page.canvas)}.`
+    : null,
   "Run the repository's type check and linter on what you changed.",
   `Once it is done, ${ways.markImplemented(named(page.id))}`,
+  `Where the build departs from the design (a step added, a block left out, a different
+   component), ${ways.noteDeparture(named(page.id))}, so the designer finds it among the page's comments.`,
   "End with a short summary, and what the design asked for that the code could not do.",
 ])}
 ${userAdds(extra)}</ultrapaint-task>`;

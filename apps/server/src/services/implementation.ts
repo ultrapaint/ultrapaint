@@ -67,7 +67,10 @@ import { PagesService } from "./pages.ts";
 import { RepoPaths } from "./repo-paths.ts";
 import { handoffCall } from "./threads/agent-ways.ts";
 
-/** A behaviour note as the design's hash and an implementation task carry it. */
+/**
+ * A comment pinned on a design as an implementation task carries it: a behaviour note, which the
+ * design's hash takes in, or a page's plain comment (UP-235).
+ */
 export interface Note {
   readonly element: string | null;
   readonly id: string;
@@ -75,7 +78,7 @@ export interface Note {
   readonly text: string;
 }
 
-/** A page's behaviour note, a comment pinned on it (ADR 0030). */
+/** A comment pinned on a page, as a task carries it (ADR 0030). */
 export const commentNote = (c: Comment): Note => ({
   element: c.element,
   id: c.id,
@@ -83,13 +86,23 @@ export const commentNote = (c: Comment): Note => ({
   text: c.text,
 });
 
-/** A page's open behaviour notes: the comments of its canvas pinned on it, a resolved one done. */
-export const pageNotes = (page: Page, comments: readonly Comment[]): Note[] =>
-  comments
-    .filter(
-      (c) => c.page === page.path && c.kind === "behaviour" && !c.resolved
-    )
-    .map(commentNote);
+/** The open comments of a kind of a canvas's that are pinned on a page, a resolved one done. */
+const openOnPage =
+  (kind: Comment["kind"]) =>
+  (page: Page, comments: readonly Comment[]): Note[] =>
+    comments
+      .filter((c) => c.page === page.path && c.kind === kind && !c.resolved)
+      .map(commentNote);
+
+/** A page's open behaviour notes. */
+export const pageNotes = openOnPage("behaviour");
+
+/**
+ * A page's open plain comments (UP-235): what the designer asked or said on it, which an
+ * implementation answers in their threads. Not part of the design's hash: talk, not what the code
+ * must do.
+ */
+export const pageComments = openOnPage("comment");
 
 /** A component's behaviour note as a page's reads: its part where a node's name would be. */
 export const componentNote = (n: ComponentNote): Note => ({

@@ -44,7 +44,7 @@ import { RepoPaths } from "../repo-paths.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
-import { type AgentWays, agentWays } from "./agent-ways.ts";
+import { type AgentWays, agentWays, ownFiles } from "./agent-ways.ts";
 
 /**
  * A style by name, with its steps at the breakpoints, smallest first (ADR 0160): `Heading xl (sm:
@@ -219,7 +219,8 @@ const roleOf = (purpose: ThreadPurpose, designsDir: string, ways: AgentWays) =>
   purpose === "implement"
     ? `This thread implements: it turns designs into the application's code, and may write the
 whole repository. The design is what the UI looks like and which states it has; what it does is
-the code's. Token values are the design's: to bring one the code does not have yet over, ${ways.exportTokens("named")}; never the other way without asking. When a design is implemented, ${ways.markImplemented("the page, or component:<Name>")}`
+the code's. Token values are the design's: to bring one the code does not have yet over, ${ways.exportTokens("named")}; never the other way without asking. When a design is implemented, ${ways.markImplemented("the page, or component:<Name>")}
+${ownFiles(designsDir)}`
     : `This thread designs: its work is the design, in ${designsDir}. It may write the rest of the
 repository too (the application's code, its docs, its configuration) when the user asks for it.
 The design is what the UI looks like and which states it has; what it does — data, permissions,

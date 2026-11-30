@@ -27,6 +27,13 @@ the server's instructions), 0015 (`/implement`), 0019 (page states beside varian
 > `list_comments` without a canvas lists every canvas's comments, each with its canvas. Ready
 > still means what it meant: only the person marks it.
 
+> Amended 2026-11-30 (UP-235): `note`'s flag that the code moved away from the design is a plain
+> comment on the node (`plain`), not a behaviour note, which the next `/implement` would carry as
+> a requirement; a component takes none. The Implement task lists a page's open comments beside
+> its behaviour notes, asks for a reply to each the build answers and for that flag on each node
+> where the build departs, and says that marking, notes and replies write only Ultrapaint's own
+> files (0087), which they do even when those files are kept out of the repository's commits.
+
 ## Context
 
 `/implement` put a page's whole tree in a prompt and kept nothing: the next change to the design

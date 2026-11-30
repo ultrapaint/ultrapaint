@@ -104,6 +104,77 @@ describe("a design target, named once", () => {
       })
     );
 
+    it.effect(
+      "writes a departure as a plain comment on its node, which the next task lists as a comment and not as what the code must do (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          assert.strictEqual(
+            yield* handoff({
+              action: "note",
+              node: "heading",
+              plain: true,
+              target: "/home",
+              text: "Greets by first name, which the design does not show",
+            }),
+            "Commented on designs/home.page.json (heading)."
+          );
+          const { comments } = yield* project(CommentsService, (c) =>
+            c.list("")
+          );
+          const departure = comments.find((c) =>
+            c.text.startsWith("Greets by first name")
+          );
+          assert.strictEqual(departure?.kind, "comment");
+          assert.strictEqual(departure?.nodeId, "heading");
+          assert.strictEqual(departure?.page, "home.page.json");
+          const implement = yield* implementTask("/home");
+          assert.include(
+            implement,
+            `- on Hello (heading): Greets by first name, which the design does not show (id ${departure?.id})`
+          );
+          assert.notInclude(implement, "Behaviour notes on the page");
+        })
+    );
+
+    it.effect(
+      "leaves a page implemented when a departure is written on it after marking (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          yield* handoff({
+            action: "mark",
+            files: ["ui/button.tsx"],
+            target: "/home",
+          });
+          yield* handoff({
+            action: "note",
+            node: "heading",
+            plain: true,
+            target: "/home",
+            text: "A breadcrumb above it, which the design does not have",
+          });
+          const item = yield* project(ImplementationService, (i) =>
+            i.item("home.page.json")
+          );
+          assert.strictEqual(item.status, "implemented");
+        })
+    );
+
+    it.effect(
+      "refuses a plain comment on a component, which carries behaviour notes only (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          assert.include(
+            yield* refusal({
+              action: "note",
+              plain: true,
+              target: "Button",
+              text: "Spins",
+            }),
+            "a component takes no comments"
+          );
+        })
+    );
+
     it.effect("refuses a node reference and another node", () =>
       Effect.gen(function* () {
         assert.include(

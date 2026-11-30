@@ -391,7 +391,10 @@ refactor and the board view left.
   through it whichever way they are kept: a page's are comments pinned on it, resolved when done
   (written through a tool, with no **spot**, `hasSpot`, they are not pinned on the canvas: ADR
   0085), and listed in the inspector's Behaviour section of what they are on (ADR 0086);
-  a component's are in its file, deleted when done. A design not marked ready and not
+  a component's are in its file, deleted when done. A **departure** is where an implementation's
+  code moved away from the design (a step added, a block left out), written on the page's node as a
+  plain comment (`handoff`'s `note` with `plain`, UP-235), never a behaviour note, which the next
+  implementation would take for a requirement. A design not marked ready and not
   implemented is a **draft** of the link (ADR 0030), which `handoff`'s list gives after the
   others: not a page without a route, the **draft** of the prototype.
 - **Update from code**: a page or a component brought up to date from the code that draws it (ADR

@@ -93,6 +93,14 @@ tool can do what was asked, say so in your reply, naming what, and leave the fil
 export const DRAW_STATE = `${TOOLS.duplicate_page} copies the page beside it, node ids kept and no URL,
 and ${TOOLS.rename_page} names it for its state`;
 
+/**
+ * What marking, notes and replies write (UP-235): Ultrapaint's own files only, whose history is
+ * its own, git or not (ADR 0087), so "do not commit the designs" never reads as "do not touch
+ * them". The Implement task and the implement thread's role both say it, in these words.
+ */
+export const ownFiles = (designsDir: string) =>
+  `Marking a design implemented, notes and replies write only Ultrapaint's own files, in ${designsDir}, and need no commit: do them even when those files are kept out of the repository's commits, unless the user said not to touch them.`;
+
 /** One part's style at a place of a system component's look, as `ComponentChange` writes it. */
 export const SET_STYLE = `{op:"setStyle", place:{variant:{axis, member}|null, state|null}, slot, style}`;
 
@@ -169,6 +177,12 @@ export interface AgentWays {
   readonly markImplemented: (target: string) => string;
   /** Writing down what the code must do that a design cannot show: a clause, its verb first. */
   readonly noteBehaviour: string;
+  /**
+   * Writing where the code departs from the design on the node it departs at, a plain comment the
+   * designer sees on the canvas and the next implementation does not take for a requirement
+   * (UP-235): a clause, its verb first. The page as the text names it.
+   */
+  readonly noteDeparture: (target: string) => string;
   /** What Define, proposing a design system, works with. */
   readonly proposeWith: string;
   /**
@@ -184,6 +198,11 @@ export interface AgentWays {
    * of earlier work.
    */
   readonly readTheme: (stylesheets: string, before: string) => string;
+  /**
+   * Answering a comment the build answers, and resolving it once its work is done (UP-235): a
+   * clause, its verb first. The canvas the comment is on.
+   */
+  readonly replyToComment: (canvas: string) => string;
   /** Saving the design system with DESIGN.md, and the formats it is written in: a step's text. */
   readonly saveDesignSystem: (designsDir: string) => string;
   /**
@@ -260,6 +279,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   markImplemented: (target) =>
     `mark it implemented: call ${handoffCall("mark")}, target ${target} and files, every repository file you wrote or changed for it. The editor then knows which code implements it, and tells the next implementation what changed.`,
   noteBehaviour: `write it down with ${handoffCall("note")}: on the node it belongs to, or on a component (target component:<Name>, node a part)`,
+  noteDeparture: (target) =>
+    `write it on its node with ${handoffCall("note", "plain true")}, target ${target}, node its id and text what the code does instead and why`,
   proposeWith: `${TOOLS.scan_design_system} has what the theme declares; ${TOOLS.ask_user} puts a card of questions to the user; ${TOOLS.write_design_system} saves the result.`,
   questionTool: TOOLS.ask_user,
   readDesignSystem: () =>
@@ -270,6 +291,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   ) => `Call ${TOOLS.scan_design_system}. It reads the Tailwind v4 @theme blocks of the stylesheets the
    code's tokens are in (${stylesheets}) and answers with a first design system, the files it
    read, and notes on what it could not interpret.${before}`,
+  replyToComment: (canvas) =>
+    `reply in its thread with ${TOOLS.reply_to_comment} (canvas ${JSON.stringify(canvas)}, id as listed), and ${TOOLS.resolve_comment} once its work is done`,
   saveDesignSystem:
     () => `Save it with ${TOOLS.write_design_system}: \`designSystem\` is the design-system.json object and
    \`designMd\` the whole of DESIGN.md. ${TOOLS.get_document_format} with kind "design-system" has its JSON
@@ -322,6 +345,8 @@ page format: ${pageSchema()}`,
   markImplemented: () =>
     "tell the user which files implement it, so they can mark it implemented in the editor.",
   noteBehaviour: "write it down as a comment on the node",
+  noteDeparture: () =>
+    "write it as a comment on its node, saying what the code does instead and why",
   proposeWith:
     "Without the editor's MCP server, read the code yourself, ask in the thread and write the files by hand.",
   questionTool: "your own question tool",
@@ -330,6 +355,8 @@ page format: ${pageSchema()}`,
   readTheme: (stylesheets, before) =>
     `Read the stylesheets the code's tokens are in (${stylesheets})
    and their @theme blocks.${before}`,
+  replyToComment: () =>
+    "say your answer to it in your summary, by its id, for the user to reply in its thread and resolve it in the editor",
   saveDesignSystem: (
     designsDir
   ) => `Write ${designsDir}/${DESIGN_SYSTEM_FILE}, valid against this JSON Schema:

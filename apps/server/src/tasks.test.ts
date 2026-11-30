@@ -15,6 +15,7 @@ import { makeFixture as makeFigma } from "@ultrapaint/figma-import/testing/fixtu
 import { SYSTEM_ROLES } from "@ultrapaint/system-components/default-look";
 import { Effect, FileSystem } from "effect";
 import { OpenProject, ProjectManager } from "./project.ts";
+import { CommentsService } from "./services/comments.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { DesignSystemSetupService } from "./services/design-system-setup.ts";
 import { DesignSystemSyncService } from "./services/design-system-sync.ts";
@@ -37,6 +38,35 @@ import {
   ProjectFixture,
   ProjectTest,
 } from "./testing/project.ts";
+
+/** What the Implement task and the implement thread say of marking, notes and replies (UP-235). */
+const OWN_FILES_LINE =
+  "Marking a design implemented, notes and replies write only Ultrapaint's own files, in designs, and need no commit: do them even when those files are kept out of the repository's commits, unless the user said not to touch them.";
+
+/** The Implement task's departure step, with the tools, last before its summary (UP-235). */
+const DEPARTURE_LAST_RE =
+  /\d\. Where the build departs from the design \(a step added, a block left out, a different component\), write it on its node with handoff with action "note" and plain true, target "home\.page\.json", node its id and text what the code does instead and why, so the designer finds it among the page's comments\. \d\. End with a short summary/;
+
+/** A comment on Home, of a kind, maybe on its heading. */
+const pinOnHome = (
+  kind: "behaviour" | "comment",
+  said: string,
+  nodeId: string | null
+) =>
+  Effect.flatMap(OpenProject, (p) =>
+    p.service(CommentsService)((c) =>
+      c.create({
+        canvas: "",
+        element: nodeId ? "Hello" : null,
+        kind,
+        nodeId,
+        page: "home.page.json",
+        text: said,
+        x: 0,
+        y: 0,
+      })
+    )
+  );
 
 const task = (request: TaskRequest) =>
   Effect.flatMap(AgentTasks, (tasks) => tasks.task(request));
@@ -131,6 +161,82 @@ describe("tasks, with the editor's MCP server", () => {
           yield* reopen({ stylesheets: ["styles/app.css"] });
           const define = yield* textOf({ _tag: "SetupStep", step: "define" });
           assert.include(define, "code's tokens are in (styles/app.css)");
+        })
+    );
+
+    it.effect(
+      "lists the page's open comments in the Implement task beside its behaviour notes, by their ids, a resolved one left out (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          yield* pinOnHome(
+            "behaviour",
+            "Only signed-in users see it",
+            "heading"
+          );
+          const asked = yield* pinOnHome(
+            "comment",
+            "Should this greet by name?",
+            "heading"
+          );
+          const done = yield* pinOnHome("comment", "Bigger, please", null);
+          yield* Effect.flatMap(OpenProject, (p) =>
+            p.service(CommentsService)((c) =>
+              c.update({ canvas: "", id: done.id, resolved: true })
+            )
+          );
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(
+            text,
+            "- on Hello (heading): Only signed-in users see it"
+          );
+          assert.include(
+            text,
+            `Open comments on the page, what the designer asked or said, or where a build departed from the design:\n- on Hello (heading): Should this greet by name? (id ${asked.id})`
+          );
+          assert.notInclude(text, "Bigger, please");
+        })
+    );
+
+    it.effect(
+      "asks the Implement task to answer each comment the build answers in its thread, and resolve it once done (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          const reply =
+            'Answer each comment above that the build answers: reply in its thread with reply_to_comment (canvas "", id as listed), and resolve_comment once its work is done.';
+          // No comment, nothing to answer.
+          assert.notInclude(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            reply
+          );
+          yield* pinOnHome("comment", "Should this greet by name?", "heading");
+          assert.include(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            reply
+          );
+        })
+    );
+
+    it.effect(
+      "asks the Implement task, last before its summary, to write each departure from the design as a plain comment on its node (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.match(text.replaceAll(/\s+/g, " "), DEPARTURE_LAST_RE);
+        })
+    );
+
+    it.effect(
+      "tells the Implement task and the implement thread that marking, notes and replies need no commit (UP-235)",
+      () =>
+        Effect.gen(function* () {
+          assert.include(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            OWN_FILES_LINE
+          );
+          assert.include(
+            (yield* (yield* ProjectBriefing).text("implement")) ?? "",
+            OWN_FILES_LINE
+          );
         })
     );
 
@@ -1351,6 +1457,18 @@ describe("tasks, without the editor's MCP server", () => {
         assert.include(
           implement.text,
           "Once it is done, tell the user which files implement it, so they can mark it implemented in the editor."
+        );
+        // A departure is a comment on its node, written in the file (UP-235).
+        assert.include(
+          implement.text.replaceAll(/\s+/g, " "),
+          "a different component), write it as a comment on its node, saying what the code does instead and why, so the designer finds it among the page's comments."
+        );
+        assert.include(implement.text, OWN_FILES_LINE);
+        // A comment's answer, for the user to give in its thread.
+        yield* pinOnHome("comment", "Should this greet by name?", "heading");
+        assert.include(
+          yield* textOf({ _tag: "Implement", target: "/home" }),
+          "Answer each comment above that the build answers: say your answer to it in your summary, by its id, for the user to reply in its thread and resolve it in the editor."
         );
 
         const adopt = yield* textOf({ _tag: "Adopt", targets: [] });

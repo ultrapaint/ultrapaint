@@ -1,9 +1,9 @@
 /**
  * The link between the designs and their code (ADR 0030), for agents in the editor and outside
  * it: what there is to implement, drafts last, the task that implements one, marking it
- * implemented, writing down behaviour the design cannot show, changing a component as its code
- * now draws it (ADR 0122), and bringing the code's tokens up to the design's (ADR 0028). One
- * tool: every agent carries every tool's schema on every turn.
+ * implemented, writing down behaviour the design cannot show or where the code departs from it,
+ * changing a component as its code now draws it (ADR 0122), and bringing the code's tokens up to
+ * the design's (ADR 0028). One tool: every agent carries every tool's schema on every turn.
  */
 
 import { ComponentChange } from "@ultrapaint/contracts/components";
@@ -52,7 +52,7 @@ const componentNamed = (target: string) => {
 
 const Handoff = Tool.make("handoff", {
   description:
-    'Designs and their code. action "list": all, drafts last; "read": target\'s task; "mark": target implemented by files; "note": what target (node) must do that a design cannot show (text); "change": component target by change {op,…}, renames followed in instances; "export"/"import": token values design→code/code→design, those named or all changed.',
+    'Designs and code. action "list": all, drafts last; "read": target\'s task; "mark": target implemented by files; "note": text on target (node), behaviour a design cannot show, or plain where code departs; "change": component target by change {op,…}; "export"/"import": tokens design→code/code→design, named or all changed.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     action: Schema.Literals(HANDOFF_ACTIONS),
@@ -62,6 +62,8 @@ const Handoff = Tool.make("handoff", {
     files: opt(Schema.Array(Schema.String)),
     /** A page's node, or a component's part. */
     node: opt(Schema.String),
+    /** A note written as a plain comment, where the code departs from the design (UP-235). */
+    plain: opt(Schema.Boolean),
     /** A page (URL or file), or a component as component:Button. */
     target: opt(Schema.String),
     text: opt(Schema.String),
@@ -260,23 +262,36 @@ export const HandoffToolsLive = HandoffTools.toLayer(
 
     /**
      * A behaviour note on a page or one of its nodes, or on a component (a part of it, named as
-     * the node): what the code must do that a design cannot show.
+     * the node): what the code must do that a design cannot show. `plain` writes a plain comment
+     * on a page instead, where the code departs from the design (UP-235).
      */
     const note = Effect.fnUntraced(function* (
       target: DesignTarget,
       node: string | undefined,
-      text: string | undefined
+      text: string | undefined,
+      plain: boolean | undefined
     ) {
       if (!text) {
-        return yield* missing("say in text what the code must do");
+        return yield* missing(
+          plain
+            ? "say in text what the code does instead, and why"
+            : "say in text what the code must do"
+        );
       }
       const added = yield* reported(
-        designTargets((d) => d.addNote(target, text, node))
+        designTargets((d) =>
+          d.addNote(target, text, {
+            ...(node !== undefined && { node }),
+            ...(plain !== undefined && { plain }),
+          })
+        )
       );
       const on =
         target._tag === "Component" ? target.component.name : target.page.file;
       const where = added.nodeId ?? added.element;
-      return { text: `Noted on ${on}${where ? ` (${where})` : ""}.` };
+      return {
+        text: `${plain ? "Commented" : "Noted"} on ${on}${where ? ` (${where})` : ""}.`,
+      };
     });
 
     /**
@@ -420,6 +435,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
         change: given,
         files,
         node,
+        plain,
         target,
         text,
         tokens,
@@ -440,7 +456,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
         if (action === "mark") {
           return yield* mark(targetId(named), files);
         }
-        return yield* note(named, node, text);
+        return yield* note(named, node, text, plain);
       }),
     });
   })
