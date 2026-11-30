@@ -73,8 +73,10 @@ import {
 import {
   answeredRound,
   bySeverity,
+  checkedOnSecondLook,
   type Decline,
   declinedChecksOf,
+  declinedEverything,
   declinedOf,
   endedRound,
   type Found,
@@ -226,6 +228,10 @@ interface RoundState {
   readonly characters: number;
   readonly found: Found[];
   readonly id: string;
+  /**
+   * The models in it, by key: those that looked or tried to, stand-ins included, and in a closing
+   * round the look's before it too, so that none of them stands in (ADR 0172).
+   */
   readonly inRound: Set<string>;
   readonly left: string[];
   /**
@@ -243,6 +249,8 @@ interface Spent {
   readonly characters: number;
   readonly sessions: number;
 }
+
+const NOTHING_SPENT: Spent = { characters: 0, sessions: 0 };
 
 /** The characters of text a prompt has; its pictures are none. */
 const charactersOf = (prompt: readonly ContentBlock[]) =>
@@ -388,7 +396,7 @@ export class ReviewLoop extends Context.Service<
         threadId: string,
         reason: ReviewEnd
       ) {
-        const run = spent.get(threadId) ?? { characters: 0, sessions: 0 };
+        const run = spent.get(threadId) ?? NOTHING_SPENT;
         spent.delete(threadId);
         yield* log.log(
           "agent",
@@ -553,8 +561,7 @@ export class ReviewLoop extends Context.Service<
             : secondLookPages(
                 fresh.length === 0 ? last : fresh,
                 last,
-                checking,
-                ({ file }): LookedPage => ({ file })
+                checking
               );
         if (pages.length > 0) {
           lastPages.set(threadId, pages);
@@ -594,19 +601,25 @@ export class ReviewLoop extends Context.Service<
           return null;
         }
         const since = lastRoundAt(items);
+        const lastFindings = run.rounds.at(-1)?.findings ?? [];
         // The reviewers' findings only: a second look is never shown the checks' (ADR 0081).
-        const answered = (run.rounds.at(-1)?.findings ?? []).filter(
+        const answered = lastFindings.filter(
           (f) => isSent(f) && f.check === undefined
         );
-        const open = answered.filter((f) => f.declined === undefined);
         const { answering } = run;
         const { changed, pages } = yield* lookAt(
           paths,
           threadId,
           since,
-          answering === undefined ? undefined : answered
+          answering === undefined
+            ? undefined
+            : checkedOnSecondLook(lastFindings)
         );
-        if (answering !== undefined && !changed && open.length === 0) {
+        if (
+          answering !== undefined &&
+          !changed &&
+          declinedEverything(lastFindings)
+        ) {
           // Every finding declined and no page changed: a second look would find what the first
           // did, so the run ends there (ADR 0172).
           yield* patchRound(threadId, answering.id, (item) => ({
@@ -628,7 +641,7 @@ export class ReviewLoop extends Context.Service<
             answering?.id
           ),
           number: run.rounds.length + 1,
-          open,
+          open: answered.filter((f) => f.declined === undefined),
           pages,
           previous: run.rounds.map(roundOf),
           request: run.request,
@@ -777,10 +790,7 @@ export class ReviewLoop extends Context.Service<
       ): Effect.Effect<void> =>
         Effect.gen(function* () {
           const key = formatReviewModel(model);
-          const run = spent.get(review.threadId) ?? {
-            characters: 0,
-            sessions: 0,
-          };
+          const run = spent.get(review.threadId) ?? NOTHING_SPENT;
           spent.set(review.threadId, {
             characters: run.characters + state.characters,
             sessions: run.sessions + 1,
@@ -1173,7 +1183,7 @@ export class ReviewLoop extends Context.Service<
                 ),
                 // A round stopped ends the run; none started, the run goes on.
                 Effect.suspend(() =>
-                  shared.review?.current == null
+                  (shared.review?.current ?? null) === null
                     ? Effect.void
                     : settle(threadId, "stopped")
                 )

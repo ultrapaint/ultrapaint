@@ -445,9 +445,7 @@ describe("a design's review", () => {
   test("ends declined, starting no reviewer, when the designer declined every finding and changed no page (UP-223)", () =>
     Effect.gen(function* () {
       const agents = yield* ScriptedAgents;
-      const { designer, threadId } = yield* designed({
-        review: { findingsLog: true },
-      });
+      const { designer, threadId } = yield* designed();
       const first = yield* nextReviewer;
       yield* first.turn.say(
         answer([finding("Uneven gap"), finding("Loud title")], false)
@@ -472,7 +470,24 @@ describe("a design's review", () => {
         (yield* spentOn(threadId)).map((s) => s.sessions),
         [1]
       );
-      // The log keeps what the designer did with each.
+    }));
+
+  test("logs each finding of a review that ended declined as the designer declined it (UP-223)", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* designed({
+        review: { findingsLog: true },
+      });
+      const first = yield* nextReviewer;
+      yield* first.turn.say(
+        answer([finding("Uneven gap"), finding("Loud title")], false)
+      );
+      yield* first.turn.end();
+      const declining = yield* designer.nextTurn;
+      yield* declining.say(
+        "Declined: 1 — the grid sets that gap\nDeclined: 2 — the brand is loud"
+      );
+      yield* declining.end();
+      yield* threadWhen(threadId, reviewEnded);
       assert.deepStrictEqual(
         (yield* logged).map((l) => [l.title, l.designer]),
         [

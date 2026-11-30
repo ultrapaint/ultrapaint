@@ -138,12 +138,7 @@ describe("the run card", () => {
     };
     const approvedFirst: ReviewItem = {
       ...first,
-      reviewers: [
-        {
-          ...first.reviewers[0],
-          approved: true,
-        } as ReviewItem["reviewers"][number],
-      ],
+      reviewers: first.reviewers.map((r) => ({ ...r, approved: true })),
     };
     expect(runSteps(building, [approvedFirst, closing], "")[2]).toMatchObject({
       detail: "Approved by both · 98 · 2 rounds",

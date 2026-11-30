@@ -38,6 +38,7 @@ import {
 } from "@ultrapaint/contracts/threads";
 import { Effect, Option, Schema } from "effect";
 import { ANSWERS_HEADING, answersText } from "../threads/elicitation.ts";
+import type { LookedPage } from "./review-scope.ts";
 
 /** One round of a review as the transcript keeps it. */
 export type ReviewItem = Extract<ThreadItem, { readonly kind: "review" }>;
@@ -451,28 +452,54 @@ export const handsToAll = (options: {
 };
 
 /**
- * The pages a second look is given (ADR 0172): of those the round would look at, and those the last
- * looked at, the pages a finding it checks is on, each once. A page the turns didn't change is
- * named without what they touched. All of the round's, as before, when a finding stored before it
- * kept its pages says nothing of where it is.
+ * The findings a round sent that a second look checks (ADR 0172): the review models' it sent,
+ * fixed or declined, and the checks' it sent that the designer didn't decline, which are measured
+ * again. Declined ones of the checks are remembered as declined (ADR 0156), and a check's carried
+ * was never this round's to send.
  */
-export const secondLookPages = <P extends { readonly file: string }>(
+export const checkedOnSecondLook = (
+  findings: readonly RoundFinding[]
+): readonly RoundFinding[] =>
+  findings.filter((f) =>
+    f.check === undefined
+      ? isSent(f)
+      : f.carried !== true && f.declined === undefined
+  );
+
+/**
+ * Whether the designer declined every finding a round sent it, the checks' included (ADR 0172):
+ * with no page changed, a second look would find what the first did.
+ */
+export const declinedEverything = (findings: readonly RoundFinding[]) =>
+  checkedOnSecondLook(findings).every((f) => f.declined !== undefined);
+
+/**
+ * The pages a second look is given (ADR 0172): of those the round would look at, and those the last
+ * looked at, the pages a finding it checks is on (a review model's by its pages, a check's by its
+ * places), each once. A page the turns didn't change is named without what they touched. The
+ * round's own, as before, when a finding stored before it kept its pages says nothing of where it
+ * is, or when none of those pages is one the round could show (the server restarted meanwhile).
+ */
+export const secondLookPages = (
   /** What the round would look at: the pages whose tree the turns changed, else the last's. */
-  pages: readonly P[],
+  pages: readonly LookedPage[],
   /** What the last round looked at. */
-  last: readonly P[],
-  checking: readonly Pick<RoundFinding, "pages">[],
-  untouched: (page: P) => P
-): readonly P[] => {
-  if (checking.some((f) => f.pages === undefined)) {
+  last: readonly LookedPage[],
+  checking: readonly Pick<RoundFinding, "check" | "pages" | "places">[]
+): readonly LookedPage[] => {
+  const on = checking.map((f) =>
+    f.check === undefined ? f.pages : f.places?.map((p) => p.page)
+  );
+  if (on.some((onPages) => onPages === undefined)) {
     return pages;
   }
-  const wanted = new Set(checking.flatMap((f) => f.pages ?? []));
+  const wanted = new Set(on.flat());
   const files = new Set(pages.map((p) => p.file));
-  return [
+  const checked = [
     ...pages,
-    ...last.filter((p) => !files.has(p.file)).map(untouched),
+    ...last.filter((p) => !files.has(p.file)).map(({ file }) => ({ file })),
   ].filter((p) => wanted.has(p.file));
+  return checked.length > 0 ? checked : pages;
 };
 
 /** Why the review ended, as the transcript says it. */

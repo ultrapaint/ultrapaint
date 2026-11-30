@@ -516,19 +516,19 @@ refactor and the board view left.
   sign-off); a cap ends a loop that isn't converging. **Each round** says who of them reviews while the designer works (one, in turn,
   all), **approval** who must approve at the end (all, or the round's own) (ADR 0061). Contracts'
   `review` (`sectionScore`, `pageScore`, `verdictOf`, `ReviewSettings`, `reviewersOfRound`).
-- **Review level**: a name for the usual review (ADR 0063): Off, Quick (the first model looks,
-  then checks the fixes), Standard (one model looks, in turn; then all check the fixes),
-  Thorough (all look, then all check), or Custom for any other settings or a goal (contracts'
-  `levelOf`, `withLevel`). A **first look** sends the designer blockers and majors only; the
-  **second look** says which of them aren't fixed, gives back one the designer declined only as a
-  blocker, and adds only new blockers; two rounds at most. A review model gives every blocker
-  and major and at most three minors a page. A satisfied first look while every model is to
-  approve hands the pages to the **closing round**, the models that weren't in it; a designer
-  that declined every finding and changed no page ends the run **declined** (ADR 0172). A round looks at the pages whose tree
-  the turns it covers changed, a page only moved, renamed or copied left out, and is told the
-  **touched nodes** on each (design-document's `touchedNodes`), which a first look judges, and the
-  **fixes asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0171). Set per
-  project in Settings › Settings › Review and per design by the **Review chip** in the composer's tray.
+- **Review level**: a name for the usual review (ADR 0063): Off, Quick (the first model looks, then
+  checks the fixes), Standard (one model looks, in turn; then all check the fixes), Thorough (all
+  look, then all check), or Custom for any other settings or a goal (contracts' `levelOf`,
+  `withLevel`). A **first look** sends the designer blockers and majors only; the **second look**
+  says which of them aren't fixed, gives back one the designer declined only as a blocker, and adds
+  only new blockers; two rounds at most. A review model gives every blocker and major and at most
+  three minors a page. A satisfied first look while every model is to approve hands the pages to the
+  **closing round**, the models that weren't in it; a designer that declined every finding and
+  changed no page ends the run **declined** (ADR 0172). A round looks at the pages whose tree the
+  turns it covers changed, a page only moved, renamed or copied left out, and is told the **touched
+  nodes** on each (design-document's `touchedNodes`), which a first look judges, and the **fixes
+  asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0171). Set per project in
+  Settings › Settings › Review and per design by the **Review chip** in the composer's tray.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
   review loop adds, shown together as the **run card** (web's `design-run.ts`). A round waits

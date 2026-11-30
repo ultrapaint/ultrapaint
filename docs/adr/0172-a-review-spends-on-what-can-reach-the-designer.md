@@ -32,17 +32,23 @@ with a finding to check.
    log (ADR 0066) keeps some minors, the kind of finding the lab's gaps often come from. The lab's
    section reviewer has its own prompt and is unchanged.
 2. **A designer that declined every finding and changed no page ends the run, `declined`.** When
-   the round due answers one whose sent reviewers' findings were all declined, and no page's tree
-   changed (ADR 0171), no reviewer starts: the answered round's `end` is `declined`
-   (`ReviewEnd`), and the card says "Declined: the designer declined every finding". Not
-   "approved", which would say the reviewers agreed. A decline the person kept when asked (ADR
-   0157) is still the designer's answer, and ends the run the same way. A designer that declined
-   everything and still changed a page gets its second look, told the declines (UP-224).
+   the round due answers one whose sent findings were all declined, the reviewers' and the
+   checks' (`declinedEverything`), and no page's tree changed (ADR 0171), no reviewer starts: the
+   answered round's `end` is `declined` (`ReviewEnd`), and the card says "Declined: the designer
+   declined every finding". Not "approved", which would say the reviewers agreed. A decline the
+   person kept when asked (ADR 0157) is still the designer's answer, and ends the run the same
+   way. A designer that declined everything and still changed a page gets its second look, told
+   the declines (UP-224); one that fixed a check's finding gets it too, for the checks to measure
+   again.
 3. **A second look is given only the pages with a finding it checks.** A round's finding keeps
-   its pages (ADR 0171). A second look's pages are those, of the pages the round would look at
-   and those the last round looked at, that a finding it checks (sent and fixed, or declined) is
-   on (`secondLookPages`). A page the turns didn't change is named without touched nodes. A
-   finding stored before it kept its pages leaves the round's pages as they were.
+   its pages (ADR 0171), a check's its places (ADR 0156). A second look checks the reviewers'
+   findings the round sent, fixed or declined, and the checks' it sent that the designer didn't
+   decline (`checkedOnSecondLook`); the review models are still shown only the reviewers' (ADR
+   0081). Its pages are those, of the pages the round would look at and those the last round
+   looked at, that one of these findings is on (`secondLookPages`). A page the turns didn't
+   change is named without touched nodes. A finding stored before it kept its pages, or pages
+   none of which the round could show (the server restarted), leave the round's pages as they
+   were.
 4. **The closing round is the review models that weren't in the first look.** When a first look
    is satisfied while every model is to approve (`handsToAll`), the models that weren't in its
    round, neither looked nor tried to, take the closing round on the pages as they stand. A model

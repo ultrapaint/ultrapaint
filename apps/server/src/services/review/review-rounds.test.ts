@@ -1,13 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
 import { CATEGORIES, formatReviewModel } from "@ultrapaint/contracts/review";
 import type { RoundFinding, ThreadItem } from "@ultrapaint/contracts/threads";
+import type { TouchedNode } from "@ultrapaint/design-document/diff";
 import { Option } from "effect";
 import { withoutDataUrls } from "./page-views.ts";
 import {
   answeredRound,
   answerOf,
   answersByPage,
+  checkedOnSecondLook,
   declinedChecksOf,
+  declinedEverything,
   declinedOf,
   FIXED_BEFORE_CAP,
   fixedBeforeOf,
@@ -19,6 +22,7 @@ import {
   reviewerResult,
   reviewerScore,
   runOf,
+  secondLookPages,
   shownRequest,
   standInFor,
   strongestOf,
@@ -612,6 +616,95 @@ describe("who reviews", () => {
         verdict: { stop: false, unmet: ["opus hasn't signed off"] },
       })
     ).toBe(false);
+  });
+});
+
+describe("a second look (ADR 0172)", () => {
+  const sent = (
+    title: string,
+    more: Partial<RoundFinding> = {}
+  ): RoundFinding => ({
+    category: "content",
+    fix: "Fix it.",
+    pages: ["designs/home.page.json"],
+    problem: "It is wrong.",
+    reviewer: "opus",
+    severity: "major",
+    title,
+    where: "the title",
+    ...more,
+  });
+  const check = (page: string, more: Partial<RoundFinding> = {}) =>
+    sent("Off the scale", {
+      check: "off-system",
+      pages: undefined,
+      places: [{ fields: "padding 13", node: "c_1", page }],
+      reviewer: "check",
+      severity: "minor",
+      ...more,
+    });
+
+  it("checks the reviewers' findings sent, fixed or declined, and the checks' the designer didn't decline", () => {
+    const findings = [
+      sent("Uneven gap"),
+      sent("Loud title", { declined: "the brand is loud" }),
+      sent("Tight label", { severity: "minor" }),
+      check("designs/about.page.json"),
+      check("designs/old.page.json", { declined: "by design" }),
+      check("designs/kept.page.json", { carried: true, declined: "by design" }),
+    ];
+    expect(checkedOnSecondLook(findings).map((f) => f.title)).toEqual([
+      "Uneven gap",
+      "Loud title",
+      "Off the scale",
+    ]);
+  });
+
+  it("finds every finding declined only when the checks' are too", () => {
+    const declined = sent("Uneven gap", { declined: "the grid sets it" });
+    expect(
+      declinedEverything([declined, sent("Tight label", { severity: "minor" })])
+    ).toBe(true);
+    expect(
+      declinedEverything([declined, check("designs/about.page.json")])
+    ).toBe(false);
+    expect(
+      declinedEverything([
+        declined,
+        check("designs/about.page.json", { declined: "by design" }),
+      ])
+    ).toBe(true);
+  });
+
+  const HOME = "designs/home.page.json";
+  const ABOUT = "designs/about.page.json";
+  const PRICING = "designs/pricing.page.json";
+  const touched: readonly TouchedNode[] = [
+    { how: "changed", id: "t_1", label: "Title", type: "text" },
+  ];
+
+  it("is given the pages a finding it checks is on, a check's by its places, one left unchanged named without what was touched", () => {
+    expect(
+      secondLookPages(
+        [
+          { file: PRICING, touched },
+          { file: HOME, touched },
+        ],
+        [
+          { file: ABOUT, touched },
+          { file: HOME, touched },
+        ],
+        [sent("Uneven gap"), check(ABOUT)]
+      )
+    ).toEqual([{ file: HOME, touched }, { file: ABOUT }]);
+  });
+
+  it("is given the round's pages when a finding says nothing of where it is, or none of its pages can be shown", () => {
+    const pages = [{ file: PRICING }];
+    expect(
+      secondLookPages(pages, [], [sent("Uneven gap", { pages: undefined })])
+    ).toEqual(pages);
+    expect(secondLookPages(pages, [], [sent("Uneven gap")])).toEqual(pages);
   });
 });
 
