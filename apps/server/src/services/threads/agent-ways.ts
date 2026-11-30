@@ -162,6 +162,11 @@ export interface AgentWays {
   readonly editPages: (canvas: string) => string;
   /** Bringing the design's values of tokens into the code: a clause, its verb first. */
   readonly exportTokens: (which: TokensNamed) => string;
+  /**
+   * Finding the pages and states of the canvas that have the same thing a change is about, a
+   * value or a part (UP-247): a clause, its verb first.
+   */
+  readonly findShared: string;
   /** How an agent's step of the design-system setup ends. */
   readonly finishStep: (step: string) => string;
   /** Taking the code's values of tokens into the design: a clause, its verb first. */
@@ -265,6 +270,7 @@ ${TOOLS.get_screenshot} to see a page, ${TOOLS.apply_operations} to change it, $
 ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component} for what the design system offers.`,
   exportTokens: (which) =>
     `call ${handoffCall("export", tokensArgument(which))}: it writes the design's values into the stylesheets through the style system and moves the agreement`,
+  findShared: `pass ${TOOLS.read_page} a match and no route for the nodes holding the value on every page of the canvas, and read the pages' outlines for the rest; ${TOOLS.list_pages} names each page's variations`,
   finishStep: (
     step
   ) => `End by calling ${TOOLS.finish_setup_step} with a summary of a few lines: what you wrote, and what you
@@ -333,6 +339,8 @@ ${systemParts()}`,
 page format: ${pageSchema()}`,
   exportTokens: () =>
     "write the design's value of each into the stylesheet where the token is declared (or have the user press Export in the Design system panel's Sync view, which does it)",
+  findShared:
+    "search the canvas's .page.json files for the value, and read their trees for the rest; a page's variations are in its .variations.json",
   finishStep:
     () => `End with a summary of a few lines: what you wrote, and what you were unsure of. The user marks
    the step done in the Setup view.`,

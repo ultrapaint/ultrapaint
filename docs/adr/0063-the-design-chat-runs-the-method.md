@@ -1,6 +1,6 @@
 # ADR 0063: The design chat runs the method, and the person sets how much review it gets
 
-Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, and a page with no picture reviewed for what its document shows with UP-221 (see "As built"); what a review model gives, and the closing round, amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md). Builds on 0060 (the council) and 0061 (checks before reviews), and
+Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, a page with no picture reviewed for what its document shows with UP-221, and a change that sets a rule of the product carried past the page in view with UP-247 (see "As built"); what a review model gives, and the closing round, amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md). Builds on 0060 (the council) and 0061 (checks before reviews), and
 replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 `docs/plans/done/PLAN-design-chat.md`, mocks in `docs/plans/done/design-chat/`.
 
@@ -134,3 +134,16 @@ model looks, in turn; then all check the fixes), Thorough (all look, then all ch
   lists those pages with why (`withoutPictures`), its card says "Reviewed without pictures", the
   designer's findings prompt names them, and the findings log marks each such finding
   `withoutPicture` (ADR 0066).
+- **A change that sets a rule of the product goes on every page that has it** (UP-247). The
+  briefing's "How you work in this chat" tells a design thread told the design skills (and one
+  told them later, `skillsOn`) that a change setting a rule of the product rather than of one
+  screen (a content width, what a colour is for, a control every page's header carries) goes on
+  every page and state of the canvas that has the same thing, found with `read_page`'s `match`
+  and no `route` where it has the editor's tools and in the canvas's page files where it has not
+  (`AgentWays.findShared`, with where each page's variations are listed). A change asked for one
+  page stays there, and a doubt between the two goes to the question tool first. A variation not
+  in use is left as it is unless the user asked for it: the tools can change one by its name
+  (ADR 0167), but carrying a rule into the variations nobody asked about is a decision of its own.
+  The closing message names the pages, states and variations left, and why. The design skill already says what the result must be (one action has one place across
+  screens); this is the chat's way of working, which the briefing owns. A chat with no design
+  skill is told nothing of it (ADR 0095).

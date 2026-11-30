@@ -9,6 +9,9 @@ import { ProjectFixture, ProjectRpc, ProjectTest } from "./testing/project.ts";
 /** A file a text names by its absolute path: `` `/home/…/references/layout.md` ``. */
 const MENTIONED_RE = /`(\/[^`]+\.md)`/g;
 
+/** A run of whitespace, read as one space where a text's lines wrap. */
+const WHITESPACE_RE = /\s+/g;
+
 /** Each test on a project of its own, its requests in-process (docs/TESTING.md rules 1 and 3). */
 const inProject = perTest(ProjectRpc());
 
@@ -346,6 +349,57 @@ describe("design skills", () => {
           [".claude/skills/voice/SKILL.md"]
         );
         assert.deepStrictEqual(yield* briefing.told(undefined), ["ultrapaint"]);
+      }).pipe(Effect.provide(withVoice), Effect.scoped)
+  );
+
+  it.effect(
+    "tells a design thread to carry a change that sets a rule of the product to every page and state that has it, and to name those it left (UP-247)",
+    () =>
+      Effect.gen(function* () {
+        const briefing = yield* ProjectBriefing;
+        // Read as one line: the text wraps where its lines do.
+        const flat = (text: string | undefined) =>
+          (text ?? "").replaceAll(WHITESPACE_RE, " ");
+        const tooled = flat(yield* toldFor(["ultrapaint"]));
+        const untooled = flat(
+          yield* briefing.text("design", {
+            skills: ["ultrapaint"],
+            tools: false,
+          })
+        );
+        for (const text of [tooled, untooled]) {
+          // The rule, the one-off kept to its page, and a doubt asked once.
+          assert.include(text, "sets a rule of the product");
+          assert.include(text, "every page and state of the canvas");
+          assert.include(text, "A change asked for one page stays on it");
+          assert.include(text, "can't tell which the user means");
+          // The closing message names what was left, a variation not in use among it.
+          assert.include(
+            text,
+            "the pages and states with the same thing you left"
+          );
+          assert.include(
+            text,
+            "Leave a variation not in use as it is, unless the user asked for it"
+          );
+        }
+        // With the tools, the canvas is searched for the value; without, its page files.
+        assert.include(tooled, "pass read_page a match and no route");
+        assert.include(tooled, "list_pages names each page's variations");
+        assert.include(untooled, "the canvas's .page.json files");
+        assert.include(untooled, "its .variations.json");
+        assert.notInclude(untooled, "read_page");
+
+        // A chat told its skills later is told it with the way of working; one with none never.
+        const later = flat(
+          yield* briefing.changed(["ultrapaint"], {
+            method: true,
+            reviewed: true,
+            tools: true,
+          })
+        );
+        assert.include(later, "sets a rule of the product");
+        assert.notInclude(yield* toldFor([]), "sets a rule of the product");
       }).pipe(Effect.provide(withVoice), Effect.scoped)
   );
 

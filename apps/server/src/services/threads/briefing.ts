@@ -261,7 +261,8 @@ const MORE_TAKES = `Asked for more takes of something outside a round of variati
  * method, its plan the run card's steps, the editor's review loop answered where the thread is
  * `reviewed`, each decision left for the user asked on a question card before the turn ends,
  * never in its last message (ADR 0151): the editor's `ask_user`, or the agent's own question tool,
- * and, with the tools, more takes asked for only from a round (UP-232).
+ * and, with the tools, more takes asked for only from a round (UP-232); and a change that sets a
+ * rule of the product carried to every page and state that has it, or those left named (UP-247).
  */
 const designChat = (
   reviewed: boolean,
@@ -272,8 +273,16 @@ const designChat = (
 - Keep your plan with your plan or todo tool, as "Outline", then one "Build <section>" per
   section, ticked off as you go: the chat shows it as the run's progress, so never write the
   list into your messages.
+- A change that sets a rule of the product rather than of one screen (a content width, what a
+  colour is for, a control every page's header carries) goes on every page and state of the
+  canvas that has the same thing. To find them, ${ways.findShared}.
+  A change asked for one page stays on it; where you can't tell which the user means, ask with
+  ${ways.questionTool} before you change it, the option you suggest first. Leave a variation not
+  in use as it is, unless the user asked for it.
 ${reviewed ? reviewAnswered(ways) : ""}- At the end, say where the result is, each change by its link, at most three things the user
-  might not expect, and what you didn't check. No recap of the request, no list of all you did.
+  might not expect, what you didn't check, and the pages and states with the same thing you left
+  as they were (a variation not in use among them), and why. No recap of the request, no list of
+  all you did.
 - A decision you leave for the user goes to ${ways.questionTool} before your turn ends,
   one question each, its options with the one you suggest first. Your last message asks nothing.
 ${
