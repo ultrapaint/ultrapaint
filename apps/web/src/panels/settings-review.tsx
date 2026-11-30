@@ -46,7 +46,11 @@ import { Segmented } from "../components/segmented.tsx";
 import { platform } from "../platform.ts";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
-import { readiness, useMachineAgents } from "../state/machine-agents.ts";
+import {
+  readiness,
+  signIn,
+  useMachineAgents,
+} from "../state/machine-agents.ts";
 import { reportError } from "../state/project.ts";
 import { LEVEL_LINES, LEVEL_NAMES } from "./review-level.tsx";
 import {
@@ -267,12 +271,10 @@ const ReviewModelsPicker = ({
   const [dragged, setDragged] = useState<number | null>(null);
   const setup = platform().agents;
   const { agents, known, problems, retry } = useAgentOptions(open);
-  // Signing in happens in the browser; the agent's state is asked for again after it.
-  const signIn = (
-    agentId: Parameters<NonNullable<typeof setup>["signIn"]>[0]
-  ) =>
-    setup
-      ?.signIn(agentId)
+  // Signing in happens in the browser; the agent's state and models are asked for again after it.
+  const signInTo = (agentId: Parameters<typeof signIn>[0]) =>
+    signIn(agentId)
+      .catch(reportError)
       .then(() => useMachineAgents.getState().load())
       .then(() => retry(agentId))
       .catch(reportError);
@@ -394,7 +396,7 @@ const ReviewModelsPicker = ({
                     setup ? (
                       <Button
                         className="h-6 px-1.5 font-body-small"
-                        onClick={() => signIn(here.id)}
+                        onClick={() => signInTo(here.id)}
                         size="sm"
                         variant="ghost"
                       >

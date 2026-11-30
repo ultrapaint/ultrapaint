@@ -20,7 +20,7 @@ import type { Question, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Effect, Fiber, FileSystem, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { ProfileService } from "./services/profile.ts";
-import { STOPPED } from "./services/review/review-loop.ts";
+import { ReviewLoop, STOPPED } from "./services/review/review-loop.ts";
 import {
   REVIEWER_ROLE,
   REVIEWER_RULES,
@@ -641,6 +641,29 @@ describe("a design's review", () => {
       );
     }));
 
+  test("tries a model passed over again once its agent is signed in, maybe with another account", () =>
+    Effect.gen(function* () {
+      const reviews = yield* ReviewLoop;
+      const { designer, threadId } = yield* refusedThenStoodIn;
+      yield* threadWhen(threadId, reviewEnded);
+      yield* reviews.signedIn("scripted");
+      yield* designTurn(threadId, designer, { name: "Home" });
+      const next = yield* nextReviewer;
+      const { items } = yield* threadWhen(
+        threadId,
+        (_, all) => reviewsOf(all).length === 2
+      );
+      assert.deepStrictEqual(linesOf(reviewsOf(items)[1]), [
+        ["scripted:fast", "looking", undefined],
+      ]);
+      yield* next.turn.say(answer([], true));
+      yield* next.turn.end();
+      yield* threadWhen(
+        threadId,
+        (thread, all) => reviewEnded(thread, all) && reviewsOf(all).length === 2
+      );
+    }));
+
   test("leaves out an agent none of whose models its account can use, the others reviewing", () =>
     Effect.gen(function* () {
       const preferences = yield* ChatPreferences;
@@ -675,6 +698,8 @@ describe("a design's review", () => {
         reviewsOf(ended.items).at(-1)?.end?.reason,
         "approved"
       );
+      // Another agent signed in leaves Scripted's refusals as they are.
+      yield* (yield* ReviewLoop).signedIn("other");
       yield* designTurn(threadId, designer, { name: "Home again" });
       yield* play;
       const { items } = yield* threadWhen(

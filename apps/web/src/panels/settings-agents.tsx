@@ -59,7 +59,11 @@ import {
 } from "../platform.ts";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
-import { readiness, useMachineAgents } from "../state/machine-agents.ts";
+import {
+  readiness,
+  signIn,
+  useMachineAgents,
+} from "../state/machine-agents.ts";
 import { DEFAULT_PREFERENCES, usePreferences } from "../state/preferences.ts";
 import { reportError } from "../state/project.ts";
 import { alternateChord, type SendKey, useSendKey } from "../state/send-key.ts";
@@ -1110,7 +1114,7 @@ const MachineAgentRow = ({
     next = (
       <Button
         disabled={busy}
-        onClick={() => change(() => setup.signIn(agent.id))}
+        onClick={() => change(() => signIn(agent.id))}
         variant="secondary"
       >
         Sign in with {agent.signInWith}

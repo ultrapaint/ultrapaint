@@ -377,8 +377,8 @@ describe("who reviews", () => {
         agents,
         known,
         new Map([
-          [formatReviewModel(sol), solRefused],
-          [formatReviewModel(grok), grokRefused],
+          [formatReviewModel(sol), { model: sol, reason: solRefused }],
+          [formatReviewModel(grok), { model: grok, reason: grokRefused }],
         ])
       )
     ).toEqual({

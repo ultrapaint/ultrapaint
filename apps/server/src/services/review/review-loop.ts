@@ -268,6 +268,11 @@ export class ReviewLoop extends Context.Service<
       options: { readonly tools: boolean }
     ) => Effect.Effect<ToDesigner | null>;
     /**
+     * The agent was signed in, with another account maybe: the models its account refused are
+     * tried again from the next round (UP-222).
+     */
+    readonly signedIn: (agentId: string) => Effect.Effect<void>;
+    /**
      * A turn of the thread ended: the pages it changed wait for the next round, and when it
      * answered a round's findings, the round says what was fixed and declined.
      */
@@ -304,9 +309,10 @@ export class ReviewLoop extends Context.Service<
       const askedOf = new Map<string, number>();
       /**
        * The models the person's account refused this server session, with the agent's error, by
-       * model (UP-222): with none chosen, they are passed over until the server restarts.
+       * model (UP-222): with none chosen, they are passed over until the server restarts or the
+       * agent is signed in again (`signedIn`).
        */
-      const refused = new Map<string, string>();
+      const refused = new Map<string, PassedOver>();
 
       const currentPaths = project
         .use(RepoPaths)
@@ -595,7 +601,10 @@ export class ReviewLoop extends Context.Service<
       ) {
         const passOver = failure.refused === true && !review.chosen;
         if (passOver) {
-          refused.set(formatReviewModel(model), failure.message);
+          refused.set(formatReviewModel(model), {
+            model,
+            reason: failure.message,
+          });
         }
         // Who reviews now its refusal is known: of it, only its own agent's are taken.
         const lineup = passOver ? yield* strongest : undefined;
@@ -994,7 +1003,26 @@ export class ReviewLoop extends Context.Service<
         );
       });
 
-      return ReviewLoop.of({ due, enabled, forget, run, turnEnded });
+      const signedIn = Effect.fn("ReviewLoop.signedIn")(function* (
+        agentId: string
+      ) {
+        yield* Effect.sync(() => {
+          for (const [key, passed] of refused) {
+            if (passed.model.agentId === agentId) {
+              refused.delete(key);
+            }
+          }
+        });
+      });
+
+      return ReviewLoop.of({
+        due,
+        enabled,
+        forget,
+        run,
+        signedIn,
+        turnEnded,
+      });
     })
   );
 }

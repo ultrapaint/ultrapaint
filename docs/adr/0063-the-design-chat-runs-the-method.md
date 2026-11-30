@@ -106,5 +106,6 @@ model looks, in turn; then all check the fixes), Thorough (all look, then all ch
   over for the server's session: its agent's next model reviews in its place, in that round and
   from then on, and each round lists the passed-over model with "Passed over:" and the error. An
   agent with no model left drops out. A model the person chose is never swapped: it shows its
-  error each round. The server doesn't see a sign-in (the desktop app's or a terminal's), so a
-  restart is what tries the strongest model again.
+  error each round. A restart tries the strongest model again, and so does signing the agent in
+  from Settings › Agents or the review models' picker, which tells the server (`agents.signedIn`):
+  another account may have the model. A sign-in in a terminal is not seen; a restart covers it.

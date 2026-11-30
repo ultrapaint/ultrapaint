@@ -687,6 +687,11 @@ const requestRpcs = [
     payload: { agentId: Schema.String },
     success: AgentOptions,
   }),
+  /**
+   * The person signed the agent in, maybe with another account: the review tries again the
+   * models the agent's account refused (UP-222).
+   */
+  Rpc.make("agents.signedIn", { payload: { agentId: Schema.String } }),
   /** The user's own profile: the name comments are signed with when git has none. */
   Rpc.make("profile.get", { success: UserProfile }),
   Rpc.make("profile.set", {

@@ -384,13 +384,13 @@ export interface PassedOver {
 /**
  * With no review models chosen, the strongest model of each agent that has said what it offers:
  * the first model it names, the most capable first, unless its account refused it this server
- * session (`refused`, the agent's error by model). Then the agent's next model it can use
+ * session (`refused`, each with the agent's error, by model). Then the agent's next model it can use
  * reviews, and its first is passed over; an agent with none left drops out (ADR 0063).
  */
 export const strongestOf = (
   agents: readonly { readonly id: string }[],
   known: readonly AgentOptions[],
-  refused: ReadonlyMap<string, string>
+  refused: ReadonlyMap<string, PassedOver>
 ): {
   readonly models: readonly ReviewModel[];
   readonly passedOver: readonly PassedOver[];
@@ -409,9 +409,9 @@ export const strongestOf = (
       models.push(usable);
     }
     const [first] = choices;
-    const reason = first && refused.get(formatReviewModel(first));
-    if (first && reason !== undefined) {
-      passedOver.push({ model: first, reason });
+    const passed = first && refused.get(formatReviewModel(first));
+    if (passed) {
+      passedOver.push(passed);
     }
   }
   return { models, passedOver };

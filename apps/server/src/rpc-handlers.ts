@@ -30,6 +30,7 @@ import { PagesService } from "./services/pages.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
+import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { SetupService } from "./services/setup.ts";
 import { SetupSteps } from "./services/setup-steps.ts";
@@ -62,6 +63,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
     const store = yield* ThreadStore;
     const preferences = yield* ChatPreferences;
     const discovery = yield* AgentDiscovery;
+    const reviews = yield* ReviewLoop;
     const sandbox = yield* AgentSandbox;
     const threads = yield* ThreadSessions;
     /**
@@ -126,6 +128,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
           platform: sandbox.platform,
           ...(sandbox.problem !== undefined && { problem: sandbox.problem }),
         }),
+      "agents.signedIn": ({ agentId }) => reviews.signedIn(agentId),
       "assets.upload": (input) => documents((d) => d.upload(input)),
       "canvas.get": ({ canvas }) => pages((s) => s.readCanvas(canvas)),
       "canvas.set": ({ canvas, frames }) =>
