@@ -47,16 +47,19 @@ import {
   cancelDrag,
   canvasPoint,
   type Dragged,
+  type DraggedNode,
   endDrag,
   moveDrag,
   useDrag,
 } from "./drag.ts";
 import { frameOf } from "./editor-frame.ts";
+import { movesFrames } from "./frame-gesture.ts";
 import { hitUnlocked } from "./hit-test.ts";
 import { useMeasureKey } from "./measure-key.ts";
 import {
   afterGesture,
   followPointer,
+  type Gesture,
   isFollowing,
   putBackGesture,
 } from "./pointer-gesture.ts";
@@ -318,16 +321,60 @@ export const useFramePointer = ({
 
   /**
    * What a press or a right-click here is about: what is selected, when the point is inside
-   * it, else what a click would select. A page's root selected is the page (ADR 0075): a press
-   * inside it is about what is under the pointer.
+   * one of the nodes selected (the outermost), else what a click would select. A page's root
+   * selected is the page (ADR 0075): a click inside it is about what is under the pointer, and a
+   * press that travels moves the page (ADR 0180), before this is asked.
    */
   const pickAt = (x: number, y: number, alt: boolean) => {
     const chain = hitUnlocked(frameId, x, y);
-    const [selected = null] = selectedIn(frameId);
-    const pageSelected = kind === "page" && selected === currentRoot()?.id;
-    return selected !== null && !pageSelected && chain.includes(selected)
-      ? selected
-      : stepInto(chain, currentRoot(), selected, alt, appFileOf);
+    const selected = selectedIn(frameId);
+    const [first = null] = selected;
+    const pageSelected = kind === "page" && first === currentRoot()?.id;
+    const inSelected = pageSelected
+      ? undefined
+      : chain.find((id) => selected.includes(id));
+    return inSelected ?? stepInto(chain, currentRoot(), first, alt, appFileOf);
+  };
+
+  /**
+   * The nodes selected in this frame that a drag of `id`, one of them, carries with it
+   * (ADR 0180), in their order in the tree with where each is: none but the page's root, a layer
+   * of an instance (moved in its main component, ADR 0114), a locked node or one inside a locked
+   * one, one inside another carried, or one the frame does not draw. Null when it goes alone.
+   */
+  const carriedWith = (
+    id: string,
+    current: DesignNode
+  ): readonly DraggedNode[] | null => {
+    const selected = new Set(selectedIn(frameId));
+    if (selected.size < 2 || !selected.has(id)) {
+      return null;
+    }
+    const carried: DesignNode[] = [];
+    const visit = (node: DesignNode, locked: boolean, inside: boolean) => {
+      const out = locked || node.locked === true;
+      const picked =
+        selected.has(node.id) &&
+        !out &&
+        !inside &&
+        node.id !== current.id &&
+        !isLayerOf(current, node.id);
+      if (picked) {
+        carried.push(node);
+      }
+      for (const child of childrenOf(node)) {
+        visit(child, out, inside || picked);
+      }
+    };
+    visit(current, false, false);
+    const rects = frameOf(frameId).measure(carried.map((n) => n.id));
+    const nodes = carried.flatMap((node) => {
+      const rect = rects[node.id];
+      return rect ? [{ node, rect }] : [];
+    });
+    return nodes.length > 1 && nodes.some((n) => n.node.id === id)
+      ? nodes
+      : null;
   };
 
   /**
@@ -363,7 +410,43 @@ export const useFramePointer = ({
     if (!(rect && node)) {
       return null;
     }
-    return { frame: frameId, kind: "node", node, rect };
+    // Several selected, a drag of one of them carries them all.
+    const nodes = carriedWith(id, current);
+    return nodes
+      ? { frame: frameId, kind: "node", node, nodes, rect }
+      : { frame: frameId, kind: "node", node, rect };
+  };
+
+  /**
+   * What a press that travelled becomes when it moves no frame, given what it picks up: a drag of
+   * that, a marquee in the node it is on or in the page (by its id), or nothing.
+   */
+  const pressBecomes = (
+    target: Dragged | null
+  ): { doing: "drag" | "marquee" | "nothing"; within: string | null } => {
+    if (!target) {
+      return {
+        doing: kind === "page" ? "marquee" : "nothing",
+        within: currentRoot()?.id ?? null,
+      };
+    }
+    return target.kind === "node" &&
+      isContainer(target.node) &&
+      !isSelected(frameId, target.node.id)
+      ? { doing: "marquee", within: target.node.id }
+      : { doing: "drag", within: null };
+  };
+
+  /**
+   * What is dragged is what is selected, as it would be after a click on it; several carried
+   * together stay selected as they are.
+   */
+  const selectDragged = (target: Dragged) => {
+    const id = draggedId(target);
+    const carries = target.kind === "node" && target.nodes !== undefined;
+    if (id && !carries && useEditor.getState().selection?.nodeId !== id) {
+      selectId(id);
+    }
   };
 
   /**
@@ -421,8 +504,13 @@ export const useFramePointer = ({
     const pressedAt = canvasPoint(e.clientX, e.clientY);
     /** Where it began in the frame, which what it picks up is found at. */
     const at = inFrame(pressedAt);
-    /** What the press has become: still a click, a drag, a marquee in a node, or nothing. */
-    let doing: "click" | "drag" | "marquee" | "nothing" = "click";
+    /**
+     * What the press has become: still a click, a drag, a marquee in a node, frames moved, or
+     * nothing.
+     */
+    let doing: "click" | "drag" | "frames" | "marquee" | "nothing" = "click";
+    /** The frames it moves, when it moves frames: those picked, or the page selected. */
+    let framesMove: Gesture | null = null;
     /** The node a marquee is drawn in, by its id: read from its document when it is let go. */
     let within: string | null = null;
     /** The marquee as the pointer last drew it, and the frame that will show it. */
@@ -474,27 +562,19 @@ export const useFramePointer = ({
       }
       setMarquee(null);
     };
-    /** The press has travelled: what it is on is dragged, or a marquee is drawn from it. */
+    /**
+     * The press has travelled: the frames selected as wholes are moved when it is inside one
+     * (ADR 0180), else what it is on is dragged, or a marquee is drawn from it.
+     */
     const travel = (ev: PointerEvent) => {
       dragging.current = true;
-      const target = dragTarget(at.x, at.y, press.alt);
-      if (!target) {
-        doing = kind === "page" ? "marquee" : "nothing";
-        within = currentRoot()?.id ?? null;
-      } else if (
-        target.kind === "node" &&
-        isContainer(target.node) &&
-        !isSelected(frameId, target.node.id)
-      ) {
-        doing = "marquee";
-        within = target.node.id;
-      } else {
-        doing = "drag";
-        // What is dragged is what is selected, as it would be after a click on it.
-        const id = draggedId(target);
-        if (id && useEditor.getState().selection?.nodeId !== id) {
-          selectId(id);
-        }
+      framesMove = movesFrames(frameId, { clientX: press.x, clientY: press.y });
+      const target = framesMove ? null : dragTarget(at.x, at.y, press.alt);
+      ({ doing, within } = framesMove
+        ? { doing: "frames", within: null }
+        : pressBecomes(target));
+      if (doing === "drag" && target) {
+        selectDragged(target);
         beginDrag(target, press.x, press.y, ev.altKey, holdsFree(ev));
       }
       // What the pointer was over as it pressed is not what a marquee is about: nothing is
@@ -510,6 +590,8 @@ export const useFramePointer = ({
         draw(ev.clientX, ev.clientY);
       } else if (doing === "drag") {
         moveDrag(ev.clientX, ev.clientY, ev.altKey, holdsFree(ev));
+      } else if (doing === "frames") {
+        framesMove?.move(ev);
       } else if (
         doing === "click" &&
         Math.hypot(ev.clientX - press.x, ev.clientY - press.y) >= DRAG_THRESHOLD
@@ -526,6 +608,8 @@ export const useFramePointer = ({
           putAway();
         } else if (doing === "drag" && useDrag.getState().dragged) {
           cancelDrag();
+        } else if (doing === "frames") {
+          framesMove?.cancel();
         }
       },
       move,
@@ -550,6 +634,8 @@ export const useFramePointer = ({
           }
         } else if (doing === "drag" && useDrag.getState().dragged) {
           endDrag();
+        } else if (doing === "frames") {
+          framesMove?.up();
         }
       },
     });

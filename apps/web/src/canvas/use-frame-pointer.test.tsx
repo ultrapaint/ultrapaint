@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import type {
+  ApplyInput,
   DesignNode,
   DocumentState,
   InstanceNode,
 } from "@ultrapaint/contracts/document";
+import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { act, useEffect } from "react";
@@ -12,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { paletteCommands } from "../lib/commands.ts";
 import { type MenuEntry, menuFor, runMenuAction } from "../lib/menu-actions.ts";
 import { openSelectionMenuByKey } from "../lib/shortcuts.ts";
+import { useCanvasGrid } from "../state/canvas-grid.ts";
+import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComments } from "../state/comments.ts";
 import { useComponents } from "../state/components.ts";
 import { useContextMenu } from "../state/context-menu.ts";
@@ -19,6 +23,7 @@ import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { nodeFrameOf, viewFrameOf } from "../state/frame-ref.ts";
 import { isolate, leaveTo, useIsolation } from "../state/isolation.ts";
+import { layoutSaved } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { select, selectMany } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
@@ -47,7 +52,11 @@ const under = vi.hoisted(() => ({
 vi.mock("./editor-frame.ts", () => ({
   frameOf: () => ({
     hitTest: (x: number) => under.at?.(x) ?? under.chain,
-    measure: () => ({ t1: { height: 20, width: 50, x: 10, y: 10 } }),
+    measure: () => ({
+      "home-root": { height: 900, width: 1440, x: 0, y: 0 },
+      t1: { height: 20, width: 50, x: 10, y: 10 },
+      t2: { height: 20, width: 50, x: 10, y: 40 },
+    }),
     pageAt: () => under.held,
   }),
 }));
@@ -920,5 +929,210 @@ describe("Select layer, the layers under a right-click (ADR 0143)", () => {
     expect(
       paletteCommands().filter((c) => c.title.startsWith("Select layer"))
     ).toEqual([]);
+  });
+});
+
+describe("a drag that starts on what is selected", () => {
+  const ABOUT = "about.page.json";
+  const aboutDoc: DocumentState = {
+    doc: ABOUT,
+    hash: `${ABOUT}@0`,
+    root: { children: [], id: "about-root", type: "page" } as DesignNode,
+  };
+  const at = (x: number) => ({
+    height: 900,
+    preset: "desktop" as const,
+    width: 1440,
+    x,
+    y: 0,
+  });
+  /** The frames saved, one entry a save. */
+  const saved = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "canvas.set")
+      .map(
+        (c) => (c.input as { frames: Record<string, { x: number }> }).frames
+      );
+
+  const grid = useCanvasGrid.getState().visible;
+
+  beforeEach(() => {
+    fakeApi.respond("canvas.set", () => undefined);
+    useCanvasGrid.setState({ visible: false });
+    useProject.setState({
+      pages: [
+        ...useProject.getState().pages,
+        {
+          canvas: "main",
+          file: `designs/${ABOUT}`,
+          id: ABOUT,
+          name: "about",
+          path: ABOUT,
+        },
+      ],
+    });
+    useDocuments.setState({ docs: { [ABOUT]: aboutDoc, [HOME]: homeDoc } });
+    useEditor.setState({ frames: { [ABOUT]: at(2000), [HOME]: at(0) } });
+  });
+
+  afterEach(async () => {
+    useCanvasPicks.setState({ ids: [] });
+    useCanvasGrid.setState({ visible: grid });
+    useEditor.setState({ also: [] });
+    await layoutSaved();
+  });
+
+  it("moves every frame picked, pressed inside one of them, saved as one step", async () => {
+    useEditor.setState({ selection: null });
+    useCanvasPicks.setState({ ids: [HOME, ABOUT] });
+    act(() => current().onPointerDown(pointerAt(20, 20)));
+    windowHears("pointermove", 40, 30);
+    windowHears("pointermove", 70, 50);
+    windowHears("pointerup", 70, 50);
+    expect(useEditor.getState().frames).toMatchObject({
+      [ABOUT]: { x: 2050, y: 30 },
+      [HOME]: { x: 50, y: 30 },
+    });
+    await layoutSaved();
+    expect(saved()).toEqual([
+      {
+        [ABOUT]: { ...at(2050), y: 30 },
+        [HOME]: { ...at(50), y: 30 },
+      },
+    ]);
+    // Still picked, and nothing drawn in the page.
+    expect(useCanvasPicks.getState().ids).toEqual([HOME, ABOUT]);
+    expect(current().marquee).toBeNull();
+    expect(useDrag.getState().dragged).toBeNull();
+  });
+
+  it("moves the page selected, pressed anywhere inside it", async () => {
+    useEditor.setState({ selection: { frame: HOME, nodeId: "home-root" } });
+    act(() => current().onPointerDown(pointerAt(20, 20)));
+    windowHears("pointermove", 70, 50);
+    windowHears("pointerup", 70, 50);
+    await layoutSaved();
+    expect(saved()).toEqual([{ [HOME]: { ...at(50), y: 30 } }]);
+    expect(useEditor.getState().selection).toEqual({
+      frame: HOME,
+      nodeId: "home-root",
+    });
+  });
+
+  it("puts every frame picked back where it was, the move put back mid-way, and saves nothing", async () => {
+    useEditor.setState({ selection: null });
+    useCanvasPicks.setState({ ids: [HOME, ABOUT] });
+    act(() => current().onPointerDown(pointerAt(20, 20)));
+    windowHears("pointermove", 70, 50);
+    expect(useEditor.getState().frames[ABOUT]).toMatchObject({ x: 2050 });
+    act(() => {
+      putBackGesture();
+    });
+    expect(useEditor.getState().frames).toMatchObject({
+      [ABOUT]: { x: 2000, y: 0 },
+      [HOME]: { x: 0, y: 0 },
+    });
+    windowHears("pointerup", 70, 50);
+    await layoutSaved();
+    expect(saved()).toEqual([]);
+  });
+
+  it("steps into the page selected with a press that does not travel", () => {
+    useEditor.setState({ selection: { frame: HOME, nodeId: "home-root" } });
+    act(() => current().onPointerDown(pointerAt(20, 20)));
+    windowHears("pointermove", 21, 21);
+    windowHears("pointerup", 21, 21);
+    act(() =>
+      current().onSelectClick({
+        ...pointerAt(21, 21),
+        detail: 1,
+      } as unknown as Parameters<Handlers["onSelectClick"]>[0])
+    );
+    expect(useEditor.getState().selection).toEqual({
+      frame: HOME,
+      nodeId: "t1",
+    });
+    expect(useEditor.getState().frames[HOME]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("draws a marquee in a page that is not selected, another frame selected", async () => {
+    useEditor.setState({ selection: { frame: ABOUT, nodeId: "about-root" } });
+    under.chain = ["home-root"];
+    act(() => current().onPointerDown(pointerAt(20, 20)));
+    windowHears("pointermove", 70, 50);
+    // Drawn at the next frame of the screen.
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
+    expect(current().marquee).toEqual({ height: 30, width: 50, x: 20, y: 20 });
+    expect(useEditor.getState().frames).toMatchObject({
+      [ABOUT]: { x: 2000 },
+      [HOME]: { x: 0 },
+    });
+    windowHears("pointerup", 70, 50);
+  });
+
+  it("drops every node selected in the page together where it is let go in the page, in their order", async () => {
+    useEditor.setState({
+      also: [{ frame: HOME, nodeId: "t1" }],
+      selection: { frame: HOME, nodeId: "t2" },
+    });
+    under.chain = ["home-root", "t2"];
+    act(() => current().onPointerDown(pointerAt(20, 45)));
+    windowHears("pointermove", 300, 300);
+    windowHears("pointerup", 300, 300);
+    await fakeApi.requested("documents.apply");
+    const applied = fakeApi.calls.filter((c) => c.method === "documents.apply");
+    expect(applied).toHaveLength(1);
+    const [{ input }] = applied as [{ input: ApplyInput }];
+    const { edits, label } = input;
+    expect(label).toBe("Move");
+    // Let go past the page's last node: each lands at its end, in their order.
+    const [edit] = edits;
+    const after = applyOps(root, edit?.ops ?? [], { next: () => "n" }).root;
+    expect(edit?.doc).toBe(HOME);
+    expect(
+      after.type === "page" ? after.children?.map((n) => n.id) : []
+    ).toEqual(["t1", "t2"]);
+    expect(edit?.ops.map((op) => op.op)).toEqual(["move", "move"]);
+  });
+
+  it("moves every node selected in the page with the one pressed, in their order, as one edit", async () => {
+    useEditor.setState({ also: [{ frame: HOME, nodeId: "t2" }] });
+    under.chain = ["home-root", "t2"];
+    // Pressed on `t2`, 10 px in and 5 down: `t1` is 30 px above it.
+    act(() => current().onPointerDown(pointerAt(20, 45)));
+    windowHears("pointermove", 2000, 2000);
+    expect(useDrag.getState().dragged).toMatchObject({
+      kind: "node",
+      node: { id: "t2" },
+    });
+    windowHears("pointerup", 2000, 2000);
+    await fakeApi.requested("documents.apply");
+    const CANVAS = canvasDocOf("main");
+    const point = (x: number, y: number) => ({ x, y });
+    expect(
+      fakeApi.calls.filter((c) => c.method === "documents.apply")
+    ).toMatchObject([
+      {
+        input: {
+          edits: [
+            {
+              doc: HOME,
+              ops: [
+                { id: "t1", op: "remove" },
+                { id: "t2", op: "remove" },
+              ],
+            },
+            {
+              doc: CANVAS,
+              ops: [
+                { node: { id: "t1", ...point(1990, 1965) }, op: "insert" },
+                { node: { id: "t2", ...point(1990, 1995) }, op: "insert" },
+              ],
+            },
+          ],
+          label: "Move onto the canvas",
+        },
+      },
+    ]);
   });
 });

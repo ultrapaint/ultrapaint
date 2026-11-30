@@ -21,6 +21,7 @@ import {
   duplicateSelection,
   insertNodesAt,
   moveNode,
+  moveNodes,
   placeSelection,
   resetAt,
   setField,
@@ -604,6 +605,46 @@ describe("inserting", () => {
 });
 
 describe("moving", () => {
+  it("moves several nodes together, in the order given, before the node the drop is before, as one step (ADR 0180)", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [HOME]: stateOf(HOME, {
+          children: [
+            column(
+              "list",
+              ["a", "b", "c", "d"].map((id) => text(id))
+            ),
+            text("lone"),
+          ],
+          id: "home",
+          type: "page",
+        }),
+      },
+    }));
+    // Dropped between `b` and `d`, the nodes not moved: before `d`.
+    await moveNodes(
+      [
+        { target: { frame: HOME, nodeId: "a" } },
+        { target: { frame: HOME, nodeId: "c" } },
+        { target: { frame: HOME, nodeId: "lone" } },
+      ],
+      { frame: HOME, index: 1, kind: "into", parent: "list" }
+    );
+    expect(applied()).toHaveLength(1);
+    const list = useDocuments.getState().docs[HOME]?.root;
+    expect(
+      (list?.type === "page" ? list.children : [])?.map((n) =>
+        "children" in n ? (n.children ?? []).map((c) => c.id) : n.id
+      )
+    ).toEqual([["b", "a", "c", "lone", "d"]]);
+    expect(selected()).toEqual([
+      { frame: HOME, nodeId: "a" },
+      { frame: HOME, nodeId: "c" },
+      { frame: HOME, nodeId: "lone" },
+    ]);
+  });
+
   it("moves within a page, at the breakpoint of no view, and selects it where it landed", async () => {
     await moveNode(
       { frame: HOME, nodeId: "lede" },

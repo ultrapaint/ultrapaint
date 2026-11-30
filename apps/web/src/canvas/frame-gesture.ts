@@ -6,7 +6,8 @@
  * around it, and is saved once when it is let go: a page's frame rounded to the pixel
  * (`setFrame`), a node in one "Resize" edit. A cancelled pointer or Escape puts it back as it was,
  * and saves nothing. A node on the canvas moved by its name is a drag (`drag.ts`, which knows
- * where it lands), followed the same way.
+ * where it lands), followed the same way. The frames selected as wholes (those picked together, or
+ * a page) are moved as well by a press inside one that travels (`movesFrames`, ADR 0180).
  */
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -20,6 +21,7 @@ import { ACROSS, type Side, withSides } from "../lib/sides.ts";
 import { snapsToGrid } from "../state/canvas-grid.ts";
 import {
   isPicked,
+  pickedFrameOf,
   picksWith,
   togglePick,
   useCanvasPicks,
@@ -43,13 +45,17 @@ import {
   setFrames,
   showFrame,
 } from "../state/page-layout.ts";
-import { select, selectPage } from "../state/selection.ts";
+import { select, selectedPageNow, selectPage } from "../state/selection.ts";
 import { allFrames } from "../state/surface.ts";
 import { cancelCreate, useCreate } from "./create-tool.ts";
 import { beginDrag, cancelDrag, endDrag, moveDrag, useDrag } from "./drag.ts";
 import type { Corner } from "./frame.tsx";
 import { isFrameLocked } from "./hit-test.ts";
-import { followPointer, putBackGesture } from "./pointer-gesture.ts";
+import {
+  followPointer,
+  type Gesture,
+  putBackGesture,
+} from "./pointer-gesture.ts";
 import {
   holdsFree,
   type Snapped,
@@ -121,8 +127,11 @@ export const followLooseDrag = (
   );
 };
 
+/** Where a press was in the window, which a gesture measures the pointer's way from. */
+type PressedAt = Pick<PointerAt, "clientX" | "clientY">;
+
 /** The way the pointer has moved since the press, in the canvas's units. */
-const movedBy = (from: PointerAt, to: PointerAt) => {
+const movedBy = (from: PressedAt, to: PressedAt) => {
   const { zoom } = useEditor.getState().view;
   return {
     dx: (to.clientX - from.clientX) / zoom,
@@ -139,17 +148,19 @@ const roundBox = (b: Box): Box => ({
 
 /**
  * Moves or sizes a page's frame (or a view's): drawn as it goes, saved once when let go. Moved, the
- * lines it snaps to are shown as it goes, and taken away when it is let go or put back.
+ * lines it snaps to are shown as it goes, and taken away when it is let go or put back. Followed
+ * from now: its frame is the one drawn by a gesture.
  */
-const followFrame = (
+const frameGesture = (
   pageId: string,
   kind: "move" | "resize",
   corner: Corner,
   start: FrameLayout,
-  from: Press
-) => {
+  from: PressedAt
+): Gesture => {
   let moved = false;
-  followPointer(from, {
+  drawingFrame(pageId);
+  return {
     // Shown where it was, as saved, or as a layout pushed meanwhile has it; nothing is sent.
     cancel: () => {
       clearSnapGuides();
@@ -194,9 +205,7 @@ const followFrame = (
         showFrame(pushed.page, pushed.frame);
       }
     },
-  });
-  // After `follow`, which puts back a gesture before it: that one is done drawing its frame.
-  drawingFrame(pageId);
+  };
 };
 
 /** Whether the last press on a picked frame's name moved them: its click then picks nothing. */
@@ -229,11 +238,11 @@ export const nameClickSelects = (detail: number | undefined): boolean => {
 };
 
 /**
- * Moves the frames picked together (`canvas-picks.ts`) by a press on any one's name: pages by
- * their frames, saved as one step, nodes on the canvas held where they go until their documents
- * have them. A locked node stays where it is.
+ * Moves the frames picked together (`canvas-picks.ts`) by a press on any one's name or inside it:
+ * pages by their frames, saved as one step, nodes on the canvas held where they go until their
+ * documents have them. A locked node stays where it is.
  */
-const followPicks = (ids: readonly string[], from: Press) => {
+const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
   const s = useEditor.getState();
   const boxes = allFrames();
   const pages = ids.flatMap((id) => {
@@ -249,7 +258,7 @@ const followPicks = (ids: readonly string[], from: Press) => {
   });
   let moved = false;
   movedPicks = false;
-  followPointer(from, {
+  return {
     cancel: () => {
       for (const page of pages) {
         showFrame(page.id, page.frame);
@@ -295,7 +304,30 @@ const followPicks = (ids: readonly string[], from: Press) => {
         }
       }
     },
-  });
+  };
+};
+
+/**
+ * What a press inside frame `frameId` moves once it travels (ADR 0180): every frame picked
+ * together when it is one of them, or the page selected as a whole (its frame, or this view's),
+ * as a press on the frame's name moves them. Null when it moves no frame: what is inside is
+ * dragged, or a marquee drawn, as before.
+ */
+export const movesFrames = (
+  frameId: string,
+  from: PressedAt
+): Gesture | null => {
+  const picks = useCanvasPicks.getState().ids;
+  if (isPicked(picks, frameId)) {
+    return picksGesture(picks, from);
+  }
+  const frame = useEditor.getState().frames[frameId];
+  const pageSelected =
+    frameRefOf(frameId).kind !== "node" &&
+    selectedPageNow() === pickedFrameOf(frameId);
+  return pageSelected && frame
+    ? frameGesture(frameId, "move", "se", frame, from)
+    : null;
 };
 
 /**
@@ -526,7 +558,7 @@ export const beginFrameGesture = (
   const picks = useCanvasPicks.getState().ids;
   if (kind === "move" && isPicked(picks, frameId)) {
     capture();
-    followPicks(picks, e);
+    followPointer(e, picksGesture(picks, e));
     return;
   }
   const ref = frameRefOf(frameId);
@@ -557,7 +589,7 @@ export const beginFrameGesture = (
     return;
   }
   capture();
-  followFrame(frameId, kind, corner, frame, e);
+  followPointer(e, frameGesture(frameId, kind, corner, frame, e));
   selectPage(frameId);
 };
 

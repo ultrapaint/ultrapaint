@@ -145,7 +145,7 @@ describe("dropAt", () => {
 
   const list = column("list", [text("a"), text("b"), text("c")]);
   const spotOf = (node: DesignNode, exclude: string | null = null) => ({
-    exclude,
+    exclude: exclude === null ? [] : [exclude],
     frame,
     frameId: "p1",
     node,
@@ -275,7 +275,7 @@ describe("a drop in a group (ADR 0176)", () => {
     parent: DesignNode | null,
     exclude: string | null = null
   ) => ({
-    exclude,
+    exclude: exclude === null ? [] : [exclude],
     frame: { ...frame, x: 1000, y: 500 },
     frameId: "p1",
     node,

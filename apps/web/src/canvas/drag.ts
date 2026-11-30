@@ -26,7 +26,7 @@ import {
   groupInset,
   insertNodesAt,
   keepsDrawnHeight,
-  moveNode,
+  moveNodes,
   nodesOf,
   type Place,
 } from "../lib/node-actions.ts";
@@ -44,11 +44,23 @@ import { snapPoint } from "./snap.ts";
 /** Type of the data a Library entry's drag carries: the node it inserts, as JSON. */
 export const LIBRARY_MIME = "application/ultrapaint-node";
 
+/** A node dragged with others, and where it was in its frame when the drag began. */
+export interface DraggedNode {
+  readonly node: DesignNode;
+  readonly rect: Rect;
+}
+
 export type Dragged =
   | {
       frame: string;
       kind: "node";
       node: DesignNode;
+      /**
+       * Every node dragged when several selected in the frame are dragged together (ADR 0180),
+       * the one pressed among them, in their order in the tree, each with where it was. Absent
+       * when it is dragged alone.
+       */
+      nodes?: readonly DraggedNode[];
       /** Where the node was, in its frame, when the drag began. */
       rect: Rect;
     }
@@ -172,16 +184,30 @@ const lineAt = (r: Rect, row: boolean, after: boolean): Rect =>
 
 // ---- Where a drop lands ----
 
-/** The dragged node, when it lives in the document being dropped into. */
-const draggedIn = (dragged: Dragged, doc: string): string | null => {
+/** Where a node carried was from the one pressed, which the pointer holds. */
+export const offsetInDrag = (
+  dragged: Extract<Dragged, { kind: "node" }>,
+  carried: DraggedNode
+) => ({
+  x: carried.rect.x - dragged.rect.x,
+  y: carried.rect.y - dragged.rect.y,
+});
+
+/** The nodes a drag carries, the one pressed first when it carries one alone. */
+export const nodesDragged = (
+  dragged: Extract<Dragged, { kind: "node" }>
+): readonly DraggedNode[] => dragged.nodes ?? [dragged];
+
+/** The dragged nodes that live in the document being dropped into, by their ids. */
+const draggedIn = (dragged: Dragged, doc: string): readonly string[] => {
   const { canvas } = useEditor.getState();
   if (dragged.kind === "node" && docOfFrame(dragged.frame, canvas) === doc) {
-    return dragged.node.id;
+    return nodesDragged(dragged).map((d) => d.node.id);
   }
   if (dragged.kind === "loose" && doc === canvasDocOf(canvas ?? "")) {
-    return dragged.nodeId;
+    return [dragged.nodeId];
   }
-  return null;
+  return [];
 };
 
 /**
@@ -193,16 +219,16 @@ const placingIn = (
   frameId: string,
   group: DesignNode,
   own: Rect,
-  exclude: string | null
+  exclude: readonly string[]
 ): Drop => {
   const children = childrenOf(group);
-  const at = children.findIndex((c) => c.id === exclude);
-  const others = children.filter((c) => c.id !== exclude);
+  const at = children.findIndex((c) => exclude.includes(c.id));
+  const others = children.filter((c) => !exclude.includes(c.id));
   return {
     box: own,
     frame: frameId,
     group: {
-      ...(keepsDrawnHeight(group, exclude ?? undefined) && {
+      ...(keepsDrawnHeight(group, exclude) && {
         keptHeight: own.height,
       }),
       origin: {
@@ -210,6 +236,7 @@ const placingIn = (
         y: own.y + groupInset(group).y,
       },
     },
+    // Counted among those not dragged: those dragged before the first are dragged too.
     index: at >= 0 ? at : others.length,
     kind: "into",
     line: null,
@@ -261,8 +288,8 @@ export const dropInside = (
 
 /** A node on the way down to the pointer, and what a drop there has to know. */
 interface Spot {
-  /** The dragged node, which is not a place to drop it. */
-  readonly exclude: string | null;
+  /** The dragged nodes, which are no place to drop them. */
+  readonly exclude: readonly string[];
   readonly frame: Box;
   readonly frameId: string;
   readonly node: DesignNode;
@@ -284,9 +311,11 @@ const edgeOf = (node: DesignNode, holds: boolean) => {
 export const dropAt = (spot: Spot, px: number, py: number): Drop | null => {
   const { exclude, frame, frameId, node, parent } = spot;
   const holds = holdsChildren(node);
-  const inner = holds ? childrenOf(node).filter((c) => c.id !== exclude) : [];
+  const inner = holds
+    ? childrenOf(node).filter((c) => !exclude.includes(c.id))
+    : [];
   const siblings = parent
-    ? childrenOf(parent).filter((c) => c.id !== exclude)
+    ? childrenOf(parent).filter((c) => !exclude.includes(c.id))
     : [];
   const inGroup = parent?.type === "group" ? parent : null;
   // The siblings too: which way they run is read off where they are drawn.
@@ -358,7 +387,7 @@ const placementIn = (
   const innermost = chain.findLast((id) => !isLayerOf(root, id)) ?? root.id;
   const path = findPath(root, innermost) ?? [root];
   for (let i = path.length - 1; i >= 0; i -= 1) {
-    if (exclude && path.slice(0, i + 1).some((n) => n.id === exclude)) {
+    if (path.slice(0, i + 1).some((n) => exclude.includes(n.id))) {
       continue;
     }
     const at: Spot = {
@@ -506,10 +535,15 @@ const carryOut = async (
     }
     return;
   }
-  const target =
+  const { frame } = dragged;
+  // Each where it was from the one pressed, which lands where it is let go.
+  const moving =
     dragged.kind === "loose"
-      ? { frame: dragged.frame, nodeId: dragged.nodeId }
-      : { frame: dragged.frame, nodeId: dragged.node.id };
+      ? [{ target: { frame, nodeId: dragged.nodeId } }]
+      : nodesDragged(dragged).map((d) => ({
+          offset: offsetInDrag(dragged, d),
+          target: { frame, nodeId: d.node.id },
+        }));
   const place =
     dragged.kind === "loose" && drop?.kind !== "into"
       ? ({ at, kind: "canvas" } as const)
@@ -518,11 +552,11 @@ const carryOut = async (
     return;
   }
   if (copy) {
-    const [node] = nodesOf([target]);
-    if (node) {
+    const nodes = nodesOf(moving.map((m) => m.target)).map((n) => n.node);
+    if (nodes.length > 0) {
       await insertNodesAt(
         place,
-        [node.node],
+        nodes,
         dragged.kind === "loose" && place.kind === "canvas"
           ? "Copy on the canvas"
           : "Copy"
@@ -530,7 +564,7 @@ const carryOut = async (
     }
     return;
   }
-  await moveNode(target, place);
+  await moveNodes(moving, place);
 };
 
 // ---- Placing something new without a drag ----

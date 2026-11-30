@@ -213,7 +213,8 @@ refactor and the board view left.
 - **Page**: a design document, `.page.json`, of a **canvas** (ADRs 0015, 0019, 0020). Its root is
   the screen's own container, a column or a row (`direction`, ADR 0075); a row or column under it
   that only fills it is a **wrapper**, which folds into it (design-document's `foldOps`). The page
-  selected as a whole is its root selected (`selectedPageOf`), one selection for both. A page is
+  selected as a whole is its root selected (`selectedPageOf`), one selection for both, moved by a
+  press inside it that travels (ADR 0180). A page is
   drawn in a **frame**, and in **views** beside it, each at another width, in another theme or
   both (ADRs 0036, 0178); an edit lands at the **breakpoint** of the view it is made in once the
   page is drawn at more than one width (contracts' `drawnAtWidths`). A page's **theme** is its own
@@ -838,7 +839,8 @@ refactor and the board view left.
   click's is, the hidden left out, the deepest first and the frame's root last. The element's menu
   lists them in its Select layer submenu, a pick selecting one alone in the view right-clicked in.
 - **Frame gesture**: moving or sizing a page's frame, or sizing a node on the canvas, from the
-  press on its name or corner to the release (the web's `frame-gesture`), a **pointer gesture**:
+  press on its name or corner to the release (the web's `frame-gesture`), or moving the frames
+  selected as wholes from a press inside one that travels (`movesFrames`, ADR 0180), a **pointer gesture**:
   drawn as it goes, saved once when let go (a page's frame rounded to the pixel, a node in one
   "Resize" edit). A cancelled pointer or Escape puts back whatever the pointer is doing, a drag or
   a group being drawn too, and saves nothing.
@@ -850,12 +852,14 @@ refactor and the board view left.
   rule and changed by one module (the web's `selection`: `select`, `selectMany`,
   `toggleSelected`, `selectPage`, `selectForMenu`): a Shift-click in another view adds to it. It is in the view it was
   made in, whose breakpoint its fields are shown and edited at; a node of it Shift-clicked or
-  right-clicked in another view takes it there. The inspector, the outlines and Layers read the selected nodes as that view draws them, and what several share as one value
+  right-clicked in another view takes it there. A drag of one of several nodes selected carries
+  them all, landing together in their order (ADR 0180). The inspector, the outlines and Layers read the selected nodes as that view draws them, and what several share as one value
   or `MIXED`.
 - **Frames picked together**: the pages and canvas nodes a marquee over the canvas's ground picks,
   or Shift or ⌘/Ctrl adds by a click on a frame (the web's `canvas-picks`), outlined as it is drawn and, once let go, inspected and edited as
-  their roots, what they share as one value or `MIXED` (ADR 0121); moved by any one's name and
-  deleted together. Any other selection lets them go.
+  their roots, what they share as one value or `MIXED` (ADR 0121); moved by any one's name or by
+  a press inside any one that travels (ADR 0180), and deleted together. Any other selection lets
+  them go.
 - **Selection chrome**: what the selection carries on the canvas, as Figma draws it (the web's
   `selection-chrome`, ADR 0086): a handle on each corner of an element inside a page, which
   sizes it (`beginNodeResize`, drawn at its **held size** until the document has it); its size

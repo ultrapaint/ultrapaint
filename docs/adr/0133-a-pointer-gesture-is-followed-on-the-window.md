@@ -1,6 +1,6 @@
 # ADR 0133: A pointer gesture on the canvas is followed on the window, from its press to its release
 
-Status: accepted, 2026-11-24.
+Status: accepted, 2026-11-24; a press inside a frame that moves the frames selected: amended by 0180.
 
 ## Context
 

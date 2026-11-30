@@ -14,11 +14,7 @@
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
-import type {
-  DesignNode,
-  DocOp,
-  DocumentEdit,
-} from "@ultrapaint/contracts/document";
+import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
 import { detachedOf } from "@ultrapaint/design-document/app-components";
 import { isBorderSides } from "@ultrapaint/design-document/border";
 import {
@@ -280,11 +276,14 @@ const placedAt = (node: DesignNode, place: Place, i: number): DesignNode => {
 
 /**
  * Whether a group keeps the height it is drawn at as a layer is placed in it (ADR 0176): it has
- * none of its own and holds no placed layer but `moving`, so placing one would collapse it.
+ * none of its own and holds no placed layer but those `moving`, so placing one would collapse it.
  */
-export const keepsDrawnHeight = (group: DesignNode, moving?: string) =>
+export const keepsDrawnHeight = (
+  group: DesignNode,
+  moving: readonly string[] = []
+) =>
   group.height === undefined &&
-  !childrenOf(group).some((c) => c.id !== moving && isPlaced(c));
+  !childrenOf(group).some((c) => !moving.includes(c.id) && isPlaced(c));
 
 /**
  * How far in from a group's outer edge its placed layers' `x` and `y` start: the width of its
@@ -415,76 +414,178 @@ export const insertNodesAt = async (
  * node on the canvas moved to a point of it, and no other place among its nodes, only changes
  * where it is, and stays selected as it was.
  */
-export const moveNode = async (target: Selection, place: Place) => {
-  const { canvas } = useEditor.getState();
-  const [found] = nodesOf([target]);
-  if (canvas === null || !found) {
-    return;
+export const moveNode = (target: Selection, place: Place) =>
+  moveNodes([{ target }], place);
+
+/** A node moved with others: where it lands from the place's point, when the place has one. */
+export interface Moving {
+  readonly offset?: Point;
+  readonly target: Selection;
+}
+
+/** The ids `place` holds now, in their order: its parent's children, or the canvas's nodes. */
+const idsAtPlace = (place: Place, canvas: string): string[] => {
+  const { docs } = useDocuments.getState();
+  if (place.kind === "canvas") {
+    return canvasNodes(docs, canvas).map((n) => n.id);
   }
-  const { doc: source, node } = found;
-  const { id } = node;
-  const doc = docOfPlace(place, canvas);
-  const at = place.kind === "canvas" ? place.at : undefined;
-  const loose = canvasNodes(useDocuments.getState().docs, canvas).some(
-    (n) => n.id === id
-  );
-  if (loose && place.kind === "canvas" && place.index === undefined) {
-    if (at) {
-      await applyEdits(
-        [{ doc, ops: [{ id, op: "update", set: { x: at.x, y: at.y } }] }],
-        "Move on the canvas"
-      );
+  const parent = nodeIn(docs, canvas, place.frame, place.parent);
+  return parent ? childrenOf(parent).map((n) => n.id) : [];
+};
+
+/** `place` with its point moved by `offset`: where one of several moved together lands. */
+const offsetPlace = (place: Place, offset: Point | undefined): Place =>
+  place.at && offset
+    ? {
+        ...place,
+        at: { x: place.at.x + offset.x, y: place.at.y + offset.y },
+      }
+    : place;
+
+/**
+ * The index each of `ids`, moved to `place` in turn, lands at, none where the place has none:
+ * counted among the place's nodes not moved, so the first lands before the one there and the rest
+ * after it, in the place's children as the moves before it leave them.
+ */
+const indexesAt = (
+  place: Place,
+  canvas: string,
+  ids: readonly string[]
+): (number | undefined)[] => {
+  if (place.index === undefined) {
+    return ids.map(() => undefined);
+  }
+  const order = idsAtPlace(place, canvas);
+  const before = order.filter((id) => !ids.includes(id))[place.index] ?? null;
+  return ids.map((id) => {
+    const was = order.indexOf(id);
+    if (was >= 0) {
+      order.splice(was, 1);
     }
-    return;
+    const index = before === null ? order.length : order.indexOf(before);
+    order.splice(index, 0, id);
+    return index;
+  });
+};
+
+/** What lands one node at its place: moved within the document, or inserted from another. */
+const landingOps = (
+  node: DesignNode,
+  own: Place,
+  index: number | undefined,
+  within: boolean
+): DocOp[] => {
+  const { id } = node;
+  const indexed = index === undefined ? {} : { index };
+  const parent = own.kind === "into" ? own.parent : null;
+  if (!within) {
+    return [{ ...indexed, node: placedAt(node, own, 0), op: "insert", parent }];
   }
-  const parent = place.kind === "into" ? place.parent : null;
-  const index = place.index === undefined ? undefined : { index: place.index };
-  const moved: DocumentEdit[] =
-    source === doc
+  const { at } = own;
+  return [
+    { id, ...indexed, op: "move", parent },
+    // Where it lands: a point of the canvas, or of the group it is placed in.
+    ...(at
       ? [
           {
-            doc,
-            ops: [
-              { id, ...index, op: "move", parent },
-              // Where it lands: a point of the canvas, or of the group it is placed in.
-              ...(place.at
-                ? [
-                    {
-                      id,
-                      op: "update" as const,
-                      set: {
-                        x: Math.round(place.at.x),
-                        y: Math.round(place.at.y),
-                      },
-                    },
-                  ]
-                : []),
-              ...keptHeightOf(place),
-            ],
+            id,
+            op: "update" as const,
+            set: { x: Math.round(at.x), y: Math.round(at.y) },
           },
         ]
-      : [
-          { doc: source, ops: [{ id, op: "remove" }] },
-          {
-            doc,
-            ops: [
-              {
-                ...index,
-                node: placedAt(node, place, 0),
-                op: "insert",
-                parent,
-              },
-              ...keptHeightOf(place),
-            ],
-          },
-        ];
+      : []),
+  ];
+};
+
+/**
+ * Moves nodes to a place together, in the order given, in one edit (ADR 0180): each from its
+ * document, or out of it into another, landing one after the other where the place's index says,
+ * that index counted among the place's nodes not moved. With a point, each lands at it moved by
+ * its own offset. They are selected there. Nodes on the canvas moved to points of it, and no
+ * other place among its nodes, only change where they are, and stay selected as they were.
+ */
+export const moveNodes = async (moving: readonly Moving[], place: Place) => {
+  const { canvas } = useEditor.getState();
+  const { docs } = useDocuments.getState();
+  if (canvas === null) {
+    return;
+  }
+  const found = moving.flatMap((m) =>
+    nodesOf([m.target]).map((f) => ({ ...f, offset: m.offset }))
+  );
+  if (found.length === 0) {
+    return;
+  }
+  const doc = docOfPlace(place, canvas);
+  const loose = new Set(canvasNodes(docs, canvas).map((n) => n.id));
+  if (
+    place.kind === "canvas" &&
+    place.index === undefined &&
+    found.every((f) => loose.has(f.node.id))
+  ) {
+    await placeOnCanvas(found, place, doc);
+    return;
+  }
+  const indexes = indexesAt(
+    place,
+    canvas,
+    found.map((f) => f.node.id)
+  );
+  // What leaves a document is removed before anything lands in the place's.
+  const byDoc = new Map<string, DocOp[]>();
+  const landing = found.flatMap(({ doc: source, node, offset }, i) => {
+    if (source !== doc) {
+      byDoc.set(source, [
+        ...(byDoc.get(source) ?? []),
+        { id: node.id, op: "remove" },
+      ]);
+    }
+    return landingOps(
+      node,
+      offsetPlace(place, offset),
+      indexes[i],
+      source === doc
+    );
+  });
+  byDoc.set(doc, [
+    ...(byDoc.get(doc) ?? []),
+    ...landing,
+    ...keptHeightOf(place),
+  ]);
   const label =
-    source !== doc && place.kind === "canvas" ? "Move onto the canvas" : "Move";
-  const result = await applyEdits(moved, label);
+    place.kind === "canvas" && found.some((f) => f.doc !== doc)
+      ? "Move onto the canvas"
+      : "Move";
+  const result = await applyEdits(
+    [...byDoc].map(([d, ops]) => ({ doc: d, ops })),
+    label
+  );
   if (result) {
-    selectLanded(doc, place.kind === "into" ? place.frame : null, [
-      result.created[0] ?? id,
-    ]);
+    // Those moved within keep their ids; those inserted take the ones made, in turn.
+    const created = [...result.created];
+    selectLanded(
+      doc,
+      place.kind === "into" ? place.frame : null,
+      found.flatMap((f) => {
+        const landed = f.doc === doc ? f.node.id : created.shift();
+        return landed === undefined ? [] : [landed];
+      })
+    );
+  }
+};
+
+/** Nodes on the canvas moved to points of it: where each is changes, and nothing else. */
+const placeOnCanvas = async (
+  found: readonly { node: DesignNode; offset?: Point }[],
+  place: Place,
+  doc: string
+) => {
+  const ops = found.flatMap(({ node, offset }): DocOp[] => {
+    const { at } = offsetPlace(place, offset);
+    return at ? [{ id: node.id, op: "update", set: { x: at.x, y: at.y } }] : [];
+  });
+  if (ops.length > 0) {
+    await applyEdits([{ doc, ops }], "Move on the canvas");
   }
 };
 

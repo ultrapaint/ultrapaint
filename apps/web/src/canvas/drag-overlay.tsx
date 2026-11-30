@@ -5,7 +5,7 @@ import { useInv } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useEditor } from "../state/editor.ts";
 import { boxOf, isCreateTool, useCreate } from "./create-tool.ts";
-import { landingPoint, useDrag } from "./drag.ts";
+import { landingPoint, nodesDragged, offsetInDrag, useDrag } from "./drag.ts";
 
 /** The canvas's own blue: what is dragged or drawn is what will be selected. */
 const BRAND = "var(--selection)";
@@ -53,24 +53,36 @@ export const DragOverlay = () => {
       className="pointer-events-none absolute top-0 left-0"
       style={OVER_FRAMES}
     >
-      {dragged.kind === "node" && (
-        <div
-          className="absolute rounded-sm"
-          style={{
-            background: "color-mix(in srgb, var(--selection) 8%, transparent)",
-            height: dragged.rect.height,
-            left: at.x,
-            outline: `${1.5 * inv}px dashed ${BRAND}`,
-            top: at.y,
-            width: dragged.rect.width,
-          }}
-        >
-          <Tag inv={inv}>
-            {nodeLabel(dragged.node)}
-            {label ? ` · ${label}` : ""}
-          </Tag>
-        </div>
-      )}
+      {dragged.kind === "node" &&
+        // Each node carried where it is from the one pressed, which is labelled (ADR 0180).
+        nodesDragged(dragged).map((carried) => {
+          const { node, rect } = carried;
+          const offset = offsetInDrag(dragged, carried);
+          return (
+            <div
+              className="absolute rounded-sm"
+              key={node.id}
+              style={{
+                background:
+                  "color-mix(in srgb, var(--selection) 8%, transparent)",
+                height: rect.height,
+                left: at.x + offset.x,
+                outline: `${1.5 * inv}px dashed ${BRAND}`,
+                top: at.y + offset.y,
+                width: rect.width,
+              }}
+            >
+              {node.id === dragged.node.id ? (
+                <Tag inv={inv}>
+                  {dragged.nodes
+                    ? `${dragged.nodes.length} elements`
+                    : nodeLabel(dragged.node)}
+                  {label ? ` · ${label}` : ""}
+                </Tag>
+              ) : null}
+            </div>
+          );
+        })}
       {dragged.kind === "new" && label && (
         <div
           className="absolute"

@@ -2,8 +2,9 @@
  * Frames picked together on the page canvas, as a marquee drawn over its ground picks them
  * (`canvas/canvas-marquee.ts`), Figma's way: pages and nodes placed on the canvas, by their own
  * frame. One frame picked is the ordinary selection, the page or the node; several are picked here,
- * outlined on the canvas, moved together by any one's name, deleted together, and their pages are
- * the page picks a page's menu acts on (`page-picks.ts`). Once the marquee is let go, the inspector
+ * outlined on the canvas, moved together by any one's name or a drag inside one (ADR 0180), deleted
+ * together, and their pages are the page picks a page's menu acts on (`page-picks.ts`). Once the
+ * marquee is let go, the inspector
  * shows their roots' fields as it shows several nodes selected, a value they differ on mixed, and
  * an edit there changes each (ADR 0121); while it is drawn they are only outlined. Any other
  * selection, another canvas or a press on the ground lets them go.
