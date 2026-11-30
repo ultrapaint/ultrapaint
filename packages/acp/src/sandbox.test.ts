@@ -147,6 +147,21 @@ describe("bubblewrapArgs", () => {
     expect(list.join(" ")).not.toContain("--bind-try /tmp /tmp");
     expect(list.indexOf("/tmp/claude-501")).toBeGreaterThan(tmp);
   });
+
+  it("blanks a home under /tmp inside the session's /tmp, where it can still be remounted", () => {
+    // Bound after the blanking, the session's /tmp would cover it, and remounting the home
+    // read-only would find no such path: bubblewrap refused to start at all.
+    const home = "/tmp/home-x";
+    const list = bubblewrapArgs({ ...policy, home, reads: [`${home}/.nvm`] });
+    const tmp = list.indexOf("/tmp");
+    const blank = list.indexOf(home);
+    expect(list[blank - 1]).toBe("--tmpfs");
+    expect(blank).toBeGreaterThan(tmp);
+    expect(list.lastIndexOf(home)).toBeGreaterThan(
+      list.indexOf(`${home}/.nvm`)
+    );
+    expect(list[list.lastIndexOf(home) - 1]).toBe("--remount-ro");
+  });
 });
 
 describe("sandboxLaunch", () => {

@@ -11,6 +11,7 @@ import { Effect, Fiber, FileSystem, Layer } from "effect";
 import { runCommand } from "./process.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { TestEnv, TestServer, waitForThread } from "./testing/harness.ts";
+import { skipUnlessConfined } from "./testing/sandbox.ts";
 import { kinds, said, turnEnded, turnsEnded } from "./testing/turns.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
@@ -194,8 +195,10 @@ eachTest(Opened, {
 
   it.effect(
     "keeps a terminal it runs for the agent inside the repository",
-    () =>
+    ({ skip }) =>
       Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        yield* skipUnlessConfined(skip, yield* client["agents.sandbox"]());
         const fs = yield* FileSystem.FileSystem;
         const threadId = yield* startThread;
         // The home directory is what the sandbox is there to protect. The temporary
@@ -205,10 +208,7 @@ eachTest(Opened, {
         const { items, thread } = yield* waitForThread(threadId, turnEnded);
         const escaped = yield* fs.exists(outside);
         yield* Effect.ignore(fs.remove(outside));
-        // Without a sandbox on this platform the command runs; the thread says as much.
-        if (thread?.sandboxed !== true) {
-          return;
-        }
+        assert.isTrue(thread?.sandboxed);
         assert.isFalse(escaped);
         assert.include(
           items.map((i) => (i.kind === "agent" ? i.text : "")).join(" "),

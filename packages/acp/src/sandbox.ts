@@ -177,14 +177,18 @@ export const bubblewrapArgs = (policy: SandboxPolicy): string[] => {
     "--unshare-ipc",
     "--proc",
     "/proc",
+    /*
+     * Before the binds below: a repository or a state directory under `/tmp` comes back over it.
+     * Before the blanking too: a home under `/tmp` is then blanked inside it, where the last
+     * remount finds it, rather than covered by it and not there to remount (bubblewrap refused).
+     */
+    "--bind",
+    policy.tmpDir,
+    "/tmp",
     // Nothing of the home directory is there unless it is named below.
     "--tmpfs",
     policy.home,
     ...policy.hidden.flatMap((path) => ["--tmpfs", path]),
-    // Before the binds below: a repository or a state directory under `/tmp` comes back over it.
-    "--bind",
-    policy.tmpDir,
-    "/tmp",
     ...reads.flatMap((path) => ["--ro-bind-try", path, path]),
     ...writable.flatMap((path) => ["--bind-try", path, path]),
     // Over the writable binds, so that what is under them and must not change cannot.

@@ -157,6 +157,11 @@ it has already made, and fnm puts one on `PATH` (`~/.local/state/fnm_multishells
 `~/.local`, which `~/.local/bin` had already allowed). It refused, and the agent did not start at
 all.
 
+The session's `/tmp` is bound before the home directory is blanked (2026-11-30). A home under
+`/tmp`, as the test server's is, is then blanked inside the session's `/tmp`, where the last
+remount finds it. Bound after, the session's `/tmp` covered the blank home, the remount found no
+such path, bubblewrap refused at the startup check, and every agent ran unconfined.
+
 ## How it is checked
 
 `apps/server/spike/probe-sandbox.ts` runs shell commands through the real service and the real

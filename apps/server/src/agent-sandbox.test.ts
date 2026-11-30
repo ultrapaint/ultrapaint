@@ -6,6 +6,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
 import { runCommand } from "./process.ts";
 import { AgentSandbox } from "./services/threads/agent-sandbox.ts";
+import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
+import { skipUnlessConfined } from "./testing/sandbox.ts";
 
 const machine = {
   home: homedir(),
@@ -37,6 +39,19 @@ const sandboxWith = (
       )
     )
   );
+
+/** The agent a session is made for: what it is never matters here, only the sandbox around it. */
+const AGENT = {
+  args: [],
+  builtIn: false,
+  command: "agent",
+  env: {},
+  id: "a",
+  name: "A",
+};
+
+/** Where bubblewrap's own tests are skipped: another platform has none of it to run. */
+const NOT_LINUX = process.platform !== "linux";
 
 /** A stand-in for bubblewrap that starts, so the sandbox is there whatever this machine has. */
 const STARTING = "/usr/bin/true";
@@ -93,14 +108,13 @@ describe("AgentSandbox, when the sandbox it has refuses to start", () => {
 });
 
 describe("AgentSandbox, on a Linux machine with bubblewrap", () => {
-  it.effect(
+  // real clock: bubblewrap and the shell it confines are real processes, timed on the real clock.
+  it.live.skipIf(NOT_LINUX)(
     "runs a command with its variables inside, in a /tmp and a process tree of its own",
-    () =>
+    ({ skip }) =>
       Effect.gen(function* () {
         const sandbox = yield* AgentSandbox;
-        if (!(sandbox.available && process.platform === "linux")) {
-          return;
-        }
+        yield* skipUnlessConfined(skip, sandbox);
         const fs = yield* FileSystem.FileSystem;
         const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
         const tmpDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
@@ -108,14 +122,7 @@ describe("AgentSandbox, on a Linux machine with bubblewrap", () => {
         // Something another program left in the machine's /tmp.
         const outside = yield* fs.makeTempFileScoped({ prefix: "outside-" });
         const session = yield* sandbox.session({
-          config: {
-            args: [],
-            builtIn: false,
-            command: "agent",
-            env: {},
-            id: "a",
-            name: "A",
-          },
+          config: AGENT,
           root,
           tmpDir,
         });
@@ -162,33 +169,26 @@ describe("AgentSandbox, on a Linux machine with bubblewrap", () => {
         Effect.provide(
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
-      )
+      ),
+    REAL_CLOCK_TIMEOUT_MS
   );
 });
 
 describe("AgentSandbox, in a folder without .git", () => {
-  it.effect(
+  // real clock: bubblewrap and the shell it confines are real processes, timed on the real clock.
+  it.live.skipIf(NOT_LINUX)(
     "keeps the agent from making one, and leaves no trace of the seal",
-    () =>
+    ({ skip }) =>
       Effect.gen(function* () {
         const sandbox = yield* AgentSandbox;
-        if (!(sandbox.available && process.platform === "linux")) {
-          return;
-        }
+        yield* skipUnlessConfined(skip, sandbox);
         const fs = yield* FileSystem.FileSystem;
         const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
         const tmpDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
         const result = yield* Effect.scoped(
           Effect.gen(function* () {
             const session = yield* sandbox.session({
-              config: {
-                args: [],
-                builtIn: false,
-                command: "agent",
-                env: {},
-                id: "a",
-                name: "A",
-              },
+              config: AGENT,
               root,
               tmpDir,
             });
@@ -227,20 +227,71 @@ describe("AgentSandbox, in a folder without .git", () => {
         Effect.provide(
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
-      )
+      ),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+});
+
+describe("AgentSandbox, for a home directory under /tmp", () => {
+  // real clock: bubblewrap and the shell it confines are real processes, timed on the real clock.
+  it.live.skipIf(NOT_LINUX)(
+    "still confines the agent, and keeps the home closed",
+    ({ skip }) =>
+      Effect.gen(function* () {
+        // Skipped as the machine's own sandbox would be: this one is the sandbox under test.
+        yield* skipUnlessConfined(skip, yield* AgentSandbox);
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "home-" })
+        );
+        yield* fs.writeFileString(path.join(home, "secret"), "kept");
+        const sandbox = yield* Effect.provide(
+          AgentSandbox,
+          AgentSandbox.layerFor({ ...machine, home })
+        );
+        assert.isUndefined(sandbox.problem);
+        assert.isTrue(sandbox.available);
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const tmpDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const session = yield* sandbox.session({
+          config: AGENT,
+          root,
+          tmpDir,
+        });
+        const launch = session.confine({
+          args: [
+            "-c",
+            [
+              `cat ${home}/secret 2>/dev/null || echo secret-closed`,
+              `touch ${home}/written 2>/dev/null || echo home-read-only`,
+              "echo work > work.txt && echo wrote-work",
+            ].join("\n"),
+          ],
+          command: "/bin/sh",
+          env: {},
+        });
+        const result = yield* runCommand(launch.command, [...launch.args], {
+          cwd: root,
+          env: launch.env,
+          timeout: "10 seconds",
+        });
+        assert.strictEqual(result.exitCode, 0, result.stderr);
+        assert.deepStrictEqual(result.stdout.trim().split("\n"), [
+          "secret-closed",
+          "home-read-only",
+          "wrote-work",
+        ]);
+        assert.isFalse(yield* fs.exists(path.join(home, "written")));
+      }).pipe(
+        Effect.provide(
+          Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
+        )
+      ),
+    REAL_CLOCK_TIMEOUT_MS
   );
 });
 
 describe("AgentSandbox, turned off by the person (ADR 0119)", () => {
-  const config = {
-    args: [],
-    builtIn: false,
-    command: "agent",
-    env: {},
-    id: "a",
-    name: "A",
-  };
-
   it.effect(
     "starts the agent unconfined on a machine that could confine it",
     () =>
@@ -249,7 +300,7 @@ describe("AgentSandbox, turned off by the person (ADR 0119)", () => {
         assert.isTrue(sandbox.available);
         assert.isFalse(yield* sandbox.confines);
         const session = yield* sandbox.session({
-          config,
+          config: AGENT,
           root: tmpdir(),
           tmpDir: tmpdir(),
         });
@@ -263,7 +314,7 @@ describe("AgentSandbox, turned off by the person (ADR 0119)", () => {
       const sandbox = yield* sandboxWith(STARTING, { wanted: true });
       assert.isTrue(yield* sandbox.confines);
       const session = yield* sandbox.session({
-        config,
+        config: AGENT,
         root: tmpdir(),
         tmpDir: tmpdir(),
       });

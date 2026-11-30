@@ -1,6 +1,7 @@
 import { describe, it } from "@effect/vitest";
 import { Effect, type Layer, type Scope } from "effect";
 import { TestClock } from "effect/testing";
+import type { TestContext } from "vitest";
 
 /**
  * When the test clock starts in a world of `perTest`'s: a fixed instant, as the real clock
@@ -21,7 +22,10 @@ export const REAL_CLOCK_TIMEOUT_MS = 30_000;
 export interface EachTest<R> {
   readonly effect: <A, E>(
     name: string,
-    body: () => Effect.Effect<A, E, R | Scope.Scope>,
+    /** Given what of vitest's context it may use: `skip`, which says why the test did not run. */
+    body: (
+      ctx: Pick<TestContext, "skip">
+    ) => Effect.Effect<A, E, R | Scope.Scope>,
     timeout?: number
   ) => void;
 }
@@ -52,11 +56,13 @@ export const perTest = <R, E>(
   options: EachTestOptions = {}
 ): EachTest<R> => ({
   effect: (name, body, timeout) => {
-    const inWorld = () => body().pipe(Effect.provide(world), Effect.scoped);
+    const inWorld = ({ skip }: Pick<TestContext, "skip">) =>
+      body({ skip }).pipe(Effect.provide(world), Effect.scoped);
     if (options.realClock === undefined) {
       it.effect(
         name,
-        () => Effect.andThen(TestClock.setTime(TEST_EPOCH), inWorld()),
+        ({ skip }) =>
+          Effect.andThen(TestClock.setTime(TEST_EPOCH), inWorld({ skip })),
         timeout
       );
     } else {
