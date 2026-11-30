@@ -175,6 +175,7 @@ describe("its components", () => {
     "Dialog",
     "Menu",
     "Popover",
+    "RadioGroup",
     "Select",
     "Separator",
     "Switch",
@@ -249,7 +250,7 @@ describe("its components", () => {
       { label: "Active" },
       { label: "Paused" },
     ]);
-    for (const name of ["menu", "select", "tabs"]) {
+    for (const name of ["menu", "radio-group", "select", "tabs"]) {
       expect(ui(name)).toContain("itemsOf(items)");
       expect(ui(name)).toContain("items?: readonly Item[] | string;");
     }

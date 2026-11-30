@@ -68,7 +68,7 @@ export function part(name: string) {
 }
 `;
 
-/** How a Select, a Menu and Tabs read their items, as the system components do. */
+/** How a Select, a Menu, Tabs and a Radio group read their items, as the system components do. */
 const ITEMS = `/** An item of a list: its label, or its label with a picture for an item drawn with one. */
 export type Item = string | { image?: string; label: string };
 
@@ -513,6 +513,81 @@ function Switch({ className, label, ...props }: SwitchPrimitive.Root.Props & { l
 }
 
 export { Switch };
+`;
+
+const RADIO_GROUP = `import { Radio as RadioPrimitive } from "@base-ui/react/radio";
+import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
+import { cva, type VariantProps } from "class-variance-authority";
+import { useId } from "react";
+import { cn } from "@/lib/cn";
+import { type Item, itemsOf } from "@/lib/items";
+
+const radioGroupVariants = cva("flex", {
+  defaultVariants: {
+    orientation: "vertical",
+  },
+  variants: {
+    orientation: {
+      horizontal: "flex-row gap-4",
+      vertical: "flex-col gap-2",
+    },
+  },
+});
+
+/** One choice among a few options, each a circle with its label, under an optional label. */
+function RadioGroup({
+  className,
+  disabled,
+  items = [],
+  label,
+  onValueChange,
+  orientation = "vertical",
+  value,
+}: {
+  className?: string;
+  disabled?: boolean;
+  items?: readonly Item[] | string;
+  label?: string;
+  onValueChange?: (value: string) => void;
+  value?: string;
+} & VariantProps<typeof radioGroupVariants>) {
+  const labelId = useId();
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-3", className)} data-slot="root">
+      {label ? (
+        <span className="font-medium text-foreground text-sm leading-tight" data-slot="field-label" id={labelId}>
+          {label}
+        </span>
+      ) : null}
+      <RadioGroupPrimitive<string>
+        aria-labelledby={label ? labelId : undefined}
+        className={radioGroupVariants({ orientation })}
+        data-slot="radio-group"
+        defaultValue={value}
+        disabled={disabled}
+        onValueChange={(next) => onValueChange?.(next)}
+      >
+        {itemsOf(items).map((item) => (
+          // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's radio, inside the label, is a span with its role and an input.
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm" data-slot="radio-item" key={item.label}>
+            <RadioPrimitive.Root
+              className="inline-grid size-4 shrink-0 place-items-center rounded-full border border-input bg-transparent outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+              data-slot="radio"
+              value={item.label}
+            >
+              <RadioPrimitive.Indicator className="block size-2 rounded-full bg-primary" data-slot="radio-indicator" />
+            </RadioPrimitive.Root>
+            <span className={cn("text-foreground", disabled && "opacity-50")} data-slot="radio-label">
+              {item.label}
+            </span>
+          </label>
+        ))}
+      </RadioGroupPrimitive>
+    </div>
+  );
+}
+
+export { RadioGroup, radioGroupVariants };
 `;
 
 const TABS = `import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
@@ -983,6 +1058,7 @@ export const STARTER_COMPONENTS: Readonly<Record<string, string>> = {
       Input: INPUT,
       Menu: MENU,
       Popover: POPOVER,
+      RadioGroup: RADIO_GROUP,
       Select: SELECT,
       Separator: SEPARATOR,
       Spinner: SPINNER,

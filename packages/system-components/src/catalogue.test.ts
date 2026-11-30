@@ -8,7 +8,7 @@ import type {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { toCode } from "@ultrapaint/design-document/code";
 import { describe, expect, it } from "vitest";
-import { catalogueOf } from "./catalogue.ts";
+import { catalogueOf, systemComponentOf } from "./catalogue.ts";
 import { lookOf } from "./defaults.ts";
 
 /** Badge's built-in members (UP-252): the neutral three, the destructive, the three statuses. */
@@ -291,6 +291,61 @@ describe("Badge's built-in members (UP-252)", () => {
       `import { Badge } from "@/components/ui/badge";
 
 <Badge variant="warning">Overdue</Badge>`
+    );
+  });
+});
+
+describe("the Radio group (UP-250)", () => {
+  const radios = metaOf(catalogueOf([]), {
+    component: "RadioGroup",
+    from: SYSTEM_FROM,
+  });
+
+  it("is a Forms entry of its options, the selected one, a layout and a disabled flag, its label optional", () => {
+    expect(radios?.category).toBe("Forms");
+    expect(radios?.props.map((p) => [p.name, p.type.kind])).toEqual([
+      ["label", "string"],
+      ["items", "list"],
+      ["value", "string"],
+      ["orientation", "enum"],
+      ["disabled", "boolean"],
+    ]);
+    expect(radios?.variants).toEqual({
+      orientation: ["vertical", "horizontal"],
+    });
+    expect(radios?.slots.map((s) => s.name)).toEqual([
+      "root",
+      "field-label",
+      "radio-group",
+      "radio-item",
+      "radio",
+      "radio-indicator",
+      "radio-label",
+    ]);
+    // Its options come from its items: no slot holds children.
+    expect(radios?.slots.filter((s) => s.holds !== undefined)).toEqual([]);
+    const meta = systemComponentOf("RadioGroup");
+    expect(meta?.states).toEqual(["hover", "focus", "checked", "disabled"]);
+    expect(meta?.slots.filter((s) => s.optional).map((s) => s.name)).toEqual([
+      "field-label",
+    ]);
+    expect(radios?.example).toMatchObject({ items: expect.any(Array) });
+  });
+
+  it("is written as code as the application's own radio group, its options and value as props", () => {
+    const placed: DesignNode = {
+      component: "RadioGroup",
+      from: SYSTEM_FROM,
+      id: "plan",
+      props: { items: ["Starter", "Pro"], label: "Plan", value: "Pro" },
+      type: "instance",
+    };
+    expect(
+      toCode(placed, { classes: () => [] }, { catalogue: catalogueOf([]) })
+    ).toBe(
+      `import { RadioGroup } from "@/components/ui/radio-group";
+
+<RadioGroup items={["Starter","Pro"]} label="Plan" value="Pro" />`
     );
   });
 });

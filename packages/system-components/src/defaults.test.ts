@@ -7,7 +7,7 @@ import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
 import { contrastRatio } from "@ultrapaint/contracts/token-value";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { SYSTEM_COMPONENTS } from "./catalogue.ts";
+import { SYSTEM_COMPONENTS, systemComponentOf } from "./catalogue.ts";
 import { DEFAULT_LOOK, SYSTEM_ROLES } from "./default-look.ts";
 import { defaultLookOf, SYSTEM_DEFAULTS } from "./defaults.ts";
 import {
@@ -274,5 +274,40 @@ describe("Badge's status members (UP-252)", () => {
     // A member it had before keeps its own say: one it leaves unstyled draws as its base.
     expect(ruleOf(css, "outline")).toBe("");
     expect(ruleOf(css, "destructive")).toBe("");
+  });
+});
+
+describe("the Radio group's default look (UP-250)", () => {
+  const look = defaultLookOf("RadioGroup");
+
+  it("styles every part a look cannot leave out", () => {
+    const required = (systemComponentOf("RadioGroup")?.slots ?? [])
+      .filter((s) => !s.optional)
+      .map((s) => s.name);
+    expect(required.filter((part) => !look?.base[part])).toEqual([]);
+  });
+
+  it("draws the checked circle and its dot in the primary role, its edge in the input's, its focus in the ring's", () => {
+    expect(look?.base.radio?.border).toEqual({
+      color: "$color-input",
+      width: "1px",
+    });
+    expect(look?.base["radio-indicator"]?.fill).toBe("$color-primary");
+    expect(look?.states.checked?.radio?.border).toEqual({
+      color: "$color-primary",
+    });
+    expect(look?.states.focus?.radio?.border).toEqual({
+      color: "$color-ring",
+    });
+    expect(SYSTEM_COMPONENTS_CSS).toContain(
+      '[data-ed-c="RadioGroup"] [data-slot="radio"][data-checked]'
+    );
+  });
+
+  it("lays the options in a column, and in a row in the horizontal member", () => {
+    expect(look?.base["radio-group"]?.direction).toBe("column");
+    expect(
+      look?.variants.orientation?.horizontal?.["radio-group"]?.direction
+    ).toBe("row");
   });
 });

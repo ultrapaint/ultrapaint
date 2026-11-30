@@ -91,6 +91,30 @@ describe("restingMarkupOf", () => {
     expect(JSON.stringify(field)).toContain('Say \\"hi\\" & <wave>');
   });
 
+  it("draws a radio group's selected option checked, with its dot, in a frame that does not run (UP-250)", () => {
+    const parts = elementsOf(
+      restingMarkupOf(
+        "RadioGroup",
+        {
+          items: ["Starter", "Pro", "Enterprise"],
+          label: "Plan",
+          value: "Pro",
+        },
+        []
+      )
+    );
+    const radios = parts.filter((e) => e.attributes["data-slot"] === "radio");
+    expect(radios.map((r) => r.attributes["aria-checked"])).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
+    expect(radios[1]?.attributes).toHaveProperty("data-checked");
+    expect(
+      parts.filter((e) => e.attributes["data-slot"] === "radio-indicator")
+    ).toHaveLength(1);
+  });
+
   it("knows no component that is not a system component", () => {
     expect(restingMarkupOf("Nope", {}, [])).toEqual([]);
   });

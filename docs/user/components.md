@@ -5,8 +5,8 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
 
 - **System components** are Ultrapaint's own, on Base UI
   ([ADR 0040](../adr/0040-the-editors-own-primitives.md)): Button, Badge, Spinner, Avatar, Card,
-  Separator, Input, Textarea, Checkbox, Switch, Tabs, Select, Menu, Popover, Tooltip, Dialog and
-  Toast. Their behaviour is fixed; their look is your design system's.
+  Separator, Input, Textarea, Checkbox, Switch, RadioGroup, Tabs, Select, Menu, Popover, Tooltip,
+  Dialog and Toast. Their behaviour is fixed; their look is your design system's.
 - **App components** are yours, built from system components and other app components: a
   pricing card, a site header.
 
@@ -42,7 +42,8 @@ Each frame is a page of its own: a select opens inside it, a dialog's backdrop c
 and a dialog is a sheet at the bottom of a narrow frame. While you design, an overlay is drawn
 open where its `open` prop says, and nothing in the frame takes the pointer; in the prototype and
 with the interact tool the system components behave (a menu opens, items take the hover, Escape
-and a click outside close it), each in its own frame.
+and a click outside close it, a RadioGroup's option is chosen by a click or the arrow keys), each
+in its own frame.
 
 **A system component's look is yours.** Its board in Components draws it in every variant and every
 state at full size (hover, focus, disabled, open, checked, highlighted…), the members and the states

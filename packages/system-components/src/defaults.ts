@@ -360,6 +360,39 @@ const LOOKS: Readonly<Record<string, Look>> = {
       "popover-title": { fontSize: "0.9375rem", fontWeight: 600 },
     },
   },
+  // Each option a circle edged in the input's role; the checked one edged in the primary's, its dot of it.
+  RadioGroup: {
+    base: {
+      "field-label": label,
+      radio: {
+        border: line("$color-input"),
+        fill: "transparent",
+        height: "1rem",
+        radius: ROUND,
+        width: "1rem",
+      },
+      "radio-group": { direction: "column", gap: "0.5rem" },
+      "radio-indicator": {
+        fill: "$color-primary",
+        height: "0.5rem",
+        radius: ROUND,
+        width: "0.5rem",
+      },
+      "radio-item": { gap: "0.5rem" },
+      "radio-label": { color: "$color-foreground", fontSize: "0.875rem" },
+      root: { gap: "0.75rem" },
+    },
+    states: {
+      checked: { radio: { border: { color: "$color-primary" } } },
+      disabled: { radio: UNUSABLE, "radio-label": UNUSABLE },
+      focus: { radio: RING },
+    },
+    variants: {
+      orientation: {
+        horizontal: { "radio-group": { direction: "row", gap: "1rem" } },
+      },
+    },
+  },
   Select: {
     base: {
       "field-label": label,

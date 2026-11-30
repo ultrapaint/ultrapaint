@@ -2481,6 +2481,65 @@ describe("a system component's look, read through the tools (UP-227)", () => {
   );
 });
 
+describe("the Radio group, through the tools (UP-250)", () => {
+  inAProject(
+    "is listed, styled by its parts, and placed from get_component's example",
+    () =>
+      Effect.gen(function* () {
+        const { components } = yield* tool("list_components", {
+          match: "radio",
+        });
+        assert.deepStrictEqual(components, [
+          "RadioGroup — orientation: vertical|horizontal; props: label, items, value, disabled",
+        ]);
+        const radios = yield* tool("get_component", { name: "RadioGroup" });
+        assert.deepStrictEqual(radios.parts, [
+          "root",
+          "field-label?",
+          "radio-group",
+          "radio-item",
+          "radio",
+          "radio-indicator",
+          "radio-label",
+        ]);
+        yield* pageAt("Plans", "/plans");
+        yield* tool("apply_operations", {
+          ops: [inserted(radios.example as Record<string, unknown>)],
+          route: "/plans",
+        });
+        const { document } = yield* tool("read_page", { route: "/plans" });
+        const [placed] = (
+          document as { root: { children: Record<string, unknown>[] } }
+        ).root.children;
+        assert.deepInclude(placed, {
+          component: "RadioGroup",
+          props: {
+            items: ["Starter", "Pro", "Enterprise"],
+            label: "Plan",
+            value: "Starter",
+          },
+        });
+        // A look operation by its parts: the checked circle in the product's colour.
+        const { text } = yield* tool("handoff", {
+          action: "change",
+          change: {
+            op: "setStyle",
+            place: { state: "checked", variant: null },
+            slot: "radio",
+            style: { border: { color: "$color-brand" } },
+          },
+          target: "component:RadioGroup",
+        });
+        assert.strictEqual(text, "Changed RadioGroup.");
+        const restyled = yield* tool("get_component", { name: "RadioGroup" });
+        assert.deepStrictEqual(
+          (restyled.look as { states: Record<string, object> }).states.checked,
+          { radio: { border: { color: "$color-brand" } } }
+        );
+      })
+  );
+});
+
 describe("a system component's own variant members, read through the tools (ADR 0161)", () => {
   toolTest({
     files: {

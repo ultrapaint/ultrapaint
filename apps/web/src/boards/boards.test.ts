@@ -423,6 +423,28 @@ describe("the Library's boards", () => {
     });
   });
 
+  it("draws a Radio group on the Overview and its board, both orientations in each of its states (UP-250)", () => {
+    expect(ids(overviewBoard(catalogue).root)).toContain("item:RadioGroup");
+    const { boards } = libraryBoards("RadioGroup", catalogue, defaultLookOf);
+    expect(boards.map((b) => [b.name, b.title])).toEqual([
+      ["matrix", "orientation × state"],
+    ]);
+    const drawn = ids(boards[0]?.root as DesignNode);
+    expect(drawn).toEqual(
+      expect.arrayContaining([
+        "member:vertical",
+        "member:horizontal",
+        "state:base",
+        "state:hover",
+        "state:checked",
+        "state:focus",
+        "state:disabled",
+        "cell:orientation=vertical:base",
+        "cell:orientation=horizontal:checked",
+      ])
+    );
+  });
+
   it("draws a column for only the states a component's look can be given for (UP-227)", () => {
     const states = (name: string) =>
       ids(

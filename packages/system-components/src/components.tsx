@@ -17,12 +17,14 @@ import { Checkbox } from "@base-ui/react/checkbox";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
 import { Select } from "@base-ui/react/select";
 import { Separator } from "@base-ui/react/separator";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 import { createPortal } from "react-dom";
 import { useComponentFrame, useOverlayOpen } from "./frame.ts";
 
@@ -365,6 +367,64 @@ function SystemSwitch(props: SystemComponentProps) {
         <span data-slot="field-label">{str(props.label)}</span>
       )}
     </label>
+  );
+}
+
+/**
+ * One choice among its items, each a circle and its label. Designed, the design's option is the
+ * selected one; running, it is where the user starts, and a click or the arrow keys choose.
+ */
+function SystemRadioGroup(props: SystemComponentProps) {
+  const labels = items(props.items).map((item) => item.label);
+  const designed = str(props.value);
+  const { interactive } = useComponentFrame();
+  const disabled = bool(props.disabled);
+  const orientation =
+    str(props.orientation, "vertical") === "horizontal"
+      ? "horizontal"
+      : "vertical";
+  const label = str(props.label);
+  const labelId = useId();
+  return (
+    <div
+      {...marksOf(props)}
+      data-disabled={disabled || undefined}
+      data-orientation={orientation}
+      data-slot="root"
+      data-system="field"
+      onClickCapture={props.onClickCapture}
+      style={props.style}
+    >
+      {label && (
+        <span data-slot="field-label" id={labelId}>
+          {label}
+        </span>
+      )}
+      <RadioGroup
+        aria-labelledby={label ? labelId : undefined}
+        data-orientation={orientation}
+        data-slot="radio-group"
+        disabled={disabled}
+        key={interactive ? `run:${designed}` : "designed"}
+        {...(interactive
+          ? { defaultValue: designed || undefined }
+          : { value: designed || null })}
+      >
+        {labels.map((option) => (
+          // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's radio, inside the label, is a span with its role and an input
+          <label
+            data-disabled={disabled || undefined}
+            data-slot="radio-item"
+            key={option}
+          >
+            <Radio.Root data-slot="radio" value={option}>
+              <Radio.Indicator data-slot="radio-indicator" />
+            </Radio.Root>
+            <span data-slot="radio-label">{option}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
@@ -788,6 +848,7 @@ export const SYSTEM_COMPONENT_VIEWS: Readonly<
   Input,
   Menu: SystemMenu,
   Popover: SystemPopover,
+  RadioGroup: SystemRadioGroup,
   Select: SystemSelect,
   Separator: SystemSeparator,
   Spinner,

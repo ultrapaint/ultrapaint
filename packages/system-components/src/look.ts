@@ -203,6 +203,10 @@ ${DEFAULT_LOOK}
   [data-slot="switch-thumb"] { display: block; transition: translate 0.15s; }
   [data-slot="switch-thumb"][data-checked] { translate: 1rem 0; }
   :is([data-slot="checkbox"], [data-slot="switch"])[data-disabled] { cursor: not-allowed; }
+  [data-slot="radio-item"] { display: inline-flex; align-items: center; cursor: pointer; }
+  [data-slot="radio"] { display: inline-grid; place-items: center; flex: none; cursor: pointer; }
+  [data-slot="radio-indicator"] { display: block; }
+  [data-slot="radio-item"][data-disabled], [data-slot="radio"][data-disabled] { cursor: not-allowed; }
 
   /* ---- Tabs ---- */
   [data-system="tabs"] { display: flex; flex-direction: column; }

@@ -166,3 +166,91 @@ describe("an input", () => {
     ).not.toBeNull();
   });
 });
+
+const RadioGroup = SYSTEM_COMPONENT_VIEWS.RadioGroup as (
+  props: Record<string, unknown>
+) => React.ReactNode;
+
+describe("a radio group (UP-250)", () => {
+  const PLANS = ["Starter", "Pro", "Enterprise"];
+  const radios = (at: ReturnType<typeof frame>) => [
+    ...at.shadow.querySelectorAll<HTMLElement>('[data-slot="radio"]'),
+  ];
+  const checked = (at: ReturnType<typeof frame>) =>
+    at.shadow
+      .querySelector('[data-slot="radio-item"]:has([data-checked])')
+      ?.querySelector('[data-slot="radio-label"]')?.textContent;
+
+  it("draws its label and an option per item, the design's selected with its dot", () => {
+    const at = frame();
+    draw(at, false, <RadioGroup items={PLANS} label="Plan" value="Pro" />);
+    expect(
+      at.shadow.querySelector('[data-slot="field-label"]')?.textContent
+    ).toBe("Plan");
+    expect(
+      [...at.shadow.querySelectorAll('[data-slot="radio-label"]')].map(
+        (l) => l.textContent
+      )
+    ).toEqual(PLANS);
+    expect(checked(at)).toBe("Pro");
+    expect(
+      at.shadow.querySelectorAll('[data-slot="radio-indicator"]')
+    ).toHaveLength(1);
+    // The group is named by its label.
+    const group = at.shadow.querySelector('[role="radiogroup"]');
+    const named = group?.getAttribute("aria-labelledby") ?? "";
+    expect(at.shadow.getElementById(named)?.textContent).toBe("Plan");
+  });
+
+  it("selects the option clicked in a running frame, and the arrow keys move between them", async () => {
+    const at = frame();
+    draw(at, true, <RadioGroup items={PLANS} value="Starter" />);
+    act(() => radios(at)[2]?.click());
+    expect(checked(at)).toBe("Enterprise");
+    act(() => radios(at)[2]?.focus());
+    act(() => {
+      radios(at)[2]?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
+      );
+    });
+    // Base UI moves the focus, which selects, once the key's handlers are done.
+    await act(() => Promise.resolve());
+    expect(checked(at)).toBe("Pro");
+  });
+
+  it("moves between the options of a row with the left and right keys", async () => {
+    const at = frame();
+    draw(
+      at,
+      true,
+      <RadioGroup items={PLANS} orientation="horizontal" value="Starter" />
+    );
+    act(() => radios(at)[0]?.focus());
+    act(() => {
+      radios(at)[0]?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" })
+      );
+    });
+    await act(() => Promise.resolve());
+    expect(checked(at)).toBe("Pro");
+  });
+
+  it("is disabled as a whole, and lays its options out as its orientation says", () => {
+    const at = frame();
+    draw(
+      at,
+      false,
+      <RadioGroup disabled items={PLANS} orientation="horizontal" />
+    );
+    expect(
+      radios(at).every((radio) => radio.hasAttribute("data-disabled"))
+    ).toBe(true);
+    expect(
+      at.shadow
+        .querySelector('[data-slot="radio-group"]')
+        ?.getAttribute("data-orientation")
+    ).toBe("horizontal");
+    // Nothing chosen: no option is selected.
+    expect(checked(at)).toBeUndefined();
+  });
+});
