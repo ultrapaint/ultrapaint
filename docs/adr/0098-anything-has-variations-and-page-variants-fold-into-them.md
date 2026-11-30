@@ -3,7 +3,8 @@
 Status: accepted, 2026-11-16. Amends 0086 (the selection, its Ask an agent popover), 0063 (a turn the review
 skips) and 0018 (links). Replaces 0019's page variants. Built by UP-9. Amended by 0139 (where a
 round's takes start: This design, Different or Fresh); 0147 (what is in the way is drawn aside while they
-are open, and a switch in place).
+are open, and a switch in place); 0167 (an agent reads and changes a variation not in use by its
+name).
 
 ## Context
 
@@ -159,6 +160,8 @@ file (`canvas.variations.json` beside `canvas.json`), which goes with the node.
     page now, and to name the page itself. The tools work on a page as its variation in use
     draws it, so taking the reference as the page would change another variation than the one
     it names.
+  - Amended by 0167: `read_page` and `apply_operations` reach that variation, and take any by
+    its name; the other tools refuse it, naming those two.
 - The Routes panel lists no variants under a route.
 - The chat starter "Make three variants of it" goes: Ask an agent's Variations does it.
 - A page's **states** (ADR 0044) are not variations and stay as they are.

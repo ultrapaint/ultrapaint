@@ -222,8 +222,9 @@ refactor and the board view left.
   chosen among them laid out beside the page, with the thing in its page as the **variation
   preview** (not the editor's Preview), where choosing writes only on Use this; kept in a designs
   file beside the page (`notes.variations.json`, the server's `variations` module, the web's
-  `state/variations.ts`). Page variants are folded into it. _Avoid_ "variant" for it: a
-  component's members are its variants.
+  `state/variations.ts`). Page variants are folded into it. An agent reads and changes one not in
+  use by its name, `variation` on `read_page` and `apply_operations` (ADR 0167). _Avoid_
+  "variant" for it: a component's members are its variants.
   - A **take** is one variation an agent makes on a `Variations` task (`/variations
     <document>#<node> [2-4] [start=… keep=…] [what should vary]`, ADR 0139); the takes of one request are a **round**
     (`variation-rounds.ts`). Each take is made in a **working copy**: a page file the server

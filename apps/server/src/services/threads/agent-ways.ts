@@ -80,15 +80,15 @@ const SEE_RUNNING_SCREEN = `Where you can see the running application, in a brow
  * is read but never written, and what no tool can do is said, never scripted. The briefing and
  * the MCP server's instructions both say it, in these words.
  */
-export const ONLY_THROUGH_TOOLS = `never write a *.page.json, *.component.json or canvas.json yourself,
+export const ONLY_THROUGH_TOOLS = `never write a *.page.json, *.component.json, *.variations.json or canvas.json yourself,
 by hand or with a script, not even to fix one; read one when a tool's answer is not enough. When no
 tool can do what was asked, say so in your reply, naming what, and leave the files as they are.`;
 
 /**
  * How an agent with the tools draws a state (UP-233): a page of its own beside its screen, as the
  * design skill's `references/states.md` says, never a state's file (`orders@empty.page.json`),
- * which only the editor's New state makes (ADR 0030) and the tools refuse as a variation (ADR
- * 0098). The briefing and the MCP server's instructions both say it, in these words.
+ * which only the editor's New state makes (ADR 0030) and the tools read as a variation of its
+ * page (ADR 0098, 0167). The briefing and the MCP server's instructions both say it, in these words.
  */
 export const DRAW_STATE = `${TOOLS.duplicate_page} copies the page beside it, node ids kept and no URL,
 and ${TOOLS.rename_page} names it for its state`;

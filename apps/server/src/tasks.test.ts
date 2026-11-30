@@ -1420,16 +1420,16 @@ const DESIGN_FILE_RE =
 const IN_FILE_RE = /\b(?:in|into) (?:its|the|a|each)(?: \S+)? file\b/i;
 /** A clause that says never, rather than telling to. */
 const NEGATED_RE = /\b(?:never|not|rather than|don't)\b/i;
-/** The rule an agent with the tools reads, naming the three kinds of design file (UP-232). */
+/** The rule an agent with the tools reads, naming the four kinds of design file (UP-232, UP-231). */
 const NEVER_WRITE_RE =
-  /never write a \*\.page\.json, \*\.component\.json or\s+canvas\.json\s+yourself/i;
+  /never write a \*\.page\.json, \*\.component\.json, \*\.variations\.json or\s+canvas\.json\s+yourself/i;
 const SAY_SO_RE =
   /no\s+tool can do what was asked, say so in your reply, naming what, and leave the files as they are/;
 const READ_ONE_RE = /read one when a tool's answer is\s+not enough/;
 /**
  * A state's page by its file, `orders@empty.page.json` or `<name>@<state>.page.json`: only the
- * editor's New state makes one (ADR 0030), and one an agent writes is a variation the tools
- * refuse (ADR 0098), so no text an agent reads names one (UP-233).
+ * editor's New state makes one (ADR 0030), and one an agent writes the tools read as a
+ * variation of its page (ADR 0098), so no text an agent reads names one (UP-233).
  */
 const STATE_FILE_RE = /[^\s`'"(]*@[^\s.`'"]+\.page\.json/g;
 /** What the design briefing says a state is: a page of its own beside its screen, named for it. */

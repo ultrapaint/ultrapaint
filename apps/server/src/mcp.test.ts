@@ -2151,7 +2151,7 @@ describe("where a tool works, named by a node reference (ADR 0018)", () => {
   );
 
   inAProject(
-    "reads a page variant from before ADR 0098 as its page's variation, and refuses to read it as the page",
+    "reads a page variant from before ADR 0098 as its page's variation, and reaches it by its file or an old link",
     () =>
       Effect.gen(function* () {
         const { repo } = yield* ProjectFixture;
@@ -2166,28 +2166,28 @@ describe("where a tool works, named by a node reference (ADR 0018)", () => {
           pages.map((p) => [p.file, p.variations]),
           [["designs/home.page.json", ["Original (in use)", "Bold"]]]
         );
-        // Named by its file or an old link, it is refused with why: a tool would work on the
-        // page in use, not on the variation.
-        assert.include(
-          yield* refusal("read_page", { route: "home@bold.page.json#heading" }),
-          "names Bold, a variation of its page now"
+        /** The heading's text where a name reaches it. */
+        const headingAt = (route: string) =>
+          Effect.map(
+            tool("read_page", { route }),
+            ({ document }) => (document as { text?: string }).text
+          );
+        // Named by its file or an old link, it is the variation Bold (ADR 0167), not the page.
+        assert.strictEqual(
+          yield* headingAt("home@bold.page.json#heading"),
+          "BOLD"
         );
-        assert.include(
-          yield* refusal("apply_operations", {
-            ops: [],
-            route:
-              "http://localhost:4643/?route=/home&variant=bold&node=heading",
-          }),
-          "names Bold, a variation of its page now"
+        yield* tool("apply_operations", {
+          ops: [{ id: "heading", op: "update", set: { text: "BOLDER" } }],
+          route: "http://localhost:4643/?route=/home&variant=bold&node=heading",
+        });
+        assert.strictEqual(
+          yield* headingAt(
+            "http://localhost:4643/?page=home@bold.page.json&node=heading"
+          ),
+          "BOLDER"
         );
-        assert.include(
-          yield* refusal("apply_operations", {
-            ops: [],
-            route:
-              "http://localhost:4643/?page=home@bold.page.json&node=heading",
-          }),
-          "names Bold, a variation of its page now"
-        );
+        assert.strictEqual(yield* headingAt("/home#heading"), "Hello");
       })
   );
 

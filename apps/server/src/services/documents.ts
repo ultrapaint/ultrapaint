@@ -80,6 +80,7 @@ import { PagesService } from "./pages.ts";
 import { refusedAt } from "./refused-at.ts";
 import { RepoPaths } from "./repo-paths.ts";
 import {
+  drawnWith,
   setsStillDrawn,
   variationsCodec,
   writeSets,
@@ -114,9 +115,32 @@ interface Loaded {
 export interface ApplyStep {
   /** Every page and canvas of every canvas. */
   readonly all: Effect.Effect<readonly DocumentState[], EditFailure>;
+  /**
+   * Operations applied to `tree`, a variation not in use of a node of `doc` (ADR 0167), as an
+   * edit of the document applies them, on the document drawn with `tree` in that node's place.
+   * Refused when the document drawn so would not be valid. Nothing is written: the variation's
+   * set keeps the tree it answers with.
+   */
+  readonly applyTo: (
+    doc: string,
+    tree: DesignNode,
+    ops: readonly DocOp[]
+  ) => Effect.Effect<OpsApplied, EditFailure>;
   readonly get: (doc: string) => Effect.Effect<DocumentState, EditFailure>;
   readonly tx: EditTransaction;
 }
+
+/** What operations did to a tree: it as they left it, and what they created, copied and found. */
+export type OpsApplied = ReturnType<typeof applyOps>;
+
+/** A step's transaction that reads as it does and writes nothing: to check what would be written. */
+const readOnly = (tx: EditTransaction): EditTransaction => ({
+  ...tx,
+  create: () => Effect.void,
+  move: () => Effect.void,
+  remove: () => Effect.void,
+  write: () => Effect.void,
+});
 
 /** What `alongside` adds to the step: more edits, or nothing but its files. */
 type Alongside = readonly DocumentEdit[] | undefined;
@@ -644,6 +668,78 @@ export class DocumentService extends Context.Service<
         return (name: string) => files.get(name);
       });
 
+      /** Operations applied to a document's tree, as every edit of one applies them. */
+      const opsApplied = Effect.fnUntraced(function* (
+        doc: string,
+        tree: DesignNode,
+        ops: readonly DocOp[]
+      ) {
+        const fileOfLayer = yield* layerFiles(tree, ops);
+        return yield* Effect.try({
+          catch: (error) =>
+            new BadRequest({
+              message:
+                error instanceof DocumentOpError
+                  ? error.message
+                  : `the operations could not be applied: ${messageOf(error)}`,
+            }),
+          try: () =>
+            applyOps(tree, ops, {
+              canvas: canvasOfDoc(doc) !== null,
+              // What a layer of an instance may be turned into is its own kind's to say, on
+              // the tree as the batch has it, copied: an edit made in place is no cache's.
+              kindOf: (layer, now) =>
+                findLayer(cloneJson(now), layer, fileOfLayer)?.type,
+              next: makeIdGenerator(idsOf(tree)),
+              // A field of an instance's layer that a property sets is set as the property,
+              // an instance the batch inserted before it included.
+              route: (op, now) =>
+                "id" in op && isInstanceLayer(op.id)
+                  ? throughProperties([op], cloneJson(now), fileOfLayer)
+                  : [op],
+            }),
+        });
+      });
+
+      /**
+       * `ApplyStep.applyTo`: operations applied to a variation's tree on the document drawn with
+       * it in its node's place, so its ids are the document's and the result is checked as the
+       * document would be written with it in use; answers with the variation's tree after.
+       */
+      const applyToIn =
+        (tx: EditTransaction, options: ApplyOptions) =>
+        (doc: string, tree: DesignNode, ops: readonly DocOp[]) =>
+          Effect.gen(function* () {
+            const loaded = yield* load(doc, false);
+            if (loaded.problem !== undefined || loaded.root === null) {
+              return yield* new BadRequest({
+                message: `${doc} cannot be edited: ${loaded.problem ?? "it does not exist"}`,
+              });
+            }
+            const drawn = drawnWith(loaded.root, tree);
+            if (drawn === null) {
+              return yield* new BadRequest({
+                message: `${tree.id} is drawn only in another variation not in use: put that one in use first`,
+              });
+            }
+            const result = yield* opsApplied(doc, drawn, ops);
+            const after = findNode(result.root, tree.id);
+            if (after === null) {
+              return yield* new BadRequest({
+                message: `the operations take out ${tree.id}, which the variation draws`,
+              });
+            }
+            // Checked as it would be written, and written nowhere.
+            yield* writeDocument(
+              readOnly(tx),
+              doc,
+              loaded,
+              result.root,
+              options
+            );
+            return { ...result, root: after } satisfies OpsApplied;
+          });
+
       const apply = Effect.fn("DocumentService.apply")(function* (
         input: ApplyInput,
         alongside?: (step: ApplyStep) => Effect.Effect<Alongside, EditFailure>,
@@ -684,32 +780,11 @@ export class DocumentService extends Context.Service<
                 message: `${change.doc} changed since you last saw it; reloading`,
               });
             }
-            const canvas = canvasOfDoc(change.doc);
-            const fileOfLayer = yield* layerFiles(loaded.root, change.ops);
-            const result = yield* Effect.try({
-              catch: (error) =>
-                new BadRequest({
-                  message:
-                    error instanceof DocumentOpError
-                      ? error.message
-                      : `the operations could not be applied: ${messageOf(error)}`,
-                }),
-              try: () =>
-                applyOps(loaded.root as DesignNode, change.ops, {
-                  canvas: canvas !== null,
-                  // What a layer of an instance may be turned into is its own kind's to say, on
-                  // the tree as the batch has it, copied: an edit made in place is no cache's.
-                  kindOf: (layer, tree) =>
-                    findLayer(cloneJson(tree), layer, fileOfLayer)?.type,
-                  next: makeIdGenerator(idsOf(loaded.root as DesignNode)),
-                  // A field of an instance's layer that a property sets is set as the property,
-                  // an instance the batch inserted before it included.
-                  route: (op, tree) =>
-                    "id" in op && isInstanceLayer(op.id)
-                      ? throughProperties([op], cloneJson(tree), fileOfLayer)
-                      : [op],
-                }),
-            });
+            const result = yield* opsApplied(
+              change.doc,
+              loaded.root,
+              change.ops
+            );
             yield* writeDocument(tx, change.doc, loaded, result.root, options);
             // By its file: two spellings of one page are one document.
             finalRoots.set(yield* fileOf(change.doc), {
@@ -727,7 +802,12 @@ export class DocumentService extends Context.Service<
         yield* edit.transaction(label, (tx) =>
           Effect.gen(function* () {
             const more = alongside
-              ? yield* alongside({ all: allIn, get: stateIn, tx })
+              ? yield* alongside({
+                  all: allIn,
+                  applyTo: applyToIn(tx, options),
+                  get: stateIn,
+                  tx,
+                })
               : undefined;
             yield* Effect.forEach(
               [...input.edits, ...(more ?? [])],

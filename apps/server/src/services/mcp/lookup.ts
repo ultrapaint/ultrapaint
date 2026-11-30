@@ -5,7 +5,11 @@ import {
 } from "@ultrapaint/contracts/components";
 import type { Page } from "@ultrapaint/contracts/pages";
 import {
+  pageVariantId,
   targetOfRef,
+  type Variation,
+  type VariationSet,
+  type VariationSets,
   type VariationTarget,
 } from "@ultrapaint/contracts/variations";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
@@ -21,6 +25,7 @@ import { IN_CANVAS_RE, pageMissed, pageTargetNamed } from "../page-names.ts";
 import { PagesService } from "../pages.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { VariationRounds } from "../variation-rounds.ts";
+import { VariationsService } from "../variations.ts";
 import { missing, reported } from "./tool-helpers.ts";
 
 /**
@@ -43,6 +48,15 @@ export interface Where {
    * canvas shows the work on the thing, and renaming the copy hands the take in.
    */
   readonly takeOf?: VariationTarget;
+  /** A variation not in use of a thing of the document, worked on instead of its tree (ADR 0167). */
+  readonly variation?: VariationAt;
+}
+
+/** A variation not in use: its id and name, and the node of the document it is a variation of. */
+export interface VariationAt {
+  readonly id: string;
+  readonly name: string;
+  readonly node: string;
 }
 
 /** Where to work, as the parameters of every tool that takes it say it. */
@@ -54,6 +68,8 @@ export interface Given {
   readonly node?: string | undefined;
   /** A page's URL or file, a node reference, or `canvas#id` for a node beside the pages. */
   readonly route?: string | undefined;
+  /** A variation by its name or id, `<node id>/<name>` when two things have one of that name. */
+  readonly variation?: string | undefined;
 }
 
 /**
@@ -74,6 +90,72 @@ export const componentRefOf = (text: string) => {
   }
   const [, name = "", nodeId] = found;
   return { name, nodeId };
+};
+
+/** A variation of a document's, with its thing's id and the set it is in. */
+interface Entry {
+  readonly node: string;
+  readonly set: VariationSet;
+  readonly variation: Variation;
+}
+
+const entriesOf = (sets: VariationSets): Entry[] =>
+  Object.entries(sets).flatMap(([node, set]) =>
+    set.variations.map((variation) => ({ node, set, variation }))
+  );
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * A document's variations as a miss lists them, by name, by `<node>/<name>` where two things
+ * have the name, the one in use marked; null when it has none.
+ */
+const variationsListed = (sets: VariationSets): string | null => {
+  const entries = entriesOf(sets);
+  const named = ({ node, set, variation: { id, name } }: Entry) => {
+    const shared = entries.filter((e) => sameName(e.variation.name, name));
+    return `${shared.length > 1 ? `${node}/${name}` : name}${id === set.inUse ? " (in use)" : ""}`;
+  };
+  return entries.length === 0
+    ? null
+    : `its variations are ${entries.map(named).join(", ")}`;
+};
+
+/**
+ * The variation a name picks among a document's: its id or its name, `<node>/<name>` for the
+ * one of that node; or why none is picked.
+ */
+const namePicked = (sets: VariationSets, given: string): Entry | string => {
+  const text = given.trim();
+  const cut = text.indexOf("/");
+  const scope = cut > 0 ? text.slice(0, cut) : undefined;
+  const [node, name] =
+    scope !== undefined && sets[scope] !== undefined
+      ? [scope, text.slice(cut + 1)]
+      : [undefined, text];
+  const found = entriesOf(sets).filter(
+    (e) =>
+      (node === undefined || e.node === node) &&
+      (e.variation.id === name || sameName(e.variation.name, name))
+  );
+  const [only] = found;
+  if (found.length > 1) {
+    return `${name} is a variation of ${found.length} things: name one, as ${found.map((e) => `${e.node}/${e.variation.name}`).join(" or ")}`;
+  }
+  return only ?? `no variation ${name}`;
+};
+
+/** The variation of a page's root a page variant from before ADR 0098 is, or why there is none. */
+const variantPicked = (
+  sets: VariationSets,
+  rootId: string | undefined,
+  variant: { readonly named: string; readonly name: string }
+): Entry | string => {
+  const id = pageVariantId(variant.name);
+  return (
+    entriesOf(sets).find((e) => e.node === rootId && e.variation.id === id) ??
+    `${variant.named} names ${humanise(variant.name)}, a variation its page has not got`
+  );
 };
 
 /** What a tool's `route` names, or else its `node` when that is a reference. */
@@ -212,11 +294,11 @@ export const makeLookup = Effect.gen(function* () {
   };
 
   /**
-   * A name for a page variant from before ADR 0098, a variation of its page now: a link's
-   * `variant=` or a reference to its file. The tools work on a page as its variations in use draw
-   * it, so it is refused with why, rather than read as the page in use.
+   * The page variant from before ADR 0098 a name gives, a variation of its page's root now: a
+   * link's `variant=`, or a reference to a variant's file (`home@bold.page.json#c_1`); null for
+   * any other name. A state's own file is a page of its canvas, and is no variant.
    */
-  const refuseVariation = Effect.fnUntraced(function* (
+  const variantNamed = Effect.fnUntraced(function* (
     named: string,
     canvas: string | undefined
   ) {
@@ -230,22 +312,67 @@ export const makeLookup = Effect.gen(function* () {
       : (ref?.page ?? inCanvas?.[2] ?? named.trim());
     const scope = canvas ?? link?.canvas ?? ref?.canvas ?? inCanvas?.[1];
     const suffix = file === null ? null : suffixOf(file);
-    let variant = link?.variant ?? null;
-    if (variant === null && file !== null && suffix !== null) {
-      // A state's own file is a page of its canvas: only one listed there is let through.
-      const { pages } = yield* reported(pagesOf);
-      const listed = pages.some(
-        (p) =>
-          (scope === undefined || p.canvas === scope) &&
-          (p.id === file || p.file === file || p.path === file)
-      );
-      variant = listed ? null : suffix;
+    if (link?.variant !== undefined) {
+      return link.variant;
     }
-    if (variant !== null) {
+    if (file === null || suffix === null) {
+      return null;
+    }
+    const { pages } = yield* reported(pagesOf);
+    const listed = pages.some(
+      (p) =>
+        (scope === undefined || p.canvas === scope) &&
+        (p.id === file || p.file === file || p.path === file)
+    );
+    return listed ? null : suffix;
+  });
+
+  /** A document's sets of variations, and the id of its root. */
+  const setsOf = Effect.fnUntraced(function* (doc: string) {
+    const sets = yield* reported(
+      project.use(Effect.flatMap(VariationsService, (v) => v.sets(doc)))
+    );
+    const { root } = yield* reported(
+      project.use(Effect.flatMap(DocumentService, (d) => d.get(doc)))
+    );
+    return { rootId: root?.id, sets };
+  });
+
+  /**
+   * Where a tool works, on the variation `variation` names (by name or id, `<node>/<name>` to
+   * pick between two things) or a page variant's name does (`variant`): the variation in use is
+   * the document itself, at its thing; one not in use is worked on in its set (ADR 0167). A name
+   * the document has not got, or that two things have, is refused naming what there is.
+   */
+  const withVariation = Effect.fnUntraced(function* (
+    at: Where,
+    variation: string | undefined,
+    variant: { readonly named: string; readonly name: string } | null
+  ) {
+    if (variation === undefined && variant === null) {
+      return at;
+    }
+    const { rootId, sets } = yield* setsOf(at.doc);
+    const picked =
+      variation === undefined && variant !== null
+        ? variantPicked(sets, rootId, variant)
+        : namePicked(sets, variation ?? "");
+    if (typeof picked === "string") {
       return yield* missing(
-        `${named} names ${humanise(variant)}, a variation of its page now (ADR 0098); the tools work on the page as its variation in use draws it: name the page itself, and the person puts ${humanise(variant)} in use to change that one`
+        `${picked}; ${variationsListed(sets) ?? `${at.file} has no variations`}`
       );
     }
+    const { node, set, variation: chosen } = picked;
+    if (chosen.id !== set.inUse) {
+      return {
+        ...at,
+        variation: { id: chosen.id, name: chosen.name, node },
+      } satisfies Where;
+    }
+    // The variation in use is what the document draws: the tool works on it there.
+    return node === rootId || at.nodeId !== undefined
+      ? at
+      : { ...at, nodeId: node };
   });
 
   /** The page a name means, or the node beside the pages its reference does; a miss says why. */
@@ -261,23 +388,16 @@ export const makeLookup = Effect.gen(function* () {
   });
 
   /**
-   * Where a tool works, by one rule for every tool (ADR 0018: a node reference is taken wherever
-   * a page or a node id is). `route` names a page by URL or by file, in the canvas named or in
-   * the only canvas that has it (`pageTargetNamed`), a canvas written first
-   * (`marketing:/pricing`); a node reference names its page and its node (`/orders#c_1`), or a
-   * node beside the pages (`canvas#c_1`). `node` names a node by id or by reference, and its
-   * reference names the page too when `route` does not. `loose: true` is the nodes beside the
-   * pages of the canvas named, or of the page's. A miss says it as a design target's does, the
-   * pages listed. `component:<Name>` (`component:Nav#c_1`) is an app component's tree, for the
-   * tools that edit a tree (`treeWhere`); the others refuse it with why.
+   * Where a name places a tool before any variation is picked, and the page variant from before
+   * ADR 0098 it names, if any (`variantNamed`).
    */
-  const whereIn = Effect.fnUntraced(function* (given: Given) {
+  const placed = Effect.fnUntraced(function* (given: Given) {
     const { canvas, loose, node } = given;
     const nodeId = node === undefined ? undefined : nodeIdOf(node);
     const named = namedBy(given);
     if (named === undefined) {
       return loose
-        ? yield* beside(canvas, nodeId)
+        ? { at: yield* beside(canvas, nodeId), variant: null }
         : yield* missing(
             "say which page with `route`, or pass `loose: true` for the nodes beside the pages"
           );
@@ -289,30 +409,72 @@ export const makeLookup = Effect.gen(function* () {
     }
     const copy = yield* copyAt(named, nodeId);
     if (copy !== null) {
-      return copy;
+      return { at: copy, variant: null };
     }
-    yield* refuseVariation(named, canvas);
+    const name = yield* variantNamed(named, canvas);
+    const variant = name === null ? null : { name, named };
     const found = yield* targetNamed(named, canvas);
     if (found._tag === "Loose") {
-      return yield* beside(canvas ?? found.canvas, nodeId ?? found.nodeId);
+      return {
+        at: yield* beside(canvas ?? found.canvas, nodeId ?? found.nodeId),
+        variant,
+      };
     }
     const { page } = found;
     const id = nodeId ?? found.nodeId;
-    return loose ? yield* beside(page.canvas, id) : onPage(page, id);
+    const at = loose ? yield* beside(page.canvas, id) : onPage(page, id);
+    return { at, variant };
   });
 
-  // Its answers widened to `Where`, which a working copy's `takeOf` is part of.
-  const where = (given: Given) => Effect.map(whereIn(given), (at): Where => at);
+  /**
+   * Where a tool works, by one rule for every tool (ADR 0018: a node reference is taken wherever
+   * a page or a node id is). `route` names a page by URL or by file, in the canvas named or in
+   * the only canvas that has it (`pageTargetNamed`), a canvas written first
+   * (`marketing:/pricing`); a node reference names its page and its node (`/orders#c_1`), or a
+   * node beside the pages (`canvas#c_1`). `node` names a node by id or by reference, and its
+   * reference names the page too when `route` does not. `loose: true` is the nodes beside the
+   * pages of the canvas named, or of the page's. A miss says it as a design target's does, the
+   * pages listed. `component:<Name>` (`component:Nav#c_1`) is an app component's tree, for the
+   * tools that edit a tree (`treeWhere`); the others refuse it with why.
+   */
+  const whereIn = Effect.fnUntraced(function* (given: Given) {
+    const { at, variant } = yield* placed(given);
+    return yield* withVariation(at, given.variation, variant);
+  });
 
-  /** `where`, or an app component's tree (UP-230): for the tools that read and edit a tree. */
-  const treeWhere = (given: Given) => {
+  /**
+   * Where a tool works that draws or shows the page as its variations in use draw it: a
+   * variation not in use a link names is refused, saying which tools reach it.
+   */
+  const where = Effect.fnUntraced(function* (given: Given) {
+    const at = yield* whereIn(given);
+    if (at.variation !== undefined) {
+      return yield* missing(
+        `${namedBy(given) ?? "it"} names ${at.variation.name}, a variation not in use: read_page and apply_operations work on it, the other tools on the page as its variations in use draw it`
+      );
+    }
+    return at;
+  });
+
+  /**
+   * Where a tool works that reads or edits a tree: a page, the nodes beside the pages, an app
+   * component's tree (UP-230), or a variation not in use of any of them (ADR 0167).
+   */
+  const treeWhere = Effect.fnUntraced(function* (given: Given) {
     const named = namedBy(given);
     const tree = named === undefined ? null : componentRefOf(named);
     const { node } = given;
     return tree === null
-      ? where(given)
-      : treeOf(tree.name, node === undefined ? tree.nodeId : nodeIdOf(node));
-  };
+      ? yield* whereIn(given)
+      : yield* withVariation(
+          yield* treeOf(
+            tree.name,
+            node === undefined ? tree.nodeId : nodeIdOf(node)
+          ),
+          given.variation,
+          null
+        );
+  });
 
   /** A page by `where`'s rule, for a tool that works on pages only, and the take it is of. */
   const pageWhere = Effect.fnUntraced(function* (

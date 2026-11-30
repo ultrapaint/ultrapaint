@@ -40,8 +40,15 @@ import {
   pageSchema,
   treeForAgent,
 } from "../threads/task-text.ts";
+import { VariationsService } from "../variations.ts";
+import { variationHash } from "../variations-file.ts";
 import { CallingThread } from "./access.ts";
-import { makeLookup, nodeIdOf, type Where } from "./lookup.ts";
+import {
+  makeLookup,
+  nodeIdOf,
+  type VariationAt,
+  type Where,
+} from "./lookup.ts";
 import {
   AnyObject,
   asJson,
@@ -172,7 +179,7 @@ const Match = Schema.Struct({
 
 const ReadPage = Tool.make("read_page", {
   description:
-    "A page's nodes with ids, and a hash for apply_operations; a big one as an outline, deeper levels counted. node: its subtree only; depth: levels shown. A node reference (/orders#c_8x2k1q) names page and node. match ($token, CSS or px): the nodes holding it, every page's without route.",
+    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. A reference (/orders#c_8x2k1q) names page and node. variation: one not in use, by name. match ($token, CSS or px): the nodes holding it, every page's without route.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
@@ -185,6 +192,8 @@ const ReadPage = Tool.make("read_page", {
     node: opt(Schema.String),
     /** Needed without `match`. */
     route: opt(Schema.String),
+    /** A variation not in use, read instead of the page (ADR 0167): by name, `<node>/<name>` for one of two. */
+    variation: opt(Schema.String),
   }),
   success: Schema.Struct({
     document: Schema.optional(Json),
@@ -219,7 +228,7 @@ const GetDocumentFormat = Tool.make("get_document_format", {
 }).annotateMerge(doing("read"));
 
 const ApplyOperations = Tool.make("apply_operations", {
-  description: `Change a page (loose: true the nodes beside it; component:<Name> an app component's tree) as one undo step. ops in order, ids or node references:
+  description: `Change a page (loose: true the nodes beside it; component:<Name> an app component's tree; variation: one not in use) as one undo step. ops in order, by id or reference:
 {op:"insert", parent, index?, node}: parent null at the top; node may leave out ids
 {op:"remove", id}
 {op:"move", id, parent, index?}: index among siblings without it
@@ -227,10 +236,10 @@ const ApplyOperations = Tool.make("apply_operations", {
 {op:"setProps", id, props:{name: value}}: null removes
 (both take at:"md", from that breakpoint up)
 {op:"wrap", ids, type:"row"|"column"|"group"}, {op:"unwrap", id}, {op:"duplicate", id}
-{op:"replace", ids, node}: node where the siblings were
-{op:"makeComponent", ids, name}, alone: siblings made an app component, an instance in their place
+{op:"replace", ids, node}
+{op:"makeComponent", ids, name}, alone: siblings made an app component
 "inst/layer" is a layer of an app instance: update, setProps, remove (hides) override that instance alone
-Inserting into an instance showing "text" makes the text its first child. Numbers are pixels, "$name" a token, else CSS. Size an instance with width, height, padding, never className. expectedHash (read_page's) refuses a changed page. "copies": new ids of a duplicate, or of nodes put in whose ids were taken.`,
+Inserting into an instance showing "text" makes the text its first child. Numbers are pixels, "$name" a token, else CSS. Size an instance with width, height, padding, never className. expectedHash (read_page's) refuses a changed page. "copies": ids it had to change.`,
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the project has several canvases. */
@@ -245,6 +254,8 @@ Inserting into an instance showing "text" makes the text its first child. Number
     ops: Schema.Array(AnyObject),
     /** URL or file of the page; leave out with `loose: true`. */
     route: opt(Schema.String),
+    /** A variation not in use, changed instead of the page, the one in use left in use (ADR 0167). */
+    variation: opt(Schema.String),
   }),
   success: Schema.Struct({
     /** Each node an operation gave a new id, by the id it had, in the order they were made. */
@@ -391,6 +402,12 @@ export const DocumentToolsLive = DocumentTools.toLayer(
           "makeComponent works on a page, not a take's working copy: make the component once the take is in"
         );
       }
+      // It changes the page in use and the component's every place: never a variation alone.
+      if (at.variation !== undefined) {
+        return yield* missing(
+          `makeComponent works on the page as its variations in use draw it, not on ${at.variation.name}: leave out variation`
+        );
+      }
       const { instance } = yield* reported(
         project.use(
           Effect.flatMap(ComponentService, (c) =>
@@ -430,6 +447,136 @@ export const DocumentToolsLive = DocumentTools.toLayer(
     const catalogue = reported(
       project.use(Effect.flatMap(ComponentService, (c) => c.catalogue))
     );
+
+    const variations = <A, E extends { readonly message: string }>(
+      f: (service: VariationsService["Service"]) => Effect.Effect<A, E>
+    ) => reported(project.use(Effect.flatMap(VariationsService, f)));
+
+    /**
+     * The tree a tool reads where it works, and its hash: the document's, or a variation's not in
+     * use, its thing's id at its root (ADR 0167).
+     */
+    const stateOf = Effect.fnUntraced(function* (at: Where) {
+      if (at.variation === undefined) {
+        return yield* documents((d) => d.get(at.doc));
+      }
+      const { id, name, node } = at.variation;
+      const sets = yield* variations((v) => v.sets(at.doc));
+      const tree = sets[node]?.variations.find((v) => v.id === id)?.tree;
+      if (tree === undefined) {
+        return yield* missing(`the variation ${name} has nothing to draw`);
+      }
+      return { hash: variationHash(tree), problem: undefined, root: tree };
+    });
+
+    /**
+     * `apply_operations` on a variation not in use (ADR 0167): changed in its set as one undo
+     * step, the one in use left in use, and answered as an edit of the page is, of its tree.
+     */
+    const editVariation = Effect.fnUntraced(function* (
+      at: Where,
+      { id, name, node }: VariationAt,
+      {
+        breakpoints,
+        decoded,
+        expectedHash,
+        given,
+        label,
+      }: {
+        readonly breakpoints: readonly string[];
+        readonly decoded: readonly DocOp[];
+        readonly expectedHash: string | undefined;
+        readonly given: readonly DocOp[];
+        readonly label: string | undefined;
+      }
+    ) {
+      const edited = yield* variations((v) =>
+        v.edit(
+          { doc: at.doc, node },
+          id,
+          {
+            expectedHash,
+            label: label ?? `Change the variation ${name}`,
+            ops: given,
+          },
+          { keepParts: true }
+        )
+      );
+      const { tree } = edited;
+      const touched = touchedBy(decoded, edited.created, tree);
+      // The canvas shows the work on the thing, whose variations are laid out beside it.
+      yield* showEdited(
+        { ...at, takeOf: { doc: at.doc, node } },
+        touched,
+        label
+      );
+      const ignored = inertFields(edited.found, tree, breakpoints);
+      const warnings = warningsOf(
+        tree,
+        yield* catalogue,
+        edited.found,
+        touched
+      );
+      return {
+        ...(edited.copies.length > 0 && { copies: edited.copies }),
+        created: edited.created,
+        hash: edited.hash,
+        ...(ignored.length > 0 && { ignored: capped(ignored) }),
+        ...(warnings.length > 0 && { warnings: capped(warnings) }),
+      };
+    });
+
+    /**
+     * `read_page`'s tree where it works: the page's, a node of it, or a variation's not in use,
+     * whole or as its outline when it is too big or the agent asked for `depth` levels.
+     */
+    const treeRead = Effect.fnUntraced(function* (
+      at: Where,
+      depth: number | undefined
+    ) {
+      /** The tree, or its outline when it is too big or the agent asked for one. */
+      const shown = (tree: DesignNode) => {
+        const read = treeForAgent(tree, depth);
+        return {
+          document: asJson(read.tree),
+          ...(read.outlined &&
+            depth === undefined && {
+              outline: `too big to give whole: ${OUTLINE_DEPTH} levels down, a node there counting its children; read a part with node`,
+            }),
+        };
+      };
+      const { file, nodeId } = at;
+      const state = yield* stateOf(at);
+      if (state.problem !== undefined) {
+        return yield* missing(`${file} is not a valid page: ${state.problem}`);
+      }
+      // A variation is its thing's tree, read as a node of the page is.
+      const part =
+        nodeId ?? (at.variation === undefined ? undefined : state.root?.id);
+      if (part !== undefined) {
+        const found = findNode(state.root, part);
+        if (found === null) {
+          return yield* missing(
+            `no node ${part} in ${at.variation === undefined ? file : `the variation ${at.variation.name}`}; read it without a node to see its ids`
+          );
+        }
+        return { file, hash: state.hash, ...shown(found) };
+      }
+      if (!state.root) {
+        return {
+          document: asJson({ root: null, version: 1 }),
+          file,
+          hash: state.hash,
+        };
+      }
+      const { document, ...outlined } = shown(state.root);
+      return {
+        document: asJson({ root: document, version: 1 }),
+        file,
+        hash: state.hash,
+        ...outlined,
+      };
+    });
 
     /**
      * The nodes holding a value (`valueMatcher`): on the page `route` names, or on every page of
@@ -540,8 +687,9 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         loose,
         ops,
         route,
+        variation,
       }) {
-        const at = yield* treeWhere({ canvas, loose, route });
+        const at = yield* treeWhere({ canvas, loose, route, variation });
         const { doc } = at;
         // A node an agent writes may leave its ids out; they are made before the ops are read.
         // Node references the user pasted stand for their node ids.
@@ -563,6 +711,15 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         );
         const breakpoints = yield* knownBreakpoints(decoded);
         const given = asWritten(decoded, raw);
+        if (at.variation !== undefined) {
+          return yield* editVariation(at, at.variation, {
+            breakpoints,
+            decoded,
+            expectedHash,
+            given,
+            label,
+          });
+        }
         // An agent's edit of a component keeps its slots and the nodes its properties set:
         // taking one out is handoff's change's, which follows into every instance.
         const result = yield* documents((d) =>
@@ -672,12 +829,15 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         depth,
         match,
         node,
+        variation,
       }) {
         if (match !== undefined) {
-          return node === undefined && depth === undefined
+          return node === undefined &&
+            depth === undefined &&
+            variation === undefined
             ? yield* matching(match, canvas, route)
             : yield* missing(
-                "match searches for the nodes holding a value and reads no tree: leave out node and depth"
+                "match searches for the nodes holding a value and reads no tree, in the variations in use: leave out node, depth and variation"
               );
         }
         if (route === undefined) {
@@ -685,47 +845,10 @@ export const DocumentToolsLive = DocumentTools.toLayer(
             "say which page with `route`, or pass `match` to search the canvas for a value"
           );
         }
-        /** The tree, or its outline when it is too big or the agent asked for one. */
-        const shown = (tree: DesignNode) => {
-          const read = treeForAgent(tree, depth);
-          return {
-            document: asJson(read.tree),
-            ...(read.outlined &&
-              depth === undefined && {
-                outline: `too big to give whole: ${OUTLINE_DEPTH} levels down, a node there counting its children; read a part with node`,
-              }),
-          };
-        };
-        const { doc, file, nodeId } = yield* treeWhere({ canvas, node, route });
-        const state = yield* documents((d) => d.get(doc));
-        if (state.problem !== undefined) {
-          return yield* missing(
-            `${file} is not a valid page: ${state.problem}`
-          );
-        }
-        if (nodeId !== undefined) {
-          const found = findNode(state.root, nodeId);
-          if (found === null) {
-            return yield* missing(
-              `no node ${nodeId} in ${file}; read it without a node to see its ids`
-            );
-          }
-          return { file, hash: state.hash, ...shown(found) };
-        }
-        if (!state.root) {
-          return {
-            document: asJson({ root: null, version: 1 }),
-            file,
-            hash: state.hash,
-          };
-        }
-        const { document, ...outlined } = shown(state.root);
-        return {
-          document: asJson({ root: document, version: 1 }),
-          file,
-          hash: state.hash,
-          ...outlined,
-        };
+        return yield* treeRead(
+          yield* treeWhere({ canvas, node, route, variation }),
+          depth
+        );
       }),
     });
   })

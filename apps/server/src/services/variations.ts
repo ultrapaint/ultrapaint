@@ -9,8 +9,13 @@ import {
   COMPONENTS_DIR,
   componentDocOf,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode } from "@ultrapaint/contracts/document";
-import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
+import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
+import {
+  BadRequest,
+  Conflict,
+  NotFound,
+  Stale,
+} from "@ultrapaint/contracts/errors";
 import {
   type DocumentVariations,
   ORIGINAL,
@@ -24,20 +29,27 @@ import {
   type VariationTarget,
   variationsFileOf,
 } from "@ultrapaint/contracts/variations";
-import { canvasDocOf, findNode } from "@ultrapaint/design-document/tree";
+import { canvasDocOf, findNode, idsOf } from "@ultrapaint/design-document/tree";
 import { Context, Effect, FileSystem, Layer, Path, Stream } from "effect";
 import { EventBus } from "../events.ts";
 import { toPosix } from "../hash.ts";
 import { DesignFiles } from "./design-files.ts";
-import { DocumentService } from "./documents.ts";
+import {
+  type ApplyOptions,
+  type ApplyStep,
+  DocumentService,
+  type OpsApplied,
+} from "./documents.ts";
 import type { EditFailure } from "./edit.ts";
 import { PageVariants } from "./page-variants.ts";
 import { PagesService } from "./pages.ts";
 import { RepoPaths } from "./repo-paths.ts";
 import {
   documentFileOfVariations,
+  nodesNamedBy,
   opsPutting,
   type PageVariant,
+  variationHash,
   variationsCodec,
   withPageVariants,
   writeSets,
@@ -89,6 +101,21 @@ const nextVariationOf = (set: VariationSet | undefined) => {
   return { id: `v${n}`, name: `Variation ${n}` };
 };
 
+/** A change an agent makes to a variation not in use (ADR 0167). */
+export interface VariationEdit {
+  /** `read_page`'s hash of the variation: the change is refused if it changed since. */
+  readonly expectedHash?: string | undefined;
+  /** What the undo menu calls it. */
+  readonly label?: string | undefined;
+  readonly ops: readonly DocOp[];
+}
+
+/** What a change to a variation not in use did: its tree after, its hash, what the ops did. */
+export interface VariationEdited extends Omit<OpsApplied, "root"> {
+  readonly hash: string;
+  readonly tree: DesignNode;
+}
+
 /** An agent's take: its name, what it varied, and its tree, the thing's id at its root. */
 export interface Take {
   readonly name: string;
@@ -111,6 +138,17 @@ export class VariationsService extends Context.Service<
       target: VariationTarget,
       take: Take
     ) => Effect.Effect<string, EditFailure>;
+    /**
+     * A variation not in use changed by operations, as one undo step, the one in use left in use
+     * (ADR 0167). An operation naming a node of the document outside its tree is refused, and so
+     * is a change that would leave the document invalid with it in use.
+     */
+    readonly edit: (
+      target: VariationTarget,
+      variation: string,
+      edit: VariationEdit,
+      options?: ApplyOptions
+    ) => Effect.Effect<VariationEdited, EditFailure>;
     /** The set gone, the thing as it is drawn now. */
     readonly clear: (
       target: VariationTarget
@@ -265,40 +303,45 @@ export class VariationsService extends Context.Service<
         target: VariationTarget,
         decide: (
           set: VariationSet | undefined,
-          node: DesignNode
-        ) => Effect.Effect<Decided, EditFailure>
+          node: DesignNode,
+          step: ApplyStep
+        ) => Effect.Effect<Decided, EditFailure>,
+        options?: ApplyOptions
       ) {
         const file = variationsFileOf(yield* documents.fileOf(target.doc));
-        yield* documents.apply({ edits: [], label }, (step) =>
-          Effect.gen(function* () {
-            const { root } = yield* step.get(target.doc);
-            const node = findNode(root, target.node);
-            if (root === null || node === null) {
-              return yield* new NotFound({
-                message: `there is no node ${target.node} in ${target.doc}`,
-              });
-            }
-            const variants = yield* pageVariants.of(target.doc);
-            const sets = withPageVariants(
-              yield* step.tx.readDocument(file, variationsCodec(file)),
-              root.id,
-              variants
-            );
-            const decided = yield* decide(sets[target.node], node);
-            yield* writeSets(
-              step.tx,
-              file,
-              withSet(sets, target.node, decided.set)
-            );
-            if (target.node === root.id) {
-              for (const gone of variantFilesGone(variants, decided.set)) {
-                yield* step.tx.remove(gone);
+        yield* documents.apply(
+          { edits: [], label },
+          (step) =>
+            Effect.gen(function* () {
+              const { root } = yield* step.get(target.doc);
+              const node = findNode(root, target.node);
+              if (root === null || node === null) {
+                return yield* new NotFound({
+                  message: `there is no node ${target.node} in ${target.doc}`,
+                });
               }
-            }
-            return decided.put === undefined
-              ? undefined
-              : [{ doc: target.doc, ops: opsPutting(root, decided.put) }];
-          })
+              const variants = yield* pageVariants.of(target.doc);
+              const sets = withPageVariants(
+                yield* step.tx.readDocument(file, variationsCodec(file)),
+                root.id,
+                variants
+              );
+              const decided = yield* decide(sets[target.node], node, step);
+              yield* writeSets(
+                step.tx,
+                file,
+                withSet(sets, target.node, decided.set)
+              );
+              if (target.node === root.id) {
+                for (const gone of variantFilesGone(variants, decided.set)) {
+                  yield* step.tx.remove(gone);
+                }
+              }
+              return decided.put === undefined
+                ? undefined
+                : [{ doc: target.doc, ops: opsPutting(root, decided.put) }];
+            }),
+          options
         );
         // The editors are told by the file's change, as of an undo's.
         const sets = yield* setsOf(target.doc);
@@ -479,6 +522,72 @@ export class VariationsService extends Context.Service<
         );
       });
 
+      const edit = Effect.fn("VariationsService.edit")(function* (
+        target: VariationTarget,
+        variation: string,
+        { expectedHash, label, ops }: VariationEdit,
+        options?: ApplyOptions
+      ) {
+        let edited: VariationEdited | undefined;
+        yield* change(
+          label ?? "Change a variation",
+          target,
+          (set, _node, step) =>
+            Effect.gen(function* () {
+              const { entry, set: kept } = yield* variationIn(set, variation);
+              if (entry.id === kept.inUse) {
+                return yield* new BadRequest({
+                  message: `${entry.name} is in use: change it on the page`,
+                });
+              }
+              if (entry.tree === undefined) {
+                return yield* new BadRequest({
+                  message: `${entry.name} has nothing to draw`,
+                });
+              }
+              const hash = variationHash(entry.tree);
+              if (expectedHash !== undefined && expectedHash !== hash) {
+                return yield* new Stale({
+                  message: `the variation ${entry.name} changed since you last saw it; read it again`,
+                });
+              }
+              const { root } = yield* step.get(target.doc);
+              const inTree = idsOf(entry.tree);
+              const outside = nodesNamedBy(ops).find(
+                (id) => !inTree.has(id) && findNode(root, id) !== null
+              );
+              if (outside !== undefined) {
+                return yield* new BadRequest({
+                  message: `${outside} is not in the variation ${entry.name}, which draws ${target.node} and what it holds`,
+                });
+              }
+              // The top of a variation is its thing: what goes in at the top goes into it.
+              const result = yield* step.applyTo(
+                target.doc,
+                entry.tree,
+                ops.map((op) =>
+                  "parent" in op && op.parent === null
+                    ? { ...op, parent: target.node }
+                    : op
+                )
+              );
+              const { root: tree, ...done } = result;
+              edited = { ...done, hash: variationHash(tree), tree };
+              return {
+                set: {
+                  ...kept,
+                  variations: kept.variations.map((v) =>
+                    v.id === entry.id ? { ...v, tree } : v
+                  ),
+                },
+              } satisfies Decided;
+            }),
+          options
+        );
+        // Set by the step, which ran once it succeeded.
+        return edited as VariationEdited;
+      });
+
       const clear = Effect.fn("VariationsService.clear")(function* (
         target: VariationTarget
       ) {
@@ -519,6 +628,7 @@ export class VariationsService extends Context.Service<
         add,
         addTake,
         clear,
+        edit,
         list,
         remove,
         rename,

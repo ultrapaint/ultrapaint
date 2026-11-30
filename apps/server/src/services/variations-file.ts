@@ -18,6 +18,7 @@ import {
   VariationsFile,
   variationsFileOf,
 } from "@ultrapaint/contracts/variations";
+import { LAYER_SEPARATOR } from "@ultrapaint/design-document/instance-layers";
 import {
   childrenOf,
   idsOf,
@@ -27,6 +28,7 @@ import {
 import { CANVAS_FILE } from "@ultrapaint/shared/canvas";
 import { humanise } from "@ultrapaint/shared/path";
 import { Effect, Schema } from "effect";
+import { hashContent, stableJson } from "../hash.ts";
 import type { EditFailure, EditTransaction, FileCodec } from "./edit.ts";
 
 const decodeFile = Schema.decodeUnknownEffect(
@@ -229,3 +231,49 @@ export const withPageVariants = (
     },
   };
 };
+
+/**
+ * What a variation's tree hashes to: what `read_page` answers with for a variation not in use,
+ * and what `apply_operations`' `expectedHash` is checked against (ADR 0167).
+ */
+export const variationHash = (tree: DesignNode): string =>
+  hashContent(stableJson(tree));
+
+/**
+ * The document's tree drawn with `tree` in place of its node with the same id, as it would be
+ * with that variation in use; null when the document does not draw that node.
+ */
+export const drawnWith = (
+  root: DesignNode,
+  tree: DesignNode
+): DesignNode | null => {
+  let found = false;
+  const swap = (node: DesignNode): DesignNode => {
+    if (node.id === tree.id) {
+      found = true;
+      return tree;
+    }
+    const children = childrenOf(node);
+    const next = children.map(swap);
+    // Only a node that holds others has a child changed.
+    return next.some((child, i) => child !== children[i])
+      ? ({ ...node, children: next } as DesignNode)
+      : node;
+  };
+  const drawn = swap(root);
+  return found ? drawn : null;
+};
+
+/**
+ * The nodes operations name, by id: what each changes, moves into or puts beside. A layer of an
+ * instance (`inst/layer`) is named by its instance.
+ */
+export const nodesNamedBy = (ops: readonly DocOp[]): string[] =>
+  ops.flatMap((op) => {
+    const ids = [
+      ...("id" in op ? [op.id] : []),
+      ...("ids" in op ? op.ids : []),
+      ...("parent" in op && op.parent !== null ? [op.parent] : []),
+    ];
+    return ids.map((id) => id.split(LAYER_SEPARATOR)[0] ?? id);
+  });
