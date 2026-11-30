@@ -698,3 +698,66 @@ describe("a border side by side (ADR 0170)", () => {
     });
   });
 });
+
+describe("a group's placed children (ADR 0176)", () => {
+  const badge: DesignNode = {
+    id: "badge",
+    role: "paragraph",
+    text: "New",
+    type: "text",
+    width: 40,
+    x: 120,
+    y: -8,
+  };
+  const title: DesignNode = {
+    id: "title",
+    role: "paragraph",
+    text: "Card",
+    type: "text",
+  };
+  const card: DesignNode = {
+    children: [badge, title],
+    height: 200,
+    id: "card",
+    type: "group",
+    width: 320,
+  };
+
+  it("draws a child with x and y at that point from its group's top left, the group placed relatively at the size it is given", () => {
+    expect(declarationsOf(badge, makeStyleContext(ds, "group"))).toEqual({
+      left: 120,
+      position: "absolute",
+      top: -8,
+      width: 40,
+    });
+    expect(declarationsOf(card, makeStyleContext(ds, "column"))).toEqual({
+      flexShrink: "0",
+      height: 200,
+      position: "relative",
+      width: 320,
+    });
+    expect(nodeStyle(badge, makeStyleContext(ds, "group"))).toMatchObject({
+      left: "120px",
+      position: "absolute",
+      top: "-8px",
+    });
+  });
+
+  it("stacks a child without a position, and leaves a group with none placed as it was", () => {
+    expect(declarationsOf(title, makeStyleContext(ds, "group"))).toEqual({});
+    const plain = { ...card, children: [title] };
+    expect(declarationsOf(plain, makeStyleContext(ds, "column"))).toEqual({
+      flexShrink: "0",
+      height: 200,
+      width: 320,
+    });
+  });
+
+  it("places a child only in a group: a row, a column, an instance or the canvas lays it out", () => {
+    for (const parent of ["row", "column", "block", "free"] as const) {
+      expect(
+        declarationsOf(badge, makeStyleContext(ds, parent))
+      ).not.toHaveProperty("position");
+    }
+  });
+});

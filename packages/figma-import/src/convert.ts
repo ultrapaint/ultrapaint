@@ -14,8 +14,10 @@ import type {
   PageNode,
 } from "@ultrapaint/contracts/document";
 import type { ComponentMapping } from "@ultrapaint/contracts/figma";
+import { isPlaced } from "@ultrapaint/design-document/css";
 import { fillLayers, type ImageLayer } from "@ultrapaint/design-document/fill";
 import { type IdGenerator, idPrefix } from "@ultrapaint/design-document/ids";
+import { childrenOf } from "@ultrapaint/design-document/tree";
 import type { FigGuid, FigNode, FigPaint } from "openfig-core";
 import { nodeId } from "openfig-core";
 import {
@@ -161,32 +163,6 @@ const withBackdrop = (node: FigNode, backdrop: FigNode): FigNode => ({
     : backdrop.strokePaints,
   strokeWeight: node.strokeWeight ?? backdrop.strokeWeight,
 });
-
-const ROW_TOLERANCE = 4;
-
-/**
- * Free layout has no order but the stacking one; reading order is the better guess. Layers are
- * put in rows first, each starting at the highest layer left and taking those within a few
- * pixels of its top, then read left to right: one order, whatever order they come in.
- */
-const readingOrder = (nodes: readonly FigNode[]) => {
-  const byTop = [...nodes].sort((a, b) => positionOf(a).y - positionOf(b).y);
-  const rows: FigNode[][] = [];
-  let top = Number.NEGATIVE_INFINITY;
-  for (const node of byTop) {
-    const { y } = positionOf(node);
-    const row = rows.at(-1);
-    if (row && y - top < ROW_TOLERANCE) {
-      row.push(node);
-    } else {
-      rows.push([node]);
-      top = y;
-    }
-  }
-  return rows.flatMap((row) =>
-    row.sort((a, b) => positionOf(a).x - positionOf(b).x)
-  );
-};
 
 const directionOf = (node: FigNode): Direction => {
   switch (node.stackMode) {
@@ -399,15 +375,9 @@ const makeConverter = (file: FigFile, options: ConvertOptions) => {
     const [first] = source;
     const backdrop =
       first !== undefined && source.length > 1 && isBackdrop(node, first);
-    const rest = backdrop ? source.slice(1) : source;
-    if (rest.filter((child) => child.visible !== false).length > 1) {
-      warn(
-        `"${node.name}" places its layers freely; they were stacked in reading order`
-      );
-    }
     return {
       merged: backdrop ? withBackdrop(node, first) : node,
-      source: readingOrder(rest),
+      source: backdrop ? source.slice(1) : source,
     };
   };
 
@@ -429,7 +399,16 @@ const makeConverter = (file: FigFile, options: ConvertOptions) => {
         );
       }
       const converted = convert(child, context, { direction });
-      return converted ? [converted] : [];
+      if (converted === null) {
+        return [];
+      }
+      // A frame that places its layers freely is a group placing each where it is (ADR 0176).
+      const { x, y } = positionOf(child);
+      return [
+        direction === null
+          ? { ...converted, x: Math.round(x), y: Math.round(y) }
+          : converted,
+      ];
     });
     const own = box(merged, placement, frameSize(merged));
     // A picture behind the frame's children is its fill's image layer (ADR 0149).
@@ -750,12 +729,15 @@ const makeConverter = (file: FigFile, options: ConvertOptions) => {
         type: "page",
       });
     }
-    // A free layout is the page's one child; its fill is the page's background too, but a
-    // picture is drawn once, behind the child, the page taking only the colour under it.
+    // A free layout is the page's one child, as tall as the frame its layers are placed in (ADR
+    // 0176); its fill is the page's background too, but a picture is drawn once, behind the
+    // child, the page taking only the colour under it.
     const pageFill = behindPicture(converted.fill);
     const child = compact({
       ...converted,
-      height: undefined,
+      height: childrenOf(converted).some(isPlaced)
+        ? converted.height
+        : undefined,
       width: "fill" as const,
     }) as DesignNode;
     return compact({

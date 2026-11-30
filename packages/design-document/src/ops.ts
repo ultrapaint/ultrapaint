@@ -314,6 +314,32 @@ const foldText = (parent: Draft) => {
   }
 };
 
+interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where a node says it is drawn, or undefined when it says nothing (it stacks). */
+const positionOf = (node: Draft): Position | undefined =>
+  node.x === undefined && node.y === undefined
+    ? undefined
+    : { x: Number(node.x ?? 0), y: Number(node.y ?? 0) };
+
+/** A node with no place of its own. */
+const unplace = (node: Draft) => {
+  node.x = undefined;
+  node.y = undefined;
+};
+
+/** A row's or a column's children, which it lays out where a group placed them. */
+const unplaceUnlessGroup = (node: Draft) => {
+  if (node.type !== "group") {
+    for (const child of node.children ?? []) {
+      unplace(child);
+    }
+  }
+};
+
 const clampIndex = (index: number | undefined, length: number) =>
   index === undefined || index < 0 || index > length ? length : index;
 
@@ -332,14 +358,25 @@ export const applyOps = (
   const { canvas, kindOf, next, route } = options;
 
   const parentId = (parent: string | null) => parent ?? draft.id;
-  /** On the canvas's top level a node has a position; anywhere else it has none. */
-  const place = (node: Draft, parent: Draft, at?: { x: number; y: number }) => {
-    if (canvas && parent === draft) {
-      node.x = Math.round(node.x ?? at?.x ?? 0);
-      node.y = Math.round(node.y ?? at?.y ?? 0);
+  /** Whether a parent is the canvas's top level, where every node has a place on the canvas. */
+  const onCanvas = (parent: Draft) => canvas && parent === draft;
+
+  /**
+   * Where a node is drawn in its parent (ADR 0176). On the canvas's top level it has a position,
+   * its own or `at`; in a group, its own or `at` when it has either, and none (it stacks) when it
+   * has neither; under a row, a column or a page, none.
+   */
+  const place = (node: Draft, parent: Draft, at?: Position) => {
+    const x = node.x ?? at?.x;
+    const y = node.y ?? at?.y;
+    if (
+      onCanvas(parent) ||
+      (parent.type === "group" && (x !== undefined || y !== undefined))
+    ) {
+      node.x = Math.round(x ?? 0);
+      node.y = Math.round(y ?? 0);
     } else {
-      node.x = undefined;
-      node.y = undefined;
+      unplace(node);
     }
   };
 
@@ -425,7 +462,7 @@ export const applyOps = (
     // Taken out first: the node may keep an id of one it replaces.
     const node = fresh(op.node);
     settleTree(node);
-    place(node, parent, { x: Number(was.x ?? 0), y: Number(was.y ?? 0) });
+    place(node, parent, positionOf(was));
     siblings.splice(at, 0, node);
     created.push(node.id);
     putIn(op, node);
@@ -446,6 +483,10 @@ export const applyOps = (
     const target = targetPath.at(-1) as Draft;
     const { at, slot } = arrival(target, op.index);
     siblings.splice(index, 1);
+    if (onCanvas(parent) && !onCanvas(target)) {
+      // A place on the canvas is no place in a group.
+      unplace(node);
+    }
     place(node, target);
     slot.splice(at, 0, node);
     if (parent !== target) {
@@ -480,6 +521,9 @@ export const applyOps = (
       } else {
         node[key] = value;
       }
+    }
+    if ("type" in op.set) {
+      unplaceUnlessGroup(node);
     }
     settleText(node, op.set);
   };
@@ -536,11 +580,16 @@ export const applyOps = (
     const { parent, siblings } = first;
     const ordered = [...located].sort((a, b) => a.index - b.index);
     const at = (ordered[0] as { index: number }).index;
+    // On the canvas every node has a place, in a group only those placed: the container's is
+    // their top left.
+    const placed = ordered.filter(
+      (l) => onCanvas(parent) || positionOf(l.node) !== undefined
+    );
     const position =
-      canvas && parent === draft
+      placed.length > 0 && (onCanvas(parent) || parent.type === "group")
         ? {
-            x: Math.min(...ordered.map((l) => l.node.x ?? 0)),
-            y: Math.min(...ordered.map((l) => l.node.y ?? 0)),
+            x: Math.min(...placed.map((l) => l.node.x ?? 0)),
+            y: Math.min(...placed.map((l) => l.node.y ?? 0)),
           }
         : undefined;
     for (const l of ordered.toReversed()) {
@@ -551,8 +600,9 @@ export const applyOps = (
       id: next(idPrefix(op.type)),
       type: op.type,
     };
+    // What is wrapped stacks in its container.
     for (const child of container.children as Draft[]) {
-      place(child, container);
+      unplace(child);
     }
     place(container, parent, position);
     siblings.splice(at, 0, container);
@@ -565,11 +615,23 @@ export const applyOps = (
       fail(`a ${node.type} has nothing to unwrap`);
     }
     const inner = node.children ?? [];
+    // Each where it was drawn: a placed child at its place in the node, the others cascading
+    // from the node's own place, where the node had one.
+    const from = positionOf(node);
     inner.forEach((child, i) => {
-      place(child, parent, {
-        x: (node.x ?? 0) + i * DUPLICATE_OFFSET,
-        y: (node.y ?? 0) + i * DUPLICATE_OFFSET,
-      });
+      const own = positionOf(child);
+      const offset = own ?? {
+        x: i * DUPLICATE_OFFSET,
+        y: i * DUPLICATE_OFFSET,
+      };
+      unplace(child);
+      place(
+        child,
+        parent,
+        own === undefined && from === undefined && !onCanvas(parent)
+          ? undefined
+          : { x: (from?.x ?? 0) + offset.x, y: (from?.y ?? 0) + offset.y }
+      );
     });
     siblings.splice(index, 1, ...inner);
   };
@@ -579,7 +641,7 @@ export const applyOps = (
     const copy = cloneJson(
       withNewIds(node as unknown as DesignNode, next, copied)
     ) as unknown as Draft;
-    if (canvas && parent === draft) {
+    if (onCanvas(parent)) {
       const width = typeof node.width === "number" ? node.width : 0;
       copy.x = (node.x ?? 0) + width + DUPLICATE_OFFSET;
       copy.y = node.y ?? 0;

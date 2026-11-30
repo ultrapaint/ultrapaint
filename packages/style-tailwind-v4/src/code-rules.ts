@@ -15,7 +15,8 @@ export const codeRules = `How the design maps to code (Tailwind v4):
 - A number is pixels. Put it on the spacing scale (one step is the design system's spacing base,
   usually 4px: 16 is p-4) and use an arbitrary value only when it is off the scale.
 - page: the page component of the URL it serves. row: flex flex-row. column: flex flex-col. group: a plain
-  div. gap: gap-*. align start/center/end/between/around: justify-start/center/end/between/around.
+  div, relative when a child has x and y; that child absolute left-* top-* (pixels, on the spacing
+  scale), the others in the flow. gap: gap-*. align start/center/end/between/around: justify-start/center/end/between/around.
   crossAlign: items-*. wrap: flex-wrap. padding: p-*, or px/py/pt/pr/pb/pl for sides. margin: the
   same with m (m-*, mx-*, -mt-*).
 - width or height "fill": flex-1 along the parent's direction, self-stretch across it, w-full

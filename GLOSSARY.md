@@ -265,6 +265,11 @@ refactor and the board view left.
     their props in words, links, the page's states, and one line on today's layout as what to
     avoid. _Avoid_ "inventory" for it: the review's inventory and the usage inventory are other
     lists.
+- **Placed layer**: a group's child with an `x` and a `y` of its own (ADR 0176; design-document's
+  `isPlaced`), drawn at that point from its group's top left (`position: absolute`, the group
+  `relative`); a group's children without one stack. Only a group places: under a row, a column or
+  a page a node has no position, and the operations clear it there.
+  _Avoid_: positioned layer, absolute layer.
 - **Operation**: one change to a document (contracts' `DocOp`, design-document's `applyOps`),
   one undo step per request: insert, remove, move, update, set props, wrap, unwrap, duplicate,
   and **replace**, which puts a node where sibling nodes were (an instance drawn as now, detached

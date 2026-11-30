@@ -233,7 +233,11 @@ interface BoxFields {
    */
   readonly slot?: string | undefined;
   readonly width?: Size | undefined;
-  /** Position on the canvas; only a node placed directly on the canvas has one. */
+  /**
+   * Where the node is drawn, in pixels from the top left of what places it (ADR 0176): the
+   * canvas, for a node placed directly on it, or its group. A group's child without one stacks;
+   * under a row, a column or a page a node has none.
+   */
   readonly x?: number | undefined;
   readonly y?: number | undefined;
 }
@@ -439,7 +443,12 @@ const boxFields = {
     })
   ),
   width: Schema.optional(sizeField("width")),
-  x: Schema.optional(Schema.Number),
+  x: Schema.optional(
+    Schema.Number.annotate({
+      description:
+        "With y, where a group's child is drawn: pixels from the group's top left. Without them it stacks. Only a group places; give it a width and height.",
+    })
+  ),
   y: Schema.optional(Schema.Number),
 };
 

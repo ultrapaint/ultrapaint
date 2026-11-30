@@ -350,5 +350,26 @@ export const makeFields = (
     });
   };
 
-  return { box, stack, text };
+  /**
+   * Where an element positioned absolutely is drawn in its group (ADR 0176): its `left` and
+   * `top` in pixels; one in another unit, or a box placed from the right or the bottom, at 0 and
+   * warned.
+   */
+  const position = (style: ElementStyle): { x: number; y: number } => {
+    const at = (value: DeclaredValue | undefined) =>
+      value === undefined || value === "auto" ? undefined : pxOf(value);
+    const x = at(style.left);
+    const y = at(style.top);
+    const unread =
+      x === null ||
+      y === null ||
+      (style.left === undefined && !isUnset(style.right)) ||
+      (style.top === undefined && !isUnset(style.bottom));
+    if (unread) {
+      warn("position");
+    }
+    return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
+  };
+
+  return { box, position, stack, text };
 };

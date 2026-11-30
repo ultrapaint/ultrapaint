@@ -99,7 +99,7 @@ const fillProblem = (
     (layout === "row" && axis === "width") ||
     (layout === "column" && axis === "height");
   // Across a row or a column, fill stretches to the line, which is always there.
-  if (layout !== "block" && !main) {
+  if (layout !== "block" && layout !== "group" && !main) {
     return null;
   }
   if (!followsContent(parent, axis, place.outer, place.outerNode)) {

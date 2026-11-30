@@ -55,6 +55,20 @@ describe("reading an element's classes", () => {
     });
   });
 
+  it("reads back what the class writer writes for a group's placed child and its group (ADR 0176)", () => {
+    expect(read("absolute left-30 -top-2").declarations).toEqual({
+      left: "$spacing-30",
+      position: "absolute",
+      top: -8,
+    });
+    expect(read("absolute left-[13px] top-0").declarations).toEqual({
+      left: 13,
+      position: "absolute",
+      top: 0,
+    });
+    expect(read("relative").declarations).toEqual({ position: "relative" });
+  });
+
   it("reads an underline and its reset", () => {
     expect(read("underline").declarations).toEqual({
       textDecorationLine: "underline",

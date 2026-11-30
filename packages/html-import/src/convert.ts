@@ -1,7 +1,7 @@
 /**
  * Pasted HTML as design nodes, by fixed rules, as a Figma frame is imported (ADRs 0016, 0148): a
- * flex container becomes a row or a column, another block holding elements a column (a group when
- * its children are all positioned absolutely), an element holding only words a text, an `img` an
+ * flex container becomes a row or a column, another block holding elements a column (a group placing
+ * them at their left and top when they are all positioned absolutely, ADR 0176), an element holding only words a text, an `img` an
  * image. Each element's fields come from its element style, its inline style over its classes as
  * the style system's class reader reads them (`element-style`), every value the design system has
  * a token for written as that token (`fields`). What the rules cannot carry is counted in the
@@ -140,12 +140,12 @@ const TEXT_SETTINGS = [
   "textAlign",
 ] as const;
 
-/** A converted child, with where it says it is when positioned absolutely. */
+/** A converted child, with whether it is positioned absolutely. */
 interface Converted {
   readonly absolute: boolean;
-  readonly left: number;
   readonly node: DesignNode;
-  readonly top: number;
+  /** Its element's style, which says where it is when it is positioned absolutely. */
+  readonly own: ElementStyle;
 }
 
 /** The words of a run of the markup, their runs, and whether flattening them lost formatting. */
@@ -419,9 +419,8 @@ export const convertHtml = (
         ? null
         : {
             absolute: false,
-            left: 0,
             node: textNode(words, settings, {}, "p"),
-            top: 0,
+            own: {},
           };
     let run: ChildNode[] = [];
     const endRun = () => {
@@ -489,16 +488,13 @@ export const convertHtml = (
     const absolute = converted.filter((child) => child.absolute).length;
     const free =
       !(flex || grid) && absolute > 0 && absolute === converted.length;
-    if (free) {
-      warn("positions");
-    } else {
+    if (!free) {
       warn("inFlow", absolute);
     }
-    const children = (
-      free
-        ? converted.toSorted((a, b) => a.top - b.top || a.left - b.left)
-        : converted
-    ).map((c) => c.node);
+    // In a group each is placed where it says, in its order, which is the one it is drawn in.
+    const children = converted.map((c) =>
+      free ? { ...c.node, ...fields.position(c.own) } : c.node
+    );
     const box = fields.box(own, parent);
     if (children.length === 0 && Object.keys(box).length === 0) {
       return null;
@@ -517,19 +513,12 @@ export const convertHtml = (
     };
   };
 
-  /** A node with where its element says it is, when it is positioned absolutely. */
+  /** A node with its element's style, which says whether it is positioned absolutely. */
   const placed = (
     own: ElementStyle,
     node: DesignNode | null
   ): Converted | null =>
-    node === null
-      ? null
-      : {
-          absolute: isAbsolute(own),
-          left: typeof own.left === "number" ? own.left : 0,
-          node,
-          top: typeof own.top === "number" ? own.top : 0,
-        };
+    node === null ? null : { absolute: isAbsolute(own), node, own };
 
   /** An element as the node it is by the rules; null for one shown as nothing, or left out. */
   function elementNode(

@@ -5,7 +5,10 @@ Status: accepted, 2026-11-25. Follows 0016 (a Figma frame is imported by fixed r
 [0163](0163-a-text-holds-runs-that-link-or-underline.md): an inline link and an underline are
 kept as the text's runs, and are not warned; bold, italic and other inline styles are still
 flattened. Amended 2026-11-30 by [0170](0170-a-border-is-drawn-side-by-side.md): a border on some
-sides is kept side by side, and only sides of different styles are warned.
+sides is kept side by side, and only sides of different styles are warned. Amended 2026-11-30 by
+[0176](0176-a-group-places-its-children-at-their-own-positions.md): children all positioned
+absolutely are a group placing each at its `left` and `top` in pixels, in their order; another
+unit, or a position from the right or the bottom, is warned.
 
 ## Context
 

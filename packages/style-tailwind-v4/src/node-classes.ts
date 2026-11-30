@@ -43,6 +43,7 @@ import {
   COLOR_KEYWORDS,
   colorNamespaces,
   lengthKeywords,
+  POSITION_UTILITIES,
   printArbitrary,
   printClass,
   weightStepOf,
@@ -812,6 +813,14 @@ const order: Rule = (value) => {
   return one(n < 0 ? `-order-${-n}` : `order-${n}`, "order");
 };
 
+/** How a box is positioned: `relative`, `absolute`, `static`, Tailwind's own names. */
+const position: Rule = (value) => {
+  const text = String(value);
+  return POSITION_UTILITIES.includes(text)
+    ? one(text, "position")
+    : arbitraryProperty("position", value);
+};
+
 const display: Rule = (value) => {
   if (value === "none") {
     return one("hidden", "display");
@@ -957,6 +966,8 @@ const RULES: Record<string, Rule> = {
     "justify",
     "center flex-end flex-start space-around space-between"
   ),
+  left: (value, _rest, scale) =>
+    one(signedSpacing("left", value, scale), "left"),
   letterSpacing,
   lineHeight,
   margin: sidesAtOnce("margin", "m"),
@@ -972,6 +983,7 @@ const RULES: Record<string, Rule> = {
   order,
   overflow: cut("overflow"),
   padding: sidesAtOnce("padding", "p"),
+  position,
   ...sideRules("padding", "p"),
   ...sideRules("margin", "m"),
   textAlign: named("textAlign", "text", "center left right"),
@@ -989,6 +1001,7 @@ const RULES: Record<string, Rule> = {
       : one(cls, "textTransform");
   },
   textWrap: named("textWrap", "text", "balance nowrap pretty wrap"),
+  top: (value, _rest, scale) => one(signedSpacing("top", value, scale), "top"),
   WebkitBoxOrient: cut("WebkitBoxOrient"),
   WebkitLineClamp: cut("WebkitLineClamp"),
   whiteSpace: cut("whiteSpace"),

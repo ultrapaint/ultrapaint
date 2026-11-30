@@ -3,9 +3,10 @@
  * that it is told rather than left to believe the page shows it. A field its node's type does not
  * have (dropped when the document is written), a stack's gap or wrap with at most one node to
  * space, a breakpoint's value that is the node's own, a value the node already had, a `null` on
- * a field it did not have. A layer of an instance, updated or set in the overrides of an instance
- * put in, is judged as its instance draws it (`layerOf`): its main component's layer with the
- * instance override laid over it. Reported, never refused: the operations apply as they are.
+ * a field it did not have, an `x` or a `y` on a node no group places. A layer of an instance,
+ * updated or set in the overrides of an instance put in, is judged as its instance draws it
+ * (`layerOf`): its main component's layer with the instance override laid over it. Reported,
+ * never refused: the operations apply as they are.
  */
 import {
   type DesignNode,
@@ -19,7 +20,14 @@ import {
   layerIdOf,
 } from "./instance-layers.ts";
 import type { Found } from "./ops.ts";
-import { childrenOf, findNode, isRecord, sameJson, walk } from "./tree.ts";
+import {
+  childrenOf,
+  findNode,
+  findPath,
+  isRecord,
+  sameJson,
+  walk,
+} from "./tree.ts";
 
 /** A field an operation set that did nothing: `at.md.gap` for a breakpoint's. */
 export interface InertField {
@@ -129,6 +137,20 @@ const unspaced = (node: DesignNode | null, key: string): string | null => {
 };
 
 /**
+ * Why a position places nothing (ADR 0176): only a group places its children at their `x` and
+ * `y`, besides the canvas's top level.
+ */
+const unplaced = (
+  parent: DesignNode | undefined,
+  key: string
+): string | null =>
+  (key === "x" || key === "y") &&
+  parent !== undefined &&
+  parent.type !== "group"
+    ? `its parent is a ${parent.type === "instance" ? "component" : parent.type}: only a group places a node at x and y`
+    : null;
+
+/**
  * Why a border side by side draws a colour or a width of its own on no side (ADR 0170): its sides
  * each take theirs.
  */
@@ -222,6 +244,8 @@ interface Target {
   /** The layer as drawn, for a layer its main component could be read for. */
   readonly layer: DrawnLayer | null;
   readonly node: DesignNode | null;
+  /** The node's parent on the page the call leaves; undefined for a layer or the root. */
+  readonly parent?: DesignNode | undefined;
   /** How the answer names its kind: `a row`, `a text layer`. */
   readonly what: string;
 }
@@ -231,7 +255,7 @@ interface Target {
  * (`before`): one rule for both, a layer judged as its instance draws it.
  */
 const reasonOf = (
-  { held, kind, layer, node, what }: Target,
+  { held, kind, layer, node, parent, what }: Target,
   { at, key, value }: Setting,
   before: string | null,
   order: readonly string[]
@@ -242,15 +266,21 @@ const reasonOf = (
     ? sameAtBreakpoint(layer, held, key, at, order)
     : sameAsOwn(asFields(node), key, at, order)) ??
   unspaced(node, key) ??
+  unplaced(parent, key) ??
   strayBorder(key, value);
 
-/** What a node of the document is judged on. */
-const ofNode = (node: DesignNode | null): Target => ({
-  kind: node?.type,
-  layer: null,
-  node,
-  what: `a ${node?.type}`,
-});
+/** What a node of the document is judged on, on the page the call leaves. */
+const ofNode = (after: DesignNode, id: string): Target => {
+  const path = findPath(after, id);
+  const node = path?.at(-1) ?? null;
+  return {
+    kind: node?.type,
+    layer: null,
+    node,
+    parent: path?.at(-2),
+    what: `a ${node?.type}`,
+  };
+};
 
 /** What a layer is judged on: as drawn, or by its kind alone where it cannot be drawn. */
 const ofLayer = (
@@ -348,14 +378,15 @@ const judged = (
     // A node put in, by the id it has on the page, judged on the page the call leaves.
     return Array.from(entry.placed ? walk(entry.placed) : []).flatMap(
       (given) => {
-        const node = findNode(after, given.id);
+        const target = ofNode(after, given.id);
+        const { node } = target;
         return node === null
           ? []
           : [
               ...settingsOf(asFields(given) ?? {}, undefined).map((s) => ({
                 field: fieldName(s),
                 id: node.id,
-                why: reasonOf(ofNode(node), s, null, order),
+                why: reasonOf(target, s, null, order),
               })),
               ...overridesJudged(given, node, layerOf, order),
             ];
@@ -372,7 +403,7 @@ const judged = (
         layerKind(after, op.id, entry.layer.kind),
         entry.fields
       )
-    : ofNode(findNode(after, op.id));
+    : ofNode(after, op.id);
   return settings.map((s) => ({
     field: fieldName(s),
     id: op.id,

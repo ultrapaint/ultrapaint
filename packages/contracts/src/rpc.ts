@@ -957,7 +957,7 @@ const requestRpcs = [
       imports: Schema.optional(Schema.Boolean),
       node: DesignNode,
       parent: Schema.optional(
-        Schema.Literals(["row", "column", "block", "free"])
+        Schema.Literals(["row", "column", "group", "block", "free"])
       ),
     },
     success: Schema.Struct({ code: Schema.String, language: CodeFormat }),

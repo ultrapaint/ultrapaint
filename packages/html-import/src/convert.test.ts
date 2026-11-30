@@ -142,21 +142,44 @@ describe("pasting HTML as layers", () => {
     ]);
   });
 
-  it("stacks children that are all positioned absolutely in a group, in reading order, and says so", () => {
-    const { nodes, warnings } = paste(`<div class="relative h-[200px]">
+  it("places children that are all positioned absolutely in a group at their left and top in px, in their order, the group at its size (ADR 0176)", () => {
+    const { nodes, warnings } =
+      paste(`<div class="relative w-[320px] h-[200px]">
       <span class="absolute left-[120px] top-[10px]">Right</span>
       <span style="position: absolute; left: 10px; top: 10px">Left</span>
-      <span class="absolute left-[10px] top-[80px]">Below</span>
+      <span class="absolute left-4 top-[80px]">Below</span>
     </div>`);
     expect(nodes).toMatchObject([
       {
-        children: [{ text: "Left" }, { text: "Right" }, { text: "Below" }],
+        children: [
+          { text: "Right", x: 120, y: 10 },
+          { text: "Left", x: 10, y: 10 },
+          { text: "Below", x: 16, y: 80 },
+        ],
         height: 200,
+        type: "group",
+        width: 320,
+      },
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("places a position in another unit, or from the right or the bottom, at the group's top left, and says so", () => {
+    const { nodes, warnings } = paste(`<div class="relative h-[200px]">
+      <span class="absolute left-[50%] top-[10px]">Half</span>
+      <span class="absolute right-2 bottom-2">Corner</span>
+    </div>`);
+    expect(nodes).toMatchObject([
+      {
+        children: [
+          { text: "Half", x: 0, y: 10 },
+          { text: "Corner", x: 0, y: 0 },
+        ],
         type: "group",
       },
     ]);
     expect(warnings).toEqual([
-      expect.objectContaining({ count: 1, kind: "positions" }),
+      expect.objectContaining({ count: 2, kind: "position" }),
     ]);
   });
 

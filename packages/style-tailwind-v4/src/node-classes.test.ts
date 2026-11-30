@@ -705,6 +705,58 @@ describe("a border side by side (ADR 0170)", () => {
   });
 });
 
+describe("a group's placed children (ADR 0176)", () => {
+  const badge: DesignNode = {
+    id: "badge",
+    role: "paragraph",
+    text: "New",
+    type: "text",
+    x: 120,
+    y: -8,
+  };
+
+  it("writes a placed child absolute at its left and top on the spacing scale, its group relative", () => {
+    expect(classesOf(badge, ds, "group")).toEqual([
+      "absolute",
+      "left-30",
+      "-top-2",
+    ]);
+    expect(classesOf({ ...badge, x: 13, y: 0 }, ds, "group")).toEqual([
+      "absolute",
+      "left-[13px]",
+      "top-0",
+    ]);
+    expect(
+      classesOf(
+        {
+          children: [badge],
+          height: 80,
+          id: "card",
+          type: "group",
+          width: 200,
+        },
+        ds
+      )
+    ).toEqual(["relative", "w-50", "h-20"]);
+  });
+
+  it("writes a child without a position, or outside a group, as it was", () => {
+    expect(classesOf(badge, ds, "column")).toEqual([]);
+    expect(
+      classesOf({ ...badge, x: undefined, y: undefined }, ds, "group")
+    ).toEqual([]);
+  });
+
+  it("is what the code tab writes for a group and its children", () => {
+    const code = toCode(
+      { children: [badge], height: 80, id: "card", type: "group", width: 200 },
+      ds
+    );
+    expect(code).toContain('className="relative w-50 h-20"');
+    expect(code).toContain('className="absolute left-30 -top-2"');
+  });
+});
+
 describe("toCode", () => {
   const page: PageNode = {
     children: [

@@ -40,9 +40,9 @@ export const WARNINGS = {
     "a canvas, video or frame left out",
     "canvases, videos or frames left out",
   ],
-  positions: [
-    "children positioned absolutely stacked in reading order",
-    "groups of children positioned absolutely stacked in reading order",
+  position: [
+    "a position in %, or from the right or the bottom, put at its group's top left",
+    "positions in %, or from the right or the bottom, put at their group's top left",
   ],
   reversed: [
     "a reversed direction laid out forwards",

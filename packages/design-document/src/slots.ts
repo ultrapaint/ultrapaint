@@ -17,6 +17,7 @@ import {
 import { variantKey } from "@ultrapaint/contracts/component-names";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { layoutOf, type ParentLayout } from "./css.ts";
+import { CANVAS_ROOT_ID } from "./tree.ts";
 
 /** The slot a child naming `name` fills: the slot of that name that holds nodes, else the default. */
 const slotFor = (
@@ -113,7 +114,8 @@ export const slotLayoutOf = (
 
 /**
  * How a node's parent lays it out, which its `fill` and `hug` are written against (the Code tab,
- * Copy as code): inside an instance, the slot it fills; free without a parent.
+ * Copy as code): inside an instance, the slot it fills; free without a parent or on the canvas's
+ * top level, where it has its place on the canvas.
  */
 export const parentLayoutOf = (
   node: DesignNode,
@@ -123,5 +125,5 @@ export const parentLayoutOf = (
   if (parent?.type === "instance") {
     return slotLayoutOf(parent, node.slot, catalogue) ?? "block";
   }
-  return parent ? layoutOf(parent) : "free";
+  return parent && parent.id !== CANVAS_ROOT_ID ? layoutOf(parent) : "free";
 };

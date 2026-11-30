@@ -861,7 +861,7 @@ describe("the outline", () => {
 });
 
 describe("shapes and free layout", () => {
-  it("draws an icon as one SVG, a full-size rectangle as the frame's background, and stacks free layers in reading order", () => {
+  it("draws an icon as one SVG, a full-size rectangle as the frame's background, and keeps each free layer at its place (ADR 0176)", () => {
     const f = makeFixture();
     const frame = f.add(f.page, {
       name: "Card",
@@ -911,34 +911,49 @@ describe("shapes and free layout", () => {
     if (group?.type !== "group") {
       throw new Error("not a group");
     }
-    expect(group).toMatchObject({ fill: "#808080", radius: 12, width: "fill" });
-    expect(group.children.map((c) => c.type)).toEqual(["image", "text"]);
-    expect(group.children[0]).toMatchObject({ height: 16, width: 16 });
+    // The page's one child, as wide as the page and as tall as the frame its layers are placed in.
+    expect(group).toMatchObject({
+      fill: "#808080",
+      height: 100,
+      radius: 12,
+      width: "fill",
+    });
+    // In the frame's order, which is the order they are drawn in.
+    expect(group.children.map((c) => c.type)).toEqual(["text", "image"]);
+    expect(group.children[0]).toMatchObject({ x: 10, y: 60 });
+    expect(group.children[1]).toMatchObject({
+      height: 16,
+      width: 16,
+      x: 10,
+      y: 10,
+    });
     const [svg] = images;
     expect(svg?.src).toMatch(SVG_SRC_RE);
     expect(new TextDecoder().decode(svg?.bytes)).toContain("<ellipse");
-    expect(warnings).toEqual([
-      '"Card" places its layers freely; they were stacked in reading order',
-    ]);
+    expect(warnings).toEqual([]);
   });
 });
 
-describe("reading order", () => {
-  it("puts free layers in rows, then reads each row left to right, whatever order they come in", () => {
+describe("a frame that places its layers freely", () => {
+  it("keeps each layer at its place in the frame, a nested frame's in that frame, in the order they are drawn", () => {
     const f = makeFixture();
     const frame = f.add(f.page, {
       name: "Loose",
       size: { x: 200, y: 100 },
       type: "FRAME",
     });
-    // A and B share a row, B and C are a few pixels apart too, but C is below A's row.
-    for (const [name, x, y] of [
-      ["C", 0, 6],
-      ["B", 10, 3],
-      ["A", 20, 0],
-      ["D", 5, 40],
+    const inner = f.add(frame, {
+      name: "Inner",
+      size: { x: 60, y: 40 },
+      transform: identity(100, 30),
+      type: "FRAME",
+    });
+    for (const [parent, name, x, y] of [
+      [frame, "C", 0, 6.4],
+      [frame, "A", 20, 0],
+      [inner, "B", 5, 5],
     ] as const) {
-      f.add(frame, {
+      f.add(parent, {
         fontSize: 12,
         name,
         size: { x: 8, y: 2 },
@@ -953,17 +968,19 @@ describe("reading order", () => {
       throw new Error("no frame");
     }
     const { root } = convertFrame(file, loose, options());
-    const texts: string[] = [];
-    const visit = (node: DesignNode) => {
-      if (node.type === "text") {
-        texts.push(node.text);
-      }
-      for (const child of childrenOf(node)) {
-        visit(child);
-      }
-    };
-    visit(root);
-    expect(texts).toEqual(["B", "A", "C", "D"]);
+    const [group] = childrenOf(root);
+    expect(group).toMatchObject({
+      children: [
+        { height: 40, type: "group", width: 60, x: 100, y: 30 },
+        { text: "C", x: 0, y: 6 },
+        { text: "A", x: 20, y: 0 },
+      ],
+      height: 100,
+      type: "group",
+    });
+    expect(
+      childrenOf(childrenOf(group as DesignNode)[0] as DesignNode)
+    ).toMatchObject([{ text: "B", x: 5, y: 5 }]);
   });
 });
 

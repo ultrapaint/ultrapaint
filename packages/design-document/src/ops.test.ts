@@ -937,3 +937,192 @@ describe("a border side by side (ADR 0170)", () => {
     expect((findNode(root, "in") as DesignNode).border).toEqual(line);
   });
 });
+
+describe("a group's children at their own positions (ADR 0176)", () => {
+  /** A page holding a group with one placed child and one stacked, and a column. */
+  const placedPage = (): PageNode => ({
+    children: [
+      {
+        children: [{ ...text("badge"), x: 120, y: 8 }, text("title")],
+        height: 200,
+        id: "card",
+        type: "group",
+        width: 320,
+      },
+      { children: [text("label")], id: "list", type: "column" },
+    ],
+    id: "root",
+    type: "page",
+  });
+  const at = (root: DesignNode, id: string) => {
+    const node = findNode(root, id);
+    return { x: node?.x, y: node?.y };
+  };
+
+  it("keeps the position of a node inserted into a group, and leaves one given none stacked", () => {
+    const { root } = applyOps(
+      placedPage(),
+      [
+        {
+          node: { ...text("dot"), x: 10.6, y: 4 },
+          op: "insert",
+          parent: "card",
+        },
+        { node: text("plain"), op: "insert", parent: "card" },
+      ],
+      options()
+    );
+    expect(at(root, "dot")).toEqual({ x: 11, y: 4 });
+    expect(findNode(root, "plain")).not.toHaveProperty("x");
+  });
+
+  it("keeps a position moving within a group or into another, and clears it under a stack or a page", () => {
+    const withTwo: PageNode = {
+      ...placedPage(),
+      children: [
+        ...placedPage().children,
+        { children: [], id: "other", type: "group" },
+      ],
+    };
+    const { root } = applyOps(
+      withTwo,
+      [
+        { id: "badge", index: 1, op: "move", parent: "card" },
+        { id: "badge", op: "move", parent: "other" },
+      ],
+      options()
+    );
+    expect(at(root, "badge")).toEqual({ x: 120, y: 8 });
+    for (const parent of ["list", "root"]) {
+      const out = applyOps(
+        placedPage(),
+        [{ id: "badge", op: "move", parent }],
+        options()
+      ).root;
+      expect(findNode(out, "badge")).not.toHaveProperty("x");
+      expect(findNode(out, "badge")).not.toHaveProperty("y");
+    }
+  });
+
+  it("clears an inserted node's position under a stack", () => {
+    const { root } = applyOps(
+      placedPage(),
+      [{ node: { ...text("dot"), x: 4, y: 4 }, op: "insert", parent: "list" }],
+      options()
+    );
+    expect(findNode(root, "dot")).not.toHaveProperty("x");
+  });
+
+  it("drops a position on the canvas once a node goes into a group: it meant a place on the canvas", () => {
+    const canvas = canvasRoot([
+      { ...text("free"), x: 900, y: 400 },
+      { children: [], id: "loose", type: "group", x: 10, y: 10 },
+    ]);
+    const { root } = applyOps(
+      canvas,
+      [{ id: "free", op: "move", parent: "loose" }],
+      { canvas: true, next: makeIdGenerator() }
+    );
+    expect(findNode(root, "free")).not.toHaveProperty("x");
+  });
+
+  it("puts a replacing node where the node it replaces was placed, unless it gives its own place", () => {
+    const replaced = applyOps(
+      placedPage(),
+      [{ ids: ["badge"], node: card(undefined, "pill"), op: "replace" }],
+      options()
+    ).root;
+    expect(at(replaced, "pill")).toEqual({ x: 120, y: 8 });
+    const own = applyOps(
+      placedPage(),
+      [
+        {
+          ids: ["badge"],
+          node: { ...card(undefined, "pill"), x: 1, y: 2 },
+          op: "replace",
+        },
+      ],
+      options()
+    ).root;
+    expect(at(own, "pill")).toEqual({ x: 1, y: 2 });
+    const stacked = applyOps(
+      placedPage(),
+      [{ ids: ["title"], node: card(undefined, "pill"), op: "replace" }],
+      options()
+    ).root;
+    expect(findNode(stacked, "pill")).not.toHaveProperty("x");
+  });
+
+  it("wraps placed children in a container placed at their top left, the wrapped stacking in it", () => {
+    const { created, root } = applyOps(
+      placedPage(),
+      [{ ids: ["badge", "title"], op: "wrap", type: "row" }],
+      options()
+    );
+    const row = created[0] as string;
+    expect(at(root, row)).toEqual({ x: 120, y: 8 });
+    expect(findNode(root, "badge")).not.toHaveProperty("x");
+    const unplaced = applyOps(
+      placedPage(),
+      [{ ids: ["title"], op: "wrap", type: "group" }],
+      options()
+    );
+    expect(
+      findNode(unplaced.root, unplaced.created[0] as string)
+    ).not.toHaveProperty("x");
+  });
+
+  it("unwraps a group's placed children where they were drawn, in a group or on the canvas", () => {
+    const nested: PageNode = {
+      children: [
+        {
+          children: [
+            {
+              children: [{ ...text("dot"), x: 5, y: 6 }, text("plain")],
+              id: "inner",
+              type: "group",
+              x: 100,
+              y: 50,
+            },
+          ],
+          id: "outer",
+          type: "group",
+        },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const { root } = applyOps(
+      nested,
+      [{ id: "inner", op: "unwrap" }],
+      options()
+    );
+    expect(at(root, "dot")).toEqual({ x: 105, y: 56 });
+    // The unwrapped group was placed: what stacked in it is cascaded from its place.
+    expect(at(root, "plain")).toEqual({ x: 140, y: 90 });
+    const canvas = canvasRoot([
+      {
+        children: [{ ...text("dot"), x: 5, y: 6 }],
+        id: "loose",
+        type: "group",
+        x: 100,
+        y: 50,
+      },
+    ]);
+    const out = applyOps(canvas, [{ id: "loose", op: "unwrap" }], {
+      canvas: true,
+      next: makeIdGenerator(),
+    }).root;
+    expect(at(out, "dot")).toEqual({ x: 105, y: 56 });
+  });
+
+  it("clears the children's positions when a group becomes a row or a column", () => {
+    const { root } = applyOps(
+      placedPage(),
+      [{ id: "card", op: "update", set: { type: "column" } }],
+      options()
+    );
+    expect(findNode(root, "badge")).not.toHaveProperty("x");
+    expect(findNode(root, "badge")).not.toHaveProperty("y");
+  });
+});

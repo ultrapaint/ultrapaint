@@ -37,8 +37,11 @@ import {
 
 export type Style = Record<string, string>;
 
-/** How a parent lays out its children, which is what `fill` and `hug` are relative to. */
-export type ParentLayout = "row" | "column" | "block" | "free";
+/**
+ * How a parent lays out its children, which is what `fill` and `hug` are relative to: a group
+ * stacks them as a block does and places those with a position (ADR 0176).
+ */
+export type ParentLayout = "row" | "column" | "group" | "block" | "free";
 
 export interface StyleContext {
   /**
@@ -46,7 +49,10 @@ export interface StyleContext {
    * steps at them are laid over its own settings (ADR 0160). None, the base.
    */
   readonly holding?: readonly string[] | undefined;
-  /** Where the node sits: inside a row, a column, a group, or free (the root of a render). */
+  /**
+   * Where the node sits: inside a row, a column, a group, another block (an instance), or free
+   * (the root of a render).
+   */
   readonly parent: ParentLayout;
   readonly resolver: TokenResolver;
   /**
@@ -103,6 +109,8 @@ export const layoutOf = (node: DesignNode): ParentLayout => {
       return node.direction === "row" ? "row" : "column";
     case "column":
       return "column";
+    case "group":
+      return "group";
     default:
       return "block";
   }
@@ -125,7 +133,7 @@ export const runsInRow = (
   boxes: readonly (Box | null | undefined)[]
 ): boolean => {
   const layout = layoutOf(node);
-  if (layout !== "block") {
+  if (layout === "row" || layout === "column") {
     return layout === "row";
   }
   const [a, b] = boxes.filter((r): r is Box => Boolean(r));
@@ -259,8 +267,18 @@ const sizeDeclared = (
   return flex ? { alignSelf: "stretch" } : { [axis]: "100%" };
 };
 
-/** How a node lays out its children: a stack's flex, a tinted image's block. */
+/** Whether a node is drawn at its own `x` and `y` in a group (ADR 0176). */
+export const isPlaced = (node: DesignNode): boolean =>
+  node.x !== undefined || node.y !== undefined;
+
+/**
+ * How a node lays out its children: a stack's flex, a tinted image's block, a group holding a
+ * placed child the box its children are placed in.
+ */
 const layoutDeclared = (node: DesignNode, ctx: StyleContext): Declared => {
+  if (node.type === "group") {
+    return node.children.some(isPlaced) ? { position: "relative" } : {};
+  }
   if (node.type === "image") {
     // A span, which the reset leaves inline, unlike an image.
     return node.tint === undefined
@@ -292,11 +310,24 @@ const layoutDeclared = (node: DesignNode, ctx: StyleContext): Declared => {
   return out;
 };
 
-/** Size, spacing and place fields every node shares. */
+/** A group's child with a position, at that point from the group's top left (ADR 0176). */
+const placeDeclared = (node: DesignNode, parent: ParentLayout): Declared => {
+  const out: Declared = {};
+  if (parent === "group" && isPlaced(node)) {
+    // In this order: a style system writes `absolute`, then where.
+    out.position = "absolute";
+    out.left = node.x ?? 0;
+    out.top = node.y ?? 0;
+  }
+  return out;
+};
+
+/** Place, size and spacing fields every node shares. */
 const boxDeclared = (node: DesignNode, ctx: StyleContext): Declared => {
   const { parent } = ctx;
   const fillHeight = pageFillHeight(node, ctx);
   const out: Declared = {
+    ...placeDeclared(node, parent),
     ...sizeDeclared("width", node.width, parent),
     ...(fillHeight === undefined
       ? sizeDeclared("height", node.height, parent)

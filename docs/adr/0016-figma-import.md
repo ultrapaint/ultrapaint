@@ -2,6 +2,10 @@
 
 Status: accepted, 2026-09-28. Extends 0014 and 0015.
 
+> Amended 2026-11-30 by [0176](0176-a-group-places-its-children-at-their-own-positions.md): a
+> free-layout frame is a group placing each layer at its place in the frame, in the frame's order,
+> with no warning.
+
 > Amended 2026-11-10: an import belongs to the repository it was uploaded for. The list, the
 > newest import Sync compares with and every read by id see only the open repository's; an
 > import stored before this, with no repository recorded, reads as the open one's. The three

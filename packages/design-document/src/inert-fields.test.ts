@@ -278,6 +278,26 @@ describe("inertFields", () => {
     ).toEqual([]);
   });
 
+  it("names a position on a node that no group places, and none on a group's child (ADR 0176)", () => {
+    expect(
+      inert([
+        { id: "a", op: "update", set: { x: 10, y: 4 } },
+        { id: "b", op: "update", set: { x: 10, y: 4 } },
+      ])
+    ).toEqual([
+      {
+        field: "x",
+        id: "a",
+        why: "its parent is a row: only a group places a node at x and y",
+      },
+      {
+        field: "y",
+        id: "a",
+        why: "its parent is a row: only a group places a node at x and y",
+      },
+    ]);
+  });
+
   it("names the fields of an inserted or replacing tree by the ids they have on the page", () => {
     const tree = (id: string): DesignNode =>
       ({
