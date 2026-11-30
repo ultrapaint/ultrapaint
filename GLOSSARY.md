@@ -514,8 +514,11 @@ refactor and the board view left.
   Thorough (all look, then all check), or Custom for any other settings or a goal (contracts'
   `levelOf`, `withLevel`). A **first look** sends the designer blockers and majors only; the
   **second look** says which of them aren't fixed, gives back one the designer declined only as a
-  blocker, and adds only new blockers; two rounds at most. Set per project in Settings ›
-  Settings › Review and per design by the **Review chip** in the composer's tray.
+  blocker, and adds only new blockers; two rounds at most. A round looks at the pages whose tree
+  the turns it covers changed, a page only moved, renamed or copied left out, and is told the
+  **touched nodes** on each (design-document's `touchedNodes`), which a first look judges, and the
+  **fixes asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0171). Set per
+  project in Settings › Settings › Review and per design by the **Review chip** in the composer's tray.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
   review loop adds, shown together as the **run card** (web's `design-run.ts`). A round waits

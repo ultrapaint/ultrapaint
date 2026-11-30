@@ -14,6 +14,7 @@ import {
   toldRules,
 } from "@ultrapaint/contracts/review";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
+import type { TouchedNode } from "@ultrapaint/design-document/diff";
 import { coreText, skillFiles } from "../../skills/index.ts";
 import type { PageChecks } from "./check-findings.ts";
 import {
@@ -39,6 +40,11 @@ export interface PageView {
     | { readonly data: string; readonly kind: "png" }
     | { readonly kind: "none"; readonly why: string };
   readonly route?: string | undefined;
+  /**
+   * The nodes the turns the round covers touched on it (ADR 0171), what the review judges; none
+   * when it judges the whole page: one the turns made, or with no before.
+   */
+  readonly touched?: readonly TouchedNode[] | undefined;
 }
 
 /**
@@ -139,6 +145,46 @@ ${
 } Judge it as the skill's review says of a second look. \`signOff.done\` is true when you give back nothing.`;
 };
 
+const nodeOf = (node: Pick<TouchedNode, "id" | "label" | "type">) =>
+  `${node.type} ${JSON.stringify(node.label)} (${node.id})`;
+
+/** A touched node as the review is told it: how, what, and where a removed one was. */
+const touchedLine = (node: TouchedNode) => {
+  if (node.how !== "removed") {
+    return `- ${node.how} ${nodeOf(node)}`;
+  }
+  return node.from === null || node.from === undefined
+    ? `- removed ${nodeOf(node)}`
+    : `- removed ${nodeOf(node)} from ${nodeOf(node.from)}`;
+};
+
+/**
+ * What the designer just changed on a page (ADR 0171): its touched nodes; on a first look, judge
+ * them, and the rest only for a blocker. A second look keeps its own rules (ADR 0063).
+ */
+const touchedOn = (
+  touched: readonly TouchedNode[] | undefined,
+  firstLook: boolean
+) =>
+  touched === undefined
+    ? ""
+    : `What the designer just changed on it:\n${touched.map(touchedLine).join("\n")}\n\n${
+        firstLook
+          ? "Judge these. The rest of the page is there as their context: give a finding on it only if it is a blocker.\n\n"
+          : ""
+      }`;
+
+/**
+ * The fixes asked for before on the round's pages (ADR 0171, `fixedBeforeOf`), which the skill's
+ * review says a finding never undoes (ADR 0111).
+ */
+const fixedBeforeText = (fixed: readonly RoundFinding[]) =>
+  `## Fixed before
+
+Earlier in this thread the designer was asked for these fixes on these pages, and made them. Don't ask to undo any of them.
+
+${fixed.map((f) => `- **${f.title}** (${f.where}): ${f.fix}`).join("\n")}`;
+
 /**
  * What the person asked, as a review model is told it (ADR 0159): a thread of one prompt as it
  * always was; else what they said in order, each prompt in a `<prompt>` and their answers to the
@@ -176,7 +222,8 @@ ${[...left, ...tagged].join("\n")}
 
 /**
  * What a review model is given: its role, the skill's rules, what the product chose, the request,
- * and each page's picture and document.
+ * each page's picture, document and what the designer just changed on it, and the fixes asked
+ * for before on them.
  */
 export const reviewerPrompt = (
   /** What the person said since the thread's brief, oldest first (`requestOf`). */
@@ -185,7 +232,9 @@ export const reviewerPrompt = (
   /** What the product chose, as it is told it (`toldProductChoices`); empty without a DESIGN.md. */
   productChoices: string,
   /** On a second look, what it checks; absent on a first. */
-  look?: SecondLook
+  look?: SecondLook,
+  /** The fixes asked for before on the pages, newest first (`fixedBeforeOf`). */
+  fixedBefore: readonly RoundFinding[] = []
 ): ContentBlock[] => [
   { text: REVIEWER_ROLE, type: "text" },
   { text: REVIEWER_RULES, type: "text" },
@@ -195,7 +244,7 @@ export const reviewerPrompt = (
   { text: askedOf(request), type: "text" },
   ...pages.flatMap((page): ContentBlock[] => [
     {
-      text: `## The page ${pageName(page)}\n\n${
+      text: `## The page ${pageName(page)}\n\n${touchedOn(page.touched, look === undefined)}${
         page.picture.kind === "png"
           ? "Its picture, as the editor draws it:"
           : `There is no picture of it: ${page.picture.why} Review it from its document.`
@@ -216,6 +265,9 @@ export const reviewerPrompt = (
       type: "text",
     },
   ]),
+  ...(fixedBefore.length === 0
+    ? []
+    : [{ text: fixedBeforeText(fixedBefore), type: "text" as const }]),
   ...(look === undefined
     ? []
     : [{ text: secondLook(look), type: "text" as const }]),

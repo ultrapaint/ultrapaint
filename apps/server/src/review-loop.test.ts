@@ -17,8 +17,10 @@ import type {
 } from "@ultrapaint/contracts/screenshots";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import type { Question, ThreadItem } from "@ultrapaint/contracts/threads";
-import { Effect, Fiber, FileSystem, Ref, Stream } from "effect";
+import { Clock, Effect, Fiber, FileSystem, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import { OpenProject } from "./project.ts";
+import { History } from "./services/history.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ReviewLoop, STOPPED } from "./services/review/review-loop.ts";
 import {
@@ -890,8 +892,10 @@ describe("a design's review", () => {
       yield* threadWhen(off.threadId, reviewEnded);
       assert.isFalse(yield* fs.exists(logFile));
 
+      // Not the same tree as the first page, which it would be a copy of (ADR 0171).
       const on = yield* designed({
         file: "designs/settings.page.json",
+        padding: 24,
         review: { findingsLog: true },
       });
       const second = yield* nextReviewer;
@@ -1757,4 +1761,281 @@ describe("no review", () => {
       }),
     { review: { on: false } }
   );
+});
+
+describe("what a round looks at (ADR 0171)", () => {
+  // Pages the fixture doesn't have: the turn that writes them first makes them.
+  const HOME = "designs/start.page.json";
+  const ABOUT = "designs/about.page.json";
+
+  /** A page's document whose root holds a text node for each entry, by id. */
+  const pageOf = (texts: Readonly<Record<string, string>>) =>
+    `${JSON.stringify({
+      root: {
+        children: Object.entries(texts).map(([id, text]) => ({
+          id,
+          role: "paragraph",
+          text,
+          type: "text",
+        })),
+        id: "c_1",
+        type: "page",
+      },
+      version: 1,
+    })}\n`;
+
+  /**
+   * A design thread whose person prompts `text` and whose designer's turn writes `files`, then
+   * renames each of `renames` (from, to) on disk.
+   */
+  const designerWrites = Effect.fnUntraced(function* (
+    threadId: string,
+    designer: LaunchedAgent,
+    text: string,
+    files: Readonly<Record<string, string>>,
+    renames: readonly (readonly [string, string])[] = []
+  ) {
+    const fs = yield* FileSystem.FileSystem;
+    const { repo } = yield* ThreadFixture;
+    yield* promptThread({ attachments: [], text, threadId });
+    const turn = yield* designer.nextTurn;
+    for (const [file, content] of Object.entries(files)) {
+      yield* designer.host.writeTextFile({
+        content,
+        path: path.join(repo, file),
+        sessionId: turn.sessionId,
+      });
+    }
+    for (const [from, to] of renames) {
+      yield* fs.makeDirectory(path.dirname(path.join(repo, to)), {
+        recursive: true,
+      });
+      yield* fs.rename(path.join(repo, from), path.join(repo, to));
+    }
+    yield* turn.end();
+  });
+
+  /** A design thread whose first turn wrote `files`, its review approved and over. */
+  const approved = Effect.fnUntraced(function* (
+    files: Readonly<Record<string, string>>
+  ) {
+    const threads = yield* ThreadSessions;
+    const agents = yield* ScriptedAgents;
+    const { id: threadId } = yield* threads.create({ agentId: "scripted" });
+    const designerTurn = promptThread({
+      attachments: [],
+      text: REQUEST,
+      threadId,
+    });
+    yield* designerTurn;
+    const designer = yield* agents.next;
+    const turn = yield* designer.nextTurn;
+    const { repo } = yield* ThreadFixture;
+    for (const [file, content] of Object.entries(files)) {
+      yield* designer.host.writeTextFile({
+        content,
+        path: path.join(repo, file),
+        sessionId: turn.sessionId,
+      });
+    }
+    yield* turn.end();
+    const first = yield* nextReviewer;
+    const said = first.turn.texts.join("\n");
+    yield* first.turn.say(answer([], true));
+    yield* first.turn.end();
+    yield* threadWhen(threadId, reviewEnded);
+    yield* TestClock.adjust("1 second");
+    return { designer, said, threadId };
+  });
+
+  /** The pages a reviewer's prompt shows. */
+  const pagesShown = (said: string) =>
+    [...said.matchAll(/^## The page (.+)$/gm)].map((m) => m[1]);
+
+  test("sends a one-node follow-up's page alone, naming the node; a page the turn made is looked at whole", () =>
+    Effect.gen(function* () {
+      const { designer, said, threadId } = yield* approved({
+        [ABOUT]: pageOf({ a_1: "About" }),
+        [HOME]: pageOf({ t_1: "Title", t_2: "Body" }),
+      });
+      assert.deepStrictEqual(pagesShown(said), [ABOUT, HOME]);
+      assert.notInclude(said, "What the designer just changed");
+      yield* designerWrites(threadId, designer, "A warmer title", {
+        [HOME]: pageOf({ t_1: "A warmer title", t_2: "Body" }),
+      });
+      const next = yield* nextReviewer;
+      const told = next.turn.texts.join("\n");
+      assert.deepStrictEqual(pagesShown(told), [HOME]);
+      assert.include(
+        told,
+        'What the designer just changed on it:\n- changed text "A warmer title" (t_1)\n\nJudge these.'
+      );
+      yield* next.turn.say(answer([], true));
+      yield* next.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(reviewsOf(items).at(-1)?.pages, [HOME]);
+    }));
+
+  test("sends 1 page, not 10, after a one-node follow-up that also renamed nine reviewed pages", () =>
+    Effect.gen(function* () {
+      const nine = Array.from(
+        { length: 9 },
+        (_, i) => `designs/p${i}.page.json`
+      );
+      const { designer, threadId } = yield* approved({
+        [HOME]: pageOf({ t_1: "Title" }),
+        ...Object.fromEntries(
+          nine.map((file, i) => [file, pageOf({ n: `${i}` })])
+        ),
+      });
+      yield* designerWrites(
+        threadId,
+        designer,
+        "File the old ones away, and warm the title",
+        { [HOME]: pageOf({ t_1: "A warmer title" }) },
+        nine.map((file) => [file, file.replace("designs/", "designs/old/")])
+      );
+      const next = yield* nextReviewer;
+      assert.deepStrictEqual(pagesShown(next.turn.texts.join("\n")), [HOME]);
+      yield* next.turn.say(answer([], true));
+      yield* next.turn.end();
+    }));
+
+  test("tells a new run's first look the fix asked for in an earlier run, and the second look checking it nothing more", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* designed();
+      const { repo } = yield* ThreadFixture;
+      const first = yield* nextReviewer;
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* designer.host.writeTextFile({
+        content: pageOf({ t_1: "Even" }),
+        path: path.join(repo, PAGE),
+        sessionId: fixing.sessionId,
+      });
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      assert.notInclude(second.turn.texts.join("\n"), "## Fixed before");
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+      yield* threadWhen(threadId, reviewEnded);
+      yield* TestClock.adjust("1 second");
+      yield* designerWrites(threadId, designer, "Now a footer", {
+        [PAGE]: pageOf({ f_1: "Footer", t_1: "Even" }),
+      });
+      const next = yield* nextReviewer;
+      assert.include(
+        next.turn.texts.join("\n"),
+        "## Fixed before\n\nEarlier in this thread the designer was asked for these fixes on these pages, and made them. Don't ask to undo any of them.\n\n- **Uneven gap** (the settings groups): Use the 16px step."
+      );
+      yield* next.turn.say(answer([], true));
+      yield* next.turn.end();
+    }));
+
+  test("looks again at the same nodes when the designer declined everything", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* approved({
+        [HOME]: pageOf({ t_1: "Title", t_2: "Body" }),
+      });
+      yield* designerWrites(threadId, designer, "A warmer title", {
+        [HOME]: pageOf({ t_1: "A warmer title", t_2: "Body" }),
+      });
+      const first = yield* nextReviewer;
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      const declining = yield* designer.nextTurn;
+      yield* declining.say("Declined: 1 — the grid sets that gap");
+      yield* declining.end();
+      const second = yield* nextReviewer;
+      const told = second.turn.texts.join("\n");
+      assert.deepStrictEqual(pagesShown(told), [HOME]);
+      assert.include(told, '- changed text "A warmer title" (t_1)');
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+    }));
+
+  test("after a restart, a fresh loop sends a one-node follow-up's page alone, naming the node", () =>
+    Effect.gen(function* () {
+      const store = yield* ThreadStore;
+      const project = yield* OpenProject;
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ThreadFixture;
+      // A thread no turn of this server ran: its file and the designs' history say it all.
+      const { id: threadId } = yield* (yield* ThreadSessions).create({
+        agentId: "scripted",
+      });
+      // No session of this server said what its agent offers: the model is chosen.
+      yield* store.update(threadId, {
+        review: { reviewModels: [{ agentId: "scripted", model: "fast" }] },
+      });
+      const turnOf = Effect.fnUntraced(function* (
+        id: string,
+        text: string,
+        files: Readonly<Record<string, string>>
+      ) {
+        yield* store.push(threadId, {
+          at: yield* Clock.currentTimeMillis,
+          attachments: [],
+          id: `${id}-asked`,
+          kind: "user",
+          text,
+        });
+        yield* project.use(
+          Effect.flatMap(History, (h) =>
+            h.turnStarted(threadId, { agentId: "scripted", label: text })
+          )
+        );
+        for (const [file, content] of Object.entries(files)) {
+          yield* fs.writeFileString(path.join(repo, file), content);
+        }
+        yield* project.use(
+          Effect.flatMap(History, (h) => h.turnEnded(threadId))
+        );
+        yield* store.push(threadId, {
+          at: yield* Clock.currentTimeMillis,
+          changedFiles: Object.keys(files),
+          id: `${id}-end`,
+          kind: "turn_end",
+          stopReason: "end_turn",
+        });
+      });
+      yield* turnOf("t1", REQUEST, {
+        [ABOUT]: pageOf({ a_1: "About" }),
+        [HOME]: pageOf({ t_1: "Title", t_2: "Body" }),
+      });
+      yield* TestClock.adjust("1 second");
+      yield* store.push(threadId, {
+        at: yield* Clock.currentTimeMillis,
+        end: { reason: "approved", unmet: [] },
+        findings: [],
+        id: "r1",
+        kind: "review",
+        maxRounds: MAX_ROUNDS,
+        pages: [ABOUT, HOME],
+        reviewers: [],
+        round: 1,
+      });
+      yield* TestClock.adjust("1 second");
+      yield* turnOf("t2", "A warmer title", {
+        [HOME]: pageOf({ t_1: "A warmer title", t_2: "Body" }),
+      });
+      const loop = yield* ReviewLoop;
+      yield* loop.turnEnded(threadId, { cancelled: false });
+      const due = yield* loop.due(threadId);
+      assert.isNotNull(due);
+      if (due === null) {
+        return;
+      }
+      const running = yield* Effect.forkChild(
+        loop.run(threadId, due, { tools: false })
+      );
+      const reviewer = yield* nextReviewer;
+      const told = reviewer.turn.texts.join("\n");
+      assert.deepStrictEqual(pagesShown(told), [HOME]);
+      assert.include(told, '- changed text "A warmer title" (t_1)');
+      yield* reviewer.turn.say(answer([], true));
+      yield* reviewer.turn.end();
+      yield* Fiber.join(running);
+    }));
 });

@@ -242,6 +242,69 @@ export const changedNodeIds = (diff: TreeDiff): ReadonlySet<string> =>
     ...diff.added.flatMap((a) => [...indexOf(a.node).keys()]),
   ]);
 
+/** A node a diff touched, and how; a removed one with the node it was in, null for the root. */
+export interface TouchedNode extends NodeRef {
+  readonly from?: NodeRef | null;
+  readonly how: "added" | "changed" | "moved" | "removed";
+}
+
+/**
+ * Each node a diff touched, once, in the order added (the topmost of each subtree), changed,
+ * moved and removed: what a review is told the turns changed on a page (ADR 0171). A node both
+ * changed and moved is named as changed.
+ */
+export const touchedNodes = (diff: TreeDiff): readonly TouchedNode[] => {
+  const named = new Set<string>();
+  const touched: TouchedNode[] = [];
+  const add = (node: TouchedNode) => {
+    if (!named.has(node.id)) {
+      named.add(node.id);
+      touched.push(node);
+    }
+  };
+  for (const { id, label, type } of diff.added) {
+    add({ how: "added", id, label, type });
+  }
+  for (const { id, label, type } of diff.changed) {
+    add({ how: "changed", id, label, type });
+  }
+  for (const { id, label, type } of diff.moved) {
+    add({ how: "moved", id, label, type });
+  }
+  for (const { id, label, parent, type } of diff.removed) {
+    add({
+      from: parent === null ? null : (diff.parents[parent] ?? null),
+      how: "removed",
+      id,
+      label,
+      type,
+    });
+  }
+  return touched;
+};
+
+/** A value with every `id` field left out, at any depth. */
+const withoutIds = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutIds);
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== "id")
+        .map(([key, v]) => [key, withoutIds(v)])
+    );
+  }
+  return value;
+};
+
+/**
+ * Whether two trees are the same but for their nodes' ids: a page copied, whose copy may have
+ * been given new ids, is the same tree as its source (ADR 0171).
+ */
+export const sameTreeAsideIds = (a: DesignNode, b: DesignNode): boolean =>
+  sameJson(withoutIds(a), withoutIds(b));
+
 /** Whether a diff has nothing to say. */
 export const isEmptyDiff = (diff: TreeDiff): boolean =>
   diff.added.length === 0 &&

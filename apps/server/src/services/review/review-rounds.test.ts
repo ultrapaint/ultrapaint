@@ -9,6 +9,8 @@ import {
   answersByPage,
   declinedChecksOf,
   declinedOf,
+  FIXED_BEFORE_CAP,
+  fixedBeforeOf,
   handsToAll,
   mergeFound,
   type PageAnswer,
@@ -84,6 +86,91 @@ describe("a review run", () => {
       user("u2", "x", "r1"),
     ]);
     expect(run.answering?.id).toBe("r1");
+  });
+});
+
+/** A round the designer answered, holding `findings`. */
+const answeredWith = (
+  id: string,
+  findings: readonly RoundFinding[]
+): ThreadItem => ({
+  at: 1,
+  findings,
+  fixed: findings.filter((f) => f.declined === undefined).length,
+  id,
+  kind: "review",
+  maxRounds: 6,
+  reviewers: [],
+  round: 1,
+});
+
+/** A review model's finding on `pages`. */
+const fixOn = (
+  title: string,
+  pages: readonly string[] | undefined,
+  more: Partial<RoundFinding> = {}
+): RoundFinding => ({
+  category: "spacing",
+  fix: `Fix ${title}.`,
+  ...(pages !== undefined && { pages }),
+  problem: "",
+  reviewer: "m0",
+  severity: "major",
+  title,
+  where: "the header",
+  ...more,
+});
+
+describe("the fixes asked for before (ADR 0171)", () => {
+  const HOME = "designs/home.page.json";
+  const ABOUT = "designs/about.page.json";
+
+  it("are the reviewers' findings the designer fixed on the round's pages in the thread, newest first", () => {
+    const items = [
+      user("u1", "a page"),
+      answeredWith("r1", [
+        fixOn("Old fix", [HOME]),
+        fixOn("On another page", [ABOUT]),
+        fixOn("Declined", [HOME], { declined: "the grid sets it" }),
+        fixOn("Kept minor", [HOME], { severity: "minor" }),
+        fixOn("Stored before pages", undefined),
+      ]),
+      user("u2", "findings", "r1"),
+      round("r2"),
+      user("u3", "now the footer"),
+      answeredWith("r3", [fixOn("New fix", [HOME, ABOUT])]),
+      user("u4", "findings", "r3"),
+    ];
+    expect(fixedBeforeOf(items, [HOME]).map((f) => f.title)).toEqual([
+      "New fix",
+      "Old fix",
+    ]);
+  });
+
+  it("leave out the round a second look checks, and what the designer wasn't sent: a reviewer's after a check's", () => {
+    const items = [
+      answeredWith("r1", [
+        fixOn("Hand-set gap", [HOME], {
+          check: "off-system",
+          reviewer: "check",
+        }),
+        fixOn("Not sent", [HOME]),
+      ]),
+      answeredWith("r2", [fixOn("Being checked", [HOME])]),
+    ];
+    expect(fixedBeforeOf(items, [HOME], "r2")).toEqual([]);
+  });
+
+  it("are at most FIXED_BEFORE_CAP", () => {
+    const items = [
+      answeredWith(
+        "r1",
+        Array.from({ length: FIXED_BEFORE_CAP + 2 }, (_, i) =>
+          fixOn(`Fix ${i}`, [HOME])
+        )
+      ),
+    ];
+    expect(fixedBeforeOf(items, [HOME])).toHaveLength(FIXED_BEFORE_CAP);
   });
 });
 

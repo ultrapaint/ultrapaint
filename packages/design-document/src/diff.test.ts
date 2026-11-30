@@ -11,6 +11,8 @@ import {
   describeDiff,
   diffTrees,
   isEmptyDiff,
+  sameTreeAsideIds,
+  touchedNodes,
 } from "./diff.ts";
 
 const text = (id: string, value = id): TextNode => ({
@@ -320,6 +322,69 @@ describe("changedNodeIds", () => {
       "x",
     ]);
     expect(changedNodeIds(diffTrees(before, before)).size).toBe(0);
+  });
+});
+
+describe("touchedNodes", () => {
+  it("names each node once, how the diff touched it: added by its topmost node, changed, moved, and removed with where it was", () => {
+    const after = page([
+      column(
+        "header",
+        [text("sub", "Subtitle"), text("title", "A new title")],
+        "Header"
+      ),
+      column("body", [text("a"), text("b")], "Body"),
+      column("footer", [text("note")]),
+    ]);
+    expect(
+      touchedNodes(diffTrees(before, after)).map((t) => [
+        t.how,
+        t.id,
+        t.label,
+        t.from?.id,
+      ])
+    ).toEqual([
+      ["added", "footer", "Column", undefined],
+      ["changed", "title", "A new title", undefined],
+      ["moved", "sub", "Subtitle", undefined],
+      ["removed", "c", "c", "body"],
+    ]);
+  });
+
+  it("names a node both changed and moved once, as changed", () => {
+    const after = page([
+      column("header", [text("sub", "Subtitle")], "Header"),
+      column("body", [text("a"), text("b"), text("c"), text("title", "New")]),
+    ]);
+    expect(
+      touchedNodes(diffTrees(before, after)).map((t) => [t.how, t.id])
+    ).toEqual([
+      ["changed", "body"],
+      ["changed", "title"],
+    ]);
+  });
+});
+
+describe("sameTreeAsideIds", () => {
+  it("holds for a copy whose nodes were given new ids, and not once a field differs", () => {
+    const renamed = page([
+      column("h2", [text("t2", "Title"), text("s2", "Subtitle")], "Header"),
+      column(
+        "b2",
+        [text("a2", "a"), text("b2b", "b"), text("c2", "c")],
+        "Body"
+      ),
+    ]);
+    expect(sameTreeAsideIds(before, renamed)).toBe(true);
+    expect(
+      sameTreeAsideIds(
+        before,
+        page([
+          column("header", [text("title", "Title")], "Header"),
+          column("body", [text("a"), text("b"), text("c")], "Body"),
+        ])
+      )
+    ).toBe(false);
   });
 });
 

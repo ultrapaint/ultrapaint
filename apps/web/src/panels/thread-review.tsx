@@ -3,6 +3,7 @@
  * each review round with who looked, what they scored, and what the designer did with it.
  */
 import type { RoundReviewer, ThreadItem } from "@ultrapaint/contracts/threads";
+import { pageNameOf } from "@ultrapaint/shared/route";
 import { plural } from "@ultrapaint/shared/text";
 import {
   Check,
@@ -29,7 +30,7 @@ import {
   runSteps,
 } from "../lib/design-run.ts";
 import { api } from "../state/connection.ts";
-import { reportError } from "../state/project.ts";
+import { reportError, useProject } from "../state/project.ts";
 
 type PlanItem = Extract<ThreadItem, { kind: "plan" }>;
 
@@ -158,10 +159,26 @@ const declinedAs = (f: ReviewItem["findings"][number]) => {
 };
 
 /**
- * A round's body: who looked, and what the designer fixed and declined with its reasons. A
- * declined check's finding says so (ADR 0081), as a measurement and not a reviewer's judgement,
- * and one declined in an earlier round, which held back what the checks measured again, says
- * that too (ADR 0156): it is not this round's answer.
+ * The pages a round looked at (ADR 0171), by the names the canvas gives them; a page gone since
+ * by the name its file gives it. A round stored before it kept its pages names none.
+ */
+const LookedAt = ({ files }: { files: readonly string[] }) => {
+  const pages = useProject((s) => s.pages);
+  const names = files.map(
+    (file) => pages.find((p) => p.file === file)?.name ?? pageNameOf(file)
+  );
+  return (
+    <p className="font-body-small text-muted-foreground">
+      Looked at {names.join(", ")}
+    </p>
+  );
+};
+
+/**
+ * A round's body: the pages it looked at, who looked, and what the designer fixed and declined
+ * with its reasons. A declined check's finding says so (ADR 0081), as a measurement and not a
+ * reviewer's judgement, and one declined in an earlier round, which held back what the checks
+ * measured again, says that too (ADR 0156): it is not this round's answer.
  */
 const RoundBody = ({ item }: { item: ReviewItem }) => {
   const declined = item.findings.filter((f) => f.declined !== undefined);
@@ -174,6 +191,9 @@ const RoundBody = ({ item }: { item: ReviewItem }) => {
     .join(" · ");
   return (
     <>
+      {item.pages !== undefined && item.pages.length > 0 ? (
+        <LookedAt files={item.pages} />
+      ) : null}
       {item.reviewers.length > 0 ? (
         <div className="flex flex-col gap-1">
           {item.reviewers.map((r) => (

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
-import { reviewerPrompt, type SecondLook } from "./review-prompts.ts";
+import {
+  type PageView,
+  reviewerPrompt,
+  type SecondLook,
+} from "./review-prompts.ts";
 import type { RequestPrompt } from "./review-rounds.ts";
 
 /** What the reviewer's prompt says the person asked. */
@@ -119,5 +123,73 @@ describe("what a second look is told of the first (UP-224)", () => {
       "The designer was sent these findings and declined each, with its reason:\n\n1. **Loud title** (the groups): The gap is uneven. Declined by the user: they want it loud"
     );
     expect(said).toContain("why the reason doesn't hold, and any new blocker.");
+  });
+});
+
+describe("what a review model is told the designer just changed (ADR 0171)", () => {
+  const page: PageView = {
+    document: "{}",
+    file: "designs/home.page.json",
+    picture: { kind: "none", why: "no editor is open to draw it." },
+    touched: [
+      { how: "changed", id: "t_1", label: "Title", type: "text" },
+      {
+        from: { id: "c_2", label: "List", type: "column" },
+        how: "removed",
+        id: "c_4",
+        label: "Old row",
+        type: "row",
+      },
+    ],
+  };
+  const pageText = (look?: SecondLook) =>
+    reviewerPrompt([], [page], "", look)
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .find((t) => t.startsWith("## The page")) ?? "";
+
+  it("names the nodes on a first look, and asks a finding outside them only for a blocker", () => {
+    expect(pageText()).toContain(
+      'What the designer just changed on it:\n- changed text "Title" (t_1)\n- removed row "Old row" (c_4) from column "List" (c_2)\n\nJudge these. The rest of the page is there as their context: give a finding on it only if it is a blocker.'
+    );
+  });
+
+  it("names them on a second look, which keeps its own rules", () => {
+    const said = pageText({ declined: [], open: [] });
+    expect(said).toContain('- changed text "Title" (t_1)');
+    expect(said).not.toContain("Judge these.");
+  });
+
+  it("says nothing of it on a page looked at whole", () => {
+    const { touched: _, ...whole } = page;
+    const said = reviewerPrompt([], [whole], "")
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .join("\n");
+    expect(said).not.toContain("just changed");
+  });
+});
+
+describe("what a review model is told was fixed before (ADR 0171)", () => {
+  const fixed: RoundFinding = {
+    category: "spacing",
+    fix: "Use the 16px step.",
+    problem: "",
+    reviewer: "m0",
+    severity: "major",
+    title: "Uneven gap",
+    where: "the header",
+  };
+  const fixedBlock = (before: readonly RoundFinding[]) =>
+    reviewerPrompt([], [], "", undefined, before)
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .find((t) => t.startsWith("## Fixed before"));
+
+  it("lists each fix asked for before and asks that none is undone", () => {
+    expect(fixedBlock([fixed])).toBe(
+      "## Fixed before\n\nEarlier in this thread the designer was asked for these fixes on these pages, and made them. Don't ask to undo any of them.\n\n- **Uneven gap** (the header): Use the 16px step."
+    );
+  });
+
+  it("is left out when there is none", () => {
+    expect(fixedBlock([])).toBeUndefined();
   });
 });

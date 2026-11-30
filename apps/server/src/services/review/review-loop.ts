@@ -9,8 +9,10 @@
  *
  * A review **run** starts at the person's last prompt, and its rounds are the `review` items after
  * it, each written when the round starts and updated as its reviewers answer. The pages a turn
- * changed wait here, by thread, for the next round. The thread session decides when a round runs
- * (`due`, then `run`), shows the thread as reviewing meanwhile, and sends the findings.
+ * changed wait here, by thread, for the next round, which looks at those whose tree changed, told
+ * the nodes the turns touched and the fixes asked for before (ADR 0171). The thread session
+ * decides when a round runs (`due`, then `run`), shows the thread as reviewing meanwhile, and
+ * sends the findings.
  */
 import type { ContentBlock } from "@ultrapaint/acp/acp-agent";
 import {
@@ -72,6 +74,7 @@ import {
   declinedOf,
   endedRound,
   type Found,
+  fixedBeforeOf,
   handsToAll,
   isPageFile,
   isSent,
@@ -92,6 +95,7 @@ import {
   toRoundFinding,
   turnsOf,
 } from "./review-rounds.ts";
+import { type LookedPage, makeRoundScope } from "./review-scope.ts";
 import { makeReviewer, ReviewerFailure } from "./reviewer.ts";
 import { makeTurnBefores } from "./turn-befores.ts";
 
@@ -107,6 +111,11 @@ export interface DueRound {
    * read then, is not sent again.
    */
   readonly declinedChecks: readonly RoundFinding[];
+  /**
+   * The fixes asked for before on its pages, newest first (ADR 0171): its review models are told
+   * not to ask to undo one.
+   */
+  readonly fixedBefore: readonly RoundFinding[];
   /** The round's number, from 1. */
   readonly number: number;
   /**
@@ -114,8 +123,11 @@ export interface DueRound {
    * checks (ADR 0063). Empty on a first look.
    */
   readonly open: readonly RoundFinding[];
-  /** The pages it looks at, repository-relative. */
-  readonly pages: readonly string[];
+  /**
+   * The pages it looks at, repository-relative: those whose tree the turns it covers changed
+   * (ADR 0171).
+   */
+  readonly pages: readonly LookedPage[];
   /** The run's rounds so far, as the verdict reads them. */
   readonly previous: readonly Round[];
   /** What the person asked, their prompts since the brief, which the reviewers keep to (ADR 0159). */
@@ -231,6 +243,8 @@ interface Review {
   readonly chosen: boolean;
   /** The round under way, which a stop ends. */
   current: string | null;
+  /** The fixes asked for before on its pages, which every round's prompt names (ADR 0171). */
+  readonly fixedBefore: readonly RoundFinding[];
   readonly maxRounds: number;
   /** Who reviews; with none chosen, a model refused in a round gives way to its agent's next. */
   models: readonly ReviewModel[];
@@ -307,6 +321,7 @@ export class ReviewLoop extends Context.Service<
       const lookWith = yield* makeReviewer();
       const viewsOf = yield* makePageViews();
       const beforesOf = yield* makeTurnBefores();
+      const scopeOf = yield* makeRoundScope();
       const findingsLog = yield* makeFindingsLog();
       const profile = yield* ProfileService;
       const briefing = yield* ProjectBriefing;
@@ -314,8 +329,11 @@ export class ReviewLoop extends Context.Service<
 
       /** The pages each thread's turns changed since its last round. */
       const pending = new Map<string, Set<string>>();
-      /** The pages each thread's last round looked at: the next looks again if none changed. */
-      const lastPages = new Map<string, readonly string[]>();
+      /**
+       * The pages each thread's last round looked at, with the nodes it judged: the next looks
+       * again at them if none changed.
+       */
+      const lastPages = new Map<string, readonly LookedPage[]>();
       /** A round's findings waiting for the designer's answer, for the log, by the round's item. */
       const unanswered = new Map<string, Logged>();
       /** How many of a round's findings the designer was sent, the first of its list, by item. */
@@ -468,6 +486,33 @@ export class ReviewLoop extends Context.Service<
 
       // ---- when a round is due ----
 
+      /**
+       * The pages the round looks at, taken from those waiting: of the pages the turns changed,
+       * those whose tree changed (ADR 0171); after a designer that answered by declining
+       * everything, which changed nothing, what the last round looked at, again.
+       */
+      const lookAt = Effect.fn("ReviewLoop.lookAt")(function* (
+        paths: RepoPaths["Service"],
+        threadId: string,
+        since: number,
+        answering: boolean
+      ) {
+        const changed = [...(pending.get(threadId) ?? [])].sort();
+        pending.delete(threadId);
+        const fresh =
+          changed.length === 0
+            ? []
+            : yield* scopeOf(paths, threadId, since, changed);
+        const pages =
+          fresh.length === 0 && answering
+            ? (lastPages.get(threadId) ?? [])
+            : fresh;
+        if (pages.length > 0) {
+          lastPages.set(threadId, pages);
+        }
+        return pages;
+      });
+
       const due = Effect.fn("ReviewLoop.due")(function* (threadId: string) {
         const thread = yield* store.get(threadId);
         const paths = yield* currentPaths;
@@ -499,17 +544,16 @@ export class ReviewLoop extends Context.Service<
         ) {
           return null;
         }
-        const changed = [...(pending.get(threadId) ?? [])].sort();
-        // A designer that answered by declining everything changed nothing: the pages are looked at again.
-        const pages =
-          changed.length === 0 && run.answering !== undefined
-            ? (lastPages.get(threadId) ?? [])
-            : changed;
+        const since = lastRoundAt(items);
+        const pages = yield* lookAt(
+          paths,
+          threadId,
+          since,
+          run.answering !== undefined
+        );
         if (pages.length === 0) {
           return null;
         }
-        pending.delete(threadId);
-        lastPages.set(threadId, pages);
         // The reviewers' findings only: a second look is never shown the checks' (ADR 0081).
         const answered = (run.rounds.at(-1)?.findings ?? []).filter(
           (f) => isSent(f) && f.check === undefined
@@ -517,13 +561,18 @@ export class ReviewLoop extends Context.Service<
         const round: DueRound = {
           declined: answered.filter((f) => f.declined !== undefined),
           declinedChecks: declinedChecksOf(items),
+          fixedBefore: fixedBeforeOf(
+            items,
+            pages.map((p) => p.file),
+            run.answering?.id
+          ),
           number: run.rounds.length + 1,
           open: answered.filter((f) => f.declined === undefined),
           pages,
           previous: run.rounds.map(roundOf),
           request: run.request,
           settings,
-          since: lastRoundAt(items),
+          since,
           turns: turnsOf(run.rounds),
         };
         return round;
@@ -754,6 +803,7 @@ export class ReviewLoop extends Context.Service<
           id,
           kind: "review",
           maxRounds: review.maxRounds,
+          pages: review.views.map((v) => v.file),
           reviewers: [],
           round: number,
           ...fields,
@@ -846,7 +896,8 @@ export class ReviewLoop extends Context.Service<
               review.request,
               review.views,
               review.productChoices,
-              look
+              look,
+              review.fixedBefore
             ),
             // The models passed over have no score in it, as the transcript keeps the round.
             scores: Object.fromEntries(
@@ -934,11 +985,13 @@ export class ReviewLoop extends Context.Service<
         if (paths === null) {
           return null;
         }
-        const views = yield* viewsOf(
+        const files = round.pages.map((p) => p.file);
+        const touched = new Map(round.pages.map((p) => [p.file, p.touched]));
+        const views = (yield* viewsOf(
           paths.root,
-          round.pages,
-          yield* beforesOf(threadId, round.since, round.pages)
-        );
+          files,
+          yield* beforesOf(threadId, round.since, files)
+        )).map((view) => ({ ...view, touched: touched.get(view.file) }));
         if (views.length === 0) {
           return null;
         }
@@ -946,6 +999,7 @@ export class ReviewLoop extends Context.Service<
           checked: checksOf(views, round.declinedChecks),
           chosen: chosen.length > 0,
           current: null,
+          fixedBefore: round.fixedBefore,
           maxRounds: settings.goal?.maxRounds ?? MAX_ROUNDS,
           models,
           passedOver,
@@ -1007,7 +1061,10 @@ export class ReviewLoop extends Context.Service<
             // Not reviewed after all: the pages wait for the next round.
             Effect.andThen(
               ending({ reason: "stopped", unmet: [] }),
-              wait(threadId, round.pages)
+              wait(
+                threadId,
+                round.pages.map((p) => p.file)
+              )
             )
           ),
           Effect.catchDefect((defect) => {

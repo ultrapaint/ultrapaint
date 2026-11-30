@@ -561,6 +561,8 @@ export const declinedOf = (
 export interface Found {
   /** The check that measured it (ADR 0081); none for a reviewer's. */
   readonly check?: CheckKind | undefined;
+  /** A review model's: the files of the pages it is on (ADR 0171). */
+  readonly files?: readonly string[] | undefined;
   readonly finding: Finding;
   readonly page: string;
   /** A check's: what it is about, so that a decline of it is remembered (ADR 0156). */
@@ -607,8 +609,10 @@ export const mergeFound = (
     );
     const pages = [...new Set(group.map((f) => f.page))];
     const places = group.flatMap((f) => f.places ?? []);
+    const files = [...new Set(group.flatMap((f) => f.files ?? []))];
     return {
       ...worst,
+      ...(files.length > 0 && { files }),
       ...(places.length > 0 && { places }),
       finding: {
         ...worst.finding,
@@ -623,6 +627,7 @@ export const toRoundFinding = (f: Found): RoundFinding => ({
   category: f.finding.category,
   ...(f.check !== undefined && { check: f.check }),
   fix: f.finding.fix,
+  ...(f.files !== undefined && { pages: [...f.files] }),
   ...(f.places !== undefined && { places: [...f.places] }),
   problem: f.finding.problem,
   reviewer: f.reviewer,
@@ -704,6 +709,41 @@ export const declinedChecksOf = (
       : []
   );
 
+/** How many of the fixes asked for before a round is told, the newest. */
+export const FIXED_BEFORE_CAP = 10;
+
+/**
+ * The fixes asked for before on `pages` (ADR 0171): the review models' findings the designer was
+ * sent in the thread's rounds and didn't decline, newest round first, at most `FIXED_BEFORE_CAP`.
+ * A round lists the reviewers' it sends before the checks' (`listedInRound`), so one after a
+ * check's was not sent. The round a second look checks (`checking`) is left out: its findings are
+ * what the look checks. A finding stored before it kept its pages is on none.
+ */
+export const fixedBeforeOf = (
+  items: readonly ThreadItem[],
+  pages: readonly string[],
+  checking?: string
+): readonly RoundFinding[] => {
+  const wanted = new Set(pages);
+  const answeredRounds = items.flatMap((i) =>
+    i.kind === "review" && i.fixed !== undefined && i.id !== checking ? [i] : []
+  );
+  return answeredRounds
+    .reverse()
+    .flatMap((r) => {
+      const firstCheck = r.findings.findIndex((f) => f.check !== undefined);
+      return r.findings.filter(
+        (f, i) =>
+          (firstCheck === -1 || i < firstCheck) &&
+          f.check === undefined &&
+          isSent(f) &&
+          f.declined === undefined &&
+          (f.pages ?? []).some((p) => wanted.has(p))
+      );
+    })
+    .slice(0, FIXED_BEFORE_CAP);
+};
+
 /**
  * In a round that looks again (the second), what a model may give: a finding it was sent before
  * and finds not fixed, by its title, or a new blocker. Everything new and less is let go.
@@ -738,7 +778,7 @@ export const reviewerResult = (
       return;
     }
     for (const finding of answer.findings) {
-      found.push({ finding, page, reviewer: who.key });
+      found.push({ files: [view.file], finding, page, reviewer: who.key });
     }
     if (!approves(answer)) {
       left.push(

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
+import type { Page } from "@ultrapaint/contracts/pages";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ReviewItem } from "../lib/design-run.ts";
+import { useProject } from "../state/project.ts";
 import { Rounds } from "./thread-review.tsx";
 
 (
@@ -119,5 +121,52 @@ describe("a review round's declined findings", () => {
     ]);
     // Not this round's answer: the round counts no decline of its own.
     expect(host.textContent).toContain("Nothing to fix");
+  });
+});
+
+describe("a review round's pages (ADR 0171)", () => {
+  let host: HTMLElement;
+  let root: Root;
+
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    useProject.setState({
+      pages: [
+        { file: "designs/home.page.json", name: "Home" } as Page,
+        { file: "designs/about.page.json", name: "About" } as Page,
+      ],
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    useProject.setState({ pages: [] });
+  });
+
+  it("names the pages a round looked at, one gone since by its file", () => {
+    act(() =>
+      root.render(
+        <Rounds
+          rounds={[
+            {
+              ...round([]),
+              pages: [
+                "designs/home.page.json",
+                "designs/old/pricing-table.page.json",
+              ],
+            },
+          ]}
+        />
+      )
+    );
+    expect(host.textContent).toContain("Looked at Home, Pricing table");
+  });
+
+  it("names none for a round stored before it kept its pages", () => {
+    act(() => root.render(<Rounds rounds={[round([])]} />));
+    expect(host.textContent).not.toContain("Looked at");
   });
 });

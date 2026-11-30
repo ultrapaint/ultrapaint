@@ -676,6 +676,11 @@ export const RoundFinding = Schema.Struct({
   /** The reason a decline was given, by the designer or by the person it asked. */
   declined: Schema.optional(Schema.String),
   fix: Schema.String,
+  /**
+   * A review model's finding: the pages it is on, repository-relative, so that a later round on
+   * them is told it was fixed (ADR 0171). None on one stored before.
+   */
+  pages: Schema.optional(Schema.Array(Schema.String)),
   /** A check's finding: what it is about, so that a decline of it is remembered (ADR 0156). */
   places: Schema.optional(Schema.Array(CheckPlace)),
   problem: Schema.String,
@@ -887,6 +892,11 @@ export const ThreadItem = Schema.Union([
     id: Schema.String,
     kind: Schema.Literal("review"),
     maxRounds: Schema.Number,
+    /**
+     * The pages the round looked at, repository-relative (ADR 0171): what the turns it covers
+     * changed. None on a round stored before.
+     */
+    pages: Schema.optional(Schema.Array(Schema.String)),
     reviewers: Schema.Array(RoundReviewer),
     /** From 1. */
     round: Schema.Number,

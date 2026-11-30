@@ -17,6 +17,10 @@ replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 > Amended by [0159](0159-the-review-models-keep-to-the-whole-request.md), 2026-11-27: the request a
 > review model keeps to is what the person said since the thread's brief, not their last prompt.
 
+> Amended by [0171](0171-a-review-round-judges-what-the-turns-changed.md), 2026-11-30: a round
+> looks at the pages whose tree the turns changed, a page only moved, renamed or copied left out,
+> is told the nodes they touched, and the fixes the designer made on its pages before.
+
 > Amended by [0066](0066-findings-are-kept-by-the-person-and-triaged-into-gaps.md), 2026-11-06:
 > keeping the findings is the person's choice, in their profile (Settings › Preferences › Keep
 > findings) and for every project, where this kept it in the project's `review` settings; a
