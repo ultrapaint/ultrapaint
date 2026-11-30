@@ -27,6 +27,7 @@ import {
   type DocumentMatch,
 } from "@ultrapaint/contracts/design-system";
 import { BadRequest } from "@ultrapaint/contracts/errors";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import { sameValue } from "@ultrapaint/contracts/token-value";
 import type { TokenGroups } from "@ultrapaint/design-md/format";
 import {
@@ -36,6 +37,7 @@ import {
 } from "@ultrapaint/design-md/merge";
 import { componentEntries, mirrorOf } from "@ultrapaint/design-md/mirror";
 import { parse } from "@ultrapaint/design-md/parse";
+import { withThemes } from "@ultrapaint/design-md/themes";
 import {
   create,
   withKeysOf,
@@ -357,8 +359,13 @@ export class DesignMd extends Context.Service<
         // A key the writer's text leaves out, its version, name or description, is kept (UP-238).
         const kept =
           previous === undefined ? { text } : withKeysOf(text, previous);
-        const written =
+        const withTokens =
           "problem" in kept ? kept : withMirror(kept.text, groups);
+        // Its Colors section says the themes the product ships (ADR 0178).
+        const written =
+          "problem" in withTokens
+            ? withTokens
+            : { text: withThemes(withTokens.text, themesOf(ds)) };
         if ("problem" in written) {
           return yield* new BadRequest({
             message: `DESIGN.md: ${written.problem}`,
@@ -400,7 +407,9 @@ export class DesignMd extends Context.Service<
               content,
               mergeMirror(parse(content), groups, agreed).groups
             );
-            return "problem" in next ? content : next.text;
+            return "problem" in next
+              ? content
+              : withThemes(next.text, themesOf(ds));
           };
           // A document taken away meanwhile stays away.
           yield* edit.amend(file, (content) =>
@@ -453,7 +462,10 @@ export class DesignMd extends Context.Service<
           return { path: legacy.path };
         }
         const groups = ds ? yield* mirror(ds) : null;
-        const text = placedText(legacy?.text ?? null, groups);
+        const placed = placedText(legacy?.text ?? null, groups);
+        // Its Colors section says the themes the product ships, drafted once (ADR 0178).
+        const text =
+          placed !== null && ds ? withThemes(placed, themesOf(ds)) : placed;
         if (text === null) {
           return yield* new BadRequest({
             message:

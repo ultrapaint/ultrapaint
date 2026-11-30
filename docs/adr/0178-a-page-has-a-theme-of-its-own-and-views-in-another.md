@@ -70,10 +70,25 @@ another theme rather than another width. A review shows the reviewers each of a 
 another theme than the page's, drawn in it at its width, after the page's picture.
 Views at a width alone stay out of the review, as before.
 
+**DESIGN.md and the implement task (the story's third stage).** DESIGN.md's Colors section says
+which themes the product ships, in a line of its own (`Themes: light and dark. Every screen is
+designed for each.`, design-md's `withThemes`, read back by `shippedThemes`). The themes a design
+system can draw are its own; which of them the product ships, and for which screens, is the
+product's choice (0065): a product can keep a dark theme in its system and ship light only, or
+ship dark for its application and not its marketing pages. So the editor drafts the line once,
+the first time DESIGN.md is written with a design system of two themes or more and has no themes
+line (the look page, Setup's agents through `write_design_system`, Sync's first DESIGN.md, and
+DESIGN.md following the design system), and never writes over one that is there: from then on it
+is the authors', the one line of the body the package writes. The implement task names the
+themes a page's views show it in, two or more, and asks for one screen whose colours all come
+from the tokens, since the theme switches their values and not the tree; the code handed off is
+the same in every theme. The design skill's own guidance on designing for each theme is a gap
+(g102), not an edit of `skills/ultrapaint/` (0065).
+
 ## Consequences
 
 - Nothing drawn before changes: a page without a theme and views without one draw as they did.
 - A view at the page's width only in another theme used to be meaningless and now is the way to
   see light and dark side by side.
-- DESIGN.md's line on the themes a product ships, and the implement task's word on a page's
-  theme views, come in the story's third stage.
+- A DESIGN.md with no themes line gains a draft of one the next time it is written with, or
+  follows, a design system of two themes; one the authors wrote or changed stays as they left it.

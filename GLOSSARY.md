@@ -22,6 +22,10 @@ refactor and the board view left.
 - **Default look**: what a project with no design system of its own is drawn in (ADR 0062), shown
   in the Design system place like any system until the person makes the project's own.
   _Avoid_: neutral look, no design system.
+- **Themes line**: the line of DESIGN.md's Colors section that says which themes the product
+  ships (`Themes: light and dark. Every screen is designed for each.`, design-md's `withThemes`,
+  ADR 0178): drafted once with a design system of two themes or more, the product's authors'
+  from then on.
 - **Look page**: a look chosen by seeing it (ADR 0062): *I'll pick the look* on the start
   screen, or *A new look* in the Design system place. Its **dials** (`design-document`'s
   `look-dials`: a preset, the brand colour, greys, corners, density, surfaces, the typeface) make

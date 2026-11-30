@@ -4,7 +4,7 @@
  * date from their code, an uploaded Figma file as pages, and a canvas redrawn another way. The components in every variant and state are the Library's boards
  * (ADR 0045), which no agent draws.
  */
-import { familyOf } from "@ultrapaint/contracts/canvas-layout";
+import { familyOf, frameThemeOf } from "@ultrapaint/contracts/canvas-layout";
 import {
   APP_FROM,
   type AppComponentFile,
@@ -13,7 +13,10 @@ import {
   SYSTEM_FROM,
   type SystemComponentFile,
 } from "@ultrapaint/contracts/components";
-import type { TextStyle } from "@ultrapaint/contracts/design-system";
+import {
+  emptyDesignSystem,
+  type TextStyle,
+} from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
   behindItsCode,
@@ -37,8 +40,10 @@ import {
   type ImportFigmaTask,
   type RedrawTask,
 } from "@ultrapaint/contracts/tasks";
+import { themesOf } from "@ultrapaint/contracts/themes";
 import { linksOfNode } from "@ultrapaint/design-document/text-runs";
 import { nodeLabel, walk } from "@ultrapaint/design-document/tree";
+import { inWords } from "@ultrapaint/design-md/themes";
 import { plural } from "@ultrapaint/shared/text";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
 import { Effect, FileSystem, Option } from "effect";
@@ -370,6 +375,26 @@ const widthsOf = (frame: FrameLayout | undefined) =>
   frame
     ? [frame.width, ...(frame.views ?? []).map((v) => v.width)]
     : [presetSize.desktop.width];
+
+/**
+ * The themes a page and its views are drawn in (ADR 0178), each once, the page's first: a frame
+ * that names none is in the design system's default, the first of `themes`.
+ */
+const themesDrawnOf = (
+  frame: FrameLayout | undefined,
+  canvas: string | undefined,
+  themes: readonly string[]
+): string[] => [
+  ...new Set(
+    [null, ...(frame?.views ?? []).map((v) => v.id)].flatMap((view) => {
+      const drawnIn = frameThemeOf(frame, view, canvas, themes);
+      // A canvas's theme the design system lacks is drawn in its default too.
+      const theme =
+        drawnIn !== undefined && themes.includes(drawnIn) ? drawnIn : themes[0];
+      return theme === undefined ? [] : [theme];
+    })
+  ),
+];
 
 /** The nodes of a page that lead somewhere in the prototype, and where. */
 const linksOf = (root: DesignNode | null | undefined) =>
@@ -1031,6 +1056,35 @@ ${used.map(waitingLine).join("\n")}
     return lines.join("\n");
   });
 
+  /**
+   * What the implement task says of the themes a page's views show it in (ADR 0178), two or more:
+   * one screen for every theme, the theme switching the tokens' values, never the tree. Nothing
+   * for a page drawn in one theme, or whose canvas cannot be read.
+   */
+  const themesSaid = Effect.fnUntraced(function* (
+    page: Page,
+    themes: readonly string[]
+  ) {
+    const layout = yield* (yield* PagesService).readCanvas(page.canvas).pipe(
+      // A canvas whose layout can't be read draws its pages in one theme: nothing to say.
+      Effect.catchTags({
+        Conflict: () => Effect.succeed(undefined),
+        NotFound: () => Effect.succeed(undefined),
+      })
+    );
+    const drawn = themesDrawnOf(
+      layout?.frames[page.path],
+      layout?.defaults?.theme,
+      themes
+    );
+    return drawn.length < 2
+      ? ""
+      : `Its views show it in the ${inWords(drawn)} themes: build it once, every colour from
+the tokens, so each theme shows it as drawn.
+
+`;
+  });
+
   const implementPage = Effect.fnUntraced(function* (
     page: Page,
     pages: readonly Page[],
@@ -1059,6 +1113,10 @@ ${used.map(waitingLine).join("\n")}
     const where = whereOf(page);
     const tokens = yield* tokensFor(page.id);
     const stack = (yield* designsOnly(fs)) ? stackStep(designSystem, ways) : "";
+    const themes = yield* themesSaid(
+      page,
+      themesOf(designSystem ?? emptyDesignSystem())
+    );
     return `<ultrapaint-task command="implement">
 ${stack}Implement the page ${page.name} of the design (${page.file}) in this repository's application,
 in its own conventions. ${where}
@@ -1066,7 +1124,7 @@ The design is what it looks like and which states it has; what it does (data, pe
 validation, what a button calls) is the code's, and the behaviour notes below say what is wanted.
 
 ${before}
-${notesSection(notes)}${commentsSection(comments)}${statesSection(states)}${ownedSection(owned)}${tokens.section}
+${themes}${notesSection(notes)}${commentsSection(comments)}${statesSection(states)}${ownedSection(owned)}${tokens.section}
 ${designOf(state?.root ?? null, ways, page)}
 
 ${codeRules}

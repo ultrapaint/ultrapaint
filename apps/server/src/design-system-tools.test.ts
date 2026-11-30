@@ -237,7 +237,8 @@ describe("read_design_system, a part at a time", () => {
       });
       assert.strictEqual(
         colors.designMd,
-        "## Colors\n\nThe primary colour is for one action per screen.\n"
+        // The design system's three themes are said first (ADR 0178), the authors' prose after.
+        "## Colors\n\nThemes: light, dark and dim. Every screen is designed for each.\n\nThe primary colour is for one action per screen.\n"
       );
     })
   );
@@ -314,9 +315,13 @@ describe("write_design_system, DESIGN.md or a few tokens alone", () => {
           "primary",
           "the mirrored tokens put back"
         );
+        // The Overview as written, and a Colors section saying the themes (ADR 0178).
         assert.deepStrictEqual(
           doc.sections.map((s) => s.text.trim()),
-          ["Acme sells plants, delivered."]
+          [
+            "Acme sells plants, delivered.",
+            "Themes: light, dark and dim. Every screen is designed for each.",
+          ]
         );
         assert.strictEqual((yield* journal).undoLabel, "Update DESIGN.md");
       })

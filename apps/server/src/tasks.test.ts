@@ -153,6 +153,69 @@ describe("tasks, with the editor's MCP server", () => {
   });
 
   eachTest(ProjectTest({ mcp: true }))((it) => {
+    /** Home drawn in light, with a view of it in dark, in a design system of the two. */
+    const homeInLightAndDark = Effect.flatMap(OpenProject, (p) =>
+      p.use(
+        Effect.gen(function* () {
+          yield* (yield* DesignSystemService).write({
+            colors: [],
+            radius: [],
+            shadows: [],
+            spacing: { base: "0.25rem" },
+            themes: ["light", "dark"],
+            typography: { fonts: [], sizes: [], styles: [], weights: [] },
+            version: 1,
+          });
+          yield* (yield* PagesService).arrangeFrames("", [
+            {
+              path: "home.page.json",
+              size: { views: [{ theme: "dark", width: 1440 }] },
+            },
+          ]);
+        })
+      )
+    );
+
+    it.effect(
+      "tells the agent to build a page its views show in two themes once, from the tokens (ADR 0178)",
+      () =>
+        Effect.gen(function* () {
+          yield* homeInLightAndDark;
+          assert.include(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            "Its views show it in the light and dark themes: build it once"
+          );
+        })
+    );
+
+    it.effect(
+      "says nothing of themes for a page and its views drawn in one, though the system has two",
+      () =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(OpenProject, (p) =>
+            p.use(
+              Effect.flatMap(DesignSystemService, (d) =>
+                d.write({
+                  colors: [],
+                  radius: [],
+                  shadows: [],
+                  spacing: { base: "0.25rem" },
+                  themes: ["light", "dark"],
+                  typography: { fonts: [], sizes: [], styles: [], weights: [] },
+                  version: 1,
+                })
+              )
+            )
+          );
+          assert.notInclude(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            "Its views show it in the"
+          );
+        })
+    );
+  });
+
+  eachTest(ProjectTest({ mcp: true }))((it) => {
     it.effect(
       "names the stylesheet from the repository's root in the design-system setup (ADR 0165)",
       () =>

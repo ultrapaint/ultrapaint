@@ -33,4 +33,25 @@ eachTest(ProjectRpc())("a look chosen on the look page", (it) => {
         assert.include(state.document?.text ?? "", "Calm");
       })
   );
+
+  it.effect(
+    "says in DESIGN.md's Colors that every screen is designed for its light and dark themes (ADR 0178)",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        const [preset] = LOOK_PRESETS;
+        if (!preset) {
+          return assert.fail("no look preset");
+        }
+        yield* client["designSystem.write"]({
+          designSystem: lookSystem(preset.dials),
+          document: `## Overview\n\n${preset.name}.\n`,
+        });
+        const state = yield* client["designSystem.get"]();
+        assert.include(
+          state.document?.text ?? "",
+          "## Colors\n\nThemes: light and dark. Every screen is designed for each."
+        );
+      })
+  );
 });
