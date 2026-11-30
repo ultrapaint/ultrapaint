@@ -62,6 +62,7 @@ import {
   findingsPrompt,
   type PageView,
   reviewerPrompt,
+  type SecondLook,
 } from "./review-prompts.ts";
 import {
   answeredRound,
@@ -96,6 +97,11 @@ import { makeTurnBefores } from "./turn-befores.ts";
 
 /** A round the thread's review is due: the pages it looks at, and where the run stands. */
 export interface DueRound {
+  /**
+   * The reviewers' findings the last round sent the designer and it declined, each with its
+   * reason: a second look is told them (UP-224). Empty on a first look.
+   */
+  readonly declined: readonly RoundFinding[];
   /**
    * The checks' findings the designer declined in the thread (ADR 0156): what they name, as it
    * read then, is not sent again.
@@ -203,7 +209,10 @@ interface RoundState {
   readonly id: string;
   readonly inRound: Set<string>;
   readonly left: string[];
-  /** On a second look, the findings it checks (ADR 0063); absent on a first. */
+  /**
+   * On a second look, the findings it checks (ADR 0063), what it may give back besides blockers;
+   * absent on a first. A declined one comes back only as a blocker (UP-224).
+   */
   readonly open: readonly RoundFinding[] | undefined;
   /** What its review models are given. */
   readonly prompt: readonly ContentBlock[];
@@ -501,15 +510,15 @@ export class ReviewLoop extends Context.Service<
         }
         pending.delete(threadId);
         lastPages.set(threadId, pages);
-        const last = run.rounds.at(-1);
+        // The reviewers' findings only: a second look is never shown the checks' (ADR 0081).
+        const answered = (run.rounds.at(-1)?.findings ?? []).filter(
+          (f) => isSent(f) && f.check === undefined
+        );
         const round: DueRound = {
+          declined: answered.filter((f) => f.declined !== undefined),
           declinedChecks: declinedChecksOf(items),
           number: run.rounds.length + 1,
-          // The reviewers' findings only: a second look is never shown the checks' (ADR 0081).
-          open: (last?.findings ?? []).filter(
-            (f) =>
-              isSent(f) && f.check === undefined && f.declined === undefined
-          ),
+          open: answered.filter((f) => f.declined === undefined),
           pages,
           previous: run.rounds.map(roundOf),
           request: run.request,
@@ -811,7 +820,7 @@ export class ReviewLoop extends Context.Service<
       });
 
       /**
-       * One round by `who`, a first look or, with `open`, a second; then the closing one or the
+       * One round by `who`, a first look or, with `look`, a second; then the closing one or the
        * end, or the findings to send.
        */
       const roundBy = (
@@ -820,7 +829,7 @@ export class ReviewLoop extends Context.Service<
         closing: boolean,
         number: number,
         previous: readonly Round[],
-        open?: readonly RoundFinding[]
+        look?: SecondLook
       ): Effect.Effect<ToDesigner | null> =>
         Effect.gen(function* () {
           const passed = yield* passedOverIn(review, who);
@@ -832,12 +841,12 @@ export class ReviewLoop extends Context.Service<
             }),
             inRound: new Set(who.map(formatReviewModel)),
             left: [],
-            open,
+            open: look?.open,
             prompt: reviewerPrompt(
               review.request,
               review.views,
               review.productChoices,
-              open
+              look
             ),
             // The models passed over have no score in it, as the transcript keeps the round.
             scores: Object.fromEntries(
@@ -889,7 +898,7 @@ export class ReviewLoop extends Context.Service<
               true,
               number + 1,
               rounds,
-              []
+              { declined: [], open: [] }
             );
           }
           return yield* outcome(review, state, { logged, sent, verdict });
@@ -981,7 +990,7 @@ export class ReviewLoop extends Context.Service<
           all && models.length > 1,
           round.number,
           round.previous,
-          round.open
+          { declined: round.declined, open: round.open }
         );
       });
 

@@ -109,3 +109,12 @@ model looks, in turn; then all check the fixes), Thorough (all look, then all ch
   error each round. A restart tries the strongest model again, and so does signing the agent in
   from Settings › Agents or the review models' picker, which tells the server (`agents.signedIn`):
   another account may have the model. A sign-in in a terminal is not seen; a restart covers it.
+- **A second look is told what is true of the first** (UP-224). "Told what the designer was sent"
+  takes in what it answered: the findings it fixed are listed to check, as before, and those it
+  declined follow, each with its reason ("Declined by the user" when the person kept it). A
+  declined one comes back only as a blocker, its title kept and its `problem` saying why the
+  reason doesn't hold; given back as anything less, the decline stands and the designer isn't
+  sent it again. That is the second look's protocol, which the server's prompt keeps (ADR 0111):
+  of what the designer didn't leave open it keeps only blockers, as it did before. With nothing fixed or declined (the closing round after a satisfied first look),
+  every model is told "A first look found nothing the designer had to fix", the first look's own
+  included: no model is told another looked first.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { reviewerPrompt } from "./review-prompts.ts";
+import type { RoundFinding } from "@ultrapaint/contracts/threads";
+import { reviewerPrompt, type SecondLook } from "./review-prompts.ts";
 import type { RequestPrompt } from "./review-rounds.ts";
 
 /** What the reviewer's prompt says the person asked. */
@@ -56,5 +57,67 @@ describe("what a review model is told the person asked", () => {
       prompt(`${i} ${"word ".repeat(80)}`)
     );
     expect(askedBlock([...many, prompt("the newest")])).toMatch(LEFT_OUT);
+  });
+});
+
+/** What a second look is told of the first (UP-224). */
+const secondLookBlock = (look: SecondLook) => {
+  const block = reviewerPrompt([], [], "", look).find(
+    (b) => b.type === "text" && b.text.startsWith("## This is a second look")
+  );
+  return block?.type === "text" ? block.text : "";
+};
+
+const roundFinding = (title: string, declined?: string): RoundFinding => ({
+  category: "spacing",
+  fix: "Use the 16px step.",
+  problem: "The gap is uneven.",
+  reviewer: "scripted:fast",
+  severity: "major",
+  title,
+  where: "the groups",
+  ...(declined !== undefined && { declined }),
+});
+
+describe("what a second look is told of the first (UP-224)", () => {
+  it("says a first look found nothing to send, naming no other model", () => {
+    const said = secondLookBlock({ declined: [], open: [] });
+    expect(said).toContain(
+      "A first look found nothing the designer had to fix. Give back only blockers."
+    );
+    expect(said).not.toContain("Another review model");
+  });
+
+  it("lists each decline with its reason, after the fixed ones and numbered on from them", () => {
+    const said = secondLookBlock({
+      declined: [roundFinding("Uneven gap", "the grid sets that gap")],
+      open: [roundFinding("Loud title")],
+    });
+    expect(said).toContain(
+      "1. **Loud title** (the groups): The gap is uneven."
+    );
+    expect(said).toContain(
+      "It declined these, each with its reason:\n\n2. **Uneven gap** (the groups): The gap is uneven. Declined: the grid sets that gap"
+    );
+    expect(said).toContain(
+      "Give back a declined one only as a blocker, with its title as written above and, in its `problem`, why the reason doesn't hold."
+    );
+    expect(said).not.toContain("found nothing");
+  });
+
+  it("says when the user kept a decline, as the designer wrote it", () => {
+    const said = secondLookBlock({
+      declined: [
+        {
+          ...roundFinding("Loud title", "they want it loud"),
+          decidedBy: "person",
+        },
+      ],
+      open: [],
+    });
+    expect(said).toContain(
+      "The designer was sent these findings and declined each, with its reason:\n\n1. **Loud title** (the groups): The gap is uneven. Declined by the user: they want it loud"
+    );
+    expect(said).toContain("why the reason doesn't hold, and any new blocker.");
   });
 });

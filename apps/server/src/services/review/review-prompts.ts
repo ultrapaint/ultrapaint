@@ -83,21 +83,61 @@ export const pageName = (page: {
 }) => (page.route === undefined ? page.file : `${page.route} (${page.file})`);
 
 /**
- * The second look (ADR 0063): the findings the designer was sent, to say which are not fixed,
- * and nothing new but a blocker.
+ * What a second look checks (ADR 0063): the reviewers' findings of the last round the designer
+ * answered by fixing them, and those it declined, each with its reason. Both empty after a first
+ * look that sent nothing, as the closing round is.
  */
-const secondLook = (open: readonly RoundFinding[]): string =>
-  `## This is a second look
+export interface SecondLook {
+  readonly declined: readonly RoundFinding[];
+  readonly open: readonly RoundFinding[];
+}
+
+/** A finding as a second look lists it, numbered from `from`. */
+const listedFrom = (
+  findings: readonly RoundFinding[],
+  from: number,
+  after: (f: RoundFinding) => string = () => ""
+) =>
+  findings
+    .map(
+      (f, i) =>
+        `${from + i + 1}. **${f.title}** (${f.where}): ${f.problem}${after(f)}`
+    )
+    .join("\n");
+
+/**
+ * The second look (ADR 0063), told what is true of the first (UP-224): the findings the designer
+ * fixed, to say which are not; those it declined with its reasons, to give one back only as a
+ * blocker; and nothing new but a blocker. With neither, a first look found nothing to send, which
+ * holds for every model in the round, the first look's own included.
+ */
+const secondLook = ({ declined, open }: SecondLook): string => {
+  const fixed =
+    open.length > 0
+      ? [
+          `The designer was sent these findings and has answered them:\n\n${listedFrom(open, 0)}\n\nFor each, decide whether the design fixes it now. Give back as findings only those not fixed, with their title as written above, and any new blocker.`,
+        ]
+      : [];
+  const declines =
+    declined.length > 0
+      ? [
+          `${open.length > 0 ? "It declined these, each with its reason:" : "The designer was sent these findings and declined each, with its reason:"}\n\n${listedFrom(
+            declined,
+            open.length,
+            (f) =>
+              ` Declined${f.decidedBy === "person" ? " by the user" : ""}: ${f.declined ?? ""}`
+          )}\n\nGive back a declined one only as a blocker, with its title as written above and, in its \`problem\`, why the reason doesn't hold${open.length > 0 ? "." : ", and any new blocker."}`,
+        ]
+      : [];
+  const told = [...fixed, ...declines];
+  return `## This is a second look
 
 ${
-  open.length > 0
-    ? `The designer was sent these findings and has answered them:\n\n${open
-        .map((f, i) => `${i + 1}. **${f.title}** (${f.where}): ${f.problem}`)
-        .join(
-          "\n"
-        )}\n\nFor each, decide whether the design fixes it now. Give back as findings only those not fixed, with their title as written above, and any new blocker.`
-    : "Another review model looked first and found nothing the designer had to fix. Give back only blockers."
+  told.length > 0
+    ? told.join("\n\n")
+    : "A first look found nothing the designer had to fix. Give back only blockers."
 } Judge it as the skill's review says of a second look. \`signOff.done\` is true when you give back nothing.`;
+};
 
 /**
  * What the person asked, as a review model is told it (ADR 0159): a thread of one prompt as it
@@ -144,8 +184,8 @@ export const reviewerPrompt = (
   pages: readonly PageView[],
   /** What the product chose, as it is told it (`toldProductChoices`); empty without a DESIGN.md. */
   productChoices: string,
-  /** On a second look, the findings it checks; absent on a first. */
-  open?: readonly RoundFinding[]
+  /** On a second look, what it checks; absent on a first. */
+  look?: SecondLook
 ): ContentBlock[] => [
   { text: REVIEWER_ROLE, type: "text" },
   { text: REVIEWER_RULES, type: "text" },
@@ -176,9 +216,9 @@ export const reviewerPrompt = (
       type: "text",
     },
   ]),
-  ...(open === undefined
+  ...(look === undefined
     ? []
-    : [{ text: secondLook(open), type: "text" as const }]),
+    : [{ text: secondLook(look), type: "text" as const }]),
 ];
 
 /**

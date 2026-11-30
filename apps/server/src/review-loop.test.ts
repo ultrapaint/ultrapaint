@@ -467,6 +467,83 @@ describe("a design's review", () => {
       );
     }));
 
+  test("tells a second look what the designer fixed and what it declined, with its reason (UP-224)", () =>
+    Effect.gen(function* () {
+      const { designer } = yield* designed();
+      const first = yield* nextReviewer;
+      yield* first.turn.say(
+        answer([finding("Uneven gap"), finding("Loud title")], false)
+      );
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say(
+        "Evened the title out.\n\nDeclined: 1 — the grid sets that gap"
+      );
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      const said = second.turn.texts.join("\n");
+      assert.include(said, "has answered them:\n\n1. **Loud title**");
+      assert.include(said, "Declined: the grid sets that gap");
+      assert.notInclude(said, "found nothing");
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+    }));
+
+  test("tells a second look after the designer declined everything what it declined, never that nothing was found (UP-224)", () =>
+    Effect.gen(function* () {
+      const { designer } = yield* designed();
+      const first = yield* nextReviewer;
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say("Declined: 1 — the grid sets that gap");
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      const said = second.turn.texts.join("\n");
+      assert.notInclude(said, "Another review model");
+      assert.notInclude(said, "found nothing");
+      assert.include(said, "Declined: the grid sets that gap");
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+    }));
+
+  test("sends a declined finding the second look gives back only when it is a blocker (UP-224)", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* designed();
+      const first = yield* nextReviewer;
+      yield* first.turn.say(
+        answer([finding("Uneven gap"), finding("Loud title")], false)
+      );
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say(
+        "Declined: 1 — the grid sets that gap\nDeclined: 2 — the brand is loud"
+      );
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      yield* second.turn.say(
+        answer(
+          [
+            { ...finding("Uneven gap"), severity: "blocker" },
+            finding("Loud title"),
+          ],
+          false
+        )
+      );
+      yield* second.turn.end();
+      const last = yield* designer.nextTurn;
+      assert.include(last.texts.join("\n"), "Uneven gap");
+      assert.notInclude(last.texts.join("\n"), "Loud title");
+      const { items } = yield* threadWhen(
+        threadId,
+        (_, all) => reviewsOf(all)[1]?.end !== undefined
+      );
+      assert.deepStrictEqual(
+        reviewsOf(items)[1]?.findings.map((f) => [f.title, f.severity]),
+        [["Uneven gap", "blocker"]]
+      );
+    }));
+
   test("hands the round on when a review model doesn't answer in 5 minutes", () =>
     Effect.gen(function* () {
       const { threadId } = yield* designed({
@@ -512,9 +589,16 @@ describe("a design's review", () => {
       const first = yield* nextReviewer;
       yield* first.turn.say(answer([], true));
       yield* first.turn.end();
-      // No designer turn between: the same page, by both.
+      // No designer turn between: the same page, by both, each told only what is true of it, the
+      // first look's model included (UP-224).
       const closing = [yield* nextReviewer, yield* nextReviewer];
       for (const { turn } of closing) {
+        const said = turn.texts.join("\n");
+        assert.include(
+          said,
+          "A first look found nothing the designer had to fix. Give back only blockers."
+        );
+        assert.notInclude(said, "Another review model");
         yield* turn.say(answer([], true));
         yield* turn.end();
       }

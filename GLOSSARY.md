@@ -507,7 +507,8 @@ refactor and the board view left.
   then checks the fixes), Standard (one model looks, in turn; then all check the fixes),
   Thorough (all look, then all check), or Custom for any other settings or a goal (contracts'
   `levelOf`, `withLevel`). A **first look** sends the designer blockers and majors only; the
-  **second look** says which of them aren't fixed and adds only new blockers; two rounds at most. Set per project in Settings ›
+  **second look** says which of them aren't fixed, gives back one the designer declined only as a
+  blocker, and adds only new blockers; two rounds at most. Set per project in Settings ›
   Settings › Review and per design by the **Review chip** in the composer's tray.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
