@@ -224,6 +224,14 @@ describe("a page's Theme (ADR 0178)", () => {
     expect(themeRow()).toBe(true);
   });
 
+  it("is named Theme for assistive technology", () => {
+    act(() => {
+      withThemes(["light", "dark"]);
+      select({ frame: HOME, nodeId: "home" });
+    });
+    expect(container.querySelector('[aria-label="Theme"]')).not.toBeNull();
+  });
+
   it("says a theme the design system no longer has is gone, though one is left", () => {
     act(() => {
       useEditor.setState((s) => ({

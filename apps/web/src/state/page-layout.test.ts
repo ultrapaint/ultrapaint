@@ -354,6 +354,27 @@ describe("a frame's theme (ADR 0178)", () => {
     ]);
   });
 
+  it("themeViewsOf offers other themes at a width only a view in a theme is drawn at", () => {
+    const darkPhone = {
+      ...desktop(0),
+      views: [
+        {
+          height: 844,
+          id: "w390-dark",
+          theme: "dark",
+          width: 390,
+          x: 1520,
+          y: 0,
+        },
+      ],
+    };
+    expect(themeViewsOf(darkPhone, ["light", "dark", "dim"], "light")).toEqual([
+      { height: 900, theme: "dark", width: 1440 },
+      { height: 900, theme: "dim", width: 1440 },
+      { height: 844, theme: "dim", width: 390 },
+    ]);
+  });
+
   it("themeViewsOf offers nothing with one theme", () => {
     expect(themeViewsOf(dim, ["light"], "light")).toEqual([]);
   });

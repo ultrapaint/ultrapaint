@@ -570,6 +570,21 @@ describe("naming views", () => {
     ]);
   });
 
+  it("keeps a view's id and height when a new one would have taken its id", () => {
+    // w390 was resized to 1440: the new 390 view must not take its id.
+    const before = [view("w390", 1520, 0, 1440, 700)];
+    expect(
+      viewsAt([390, 1440], before, { height: 900, width: 1440 }).map((v) => [
+        v.id,
+        v.width,
+        v.height,
+      ])
+    ).toEqual([
+      ["w390-2", 390, 900],
+      ["w390", 1440, 700],
+    ]);
+  });
+
   it.each([
     [390, [], "dark", "w390-dark"],
     [1440, [], "dark", "dark"],

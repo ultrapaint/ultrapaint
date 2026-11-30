@@ -491,23 +491,29 @@ export const viewsAt = (
   before: readonly FrameView[],
   frame: { readonly height: number; readonly width: number }
 ): FrameView[] => {
-  const views: FrameView[] = [];
-  let x = frame.width;
-  for (const one of asked) {
-    const { theme, width } = askedOf(one);
+  // The views kept, matched first, so a new one never takes the id of one kept after it.
+  const wanted = asked.map(askedOf);
+  const kept: (FrameView | undefined)[] = [];
+  for (const { theme, width } of wanted) {
     const rounded = Math.round(width);
-    const had = before.find(
-      (v) =>
-        v.width === rounded &&
-        v.theme === theme &&
-        !views.some((w) => w.id === v.id)
+    kept.push(
+      before.find(
+        (v) => v.width === rounded && v.theme === theme && !kept.includes(v)
+      )
     );
+  }
+  const views: FrameView[] = [];
+  const taken = kept.filter((v): v is FrameView => v !== undefined);
+  let x = frame.width;
+  wanted.forEach(({ theme, width }, i) => {
+    const rounded = Math.round(width);
+    const had = kept[i];
     x += FRAME_GAP;
     views.push({
       height: had?.height ?? frame.height,
       id:
         had?.id ??
-        viewIdFor(rounded, views, {
+        viewIdFor(rounded, [...taken, ...views], {
           pageWidth: frame.width,
           theme,
         }),
@@ -517,7 +523,7 @@ export const viewsAt = (
       y: 0,
     });
     x += rounded;
-  }
+  });
   return views;
 };
 

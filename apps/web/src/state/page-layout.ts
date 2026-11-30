@@ -491,8 +491,9 @@ export const themeViewsOf = (
   }
   const views = page.views ?? [];
   const sizes = new Map([[page.width, page.height]]);
+  // Every width a view is drawn at, in a theme or not.
   for (const v of views) {
-    if (v.theme === undefined && !sizes.has(v.width)) {
+    if (!sizes.has(v.width)) {
       sizes.set(v.width, v.height);
     }
   }

@@ -70,8 +70,10 @@ export const ThemeRow = ({ pageId }: { pageId: string }) => {
   if (themes.length < 2 && !gone) {
     return null;
   }
-  const inherited =
-    canvas !== undefined && themes.includes(canvas) ? canvas : themes[0];
+  // The canvas's theme, when it names one: picking it takes the page's own off. A canvas naming
+  // none draws its pages in the stylesheet's own, so a theme picked is the page's own.
+  const canvasTheme =
+    canvas !== undefined && themes.includes(canvas) ? canvas : undefined;
   const options = [
     ...themes.map((t) => ({ label: t, value: t })),
     ...(gone
@@ -81,9 +83,10 @@ export const ThemeRow = ({ pageId }: { pageId: string }) => {
   return (
     <Row label="Theme">
       <OptionSelect
-        onChange={(t) => setPageTheme(pageId, t === inherited ? null : t)}
+        aria-label="Theme"
+        onChange={(t) => setPageTheme(pageId, t === canvasTheme ? null : t)}
         options={options}
-        value={own ?? inherited ?? ""}
+        value={own ?? canvasTheme ?? themes[0] ?? ""}
       />
     </Row>
   );
