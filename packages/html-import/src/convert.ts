@@ -1,12 +1,12 @@
 /**
  * Pasted HTML as design nodes, by fixed rules, as a Figma frame is imported (ADRs 0016, 0148): a
- * flex container becomes a row or a column, another block holding elements a column (a group placing
- * them at their left and top when they are all positioned absolutely, ADR 0176), an element holding only words a text, an `img` an
- * image. Each element's fields come from its element style, its inline style over its classes as
- * the style system's class reader reads them (`element-style`), every value the design system has
- * a token for written as that token (`fields`). What the rules cannot carry is counted in the
- * warnings. Pure and synchronous over the `Document` it is given, the browser's `DOMParser`'s or
- * happy-dom's.
+ * flex container becomes a row or a column, another block holding elements a column (a group
+ * placing them at their left and top when they are all positioned absolutely, ADR 0176), an
+ * element holding only words a text, an `img` an image. Each element's fields come from its
+ * element style, its inline style over its classes as the style system's class reader reads them
+ * (`element-style`), every value the design system has a token for written as that token
+ * (`fields`). What the rules cannot carry is counted in the warnings. Pure and synchronous over
+ * the `Document` it is given, the browser's `DOMParser`'s or happy-dom's.
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type {
@@ -514,7 +514,7 @@ export const convertHtml = (
   };
 
   /** A node with its element's style, which says whether it is positioned absolutely. */
-  const placed = (
+  const withStyle = (
     own: ElementStyle,
     node: DesignNode | null
   ): Converted | null =>
@@ -546,7 +546,7 @@ export const convertHtml = (
       warn("button");
     }
     if (tag === "img") {
-      return placed(own, imageNode(element, own, parent));
+      return withStyle(own, imageNode(element, own, parent));
     }
     const settings = inherit(around, own);
     const words =
@@ -554,9 +554,15 @@ export const convertHtml = (
         ? null
         : wordsOf([...element.childNodes], fieldsWithin(element, own, {}));
     if (words === null || words.words === "") {
-      return placed(own, containerNode(element, own, settings, parent, depth));
+      return withStyle(
+        own,
+        containerNode(element, own, settings, parent, depth)
+      );
     }
-    return placed(own, textNode(words, settings, fields.box(own, parent), tag));
+    return withStyle(
+      own,
+      textNode(words, settings, fields.box(own, parent), tag)
+    );
   }
 
   // The body is an element as any other: hidden, it shows nothing; its text settings are its

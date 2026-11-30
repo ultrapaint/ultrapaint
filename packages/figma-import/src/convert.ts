@@ -14,10 +14,9 @@ import type {
   PageNode,
 } from "@ultrapaint/contracts/document";
 import type { ComponentMapping } from "@ultrapaint/contracts/figma";
-import { isPlaced } from "@ultrapaint/design-document/css";
 import { fillLayers, type ImageLayer } from "@ultrapaint/design-document/fill";
 import { type IdGenerator, idPrefix } from "@ultrapaint/design-document/ids";
-import { childrenOf } from "@ultrapaint/design-document/tree";
+import { childrenOf, isPlaced } from "@ultrapaint/design-document/tree";
 import type { FigGuid, FigNode, FigPaint } from "openfig-core";
 import { nodeId } from "openfig-core";
 import {

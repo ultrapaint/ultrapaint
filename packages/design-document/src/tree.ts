@@ -45,6 +45,13 @@ export const isContainer = (node: DesignNode): node is ContainerNode =>
 const NO_CHILDREN: readonly DesignNode[] = [];
 
 /** What a node holds: a container's children, an instance's slot, nothing for the rest. */
+/**
+ * Whether a node says where it is drawn, its own `x` and `y` (ADR 0176): a placed layer in a
+ * group, or a node on the canvas's top level.
+ */
+export const isPlaced = (node: DesignNode): boolean =>
+  node.x !== undefined || node.y !== undefined;
+
 export const childrenOf = (node: DesignNode): readonly DesignNode[] => {
   if (isContainer(node)) {
     return node.children;

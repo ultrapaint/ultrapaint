@@ -1,7 +1,8 @@
 import type { Catalogue, ComponentSlot } from "@ultrapaint/contracts/catalogue";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
-import { fillSlots, slotLayoutOf } from "./slots.ts";
+import { fillSlots, parentLayoutOf, slotLayoutOf } from "./slots.ts";
+import { canvasRoot } from "./tree.ts";
 
 const SLOTS: readonly ComponentSlot[] = [
   { label: "Dialog", name: "root" },
@@ -154,5 +155,15 @@ describe("slotLayoutOf", () => {
     expect(
       slotLayoutOf(instance("loud"), undefined, plan, ["sm", "md", "lg"])
     ).toBe("column");
+  });
+});
+
+describe("parentLayoutOf", () => {
+  it("places a group's child, and lays out a node on the canvas's top level free, though the canvas holds its nodes in a group (ADR 0176)", () => {
+    const dot = { ...text("dot"), x: 10, y: 20 } as DesignNode;
+    const group: DesignNode = { children: [dot], id: "g", type: "group" };
+    expect(parentLayoutOf(dot, group, [])).toBe("group");
+    expect(parentLayoutOf(dot, canvasRoot([dot]), [])).toBe("free");
+    expect(parentLayoutOf(dot, undefined, [])).toBe("free");
   });
 });

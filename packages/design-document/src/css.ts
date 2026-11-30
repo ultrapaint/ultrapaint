@@ -34,6 +34,7 @@ import {
   tokenName,
   tokenRef,
 } from "./tokens.ts";
+import { isPlaced } from "./tree.ts";
 
 export type Style = Record<string, string>;
 
@@ -266,10 +267,6 @@ const sizeDeclared = (
   }
   return flex ? { alignSelf: "stretch" } : { [axis]: "100%" };
 };
-
-/** Whether a node is drawn at its own `x` and `y` in a group (ADR 0176). */
-export const isPlaced = (node: DesignNode): boolean =>
-  node.x !== undefined || node.y !== undefined;
 
 /**
  * How a node lays out its children: a stack's flex, a tinted image's block, a group holding a

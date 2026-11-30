@@ -19,6 +19,7 @@ import {
   findPath,
   idsOf,
   isContainer,
+  isPlaced,
   isRecord,
   walk,
 } from "./tree.ts";
@@ -321,9 +322,9 @@ interface Position {
 
 /** Where a node says it is drawn, or undefined when it says nothing (it stacks). */
 const positionOf = (node: Draft): Position | undefined =>
-  node.x === undefined && node.y === undefined
-    ? undefined
-    : { x: Number(node.x ?? 0), y: Number(node.y ?? 0) };
+  isPlaced(node as unknown as DesignNode)
+    ? { x: Number(node.x ?? 0), y: Number(node.y ?? 0) }
+    : undefined;
 
 /** A node with no place of its own. */
 const unplace = (node: Draft) => {
@@ -483,8 +484,8 @@ export const applyOps = (
     const target = targetPath.at(-1) as Draft;
     const { at, slot } = arrival(target, op.index);
     siblings.splice(index, 1);
-    if (onCanvas(parent) && !onCanvas(target)) {
-      // A place on the canvas is no place in a group.
+    if (onCanvas(parent) !== onCanvas(target)) {
+      // A place on the canvas is no place in a group, nor the other way round.
       unplace(node);
     }
     place(node, target);

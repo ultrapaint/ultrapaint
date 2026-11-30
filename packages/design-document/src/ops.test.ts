@@ -1013,7 +1013,7 @@ describe("a group's children at their own positions (ADR 0176)", () => {
     expect(findNode(root, "dot")).not.toHaveProperty("x");
   });
 
-  it("drops a position on the canvas once a node goes into a group: it meant a place on the canvas", () => {
+  it("drops a position on the canvas once a node goes into a group, and the other way round: each meant a place in what held it", () => {
     const canvas = canvasRoot([
       { ...text("free"), x: 900, y: 400 },
       { children: [], id: "loose", type: "group", x: 10, y: 10 },
@@ -1024,6 +1024,21 @@ describe("a group's children at their own positions (ADR 0176)", () => {
       { canvas: true, next: makeIdGenerator() }
     );
     expect(findNode(root, "free")).not.toHaveProperty("x");
+    const out = applyOps(
+      canvasRoot([
+        {
+          children: [{ ...text("dot"), x: 5, y: 6 }],
+          id: "loose",
+          type: "group",
+          x: 300,
+          y: 200,
+        },
+      ]),
+      [{ id: "dot", op: "move", parent: null }],
+      { canvas: true, next: makeIdGenerator() }
+    ).root;
+    // Nor is a place in a group one on the canvas.
+    expect(at(out, "dot")).toEqual({ x: 0, y: 0 });
   });
 
   it("puts a replacing node where the node it replaces was placed, unless it gives its own place", () => {

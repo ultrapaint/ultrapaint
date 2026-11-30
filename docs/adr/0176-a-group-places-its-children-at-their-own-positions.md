@@ -25,8 +25,8 @@ pile. UP-202 asks for a group's children at their own positions.
   level every node keeps its place, as before.
 - **The operations keep a position where a group places it** (`place` in `ops`): an insert or a
   move into a group keeps the node's own `x` and `y`, and leaves one given none stacked; into a
-  row, a column or a page clears them. A node moved off the canvas's top level into a group drops
-  its place there, which meant the canvas. A replace puts the new node where the old was placed,
+  row, a column or a page clears them. A node moved between the canvas's top level and a group
+  drops its place, which meant a place in what held it. A replace puts the new node where the old was placed,
   unless it gives its own. A wrap places the new container at the top left of the placed nodes it
   wraps, and they stack in it; an unwrap puts a group's children where they were drawn, a placed
   child at the group's place plus its own, the others cascading from the group's place where it

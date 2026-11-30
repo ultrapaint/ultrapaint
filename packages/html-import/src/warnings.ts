@@ -41,8 +41,8 @@ export const WARNINGS = {
     "canvases, videos or frames left out",
   ],
   position: [
-    "a position in %, or from the right or the bottom, put at its group's top left",
-    "positions in %, or from the right or the bottom, put at their group's top left",
+    "a position not in px, or from the right or the bottom, put at its group's top left",
+    "positions not in px, or from the right or the bottom, put at their group's top left",
   ],
   reversed: [
     "a reversed direction laid out forwards",
