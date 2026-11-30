@@ -135,6 +135,32 @@ export const findLayer = (
   fileOf: AppFileOf
 ): DesignNode | null => layerPath(root, id, fileOf)?.at(-1) ?? null;
 
+/** A layer of an instance as its instance draws it, and as it would without its override of it. */
+export interface DrawnLayer {
+  /** The main component's layer with the instance override laid over it, `at` merged. */
+  readonly drawn: DesignNode;
+  /** The layer as the instance would draw it without its own override of the layer. */
+  readonly main: DesignNode;
+}
+
+/**
+ * Each layer of an instance in `root` as drawn (`DrawnLayer`), by its id; null for a node of the
+ * document, and for a layer whose instance, component or layer `fileOf` cannot find.
+ */
+export const drawnLayerOf =
+  (root: DesignNode | null | undefined, fileOf: AppFileOf) =>
+  (id: string): DrawnLayer | null => {
+    const way = isLayerOf(root, id) ? instanceLayerOf(id) : null;
+    const instance = way ? findNode(root, way.instance) : null;
+    if (way === null || instance?.type !== "instance") {
+      return null;
+    }
+    const { [way.layer]: _own, ...rest } = instance.overrides ?? {};
+    const shown = findLayer(instance, id, fileOf);
+    const bare = findLayer({ ...instance, overrides: rest }, id, fileOf);
+    return shown && bare ? { drawn: shown, main: bare } : null;
+  };
+
 /**
  * The instance a layer is drawn by, innermost first: `shell/nav/label`'s is the instance
  * `shell/nav`, as `shell` draws it. Null for a node of the document.

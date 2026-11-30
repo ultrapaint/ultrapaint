@@ -13,6 +13,7 @@ import type { Page } from "@ultrapaint/contracts/pages";
 import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
 import { fillIds } from "@ultrapaint/design-document/ids";
 import { inertFields } from "@ultrapaint/design-document/inert-fields";
+import { drawnLayerOf } from "@ultrapaint/design-document/instance-layers";
 import { type Found, touchedBy } from "@ultrapaint/design-document/ops";
 import { wrapperWarning } from "@ultrapaint/design-document/page-root";
 import { fillWarnings } from "@ultrapaint/design-document/sizing";
@@ -516,7 +517,12 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         touched,
         label
       );
-      const ignored = inertFields(edited.found, tree, breakpoints);
+      const ignored = inertFields(
+        edited.found,
+        tree,
+        breakpoints,
+        drawnLayerOf(tree, (component) => edited.appFiles.get(component))
+      );
       const warnings = warningsOf(
         tree,
         yield* catalogue,
@@ -755,7 +761,14 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         // What the call set that did nothing, then the fills on the page with no room.
         const { ignored, warnings } = after.root
           ? {
-              ignored: inertFields(result.found, after.root, breakpoints),
+              ignored: inertFields(
+                result.found,
+                after.root,
+                breakpoints,
+                drawnLayerOf(after.root, (component) =>
+                  result.appFiles.get(component)
+                )
+              ),
               warnings: warningsOf(
                 after.root,
                 yield* catalogue,

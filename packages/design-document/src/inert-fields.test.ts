@@ -1,3 +1,4 @@
+import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import type {
   DesignNode,
   DocOp,
@@ -6,6 +7,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { makeIdGenerator } from "./ids.ts";
 import { inertFields } from "./inert-fields.ts";
+import { drawnLayerOf } from "./instance-layers.ts";
 import { applyOps } from "./ops.ts";
 import { childrenOf, findNode } from "./tree.ts";
 
@@ -35,6 +37,9 @@ const page = (): PageNode => ({
 /** The design system's breakpoints, smallest first. */
 const BREAKPOINTS = ["sm", "md", "lg"];
 
+/** No layer of an instance drawn: its main component is not read. */
+const noLayers = () => null;
+
 /** The fields the operations set that did nothing, on the page as they leave it. */
 const inert = (
   ops: DocOp[],
@@ -45,12 +50,83 @@ const inert = (
     next: makeIdGenerator(["root"]),
     ...(kindOf && { kindOf }),
   });
-  return inertFields(found, root, BREAKPOINTS);
+  return inertFields(found, root, BREAKPOINTS, noLayers);
 };
 
 /** The fields named, without why. */
 const named = (ops: DocOp[], kindOf?: (layer: string) => string) =>
   inert(ops, kindOf).map(({ field, id }) => `${id}.${field}`);
+
+/**
+ * Shell, the app component the page's `shell` places: a title, a head holding one node, a body
+ * holding two spaced 8 and 16 from sm, and a side holding two spaced 8 and 16 from md.
+ */
+const SHELL: AppComponentFile = {
+  name: "Shell",
+  origin: "app",
+  properties: [],
+  slots: [],
+  tree: {
+    children: [
+      text("title"),
+      { children: [text("logo")], id: "head", type: "row" },
+      {
+        at: { sm: { gap: 16 } },
+        children: [text("x"), text("y")],
+        gap: 8,
+        id: "body",
+        type: "row",
+      },
+      {
+        at: { md: { gap: 16 } },
+        children: [text("p"), text("q")],
+        gap: 8,
+        id: "side",
+        type: "column",
+      },
+    ],
+    id: "frame",
+    type: "column",
+  } as DesignNode,
+  version: 1,
+};
+
+/** The app components the project has: Shell alone. */
+const appFileOf = (name: string) => (name === "Shell" ? SHELL : undefined);
+
+/**
+ * What the operations set that did nothing, each instance's layers drawn as Shell draws them, on
+ * the page as `before` left it.
+ */
+const drawnInert = (ops: DocOp[], before: DocOp[] = []) => {
+  const start = applyOps(page(), before, {
+    canvas: false,
+    next: makeIdGenerator(["root"]),
+  }).root;
+  const { found, root } = applyOps(start, ops, {
+    canvas: false,
+    next: makeIdGenerator(["root"]),
+  });
+  return inertFields(found, root, BREAKPOINTS, drawnLayerOf(root, appFileOf));
+};
+
+/** The fields named, without why, each instance's layers drawn as Shell draws them. */
+const drawnNamed = (ops: DocOp[], before: DocOp[] = []) =>
+  drawnInert(ops, before).map(({ field, id }) => `${id}.${field}`);
+
+/** An instance of `component` put in, its layers given `overrides`. */
+const instanceOf = (
+  id: string,
+  overrides: Record<string, Record<string, unknown>>,
+  component = "Shell"
+) =>
+  ({
+    component,
+    from: "#app",
+    id,
+    overrides,
+    type: "instance",
+  }) as DesignNode;
 
 describe("inertFields", () => {
   it("names a field the node's type does not have, its own and at a breakpoint", () => {
@@ -228,7 +304,7 @@ describe("inertFields", () => {
     const [copy = "", fresh = ""] = created;
     expect(copy).not.toBe("group");
     const [column] = childrenOf(findNode(root, copy) as DesignNode);
-    expect(inertFields(found, root, BREAKPOINTS)).toEqual([
+    expect(inertFields(found, root, BREAKPOINTS, noLayers)).toEqual([
       { field: "gap", id: copy, why: "a group has no gap" },
       {
         field: "gap",
@@ -251,7 +327,7 @@ describe("inertFields", () => {
       [{ node, op: "insert", parent: null }],
       { canvas: false, next: makeIdGenerator(["root"]) }
     );
-    return inertFields(found, root, BREAKPOINTS);
+    return inertFields(found, root, BREAKPOINTS, noLayers);
   };
 
   it("names children on a node put in that holds none", () => {
@@ -276,12 +352,213 @@ describe("inertFields", () => {
     ]);
   });
 
-  it("names no layer's breakpoint value equal to its instance override's own, which its main component may set otherwise there", () => {
+  it("names no layer's breakpoint value equal to its instance override's own when its main component cannot be read, which may set it otherwise there", () => {
     expect(
       named([
         { at: "sm", id: "shell/title", op: "update", set: { color: "red" } },
         { at: "md", id: "shell/title", op: "update", set: { color: "red" } },
       ])
     ).toEqual([]);
+  });
+
+  describe("a layer of an instance, as its instance draws it", () => {
+    it("names a gap or a wrap on a layer holding one node, by the layer's id", () => {
+      expect(
+        drawnInert([
+          { id: "shell/head", op: "update", set: { gap: 8, wrap: true } },
+        ])
+      ).toEqual([
+        {
+          field: "gap",
+          id: "shell/head",
+          why: "the row holds one node: gap needs two",
+        },
+        {
+          field: "wrap",
+          id: "shell/head",
+          why: "the row holds one node: wrap needs two",
+        },
+      ]);
+    });
+
+    it("names no gap on a layer holding two nodes", () => {
+      expect(
+        drawnNamed([{ id: "shell/body", op: "update", set: { gap: 12 } }])
+      ).toEqual([]);
+    });
+
+    it("names a field the layer's kind lacks, by the kind its main component draws it as", () => {
+      expect(
+        drawnInert([{ id: "shell/title", op: "update", set: { gap: 8 } }])
+      ).toEqual([
+        { field: "gap", id: "shell/title", why: "a text layer has no gap" },
+      ]);
+    });
+
+    it("names a breakpoint value equal to the layer's own from its main component", () => {
+      expect(
+        drawnInert([
+          { at: "sm", id: "shell/side", op: "update", set: { gap: 8 } },
+        ])
+      ).toEqual([
+        {
+          field: "at.sm.gap",
+          id: "shell/side",
+          why: "the same as its own gap",
+        },
+      ]);
+    });
+
+    it("names a breakpoint value equal to the layer's own from its instance override", () => {
+      expect(
+        drawnNamed([
+          { at: "sm", id: "shell/title", op: "update", set: { color: "red" } },
+        ])
+      ).toEqual(["shell/title.at.sm.color"]);
+    });
+
+    it("names a breakpoint value its main component already sets there", () => {
+      expect(
+        drawnInert([
+          { at: "md", id: "shell/side", op: "update", set: { gap: 16 } },
+        ])
+      ).toEqual([
+        {
+          field: "at.md.gap",
+          id: "shell/side",
+          why: "its main component already sets that at md",
+        },
+      ]);
+    });
+
+    it("names no breakpoint value equal to the layer's own where its main component sets the field otherwise below", () => {
+      expect(
+        drawnNamed([
+          { at: "md", id: "shell/body", op: "update", set: { gap: 8 } },
+        ])
+      ).toEqual([]);
+    });
+
+    it("names no breakpoint value equal to the layer's own where its main component sets the field otherwise there", () => {
+      expect(
+        drawnNamed([
+          { at: "md", id: "shell/side", op: "update", set: { gap: 8 } },
+        ])
+      ).toEqual([]);
+    });
+
+    it("names no breakpoint value bringing back its main component's there over another its instance override held", () => {
+      expect(
+        drawnNamed(
+          [{ at: "md", id: "shell/side", op: "update", set: { gap: 16 } }],
+          [{ at: "md", id: "shell/side", op: "update", set: { gap: 12 } }]
+        )
+      ).toEqual([]);
+    });
+
+    it("names a field inside an inserted instance's overrides that its layer's kind lacks, by the layer's id on the page", () => {
+      const { created, found, root } = applyOps(
+        page(),
+        [
+          {
+            node: instanceOf("shell", { title: { gap: 8 } }),
+            op: "insert",
+            parent: null,
+          },
+        ],
+        { canvas: false, next: makeIdGenerator(["root"]) }
+      );
+      const [copy = ""] = created;
+      expect(copy).not.toBe("shell");
+      expect(
+        inertFields(found, root, BREAKPOINTS, drawnLayerOf(root, appFileOf))
+      ).toEqual([
+        { field: "gap", id: `${copy}/title`, why: "a text layer has no gap" },
+      ]);
+    });
+
+    it("names a field inside a replacing instance's overrides as an inserted one's", () => {
+      expect(
+        drawnNamed([
+          {
+            ids: ["row"],
+            node: instanceOf("fresh", { title: { gap: 8 } }),
+            op: "replace",
+          },
+        ])
+      ).toEqual(["fresh/title.gap"]);
+    });
+
+    it("names an inserted instance's gap on a layer holding one node", () => {
+      expect(
+        drawnInert([
+          {
+            node: instanceOf("fresh", { head: { gap: 8 } }),
+            op: "insert",
+            parent: null,
+          },
+        ])
+      ).toEqual([
+        {
+          field: "gap",
+          id: "fresh/head",
+          why: "the row holds one node: gap needs two",
+        },
+      ]);
+    });
+
+    it("names an inserted instance's breakpoint value equal to its layer's own", () => {
+      expect(
+        drawnInert([
+          {
+            node: instanceOf("fresh", { side: { at: { sm: { gap: 8 } } } }),
+            op: "insert",
+            parent: null,
+          },
+        ])
+      ).toEqual([
+        {
+          field: "at.sm.gap",
+          id: "fresh/side",
+          why: "the same as its own gap",
+        },
+      ]);
+    });
+
+    it("names no field of an inserted instance's overrides for being its main component's value, nothing having been there before", () => {
+      expect(
+        drawnNamed([
+          {
+            node: instanceOf("fresh", { side: { gap: 8 } }),
+            op: "insert",
+            parent: null,
+          },
+        ])
+      ).toEqual([]);
+    });
+
+    it("names nothing inside the overrides of an instance whose component the project lacks", () => {
+      expect(
+        drawnNamed([
+          {
+            node: instanceOf("lost", { title: { gap: 8 } }, "Missing"),
+            op: "insert",
+            parent: null,
+          },
+        ])
+      ).toEqual([]);
+    });
+
+    it("names nothing inside an inserted instance's overrides for a layer its component lacks", () => {
+      expect(
+        drawnNamed([
+          {
+            node: instanceOf("fresh", { nowhere: { gap: 8 } }),
+            op: "insert",
+            parent: null,
+          },
+        ])
+      ).toEqual([]);
+    });
   });
 });

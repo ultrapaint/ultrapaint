@@ -3,9 +3,9 @@
  * that it is told rather than left to believe the page shows it. A field its node's type does not
  * have (dropped when the document is written), a stack's gap or wrap with at most one node to
  * space, a breakpoint's value that is the node's own, a value the node already had, a `null` on
- * a field it did not have. A layer of an instance is judged by its kind and its instance override
- * only: the rest of it is its main component's, which the page does not show. Reported, never
- * refused: the operations apply as they are.
+ * a field it did not have. A layer of an instance, updated or set in the overrides of an instance
+ * put in, is judged as its instance draws it (`layerOf`): its main component's layer with the
+ * instance override laid over it. Reported, never refused: the operations apply as they are.
  */
 import {
   type DesignNode,
@@ -13,7 +13,11 @@ import {
   type NodeFields,
 } from "@ultrapaint/contracts/document";
 import { strayOfSides } from "./border.ts";
-import { instanceLayerOf } from "./instance-layers.ts";
+import {
+  type DrawnLayer,
+  instanceLayerOf,
+  layerIdOf,
+} from "./instance-layers.ts";
 import type { Found } from "./ops.ts";
 import { childrenOf, findNode, isRecord, sameJson, walk } from "./tree.ts";
 
@@ -23,6 +27,9 @@ export interface InertField {
   readonly id: string;
   readonly why: string;
 }
+
+/** A layer of an instance as drawn on the tree the call leaves, by its id; null where it cannot be. */
+export type LayerOf = (id: string) => DrawnLayer | null;
 
 const STACKS = new Set(["page", "row", "column"]);
 const SPACING = new Set(["gap", "wrap"]);
@@ -168,30 +175,118 @@ const settingsOf = (
 const fieldName = ({ at, key }: Setting) =>
   at === undefined ? key : `at.${at}.${key}`;
 
-/** Why a field an update set on a node of the document did nothing. */
-const updateWhy = (
-  node: DesignNode | null,
-  fields: Found["fields"],
-  { at, inner, key, value }: Setting,
+/**
+ * Why a layer's breakpoint value changes nothing: the value its main component already sets at
+ * that breakpoint, where its instance override held no other there before (`held`), or, where
+ * the main component sets none there, the value the layer has as its own as drawn
+ * (`sameAsOwn`). A main component's value otherwise at that breakpoint is the override's to beat.
+ */
+const sameAtBreakpoint = (
+  { drawn, main }: DrawnLayer,
+  held: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+  at: string | undefined,
   order: readonly string[]
 ): string | null => {
-  const before = inner ? null : unchanged(fields, key, value, at);
-  if (value === null) {
-    return before;
+  const mainAt =
+    at !== undefined && order.includes(at) ? valueAt(main, at, key) : undefined;
+  if (at === undefined || mainAt === undefined) {
+    return sameAsOwn(asFields(drawn), key, at, order);
   }
-  return (
-    lacks(node?.type, `a ${node?.type}`, key, at) ??
-    before ??
-    sameAsOwn(asFields(node), key, at, order) ??
-    unspaced(node, key) ??
-    strayBorder(key, value)
-  );
+  const value = valueAt(drawn, at, key);
+  const before = held === undefined ? undefined : valueAt(held, at, key);
+  // The override held another value there: bringing back the main component's changes it.
+  if (before !== undefined && !sameJson(before, value)) {
+    return null;
+  }
+  return sameJson(value, mainAt)
+    ? `its main component already sets that at ${at}`
+    : null;
+};
+
+/** A node's value of `key` at the breakpoint `at`. */
+const valueAt = (
+  node: DesignNode | Readonly<Record<string, unknown>>,
+  at: string,
+  key: string
+): unknown =>
+  (
+    node.at as Record<string, Record<string, unknown> | undefined> | undefined
+  )?.[at]?.[key];
+
+/** What a field is judged on: a node of the document, or a layer of an instance as drawn. */
+interface Target {
+  /** A layer's instance override as the update found it: what it held before. */
+  readonly held?: Readonly<Record<string, unknown>> | undefined;
+  readonly kind: string | undefined;
+  /** The layer as drawn, for a layer its main component could be read for. */
+  readonly layer: DrawnLayer | null;
+  readonly node: DesignNode | null;
+  /** How the answer names its kind: `a row`, `a text layer`. */
+  readonly what: string;
+}
+
+/**
+ * Why a field set on a node or a layer did nothing, once what it held before is judged
+ * (`before`): one rule for both, a layer judged as its instance draws it.
+ */
+const reasonOf = (
+  { held, kind, layer, node, what }: Target,
+  { at, key, value }: Setting,
+  before: string | null,
+  order: readonly string[]
+): string | null =>
+  lacks(kind, what, key, at) ??
+  before ??
+  (layer
+    ? sameAtBreakpoint(layer, held, key, at, order)
+    : sameAsOwn(asFields(node), key, at, order)) ??
+  unspaced(node, key) ??
+  strayBorder(key, value);
+
+/** What a node of the document is judged on. */
+const ofNode = (node: DesignNode | null): Target => ({
+  kind: node?.type,
+  layer: null,
+  node,
+  what: `a ${node?.type}`,
+});
+
+/** What a layer is judged on: as drawn, or by its kind alone where it cannot be drawn. */
+const ofLayer = (
+  layer: DrawnLayer | null,
+  kind: string | undefined,
+  held?: Readonly<Record<string, unknown>>
+): Target => {
+  const drawnKind = layer?.drawn.type ?? kind;
+  return {
+    held,
+    kind: drawnKind,
+    layer,
+    node: layer?.drawn ?? null,
+    what: `a ${drawnKind} layer`,
+  };
+};
+
+/** Why a field an update set did nothing; a `null` only for what it found to take off. */
+const updateWhy = (
+  target: Target,
+  fields: Found["fields"],
+  setting: Setting,
+  order: readonly string[]
+): string | null => {
+  const { at, inner, key, value } = setting;
+  const before = inner ? null : unchanged(fields, key, value, at);
+  return value === null ? before : reasonOf(target, setting, before, order);
 };
 
 const asFields = (node: DesignNode | null) =>
   node as unknown as Readonly<Record<string, unknown>> | null;
 
-/** The kind a layer of an instance is drawn as: its instance override's, or its main component's. */
+/**
+ * The kind a layer of an instance is drawn as where its main component cannot be read: its
+ * instance override's, or the kind the update found.
+ */
 const layerKind = (
   after: DesignNode,
   id: string,
@@ -206,27 +301,48 @@ const layerKind = (
   return typeof own === "string" ? own : main;
 };
 
-/** Why a field an update set on a layer of an instance did nothing. */
-const layerWhy = (
-  kind: string | undefined,
-  fields: Found["fields"],
-  { at, inner, key, value }: Setting
-): string | null => {
-  const before = inner ? null : unchanged(fields, key, value, at);
-  if (value === null) {
-    return before;
-  }
-  // A breakpoint's value is not judged against the own: its main component's layer may set the
-  // field at that breakpoint or a smaller one, which the page does not show.
-  return lacks(kind, `a ${kind} layer`, key, at) ?? before;
-};
+/** A field an operation set, by the id it has on the page, with why it did nothing. */
+interface Judgement {
+  readonly field: string;
+  readonly id: string;
+  readonly why: string | null;
+}
+
+/**
+ * The fields set inside the overrides of an instance put in (`given`, as the agent wrote it),
+ * each by its layer's id on the page: judged as an update of the layer is, nothing having been
+ * there before. A layer `layerOf` cannot draw is not judged.
+ */
+const overridesJudged = (
+  given: DesignNode,
+  node: DesignNode,
+  layerOf: LayerOf,
+  order: readonly string[]
+): Judgement[] =>
+  given.type === "instance" && node.type === "instance"
+    ? Object.entries(given.overrides ?? {}).flatMap(([key, over]) => {
+        const id = layerIdOf(node.id, key);
+        const layer = layerOf(id);
+        return layer === null || !isRecord(over)
+          ? []
+          : settingsOf(over, undefined).map((s) => ({
+              field: fieldName(s),
+              id,
+              why:
+                s.value === null
+                  ? null
+                  : reasonOf(ofLayer(layer, undefined), s, null, order),
+            }));
+      })
+    : [];
 
 /** What one operation set that did nothing, each field with why, or `null` where it did. */
 const judged = (
   entry: Found,
   after: DesignNode,
-  order: readonly string[]
-): { field: string; id: string; why: string | null }[] => {
+  order: readonly string[],
+  layerOf: LayerOf
+): Judgement[] => {
   const { op } = entry;
   if (op.op === "insert" || op.op === "replace") {
     // A node put in, by the id it has on the page, judged on the page the call leaves.
@@ -235,15 +351,14 @@ const judged = (
         const node = findNode(after, given.id);
         return node === null
           ? []
-          : settingsOf(asFields(given) ?? {}, undefined).map((s) => ({
-              field: fieldName(s),
-              id: node.id,
-              why:
-                lacks(node.type, `a ${node.type}`, s.key, s.at) ??
-                sameAsOwn(asFields(node), s.key, s.at, order) ??
-                unspaced(node, s.key) ??
-                strayBorder(s.key, s.value),
-            }));
+          : [
+              ...settingsOf(asFields(given) ?? {}, undefined).map((s) => ({
+                field: fieldName(s),
+                id: node.id,
+                why: reasonOf(ofNode(node), s, null, order),
+              })),
+              ...overridesJudged(given, node, layerOf, order),
+            ];
       }
     );
   }
@@ -251,19 +366,17 @@ const judged = (
     return [];
   }
   const settings = settingsOf(op.set, op.at);
-  if (entry.layer) {
-    const kind = layerKind(after, op.id, entry.layer.kind);
-    return settings.map((s) => ({
-      field: fieldName(s),
-      id: op.id,
-      why: layerWhy(kind, entry.fields, s),
-    }));
-  }
-  const node = findNode(after, op.id);
+  const target = entry.layer
+    ? ofLayer(
+        layerOf(op.id),
+        layerKind(after, op.id, entry.layer.kind),
+        entry.fields
+      )
+    : ofNode(findNode(after, op.id));
   return settings.map((s) => ({
     field: fieldName(s),
     id: op.id,
-    why: updateWhy(node, entry.fields, s, order),
+    why: updateWhy(target, entry.fields, s, order),
   }));
 };
 
@@ -276,11 +389,13 @@ export const inertFields = (
   found: readonly Found[],
   after: DesignNode,
   /** The design system's breakpoints, smallest first: what a breakpoint's value is judged by. */
-  order: readonly string[]
+  order: readonly string[],
+  /** Each layer of an instance in `after` as drawn (`drawnLayerOf`), null where it cannot be. */
+  layerOf: LayerOf
 ): InertField[] => {
   const inert = new Map<string, InertField>();
   for (const { field, id, why } of found.flatMap((f) =>
-    judged(f, after, order)
+    judged(f, after, order, layerOf)
   )) {
     if (why !== null) {
       inert.set(`${id}\u0000${field}\u0000${why}`, { field, id, why });

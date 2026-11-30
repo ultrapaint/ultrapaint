@@ -428,3 +428,141 @@ onItsOwn(
       assert.strictEqual(read.file, page.file);
     })
 );
+
+/**
+ * Panel: a head holding one node, a body holding two spaced 8 and 16 from sm, and a title. On
+ * the home page as `panel`, and Promo beside it, to place it in.
+ */
+const PANEL: ComponentFile = {
+  name: "Panel",
+  origin: "app",
+  properties: [],
+  slots: [],
+  tree: {
+    children: [
+      {
+        children: [{ id: "logo", role: "paragraph", text: "U", type: "text" }],
+        id: "head",
+        type: "row",
+      },
+      {
+        at: { sm: { gap: 16 } },
+        children: [
+          { id: "a", role: "paragraph", text: "A", type: "text" },
+          { id: "b", role: "paragraph", text: "B", type: "text" },
+        ],
+        gap: 8,
+        id: "body",
+        type: "row",
+      },
+      { id: "title", role: "paragraph", text: "Panel", type: "text" },
+    ],
+    id: "p",
+    type: "column",
+  },
+  version: 1,
+};
+
+/** A test on a project whose home page places Panel as `panel`. */
+const withPanel = <A, E>(
+  name: string,
+  body: () => Effect.Effect<
+    A,
+    E,
+    Layer.Success<ReturnType<typeof ProjectRpc>> | Scope.Scope
+  >
+) =>
+  it.effect(name, () =>
+    inAProject({
+      files: {
+        "designs/components/Panel.component.json": componentText(PANEL),
+        "designs/home.page.json": `${JSON.stringify({
+          root: {
+            children: [
+              {
+                component: "Panel",
+                from: "#app",
+                id: "panel",
+                type: "instance",
+              },
+            ],
+            id: "root",
+            type: "page",
+          },
+          version: 1,
+        })}\n`,
+        [PROMO_FILE]: componentText(PROMO),
+      },
+    })(body())
+  );
+
+/** A Panel put in at the top of a tree, its layers given `overrides`. */
+const panelPutIn = (id: string, overrides: Record<string, unknown>) => ({
+  node: { component: "Panel", from: "#app", id, overrides, type: "instance" },
+  op: "insert" as const,
+  parent: null,
+});
+
+withPanel(
+  "names a gap set on an instance's layer that holds one node, by the layer's id",
+  () =>
+    Effect.gen(function* () {
+      const { ignored } = yield* tool("apply_operations", {
+        ops: [{ id: "panel/head", op: "update", set: { gap: 8 } }],
+        route: "/home",
+      });
+      assert.deepStrictEqual(ignored, [
+        {
+          field: "gap",
+          id: "panel/head",
+          why: "the row holds one node: gap needs two",
+        },
+      ]);
+    })
+);
+
+withPanel(
+  "names no breakpoint value of a layer equal to its own where its main component sets it otherwise below",
+  () =>
+    Effect.gen(function* () {
+      const answer = yield* tool("apply_operations", {
+        ops: [{ at: "md", id: "panel/body", op: "update", set: { gap: 8 } }],
+        route: "/home",
+      });
+      assert.notProperty(answer, "ignored");
+    })
+);
+
+withPanel(
+  "names a field inside an inserted instance's overrides that its layer lacks, by the layer's id on the page",
+  () =>
+    Effect.gen(function* () {
+      const { created, ignored } = yield* tool("apply_operations", {
+        ops: [panelPutIn("panel", { title: { gap: 8 } })],
+        route: "/home",
+      });
+      const [copy = ""] = created;
+      assert.notStrictEqual(copy, "panel");
+      assert.deepStrictEqual(ignored, [
+        { field: "gap", id: `${copy}/title`, why: "a text layer has no gap" },
+      ]);
+    })
+);
+
+withPanel(
+  "names a field inside the overrides of an instance put in a main component's tree (ADR 0153)",
+  () =>
+    Effect.gen(function* () {
+      const { ignored } = yield* tool("apply_operations", {
+        ops: [{ ...panelPutIn("inner", { head: { gap: 8 } }), parent: "r" }],
+        route: "component:Promo",
+      });
+      assert.deepStrictEqual(ignored, [
+        {
+          field: "gap",
+          id: "inner/head",
+          why: "the row holds one node: gap needs two",
+        },
+      ]);
+    })
+);

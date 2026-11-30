@@ -281,8 +281,9 @@ refactor and the board view left.
   the id it had (`applyOps`' `copies`), and its **inert fields**, as `ignored`: each field it set
   that did nothing, with why (a field the node's type lacks, by contracts' `NODE_FIELDS`, a gap or
   wrap with one node to space, a breakpoint's value that is the node's own with no smaller
-  breakpoint setting it otherwise, a value already set; a layer of an instance by its kind and
-  its instance override only), reported and never refused (`inert-fields.ts`).
+  breakpoint setting it otherwise, a value already set; a layer of an instance, updated or set in
+  the overrides of an instance put in, as its instance draws it, by its id on the page), reported
+  and never refused (`inert-fields.ts`).
 - **Canvas layout**: where frames go on a canvas, with one gap (contracts' `canvas-layout`): a
   new frame past every frame and its views, a copy or a state beside its page when nothing
   is there, a page the layout does not place yet where the editor draws it, a new view beside its

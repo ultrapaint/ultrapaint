@@ -1,3 +1,4 @@
+import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import {
   type AppComponentFile,
   COMPONENT_EXTENSION,
@@ -49,6 +50,7 @@ import {
   findNode,
   idsOf,
   isPageFile,
+  walk,
 } from "@ultrapaint/design-document/tree";
 import { CANVAS_FILE, ROOT_CANVAS } from "@ultrapaint/shared/canvas";
 import { slugOf } from "@ultrapaint/shared/path";
@@ -130,8 +132,14 @@ export interface ApplyStep {
   readonly tx: EditTransaction;
 }
 
-/** What operations did to a tree: it as they left it, and what they created, copied and found. */
-export type OpsApplied = ReturnType<typeof applyOps>;
+/**
+ * What operations did to a tree: it as they left it, and what they created, copied and found;
+ * with the app components read for them (`appFiles`), by name, which draw the layers they name
+ * and those of the instances they put in.
+ */
+export type OpsApplied = ReturnType<typeof applyOps> & {
+  readonly appFiles: ReadonlyMap<string, AppComponentFile>;
+};
 
 /** A step's transaction that reads as it does and writes nothing: to check what would be written. */
 const readOnly = (tx: EditTransaction): EditTransaction => ({
@@ -161,6 +169,8 @@ export interface ApplyOptions {
  * and as the editors were told it (ADR 0044).
  */
 export interface Applied extends AppliedChanges {
+  /** The app components read for the request's own edits, by name (`OpsApplied`). */
+  readonly appFiles: ReadonlyMap<string, AppComponentFile>;
   /** Each node the request's operations gave a new id, by the id it had, in their order. */
   readonly copies: readonly Copy[];
   readonly documents: readonly DocumentState[];
@@ -611,7 +621,8 @@ export class DocumentService extends Context.Service<
 
       /**
        * The app components the layers these operations name are drawn through (ADR 0114), by
-       * name: what tells a field a property sets from an instance override of it.
+       * name: what tells a field a property sets from an instance override of it. Those of the
+       * layers an instance put in overrides too, which draw what its overrides set (`inertFields`).
        */
       const layerFiles = Effect.fnUntraced(function* (
         tree: DesignNode,
@@ -665,7 +676,25 @@ export class DocumentService extends Context.Service<
             }
           }
         }
-        return (name: string) => files.get(name);
+        // The layers an app component's instance put in overrides, each read along its way.
+        const overridden = inserted.flatMap((put) =>
+          Array.from(walk(put)).flatMap((node) =>
+            node.type === "instance" && node.from === APP_FROM
+              ? Object.keys(node.overrides ?? {}).map((layer) => ({
+                  node,
+                  way: layer.split(LAYER_SEPARATOR),
+                }))
+              : []
+          )
+        );
+        for (const { node, way } of overridden) {
+          // Read only to tell what the overrides set that did nothing (`inertFields`): a
+          // component that cannot be read leaves its layers unjudged, never the edit refused.
+          yield* readAlong(node, way).pipe(
+            Effect.catchTag("Conflict", () => Effect.void)
+          );
+        }
+        return files;
       });
 
       /** Operations applied to a document's tree, as every edit of one applies them. */
@@ -674,8 +703,9 @@ export class DocumentService extends Context.Service<
         tree: DesignNode,
         ops: readonly DocOp[]
       ) {
-        const fileOfLayer = yield* layerFiles(tree, ops);
-        return yield* Effect.try({
+        const appFiles = yield* layerFiles(tree, ops);
+        const fileOfLayer = (name: string) => appFiles.get(name);
+        const applied = yield* Effect.try({
           catch: (error) =>
             new BadRequest({
               message:
@@ -699,6 +729,7 @@ export class DocumentService extends Context.Service<
                   : [op],
             }),
         });
+        return { ...applied, appFiles } satisfies OpsApplied;
       });
 
       /**
@@ -748,6 +779,7 @@ export class DocumentService extends Context.Service<
         const created: string[] = [];
         const copies: Copy[] = [];
         const found: Found[] = [];
+        const appFiles = new Map<string, AppComponentFile>();
         const touched: string[] = [];
         const label =
           input.label ??
@@ -796,6 +828,9 @@ export class DocumentService extends Context.Service<
             if (requested.has(change)) {
               copies.push(...result.copies);
               found.push(...result.found);
+              for (const [name, file] of result.appFiles) {
+                appFiles.set(name, file);
+              }
             }
             touched.push(change.doc);
           });
@@ -827,6 +862,7 @@ export class DocumentService extends Context.Service<
         );
         const changes = yield* Effect.forEach(documents, publish);
         return {
+          appFiles,
           changes,
           copies,
           created,
