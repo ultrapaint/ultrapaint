@@ -31,6 +31,16 @@ export interface FramePlacement {
   readonly y?: number | undefined;
 }
 
+/**
+ * The page a new frame goes beside (UP-171, ADR 0177): its path in the canvas, and the pages that
+ * may follow it on its row, which the new frame goes after (its states, the frames this turn put
+ * after it).
+ */
+export interface Beside {
+  readonly after: readonly string[];
+  readonly page: string;
+}
+
 /** What a new page is called, and the URL it serves if any. */
 export interface NewPage {
   readonly name: string;
@@ -60,10 +70,16 @@ export class PagesService extends Context.Service<
       canvas: string,
       frames: readonly FramePlacement[]
     ) => Effect.Effect<Record<string, FrameLayout>, PagesFailure>;
+    /**
+     * A new page from a template. Beside a page of its canvas, it is drawn at that page's size and
+     * preset, right after it on its row, the row's frames past it sliding right to make room
+     * (`placeBeside`); with none, it has no frame saved.
+     */
     readonly create: (
       canvas: string,
       page: NewPage,
-      templateId?: string
+      templateId?: string,
+      beside?: Beside
     ) => Effect.Effect<Page, PagesFailure>;
     /** A page from a document made elsewhere, with its frame sized as given. */
     readonly createWith: (
@@ -108,7 +124,14 @@ export class PagesService extends Context.Service<
     readonly delete: (
       ids: readonly string[]
     ) => Effect.Effect<readonly Page[], PagesFailure>;
-    readonly duplicate: (id: string) => Effect.Effect<Page, PagesFailure>;
+    /**
+     * A copy of the page with its frame and views, right after the page on its row, or after the
+     * pages of `after` that follow it there, the row making room (`placeBeside`).
+     */
+    readonly duplicate: (
+      id: string,
+      after?: readonly string[]
+    ) => Effect.Effect<Page, PagesFailure>;
     readonly list: Effect.Effect<PageList>;
     /** The layout of a canvas: its frames and the nodes on it. */
     readonly readCanvas: (

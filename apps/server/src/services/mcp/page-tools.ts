@@ -19,6 +19,7 @@ import { RepoPaths } from "../repo-paths.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { VariationsService } from "../variations.ts";
 import { makeLookup } from "./lookup.ts";
+import { makeSourcePageLookup } from "./source-page-lookup.ts";
 import {
   asJson,
   doing,
@@ -236,6 +237,7 @@ export const PageToolsLive = PageTools.toLayer(
       project,
     } = yield* makeLookup;
     const selected = yield* EditorSelection;
+    const sources = yield* makeSourcePageLookup;
 
     /** The variations of a page's root; none for a page that cannot be read. */
     const variationsOfPage = (doc: string) =>
@@ -272,9 +274,12 @@ export const PageToolsLive = PageTools.toLayer(
         template,
       }) {
         const id = yield* canvasOf(canvas);
+        const beside = yield* sources.forNewPage(id);
         const page = yield* pagesService((pages) =>
-          pages.create(id, { name, route }, template)
+          pages.create(id, { name, route }, template, beside)
         );
+        // The new page is the source now: the next goes after it.
+        yield* sources.placed(page.file);
         const state = yield* documents((d) => d.get(page.id));
         return {
           document: asJson(state.root),
@@ -299,7 +304,11 @@ export const PageToolsLive = PageTools.toLayer(
         canvas,
       }) {
         const page = yield* pageAt(route, canvas);
-        const copy = yield* pagesService((pages) => pages.duplicate(page.id));
+        const after = yield* sources.forCopy(page.file, page.canvas);
+        const copy = yield* pagesService((pages) =>
+          pages.duplicate(page.id, after)
+        );
+        yield* sources.placed(copy.file);
         return { file: copy.file };
       }),
 
@@ -391,11 +400,13 @@ export const PageToolsLive = PageTools.toLayer(
               )
             )
           );
+          yield* sources.worked({ page, takeOf });
           return { file: page.file };
         }
         const moved = yield* pagesService((pages) =>
           pages.rename(page.id, name)
         );
+        yield* sources.workedOn(moved.file);
         return { file: moved.file };
       }),
 
@@ -448,6 +459,7 @@ export const PageToolsLive = PageTools.toLayer(
         const changed = yield* pagesService((pages) =>
           pages.setRoute(page.id, url)
         );
+        yield* sources.workedOn(changed.file);
         return {
           file: changed.file,
           ...(changed.route !== undefined && { route: changed.route }),

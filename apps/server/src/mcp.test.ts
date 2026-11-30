@@ -27,6 +27,7 @@ import { canvasText } from "./services/canvas-files.ts";
 import { CommentsService } from "./services/comments.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { EditService } from "./services/edit.ts";
+import { EditorSelection } from "./services/editor-selection.ts";
 import { AskUser } from "./services/mcp/ask-user.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { GetScreenshot } from "./services/mcp/screenshot.ts";
@@ -1082,16 +1083,201 @@ describe("the tools for pages", () => {
       })
   );
 
-  inAProject("never refuses a frame only sized onto another", () =>
-    Effect.gen(function* () {
-      yield* pageAt("Plans", "/plans");
-      yield* tool("set_frame", {
-        frames: [{ route: "/home" }, { route: "/plans" }],
-      });
-      // Home grows over Plans, which starts at 1520.
-      yield* tool("set_frame", { frames: [{ route: "/home", width: 3000 }] });
-      assert.strictEqual((yield* framesNow)["home.page.json"]?.width, 3000);
-    })
+  inAProject(
+    "slides the frames on a row past a frame sized over them, in the same undo step (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        // Home grows over Plans, which starts at 1520: Plans and Pricing slide past it.
+        yield* tool("set_frame", { frames: [{ route: "/home", width: 3000 }] });
+        const frames = yield* framesNow;
+        assert.strictEqual(frames["home.page.json"]?.width, 3000);
+        assert.strictEqual(frames["plans.page.json"]?.x, 3080);
+        assert.strictEqual(frames["pricing.page.json"]?.x, 3080 + 1520);
+        assert.strictEqual((yield* journal).undoLabel, "Size Home");
+        // Made narrower, it leaves them where they are.
+        yield* tool("set_frame", { frames: [{ route: "/home", width: 800 }] });
+        assert.strictEqual((yield* framesNow)["plans.page.json"]?.x, 3080);
+      })
+  );
+
+  inAProject(
+    "refuses a sizing whose row would slide onto a frame the call places, writing nothing (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        const before = yield* canvasJson;
+        assert.include(
+          yield* refusal("set_frame", {
+            frames: [
+              { route: "/home", width: 2000 },
+              { route: "/pricing", x: 3040, y: 0 },
+            ],
+          }),
+          "designs/home.page.json would push its row onto designs/pricing.page.json"
+        );
+        assert.strictEqual(yield* canvasJson, before);
+      })
+  );
+
+  /** The frame of each page of the root canvas, by its file's name. */
+  const xs = Effect.map(framesNow, (frames) =>
+    Object.fromEntries(Object.entries(frames).map(([k, f]) => [k, f.x]))
+  );
+
+  inAProject(
+    "puts a new page right after the page the thread last read, at its size, the row sliding right (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        yield* tool("set_frame", {
+          frames: [{ preset: "tablet", route: "/home" }],
+        });
+        yield* tool("read_page", { route: "/home" }, "t1");
+        yield* tool("create_page", { name: "Sign in" }, "t1");
+        const frames = yield* framesNow;
+        // A gap past Home on the grid, at Home's size and preset.
+        assert.deepStrictEqual(frames["sign-in.page.json"], {
+          height: 1194,
+          preset: "tablet",
+          width: 834,
+          x: 912,
+          y: 0,
+        });
+        // Plans, at 1520, is now a gap past the new page, and Pricing slides as far.
+        assert.strictEqual(frames["plans.page.json"]?.x, 912 + 834 + 80);
+        assert.strictEqual(frames["pricing.page.json"]?.x, 1826 + 1520);
+        // One undo takes back the page and the slide.
+        assert.strictEqual((yield* journal).undoLabel, "Create Sign in");
+        yield* inProject(EditService, (e) => e.undo);
+        assert.strictEqual((yield* framesNow)["plans.page.json"]?.x, 1520);
+      })
+  );
+
+  inAProject(
+    "lines up a turn's new pages after their page in call order (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        yield* tool("read_page", { route: "/home" }, "t1");
+        for (const name of ["A", "B", "C", "D"]) {
+          yield* tool("create_page", { name }, "t1");
+        }
+        const at = yield* xs;
+        const step = 1440 + 80;
+        assert.deepStrictEqual(
+          ["a", "b", "c", "d", "plans", "pricing"].map(
+            (n) => at[`${n}.page.json`]
+          ),
+          [1, 2, 3, 4, 5, 6].map((n) => n * step)
+        );
+      })
+  );
+
+  inAProject(
+    "puts a turn's next new page beside the page the agent read next (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        yield* tool("read_page", { route: "/home" }, "t1");
+        yield* tool("create_page", { name: "A" }, "t1");
+        yield* tool("read_page", { route: "/pricing" }, "t1");
+        yield* tool("create_page", { name: "B" }, "t1");
+        const at = yield* xs;
+        const step = 1440 + 80;
+        // A after Home slid Plans and Pricing one place; B goes after Pricing.
+        assert.strictEqual(at["pricing.page.json"], 3 * step);
+        assert.strictEqual(at["b.page.json"], 4 * step);
+      })
+  );
+
+  /** Home, its state Open right after it, then Plans and Pricing, on one row; Home edited in t1. */
+  const homeWithAState = Effect.gen(function* () {
+    yield* tool("set_frame", { frames: [{ route: "/home" }] });
+    yield* inProject(PagesService, (p) =>
+      p.createState("home.page.json", "open")
+    );
+    yield* pageAt("Plans", "/plans");
+    yield* pageAt("Pricing", "/pricing");
+    const step = 1440 + 80;
+    yield* tool("set_frame", {
+      frames: [
+        { route: "/plans", x: 2 * step, y: 0 },
+        { route: "/pricing", x: 3 * step, y: 0 },
+      ],
+    });
+    yield* tool(
+      "apply_operations",
+      {
+        ops: [inserted({ role: "paragraph", text: "Hi", type: "text" })],
+        route: "/home",
+      },
+      "t1"
+    );
+    return step;
+  });
+
+  inAProject(
+    "puts a new page after the states that follow its page (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        const step = yield* homeWithAState;
+        yield* tool("create_page", { name: "New" }, "t1");
+        const at = yield* xs;
+        assert.strictEqual(at["home@open.page.json"], step);
+        assert.strictEqual(at["new.page.json"], 2 * step);
+        assert.strictEqual(at["plans.page.json"], 3 * step);
+      })
+  );
+
+  inAProject(
+    "puts a turn's copies of a page right after it, in call order (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        const step = yield* homeWithAState;
+        yield* tool("duplicate_page", { route: "/plans" }, "t1");
+        yield* tool("duplicate_page", { route: "/plans" }, "t1");
+        const at = yield* xs;
+        assert.deepStrictEqual(
+          [
+            at["plans.page.json"],
+            at["plans-2.page.json"],
+            at["plans-3.page.json"],
+            at["pricing.page.json"],
+          ],
+          [2 * step, 3 * step, 4 * step, 5 * step]
+        );
+      })
+  );
+
+  inAProject(
+    "puts a new page where it went before when no page was read, or the page is on another canvas (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        yield* tool("create_page", { name: "Loose" }, "t1");
+        assert.isUndefined((yield* framesNow)["loose.page.json"]);
+        const { id } = yield* tool("create_canvas", { name: "Archive" });
+        yield* tool("read_page", { route: "/home" }, "t1");
+        yield* tool("create_page", { canvas: id, name: "Elsewhere" }, "t1");
+        const layout = yield* inProject(PagesService, (p) => p.readCanvas(id));
+        assert.isUndefined(layout.frames["elsewhere.page.json"]);
+      })
+  );
+
+  inAProject(
+    "puts an outside agent's new page beside the page selected in the editor (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        yield* threeInARow;
+        yield* Effect.flatMap(EditorSelection, (s) =>
+          s.set([{ name: "Plans", ref: "/plans" }])
+        );
+        yield* tool("create_page", { name: "Next" });
+        const at = yield* xs;
+        assert.strictEqual(at["next.page.json"], 2 * (1440 + 80));
+        assert.strictEqual(at["pricing.page.json"], 3 * (1440 + 80));
+      })
   );
 
   inAProject("refuses a call that names pages of two canvases", () =>

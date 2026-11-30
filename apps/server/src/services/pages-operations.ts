@@ -5,16 +5,16 @@
  * and sends the editors the list it leaves.
  */
 import {
-  FRAME_GAP,
+  anchorOf,
   familyOf,
-  frameRight,
   pinnedFrames,
+  placeAtRowEnd,
+  placeBeside,
   placeFrame,
-  placeFrameAt,
 } from "@ultrapaint/contracts/canvas-layout";
 import type { PageDocument } from "@ultrapaint/contracts/document";
 import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
-import type { Page } from "@ultrapaint/contracts/pages";
+import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
 import {
   pageTemplates,
   renderTemplate,
@@ -31,7 +31,7 @@ import {
 } from "@ultrapaint/shared/route";
 import { Effect } from "effect";
 import type { CommentsService } from "./comments.ts";
-import type { NewPage } from "./pages.ts";
+import type { Beside, NewPage } from "./pages.ts";
 import { makePageMoves } from "./pages-moves.ts";
 import { type PagesReading, pathsIn } from "./pages-reading.ts";
 import { copyVariationsFile } from "./variations-file.ts";
@@ -64,6 +64,33 @@ const deleteLabel = (asked: readonly Page[], gone: readonly Page[]) => {
     : `Delete ${what}`;
 };
 
+/** A frame's size, preset and views, without its place. */
+const sizeOf = ({ x: _x, y: _y, ...size }: FrameLayout) => size;
+
+/**
+ * The frames once `key`, a new frame, is right after `beside`'s page and the pages following it,
+ * the row making room (`placeBeside`): `frames` as drawn, `size` the new frame's. Null when the
+ * page is not drawn there.
+ */
+const framesBeside = (
+  frames: Record<string, FrameLayout>,
+  beside: Beside,
+  key: string,
+  size: (page: FrameLayout) => Omit<FrameLayout, "x" | "y">
+) => {
+  const page = frames[beside.page];
+  if (!page) {
+    return null;
+  }
+  const placed = placeBeside(
+    frames,
+    anchorOf(frames, beside.page, beside.after),
+    key,
+    size(page)
+  );
+  return { ...frames, ...placed.slid, [key]: placed.frame };
+};
+
 export const makePageOperations = (
   reading: PagesReading,
   comments: CommentsService["Service"]
@@ -92,7 +119,8 @@ export const makePageOperations = (
     canvas: string,
     page: NewPage,
     document: PageDocument,
-    frame?: { readonly height: number; readonly width: number }
+    frame?: { readonly height: number; readonly width: number },
+    beside?: Beside
   ) {
     const name = page.name.trim();
     if (name === "") {
@@ -127,6 +155,16 @@ export const makePageOperations = (
               [pagePath]: placeFrame(frames, { ...frame, preset: "custom" }),
             };
           });
+        } else if (beside) {
+          // At the page's size and preset, without its views: a new take on that screen.
+          yield* updateFrames(tx, canvas, (saved) =>
+            framesBeside(
+              pinnedFrames(pathsIn(all, canvas), saved),
+              beside,
+              pagePath,
+              ({ views: _, ...size }) => sizeOf(size)
+            )
+          );
         }
         return { abs, pagePath };
       })
@@ -138,7 +176,8 @@ export const makePageOperations = (
   const create = Effect.fn("PagesService.create")(function* (
     canvas: string,
     page: NewPage,
-    templateId = "blank"
+    templateId = "blank",
+    beside?: Beside
   ) {
     // A template that is not there is a mistake to report, not a blank page to hand back.
     if (!pageTemplates.some((t) => t.id === templateId)) {
@@ -149,7 +188,9 @@ export const makePageOperations = (
     return yield* createWith(
       canvas,
       page,
-      renderTemplate(templateId, page.name.trim())
+      renderTemplate(templateId, page.name.trim()),
+      undefined,
+      beside
     );
   });
 
@@ -259,7 +300,10 @@ export const makePageOperations = (
     return yield* toPage(routed.page.canvas, routed.page.path, routed.abs);
   });
 
-  const duplicate = Effect.fn("PagesService.duplicate")(function* (id: string) {
+  const duplicate = Effect.fn("PagesService.duplicate")(function* (
+    id: string,
+    after: readonly string[] = []
+  ) {
     const copied = yield* edit.transaction("Duplicate a page", (tx) =>
       Effect.gen(function* () {
         const all = yield* list;
@@ -285,20 +329,15 @@ export const makePageOperations = (
         yield* copyVariationsFile(tx, page.file, paths.relative(target));
         // The copy serves no URL: two pages cannot serve one.
         yield* updateRoutes(tx, all, page.canvas, (routes) => routes);
-        yield* updateFrames(tx, page.canvas, (saved) => {
-          const frame = saved[page.path];
-          const frames = pinnedFrames(pathsIn(all, page.canvas), saved);
-          // Beside its page, unless another page or its views are drawn there.
-          return frame
-            ? {
-                ...frames,
-                [copyPath]: placeFrameAt(frames, {
-                  ...frame,
-                  x: frameRight(frame) + FRAME_GAP,
-                }),
-              }
-            : null;
-        });
+        // Right after its page, with its views, the row making room.
+        yield* updateFrames(tx, page.canvas, (saved) =>
+          framesBeside(
+            pinnedFrames(pathsIn(all, page.canvas), saved),
+            { after, page: page.path },
+            copyPath,
+            sizeOf
+          )
+        );
         return { copyPath, page, target };
       })
     );
@@ -344,29 +383,19 @@ export const makePageOperations = (
         );
         yield* updateCanvas(tx, page.canvas, (current) => {
           const listed = current.states ?? [];
-          const frame = current.frames[basePath];
           const frames = pinnedFrames(
             pathsIn(all, page.canvas),
             current.frames
           );
-          // To the right of everything on the page's row: a state reads across from its base.
-          // Past everything when another page or its views are drawn there.
-          const right = frame
-            ? Math.max(
-                ...Object.values(frames)
-                  .filter((f) => f.y === frame.y)
-                  .map(frameRight)
-              ) + FRAME_GAP
-            : 0;
+          const frame = frames[basePath];
+          // At the end of the page's row: a state reads across from its base. Past everything
+          // when another page or its views are there.
           return {
             ...current,
             frames: frame
               ? {
                   ...frames,
-                  [statePath]: placeFrameAt(frames, {
-                    ...frame,
-                    x: right,
-                  }),
+                  [statePath]: placeAtRowEnd(frames, basePath, sizeOf(frame)),
                 }
               : current.frames,
             states: listed.includes(name) ? listed : [...listed, name],

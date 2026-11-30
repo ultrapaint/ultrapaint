@@ -51,6 +51,7 @@ import {
   type VariationAt,
   type Where,
 } from "./lookup.ts";
+import { makeSourcePageLookup } from "./source-page-lookup.ts";
 import {
   AnyObject,
   asJson,
@@ -356,6 +357,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
     const events = yield* EventBus;
     const { canvasOf, documents, pagesOf, project, treeWhere, where } =
       yield* makeLookup;
+    const sources = yield* makeSourcePageLookup;
 
     /** Shows the calling thread's work on the nodes it changed; a take's on its thing (ADR 0098). */
     const showEdited = Effect.fnUntraced(function* (
@@ -702,6 +704,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         variation,
       }) {
         const at = yield* treeWhere({ canvas, loose, route, variation });
+        yield* sources.worked(at);
         const { doc } = at;
         // A node an agent writes may leave its ids out; they are made before the ops are read.
         // Node references the user pasted stand for their node ids.
@@ -867,10 +870,9 @@ export const DocumentToolsLive = DocumentTools.toLayer(
             "say which page with `route`, or pass `match` to search the canvas for a value"
           );
         }
-        return yield* treeRead(
-          yield* treeWhere({ canvas, node, route, variation }),
-          depth
-        );
+        const at = yield* treeWhere({ canvas, node, route, variation });
+        yield* sources.worked(at);
+        return yield* treeRead(at, depth);
       }),
     });
   })

@@ -22,6 +22,7 @@ import { RepoPaths } from "../repo-paths.ts";
 import { Screenshots } from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { type Given, makeLookup, type Where } from "./lookup.ts";
+import { makeSourcePageLookup } from "./source-page-lookup.ts";
 import {
   doing,
   missing,
@@ -87,6 +88,7 @@ export const screenshotTool = Effect.gen(function* () {
   const path = yield* Path.Path;
   const writeAtomic = makeWriteAtomic(fs, path);
   const { canvasOf, documents, pagesOf, project, where } = yield* makeLookup;
+  const sources = yield* makeSourcePageLookup;
 
   /** A node on the canvas, drawn inside the one placed there that holds it, at its own size. */
   const drawOnCanvas = Effect.fnUntraced(function* (
@@ -279,6 +281,7 @@ export const screenshotTool = Effect.gen(function* () {
     ...given
   }: typeof GetScreenshot.parametersSchema.Type) {
     const at = yield* where(given);
+    yield* sources.worked(at);
     return at.page === null
       ? yield* drawOnCanvas(at, width)
       : yield* drawPage(at.page, at.nodeId, width);

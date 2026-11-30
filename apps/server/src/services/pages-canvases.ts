@@ -11,6 +11,7 @@ import {
   onGrid,
   overlapsOf,
   pinnedFrames,
+  roomForGrown,
   sizeFrame,
 } from "@ultrapaint/contracts/canvas-layout";
 import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
@@ -531,6 +532,55 @@ export const makeCanvasOperations = (
     return frames;
   };
 
+  /**
+   * What a call's frames do to the rest, or why it is refused: a moved frame over another frame
+   * (ADR 0154), or a row slid onto a frame the call names. A frame only sized that grows over the
+   * next frame on its row slides that row right, in order (UP-171, ADR 0177, `roomForGrown`); the
+   * frames the call names stay where it puts them.
+   */
+  const arranged = (
+    drawnNow: Readonly<Record<string, FrameLayout>>,
+    frames: Readonly<Record<string, FrameLayout>>,
+    placements: readonly FramePlacement[],
+    moved: readonly string[]
+  ):
+    | {
+        readonly refused: readonly {
+          readonly key: string;
+          readonly onto: boolean;
+          readonly under: readonly string[];
+        }[];
+      }
+    | { readonly slid: Record<string, FrameLayout> } => {
+    const over = Object.entries(
+      overlapsOf({ ...drawnNow, ...frames }, [...new Set(moved)])
+    );
+    if (over.length > 0) {
+      return {
+        refused: over.map(([key, under]) => ({ key, onto: false, under })),
+      };
+    }
+    const named = placements.map((p) => p.path);
+    let slid: Record<string, FrameLayout> = {};
+    for (const { path: key, x, y } of placements) {
+      const grown = frames[key];
+      if (x !== undefined || y !== undefined || !grown) {
+        continue;
+      }
+      const room = roomForGrown(
+        { ...drawnNow, ...frames, ...slid, [key]: drawnNow[key] ?? grown },
+        key,
+        grown,
+        named
+      );
+      if (room.onto.length > 0) {
+        return { refused: [{ key, onto: true, under: room.onto }] };
+      }
+      slid = { ...slid, ...room.slid };
+    }
+    return { slid };
+  };
+
   const arrangeFrames = Effect.fn("PagesService.arrangeFrames")(function* (
     canvas: string,
     placements: readonly FramePlacement[]
@@ -559,31 +609,31 @@ export const makeCanvasOperations = (
           // The layout as the step reads it, so a frame written since the agent looked is not
           // put back, and one the call does not name stays where it is.
           const layout = yield* canvasIn(tx, canvas);
-          // A page with no frame saved is drawn after the saved ones, so it would move with a
-          // frame moved: a call that moves one saves it where it is drawn now, as the editor's
-          // own save does. A call that only sizes leaves it to follow, as before.
-          const before =
-            moved.length === 0
-              ? layout.frames
-              : pinnedFrames(drawn, layout.frames);
-          const frames = placeFrames(drawn, before, placements);
-          const over = Object.entries(
-            overlapsOf({ ...before, ...frames }, [...new Set(moved)])
-          );
-          if (over.length > 0) {
-            const fileOf = (key: string) =>
-              pages.find((p) => p.path === key)?.file ?? key;
-            const said = over.map(
-              ([key, under]) =>
-                `${fileOf(key)} would lie over ${under.map(fileOf).join(", ")}`
-            );
+          // Placed against every frame drawn. A page with no frame saved is drawn after the saved
+          // ones, so it would move with a frame moved or slid: a call that moves or slides one
+          // saves it where it is drawn now, as the editor's own save does. A call that only
+          // sizes, sliding nothing, leaves it to follow, as before.
+          const drawnNow = pinnedFrames(drawn, layout.frames);
+          const frames = placeFrames(drawn, drawnNow, placements);
+          const fileOf = (key: string) =>
+            pages.find((p) => p.path === key)?.file ?? key;
+          const result = arranged(drawnNow, frames, placements, moved);
+          if ("refused" in result) {
             return yield* new BadRequest({
-              message: `nothing moved: ${said.join("; ")}`,
+              message: `nothing moved: ${result.refused
+                .map(
+                  ({ key, onto, under }) =>
+                    `${fileOf(key)} would ${onto ? "push its row onto" : "lie over"} ${under.map(fileOf).join(", ")}`
+                )
+                .join("; ")}`,
             });
           }
+          const { slid } = result;
+          const pinned =
+            moved.length > 0 || Object.keys(slid).length > 0 ? drawnNow : {};
           yield* updateCanvas(tx, canvas, (now) => ({
             ...now,
-            frames: { ...now.frames, ...before, ...frames },
+            frames: { ...now.frames, ...pinned, ...slid, ...frames },
           }));
           return frames;
         })

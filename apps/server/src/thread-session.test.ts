@@ -19,6 +19,7 @@ import { OpenProject } from "./project.ts";
 import { DesignFiles } from "./services/design-files.ts";
 import { EditService } from "./services/edit.ts";
 import { History } from "./services/history.ts";
+import { SourcePages } from "./services/source-pages.ts";
 import { AgentDiscovery } from "./services/threads/agent-discovery.ts";
 import { ChatPreferences } from "./services/threads/chat-preferences.ts";
 import {
@@ -818,6 +819,58 @@ describe("a turn", () => {
           `Save @ ${HOME}`,
           `Gone @ ${HOME}`,
         ]);
+      })
+  );
+
+  selectedTest(
+    "starts each turn's source page at the page its prompt selected, and a steered selection replaces it (UP-171)",
+    () =>
+      Effect.gen(function* () {
+        const threads = yield* ThreadSessions;
+        const agents = yield* ScriptedAgents;
+        const sources = yield* SourcePages;
+        yield* agents.script({ steering: true });
+        const { id: threadId } = yield* threads.create({ agentId: "scripted" });
+        const fileNow = Effect.map(
+          sources.current(threadId),
+          (now) => now.file
+        );
+        const selected = [
+          {
+            file: HOME,
+            kind: "selection" as const,
+            name: "Hero",
+            nodeId: "c_2",
+          },
+        ];
+        yield* promptThread({
+          attachments: selected,
+          text: "three new directions",
+          threadId,
+        });
+        const agent = yield* agents.next;
+        const turn = yield* agent.nextTurn;
+        assert.strictEqual(yield* fileNow, HOME);
+        // The agent reads another page: the turn's work is about that one now.
+        yield* sources.worked(threadId, "designs/plans.page.json");
+        assert.strictEqual(yield* fileNow, "designs/plans.page.json");
+        // The person steers with Home selected again.
+        yield* promptThread({
+          attachments: selected,
+          followUp: "steer",
+          text: "beside this one",
+          threadId,
+        });
+        yield* turn.steered;
+        yield* threadWhen(threadId, (_, all) =>
+          prompts(all).includes("beside this one (steer)")
+        );
+        assert.strictEqual(yield* fileNow, HOME);
+        yield* turn.end();
+        // A new turn with nothing selected starts with no source page.
+        yield* send(threadId, "and another");
+        yield* agent.nextTurn;
+        assert.isUndefined(yield* fileNow);
       })
   );
 

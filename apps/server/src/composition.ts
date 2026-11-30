@@ -54,6 +54,7 @@ import { SetupService } from "./services/setup.ts";
 import { SetupSteps } from "./services/setup-steps.ts";
 import { SkillsService } from "./services/skills.ts";
 import { SnapshotStore } from "./services/snapshot-store.ts";
+import { SourcePages } from "./services/source-pages.ts";
 import { Storage } from "./services/storage.ts";
 import { ProjectStyleSystem } from "./services/style-system.ts";
 import { AgentConfigs } from "./services/threads/agent-configs.ts";
@@ -172,6 +173,8 @@ export const projectLayer = (
 export const Foundation = ProfileService.layer.pipe(
   // What the editor has selected, which the agents outside it may ask for (ADR 0083).
   Layer.provideMerge(EditorSelection.layer),
+  // Each thread's source page, which its session keeps and the tools read (UP-171).
+  Layer.provideMerge(SourcePages.layer),
   Layer.provideMerge(SnapshotStore.layer),
   Layer.provideMerge(Screenshots.layer),
   // Images from the web, for the editor's pictures (ADR 0166).

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
-import { overlapsOf } from "@ultrapaint/contracts/canvas-layout";
+import { onGrid, overlapsOf } from "@ultrapaint/contracts/canvas-layout";
 import type { CanvasLayout } from "@ultrapaint/contracts/pages";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import { renderTemplate } from "@ultrapaint/design-document/factories";
@@ -8,6 +8,7 @@ import { Effect, Fiber, FileSystem, Option, Stream } from "effect";
 import { EventBus } from "./events.ts";
 import { OpenProject } from "./project.ts";
 import { DesignSystemService } from "./services/design-system.ts";
+import { EditService } from "./services/edit.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { PagesService } from "./services/pages.ts";
 import { callTool, ProjectFixture, withProject } from "./testing/project.ts";
@@ -226,7 +227,7 @@ describe("a project in-process", () => {
     },
   };
   it.effect(
-    "puts a copy beside its page when that is free, else past every page",
+    "puts a copy right after its page and its views, the frames on its row past it sliding right to make room (UP-171)",
     () =>
       withProject({
         files: {
@@ -236,28 +237,39 @@ describe("a project in-process", () => {
       })(
         Effect.gen(function* () {
           const copy = yield* pages((p) => p.duplicate("pricing.page.json"));
-          const crowded = yield* pages((p) => p.duplicate("home.page.json"));
-          const frames = yield* framesNow;
-          // Nothing past Pricing: its copy goes beside it.
-          assert.deepStrictEqual(frames[copy.path], {
+          // Nothing past Pricing: its copy goes a gap past it.
+          assert.deepStrictEqual((yield* framesNow)[copy.path], {
             ...HOME_THEN_PRICING.frames["pricing.page.json"],
-            x: 1990 + 1440 + 80,
+            x: onGrid(1990 + 1440 + 80),
           });
-          // Pricing is beside Home: Home's copy, with its view, goes past Pricing's copy.
-          assert.deepStrictEqual(frames[crowded.path], {
+          const homeCopy = yield* pages((p) => p.duplicate("home.page.json"));
+          const frames = yield* framesNow;
+          // A gap past Home's view, on the grid's nearest line; Pricing and its copy slide past it
+          // by one distance, keeping their gap.
+          const x = onGrid(1910 + 80);
+          assert.deepStrictEqual(frames[homeCopy.path], {
             ...HOME_WITH_A_VIEW.frames["home.page.json"],
-            x: 3510 + 1440 + 80,
+            x,
           });
+          const by = x + 1910 + 80 - 1990;
+          assert.strictEqual(frames["pricing.page.json"]?.x, 1990 + by);
+          assert.strictEqual(frames[copy.path]?.x, onGrid(3510) + by);
+          assert.deepStrictEqual(overlapsOf(frames, Object.keys(frames)), {});
+          // One undo takes back the copy and the slide.
+          yield* Effect.flatMap(OpenProject, (project) =>
+            project.use(Effect.flatMap(EditService, (e) => e.undo))
+          );
+          assert.strictEqual((yield* framesNow)["pricing.page.json"]?.x, 1990);
         })
       )
   );
 
   it.effect(
-    "keeps a page with no frame saved where it is drawn when a copy, a state or a new frame is placed, and places them past it (UP-171)",
+    "keeps a page with no frame saved where it is drawn when a state or a new frame is placed, and places them past it (UP-171)",
     () =>
       withHomeView(
         Effect.gen(function* () {
-          // Plans has no frame saved: drawn a gap past Home's view, where a copy of Home goes.
+          // Plans has no frame saved: drawn a gap past Home's view.
           yield* pages((p) => p.create("", { name: "Plans" }, "blank"));
           const plans = {
             height: 900,
@@ -266,15 +278,10 @@ describe("a project in-process", () => {
             x: 1990,
             y: 0,
           };
-          const copy = yield* pages((p) => p.duplicate("home.page.json"));
-          assert.deepStrictEqual((yield* framesNow)["plans.page.json"], plans);
-          assert.strictEqual(
-            (yield* framesNow)[copy.path]?.x,
-            1990 + 1440 + 80
-          );
           const state = yield* pages((p) =>
             p.createState("home.page.json", "open")
           );
+          assert.deepStrictEqual((yield* framesNow)["plans.page.json"], plans);
           yield* pages((p) =>
             p.createWith(
               "",
@@ -285,7 +292,8 @@ describe("a project in-process", () => {
           );
           const frames = yield* framesNow;
           assert.deepStrictEqual(frames["plans.page.json"], plans);
-          assert.isDefined(frames[state.path]);
+          // At the end of Home's row, past Plans.
+          assert.strictEqual(frames[state.path]?.x, 1990 + 1440 + 80);
           assert.isDefined(frames["login.page.json"]);
           assert.deepStrictEqual(overlapsOf(frames, Object.keys(frames)), {});
         })

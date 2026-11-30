@@ -202,6 +202,177 @@ export const placeArrivals = (
   return placed;
 };
 
+/** Whether two boxes share some of the canvas's height: they are on one row. */
+const sameRow = (a: Box, b: Box) =>
+  a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** A frame's own box, without its views. */
+const frameBox = (f: FrameLayout): Box => ({
+  height: f.height,
+  width: f.width,
+  x: f.x,
+  y: f.y,
+});
+
+/**
+ * The frames on `key`'s row from `from` on, each by its bounds: those whose frame shares some
+ * height with `key`'s, and whose bounds start at or past `from`. A frame placed a few pixels off
+ * level is on the row.
+ */
+const rowFrom = (
+  frames: Frames,
+  key: string,
+  from: number
+): Record<string, Box> => {
+  const frame = frames[key];
+  if (!frame) {
+    return {};
+  }
+  const row = frameBox(frame);
+  return Object.fromEntries(
+    Object.entries(frames).flatMap(([other, f]) => {
+      const bounds = boundsOf(f);
+      return other !== key && sameRow(row, frameBox(f)) && bounds.x >= from
+        ? [[other, bounds] as const]
+        : [];
+    })
+  );
+};
+
+/** The frames `by` moves, each moved right by its distance. */
+const slidBy = (
+  frames: Frames,
+  by: Readonly<Record<string, number>>
+): Record<string, FrameLayout> =>
+  Object.fromEntries(
+    Object.entries(by).flatMap(([key, distance]) => {
+      const f = frames[key];
+      return f ? [[key, { ...f, x: f.x + distance }] as const] : [];
+    })
+  );
+
+/**
+ * The frame a new frame beside `source` goes after (UP-171): the source, or the last of the run
+ * of frames that follow it on its row, the next one each time, while each is one of `after` (its
+ * states, the frames this turn put after it).
+ */
+export const anchorOf = (
+  frames: Frames,
+  source: string,
+  after: readonly string[]
+): string => {
+  let anchor = source;
+  const seen = new Set([source]);
+  for (let frame = frames[anchor]; frame; frame = frames[anchor]) {
+    const [next] = Object.keys(rowFrom(frames, source, frameRight(frame)))
+      .filter((key) => !seen.has(key))
+      .sort((a, b) => (frames[a]?.x ?? 0) - (frames[b]?.x ?? 0));
+    if (!(next && after.includes(next))) {
+      break;
+    }
+    anchor = next;
+    seen.add(anchor);
+  }
+  return anchor;
+};
+
+/**
+ * A new frame `key` right beside `anchor` (UP-171): a gap past its bounds, level with its top,
+ * on the grid. The frames on the anchor's row past it slide right just far enough to fit it,
+ * each with its views, by one distance, so they keep their order and gaps (`roomFor`); frames on
+ * other rows stay. When the new frame or one slid would still lie over a frame, nothing slides
+ * and the new frame goes where `placeFrame` puts it, past everything.
+ */
+export const placeBeside = (
+  frames: Frames,
+  anchor: string,
+  key: string,
+  frame: Omit<FrameLayout, "x" | "y">
+): { frame: FrameLayout; slid: Record<string, FrameLayout> } => {
+  const at = frames[anchor];
+  const past = { frame: placeFrame(frames, frame), slid: {} };
+  if (!at) {
+    return past;
+  }
+  const placed: FrameLayout = {
+    ...frame,
+    x: onGrid(frameRight(at) + FRAME_GAP),
+    y: at.y,
+  };
+  const slid = slidBy(
+    frames,
+    roomFor(boundsOf(placed), rowFrom(frames, anchor, frameRight(at)))
+  );
+  const over = overlapsOf({ ...frames, ...slid, [key]: placed }, [
+    key,
+    ...Object.keys(slid),
+  ]);
+  return Object.keys(over).length > 0 ? past : { frame: placed, slid };
+};
+
+/**
+ * A state's frame (ADR 0030): at the end of its page's row, level with the page, a gap past every
+ * frame on the row; past everything when it or its views would crowd a frame there.
+ */
+export const placeAtRowEnd = (
+  frames: Frames,
+  page: string,
+  frame: Omit<FrameLayout, "x" | "y">
+): FrameLayout => {
+  const base = frames[page];
+  if (!base) {
+    return placeFrame(frames, frame);
+  }
+  const row = Object.values(rowFrom(frames, page, Number.NEGATIVE_INFINITY));
+  const end = Math.max(frameRight(base), ...row.map((b) => b.x + b.width));
+  return placeFrameAt(frames, { ...frame, x: end + FRAME_GAP, y: base.y });
+};
+
+/**
+ * Room made on its row for a frame `key` sized to `grown` (UP-171): when its bounds come to lie
+ * over a frame on its row past it, that frame and the ones after it slide right by one distance,
+ * as `placeBeside` makes room. `fixed` frames (those a call places itself) never slide: `onto`
+ * names those a slid frame would lie over. When a slid frame would lie over any other frame,
+ * nothing slides. A frame that shrinks, or grows over nothing, moves nothing, and frames of other
+ * rows never move: its row is read before it grows, so a frame made taller slides no row below.
+ */
+export const roomForGrown = (
+  frames: Frames,
+  key: string,
+  grown: FrameLayout,
+  fixed: readonly string[]
+): { onto: string[]; slid: Record<string, FrameLayout> } => {
+  const before = frames[key];
+  const none = { onto: [], slid: {} };
+  if (!before) {
+    return none;
+  }
+  const after = { ...frames, [key]: grown };
+  // Its row as it was: a frame made taller does not join the row below.
+  const row = Object.fromEntries(
+    Object.entries(rowFrom(frames, key, boundsOf(before).x)).filter(
+      ([other]) => !fixed.includes(other)
+    )
+  );
+  const block = boundsOf(grown);
+  if (!Object.values(row).some((box) => intersects(block, box))) {
+    return none;
+  }
+  const slid = slidBy(after, roomFor(block, row));
+  const over = overlapsOf({ ...after, ...slid }, Object.keys(slid));
+  const onto = [
+    ...new Set(
+      Object.values(over)
+        .flat()
+        .filter((other) => fixed.includes(other))
+    ),
+  ];
+  if (onto.length > 0) {
+    return { onto, slid: {} };
+  }
+  return Object.keys(over).length > 0 ? none : { onto: [], slid };
+};
+
 /**
  * The frame the editor draws a page of `paths` in: its saved one, or where `canvasFrames` puts
  * it, after the others when the list does not have it yet.

@@ -290,15 +290,22 @@ refactor and the board view left.
   the overrides of an instance put in, as its instance draws it, by its id on the page), reported
   and never refused (`inert-fields.ts`).
 - **Canvas layout**: where frames go on a canvas, with one gap (contracts' `canvas-layout`): a
-  new frame past every frame and its views, a copy or a state beside its page when nothing is
-  there, a page brought from another canvas at the place it was drawn when it lies over nothing
-  there (`placeArrivals`), each placed against every frame drawn, saved or not (ADR 0175); a page
-  the layout does not place yet where the editor draws it, and saved there once a step saves a
-  frame (`pinnedFrames`); a new view beside its page and the view's name; the canvas's **grid**
-  (`GRID`, 8 px, `onGrid`), a frame's **bounds** (the box it takes with its views, `boundsOf`),
+  new frame right after its **source page** on that page's row, the row's frames past it sliding
+  right to make room in the same undo step (`anchorOf`, `placeBeside`, ADR 0177), or past every
+  frame and its views when that would still lie over one; a copy right after its page, a state at
+  the end of its page's row (`placeAtRowEnd`), a page brought from another canvas at the place it
+  was drawn when it lies over nothing there (`placeArrivals`), each placed against every frame
+  drawn, saved or not (ADR 0175); a page the layout does not place yet where the editor draws it,
+  and saved there once a step saves a frame (`pinnedFrames`); a new view beside its page and the
+  view's name; the canvas's **grid** (`GRID`, 8 px, `onGrid`), a frame's **bounds** (the box it
+  takes with its views, `boundsOf`), a frame's **row** (the frames sharing some of its height),
   and the frames a moved one lies over (`overlapsOf`). An agent **arranges** a canvas with
-  `set_frame`: the frames of one call sized and placed in one undo step, a move onto another
-  frame refused (ADR 0154).
+  `set_frame`: the frames of one call sized and placed in one undo step, a move onto another frame
+  refused (ADR 0154), a frame sized over the next on its row sliding that row (`roomForGrown`).
+- **Source page**: the page a thread's turn is about, which a new frame goes beside (ADR 0177,
+  the server's `SourcePages`): the page its agent last read or edited in the turn, else the page
+  the prompt's selection is on; for an agent outside the editor, the first page in the editor's
+  selection. A prompt that opens a turn starts it again.
 - **History**: Ultrapaint's own record of how the design files changed (ADR 0087), git or not:
   a list of **points**, each the designs right after the person's edits, an agent's **turn**,
   files changed from **outside**, or a **restore**, kept in the `history` namespace of the tool's

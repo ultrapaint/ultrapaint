@@ -65,6 +65,7 @@ import { History } from "../history.ts";
 import { McpAccess } from "../mcp/access.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { ReviewLoop, type ToDesigner } from "../review/review-loop.ts";
+import { SourcePages } from "../source-pages.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { type TreeStamp, WorkingTree } from "../working-tree.ts";
 import { AgentConfigs } from "./agent-configs.ts";
@@ -350,6 +351,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
   const launcher = yield* AgentLauncher;
   const access = yield* McpAccess;
   const reviews = yield* ReviewLoop;
+  const sourcePages = yield* SourcePages;
   const { mcp: mcpEnabled } = yield* ServerConfig;
   const project = yield* OpenProject;
   /**
@@ -979,6 +981,8 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         { _tag: "Prompted" },
         prompted(thread, input, earlier, purpose ?? undefined)
       );
+      // The turn's work is about the page its prompt selected, until the agent reads another.
+      yield* sourcePages.opened(threadId, input.attachments);
       // The request returns now. Whatever the agent takes to start is part of the turn, and
       // the turn reports through the transcript.
       yield* turn.begin(openTurn(thread, input, earlier, blocks), projectScope);
@@ -1118,6 +1122,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       if ((yield* taking.withPermit(takeQueued(queued.id))) === null) {
         return;
       }
+      yield* sourcePages.steered(threadId, queued.attachments);
       yield* store.push(threadId, {
         at: yield* Clock.currentTimeMillis,
         attachments: labels,
@@ -1592,6 +1597,7 @@ export class ThreadSessions extends Context.Service<
     ThreadSessions,
     Effect.gen(function* () {
       const serviceScope = yield* Effect.scope;
+      const sourcePages = yield* SourcePages;
       /**
        * Runs work to completion even if the caller goes away. RPC handlers are interrupted when
        * their socket closes (a page reload is enough), and a session start or the opening of a
@@ -1671,7 +1677,10 @@ export class ThreadSessions extends Context.Service<
             detached(
               Effect.ensuring(
                 effect,
-                Effect.sync(() => sessions.delete(threadId))
+                Effect.andThen(
+                  Effect.sync(() => sessions.delete(threadId)),
+                  sourcePages.forget(threadId)
+                )
               )
             )
         ),

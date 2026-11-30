@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  anchorOf,
   boundsOf,
   boxesOf,
   canvasFrames,
@@ -13,10 +14,13 @@ import {
   overlapsOf,
   pinnedFrames,
   placeArrivals,
+  placeAtRowEnd,
+  placeBeside,
   placeFrame,
   placeFrameAt,
   placeView,
   roomFor,
+  roomForGrown,
   sizeFrame,
   viewIdFor,
   viewsAt,
@@ -347,6 +351,140 @@ describe("placeArrivals", () => {
     );
     expect(placed.a).toEqual(frame(0, 2000));
     expect(placed.b).toEqual(frame(1520 + 390 + FRAME_GAP, 0));
+  });
+});
+
+describe("a new frame beside a page (placeBeside, UP-171)", () => {
+  const phone = { height: 844, preset: "custom", width: 390 } as const;
+  // Sign in, its view, then Plans and Pricing on its row; Footer on the row below.
+  const signIn = frame(0, 0, 1440, 900, [view("w390", 1520, 0)]);
+  const plans = frame(2400, 0);
+  const pricing = frame(3920, 0);
+  const footer = frame(2400, 1200);
+
+  it("lands a gap past the anchor's bounds, level with its top, on the grid", () => {
+    const off = frame(3, 101, 1437, 900);
+    expect(placeBeside({ off }, "off", "new", phone).frame).toEqual({
+      ...phone,
+      x: 1520,
+      y: 101,
+    });
+  });
+
+  it("slides the frames on the row past it by one distance, each with its views, keeping their gaps", () => {
+    const withView = frame(2400, 0, 1440, 900, [view("w390", 1520, 0)]);
+    const { frame: placed, slid } = placeBeside(
+      { footer, plans: withView, pricing: frame(4400, 0), signIn },
+      "signIn",
+      "new",
+      phone
+    );
+    // A gap past Sign in's view, on the grid's nearest line.
+    const x = onGrid(1910 + FRAME_GAP);
+    expect(placed).toEqual({ ...phone, x, y: 0 });
+    // Plans goes a gap past the new frame; Pricing, which its view would crowd, as far.
+    const by = x + 390 + FRAME_GAP - 2400;
+    expect(slid).toEqual({
+      plans: { ...withView, x: 2400 + by },
+      pricing: frame(4400 + by, 0),
+    });
+  });
+
+  it("leaves the frames of other rows, and a row with room, where they are", () => {
+    expect(
+      placeBeside({ footer, pricing, signIn }, "signIn", "new", phone).slid
+    ).toEqual({});
+  });
+
+  it("counts a frame a few pixels off level as on the row", () => {
+    const { slid } = placeBeside(
+      { plans: frame(2000, 8), signIn },
+      "signIn",
+      "new",
+      phone
+    );
+    expect(Object.keys(slid)).toEqual(["plans"]);
+  });
+
+  it("goes past everything, nothing slid, when it would still lie over a frame on another row", () => {
+    // A frame on the row above, its view reaching down into the spot.
+    const above = frame(1990, -1500, 400, 400, [
+      view("w390", 0, 500, 390, 1500),
+    ]);
+    const frames = { above, plans, signIn };
+    expect(placeBeside(frames, "signIn", "new", phone)).toEqual({
+      frame: placeFrame(frames, phone),
+      slid: {},
+    });
+  });
+});
+
+describe("the frame a new frame goes after (anchorOf)", () => {
+  const home = frame(0, 0);
+  const open = frame(1520, 0);
+  const empty = frame(3040, 8);
+  const other = frame(4560, 0);
+
+  it("is the source, past the run of its followers on its row", () => {
+    const frames = { empty, home, open, other };
+    expect(anchorOf(frames, "home", [])).toBe("home");
+    expect(anchorOf(frames, "home", ["open", "empty"])).toBe("empty");
+    // A frame that does not follow ends the run.
+    expect(anchorOf(frames, "home", ["empty"])).toBe("home");
+  });
+});
+
+describe("a state at the end of its page's row (placeAtRowEnd)", () => {
+  it("goes a gap past every frame on the row, one a little off level too", () => {
+    const home = frame(0, 0);
+    const placed = placeAtRowEnd(
+      { home, low: frame(5000, 1200), off: frame(1600, 16) },
+      "home",
+      home
+    );
+    expect(placed).toEqual(frame(1600 + 1440 + FRAME_GAP, 0));
+  });
+});
+
+describe("room made for a frame grown (roomForGrown, UP-171)", () => {
+  const home = frame(0, 0);
+  const plans = frame(1520, 0);
+  const pricing = frame(3040, 0);
+  const low = frame(1520, 1200);
+
+  it("slides the row past a frame grown over it", () => {
+    const grown = { ...home, width: 2000 };
+    expect(
+      roomForGrown({ home, low, plans, pricing }, "home", grown, [])
+    ).toEqual({
+      onto: [],
+      slid: { plans: frame(2080, 0), pricing: frame(3600, 0) },
+    });
+  });
+
+  it("moves nothing for a frame shrunk", () => {
+    expect(
+      roomForGrown({ home, plans }, "home", { ...home, width: 800 }, []).slid
+    ).toEqual({});
+  });
+
+  it("moves nothing on the row below for a frame made taller over it", () => {
+    const below = frame(0, 1000);
+    expect(
+      roomForGrown(
+        { below, home, low: frame(1520, 1000) },
+        "home",
+        { ...home, height: 1500 },
+        []
+      ).slid
+    ).toEqual({});
+  });
+
+  it("never slides a frame the call places, and names one a slide would land on", () => {
+    const grown = { ...home, width: 2000 };
+    expect(
+      roomForGrown({ home, plans, pricing }, "home", grown, ["pricing"])
+    ).toEqual({ onto: ["pricing"], slid: {} });
   });
 });
 
