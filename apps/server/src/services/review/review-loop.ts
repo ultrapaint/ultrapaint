@@ -612,8 +612,15 @@ export class ReviewLoop extends Context.Service<
         const sameAgent = lineup?.models.find(
           (m) => ofItsAgent(m) && !state.inRound.has(formatReviewModel(m))
         );
-        const next =
-          sameAgent ?? standInFor(review.models, model, state.inRound);
+        // With none chosen, never a model refused meanwhile, perhaps in another thread's review.
+        const candidates = review.chosen
+          ? review.models
+          : review.models.filter(
+              (m) =>
+                formatReviewModel(m) === formatReviewModel(model) ||
+                !refused.has(formatReviewModel(m))
+            );
+        const next = sameAgent ?? standInFor(candidates, model, state.inRound);
         if (lineup !== undefined) {
           const key = formatReviewModel(model);
           review.models = review.models.flatMap((m) => {
