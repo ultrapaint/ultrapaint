@@ -21,6 +21,12 @@ the server's instructions), 0015 (`/implement`), 0019 (page states beside varian
 > writes the repository, a design thread's too; the purpose decides the briefing and the review,
 > and `/implement` in a running design thread runs the task.
 
+> Amended 2026-11-30 (UP-234): `handoff`'s `list` gives every design, those marked ready,
+> implemented or changed first and the drafts after them, under their canvas where the project
+> has several, and ends with how to read one; `read` takes the page's canvas with its target.
+> `list_comments` without a canvas lists every canvas's comments, each with its canvas. Ready
+> still means what it meant: only the person marks it.
+
 ## Context
 
 `/implement` put a page's whole tree in a prompt and kept nothing: the next change to the design

@@ -24,6 +24,7 @@ import {
   type ProjectServices,
 } from "./project.ts";
 import { canvasText } from "./services/canvas-files.ts";
+import { CommentsService } from "./services/comments.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { EditService } from "./services/edit.ts";
 import { AskUser } from "./services/mcp/ask-user.ts";
@@ -1237,6 +1238,99 @@ describe("the tools for pages", () => {
 });
 
 describe("the tools for canvases", () => {
+  /** A comment on a page of a canvas, as the designer leaves one. */
+  const commentOn = (canvas: string, page: string, text: string) =>
+    inProject(CommentsService, (c) =>
+      c.create({ canvas, element: null, nodeId: null, page, text, x: 0, y: 0 })
+    );
+
+  /** Home's comment, a canvas Marketing with a page Pricing commented on, and Marketing's id. */
+  const commentsOnTwoCanvases = Effect.gen(function* () {
+    const home = yield* commentOn("", "home.page.json", "Bigger heading");
+    const { id } = yield* tool("create_canvas", { name: "Marketing" });
+    yield* tool("create_page", { canvas: id, name: "Pricing" });
+    const pricing = yield* commentOn(id, "pricing.page.json", "Three plans");
+    return { home, id, pricing };
+  });
+
+  inAProject(
+    "lists and answers the comments of a project with one canvas without naming it, as before (UP-234)",
+    () =>
+      Effect.gen(function* () {
+        const home = yield* commentOn("", "home.page.json", "Bigger heading");
+        assert.deepStrictEqual((yield* tool("list_comments", {})).comments, [
+          {
+            element: null,
+            id: home.id,
+            page: "home.page.json",
+            replies: 0,
+            resolved: false,
+            text: "Bigger heading",
+          },
+        ]);
+        assert.deepStrictEqual(
+          yield* tool("reply_to_comment", { id: home.id, text: "Looking" }),
+          { replies: 1 }
+        );
+      })
+  );
+
+  inAProject(
+    "lists the open comments of every canvas when none is named, each with its canvas (UP-234)",
+    () =>
+      Effect.gen(function* () {
+        const { home, id, pricing } = yield* commentsOnTwoCanvases;
+        const done = yield* commentOn(id, "pricing.page.json", "Done already");
+        yield* tool("resolve_comment", { canvas: id, id: done.id });
+        assert.deepStrictEqual(
+          (yield* tool("list_comments", {})).comments.map((c) => [
+            c.canvas,
+            c.id,
+            c.text,
+          ]),
+          [
+            ["", home.id, "Bigger heading"],
+            [id, pricing.id, "Three plans"],
+          ]
+        );
+      })
+  );
+
+  inAProject(
+    "lists a named canvas's comments alone, without saying their canvas (UP-234)",
+    () =>
+      Effect.gen(function* () {
+        const { id } = yield* commentsOnTwoCanvases;
+        assert.deepStrictEqual(
+          (yield* tool("list_comments", { canvas: id })).comments.map((c) => [
+            c.canvas,
+            c.text,
+          ]),
+          [[undefined, "Three plans"]]
+        );
+      })
+  );
+
+  inAProject(
+    "answers a comment of a project with several canvases by the canvas the list gave (UP-234)",
+    () =>
+      Effect.gen(function* () {
+        const { id, pricing } = yield* commentsOnTwoCanvases;
+        assert.include(
+          yield* refusal("reply_to_comment", { id: pricing.id, text: "On it" }),
+          "several canvases"
+        );
+        assert.deepStrictEqual(
+          yield* tool("reply_to_comment", {
+            canvas: id,
+            id: pricing.id,
+            text: "On it",
+          }),
+          { replies: 1 }
+        );
+      })
+  );
+
   inAProject("finds the links that lead nowhere", () =>
     Effect.gen(function* () {
       yield* pageAt("Plans", "/plans");

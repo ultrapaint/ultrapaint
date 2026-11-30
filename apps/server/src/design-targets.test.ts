@@ -684,3 +684,94 @@ describe("a system component's own variant members, changed through handoff (ADR
     );
   });
 });
+
+describe("handoff's list, drafts included (UP-234)", () => {
+  /** A canvas Marketing with a page, made through the tools; its id. */
+  const marketingWith = (name: string, route: string) =>
+    Effect.gen(function* () {
+      const { id } = yield* callTool(EditorTools, "create_canvas", {
+        name: "Marketing",
+      });
+      yield* callTool(EditorTools, "create_page", { canvas: id, name, route });
+      return id;
+    });
+
+  eachTest(ProjectTest())((it) => {
+    it.effect(
+      "lists the drafts when nothing is marked ready, with how to read one, without a canvas heading on one canvas",
+      () =>
+        Effect.gen(function* () {
+          assert.strictEqual(
+            yield* handoff({ action: "list" }),
+            [
+              "- home.page.json (Home): draft",
+              '1 page is a draft, none marked ready; read one with action "read" and its target.',
+            ].join("\n")
+          );
+        })
+    );
+
+    it.effect(
+      "lists what is marked ready first and the drafts after it, by canvas when there are several",
+      () =>
+        Effect.gen(function* () {
+          yield* marketingWith("Pricing", "/pricing");
+          yield* callTool(EditorTools, "create_page", {
+            canvas: "",
+            name: "Orders",
+            route: "/orders",
+          });
+          yield* project(ImplementationService, (i) =>
+            i.setReady("orders.page.json", true)
+          );
+          assert.strictEqual(
+            yield* handoff({ action: "list" }),
+            [
+              'Canvas "" (Designs):',
+              "- orders.page.json (Orders): ready",
+              "",
+              'Canvas "" (Designs):',
+              "- home.page.json (Home): draft",
+              'Canvas "marketing" (Marketing):',
+              "- marketing/pricing.page.json (Pricing): draft",
+              '2 pages are drafts, not marked ready; read one with action "read", its target and its canvas.',
+            ].join("\n")
+          );
+        })
+    );
+
+    it.effect(
+      "reads a listed draft by its target and its canvas, where a page of another canvas answers to the target too",
+      () =>
+        Effect.gen(function* () {
+          const id = yield* marketingWith("Home", "/home");
+          assert.include(
+            yield* handoff({ action: "list" }),
+            `Canvas "${id}" (Marketing):\n- ${id}/home.page.json (Home): draft`
+          );
+          assert.include(
+            yield* refusal({ action: "read", target: "home.page.json" }),
+            "several canvases"
+          );
+          assert.include(
+            yield* handoff({
+              action: "read",
+              canvas: "",
+              target: "home.page.json",
+            }),
+            "Implement the page Home of the design"
+          );
+        })
+    );
+
+    it.effect("says when the project has no pages at all", () =>
+      Effect.gen(function* () {
+        yield* callTool(EditorTools, "delete_page", { route: "/home" });
+        assert.strictEqual(
+          yield* handoff({ action: "list" }),
+          "Nothing to implement yet: the project has no pages."
+        );
+      })
+    );
+  });
+});

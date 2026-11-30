@@ -159,8 +159,8 @@ too, and so does a system component's look, one part's style at a place at a tim
 ${TOOLS.get_component} has its parts and its look).
 Token values are the design system's, never a stylesheet's. Before designing,
 read the design skill, the resource ${skillUri(CORE_FILE)}: it names the references it needs.
-To implement a design, ${handoffCall("list")} says what is ready or changed since it was implemented,
-and "read" with its target gives the task, which says the rest. What the code must do that a design
+To implement a design, ${handoffCall("list")} says what there is to implement, the drafts after
+what is ready or changed, and "read" with its target gives the task, which says the rest. What the code must do that a design
 cannot show (a permission, a validation, a call) is written down with "note", on a page's node or a
 component (target component:Button, node a part).`;
 
