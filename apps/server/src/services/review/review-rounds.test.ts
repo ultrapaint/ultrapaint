@@ -16,7 +16,10 @@ import {
   fixedBeforeOf,
   handsToAll,
   mergeFound,
+  onPart,
   type PageAnswer,
+  partsOf,
+  partsResult,
   refusesModel,
   requestOf,
   reviewerResult,
@@ -26,6 +29,8 @@ import {
   shownRequest,
   standInFor,
   strongestOf,
+  TIMED_OUT,
+  UNREADABLE,
 } from "./review-rounds.ts";
 
 const user = (id: string, text: string, review?: string): ThreadItem => ({
@@ -505,6 +510,144 @@ describe("a page reviewed without its picture (UP-221)", () => {
     ];
     const [merged] = reviewerResult(pages, both, who).found;
     expect(merged?.withoutPicture).toBe(false);
+  });
+});
+
+describe("a review in parts (UP-249)", () => {
+  const pages = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      file: `designs/p${i}.page.json`,
+      route: `/p${i}`,
+    }));
+  const who = { key: "opus", name: "Opus" };
+  const files = (part: readonly { readonly file: string }[]) =>
+    part.map((p) => p.file);
+  const major = (title: string) => ({
+    ...finding,
+    category: "content" as const,
+    severity: "major" as const,
+    title,
+  });
+  const [first = [], second = []] = partsOf(pages(7));
+  /** A page's answer: a major shared by the first page of each part, and three minors its own. */
+  const answerOn = (page: { readonly file: string; readonly route: string }) =>
+    answer({
+      findings: [
+        ...(page.file === first[0]?.file || page.file === second[0]?.file
+          ? [major("No error state")]
+          : []),
+        ...["One", "Two", "Three"].map((n) => ({
+          ...finding,
+          title: `${n} on ${page.route}`,
+        })),
+      ],
+      page: page.file,
+      signOff: { done: false, left: "" },
+    });
+  const merged = partsResult(
+    [
+      { answers: first.map(answerOn), pages: first },
+      // Unnamed, as a model may answer: matched to its own part's pages in order.
+      {
+        answers: second.map((p) => ({ ...answerOn(p), page: undefined })),
+        pages: second,
+      },
+    ],
+    who
+  );
+
+  it("cuts a round's pages in its order, five at most a part", () => {
+    expect(partsOf(pages(7)).map(files)).toEqual([
+      files(pages(7).slice(0, 5)),
+      files(pages(7).slice(5)),
+    ]);
+    expect(partsOf(pages(11)).map((p) => p.length)).toEqual([5, 5, 1]);
+  });
+
+  it("gives five pages or fewer as one part", () => {
+    expect(partsOf(pages(5)).map(files)).toEqual([files(pages(5))]);
+  });
+
+  it("scores a model's parts as one answer over all their pages", () => {
+    expect(merged?.result).toEqual(
+      reviewerResult(pages(7), pages(7).map(answerOn), who).result
+    );
+  });
+
+  it("gives a problem two parts share once, naming its pages", () => {
+    const shared = merged?.found.filter(
+      (f) => f.finding.title === "No error state"
+    );
+    expect(shared?.map((f) => f.files)).toEqual([
+      ["designs/p0.page.json", "designs/p5.page.json"],
+    ]);
+  });
+
+  it("keeps each page's minors as its part gave them", () => {
+    const minorsOn = (file: string) =>
+      merged?.found.filter(
+        (f) => f.finding.severity === "minor" && f.files?.includes(file)
+      ).length;
+    expect(pages(7).map((p) => minorsOn(p.file))).toEqual([
+      3, 3, 3, 3, 3, 3, 3,
+    ]);
+  });
+
+  it("scores a model on the parts that answered, naming the pages of one that didn't", () => {
+    const given = first.map(answerOn);
+    const result = partsResult(
+      [
+        { answers: given, pages: first },
+        { failed: TIMED_OUT, pages: second },
+      ],
+      who
+    );
+    expect(result?.result).toEqual(reviewerResult(first, given, who).result);
+    expect(result?.patch.unreviewed).toBe(
+      `Didn't review /p5, /p6: ${TIMED_OUT}`
+    );
+    expect(merged?.patch.unreviewed).toBeUndefined();
+  });
+
+  it("gives no answer when every part failed: the model has no score", () => {
+    expect(
+      partsResult(
+        [
+          { failed: TIMED_OUT, pages: first },
+          { failed: UNREADABLE, pages: second },
+        ],
+        who
+      )
+    ).toBeUndefined();
+  });
+
+  const on = (title: string, filesOn?: readonly string[]) => ({
+    title,
+    ...(filesOn && { pages: filesOn }),
+  });
+  const findings = [
+    on("Mine", ["designs/p1.page.json"]),
+    on("Theirs", ["designs/p6.page.json"]),
+    on("Shared", ["designs/p4.page.json", "designs/p5.page.json"]),
+    on("Stored before"),
+    on("On a page the round can't show", ["designs/gone.page.json"]),
+  ];
+
+  it("tells a part the findings on its pages, and those on none of the round's", () => {
+    expect(
+      onPart(findings, files(first), files(pages(7))).map((f) => f.title)
+    ).toEqual([
+      "Mine",
+      "Shared",
+      "Stored before",
+      "On a page the round can't show",
+    ]);
+  });
+
+  it("tells a round of one part every finding", () => {
+    expect(onPart(findings, files(pages(5)), files(pages(5)))).toEqual(
+      findings
+    );
   });
 });
 

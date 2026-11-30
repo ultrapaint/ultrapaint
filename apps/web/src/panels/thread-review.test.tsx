@@ -231,3 +231,48 @@ describe("a round that reviewed pages without their pictures (UP-221)", () => {
     expect(host.textContent).not.toContain("without");
   });
 });
+
+describe("a review model's line", () => {
+  let host: HTMLElement;
+  let root: Root;
+
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("names the pages a part of its review left unreviewed, under its score (UP-249)", () => {
+    const why =
+      "Didn't review /pricing, /about: It didn't answer in 5 minutes.";
+    act(() =>
+      root.render(
+        <Rounds
+          rounds={[
+            {
+              ...round([]),
+              reviewers: [
+                {
+                  findings: 2,
+                  key: "opus",
+                  name: "Opus",
+                  score: 82,
+                  status: "done",
+                  unreviewed: why,
+                },
+              ],
+            },
+          ]}
+        />
+      )
+    );
+    expect(host.textContent).toContain("2 findings");
+    expect(host.textContent).toContain("82");
+    expect(host.textContent).toContain(why);
+  });
+});

@@ -1,6 +1,6 @@
 # ADR 0063: The design chat runs the method, and the person sets how much review it gets
 
-Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, a page with no picture reviewed for what its document shows with UP-221, and a change that sets a rule of the product carried past the page in view with UP-247 (see "As built"); what a review model gives, and the closing round, amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md). Builds on 0060 (the council) and 0061 (checks before reviews), and
+Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222, a page with no picture reviewed for what its document shows with UP-221, a change that sets a rule of the product carried past the page in view with UP-247, and a review of more than five pages given to each model in parts with UP-249 (see "As built"); what a review model gives, and the closing round, amended by [0172](0172-a-review-spends-on-what-can-reach-the-designer.md). Builds on 0060 (the council) and 0061 (checks before reviews), and
 replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 `docs/plans/done/PLAN-design-chat.md`, mocks in `docs/plans/done/design-chat/`.
 
@@ -147,3 +147,17 @@ model looks, in turn; then all check the fixes), Thorough (all look, then all ch
   The closing message names the pages, states and variations left, and why. The design skill already says what the result must be (one action has one place across
   screens); this is the chat's way of working, which the briefing owns. A chat with no design
   skill is told nothing of it (ADR 0095).
+- **A review of many pages is given to each model in parts** (UP-249). Every page of a round in one
+  prompt had a model lose its whole score to the five minutes on reviews of 7 to 15 pages, never
+  on five or fewer. A round of more than five pages is given to each model in parts of at most
+  five, cut in the round's order (which keeps a screen's states mostly side by side; nothing in the
+  page files says which pages are one screen's), each a session of its own with its own five
+  minutes, one after another, so a model still has one session at a time. Each part is told the
+  findings and fixes asked for before on its own pages. The parts' answers are merged as the
+  model's one answer: one line, one score from the parts that answered, and a problem two parts
+  share is one finding, as one two pages share is (`mergeFound`). A part that fails leaves its
+  pages out of the score, as a page the model said nothing of is, and the line, keeping its score,
+  says "Didn't review" and those pages, with the failure as a model's error is said
+  (`RoundReviewer.unreviewed`). A model whose
+  every part failed has no score and hands the round on, as before; a refusal of the model stops
+  its other parts. A round of five pages or fewer is one prompt, as before.

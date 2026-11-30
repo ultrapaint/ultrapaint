@@ -254,6 +254,27 @@ const declinedThenNamed = Effect.gen(function* () {
   return { designer, threadId };
 });
 
+/** The pages a reviewer's prompt shows. */
+const pagesShown = (said: string) =>
+  [...said.matchAll(/^## The page (.+)$/gm)].map((m) => m[1]);
+
+/** A review model's answer of several pages: each page's findings, and whether it approves it. */
+const pagesAnswer = (
+  pages: readonly {
+    readonly done: boolean;
+    readonly findings?: readonly object[];
+    readonly page: string;
+  }[]
+) =>
+  `\`\`\`json\n${JSON.stringify({
+    pages: pages.map(({ done, findings = [], page }) => ({
+      findings,
+      page,
+      reached: ["content"],
+      signOff: { done, left: done ? "" : "Even out the groups." },
+    })),
+  })}\n\`\`\``;
+
 const reviewsOf = (items: readonly ThreadItem[]) =>
   items.flatMap((i) => (i.kind === "review" ? [i] : []));
 
@@ -2026,9 +2047,13 @@ describe("what a round looks at (ADR 0171)", () => {
     yield* turn.end();
   });
 
-  /** A design thread whose first turn wrote `files`, its review approved and over. */
+  /**
+   * A design thread whose first turn wrote `files`, its review approved and over: given in `parts`
+   * sessions, over five pages (UP-249).
+   */
   const approved = Effect.fnUntraced(function* (
-    files: Readonly<Record<string, string>>
+    files: Readonly<Record<string, string>>,
+    parts = 1
   ) {
     const threads = yield* ThreadSessions;
     const agents = yield* ScriptedAgents;
@@ -2050,18 +2075,17 @@ describe("what a round looks at (ADR 0171)", () => {
       });
     }
     yield* turn.end();
-    const first = yield* nextReviewer;
-    const said = first.turn.texts.join("\n");
-    yield* first.turn.say(answer([], true));
-    yield* first.turn.end();
+    const said: string[] = [];
+    for (const _ of Array.from({ length: parts })) {
+      const part = yield* nextReviewer;
+      said.push(part.turn.texts.join("\n"));
+      yield* part.turn.say(answer([], true));
+      yield* part.turn.end();
+    }
     yield* threadWhen(threadId, reviewEnded);
     yield* TestClock.adjust("1 second");
-    return { designer, said, threadId };
+    return { designer, said: said.join("\n"), threadId };
   });
-
-  /** The pages a reviewer's prompt shows. */
-  const pagesShown = (said: string) =>
-    [...said.matchAll(/^## The page (.+)$/gm)].map((m) => m[1]);
 
   test("sends a one-node follow-up's page alone, naming the node; a page the turn made is looked at whole", () =>
     Effect.gen(function* () {
@@ -2093,12 +2117,15 @@ describe("what a round looks at (ADR 0171)", () => {
         { length: 9 },
         (_, i) => `designs/p${i}.page.json`
       );
-      const { designer, threadId } = yield* approved({
-        [HOME]: pageOf({ t_1: "Title" }),
-        ...Object.fromEntries(
-          nine.map((file, i) => [file, pageOf({ n: `${i}` })])
-        ),
-      });
+      const { designer, threadId } = yield* approved(
+        {
+          [HOME]: pageOf({ t_1: "Title" }),
+          ...Object.fromEntries(
+            nine.map((file, i) => [file, pageOf({ n: `${i}` })])
+          ),
+        },
+        2
+      );
       yield* designerWrites(
         threadId,
         designer,
@@ -2306,5 +2333,189 @@ describe("what a round looks at (ADR 0171)", () => {
       yield* reviewer.turn.say(answer([], true));
       yield* reviewer.turn.end();
       yield* Fiber.join(running);
+    }));
+});
+
+describe("a review in parts (UP-249)", () => {
+  const pagesOf = (n: number) =>
+    Array.from({ length: n }, (_, i) => `designs/p${i}.page.json`);
+  const SEVEN = pagesOf(7);
+
+  /** A design thread, its review settings `review`, whose first turn wrote `files`. */
+  const designedPages = Effect.fnUntraced(function* (
+    files: readonly string[],
+    review: ReviewSettings
+  ) {
+    const threads = yield* ThreadSessions;
+    const agents = yield* ScriptedAgents;
+    const store = yield* ThreadStore;
+    const { repo } = yield* ThreadFixture;
+    const { id: threadId } = yield* threads.create({ agentId: "scripted" });
+    yield* store.update(threadId, { review });
+    yield* promptThread({ attachments: [], text: REQUEST, threadId });
+    const designer = yield* agents.next;
+    const turn = yield* designer.nextTurn;
+    for (const [i, file] of files.entries()) {
+      yield* designer.host.writeTextFile({
+        content: `{ "version": 1, "root": { "id": "c_${i}", "type": "page", "padding": 16, "children": [] } }\n`,
+        path: path.join(repo, file),
+        sessionId: turn.sessionId,
+      });
+    }
+    yield* turn.end();
+    return { designer, threadId };
+  });
+
+  const ONE_MODEL: ReviewSettings = {
+    approval: "one",
+    eachRound: "one",
+    findingsLog: true,
+    reviewModels: [{ agentId: "scripted", model: "fast" }],
+  };
+
+  /**
+   * Seven pages reviewed by one model: its first part finds a major on the first page and approves
+   * the rest, its second doesn't answer in 5 minutes. The designer's turn that the findings start,
+   * and what each part was told.
+   */
+  const secondPartSilent = Effect.gen(function* () {
+    const { designer, threadId } = yield* designedPages(SEVEN, ONE_MODEL);
+    const first = yield* nextReviewer;
+    const told = [first.turn.texts.join("\n")];
+    yield* first.turn.say(
+      pagesAnswer(
+        SEVEN.slice(0, 5).map((page, i) => ({
+          done: i !== 0,
+          findings: i === 0 ? [finding("Uneven gap")] : [],
+          page,
+        }))
+      )
+    );
+    yield* first.turn.end();
+    const second = yield* nextReviewer;
+    told.push(second.turn.texts.join("\n"));
+    yield* TestClock.adjust("5 minutes");
+    yield* second.reviewer.stopped;
+    const fixing = yield* designer.nextTurn;
+    return { fixing, threadId, told };
+  });
+
+  test("gives seven pages to a model as two prompts, each keeping to three minors a page", () =>
+    Effect.gen(function* () {
+      const { told } = yield* secondPartSilent;
+      assert.deepStrictEqual(told.map(pagesShown), [
+        SEVEN.slice(0, 5),
+        SEVEN.slice(5),
+      ]);
+      for (const prompt of told) {
+        assert.include(prompt, "at most three minors a page");
+      }
+    }));
+
+  test("keeps the findings and score of a part that answered when another times out, naming its pages on the line", () =>
+    Effect.gen(function* () {
+      const { fixing, threadId } = yield* secondPartSilent;
+      assert.include(fixing.texts.join("\n"), "1. **Uneven gap**");
+      const { items } = yield* threadWhen(
+        threadId,
+        (_, all) => reviewsOf(all)[0]?.reviewers[0]?.status === "done"
+      );
+      const [round] = reviewsOf(items);
+      assert.deepStrictEqual(
+        round?.reviewers.map((r) => [
+          r.key,
+          r.status,
+          r.findings,
+          r.unreviewed,
+        ]),
+        [
+          [
+            "scripted:fast",
+            "done",
+            1,
+            `Didn't review designs/p5.page.json, designs/p6.page.json: ${TIMED_OUT}`,
+          ],
+        ]
+      );
+      assert.isNumber(round?.reviewers[0]?.score);
+      assert.deepStrictEqual(
+        round?.findings.map((f) => [f.title, f.pages]),
+        [["Uneven gap", ["designs/p0.page.json"]]]
+      );
+    }));
+
+  test("logs a split review's findings as any other's (ADR 0066)", () =>
+    Effect.gen(function* () {
+      const { fixing, threadId } = yield* secondPartSilent;
+      yield* fixing.say("Declined: 1 — the grid sets that gap");
+      yield* fixing.end();
+      yield* threadWhen(threadId, turnsEnded(2));
+      assert.deepStrictEqual(
+        (yield* logged).map((l) => [l.title, l.reviewer, l.page, l.designer]),
+        [
+          [
+            "Uneven gap",
+            "scripted:fast",
+            "designs/p0.page.json",
+            { did: "declined", reason: "the grid sets that gap" },
+          ],
+        ]
+      );
+    }));
+
+  test("gives five pages to a model as one prompt", () =>
+    Effect.gen(function* () {
+      const pages = pagesOf(5);
+      const { threadId } = yield* designedPages(pages, ONE_MODEL);
+      const reviewer = yield* nextReviewer;
+      assert.deepStrictEqual(pagesShown(reviewer.turn.texts.join("\n")), pages);
+      yield* reviewer.turn.say(answer([], true));
+      yield* reviewer.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "approved");
+      assert.deepStrictEqual(
+        (yield* spentOn(threadId)).map((s) => s.sessions),
+        [1]
+      );
+    }));
+
+  test("hands the round on when every part of a model fails, the next taking it in parts too", () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* designedPages(SEVEN, {
+        ...ONE_MODEL,
+        reviewModels: [
+          { agentId: "scripted", model: "fast" },
+          { agentId: "other", model: "fast" },
+        ],
+      });
+      for (const _part of [0, 1]) {
+        const silent = yield* nextReviewer;
+        assert.strictEqual(silent.reviewer.config.id, "scripted");
+        yield* TestClock.adjust("5 minutes");
+        yield* silent.reviewer.stopped;
+      }
+      for (const part of [SEVEN.slice(0, 5), SEVEN.slice(5)]) {
+        const standIn = yield* nextReviewer;
+        assert.strictEqual(standIn.reviewer.config.id, "other");
+        assert.deepStrictEqual(pagesShown(standIn.turn.texts.join("\n")), part);
+        yield* standIn.turn.say(
+          pagesAnswer(part.map((page) => ({ done: true, page })))
+        );
+        yield* standIn.turn.end();
+      }
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      const [round] = reviewsOf(items);
+      assert.deepStrictEqual(
+        round?.reviewers.map((r) => [r.key, r.status, r.score, r.reason]),
+        [
+          ["scripted:fast", "no-score", undefined, TIMED_OUT],
+          ["other:fast", "done", 100, undefined],
+        ]
+      );
+      assert.strictEqual(round?.end?.reason, "approved");
+      assert.deepStrictEqual(
+        (yield* spentOn(threadId)).map((s) => s.sessions),
+        [4]
+      );
     }));
 });

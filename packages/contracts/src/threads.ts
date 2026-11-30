@@ -637,6 +637,12 @@ export const RoundReviewer = Schema.Struct({
   /** Its overall out of 100, once it has one. */
   score: Schema.optional(Schema.Number),
   status: ReviewerStatus,
+  /**
+   * The pages of the parts of its review that gave no answer, and why, as an error is said
+   * ("Didn't review /pricing: It didn't answer in 5 minutes."): a review of more than five pages
+   * is given in parts (UP-249).
+   */
+  unreviewed: Schema.optional(Schema.String),
 });
 export type RoundReviewer = typeof RoundReviewer.Type;
 

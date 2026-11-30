@@ -893,6 +893,119 @@ export const reviewerResult = (
   };
 };
 
+// ---- a review in parts ----
+
+/**
+ * The most pages a review model is given in one prompt (UP-249): the size under which no review
+ * timed out in the logs. A round of more is given in parts, each its own session and time limit.
+ */
+const PART_PAGES = 5;
+
+/**
+ * The parts a round's pages are given in (UP-249): in the round's order, which keeps a screen's
+ * states mostly side by side, at most `PART_PAGES` each; five or fewer are one part, as before.
+ */
+export const partsOf = <T>(pages: readonly T[]): readonly (readonly T[])[] => {
+  const parts: (readonly T[])[] = [];
+  for (let at = 0; at < pages.length; at += PART_PAGES) {
+    parts.push(pages.slice(at, at + PART_PAGES));
+  }
+  return parts;
+};
+
+/** A part a review model answered (UP-249): its pages and its answers. */
+interface AnsweredPart {
+  readonly answers: readonly PageAnswer[];
+  readonly pages: readonly ReviewedPage[];
+}
+
+/** A part a review model gave no answer to (UP-249): its pages, and why, as its error is said. */
+interface FailedPart {
+  readonly failed: string;
+  readonly pages: readonly ReviewedPage[];
+}
+
+/** A part a review model was given (UP-249): its pages, and its answer or why it gave none. */
+export type PartAnswer = AnsweredPart | FailedPart;
+
+/** What a model's line says of the parts it gave no answer to: their pages, and why. */
+const unreviewedOf = (failed: readonly FailedPart[]) => {
+  const byWhy = new Map<string, string[]>();
+  for (const part of failed) {
+    byWhy.set(part.failed, [
+      ...(byWhy.get(part.failed) ?? []),
+      ...part.pages.map((p) => p.route ?? p.file),
+    ]);
+  }
+  return [...byWhy]
+    .map(([why, pages]) => `Didn't review ${pages.join(", ")}: ${why}`)
+    .join(" ");
+};
+
+/**
+ * A review model's parts merged as its one answer for the round (UP-249): its score from the parts
+ * that answered, a part that failed leaving its pages out as a page it said nothing of is, and its
+ * line naming them (`unreviewed`); a problem two parts share is one finding (`mergeFound`). Each
+ * part's answers are matched to its own pages. None when every part failed: no score.
+ */
+export const partsResult = (
+  parts: readonly PartAnswer[],
+  who: { readonly key: string; readonly name: string },
+  /** What of its findings counts; all of them when absent. */
+  keep?: (finding: Finding) => boolean
+): ReviewerResult | undefined => {
+  const answered: AnsweredPart[] = [];
+  const failed: FailedPart[] = [];
+  for (const part of parts) {
+    if ("answers" in part) {
+      answered.push(part);
+    } else {
+      failed.push(part);
+    }
+  }
+  if (answered.length === 0) {
+    return undefined;
+  }
+  const given = answered.flatMap((part) =>
+    answersByPage(part.pages, part.answers).flatMap((a, i) => {
+      const page = part.pages[i];
+      return a === undefined || page === undefined
+        ? []
+        : [{ ...a, page: page.file }];
+    })
+  );
+  const result = reviewerResult(
+    answered.flatMap((p) => p.pages),
+    given,
+    who,
+    keep
+  );
+  return failed.length === 0
+    ? result
+    : {
+        ...result,
+        patch: { ...result.patch, unreviewed: unreviewedOf(failed) },
+      };
+};
+
+/**
+ * Of a second look's findings, or the fixes asked for before, those a part is told (UP-249): the
+ * ones on its pages, and those on none of the round's, which could be on any: one stored before
+ * it kept its pages, or on a page the round can't show (the server restarted, the page deleted).
+ * A round of one part is told all of them, as before.
+ */
+export const onPart = <T extends Pick<RoundFinding, "pages">>(
+  findings: readonly T[],
+  part: readonly string[],
+  round: readonly string[]
+): readonly T[] =>
+  findings.filter(
+    (f) =>
+      f.pages === undefined ||
+      f.pages.some((p) => part.includes(p)) ||
+      !f.pages.some((p) => round.includes(p))
+  );
+
 /**
  * The round with the designer's answer: what it declined, why and who decided, and how many it
  * fixed.

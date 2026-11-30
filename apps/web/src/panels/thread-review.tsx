@@ -100,7 +100,10 @@ const StepMark = ({ status }: { status: RunStep["status"] }) => {
   );
 };
 
-/** One review model's line in a round: its name, then its score, "Looking" or "No score". */
+/**
+ * One review model's line in a round: its name, then its score, "Looking" or "No score", and under
+ * it why it has none or which pages it didn't review.
+ */
 const ReviewerLine = ({ reviewer }: { reviewer: RoundReviewer }) => (
   <div className="flex flex-col">
     <div className="flex items-center gap-2">
@@ -142,6 +145,11 @@ const ReviewerLine = ({ reviewer }: { reviewer: RoundReviewer }) => (
     {reviewer.status === "no-score" && reviewer.reason ? (
       <span className="font-body-small text-muted-foreground">
         {reviewer.reason}
+      </span>
+    ) : null}
+    {reviewer.unreviewed ? (
+      <span className="font-body-small text-muted-foreground">
+        {reviewer.unreviewed}
       </span>
     ) : null}
   </div>

@@ -524,8 +524,10 @@ refactor and the board view left.
   `withLevel`). A **first look** sends the designer blockers and majors only; the **second look**
   says which of them aren't fixed, gives back one the designer declined only as a blocker, and adds
   only new blockers; two rounds at most. A review model gives every blocker and major and at most
-  three minors a page. A satisfied first look while every model is to approve hands the pages to the
-  **closing round**, the models that weren't in it; a designer that declined every finding and
+  three minors a page. A round of more than five pages is given to each model in **parts** of at
+  most five, each a session with its own time limit, merged as its one answer (`partsOf`,
+  `partsResult`, UP-249). A satisfied first look while every model is to approve hands the pages to
+  the **closing round**, the models that weren't in it; a designer that declined every finding and
   changed no page ends the run **declined** (ADR 0172). A round looks at the pages whose tree the
   turns it covers changed, a page only moved, renamed or copied left out, and is told the **touched
   nodes** on each (design-document's `touchedNodes`), which a first look judges, and the **fixes

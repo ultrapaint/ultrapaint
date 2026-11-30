@@ -1,8 +1,8 @@
 /**
  * The design chat's review loop (ADR 0060, 0061, 0063): when a design turn that changed pages
  * ends, the round's review models look at them, each in a fresh session that can only look
- * (`reviewer.ts`); each answers with findings and whether it approves, which contracts' `review`
- * scores; and unless the review ends there, the findings go to the designer as its next prompt,
+ * (`reviewer.ts`), a round of more than five pages in parts, a session each (UP-249); each
+ * answers with findings and whether it approves, which contracts' `review` scores; and unless the review ends there, the findings go to the designer as its next prompt,
  * marked as the review's, and the next round looks at what that turn changed. The checks'
  * findings (ADR 0081), measured on the pages the reviewers are shown, go to the designer with the
  * round's outcome, never to the reviewers, and never hold back approval.
@@ -86,11 +86,14 @@ import {
   isSent,
   keptOnSecondLook,
   listedInRound,
+  onPart,
+  type PartAnswer,
   type PassedOver,
+  partsOf,
+  partsResult,
   REVIEW_TIMEOUT,
   type RequestPrompt,
   type ReviewItem,
-  reviewerResult,
   roundEndOf,
   roundOf,
   runOf,
@@ -222,10 +225,18 @@ const askedForVariations = (items: readonly ThreadItem[]) => {
 const waitsPastTurn = (items: readonly ThreadItem[]) =>
   askedForVariations(items) || waitsForAnswers(items);
 
+/**
+ * A part of a round's pages a review model is given in a session of its own (UP-249): its pages,
+ * its prompt, and how many characters of text the prompt has, which its session spends.
+ */
+interface Part {
+  readonly characters: number;
+  readonly pages: readonly PageView[];
+  readonly prompt: readonly ContentBlock[];
+}
+
 /** A round under way: its item, who is in it, and what its reviewers gave so far. */
 interface RoundState {
-  /** How many characters of text its prompt has, which each session it starts spends. */
-  readonly characters: number;
   readonly found: Found[];
   readonly id: string;
   /**
@@ -239,8 +250,8 @@ interface RoundState {
    * absent on a first. A declined one comes back only as a blocker (UP-224).
    */
   readonly open: readonly RoundFinding[] | undefined;
-  /** What its review models are given. */
-  readonly prompt: readonly ContentBlock[];
+  /** What each of its review models is given: its pages in parts, one after another (UP-249). */
+  readonly parts: readonly Part[];
   readonly scores: Record<string, ReviewerRound>;
 }
 
@@ -779,9 +790,57 @@ export class ReviewLoop extends Context.Service<
         return { next, reason, standIn };
       });
 
+      /** One part's look by a review model, in a session of its own with its own time limit. */
+      const lookAtPart = Effect.fnUntraced(function* (
+        review: Review,
+        model: ReviewModel,
+        part: Part
+      ) {
+        const run = spent.get(review.threadId) ?? NOTHING_SPENT;
+        spent.set(review.threadId, {
+          characters: run.characters + part.characters,
+          sessions: run.sessions + 1,
+        });
+        return yield* lookWith(model, review.root, part.prompt).pipe(
+          Effect.timeoutOrElse({
+            duration: REVIEW_TIMEOUT,
+            orElse: () =>
+              Effect.fail(new ReviewerFailure({ message: TIMED_OUT })),
+          }),
+          Effect.result
+        );
+      });
+
       /**
-       * One review model's look, its answer written in the round. With no review, it hands the
-       * round on (`handOn`) to a model that isn't in it.
+       * A review model's parts, one after another (UP-249): each one's answer or why it gave none,
+       * and its last failure. A refusal of the model stops it: its other parts would be refused too.
+       */
+      const lookAtParts = Effect.fnUntraced(function* (
+        review: Review,
+        state: RoundState,
+        model: ReviewModel
+      ) {
+        const looked: PartAnswer[] = [];
+        let failure: ReviewerFailure | undefined;
+        for (const part of state.parts) {
+          const answered =
+            failure?.refused === true
+              ? Result.fail(failure)
+              : yield* lookAtPart(review, model, part);
+          if (Result.isSuccess(answered)) {
+            looked.push({ answers: answered.success, pages: part.pages });
+          } else {
+            ({ failure } = answered);
+            looked.push({ failed: failure.message, pages: part.pages });
+          }
+        }
+        return { failure, looked };
+      });
+
+      /**
+       * One review model's look, its parts one after another (UP-249), their answers merged as its
+       * one answer and written in the round; a part that failed names its pages on the line.
+       * With no part answered, it hands the round on (`handOn`) to a model that isn't in it.
        */
       const lookBy = (
         review: Review,
@@ -790,43 +849,28 @@ export class ReviewLoop extends Context.Service<
       ): Effect.Effect<void> =>
         Effect.gen(function* () {
           const key = formatReviewModel(model);
-          const run = spent.get(review.threadId) ?? NOTHING_SPENT;
-          spent.set(review.threadId, {
-            characters: run.characters + state.characters,
-            sessions: run.sessions + 1,
-          });
-          const answered = yield* lookWith(
-            model,
-            review.root,
-            state.prompt
-          ).pipe(
-            Effect.timeoutOrElse({
-              duration: REVIEW_TIMEOUT,
-              orElse: () =>
-                Effect.fail(new ReviewerFailure({ message: TIMED_OUT })),
-            }),
-            Effect.result
+          const { failure, looked } = yield* lookAtParts(review, state, model);
+          const entry = yield* looking(model);
+          const given = partsResult(
+            looked,
+            { key, name: entry.name },
+            state.open === undefined ? undefined : keptOnSecondLook(state.open)
           );
-          if (Result.isSuccess(answered)) {
-            const entry = yield* looking(model);
-            const given = reviewerResult(
-              review.views,
-              answered.success,
-              { key, name: entry.name },
-              state.open === undefined
-                ? undefined
-                : keptOnSecondLook(state.open)
-            );
+          if (given !== undefined) {
             state.scores[key] = given.result;
             state.found.push(...given.found);
             state.left.push(...given.left);
             return yield* setReviewer(review, state, key, given.patch);
           }
+          // A round has a page (`reviewFrom`): a model with no part answered had a failure.
+          if (failure === undefined) {
+            return;
+          }
           const { next, reason, standIn } = yield* handOn(
             review,
             state,
             model,
-            answered.failure
+            failure
           );
           state.scores[key] = {
             score: { kind: "none", reason },
@@ -973,15 +1017,23 @@ export class ReviewLoop extends Context.Service<
       ): Effect.Effect<ToDesigner | null> =>
         Effect.gen(function* () {
           const passed = yield* passedOverIn(review, who);
-          const prompt = reviewerPrompt(
-            review.request,
-            review.views,
-            review.productChoices,
-            look,
-            review.fixedBefore
-          );
+          // Each part is told the findings and fixes on its own pages (UP-249).
+          const all = review.views.map((v) => v.file);
+          const parts = partsOf(review.views).map((pages): Part => {
+            const files = pages.map((p) => p.file);
+            const prompt = reviewerPrompt(
+              review.request,
+              pages,
+              review.productChoices,
+              look && {
+                declined: onPart(look.declined, files, all),
+                open: onPart(look.open, files, all),
+              },
+              onPart(review.fixedBefore, files, all)
+            );
+            return { characters: charactersOf(prompt), pages, prompt };
+          });
           const state: RoundState = {
-            characters: charactersOf(prompt),
             found: [],
             id: yield* pushRound(review, number, {
               reviewers: [...passed, ...(yield* Effect.forEach(who, looking))],
@@ -993,7 +1045,7 @@ export class ReviewLoop extends Context.Service<
             ]),
             left: [],
             open: look?.open,
-            prompt,
+            parts,
             // The models passed over have no score in it, as the transcript keeps the round.
             scores: Object.fromEntries(
               passed.map((r): [string, ReviewerRound] => [
