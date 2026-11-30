@@ -1,4 +1,4 @@
-/** The inspector's layout, size and spacing sections. */
+/** The inspector's layout, position, size and spacing sections. */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode, Padding } from "@ultrapaint/contracts/document";
 import { layoutOf } from "@ultrapaint/design-document/css";
@@ -33,6 +33,7 @@ import type { StyleOption } from "../components/style-combobox.tsx";
 import { ValueField } from "../components/value-field.tsx";
 import {
   type DrawnInGroup,
+  groupInset,
   placeSelection,
   updateSelection,
 } from "../lib/node-actions.ts";
@@ -362,11 +363,15 @@ export const SizeSection = ({
 
 /** Where a layer is drawn in its group, and how tall the group is drawn, read off its frame. */
 const drawnInGroup: DrawnInGroup = (frame, node, group) => {
-  const rects = frameOf(frame).measure([node, group]);
-  const own = rects[node];
-  const box = rects[group];
+  const rects = frameOf(frame).measure([node.id, group.id]);
+  const own = rects[node.id];
+  const box = rects[group.id];
+  const inset = groupInset(group);
   return own && box
-    ? { at: { x: own.x - box.x, y: own.y - box.y }, groupHeight: box.height }
+    ? {
+        at: { x: own.x - box.x - inset.x, y: own.y - box.y - inset.y },
+        groupHeight: box.height,
+      }
     : null;
 };
 
@@ -387,8 +392,7 @@ const PositionField = ({
   value: Shared<JsonValue>;
 }) => (
   <ValueField
-    accept={(q) => NUMBER_RE.test(q.trim())}
-    anyValue
+    accept={(q) => q.trim() !== "" && Number.isFinite(Number(q))}
     leading={<Axis>{axis.toUpperCase()}</Axis>}
     onChange={(v) => {
       if (typeof v === "number" || v === null) {
@@ -396,12 +400,11 @@ const PositionField = ({
       }
     }}
     options={[]}
+    plainPixels
     title={`${axis.toUpperCase()}, from the group's ${axis === "x" ? "left" : "top"}`}
     {...shownAs(value, "Auto")}
   />
 );
-
-const NUMBER_RE = /^-?\d*\.?\d+$/;
 
 /**
  * Where a group's layers are drawn in it (ADR 0176): X and Y from its top left, Auto while they

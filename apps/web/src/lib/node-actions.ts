@@ -20,6 +20,7 @@ import type {
   DocumentEdit,
 } from "@ultrapaint/contracts/document";
 import { detachedOf } from "@ultrapaint/design-document/app-components";
+import { isBorderSides } from "@ultrapaint/design-document/border";
 import {
   type Visibility,
   withVisibility,
@@ -216,15 +217,16 @@ const selectLanded = (
   );
 };
 
-interface Point {
+export interface Point {
   readonly x: number;
   readonly y: number;
 }
 
 /**
  * Where nodes go: into a container of a frame, at an index among its children (at the end
- * without one) and, in a group, at a point of it; or onto the canvas, at a point (where they are without one) and an index among
- * its nodes. The frame is the one the edit is made in: a view's says where an insert lands.
+ * without one) and, in a group, at a point of it; or onto the canvas, at a point (where they are
+ * without one) and an index among its nodes. The frame is the one the edit is made in: a view's
+ * says where an insert lands.
  */
 export type Place =
   | {
@@ -276,23 +278,56 @@ const placedAt = (node: DesignNode, place: Place, i: number): DesignNode => {
     : node;
 };
 
-/** The group given the height it was drawn at, where its first child is placed in it. */
-const keptHeight = (place: Place): DocOp[] =>
-  place.kind === "into" && place.groupHeight !== undefined
-    ? [
-        {
-          id: place.parent,
-          op: "update",
-          set: { height: Math.round(place.groupHeight) },
-        },
-      ]
-    : [];
+/**
+ * Whether a group keeps the height it is drawn at as a layer is placed in it (ADR 0176): it has
+ * none of its own and holds no placed layer but `moving`, so placing one would collapse it.
+ */
+export const keepsDrawnHeight = (group: DesignNode, moving?: string) =>
+  group.height === undefined &&
+  !childrenOf(group).some((c) => c.id !== moving && isPlaced(c));
 
-/** Where a layer is drawn in its group, and how tall the group is drawn, as its frame measures them. */
+/**
+ * How far in from a group's outer edge its placed layers' `x` and `y` start: the width of its
+ * left and top border, which a position is inside of. A border's width a token gives counts as
+ * none.
+ */
+export const groupInset = (group: DesignNode): Point => {
+  const { border } = group;
+  const width = (side: { width?: unknown } | undefined) => {
+    if (side === undefined) {
+      return 0;
+    }
+    if (side.width === undefined) {
+      return 1;
+    }
+    return typeof side.width === "number" ? side.width : 0;
+  };
+  if (border === undefined) {
+    return { x: 0, y: 0 };
+  }
+  return isBorderSides(border)
+    ? { x: width(border.left), y: width(border.top) }
+    : { x: width(border), y: width(border) };
+};
+
+/** The group given the height it was drawn at, where its first layer is placed in it. */
+const keptHeight = (group: string, height: number | undefined): DocOp[] =>
+  height === undefined
+    ? []
+    : [{ id: group, op: "update", set: { height: Math.round(height) } }];
+
+/** The height a place keeps its group at, when it keeps one. */
+const keptHeightOf = (place: Place): DocOp[] =>
+  place.kind === "into" ? keptHeight(place.parent, place.groupHeight) : [];
+
+/**
+ * Where a layer is drawn in its group, and how tall the group is drawn, as its frame measures
+ * them.
+ */
 export type DrawnInGroup = (
   frame: string,
-  node: string,
-  group: string
+  node: DesignNode,
+  group: DesignNode
 ) => { readonly at: Point; readonly groupHeight: number } | null;
 
 /**
@@ -322,25 +357,16 @@ export const placeSelection = (
       ops.push({ id: node.id, op: "update", set: { x: null, y: null } });
       continue;
     }
-    const measured = drawn(frame, node.id, group.id);
+    const measured = drawn(frame, node, group);
     const where = isPlaced(node) ? (node[other] ?? 0) : measured?.at[other];
     ops.push({
       id: node.id,
       op: "update",
       set: { [axis]: Math.round(value), [other]: Math.round(where ?? 0) },
     });
-    const unsized =
-      group.height === undefined && !childrenOf(group).some(isPlaced);
-    if (unsized && measured && !kept.has(group.id)) {
+    if (keepsDrawnHeight(group) && measured && !kept.has(group.id)) {
       kept.add(group.id);
-      ops.push(
-        ...keptHeight({
-          frame,
-          groupHeight: measured.groupHeight,
-          kind: "into",
-          parent: group.id,
-        })
-      );
+      ops.push(...keptHeight(group.id, measured.groupHeight));
     }
   }
   const edits = [...byDoc].flatMap(([doc, ops]) =>
@@ -376,7 +402,7 @@ export const insertNodesAt = async (
     })
   );
   const result = await applyEdits(
-    [{ doc, ops: [...ops, ...keptHeight(place)] }],
+    [{ doc, ops: [...ops, ...keptHeightOf(place)] }],
     label
   );
   const created = result?.created ?? [];
@@ -433,7 +459,7 @@ export const moveNode = async (target: Selection, place: Place) => {
                     },
                   ]
                 : []),
-              ...keptHeight(place),
+              ...keptHeightOf(place),
             ],
           },
         ]
@@ -448,6 +474,7 @@ export const moveNode = async (target: Selection, place: Place) => {
                 op: "insert",
                 parent,
               },
+              ...keptHeightOf(place),
             ],
           },
         ];

@@ -684,11 +684,11 @@ describe("moving", () => {
       drop: {
         box: { height: 48, width: 300, x: 20, y: 30 },
         frame: HOME,
+        group: { keptHeight: 48, origin: { x: 20, y: 30 } },
         index: 0,
         kind: "into",
         line: null,
         parent: "card",
-        placing: { height: 48, x: 20, y: 30 },
       },
       grab: { x: 5, y: 5 },
       pointer: { x: 125, y: 45 },
@@ -711,6 +711,43 @@ describe("moving", () => {
     ]);
     const card = useDocuments.getState().docs[HOME]?.root;
     expect(JSON.stringify(card)).toContain('"x":100');
+  });
+
+  it("keeps a group's height when a node from the canvas is placed in it, in the same step", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [HOME]: stateOf(HOME, {
+          children: [{ children: [], id: "card", type: "group" }],
+          id: "home",
+          type: "page",
+        }),
+      },
+    }));
+    await moveNode(
+      { frame: "node:note", nodeId: "note" },
+      {
+        at: { x: 10, y: 12 },
+        frame: HOME,
+        groupHeight: 40,
+        kind: "into",
+        parent: "card",
+      }
+    );
+    expect(applied()[0]?.edits).toEqual([
+      { doc: CANVAS, ops: [{ id: "note", op: "remove" }] },
+      {
+        doc: HOME,
+        ops: [
+          {
+            node: { ...text("note"), x: 10, y: 12 },
+            op: "insert",
+            parent: "card",
+          },
+          { id: "card", op: "update", set: { height: 40 } },
+        ],
+      },
+    ]);
   });
 
   it("puts a layer dragged out of a group into a column without its place", async () => {

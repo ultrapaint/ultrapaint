@@ -128,7 +128,7 @@ describe("the inspector's sections", () => {
           root: {
             ...home.root,
             children: [
-              ...(home.root as { children: DesignNode[] }).children,
+              ...(home.root as unknown as { children: DesignNode[] }).children,
               {
                 children: [{ ...text("badge"), x: 12, y: 8 }],
                 id: "free",

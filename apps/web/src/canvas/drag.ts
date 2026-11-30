@@ -2,9 +2,10 @@
  * Dragging things across the canvas: a node to another place in its page, into another page or
  * out onto the canvas; a node on the canvas around it or into a page; something new from the
  * Library into a page or onto the canvas. One controller for all of them, because they share the
- * question that matters — where would this land — and the line that answers it. The documents
- * say what is a container and which way it lays out its children, so the answer is read off
- * them, and only the rectangles are asked of the preview.
+ * question that matters — where would this land — and the line that answers it: between a
+ * stack's children, or the outline of a group, which places what lands in it where it is let go
+ * (ADR 0176). The documents say what is a container and which way it lays out its children, so
+ * the answer is read off them, and only the rectangles are asked of the preview.
  *
  * Alt copies instead of moving, as it does in every design tool. With the grid on, what lands on
  * the canvas lands on the grid, unless ⌘/Ctrl is held.
@@ -19,11 +20,12 @@ import {
   canvasDocOf,
   childrenOf,
   findPath,
-  isPlaced,
 } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
 import {
+  groupInset,
   insertNodesAt,
+  keepsDrawnHeight,
   moveNode,
   nodesOf,
   type Place,
@@ -74,12 +76,11 @@ export type Drop =
       /**
        * Set when the container is a group, which places what lands in it where it is let go
        * (ADR 0176): the group's top left on the canvas, and the height it is drawn at when it
-       * keeps none of its own and holds no placed child yet.
+       * keeps it (`keepsDrawnHeight`).
        */
-      placing?: {
-        readonly height?: number;
-        readonly x: number;
-        readonly y: number;
+      group?: {
+        readonly keptHeight?: number;
+        readonly origin: { readonly x: number; readonly y: number };
       };
     }
   | { kind: "canvas" };
@@ -197,19 +198,22 @@ const placingIn = (
   const children = childrenOf(group);
   const at = children.findIndex((c) => c.id === exclude);
   const others = children.filter((c) => c.id !== exclude);
-  const keepsHeight = group.height === undefined && !others.some(isPlaced);
   return {
     box: own,
     frame: frameId,
+    group: {
+      ...(keepsDrawnHeight(group, exclude ?? undefined) && {
+        keptHeight: own.height,
+      }),
+      origin: {
+        x: own.x + groupInset(group).x,
+        y: own.y + groupInset(group).y,
+      },
+    },
     index: at >= 0 ? at : others.length,
     kind: "into",
     line: null,
     parent: group.id,
-    placing: {
-      ...(keepsHeight && { height: own.height }),
-      x: own.x,
-      y: own.y,
-    },
   };
 };
 
@@ -452,12 +456,14 @@ export const placeOfDrop = (
   if (drop.kind === "canvas") {
     return { at, kind: "canvas" };
   }
-  const { placing, ...into } = drop;
-  return placing
+  const { group, ...into } = drop;
+  return group
     ? {
         ...into,
-        at: round({ x: at.x - placing.x, y: at.y - placing.y }),
-        ...(placing.height !== undefined && { groupHeight: placing.height }),
+        at: round({ x: at.x - group.origin.x, y: at.y - group.origin.y }),
+        ...(group.keptHeight !== undefined && {
+          groupHeight: group.keptHeight,
+        }),
       }
     : into;
 };

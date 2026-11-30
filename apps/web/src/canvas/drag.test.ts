@@ -292,11 +292,11 @@ describe("a drop in a group (ADR 0176)", () => {
     expect(dropAt(spot(text("a"), card), 1030, 535)).toEqual({
       box: rect(1020, 530, 300, 200),
       frame: "p1",
+      group: { origin: { x: 1020, y: 530 } },
       index: 2,
       kind: "into",
       line: null,
       parent: "card",
-      placing: { x: 1020, y: 530 },
     });
   });
 
@@ -309,21 +309,35 @@ describe("a drop in a group (ADR 0176)", () => {
     });
   });
 
+  it("places from inside the group's border, where a position starts", () => {
+    measured({ a: rect(0, 0), card: rect(20, 30, 300, 200) });
+    const bordered = {
+      ...group(200),
+      border: { left: { width: 4 }, style: "solid", top: { width: 2 } },
+    } as DesignNode;
+    expect(dropAt(spot(bordered, null), 1100, 600)).toMatchObject({
+      group: { origin: { x: 1024, y: 532 } },
+    });
+  });
+
   it("keeps the height a group is drawn at when it has none and holds no placed child yet", () => {
     measured({ a: rect(0, 0), card: rect(20, 30, 300, 20) });
     const stacked = group(undefined, [text("a")]);
     expect(dropAt(spot(stacked, null), 1100, 540)).toMatchObject({
-      placing: { height: 20, x: 1020, y: 530 },
+      group: { keptHeight: 20, origin: { x: 1020, y: 530 } },
     });
     measured({
       a: rect(0, 0),
       badge: rect(40, 10),
       card: rect(20, 30, 300, 60),
     });
-    expect(
-      dropAt(spot(group(), null), 1100, 540)?.kind === "into" &&
-        dropAt(spot(group(), null), 1100, 540)
-    ).not.toHaveProperty("placing.height");
+    // Its placed badge keeps it from collapsing: nothing to keep.
+    expect(dropAt(spot(group(), null), 1100, 540)).toMatchObject({
+      group: { origin: { x: 1020, y: 530 } },
+    });
+    expect(dropAt(spot(group(), null), 1100, 540)).not.toHaveProperty(
+      "group.keptHeight"
+    );
   });
 });
 

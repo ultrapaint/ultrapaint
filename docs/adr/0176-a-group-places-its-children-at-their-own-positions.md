@@ -26,11 +26,12 @@ pile. UP-202 asks for a group's children at their own positions.
 - **The operations keep a position where a group places it** (`place` in `ops`): an insert or a
   move into a group keeps the node's own `x` and `y`, and leaves one given none stacked; into a
   row, a column or a page clears them. A node moved between the canvas's top level and a group
-  drops its place, which meant a place in what held it. A replace puts the new node where the old was placed,
-  unless it gives its own. A wrap places the new container at the top left of the placed nodes it
-  wraps, and they stack in it; an unwrap puts a group's children where they were drawn, a placed
-  child at the group's place plus its own, the others cascading from the group's place where it
-  had one. An `update` that makes a group a row or a column clears its children's positions.
+  drops its place, which meant a place in what held it. A replace puts the new node where the old
+  was placed, unless it gives its own. A wrap places the new container at the top left of the
+  placed nodes it wraps, and they stack in it; an unwrap puts a group's children where they were
+  drawn, a placed child at the group's place plus its own, the others cascading from the group's
+  place where it had one. An `update` that makes a group a row or a column clears its children's
+  positions.
 - **As CSS** (`declarationsOf`, ADR 0024): a group holding a placed child is `position: relative`;
   the child is `position: absolute` at its `left` and `top`. How a parent lays out its children
   gains `group` (`ParentLayout`), which stacks as a block does and places, so a child is placed
@@ -51,25 +52,30 @@ pile. UP-202 asks for a group's children at their own positions.
   placed layer is written, and `apply_operations` names an `x` or a `y` set where no group places
   it as inert ("only a group places a node at x and y"). The MCP tools' descriptions are
   unchanged.
-
-- **In the editor, a group is a free container** (the owner's call, 2026-11-30). Whatever lands in a
-  group on the canvas is placed where it is let go: a layer dragged inside or into it, one copied
-  with Alt, one from the Library, a group or text drawn in it, a paste at the pointer
-  (`placingIn` in `canvas/drag.ts`, `Place`'s `at` in `node-actions`). The drop outlines the group
-  and draws no line between its children; a layer moved within its group keeps its place among
-  them, which is the order they are drawn in, and one that comes in goes on top. The move and the
-  position are one step, with the group's height where it has none and holds no placed layer
-  yet: the height it was drawn at, so it does not collapse. Children nobody drags stay stacked.
-  Rejected: reordering with the drop line unless the group already holds a placed child, which
-  would make one gesture do two things.
+- **In the editor, a group places what lands in it** (the owner's call, 2026-11-30). Whatever
+  lands in a group on the canvas is placed where it is let go: a layer dragged inside or into it,
+  one copied with Alt, one from the Library, a group or text drawn in it, a paste at the pointer
+  (`placingIn` in `canvas/drag.ts`, `Place`'s `at` in `node-actions`). The drop outlines the
+  group and draws no line between its children; a layer moved within its group keeps its place
+  among them, which is the order they are drawn in, and one that comes in goes on top. The move
+  and the position are one step, with the group's height where it has none and holds no placed
+  layer yet (`keepsDrawnHeight`): the height it was drawn at, so it does not collapse. Children
+  nobody drags stay stacked. Rejected: reordering with the drop line unless the group already
+  holds a placed child, which would make one gesture do two things.
 - **The inspector's Position** (`PositionSection`) shows X and Y for layers whose parent is a
   group, Auto while they stack. Typing one places the layer, its other axis where it is drawn,
   the group keeping its height as a drag does; clearing it, or the section's −, stacks it again.
+  Its fields are pixels no token stands for, so none is marked outside the design system (ADR
+  0136 marks a field that takes tokens).
+- **A position starts inside the group's border**, as CSS places it: a drop and Position measure
+  from inside the left and top border (`groupInset`; a border width a token gives counts as
+  none).
 
 ## Consequences
 
 - A group that only holds placed children has the height it is given, and none when it is given
   none: the importers write the source's size, and the editor's drag and Position give the group
-  the height it was drawn at.
+  the height it was drawn at. A layer the Layers panel moves into a group keeps the place it had
+  in a group, or stacks: the panel orders, and measures nothing to keep a height by.
 - Constraints (pinning to the right or the bottom, scaling with the group) are not part of the
   format: a position is from the top left only.
