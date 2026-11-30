@@ -495,7 +495,9 @@ refactor and the board view left.
   one of its models and its effort (contracts' `ReviewModel`). They have no score of their own:
   each scores the design out of 100, overall and per **category** (a concern the design skill
   holds rules for), from its own findings, each with a **severity**; one that gave no review has **no
-  score**. A **goal** says when the loop stops: every review model reaches its target score, or,
+  score**. None chosen, the strongest model of each agent reviews; one its account refuses is
+  **passed over** for the server's session, its agent's next model reviewing (`strongestOf`,
+  UP-222). A **goal** says when the loop stops: every review model reaches its target score, or,
   with none asked, every one **approves** (its sign-off); a cap ends a loop that isn't
   converging. **Each round** says who of them reviews while the designer works (one, in turn,
   all), **approval** who must approve at the end (all, or the round's own) (ADR 0061). Contracts'

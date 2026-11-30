@@ -1,6 +1,6 @@
 # ADR 0063: The design chat runs the method, and the person sets how much review it gets
 
-Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below). Builds on 0060 (the council) and 0061 (checks before reviews), and
+Status: accepted, 2026-11-06; amended the same day by the lab (the lighter review, below); a refused model passed over with UP-222 (see "As built"). Builds on 0060 (the council) and 0061 (checks before reviews), and
 replaces the editor part of `docs/plans/PLAN-review-loop.md` phase 5. Plan:
 `docs/plans/done/PLAN-design-chat.md`, mocks in `docs/plans/done/design-chat/`.
 
@@ -94,3 +94,17 @@ lighter review:
 
 The levels keep their names: Quick (the first model looks, then checks the fixes), Standard (one
 model looks, in turn; then all check the fixes), Thorough (all look, then all check).
+
+## As built
+
+- **A model the account refuses is passed over** (UP-222). A review model whose agent says why it
+  can't review shows that error on its line of the round, in the agent's words; "Its answer
+  couldn't be read" is said only of an answer that came and isn't the asked JSON. Codex says a
+  failed turn as an ended one, its error as text after its thread's status turns to a system
+  error (codex-acp 2.2.2), and the reviewer reads it as the error. With no review models chosen,
+  a model the agent says the account can't use (not supported, not found, no access) is passed
+  over for the server's session: its agent's next model reviews in its place, in that round and
+  from then on, and each round lists the passed-over model with "Passed over:" and the error. An
+  agent with no model left drops out. A model the person chose is never swapped: it shows its
+  error each round. The server doesn't see a sign-in (the desktop app's or a terminal's), so a
+  restart is what tries the strongest model again.

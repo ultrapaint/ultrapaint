@@ -27,6 +27,7 @@ import {
 } from "./services/review/review-prompts.ts";
 import { TIMED_OUT, UNREADABLE } from "./services/review/review-rounds.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { ChatPreferences } from "./services/threads/chat-preferences.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
 import { perTest } from "./testing/each-test.ts";
@@ -157,6 +158,48 @@ const nextReviewer = Effect.gen(function* () {
   const reviewer = yield* agents.next;
   const turn = yield* reviewer.nextTurn;
   return { reviewer, turn };
+});
+
+/** A review model's turn, as the test plays it. */
+type ReviewerTurn = Effect.Success<typeof nextReviewer>["turn"];
+
+/** What Codex says of a model the person's account can't use (codex-acp 2.2.2, recorded). */
+const notSupported = (model: string) =>
+  `The '${model}' model is not supported when using Codex with a ChatGPT account.`;
+
+/**
+ * The turn ends as codex-acp ends one that failed (recorded from 2.2.2): its thread's status turns
+ * to a system error, the error comes as text, and the prompt ends as any other does.
+ */
+const failsAsCodex = (turn: ReviewerTurn, error: string) =>
+  Effect.gen(function* () {
+    yield* turn.update({
+      _meta: { codex: { threadStatus: { type: "systemError" } } },
+      sessionUpdate: "session_info_update",
+    });
+    yield* turn.say(`${error}\n\n`);
+    yield* turn.end();
+  });
+
+/** A round's lines: each reviewer's key, status and why it has no score. */
+const linesOf = (round: ThreadItem | undefined) =>
+  round?.kind === "review"
+    ? round.reviewers.map((r) => [r.key, r.status, r.reason])
+    : [];
+
+/**
+ * A design reviewed with no review models chosen: Scripted's first model is refused for the
+ * account, as Codex refuses one, and its next, Smart, approves in its place.
+ */
+const refusedThenStoodIn = Effect.gen(function* () {
+  const designedThread = yield* designed();
+  const refused = yield* nextReviewer;
+  yield* failsAsCodex(refused.turn, notSupported("fast"));
+  const standIn = yield* nextReviewer;
+  assert.strictEqual(standIn.reviewer.config.id, "scripted");
+  yield* standIn.turn.say(answer([], true));
+  yield* standIn.turn.end();
+  return designedThread;
 });
 
 /**
@@ -498,6 +541,156 @@ describe("a design's review", () => {
       const [round] = reviewsOf(items);
       assert.strictEqual(round?.reviewers[0]?.reason, UNREADABLE);
       assert.strictEqual(round?.end?.reason, "no-scores");
+    }));
+
+  test("says a review model ended its turn without an answer when it said nothing", () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* designed();
+      const { turn } = yield* nextReviewer;
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(
+        reviewsOf(items)[0]?.reviewers[0]?.reason,
+        "Scripted ended its turn without an answer."
+      );
+    }));
+
+  test("says why a review model's turn stopped short of an answer", () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* designed();
+      const { turn } = yield* nextReviewer;
+      yield* turn.say("I can't help with that.");
+      yield* turn.end("refusal");
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(
+        reviewsOf(items)[0]?.reviewers[0]?.reason,
+        "Scripted refused to review."
+      );
+    }));
+
+  test("shows the agent's error on a chosen model's line every round, never replacing it", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* designed({
+        review: { reviewModels: [{ agentId: "scripted", model: "fast" }] },
+      });
+      const first = yield* nextReviewer;
+      yield* failsAsCodex(first.turn, notSupported("fast"));
+      yield* threadWhen(threadId, reviewEnded);
+      yield* designTurn(threadId, designer, { name: "Home" });
+      // The person's choice holds: the same model is started again.
+      const again = yield* nextReviewer;
+      yield* failsAsCodex(again.turn, notSupported("fast"));
+      const { items } = yield* threadWhen(
+        threadId,
+        (thread, all) => reviewEnded(thread, all) && reviewsOf(all).length === 2
+      );
+      const shown = [
+        ["scripted:fast", "no-score", `Scripted: ${notSupported("fast")}`],
+      ];
+      assert.deepStrictEqual(
+        reviewsOf(items).map((r) => ({
+          end: r.end?.reason,
+          lines: linesOf(r),
+        })),
+        [
+          { end: "no-scores", lines: shown },
+          { end: "no-scores", lines: shown },
+        ]
+      );
+    }));
+
+  test("has the agent's next model review in place of one its account can't use, in the same round", () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* refusedThenStoodIn;
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      const [round] = reviewsOf(items);
+      assert.deepStrictEqual(linesOf(round), [
+        [
+          "scripted:fast",
+          "no-score",
+          `Scripted: ${notSupported("fast")} Smart reviews in its place.`,
+        ],
+        ["scripted:smart", "done", undefined],
+      ]);
+      assert.strictEqual(round?.end?.reason, "approved");
+    }));
+
+  test("passes over a model its account can't use in the runs after, saying why", () =>
+    Effect.gen(function* () {
+      const { designer, threadId } = yield* refusedThenStoodIn;
+      yield* threadWhen(threadId, reviewEnded);
+      yield* designTurn(threadId, designer, { name: "Home" });
+      const next = yield* nextReviewer;
+      const { items } = yield* threadWhen(
+        threadId,
+        (_, all) => reviewsOf(all).length === 2
+      );
+      assert.deepStrictEqual(linesOf(reviewsOf(items)[1]), [
+        [
+          "scripted:fast",
+          "no-score",
+          `Passed over: Scripted: ${notSupported("fast")}`,
+        ],
+        ["scripted:smart", "looking", undefined],
+      ]);
+      yield* next.turn.say(answer([], true));
+      yield* next.turn.end();
+      yield* threadWhen(
+        threadId,
+        (thread, all) => reviewEnded(thread, all) && reviewsOf(all).length === 2
+      );
+    }));
+
+  test("leaves out an agent none of whose models its account can use, the others reviewing", () =>
+    Effect.gen(function* () {
+      const preferences = yield* ChatPreferences;
+      // Other has said what it offers, as Scripted will when the designer starts.
+      yield* preferences.remember({
+        agentId: "other",
+        configOptions: [
+          {
+            currentValue: "fast",
+            id: "model",
+            name: "Model",
+            options: [{ name: "Fast", value: "fast" }],
+            type: "select",
+          },
+        ],
+      });
+      const { designer, threadId } = yield* designed({
+        review: { approval: "one", eachRound: "all" },
+      });
+      // Every Scripted model is refused; Other approves.
+      const play = Effect.gen(function* () {
+        const { reviewer, turn } = yield* nextReviewer;
+        yield* reviewer.config.id === "scripted"
+          ? failsAsCodex(turn, notSupported("a model"))
+          : Effect.andThen(turn.say(answer([], true)), turn.end());
+      });
+      yield* play;
+      yield* play;
+      yield* play;
+      const ended = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(
+        reviewsOf(ended.items).at(-1)?.end?.reason,
+        "approved"
+      );
+      yield* designTurn(threadId, designer, { name: "Home again" });
+      yield* play;
+      const { items } = yield* threadWhen(
+        threadId,
+        (thread, all) => reviewEnded(thread, all) && reviewsOf(all).length === 2
+      );
+      const last = reviewsOf(items).at(-1);
+      assert.deepStrictEqual(linesOf(last), [
+        [
+          "scripted:fast",
+          "no-score",
+          `Passed over: Scripted: ${notSupported("a model")}`,
+        ],
+        ["other:fast", "done", undefined],
+      ]);
+      assert.strictEqual(last?.end?.reason, "approved");
     }));
 
   test("ends stopped when the thread is stopped while it reviews", () =>

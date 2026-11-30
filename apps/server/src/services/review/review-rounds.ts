@@ -1,8 +1,9 @@
 /**
  * The review loop's rules (ADR 0063), pure: where a design's review run starts in its transcript
  * and which rounds are its, the request its reviewers keep to (ADR 0159), a reviewer's answer
- * read and scored, who stands in for a reviewer that didn't answer, when a round's reviewers hand
- * the page to every review model, why a review ended, and which findings the designer declined.
+ * read and scored, who reviews when none were chosen, who stands in for a reviewer that didn't
+ * answer, when a round's reviewers hand the page to every review model, why a review ended, and
+ * which findings the designer declined.
  * The service (`review-loop.ts`) does the rest.
  */
 import {
@@ -24,8 +25,11 @@ import {
 } from "@ultrapaint/contracts/review";
 import { parseCommand } from "@ultrapaint/contracts/tasks";
 import {
+  type AgentOptions,
   answeredInTurn,
   type CheckPlace,
+  isModelOption,
+  namedChoices,
   type ReviewEnd,
   type RoundFinding,
   type RoundReviewer,
@@ -354,6 +358,63 @@ export const standInFor = (
     }
   }
   return undefined;
+};
+
+/** An agent's error that says its model can't be used: not supported, not found, no access. */
+const MODEL_REFUSED =
+  /\bmodel\b[\s\S]{0,120}?(?:not supported|not found|does not exist|doesn't exist|may not exist|not available|unavailable|not have access)|not_found_error[\s\S]{0,80}?\bmodel\b/i;
+
+/** What says a model is only unavailable for now: it is tried again. */
+const FOR_NOW = /temporar|try again|high demand|overloaded/i;
+
+/**
+ * Whether an agent's error refuses the model for the person's account (UP-222): Codex's "not
+ * supported when using Codex with a ChatGPT account", a model not found or not available. A
+ * usage limit or a model busy for now is not a refusal: it passes.
+ */
+export const refusesModel = (error: string) =>
+  MODEL_REFUSED.test(error) && !FOR_NOW.test(error);
+
+/** A model the review passes over, its account refused, with the agent's error. */
+export interface PassedOver {
+  readonly model: ReviewModel;
+  readonly reason: string;
+}
+
+/**
+ * With no review models chosen, the strongest model of each agent that has said what it offers:
+ * the first model it names, the most capable first, unless its account refused it this server
+ * session (`refused`, the agent's error by model). Then the agent's next model it can use
+ * reviews, and its first is passed over; an agent with none left drops out (ADR 0063).
+ */
+export const strongestOf = (
+  agents: readonly { readonly id: string }[],
+  known: readonly AgentOptions[],
+  refused: ReadonlyMap<string, string>
+): {
+  readonly models: readonly ReviewModel[];
+  readonly passedOver: readonly PassedOver[];
+} => {
+  const models: ReviewModel[] = [];
+  const passedOver: PassedOver[] = [];
+  for (const agent of agents) {
+    const option = known
+      .find((a) => a.agentId === agent.id)
+      ?.configOptions.find(isModelOption);
+    const choices = (option ? namedChoices(option) : []).map(
+      (c): ReviewModel => ({ agentId: agent.id, model: c.value })
+    );
+    const usable = choices.find((m) => !refused.has(formatReviewModel(m)));
+    if (usable) {
+      models.push(usable);
+    }
+    const [first] = choices;
+    const reason = first && refused.get(formatReviewModel(first));
+    if (first && reason !== undefined) {
+      passedOver.push({ model: first, reason });
+    }
+  }
+  return { models, passedOver };
 };
 
 /**

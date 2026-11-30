@@ -29,7 +29,6 @@ import { parseCommand } from "@ultrapaint/contracts/tasks";
 import {
   isModelOption,
   isReviewed,
-  namedChoices,
   type RoundFinding,
   type RoundReviewer,
   type ThreadItem,
@@ -76,6 +75,7 @@ import {
   isSent,
   keptOnSecondLook,
   listedInRound,
+  type PassedOver,
   REVIEW_TIMEOUT,
   type RequestPrompt,
   type ReviewItem,
@@ -85,6 +85,7 @@ import {
   runOf,
   saidSinceLastPrompt,
   standInFor,
+  strongestOf,
   TIMED_OUT,
   toRoundFinding,
   turnsOf,
@@ -216,10 +217,15 @@ interface Review {
    * round after the rest, never sent or logged again.
    */
   readonly checked: Checked;
+  /** Whether the person chose its models: a model of theirs is never passed over (UP-222). */
+  readonly chosen: boolean;
   /** The round under way, which a stop ends. */
   current: string | null;
   readonly maxRounds: number;
-  readonly models: readonly ReviewModel[];
+  /** Who reviews; with none chosen, a model refused in a round gives way to its agent's next. */
+  models: readonly ReviewModel[];
+  /** With none chosen, the strongest models refused for the account, said in every round. */
+  passedOver: readonly PassedOver[];
   readonly projectName: string;
   /** The question tool as the designer knows it, which its findings name (ADR 0157). */
   readonly questionTool: string;
@@ -296,6 +302,11 @@ export class ReviewLoop extends Context.Service<
       const unanswered = new Map<string, Logged>();
       /** How many of a round's findings the designer was sent, the first of its list, by item. */
       const askedOf = new Map<string, number>();
+      /**
+       * The models the person's account refused this server session, with the agent's error, by
+       * model (UP-222): with none chosen, they are passed over until the server restarts.
+       */
+      const refused = new Map<string, string>();
 
       const currentPaths = project
         .use(RepoPaths)
@@ -526,19 +537,15 @@ export class ReviewLoop extends Context.Service<
 
       /**
        * With no review models chosen, the strongest model of each agent that has said what it
-       * offers (a session or discovery started, so it is there and signed in): the first model
-       * it names, which is how the agents list them, the most capable first.
+       * offers (a session or discovery started, so it is there and signed in), those its account
+       * refused passed over (`strongestOf`).
        */
       const strongest = Effect.gen(function* () {
-        const configs = yield* agents.list;
-        const known = yield* preferences.options;
-        return configs.flatMap((config): ReviewModel[] => {
-          const option = known
-            .find((a) => a.agentId === config.id)
-            ?.configOptions.find(isModelOption);
-          const [first] = option ? namedChoices(option) : [];
-          return first ? [{ agentId: config.id, model: first.value }] : [];
-        });
+        return strongestOf(
+          yield* agents.list,
+          yield* preferences.options,
+          refused
+        );
       });
 
       /** The model in the round, as its agent names it, still looking. */
@@ -575,8 +582,53 @@ export class ReviewLoop extends Context.Service<
         }));
 
       /**
-       * One review model's look, its answer written in the round. Silent past the time, it hands
-       * the round to the next model in turn that isn't in it.
+       * Who takes the round of a model that gave no review, and what its line says. Refused for
+       * the account, a model the person didn't choose gives way to its agent's next, from now on,
+       * and its line names it (UP-222); else, silent past the time or failed (signed out, its
+       * prompt too long), the next model in turn takes the round.
+       */
+      const handOn = Effect.fnUntraced(function* (
+        review: Review,
+        state: RoundState,
+        model: ReviewModel,
+        failure: ReviewerFailure
+      ) {
+        const passOver = failure.refused === true && !review.chosen;
+        if (passOver) {
+          refused.set(formatReviewModel(model), failure.message);
+        }
+        // Who reviews now its refusal is known: of it, only its own agent's are taken.
+        const lineup = passOver ? yield* strongest : undefined;
+        const ofItsAgent = (m: ReviewModel) => m.agentId === model.agentId;
+        const sameAgent = lineup?.models.find(
+          (m) => ofItsAgent(m) && !state.inRound.has(formatReviewModel(m))
+        );
+        const next =
+          sameAgent ?? standInFor(review.models, model, state.inRound);
+        if (lineup !== undefined) {
+          const key = formatReviewModel(model);
+          review.models = review.models.flatMap((m) => {
+            if (formatReviewModel(m) !== key) {
+              return [m];
+            }
+            return sameAgent === undefined ? [] : [sameAgent];
+          });
+          review.passedOver = [
+            ...review.passedOver.filter((p) => !ofItsAgent(p.model)),
+            ...lineup.passedOver.filter((p) => ofItsAgent(p.model)),
+          ];
+        }
+        const standIn = next === undefined ? undefined : yield* looking(next);
+        const reason =
+          sameAgent !== undefined && standIn !== undefined
+            ? `${failure.message} ${standIn.name} reviews in its place.`
+            : failure.message;
+        return { next, reason, standIn };
+      });
+
+      /**
+       * One review model's look, its answer written in the round. With no review, it hands the
+       * round on (`handOn`) to a model that isn't in it.
        */
       const lookBy = (
         review: Review,
@@ -612,7 +664,12 @@ export class ReviewLoop extends Context.Service<
             state.left.push(...given.left);
             return yield* setReviewer(review, state, key, given.patch);
           }
-          const reason = answered.failure.message;
+          const { next, reason, standIn } = yield* handOn(
+            review,
+            state,
+            model,
+            answered.failure
+          );
           state.scores[key] = {
             score: { kind: "none", reason },
             signedOff: false,
@@ -621,19 +678,38 @@ export class ReviewLoop extends Context.Service<
             reason,
             status: "no-score",
           });
-          // Silent past the time or failed (signed out, its prompt too long): the next model in
-          // turn takes the round.
-          const next = standInFor(review.models, model, state.inRound);
-          if (next !== undefined) {
+          if (next !== undefined && standIn !== undefined) {
             state.inRound.add(formatReviewModel(next));
-            const entry = yield* looking(next);
             yield* patchRound(review.threadId, state.id, (item) => ({
               ...item,
-              reviewers: [...item.reviewers, entry],
+              reviewers: [...item.reviewers, standIn],
             }));
             yield* lookBy(review, state, next);
           }
         });
+
+      /**
+       * The lines of the models passed over that the round's reviewers stand for: those of an
+       * agent reviewing in it, or of one with no model left, which drops out (UP-222). Each is in
+       * the round's scores too, with no score, as the transcript's round reads it.
+       */
+      const passedOverIn = (review: Review, who: readonly ReviewModel[]) =>
+        Effect.forEach(
+          review.passedOver.filter(
+            ({ model }) =>
+              who.some((m) => m.agentId === model.agentId) ||
+              !review.models.some((m) => m.agentId === model.agentId)
+          ),
+          ({ model, reason }) =>
+            Effect.map(
+              looking(model),
+              (entry): RoundReviewer => ({
+                ...entry,
+                reason: `Passed over: ${reason}`,
+                status: "no-score",
+              })
+            )
+        );
 
       /** A round's item, written as it starts. */
       const pushRound = Effect.fnUntraced(function* (
@@ -727,17 +803,27 @@ export class ReviewLoop extends Context.Service<
         open?: readonly RoundFinding[]
       ): Effect.Effect<ToDesigner | null> =>
         Effect.gen(function* () {
+          const passed = yield* passedOverIn(review, who);
           const state: RoundState = {
             found: [],
             id: yield* pushRound(review, number, {
-              reviewers: yield* Effect.forEach(who, looking),
+              reviewers: [...passed, ...(yield* Effect.forEach(who, looking))],
               ...(closing && { closing: true }),
             }),
             inRound: new Set(who.map(formatReviewModel)),
             left: [],
             open,
             prompt: reviewerPrompt(review.request, review.views, open),
-            scores: {},
+            // The models passed over have no score in it, as the transcript keeps the round.
+            scores: Object.fromEntries(
+              passed.map((r): [string, ReviewerRound] => [
+                r.key,
+                {
+                  score: { kind: "none", reason: r.reason ?? "" },
+                  signedOff: false,
+                },
+              ])
+            ),
           };
           yield* Effect.forEach(who, (m) => lookBy(review, state, m), {
             concurrency: "unbounded",
@@ -807,7 +893,10 @@ export class ReviewLoop extends Context.Service<
         const paths = yield* currentPaths;
         const { settings } = round;
         const chosen = settings.reviewModels ?? [];
-        const models = chosen.length > 0 ? chosen : yield* strongest;
+        const { models, passedOver } =
+          chosen.length > 0
+            ? { models: chosen, passedOver: [] }
+            : yield* strongest;
         if (paths === null) {
           return null;
         }
@@ -821,9 +910,11 @@ export class ReviewLoop extends Context.Service<
         }
         const started: Review = {
           checked: checksOf(views, round.declinedChecks),
+          chosen: chosen.length > 0,
           current: null,
           maxRounds: settings.goal?.maxRounds ?? MAX_ROUNDS,
           models,
+          passedOver,
           projectName: path.basename(paths.root),
           questionTool: agentWays(tools).questionTool,
           request: round.request,
@@ -836,6 +927,7 @@ export class ReviewLoop extends Context.Service<
         if (models.length === 0) {
           yield* pushRound(started, round.number, {
             end: { problem: NOBODY, reason: "failed", unmet: [] },
+            reviewers: yield* passedOverIn(started, []),
           });
           return null;
         }

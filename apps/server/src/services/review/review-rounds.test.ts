@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { formatReviewModel } from "@ultrapaint/contracts/review";
 import type { RoundFinding, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Option } from "effect";
 import { withoutDataUrls } from "./page-views.ts";
@@ -11,11 +12,13 @@ import {
   handsToAll,
   mergeFound,
   type PageAnswer,
+  refusesModel,
   requestOf,
   reviewerScore,
   runOf,
   shownRequest,
   standInFor,
+  strongestOf,
 } from "./review-rounds.ts";
 
 const user = (id: string, text: string, review?: string): ThreadItem => ({
@@ -318,6 +321,74 @@ describe("who reviews", () => {
     expect(
       standInFor(models, opus, new Set(["opus", "gpt-6.1-sol", "cursor:grok"]))
     ).toBeUndefined();
+  });
+
+  it("knows a model refused for the account from the agent's own error", () => {
+    for (const refused of [
+      // Codex's, as codex-acp says it (UP-222).
+      "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.",
+      "The model `gpt-x` does not exist or you do not have access to it.",
+      // Claude Code's, for a model its account doesn't have.
+      "There's an issue with the selected model (claude-x). It may not exist or you may not have access to it. Run /model to pick a different model.",
+      'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-x"}}',
+    ]) {
+      expect(refusesModel(refused), refused).toBe(true);
+    }
+    for (const other of [
+      "You've hit your usage limit. Try again in 2 hours.",
+      "The model is temporarily unavailable due to high demand. Try again later.",
+      "Overloaded",
+      "stream disconnected before completion",
+    ]) {
+      expect(refusesModel(other), other).toBe(false);
+    }
+  });
+
+  it("is, with none chosen, each agent's first model its account can use", () => {
+    const options = (agentId: string, ...values: string[]) => ({
+      agentId,
+      configOptions: [
+        {
+          currentValue: values[0] ?? "",
+          id: "model",
+          name: "Model",
+          options: values.map((value) => ({
+            name: value.toUpperCase(),
+            value,
+          })),
+          type: "select" as const,
+        },
+      ],
+    });
+    const known = [
+      options("claude-code", "opus", "sonnet"),
+      options("codex", "gpt-6.1-sol", "gpt-6-luna"),
+      options("cursor", "grok"),
+    ];
+    const agents = [{ id: "claude-code" }, { id: "codex" }, { id: "cursor" }];
+    expect(strongestOf(agents, known, new Map())).toEqual({
+      models: [opus, sol, grok],
+      passedOver: [],
+    });
+    const solRefused = "Codex: The 'gpt-6.1-sol' model is not supported.";
+    const grokRefused = "Cursor: The model grok is not available.";
+    expect(
+      strongestOf(
+        agents,
+        known,
+        new Map([
+          [formatReviewModel(sol), solRefused],
+          [formatReviewModel(grok), grokRefused],
+        ])
+      )
+    ).toEqual({
+      // Codex's next model reviews; Cursor has none left and drops out.
+      models: [opus, { agentId: "codex", model: "gpt-6-luna" }],
+      passedOver: [
+        { model: sol, reason: solRefused },
+        { model: grok, reason: grokRefused },
+      ],
+    });
   });
 
   it("hands a satisfied round to every model while not all of them looked", () => {
