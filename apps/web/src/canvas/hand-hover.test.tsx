@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * The hand (the Pan tool, or Space held) over a page: nothing lights up as if a click would select
- * it, its name in the header or a node of it, and its hover is back at once, the pointer still,
- * when Space is released or another tool is picked.
+ * The hand (the Pan tool, or Space held) over a page: no node of it lights up as if a click would
+ * select it, and its hover is back at once, the pointer still, when Space is released or another
+ * tool is picked. The page's name has no hover of its own to put out (`frame.test.tsx`).
  */
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
 import { act } from "react";
@@ -89,25 +89,8 @@ const Page = () => {
 const host = document.createElement("div");
 let mounted: Root;
 
-const name = () => {
-  const found = host.querySelector<HTMLButtonElement>(
-    '[data-frame] button[type="button"]:not([aria-label])'
-  );
-  if (!found) {
-    throw new Error("no name over the page");
-  }
-  return found;
-};
-
 const selectLayer = () =>
   host.querySelector<HTMLButtonElement>('button[aria-label="Select in Home"]');
-
-/** Whether the page's name is lit as the pointer over it lights it: in the text's colour, outlined. */
-const headerLit = () =>
-  !name().className.includes("text-muted-foreground") ||
-  [...host.querySelectorAll<HTMLElement>("[data-frame] *")].some(
-    (el) => el.style.outline !== ""
-  );
 
 /** The node hovered, if any. */
 const hovered = () => useEditor.getState().hover?.nodeId ?? null;
@@ -208,14 +191,6 @@ afterEach(() => {
 });
 
 describe.each(hands)("the hand, by %s, over a page", (hand) => {
-  it("leaves its name unlit, and lights it at once when put down", () => {
-    takeHand[hand]();
-    moveOnto(name());
-    expect(headerLit()).toBe(false);
-    putDownHand[hand]();
-    expect(headerLit()).toBe(true);
-  });
-
   it("hovers no node of it, and hovers the one under the still pointer when put down", () => {
     takeHand[hand]();
     moveOnto(host.querySelector("[data-frame]") as Element);
@@ -260,15 +235,14 @@ describe("the hand put down where something covers the page", () => {
 });
 
 describe("the hand taken up over a page", () => {
-  it("puts out the hover its name and its node had", () => {
-    moveOnto(name());
+  it("puts out the hover its node had", () => {
     const layer = selectLayer();
     if (!layer) {
       throw new Error("no select layer");
     }
     moveOnto(layer);
-    expect([headerLit(), hovered()]).toEqual([true, "heading"]);
+    expect(hovered()).toBe("heading");
     space("keydown");
-    expect([headerLit(), hovered()]).toEqual([false, null]);
+    expect(hovered()).toBeNull();
   });
 });

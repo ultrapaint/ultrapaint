@@ -820,10 +820,6 @@ export const FrameChrome = ({
   // One of several frames picked together by a marquee: outlined and lit, as a selected one.
   const picked = useCanvasPicks((s) => isPicked(s.ids, frameId));
   const lit = isSelected || picked;
-  // Followed under the hand too, and shown only once it is put down: at once, the pointer still.
-  const [overName, setOverName] = useState(false);
-  const hand = useHand();
-  const titleHover = overName && !hand;
   const selectFrame = (e?: ReactMouseEvent) => {
     // The click after a press that moved the picked frames together, or added this one to them or
     // took it out (Shift or ⌘/Ctrl), keeps what is picked, the keys let go of by then or not. A
@@ -851,18 +847,16 @@ export const FrameChrome = ({
         <button
           className={cn(
             HEADER_NAME,
-            "cursor-pointer select-none outline-none transition-colors focus-visible:underline",
+            // The arrow, and no hover of its own: a name, not a link (styles.css gives a button
+            // the pointer).
+            "cursor-default select-none outline-none focus-visible:underline",
             lit && "text-selection",
             !lit &&
-              (holdsSelection || titleHover
-                ? "text-foreground"
-                : "text-muted-foreground")
+              (holdsSelection ? "text-foreground" : "text-muted-foreground")
           )}
           onClick={selectFrame}
           onContextMenu={onContextMenu}
           onPointerDown={(e) => onDragStart(e, frameId, "move")}
-          onPointerEnter={() => setOverName(true)}
-          onPointerLeave={() => setOverName(false)}
           type="button"
         >
           <CutText className="block truncate">{name}</CutText>
@@ -875,11 +869,11 @@ export const FrameChrome = ({
           </div>
         )}
       </FrameHeader>
-      {lit || titleHover ? (
+      {lit ? (
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            outline: `${screenPx(lit ? 2 : 1)} solid ${kindColor("element")}`,
+            outline: `${screenPx(2)} solid ${kindColor("element")}`,
           }}
         />
       ) : null}
