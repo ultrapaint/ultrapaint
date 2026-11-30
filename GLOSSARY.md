@@ -700,6 +700,14 @@ refactor and the board view left.
   anything else grey, and named by the design's `src` or URL in the picture's answer and in
   `get_screenshot`'s. A picture takes its images itself (`pictureOf`), one from the web through the
   server's **remote image** route (`/api/remote-image`, `RemoteImages`).
+- **Export screens**: a canvas's pages, or the pages picked, as PNG files at 2× (ADR 0169,
+  contracts' `screen-export`): each page at its frame's width and each of its views', in the
+  canvas's **reading order** (rows top to bottom, each left to right, `readingOrder`), named
+  `<nn>-<page>@<width>.png` (`screensOf`). The editor's Export screens… downloads them as one zip
+  (`exportScreens`, `zipOf`); an agent writes them into a folder of the repository with
+  `get_screenshot`'s `saveTo`. A picture request's **scale** is the image pixels to a CSS pixel it
+  is drawn at (`ScreenshotRequest.scale`). _Avoid_: export alone, which is the design system's
+  values written to code; `pagePngs`, which keeps a picture beside each page file.
 - **The design's look**: the project's components and the stylesheet drawn from them and the
   design system (`designCss`), set once on the preview (`setLook`, which `followLook` keeps
   current) and shared by every frame; a board's own `css` is the only other stylesheet a frame

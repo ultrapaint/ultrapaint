@@ -20,6 +20,7 @@ const draw = async (request: ScreenshotRequest) => {
     mode: request.mode,
     width: request.width,
     ...(request.nodeId !== undefined && { nodeId: request.nodeId }),
+    ...(request.scale !== undefined && { scale: request.scale }),
   };
   const {
     findings,

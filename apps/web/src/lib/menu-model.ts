@@ -507,6 +507,8 @@ export type PageAction =
   | { kind: "unlink" }
   | { kind: "comment" }
   | { kind: "copyLink" }
+  /** The pages acted on as PNG files, at 2× and at each of their widths, in one zip (ADR 0169). */
+  | { kind: "exportScreens" }
   | { kind: "delete" };
 
 interface PageFacts {
@@ -648,6 +650,7 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
     ...codeEntries(f),
     f.onCanvas && item({ kind: "comment" }, "Add a comment"),
     item({ kind: "copyLink" }, "Copy link to page"),
+    item({ kind: "exportScreens" }, "Export screens…"),
     separator,
     item({ kind: "delete" }, "Delete page", { destructive: true }),
   ]);
@@ -663,6 +666,8 @@ export type CanvasEntryAction =
   | { kind: "readyAll" }
   | { kind: "adopt" }
   | { kind: "updateFromCode" }
+  /** Every page of it as PNG files, at 2× and at each of their widths, in one zip (ADR 0169). */
+  | { kind: "exportScreens" }
   /** Up (-1) or down (1) the list. */
   | { by: -1 | 1; kind: "move" }
   | { kind: "delete" };
@@ -688,6 +693,7 @@ export const canvasListEntries = (
     item({ kind: "readyAll" }, "Mark every page ready to implement"),
     item({ kind: "adopt" }, "Find the pages' code with an agent"),
     item({ kind: "updateFromCode" }, "Update its pages from code"),
+    item({ kind: "exportScreens" }, "Export screens…"),
     separator,
     item({ by: -1, kind: "move" }, "Move up", { disabled: f.first }),
     item({ by: 1, kind: "move" }, "Move down", { disabled: f.last }),

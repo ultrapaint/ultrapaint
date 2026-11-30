@@ -136,6 +136,8 @@ interface SpecimenOptions {
   readonly mode?: RenderMode;
   /** Crop to this node inside the one drawn; all of it when absent. */
   readonly nodeId?: string;
+  /** Image pixels to a CSS pixel; the frame's own when absent (ADR 0169). */
+  readonly scale?: number;
   readonly width?: number;
 }
 
@@ -173,9 +175,12 @@ const defaultsWithin = (canvas: string) =>
  * The frame captured, or a failure that says it was not in time. A frame whose capture is stuck
  * is not used again (`close`): the next picture opens one anew.
  */
-const captureWithin = async (nodeId: string | undefined, close: () => void) => {
+const captureWithin = async (
+  { nodeId, scale }: SpecimenOptions,
+  close: () => void
+) => {
   const picture = await within(
-    frameOf(FRAME).screenshot(nodeId),
+    frameOf(FRAME).screenshot(nodeId, scale),
     CAPTURE_MS,
     LATE
   );
@@ -220,7 +225,7 @@ const draw = (
       return { picture: null, undrawn: [] };
     }
     await settle();
-    const shot = await captureWithin(options.nodeId, close);
+    const shot = await captureWithin(options, close);
     const picture = shot?.dataUrl ?? null;
     const undrawn = shot?.undrawn ?? [];
     const findings = measure && picture !== null ? measured(host) : undefined;

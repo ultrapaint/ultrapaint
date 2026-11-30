@@ -68,6 +68,8 @@ export const GetContext = Tool.make("get_context", {
     canvases: Schema.Array(CanvasSummary),
     designsDir: Schema.String,
     pageCount: Schema.Number,
+    /** Whether a PNG is kept beside each page file, and what it is for when it is not (ADR 0169). */
+    pagePngs: Schema.String,
     resolveFrom: Schema.String,
     root: Schema.String,
     /** What the person selected in the editor, by the references the tools take (ADR 0083). */
@@ -142,7 +144,7 @@ const RenamePage = Tool.make("rename_page", {
 
 const SetPageUrl = Tool.make("set_page_url", {
   description:
-    "Set the URL a page serves in its canvas's prototype, null for none; links to the old one break.",
+    "Set the URL a page serves in its prototype, null for none; links to the old one break.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
@@ -314,6 +316,10 @@ export const PageToolsLive = PageTools.toLayer(
           })),
           designsDir: paths.settings.designsDir,
           pageCount: pages.pages.length,
+          // For a person who wants pictures kept up to date rather than exported once (ADR 0169).
+          pagePngs: paths.settings.pagePngs
+            ? "on: a PNG beside each page file, kept up to date"
+            : "off; on (Settings › Repository), it keeps a PNG beside each page file, up to date",
           resolveFrom: paths.settings.resolveFrom ?? paths.settings.designsDir,
           root: paths.root,
           selection,

@@ -28,6 +28,11 @@ export const ScreenshotRequest = Schema.Struct({
   nodeId: Schema.optional(Schema.String),
   requestId: Schema.String,
   root: DesignNode,
+  /**
+   * Image pixels to a CSS pixel: 2 for the screens a person exports (ADR 0169). Absent for the
+   * frame's own, 1 for a whole page, as an agent's picture, the review's and `pagePngs` take.
+   */
+  scale: Schema.optional(Schema.Number),
   width: Schema.Number,
 });
 export type ScreenshotRequest = typeof ScreenshotRequest.Type;

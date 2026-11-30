@@ -33,7 +33,14 @@ import { PNG_DATA_URL } from "../png-text.ts";
 
 export class ScreenshotFailure extends Schema.TaggedError<ScreenshotFailure>()(
   "ScreenshotFailure",
-  { message: Schema.String }
+  {
+    /**
+     * The editors answered that they could not draw this one: another node may still be drawn.
+     * Absent when no editor is open or none answered in time, which stops every picture.
+     */
+    drawsOthers: Schema.optional(Schema.Boolean),
+    message: Schema.String,
+  }
 ) {}
 
 /** A picture, and the images it could not draw, by the design's `src` or `url()` (ADR 0166). */
@@ -192,6 +199,7 @@ export class Screenshots extends Context.Service<
           yield* Deferred.fail(
             entry.deferred,
             new ScreenshotFailure({
+              drawsOthers: true,
               message: [...new Set(entry.problems)].join("; "),
             })
           );

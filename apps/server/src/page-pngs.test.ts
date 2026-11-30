@@ -14,15 +14,15 @@ const PNG =
 
 /**
  * An editor open on the project, which draws every picture it is asked for: open once the
- * screenshots count it. Answers with the requests it was asked so far.
+ * screenshots count it. Answers with the scale of each request it was asked so far.
  */
 const anEditor = Effect.gen(function* () {
   const screenshots = yield* Screenshots;
-  const asked = yield* Ref.make(0);
+  const asked = yield* Ref.make<(number | undefined)[]>([]);
   yield* screenshots.requests.pipe(
     Stream.runForEach((request) =>
       Effect.andThen(
-        Ref.update(asked, (n) => n + 1),
+        Ref.update(asked, (scales) => [...scales, request.scale]),
         screenshots.deliver({
           dataUrl: `data:image/png;base64,${PNG}`,
           requestId: request.requestId,
@@ -81,7 +81,8 @@ describe("page PNGs", () => {
         const second = yield* refresh;
         assert.deepStrictEqual(second.drawn, ["designs/other.page.png"]);
         assert.strictEqual(yield* keyOf("home.page.png"), key);
-        assert.strictEqual(yield* Ref.get(asked), 2);
+        // At the page's own pixels, as before exporting was at 2× (ADR 0169).
+        assert.deepStrictEqual(yield* Ref.get(asked), [undefined, undefined]);
 
         // The page changes: it is drawn again, with another key.
         yield* project(

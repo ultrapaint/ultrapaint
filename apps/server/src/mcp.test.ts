@@ -17,6 +17,7 @@ import {
 import { McpSchema } from "effect/ai";
 import { TestClock } from "effect/testing";
 import { EventBus } from "./events.ts";
+import { readPngText } from "./png-text.ts";
 import {
   OpenProject,
   ProjectManager,
@@ -2619,6 +2620,183 @@ describe("get_screenshot", () => {
   );
 });
 
+describe("get_screenshot with saveTo (ADR 0169)", () => {
+  const PNG =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const frame = (x: number, more: object = {}) => ({
+    height: 900,
+    preset: "desktop",
+    width: 1440,
+    x,
+    y: 0,
+    ...more,
+  });
+  /** Two pages, read about then home on the canvas, home with a view at a phone's width. */
+  const inAFlow = toolTest({
+    files: {
+      "designs/about.page.json": JSON.stringify({
+        root: { children: [], id: "about", type: "page" },
+        version: 1,
+      }),
+      "designs/canvas.json": JSON.stringify({
+        frames: {
+          "about.page.json": frame(0),
+          "home.page.json": frame(1520, {
+            views: [{ height: 844, id: "w390", width: 390, x: 1520, y: 0 }],
+          }),
+        },
+        version: 1,
+      }),
+    },
+  });
+
+  /**
+   * The test is the editor: it draws every picture asked but the first `refused`, which it says
+   * it cannot draw, and keeps what it was asked.
+   */
+  const editorRefusing = (refused: number) =>
+    Effect.gen(function* () {
+      const screenshots = yield* Screenshots;
+      const asked: { scale?: number; width: number }[] = [];
+      yield* Effect.forkScoped(
+        screenshots.requests.pipe(
+          Stream.runForEach((request) => {
+            asked.push({ scale: request.scale, width: request.width });
+            return screenshots.deliver(
+              asked.length <= refused
+                ? { problem: "it did not render", requestId: request.requestId }
+                : {
+                    dataUrl: `data:image/png;base64,${PNG}`,
+                    requestId: request.requestId,
+                  }
+            );
+          })
+        ),
+        { startImmediately: true }
+      );
+      yield* Stream.runHead(
+        screenshots.editors.pipe(Stream.filter((n) => n > 0))
+      );
+      return asked;
+    });
+  const anEditor = editorRefusing(0);
+
+  /** The files under a folder of the repository, sorted. */
+  const filesIn = (folder: string) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ProjectFixture;
+      return (yield* fs.readDirectory(path.join(repo, folder))).sort();
+    });
+
+  inAFlow(
+    "writes every page of the canvas at 2× into a folder of the repository, at each width, named in the canvas's order, and answers with their paths",
+    () =>
+      Effect.gen(function* () {
+        const asked = yield* anEditor;
+        const answer = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.isFalse(
+          answer instanceof McpSchema.CallToolResult && answer.isError
+        );
+        assert.deepStrictEqual(yield* filesIn("exports"), [
+          "01-about@1440.png",
+          "02-home@1440.png",
+          "02-home@390.png",
+        ]);
+        assert.deepStrictEqual(asked, [
+          { scale: 2, width: 1440 },
+          { scale: 2, width: 1440 },
+          { scale: 2, width: 390 },
+        ]);
+        const text = textOf(answer);
+        assert.include(text, "exports/01-about@1440.png");
+        assert.include(text, "exports/02-home@390.png");
+        const fs = yield* FileSystem.FileSystem;
+        const { repo } = yield* ProjectFixture;
+        // The picture as drawn, marked as an export.
+        const written = yield* fs.readFile(
+          path.join(repo, "exports/01-about@1440.png")
+        );
+        assert.strictEqual(readPngText(written, "ultrapaint-export"), "2x");
+      })
+  );
+
+  inAFlow("with a route, writes that page only, at the width given", () =>
+    Effect.gen(function* () {
+      const asked = yield* anEditor;
+      yield* callRawTool(GetScreenshot, {
+        route: "/home",
+        saveTo: "exports/phone",
+        width: 390,
+      });
+      assert.deepStrictEqual(yield* filesIn("exports/phone"), [
+        "01-home@390.png",
+      ]);
+      assert.deepStrictEqual(asked, [{ scale: 2, width: 390 }]);
+    })
+  );
+
+  inAFlow(
+    "refuses a folder outside the repository, saying to name one in it",
+    () =>
+      Effect.gen(function* () {
+        yield* anEditor;
+        const refused = yield* callRawTool(GetScreenshot, {
+          saveTo: "../Desktop",
+        });
+        assert.isTrue(
+          refused instanceof McpSchema.CallToolResult && refused.isError
+        );
+        assert.include(textOf(refused), "a folder of the repository");
+      })
+  );
+
+  inAFlow(
+    "names a page the editor could not draw, the first or any, and writes the rest",
+    () =>
+      Effect.gen(function* () {
+        yield* editorRefusing(1);
+        const answer = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.include(textOf(answer), "01-about@1440.png: it did not render");
+        assert.deepStrictEqual(yield* filesIn("exports"), [
+          "02-home@1440.png",
+          "02-home@390.png",
+        ]);
+      })
+  );
+
+  inAFlow(
+    "never writes over a file it did not export, and writes over its own again",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { repo } = yield* ProjectFixture;
+        const mine = path.join(repo, "exports/01-about@1440.png");
+        yield* fs.makeDirectory(path.dirname(mine), { recursive: true });
+        yield* fs.writeFileString(mine, "the person's own");
+        yield* anEditor;
+        const first = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.include(textOf(first), "a file Ultrapaint did not export");
+        assert.strictEqual(yield* fs.readFileString(mine), "the person's own");
+        const again = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.include(textOf(again), "exports/02-home@390.png");
+        assert.isFalse(
+          again instanceof McpSchema.CallToolResult && again.isError
+        );
+      })
+  );
+
+  inAFlow("with no editor open, fails saying an open editor draws them", () =>
+    Effect.gen(function* () {
+      const alone = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+      assert.include(textOf(alone), "no editor is open");
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ProjectFixture;
+      assert.isFalse(yield* fs.exists(path.join(repo, "exports")));
+    })
+  );
+});
+
 describe("get_screenshot, once the preview stopped drawing", () => {
   inAProject(
     "gives as its error that the preview stopped and the person can reload the editor",
@@ -2686,6 +2864,16 @@ describe("get_context", () => {
         [""]
       );
     })
+  );
+
+  inAProject(
+    "says pagePngs keeps a PNG beside each page, for a person who wants them kept up to date (ADR 0169)",
+    () =>
+      Effect.gen(function* () {
+        const context = yield* tool("get_context", {});
+        assert.include(context.pagePngs, "off");
+        assert.include(context.pagePngs, "a PNG beside each page file");
+      })
   );
 });
 

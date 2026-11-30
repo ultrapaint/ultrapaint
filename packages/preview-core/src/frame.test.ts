@@ -11,6 +11,20 @@ import { NODE_ATTRIBUTE } from "./preview.ts";
 import { BODY_ATTRIBUTE } from "./styles.ts";
 import { scriptedPreview } from "./testing.ts";
 
+/** html-to-image lays nothing out in happy-dom: a picture is what it was asked to draw. */
+const { pictured } = vi.hoisted(() => ({
+  pictured: vi.fn((_node: HTMLElement, _options: { pixelRatio?: number }) =>
+    Promise.resolve({
+      canvas: { toDataURL: () => "data:image/png;base64,AA==" },
+      undrawn: [],
+    })
+  ),
+}));
+vi.mock("./picture.ts", async (original) => ({
+  ...(await original<typeof import("./picture.ts")>()),
+  pictureOf: pictured,
+}));
+
 const { page, preview } = scriptedPreview();
 
 const opened: FrameRuntime[] = [];
@@ -774,5 +788,21 @@ describe("the design's look (ADR 0042)", () => {
       "var(--color-page)",
     ]);
     expect(reads).toBe(1);
+  });
+});
+
+describe("a frame's picture", () => {
+  beforeEach(() => {
+    pictured.mockClear();
+  });
+
+  it("draws a page at the scale asked, for a person's export, and at its own pixels when none is (ADR 0169)", async () => {
+    const { draw, runtime } = open("a", "light");
+    draw(() => undefined);
+    await runtime.screenshot(undefined, 2);
+    await runtime.screenshot();
+    expect(
+      pictured.mock.calls.map(([, options]) => options.pixelRatio)
+    ).toEqual([2, 1]);
   });
 });

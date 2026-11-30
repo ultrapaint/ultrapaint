@@ -810,11 +810,14 @@ const mountFrame = (
   setInert();
 
   // ---- Pictures ----
-  const capture = async (nodeId: string | undefined) => {
+  const capture = async (
+    nodeId: string | undefined,
+    scale: number | undefined
+  ) => {
     const target = mode === "fit" ? canvas : body;
     const restore = showPlaceholders([target, shadow]);
     try {
-      return await captureOf(target, nodeId);
+      return await captureOf(target, nodeId, scale);
     } finally {
       restore();
     }
@@ -825,11 +828,15 @@ const mountFrame = (
   const named = (undrawn: readonly string[]) =>
     undrawn.map((url) => srcOf(input.assets, url));
 
-  const captureOf = async (target: HTMLElement, nodeId: string | undefined) => {
+  const captureOf = async (
+    target: HTMLElement,
+    nodeId: string | undefined,
+    scale: number | undefined
+  ) => {
     if (nodeId === undefined) {
       const { canvas: drawn, undrawn } = await pictureOf(
         target,
-        { ...PICTURE_OPTIONS, pixelRatio: mode === "fit" ? 2 : 1 },
+        { ...PICTURE_OPTIONS, pixelRatio: scale ?? (mode === "fit" ? 2 : 1) },
         source
       );
       return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
@@ -841,7 +848,8 @@ const mountFrame = (
     const at = placement();
     const node = toFrame(unionRect(els), at);
     const origin = toFrame(target.getBoundingClientRect(), at);
-    const pixelRatio = mode === "fit" || node.width <= SHARP_CROP_WIDTH ? 2 : 1;
+    const pixelRatio =
+      scale ?? (mode === "fit" || node.width <= SHARP_CROP_WIDTH ? 2 : 1);
     const { canvas: whole, undrawn } = await pictureOf(
       target,
       { ...PICTURE_OPTIONS, pixelRatio },
@@ -881,7 +889,7 @@ const mountFrame = (
     measure,
     pageAt: (x, y) => pageChainAt(drawnAt(x, y)),
     render,
-    screenshot: (nodeId) => capture(nodeId).catch(() => null),
+    screenshot: (nodeId, scale) => capture(nodeId, scale).catch(() => null),
     scrollIntoView: (nodeId) => {
       elementsOf(nodeId, shadow)[0]?.scrollIntoView({ block: "nearest" });
     },

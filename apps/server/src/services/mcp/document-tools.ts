@@ -53,11 +53,11 @@ import {
   AnyObject,
   asJson,
   doing,
-  finite,
   missing,
   opt,
   reported,
   ToolFailure,
+  within,
 } from "./tool-helpers.ts";
 
 const decodeOps = Schema.decodeUnknownEffect(Schema.Array(DocOp));
@@ -185,7 +185,7 @@ const ReadPage = Tool.make("read_page", {
     /** Needed only when the URL is a page in more than one canvas. */
     canvas: opt(Schema.String),
     /** Levels below the node or the root shown; a node at the last keeps a count of its children. */
-    depth: opt(finite(0, 50)),
+    depth: opt(within(0, 50)),
     /** A value: the nodes holding it rather than a tree, on every page and beside them without `route`. */
     match: opt(Schema.String),
     /** Only this node and what is inside it: a big page costs less to read in parts. */

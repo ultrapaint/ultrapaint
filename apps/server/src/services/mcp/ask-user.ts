@@ -38,7 +38,7 @@ const AskQuestion = Schema.Struct({
 
 export const AskUser = Tool.make("ask_user", {
   description:
-    "Ask the user up to four questions when a decision is theirs: options (short labels, your pick first); they may type their own. The result is the answers; if it says they were shown, end your turn.",
+    "Ask the user up to four questions when a decision is theirs: options (short labels, your pick first); they may type their own. If the result says they were shown, end your turn.",
   parameters: Schema.Struct({
     questions: Schema.Array(AskQuestion).check(
       Schema.isMinLength(1),

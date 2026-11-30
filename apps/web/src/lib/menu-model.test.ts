@@ -455,6 +455,18 @@ describe("the page menu", () => {
       kinds(pageEntries({ ...base, implementation: "changed" }))
     ).not.toContain("updateFromCode");
   });
+
+  it("exports the screens of the pages picked, one or several, in or out of the canvas (ADR 0169)", () => {
+    for (const f of [
+      base,
+      { ...base, count: 3 },
+      { ...base, onCanvas: false },
+    ]) {
+      expect(find(pageEntries(f), "exportScreens")).toMatchObject({
+        label: "Export screens…",
+      });
+    }
+  });
 });
 
 describe("the menu of a canvas in the list", () => {
@@ -484,6 +496,12 @@ describe("the menu of a canvas in the list", () => {
   it("updates its pages from their code (ADR 0115)", () => {
     expect(find(canvasListEntries(base), "updateFromCode")).toMatchObject({
       label: "Update its pages from code",
+    });
+  });
+
+  it("exports the screens of every page of it (ADR 0169)", () => {
+    expect(find(canvasListEntries(base), "exportScreens")).toMatchObject({
+      label: "Export screens…",
     });
   });
 

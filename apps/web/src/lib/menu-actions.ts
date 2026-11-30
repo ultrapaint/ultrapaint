@@ -85,6 +85,7 @@ import {
   takeOverLook,
 } from "./component-actions.ts";
 import { copyCode } from "./copy-code.ts";
+import { exportScreens } from "./export-screens.ts";
 import { linkToPage } from "./links.ts";
 import {
   type CanvasAction,
@@ -658,6 +659,8 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
       return startComment(target.pageId, target.at ?? { x: 40, y: 40 });
     case "copyLink":
       return copyPageLink(page);
+    case "exportScreens":
+      return exportScreens(page.canvas, pagesActedOn(page.id));
     case "delete":
       return deletePages(pagesActedOn(page.id));
     default:
@@ -693,6 +696,8 @@ const runCanvasEntry = (
       return adoptPages([canvas.id]);
     case "updateFromCode":
       return updatePagesFromCode([canvas.id]);
+    case "exportScreens":
+      return exportScreens(canvas.id);
     case "move":
       return moveCanvas(canvas, act.by);
     case "delete":

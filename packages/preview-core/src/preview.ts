@@ -209,8 +209,15 @@ export interface FrameRuntime {
    */
   readonly pageAt: (x: number, y: number) => readonly string[];
   readonly render: (request: RenderRequest) => void;
-  /** A picture of what the frame draws, or of one node of it in place. */
-  readonly screenshot: (nodeId?: string) => Promise<FramePicture | null>;
+  /**
+   * A picture of what the frame draws, or of one node of it in place, at `scale` image pixels to
+   * a CSS pixel when given (ADR 0169): 1 for a whole page and 2 for a node on the canvas or a
+   * small crop otherwise.
+   */
+  readonly screenshot: (
+    nodeId?: string,
+    scale?: number
+  ) => Promise<FramePicture | null>;
   readonly scrollIntoView: (nodeId: string) => void;
   /** How the frame is shown from now on: what is left out stays as it was. */
   readonly show: (shown: Partial<FrameShown>) => void;

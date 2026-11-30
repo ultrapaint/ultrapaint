@@ -598,8 +598,10 @@ export class EditorFrame {
   }
 
   /** A picture of what the frame draws, or of one node of it in place. */
-  screenshot(nodeId?: string): Promise<FramePicture | null> {
-    return this.mount?.runtime.screenshot(nodeId) ?? Promise.resolve(null);
+  screenshot(nodeId?: string, scale?: number): Promise<FramePicture | null> {
+    return (
+      this.mount?.runtime.screenshot(nodeId, scale) ?? Promise.resolve(null)
+    );
   }
 
   /** Nodes whose rects the frame tells (`rects`) whenever any of them moves. */

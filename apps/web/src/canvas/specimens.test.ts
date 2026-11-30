@@ -42,6 +42,8 @@ const fakePreview = (
 ) => {
   let unheard = silent;
   const drawn: unknown[] = [];
+  /** The scale each capture was asked at; undefined for the frame's own. */
+  const scales: (number | undefined)[] = [];
   const mounted: string[] = [];
   const unmounted: string[] = [];
   const value = {
@@ -59,11 +61,15 @@ const fakePreview = (
           }
           queueMicrotask(() => options.events.rendered?.(request.renderId));
         },
-        screenshot: () =>
-          captures.shift()?.() ??
-          Promise.resolve(
-            picture === null ? null : { dataUrl: picture, undrawn }
-          ),
+        screenshot: (_nodeId?: string, scale?: number) => {
+          scales.push(scale);
+          return (
+            captures.shift()?.() ??
+            Promise.resolve(
+              picture === null ? null : { dataUrl: picture, undrawn }
+            )
+          );
+        },
         show: () => undefined,
         skeleton: () => undefined,
         unmount: () => {
@@ -73,7 +79,7 @@ const fakePreview = (
       } as unknown as FrameRuntime;
     },
   } as unknown as Preview;
-  return { drawn, mounted, unmounted, value };
+  return { drawn, mounted, scales, unmounted, value };
 };
 
 /** A step of a picture that never settles. */
@@ -207,6 +213,16 @@ describe("drawPicture", () => {
       picture: "data:image/png;base64,AA",
       undrawn: [],
     });
+  });
+
+  it("captures at the scale asked, a person's export at 2 (ADR 0169), and at the frame's own otherwise", async () => {
+    const fake = fakePreview("data:image/png;base64,AA");
+    preview = fake.value;
+    const sharp = drawPicture(node, null, { canvas: "x", scale: 2 });
+    const plain = drawPicture(node, null, { canvas: "x" });
+    await vi.advanceTimersByTimeAsync(400);
+    await Promise.all([sharp, plain]);
+    expect(fake.scales).toEqual([2, undefined]);
   });
 
   it("gives its picture alone when the checks throw", async () => {
