@@ -93,18 +93,27 @@ export const componentRefOf = (text: string) => {
 };
 
 /** A variation of a document's, with its thing's id and the set it is in. */
-interface Entry {
+export interface Entry {
   readonly node: string;
   readonly set: VariationSet;
   readonly variation: Variation;
 }
 
-const entriesOf = (sets: VariationSets): Entry[] =>
+export const entriesOf = (sets: VariationSets): Entry[] =>
   Object.entries(sets).flatMap(([node, set]) =>
     set.variations.map((variation) => ({ node, set, variation }))
   );
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** A variation's name as the tools take it: `<node>/<name>` where two things have one of that name. */
+export const variationNameOf = (
+  sets: VariationSets,
+  { node, variation: { name } }: Entry
+) =>
+  entriesOf(sets).filter((e) => sameName(e.variation.name, name)).length > 1
+    ? `${node}/${name}`
+    : name;
 
 /**
  * A document's variations as a miss lists them, by name, by `<node>/<name>` where two things
@@ -112,10 +121,8 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  */
 const variationsListed = (sets: VariationSets): string | null => {
   const entries = entriesOf(sets);
-  const named = ({ node, set, variation: { id, name } }: Entry) => {
-    const shared = entries.filter((e) => sameName(e.variation.name, name));
-    return `${shared.length > 1 ? `${node}/${name}` : name}${id === set.inUse ? " (in use)" : ""}`;
-  };
+  const named = (entry: Entry) =>
+    `${variationNameOf(sets, entry)}${entry.variation.id === entry.set.inUse ? " (in use)" : ""}`;
   return entries.length === 0
     ? null
     : `its variations are ${entries.map(named).join(", ")}`;

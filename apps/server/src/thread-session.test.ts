@@ -115,6 +115,77 @@ const EDIT_HOME = {
   toolCall: { kind: "edit" as const, title: "Edit home", toolCallId: "call_2" },
 };
 
+const HOME = "designs/home.page.json";
+
+/**
+ * A thread prompted with `nodes` of the home page selected: `c_3` "Save" inside "Home" › "Hero",
+ * and `v_2` "Go" in Hero's variation "Bold", which is not in use. The agent's turn and the thread.
+ */
+const selectedOnHome = Effect.fnUntraced(function* (
+  nodes: readonly (readonly [string, string])[],
+  prompt: { readonly embeddedContext?: boolean } = {}
+) {
+  const threads = yield* ThreadSessions;
+  const agents = yield* ScriptedAgents;
+  const { repo } = yield* ThreadFixture;
+  const fs = yield* FileSystem.FileSystem;
+  const text = (id: string, words: string) => ({
+    children: [],
+    id,
+    name: words,
+    role: "paragraph",
+    text: words,
+    type: "text",
+  });
+  const hero = (id: string, words: string) => ({
+    children: [text(id, words)],
+    id: "c_2",
+    name: "Hero",
+    type: "row",
+  });
+  yield* fs.writeFileString(
+    path.join(repo, HOME),
+    JSON.stringify({
+      root: {
+        children: [hero("c_3", "Save")],
+        id: "c_1",
+        name: "Home",
+        type: "page",
+      },
+      version: 1,
+    })
+  );
+  yield* fs.writeFileString(
+    path.join(repo, "designs/home.variations.json"),
+    JSON.stringify({
+      sets: {
+        c_2: {
+          inUse: "original",
+          variations: [
+            { id: "original", name: "Original" },
+            { id: "v_bold", name: "Bold", tree: hero("v_2", "Go") },
+          ],
+        },
+      },
+      version: 1,
+    })
+  );
+  yield* agents.script({ capabilities: { promptCapabilities: prompt } });
+  const { id: threadId } = yield* threads.create({ agentId: "scripted" });
+  yield* promptThread({
+    attachments: nodes.map(([nodeId, name]) => ({
+      file: HOME,
+      kind: "selection" as const,
+      name,
+      nodeId,
+    })),
+    text: "make it bigger",
+    threadId,
+  });
+  const turn = yield* Effect.flatMap(agents.next, (a) => a.nextTurn);
+  return { threadId, turn };
+});
+
 describe("a thread's session", () => {
   test("is started by the first prompt, which runs while the agent boots", () =>
     Effect.gen(function* () {
@@ -672,6 +743,148 @@ describe("a turn", () => {
       });
       assert.include(turn.texts.at(-1) ?? "", "picture");
     }));
+
+  const selectedTest = (
+    name: string,
+    body: () => Effect.Effect<void, unknown, ThreadTestServices>
+  ) => perTest(threadTest({ fullProject: true })).effect(name, body);
+
+  const target = "Edits should target this node unless told otherwise.";
+
+  selectedTest(
+    "sends a selected node as the nodes it sits in and the reference the tools take, its page linked and never sent (ADR 0018)",
+    () =>
+      Effect.gen(function* () {
+        const { repo } = yield* ThreadFixture;
+        // An agent that takes a file embedded is still not sent the page.
+        const { turn } = yield* selectedOnHome([["c_3", "Save"]], {
+          embeddedContext: true,
+        });
+        assert.deepStrictEqual(turn.prompt.slice(-2), [
+          {
+            text: `The user has selected the node "Save" (id c_3) in ${HOME} on the design canvas, inside "Home" › "Hero"; the editor's tools take it as /home#c_3. ${target}`,
+            type: "text",
+          },
+          {
+            name: HOME,
+            type: "resource_link",
+            uri: pathToFileURL(path.join(repo, HOME)).href,
+          },
+        ]);
+        assert.notInclude(
+          turn.prompt.map((b) => b.type),
+          "resource"
+        );
+      })
+  );
+
+  selectedTest(
+    "names a selected node of a variation not in use with the variation the tools take it by",
+    () =>
+      Effect.gen(function* () {
+        const { turn } = yield* selectedOnHome([["v_2", "Go"]]);
+        assert.include(
+          turn.texts,
+          `The user has selected the node "Go" (id v_2) in ${HOME} on the design canvas, inside "Home" › "Hero", in a variation not in use; the editor's tools take it as /home#v_2 with variation "Bold". ${target}`
+        );
+      })
+  );
+
+  selectedTest(
+    "names a selected node deleted since it was picked by its file alone",
+    () =>
+      Effect.gen(function* () {
+        const { turn } = yield* selectedOnHome([["c_gone", "Gone"]]);
+        assert.include(
+          turn.texts,
+          `The user has selected the node "Gone" (id c_gone) in ${HOME} on the design canvas. ${target}`
+        );
+      })
+  );
+
+  selectedTest(
+    "shows each selected node in the transcript as its name at its file",
+    () =>
+      Effect.gen(function* () {
+        const { threadId } = yield* selectedOnHome([
+          ["c_3", "Save"],
+          ["c_gone", "Gone"],
+        ]);
+        const { items } = yield* threadWhen(threadId, (_thread, all) =>
+          all.some((i) => i.kind === "user")
+        );
+        const user = items.find((i) => i.kind === "user");
+        assert.deepStrictEqual(user?.kind === "user" && user.attachments, [
+          `Save @ ${HOME}`,
+          `Gone @ ${HOME}`,
+        ]);
+      })
+  );
+
+  selectedTest(
+    "names a selected node of a page without a URL by its file, and one beside the pages on the canvas",
+    () =>
+      Effect.gen(function* () {
+        const threads = yield* ThreadSessions;
+        const agents = yield* ScriptedAgents;
+        const { repo } = yield* ThreadFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const row = (id: string, name: string, children: unknown[] = []) => ({
+          children,
+          id,
+          name,
+          type: "row",
+        });
+        yield* fs.writeFileString(
+          path.join(repo, "designs/home.page.json"),
+          JSON.stringify({
+            root: { ...row("c_1", "Home", [row("c_2", "Hero")]), type: "page" },
+            version: 1,
+          })
+        );
+        // The canvas serves no URL for the page, and has a node beside it.
+        yield* fs.writeFileString(
+          path.join(repo, "designs/canvas.json"),
+          JSON.stringify({
+            frames: {},
+            nodes: [row("n_1", "Notes", [row("n_2", "Sticky")])],
+            routes: {},
+            version: 1,
+          })
+        );
+        const { id: threadId } = yield* threads.create({
+          agentId: "scripted",
+        });
+        yield* promptThread({
+          attachments: [
+            {
+              file: "designs/home.page.json",
+              kind: "selection",
+              name: "Hero",
+              nodeId: "c_2",
+            },
+            {
+              file: "designs/canvas.json",
+              kind: "selection",
+              name: "Sticky",
+              nodeId: "n_2",
+            },
+          ],
+          text: "tidy these",
+          threadId,
+        });
+        const turn = yield* Effect.flatMap(agents.next, (a) => a.nextTurn);
+        const told = turn.texts.join("\n");
+        assert.include(
+          told,
+          `inside "Home"; the editor's tools take it as home.page.json#c_2.`
+        );
+        assert.include(
+          told,
+          `inside "Notes"; the editor's tools take it as canvas#n_2.`
+        );
+      })
+  );
 
   perTest(threadTest({ mcp: true })).effect(
     "offers the editor's MCP server to an agent that reaches one over http, and only then",

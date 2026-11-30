@@ -392,8 +392,9 @@ export const revealComment = (comment: Comment) => {
 export type SendTarget = { threadId: string } | { newThread: true };
 
 /**
- * Sends a comment's thread, or one message of it, to an agent as a prompt. The page file and
- * the element the comment is pinned on go along, the way the chat attaches the selection.
+ * Sends a comment's thread, or one message of it, to an agent as a prompt. The element the
+ * comment is pinned on goes along the way the chat sends the selection, or its page when it is
+ * pinned on the page itself.
  * Resolves to the thread it went to, or null when it could not be sent.
  */
 export const sendToAgent = async (

@@ -25,10 +25,12 @@ import type {
 import { lookPathOf } from "@ultrapaint/design-document/look-places";
 import { Effect, FileSystem } from "effect";
 import { ServerConfig } from "../../config.ts";
+import { OpenProject } from "../../project.ts";
 import type { RepoPaths } from "../repo-paths.ts";
 import { ProjectBriefing } from "./briefing.ts";
 import { SlashCommands } from "./commands.ts";
 import { recapOf } from "./recap.ts";
+import { placeOfSelection, type SelectionPlace } from "./selection-place.ts";
 
 const DATA_URL_RE = /^data:([^;]+);base64,(.*)$/s;
 
@@ -145,6 +147,31 @@ const boardPickLabel = (a: BoardAttachment) =>
   `${[a.name, memberKey(a.place), a.place?.state].filter(Boolean).join(" ")} @ ${a.file}`;
 
 /**
+ * A node the user selected, as the agent is told it (ADR 0018): its name and id, the nodes it
+ * sits in and the reference the editor's tools take, its file linked beside it rather than sent.
+ * A node no longer in its file (`place` null) is named by its file alone.
+ */
+export const selectionText = (
+  a: Extract<PromptInput["attachments"][number], { kind: "selection" }>,
+  place: SelectionPlace | null
+): string => {
+  const where = `the node "${a.name}" (id ${a.nodeId}) in ${a.file} on the design canvas`;
+  const target = "Edits should target this node unless told otherwise.";
+  if (place === null) {
+    return `The user has selected ${where}. ${target}`;
+  }
+  const inside =
+    place.parents.length > 0
+      ? `, inside ${place.parents.map((name) => `"${name}"`).join(" › ")}`
+      : "";
+  const [variation, withVariation] =
+    place.variation === undefined
+      ? ["", ""]
+      : [", in a variation not in use", ` with variation "${place.variation}"`];
+  return `The user has selected ${where}${inside}${variation}; the editor's tools take it as ${place.ref}${withVariation}. ${target}`;
+};
+
+/**
  * A text file from the person's disk as the agent reads it (ADR 0064): in the prompt's text,
  * which every agent takes, since it has no path in the project to link to.
  */
@@ -165,6 +192,15 @@ export const makePromptContent = Effect.fnUntraced(function* () {
   const commands = yield* SlashCommands;
   const { briefing: briefingEnabled } = yield* ServerConfig;
   const fs = yield* FileSystem.FileSystem;
+  const project = yield* OpenProject;
+
+  /** Where a selected node is, from its document. */
+  const placeOf = (file: string, nodeId: string) =>
+    project.use(placeOfSelection(file, nodeId)).pipe(
+      // A document that cannot be read names its node by its file alone, as a file attached and
+      // then deleted is sent empty: neither fails the prompt.
+      Effect.orElseSucceed(() => null)
+    );
 
   /** A board's pick: what it is, and its file linked, when it has one yet. */
   const boardBlocks = Effect.fnUntraced(function* (
@@ -215,7 +251,7 @@ export const makePromptContent = Effect.fnUntraced(function* () {
         const abs = yield* paths.resolve(a.file);
         blocks.push(
           {
-            text: `The user has selected the node "${a.name}" (id ${a.nodeId}) in ${a.file} on the design canvas. Edits should target this node unless told otherwise.`,
+            text: selectionText(a, yield* placeOf(a.file, a.nodeId)),
             type: "text",
           },
           { name: a.file, type: "resource_link", uri: pathToFileURL(abs).href }

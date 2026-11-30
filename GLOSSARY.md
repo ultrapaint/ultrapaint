@@ -380,7 +380,9 @@ refactor and the board view left.
   opens (`purposeFor`), and the task's text is written once the session says what the agent
   takes. The agent's own
   slash commands are offered after the editor's (`agentCommands`). What a prompt carries to the
-  agent (its text, its attachments as content blocks) is `prompt-content`'s.
+  agent (its text, its attachments as content blocks) is `prompt-content`'s: a selected node goes
+  as a line with the nodes it sits in and its node reference, read from its document
+  (`placeOfSelection`), its file linked and never sent; a page goes whole only when attached.
 - **Design target**: what `/implement` and `handoff` name a design by (the server's
   `design-targets`, by `designTargetNamed` beside `pageNamed`): `component:Button`, or a bare
   component name, is a component's file; anything else is a page by the page rule, a canvas written first

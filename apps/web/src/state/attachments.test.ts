@@ -72,23 +72,16 @@ describe("clearChips", () => {
 });
 
 describe("attachmentsOf", () => {
-  it("sends each file once, before the first of its nodes", () => {
+  it("sends each node as itself, never its page's file", () => {
     expect(
-      attachmentsOf([
-        node("home", "hero"),
-        page("pricing"),
-        node("home", "card", true),
-        page("home"),
-      ])
+      attachmentsOf([node("home", "hero"), node("home", "card", true)])
     ).toEqual([
-      { kind: "file", path: "designs/home.page.json" },
       {
         file: "designs/home.page.json",
         kind: "selection",
         name: "hero",
         nodeId: "hero",
       },
-      { kind: "file", path: "designs/pricing.page.json" },
       {
         component: true,
         file: "designs/home.page.json",
@@ -96,6 +89,24 @@ describe("attachmentsOf", () => {
         name: "card",
         nodeId: "card",
       },
+    ]);
+  });
+
+  it("sends a page attached twice once", () => {
+    expect(attachmentsOf([page("pricing"), page("pricing")])).toEqual([
+      { kind: "file", path: "designs/pricing.page.json" },
+    ]);
+  });
+
+  it("sends a page attached beside one of its nodes as the page", () => {
+    expect(attachmentsOf([node("home", "hero"), page("home")])).toEqual([
+      {
+        file: "designs/home.page.json",
+        kind: "selection",
+        name: "hero",
+        nodeId: "hero",
+      },
+      { kind: "file", path: "designs/home.page.json" },
     ]);
   });
 
@@ -112,11 +123,10 @@ describe("attachmentsOf", () => {
   const comment = (nodeId: string | null, element: string | null) =>
     ({ element, nodeId, page: "home.page.json" }) as Comment;
 
-  it("sends a comment's page and the node it is pinned on, by the comment's name for it", () => {
+  it("sends the node a comment is pinned on, by the comment's name for it, not its page", () => {
     expect(
       attachmentsOf([chipOfComment(comment("cta", "Button"), home)])
     ).toEqual([
-      { kind: "file", path: "designs/home.page.json" },
       {
         file: "designs/home.page.json",
         kind: "selection",
@@ -125,7 +135,7 @@ describe("attachmentsOf", () => {
       },
     ]);
     expect(
-      attachmentsOf([chipOfComment(comment("cta", null), home)])[1]
+      attachmentsOf([chipOfComment(comment("cta", null), home)])[0]
     ).toMatchObject({ name: "node" });
   });
 

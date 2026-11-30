@@ -311,9 +311,10 @@ export const chipOfComment = (comment: Comment, page: Page): Chip =>
     : pageChip(page);
 
 /**
- * What a prompt carries for its chips: each page's file, and each node with the file it lives in,
- * a file once however many of its nodes go; a board's pick as it is, its file linked rather than
- * sent. A screenshot is the composer's to add.
+ * What a prompt carries for its chips (ADR 0018): a page attached as its file, once; a node as
+ * itself, which the server names with its place and the reference the tools take, its page going
+ * only when the page is attached too; a board's pick as it is, its file linked rather than sent.
+ * A screenshot is the composer's to add.
  */
 export const attachmentsOf = (chips: readonly Chip[]): PromptAttachment[] => {
   const attachments: PromptAttachment[] = [];
@@ -321,17 +322,9 @@ export const attachmentsOf = (chips: readonly Chip[]): PromptAttachment[] => {
   for (const chip of chips) {
     if (chip.kind === "board") {
       attachments.push(chip);
-      continue;
-    }
-    if (chip.kind === "image" || chip.kind === "text") {
+    } else if (chip.kind === "image" || chip.kind === "text") {
       attachments.push(attachmentOfFile(chip));
-      continue;
-    }
-    if (!files.has(chip.file)) {
-      files.add(chip.file);
-      attachments.push({ kind: "file", path: chip.file });
-    }
-    if (chip.kind === "node") {
+    } else if (chip.kind === "node") {
       attachments.push({
         file: chip.file,
         kind: "selection",
@@ -339,6 +332,9 @@ export const attachmentsOf = (chips: readonly Chip[]): PromptAttachment[] => {
         nodeId: chip.nodeId,
         ...(chip.component ? { component: true } : {}),
       });
+    } else if (!files.has(chip.file)) {
+      files.add(chip.file);
+      attachments.push({ kind: "file", path: chip.file });
     }
   }
   return attachments;
