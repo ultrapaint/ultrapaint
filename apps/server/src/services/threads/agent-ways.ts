@@ -290,7 +290,7 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   proposeWith: `${TOOLS.scan_design_system} has what the theme declares; ${TOOLS.ask_user} puts a card of questions to the user; ${TOOLS.write_design_system} saves the result.`,
   questionTool: TOOLS.ask_user,
   readDesignSystem: () =>
-    `${TOOLS.read_design_system} returns it with DESIGN.md`,
+    `${TOOLS.read_design_system} gives a summary of it and DESIGN.md naming their parts, then each part you ask for`,
   readTheme: (
     stylesheets,
     before
@@ -300,10 +300,12 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   replyToComment: (canvas) =>
     `reply in its thread with ${TOOLS.reply_to_comment} (canvas ${JSON.stringify(canvas)}, id as listed), and ${TOOLS.resolve_comment} once its work is done`,
   saveDesignSystem:
-    () => `Save it with ${TOOLS.write_design_system}: \`designSystem\` is the design-system.json object and
-   \`designMd\` the whole of DESIGN.md. ${TOOLS.get_document_format} with kind "design-system" has its JSON
-   Schema. The tool validates both, puts the design system's values in DESIGN.md's front matter
-   and tells you what is wrong; fix it and call it again. Do not write the two files by hand.`,
+    () => `Save it with ${TOOLS.write_design_system}: \`designSystem\` is the whole design-system.json object,
+   or \`edits\` the operations that change a few tokens, and \`designMd\` the whole of DESIGN.md, with
+   either or alone. Send \`designSystem\` whole only with every part read: what it leaves out is
+   taken out. ${TOOLS.get_document_format} with kind "design-system" has the JSON Schema of both
+   shapes. The tool validates what it is given, puts the design system's values in DESIGN.md's front
+   matter and tells you what is wrong; fix it and call it again. Do not write the two files by hand.`,
   seeRunningScreen: `${SEE_RUNNING_SCREEN}; ${TOOLS.get_screenshot} shows the page as you
    redraw it, at the same widths, to compare. Where you can see neither, update the page from
    the code alone.`,

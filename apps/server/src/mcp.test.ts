@@ -2489,7 +2489,9 @@ describe("a text style's steps, through the tools (ADR 0160)", () => {
     () =>
       Effect.gen(function* () {
         yield* written;
-        const { designSystem } = yield* tool("read_design_system", {});
+        const { designSystem } = yield* tool("read_design_system", {
+          part: "textStyles",
+        });
         assert.deepStrictEqual(
           (designSystem as { typography: { styles: unknown[] } }).typography
             .styles,
@@ -2503,7 +2505,9 @@ describe("a text style's steps, through the tools (ADR 0160)", () => {
     () =>
       Effect.gen(function* () {
         yield* written;
-        const { designMd } = yield* tool("read_design_system", {});
+        const { designMd } = yield* tool("read_design_system", {
+          part: "designMd",
+        });
         const [front = ""] = (designMd ?? "").split("## Typography");
         assert.include(front, "fontSize: 1.5rem");
         assert.notInclude(front, "1.875rem");

@@ -313,7 +313,7 @@ export const skillTerms = (
     "- A transition is a text node beside the page on the canvas, one line each: trigger, what moves, duration, curve; the page shows its end state.",
     ...(t
       ? [
-          `- The design system's store is ${t.read_design_system}: DESIGN.md and the tokens, each value in every theme. Save both together with ${t.write_design_system}.`,
+          `- The design system's store is ${t.read_design_system}: a summary of DESIGN.md and the tokens, then a part at a time, each value in every theme. Save what changed with ${t.write_design_system}: DESIGN.md, edits to a few tokens, or the whole.`,
           `- A question tool is ${t.ask_user}: the one question the skill asks goes there.`,
           `- A component's documentation is ${t.get_component}: its props, variants and example; replace every placeholder of its example with real content.`,
           `- A view at a width is ${t.get_screenshot} at that width; give the page views at the widths you check (${t.set_frame}'s frames: [{route, views: [390, 1440]}]).`,

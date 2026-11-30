@@ -127,26 +127,29 @@ const writeGroup = (
   }
 };
 
-/** Why a group cannot be written in the block it goes in (none: a new front matter), or null. */
+/**
+ * Why `what` (a group, or the keys a text left out) cannot be written in the block it goes in
+ * (none: a new front matter), or null.
+ */
 const refusalOf = (
   doc: DesignMd,
-  group: MirroredGroup,
+  what: string,
   block: TokenBlock | null
 ): string | null => {
   if (block === null) {
     // A front matter added above one that never closes would leave the file with two.
     return doc.unclosed
-      ? `${UNCLOSED.slice(0, -1)}, so ${group} cannot be written in it.`
+      ? `${UNCLOSED.slice(0, -1)}, so ${what} cannot be written in it.`
       : null;
   }
   const [error] = block.doc.errors;
   if (error) {
-    return `The YAML that holds ${group} does not read, so it cannot be rewritten: ${error.message}`;
+    return `The YAML that holds ${what} does not read, so it cannot be rewritten: ${error.message}`;
   }
   const { contents } = block.doc;
   return contents === null || isMap(contents)
     ? null
-    : `The front matter is not a map of keys to tokens, so ${group} cannot be written in it.`;
+    : `The front matter is not a map of keys to tokens, so ${what} cannot be written in it.`;
 };
 
 export type WriteResult =
@@ -192,6 +195,18 @@ export const withMirror = (text: string, groups: TokenGroups): WriteResult => {
     dirty.add(block);
   }
 
+  return rewritten(text, dirty, fresh);
+};
+
+/**
+ * The text with the blocks `dirty` holds written again, and with `fresh` as its front matter
+ * when `dirty` holds null, the text having none.
+ */
+const rewritten = (
+  text: string,
+  dirty: ReadonlySet<TokenBlock | null>,
+  fresh: Document | null
+): WriteResult => {
   if (dirty.size === 0) {
     return { changed: false, text };
   }
@@ -208,6 +223,48 @@ export const withMirror = (text: string, groups: TokenGroups): WriteResult => {
     out = `---${eol}${yamlOf(fresh, eol)}---${eol}${eol}${out.replace(LEADING_BLANK_RE, "")}`;
   }
   return { changed: out !== text, text: out };
+};
+
+/**
+ * The file with the front-matter keys `previous` has and it does not, as `previous` writes them:
+ * what a writer's whole DESIGN.md leaves out of the front matter, its version, name or
+ * description, is kept (UP-238). A key the text has anywhere keeps the text's value, and the
+ * mirrored groups are the design system's, for `withMirror` to fill in.
+ */
+export const withKeysOf = (text: string, previous: string): WriteResult => {
+  const before = parse(previous).blocks.find((b) => b.kind === "front-matter");
+  const kept =
+    before && isMap(before.doc.contents) ? before.doc.contents : null;
+  const doc = parse(text);
+  const mirrored: readonly string[] = MIRRORED_GROUPS;
+  const lost = (kept?.items ?? []).filter((pair) => {
+    const key = keyOf(pair.key);
+    return key !== null && !doc.keys.has(key) && !mirrored.includes(key);
+  });
+  if (lost.length === 0) {
+    return { changed: false, text };
+  }
+  const front = doc.blocks.find((b) => b.kind === "front-matter") ?? null;
+  const problem = refusalOf(doc, "the keys it left out", front);
+  if (problem !== null) {
+    return { problem };
+  }
+  const target = front ? front.doc : new Document({});
+  const root = rootMap(target);
+  if (!root) {
+    return { changed: false, text };
+  }
+  const known: readonly string[] = KEY_ORDER;
+  for (const pair of lost) {
+    const key = keyOf(pair.key) ?? "";
+    // A key of the format goes where it orders it; one of the authors' own, after the others.
+    root.items.splice(
+      known.includes(key) ? insertAt(root, key) : root.items.length,
+      0,
+      pair.clone()
+    );
+  }
+  return rewritten(text, new Set([front]), front ? null : target);
 };
 
 /** A first DESIGN.md: the front matter and the format's sections, empty, in their order. */

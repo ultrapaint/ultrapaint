@@ -3,6 +3,11 @@
 Status: accepted, 2026-10-15. Amends 0015 (the design system's two files) and 0025 (sync).
 Plan: `docs/plans/done/PLAN-design-md.md`.
 
+> Amended by [0173](0173-the-design-system-is-read-a-part-at-a-time.md), 2026-11-30:
+> `read_design_system` answers a summary and then a part at a time; `write_design_system` saves
+> DESIGN.md or token edits without the whole design system, and keeps the front-matter keys a
+> given DESIGN.md leaves out.
+
 > Amended by [0160](0160-a-text-style-steps-at-breakpoints.md), 2026-11-27: a text style's steps
 > are stated in the Typography section's prose; the front matter keeps its own settings, and Sync
 > compares those alone.

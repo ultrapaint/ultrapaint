@@ -1726,7 +1726,7 @@ describe("the editor's tools in what an agent is told", () => {
       "page what the finding says is wrong goes to your own question tool first, one question per finding,",
     ],
     tokens: [
-      "The design system's store is read_design_system: DESIGN.md and the tokens, each value in every theme",
+      "The design system's store is read_design_system: a summary of DESIGN.md and the tokens, then a part at a time, each value in every theme",
       "every token's value in every theme is in designs/design.tokens.json",
     ],
   } as const;

@@ -607,6 +607,11 @@ refactor and the board view left.
   **Connect** (Settings › Connections, `OutsideAgents`) registers Claude Code or Codex by running
   the agent's own line on the server's machine; the agent's own `mcp get ultrapaint` says
   whether it is **connected**, and nothing else records it (ADR 0144).
+- **Design system part**: what `read_design_system` answers with when asked, by one string
+  (ADR 0173; `services/mcp/design-system-parts.ts`): a token kind as `design-system.json` names
+  it (`colors`), one of its groups (`colors:Brand`, `typography:sizes`), `textStyles`, `designMd`
+  or one of its sections (`designMd:Colors`), or `findings`. Asked for nothing, the tool answers the **summary**, each
+  part on a line as it is asked for; a part past `WHOLE_LIMIT` is answered with its groups.
 - **Tool kind**: whether an MCP tool reads, edits or takes something away, and whether doing it
   twice is doing it once (`doing`), which sets its hints; the editor is a closed world. A tool
   answered with a picture or a form is a **raw tool** (`rawTool`), decoded and failed the same

@@ -69,6 +69,23 @@ const hrefOf = (pages: readonly Page[], link: string): string =>
     ? (pageOfLink(pages, link)?.route ?? link)
     : link;
 
+/** What `change` saves: the editor's operations on the tokens, `DESIGN.md` whole, or both. */
+export interface DesignSystemChange {
+  readonly document?: string | undefined;
+  readonly edits?: readonly DesignSystemEdit[] | undefined;
+}
+
+/** What the undo history calls a step of `change`: the operations', DESIGN.md's, or both. */
+const changeLabel = (
+  edits: readonly DesignSystemEdit[],
+  document: string | undefined
+): string => {
+  if (document === undefined) {
+    return editLabel(edits);
+  }
+  return edits.length === 0 ? "Update DESIGN.md" : "Update the design system";
+};
+
 /**
  * What a design system edit carries into its undo step, a field set to the token it makes (ADR
  * 0136): the documents' edits, or one system component's look changed.
@@ -105,6 +122,18 @@ export interface CarriedEdits {
 export class DesignSystemService extends Context.Service<
   DesignSystemService,
   {
+    /**
+     * The editor's operations on the tokens (`edit`'s) and `DESIGN.md`, either or both, saved as
+     * one undo step: what an agent sends to change a few tokens or a line of `DESIGN.md` without
+     * the rest of the design system (UP-238). `DESIGN.md` is written as `write` writes it;
+     * `findings` are what its linter says and what was put back.
+     */
+    readonly change: (
+      change: DesignSystemChange
+    ) => Effect.Effect<
+      { readonly findings: readonly DesignFinding[] },
+      EditFailure
+    >;
     readonly detect: Effect.Effect<DesignSystem, EditFailure>;
     /**
      * The editor's operations made in order (ADR 0045, `applyEdits`) and saved as one undo step,
@@ -170,9 +199,10 @@ export class DesignSystemService extends Context.Service<
     ) => Effect.Effect<{ readonly files: readonly string[] }, EditFailure>;
     /**
      * Validates and saves; `document` replaces `DESIGN.md` when given, at the root. Its mirrored
-     * token groups are the design system's, filled in whatever it says; `findings` are what the
-     * format's linter says and what was put back. A linter error refuses the whole write. The
-     * baselines are the tool's, not the writer's: the ones there are stay.
+     * token groups are the design system's, filled in whatever it says, and the front-matter keys
+     * it leaves out are the document's before; `findings` are what the format's linter says and
+     * what was put back. A linter error refuses the whole write. The baselines are the tool's, not
+     * the writer's: the ones there are stay.
      */
     readonly write: (
       designSystem: unknown,
@@ -453,6 +483,62 @@ export class DesignSystemService extends Context.Service<
         )
       );
 
+      /**
+       * What a step saves of the `DESIGN.md` a writer gives beside `ds` (`DesignMd.toWrite`), the
+       * document it replaces read for the keys it leaves out: the document, the baseline it
+       * moves and the findings; nothing without one.
+       */
+      const documentSaving = Effect.fnUntraced(function* (
+        document: string | undefined,
+        ds: DesignSystem
+      ) {
+        if (document === undefined) {
+          return { baselines: {}, findings: [] };
+        }
+        const found = yield* designMd.document(null);
+        const written = yield* designMd.toWrite(document, ds, found?.text);
+        return {
+          baselines: { designMd: written.designMd },
+          document: {
+            text: written.text,
+            // The designs directory's DESIGN.md, replaced by the root's.
+            ...(found?.legacy && { replaces: found.path }),
+          },
+          findings: written.findings,
+        };
+      });
+
+      const change = Effect.fn("DesignSystemService.change")(function* ({
+        document,
+        edits = [],
+      }: DesignSystemChange) {
+        const { result } = yield* save(changeLabel(edits, document), (read) =>
+          Effect.gen(function* () {
+            if (!read.designSystem) {
+              return yield* new BadRequest({
+                message:
+                  "There is no design system yet to change: write it whole first.",
+              });
+            }
+            const next =
+              edits.length === 0
+                ? read.designSystem
+                : applyEdits(read.designSystem, edits);
+            if ("problem" in next) {
+              return yield* new BadRequest({ message: next.problem });
+            }
+            const written = yield* documentSaving(document, next);
+            return {
+              baselines: written.baselines,
+              designSystem: next,
+              ...(written.document && { document: written.document }),
+              result: written.findings,
+            } satisfies Saving<readonly DesignFinding[]>;
+          })
+        );
+        return { findings: result };
+      });
+
       const write = Effect.fn("DesignSystemService.write")(function* (
         input: unknown,
         document?: string
@@ -473,26 +559,17 @@ export class DesignSystemService extends Context.Service<
                 given.designSystem,
                 read.designSystem
               );
-              const written =
-                document === undefined
-                  ? null
-                  : yield* designMd.toWrite(document, current);
-              const found = written ? yield* designMd.document(null) : null;
+              const written = yield* documentSaving(document, current);
               return {
                 baselines: {
-                  ...(written && { designMd: written.designMd }),
+                  ...written.baselines,
                   // A sync with Figma waiting for a design system is kept in it.
                   ...(!current.sync && pending && { sync: pending }),
                 },
                 designSystem: current,
-                ...(written && {
-                  document: {
-                    text: written.text,
-                    ...(found?.legacy && { replaces: found.path }),
-                  },
-                }),
+                ...(written.document && { document: written.document }),
                 result: {
-                  findings: written?.findings ?? [],
+                  findings: written.findings,
                   pendingTaken: !current.sync && pending !== null,
                 },
               } satisfies Saving<{
@@ -563,6 +640,7 @@ export class DesignSystemService extends Context.Service<
       );
 
       return DesignSystemService.of({
+        change,
         codeOf: (node, { canvas, format, ...options }) =>
           Effect.map(
             Effect.all([

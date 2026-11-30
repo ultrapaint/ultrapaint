@@ -7,6 +7,7 @@ import {
   create,
   renameRefs,
   type WriteResult,
+  withKeysOf,
   withMirror,
   withSection,
 } from "./write.ts";
@@ -305,5 +306,95 @@ describe("withSection", () => {
     expect(
       parse("## Voice\n\nPlain.\n").sections.map((s) => s.section)
     ).toEqual(["Content"]);
+  });
+});
+
+describe("withKeysOf", () => {
+  const BEFORE = `---
+version: alpha
+name: Acme
+description: A shop for plants
+colors:
+  primary: "#000000"
+rounded:
+  sm: 4px
+x-brand: green
+---
+
+## Overview
+
+Acme.
+`;
+
+  it("keeps the front-matter keys the new text leaves out, in the format's order", () => {
+    const text = `---
+colors:
+  primary: "#000000"
+---
+
+## Overview
+
+Acme sells plants.
+`;
+    expect(textOf(withKeysOf(text, BEFORE))).toBe(`---
+version: alpha
+name: Acme
+description: A shop for plants
+colors:
+  primary: "#000000"
+x-brand: green
+---
+
+## Overview
+
+Acme sells plants.
+`);
+  });
+
+  it("gives a text without front matter one with the keys it left out", () => {
+    const text = "## Overview\n\nAcme sells plants.\n";
+    const after = parse(textOf(withKeysOf(text, BEFORE)));
+    expect(after.values).toEqual({
+      description: "A shop for plants",
+      name: "Acme",
+      version: "alpha",
+      "x-brand": "green",
+    });
+    expect(after.sections.map((s) => s.text.trim())).toEqual([
+      "Acme sells plants.",
+    ]);
+  });
+
+  it("keeps the new text's own value of a key, and leaves the mirrored groups to the design system", () => {
+    const text = `---
+name: Acme Plants
+---
+
+\`\`\`yaml
+description: Plants, delivered
+\`\`\`
+`;
+    const after = parse(textOf(withKeysOf(text, BEFORE)));
+    expect(after.values).toEqual({
+      description: "Plants, delivered",
+      name: "Acme Plants",
+      version: "alpha",
+      "x-brand": "green",
+    });
+  });
+
+  it("leaves the text as it is when it has every key, or there was no front matter before", () => {
+    expect(withKeysOf(BEFORE, BEFORE)).toEqual({
+      changed: false,
+      text: BEFORE,
+    });
+    const text = "## Overview\n\nAcme.\n";
+    expect(withKeysOf(text, text)).toEqual({ changed: false, text });
+  });
+
+  it("refuses to add the keys to a front matter that never closes", () => {
+    expect(withKeysOf("---\nname: Acme\n## Overview\n", BEFORE)).toHaveProperty(
+      "problem"
+    );
   });
 });

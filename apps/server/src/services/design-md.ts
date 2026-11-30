@@ -36,7 +36,12 @@ import {
 } from "@ultrapaint/design-md/merge";
 import { componentEntries, mirrorOf } from "@ultrapaint/design-md/mirror";
 import { parse } from "@ultrapaint/design-md/parse";
-import { create, withMirror, withSection } from "@ultrapaint/design-md/write";
+import {
+  create,
+  withKeysOf,
+  withMirror,
+  withSection,
+} from "@ultrapaint/design-md/write";
 import { looksOf } from "@ultrapaint/system-components/defaults";
 import {
   Clock,
@@ -164,12 +169,14 @@ export class DesignMd extends Context.Service<
     readonly mirror: (ds: DesignSystem) => Effect.Effect<TokenGroups>;
     /**
      * What a writer's DESIGN.md is saved as beside `ds`: its token groups the design system's,
-     * filled in whatever it says, and the baseline it moves to. `findings` are what the format's
+     * filled in whatever it says, the front-matter keys of `previous` (the document it replaces)
+     * that it leaves out kept, and the baseline it moves to. `findings` are what the format's
      * linter says and what was put back; a linter error refuses it.
      */
     readonly toWrite: (
       text: string,
-      ds: DesignSystem
+      ds: DesignSystem,
+      previous?: string
     ) => Effect.Effect<
       {
         readonly designMd: DocumentBaseline;
@@ -343,10 +350,15 @@ export class DesignMd extends Context.Service<
 
       const toWrite = Effect.fnUntraced(function* (
         text: string,
-        ds: DesignSystem
+        ds: DesignSystem,
+        previous?: string
       ) {
         const groups = yield* mirror(ds);
-        const written = withMirror(text, groups);
+        // A key the writer's text leaves out, its version, name or description, is kept (UP-238).
+        const kept =
+          previous === undefined ? { text } : withKeysOf(text, previous);
+        const written =
+          "problem" in kept ? kept : withMirror(kept.text, groups);
         if ("problem" in written) {
           return yield* new BadRequest({
             message: `DESIGN.md: ${written.problem}`,

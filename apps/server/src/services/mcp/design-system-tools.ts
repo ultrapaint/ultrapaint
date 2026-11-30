@@ -10,6 +10,7 @@ import {
   systemComponentsIn,
 } from "@ultrapaint/contracts/components";
 import type { DesignFinding } from "@ultrapaint/contracts/design-system";
+import { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
@@ -21,9 +22,11 @@ import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { lookParts, memberLines } from "../threads/agent-docs.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
+import { partNamed, summaryOf } from "./design-system-parts.ts";
 import { makeLookup } from "./lookup.ts";
 import {
   AnyJson,
+  AnyObject,
   asJson,
   doing,
   missing,
@@ -48,6 +51,9 @@ const drawnLook = (look: SystemComponentFile | undefined) =>
     ...(look.variantStates && { variantStates: look.variantStates }),
   };
 
+/** An agent's `edits`, typed loosely in the tool's schema, which the budget counts. */
+const decodeEdits = Schema.decodeUnknownEffect(Schema.Array(DesignSystemEdit));
+
 /** A finding of the DESIGN.md linter as one line an agent reads. */
 const findingLine = (f: DesignFinding) =>
   `${f.severity}: ${f.path ? `${f.path}: ` : ""}${f.message}`;
@@ -65,25 +71,45 @@ const ScanDesignSystem = Tool.make("scan_design_system", {
 
 const ReadDesignSystem = Tool.make("read_design_system", {
   description:
-    "design-system.json (tokens, text styles) and DESIGN.md; null when never imported.",
+    "A summary of the design system and DESIGN.md naming its parts; part reads one.",
   failure: ToolFailure,
+  parameters: Schema.Struct({
+    /**
+     * A key of design-system.json (`colors`), one of its groups (`colors:Brand`,
+     * `typography:styles`), `designMd`, one of its sections (`designMd:Colors`) or `findings`, as
+     * the summary lists them (UP-238). Left out, the summary.
+     */
+    part: opt(Schema.String),
+  }),
   success: Schema.Struct({
-    designMd: Schema.NullOr(Schema.String),
-    designSystem: Json,
-    /** What the format's linter says about DESIGN.md. */
-    findings: Schema.Array(Schema.String),
+    /** DESIGN.md, or the section asked for. */
+    designMd: Schema.optional(Schema.String),
+    /** The part asked for: the keys of design-system.json it is, every theme's value in it. */
+    designSystem: Schema.optional(Json),
+    /** What the format's linter says about DESIGN.md: the first ones in the summary. */
+    findings: Schema.optional(Schema.Array(Schema.String)),
+    /**
+     * The summary's parts, each as it is asked for, with what it holds; or the groups of a part
+     * too big for one answer, to ask for instead.
+     */
+    parts: Schema.optional(Schema.Array(Schema.String)),
     problem: Schema.optional(Schema.String),
+    /** The themes each token's values are given in, the default first. */
+    themes: Schema.optional(Schema.Array(Schema.String)),
   }),
 }).annotateMerge(doing("read"));
 
 const WriteDesignSystem = Tool.make("write_design_system", {
   description:
-    "Save the design system, every token with its value, and DESIGN.md with designMd; refused with why when invalid. A token is color-primary; a text style says $color-primary. Sync baselines are the tool's: any given are ignored.",
+    'Save designSystem whole or edits to tokens (get_document_format "design-system"), and/or DESIGN.md whole as designMd; refused with why. A token is color-primary, referenced $color-primary.',
   failure: ToolFailure,
   parameters: Schema.Struct({
-    /** The whole of DESIGN.md. */
+    /** The whole of DESIGN.md; the front-matter keys it leaves out are kept. */
     designMd: opt(Schema.String),
-    designSystem: AnyJson,
+    /** The whole design system; its sync baselines are the tool's, and any given are ignored. */
+    designSystem: opt(AnyJson),
+    /** The editor's operations on the tokens (`DesignSystemEdit`), made as one undo step. */
+    edits: opt(Schema.Array(AnyObject)),
   }),
   success: Schema.Struct({
     /** What the format's linter says, and values put back to the design system's. */
@@ -236,22 +262,31 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
       }),
 
       read_design_system: Effect.fn("EditorTools.read_design_system")(
-        function* () {
+        function* ({ part }) {
           const state = yield* designSystem((d) => d.get);
           // The sync's baselines are the tool's, and a write keeps them: an agent needs none.
-          const {
-            codeSync: _c,
-            designMd: _d,
-            sync: _s,
-            ...ownFields
-          } = state.designSystem ?? {};
-          return {
+          const read = {
             designMd: state.document?.text ?? null,
-            designSystem: asJson(state.designSystem ? ownFields : null),
+            designSystem: state.designSystem,
             findings: (state.document?.findings ?? [])
               .filter((f) => f.severity !== "info")
               .map(findingLine),
-            ...(state.problem !== undefined && { problem: state.problem }),
+          };
+          const problem = state.problem !== undefined && {
+            problem: state.problem,
+          };
+          if (part === undefined) {
+            return { ...summaryOf(read), ...problem };
+          }
+          const answer = partNamed(read, part);
+          if ("refused" in answer) {
+            return yield* missing(answer.refused);
+          }
+          const { designSystem: given, ...rest } = answer;
+          return {
+            ...rest,
+            ...(given !== undefined && { designSystem: asJson(given) }),
+            ...(!rest.problem && problem),
           };
         }
       ),
@@ -270,9 +305,32 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
       ),
 
       write_design_system: Effect.fn("EditorTools.write_design_system")(
-        function* ({ designMd, designSystem: input }) {
+        function* ({ designMd, designSystem: input, edits: given }) {
+          if (input !== undefined && given !== undefined) {
+            return yield* missing(
+              "give the whole design system or edits to it, not both"
+            );
+          }
+          if (input === undefined && given === undefined && !designMd) {
+            return yield* missing(
+              "nothing to save: give designSystem whole, edits to its tokens, or designMd"
+            );
+          }
+          const edits =
+            given === undefined
+              ? undefined
+              : yield* decodeEdits(given).pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new ToolFailure({
+                        message: `edits are the editor's operations, as ${TOOLS.get_document_format} "design-system" gives them: ${error.message}`,
+                      })
+                  )
+                );
           const { findings } = yield* designSystem((d) =>
-            d.write(input, designMd)
+            input === undefined
+              ? d.change({ document: designMd, edits })
+              : d.write(input, designMd)
           );
           return { findings: findings.map(findingLine), saved: true };
         }

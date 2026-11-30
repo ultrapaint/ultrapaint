@@ -35,6 +35,7 @@ import { DocumentService } from "../documents.ts";
 import { refusedAt } from "../refused-at.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import {
+  designSystemEditsSchema,
   designSystemSchema,
   OUTLINE_DEPTH,
   pageSchema,
@@ -224,7 +225,12 @@ const GetDocumentFormat = Tool.make("get_document_format", {
   parameters: Schema.Struct({
     kind: opt(Schema.Literals(["page", "design-system"])),
   }),
-  success: Schema.Struct({ rules: Schema.String, schema: Json }),
+  success: Schema.Struct({
+    /** With kind "design-system": the operations `write_design_system` takes in `edits`. */
+    edits: Schema.optional(Json),
+    rules: Schema.String,
+    schema: Json,
+  }),
 }).annotateMerge(doing("read"));
 
 const ApplyOperations = Tool.make("apply_operations", {
@@ -799,6 +805,9 @@ export const DocumentToolsLive = DocumentTools.toLayer(
 
       get_document_format: ({ kind }) =>
         Effect.map(codeRulesOf, (rules) => ({
+          ...(kind === "design-system" && {
+            edits: asJson(JSON.parse(designSystemEditsSchema())),
+          }),
           rules,
           schema: asJson(
             JSON.parse(

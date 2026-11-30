@@ -3,6 +3,7 @@
  * task, and the formats an agent writes without the editor's tools.
  */
 import { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import { type DesignNode, PageDocument } from "@ultrapaint/contracts/document";
 import { outlineOf } from "@ultrapaint/design-document/tree";
 import { Schema } from "effect";
@@ -63,13 +64,26 @@ export const designSystemSchema = once(() =>
   JSON.stringify(compactSchema(Schema.toJsonSchemaDocument(DesignSystem)))
 );
 
+/**
+ * The editor's operations on the design system's tokens (ADR 0045), as `write_design_system`
+ * takes them in `edits` (UP-238).
+ */
+export const designSystemEditsSchema = once(() =>
+  JSON.stringify(
+    compactSchema(Schema.toJsonSchemaDocument(Schema.Array(DesignSystemEdit)))
+  )
+);
+
 /** The page format's schema, for agents. */
 export const pageSchema = once(() =>
   JSON.stringify(compactSchema(Schema.toJsonSchemaDocument(PageDocument)))
 );
 
-/** Past this many characters of compact JSON, a tree is given as its outline. */
-const WHOLE_LIMIT = 40_000;
+/**
+ * Past this many characters of compact JSON, a tree is given as its outline, and a part of the
+ * design system as its groups (UP-238).
+ */
+export const WHOLE_LIMIT = 40_000;
 /** How deep the outline of a tree too big to give whole goes. */
 export const OUTLINE_DEPTH = 3;
 
