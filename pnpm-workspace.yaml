@@ -4,12 +4,12 @@ packages:
   - evals
 
 catalog:
-  '@effect/platform-node': 4.0.0
+  '@effect/platform-node': 4.1.7
   # Not a dependency of any package: @effect/platform-node's own, held to the same release by the
   # override below.
-  '@effect/platform-node-shared': 4.0.0
-  '@effect/vitest': 4.0.0
-  effect: 4.0.0
+  '@effect/platform-node-shared': 4.1.7
+  '@effect/vitest': 4.1.7
+  effect: 4.1.7
 
 overrides:
   '@effect/platform-node-shared': 'catalog:'

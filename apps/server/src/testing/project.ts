@@ -9,7 +9,15 @@
 import { NodeServices } from "@effect/platform-node";
 import { UltrapaintRpcs } from "@ultrapaint/contracts/rpc";
 import { defaultSettings, type Settings } from "@ultrapaint/contracts/settings";
-import { Context, Effect, FileSystem, Layer, Path, Stream } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  type Schema,
+  Stream,
+} from "effect";
 import { McpSchema, type Tool, type Toolkit } from "effect/ai";
 import { RpcTest } from "effect/rpc";
 import { type Adapters, ApplicationLayer } from "../composition.ts";
@@ -252,7 +260,9 @@ export const callTool = <
 ) =>
   Effect.gen(function* () {
     const handlers = yield* toolkit;
-    const results = yield* handlers.handle(name, parameters);
+    // The handler takes JSON as an agent's call carries it; a tool's encoded parameters are that
+    // JSON, typed by the tool.
+    const results = yield* handlers.handle(name, parameters as Schema.Json);
     const last = yield* Stream.runLast(results);
     if (last._tag === "None" || last.value.isFailure) {
       return yield* Effect.die(new Error(`${name} gave no answer`));

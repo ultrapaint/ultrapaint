@@ -2,7 +2,7 @@
  * Commands that run nothing, for the tests: each prints what a script says for it, and is kept so
  * a test can say what was run. Stands in for `claude`, `codex` and `cursor-agent`.
  */
-import { Effect, Layer, Sink, Stream } from "effect";
+import { Effect, Layer, Redacted, Sink, Stream } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 /** A command as it was run. */
@@ -20,7 +20,12 @@ export const scriptedProcesses = (
     Effect.sync(() => {
       const seen =
         command._tag === "StandardCommand"
-          ? { args: command.args, command: command.command }
+          ? {
+              args: command.args.map((word) =>
+                Redacted.isRedacted(word) ? Redacted.value(word) : word
+              ),
+              command: command.command,
+            }
           : { args: [], command: "a pipeline" };
       ran.push(seen);
       const stdout = Stream.make(
