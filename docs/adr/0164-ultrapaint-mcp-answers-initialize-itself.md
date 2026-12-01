@@ -1,7 +1,8 @@
 # ADR 0164: `ultrapaint mcp` answers `initialize` itself while the project's server starts
 
 Status: accepted, 2026-11-27. Amends 0083 (a call without a folder, `initialize` among them, was
-passed to the project's server).
+passed to the project's server). `server/discover` answered the same way, and the Skills
+extension among the capabilities: amended by 0181.
 
 ## Context
 

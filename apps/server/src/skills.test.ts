@@ -31,6 +31,17 @@ const namedFiles = Effect.fnUntraced(function* (text: string) {
 
 describe("design skills", () => {
   inProject.effect(
+    "tells a design thread the design skill as before, without the front matter MCP serves it with (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const text = yield* told;
+        assert.include(text, "# Ultrapaint");
+        assert.notInclude(text, "name: ultrapaint");
+        assert.notInclude(text, "skill://ultrapaint");
+      })
+  );
+
+  inProject.effect(
     "ships the design skill on, lists the project's skill folders off, never reads the designs directory, and the settings turn each on or off",
     () =>
       Effect.gen(function* () {

@@ -12,6 +12,7 @@ import {
   naming,
   REFERENCES_MENTION,
   referenceFiles,
+  servedSkillFiles,
   skillFiles,
   skillFilesAt,
 } from "./index.ts";
@@ -150,6 +151,26 @@ describe("the design skill", () => {
     for (const [, text] of skillFilesAt("/cache/abc")) {
       assert.notInclude(text, REFERENCES_MENTION);
     }
+  });
+});
+
+describe("the design skill over MCP (ADR 0181)", () => {
+  /** Claude Code's limits for a skill from an MCP server: it drops one that passes either. */
+  const FILE_LIMIT = 100 * 1024;
+  const SKILL_LIMIT = 400 * 1024;
+
+  it("stays within what Claude Code loads, each file and the whole skill", () => {
+    const sizes = Object.entries(servedSkillFiles).map(
+      ([file, text]) =>
+        [file, new TextEncoder().encode(text).byteLength] as const
+    );
+    for (const [file, size] of sizes) {
+      assert.isBelow(size, FILE_LIMIT, file);
+    }
+    assert.isBelow(
+      sizes.reduce((sum, [, size]) => sum + size, 0),
+      SKILL_LIMIT
+    );
   });
 });
 

@@ -77,6 +77,12 @@ while the editor is open on the project. The `ultrapaint` command has to be
 on the agent's `PATH`: in the desktop app, **Settings** › **Connections** › **Command line** offers **Install**
 when this computer has none; from a checkout, `pnpm install:cli` ([Install and start](install.md)).
 
+The design skill comes with it, in every folder, a project's or not: an agent whose client loads
+skills from MCP servers (Claude Code 2.1.331 or later) lists it as `ultrapaint:ultrapaint`, or
+`hub:ultrapaint` through mcp-hub with `"skills": true` on the `ultrapaint` entry, and reads it
+when a task is about design. A chat in Ultrapaint is told the skill already, and is not offered
+it again.
+
 ## Chats
 
 While it works, what it changes shows on the canvas: the elements take the agents' pink, with its

@@ -188,7 +188,9 @@ default), the core whole and a reference read when the core sends the agent to i
 title and summary, read whole before the work it is about. An agent with the editor's tools reads
 the design skill as MCP resources (`skill://ultrapaint/SKILL.md` and
 `skill://ultrapaint/references/…`), one without them from the copy the tool writes in
-`~/.cache/ultrapaint/skills/`.
+`~/.cache/ultrapaint/skills/`. An agent outside the editor is offered the design skill as a skill
+of the `ultrapaint` server, when its client loads them ([Agents](agents.md)); turned off here, it
+is offered no more.
 
 A project adds skills of its own as markdown files in `skills/` inside the designs directory
 (`skills/brand.md`): each is told whole after the design skill, and read as

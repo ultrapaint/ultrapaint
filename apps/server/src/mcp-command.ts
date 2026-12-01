@@ -54,6 +54,10 @@ import {
   MCP_PROTOCOLS,
   MCP_SERVER_INFO,
 } from "./services/mcp/route.ts";
+import {
+  designSkillResult,
+  SKILLS_CAPABILITY,
+} from "./services/mcp/skill-manifest.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
 
 /**
@@ -73,7 +77,11 @@ const Request = Schema.fromJsonString(
     ),
     method: Schema.optional(Schema.String),
     params: Schema.optional(
-      Schema.Struct({ protocolVersion: Schema.optional(Schema.String) })
+      Schema.Struct({
+        _meta: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+        protocolVersion: Schema.optional(Schema.String),
+        uri: Schema.optional(Schema.String),
+      })
     ),
   })
 );
@@ -90,11 +98,46 @@ const SESSION_REVISIONS = MCP_PROTOCOLS.filter(
  */
 const SERVER_CAPABILITIES = {
   completions: {},
+  extensions: SKILLS_CAPABILITY,
   logging: {},
   prompts: { listChanged: true },
   resources: { listChanged: true, subscribe: false },
   tools: { listChanged: true },
 };
+
+/** Where a stateless request names its revision, which a session's requests leave out. */
+const PROTOCOL_META = "io.modelcontextprotocol/protocolVersion";
+
+/**
+ * A result as the stateless revision gives it: who answers, and that the result is whole and kept
+ * by nobody but the client (ADR 0181).
+ */
+const statelessResult = (serverInfo: object, value: object) => ({
+  _meta: { "io.modelcontextprotocol/serverInfo": serverInfo },
+  cacheScope: "private",
+  resultType: "complete",
+  ttlMs: 0,
+  ...value,
+});
+
+/** A result as the request's revision gives it: stateless when the request names its revision. */
+const resultForRevision = (
+  params: { readonly _meta?: Readonly<Record<string, unknown>> } | undefined,
+  serverInfo: object,
+  value: object
+) =>
+  params?._meta?.[PROTOCOL_META] === undefined
+    ? value
+    : statelessResult(serverInfo, value);
+
+/** Every revision the server speaks, newest first, as `server/discover` lists them. */
+const SUPPORTED_VERSIONS = MCP_PROTOCOLS.map(
+  (protocol) => protocol.protocolVersion
+);
+
+/** An answer to a request, one line of JSON-RPC. */
+const answerLine = (id: string | number | null, result: unknown) =>
+  JSON.stringify({ id, jsonrpc: "2.0", result });
 
 /**
  * The relay's own answer to `initialize` in a project's folder (ADR 0164), as that project's
@@ -112,27 +155,50 @@ export const answerInitialize = (
     SESSION_REVISIONS.find((revision) => revision === offered) ??
     SESSION_REVISIONS[0];
   const { description, ...named } = MCP_SERVER_INFO;
-  return JSON.stringify({
-    id: request?.id ?? null,
-    jsonrpc: "2.0",
-    result: {
-      capabilities: SERVER_CAPABILITIES,
-      instructions: instructions ?? MCP_INSTRUCTIONS,
-      protocolVersion: agreed,
-      // 2025-06-18 has no description for a server.
-      serverInfo:
-        agreed === McpProtocol.v2025_06_18.protocolVersion
-          ? named
-          : MCP_SERVER_INFO,
-    },
+  return answerLine(request?.id ?? null, {
+    capabilities: SERVER_CAPABILITIES,
+    instructions: instructions ?? MCP_INSTRUCTIONS,
+    protocolVersion: agreed,
+    // 2025-06-18 has no description for a server.
+    serverInfo:
+      agreed === McpProtocol.v2025_06_18.protocolVersion
+        ? named
+        : MCP_SERVER_INFO,
   });
+};
+
+/**
+ * The relay's own answer to `server/discover` in a project's folder, as that project's server
+ * gives it (ADR 0181): the revisions it speaks, what it can do, the Skills extension among them,
+ * and its instructions, the kept ones when a server left them. The stateless revision may
+ * subscribe to a resource, which a session's `initialize` does not offer.
+ */
+export const answerDiscover = (
+  line: string,
+  /** What a server said at `initialize` last, kept beside its tools; the build's own before. */
+  instructions: string | undefined
+) => {
+  const request = Option.getOrUndefined(decodeRequest(line));
+  return answerLine(
+    request?.id ?? null,
+    statelessResult(MCP_SERVER_INFO, {
+      capabilities: {
+        ...SERVER_CAPABILITIES,
+        resources: { listChanged: true, subscribe: true },
+      },
+      instructions: instructions ?? MCP_INSTRUCTIONS,
+      supportedVersions: SUPPORTED_VERSIONS,
+    })
+  );
 };
 
 /**
  * With no project to send it to (a folder with none, and no link naming one yet), a message is
  * answered here: the command connects all the same, and says why, since an agent registered once
  * starts it in every folder. It offers the tools a project's server last listed, so that a link
- * pasted in the chat (which names its project) can be used from here too.
+ * pasted in the chat (which names its project) can be used from here too, and the design skill
+ * from its own build, through the Skills extension (ADR 0181): the skill is the tool's own, and
+ * whole without a project.
  */
 export const answerWithoutProject = (
   line: string,
@@ -148,26 +214,44 @@ export const answerWithoutProject = (
   if (id === undefined) {
     return;
   }
-  const result = (value: unknown) =>
-    JSON.stringify({ id, jsonrpc: "2.0", result: value });
+  const serverInfo = { name: "ultrapaint", version: product.version };
+  const result = (value: object) =>
+    answerLine(id, resultForRevision(params, serverInfo, value));
+  const capabilities = {
+    extensions: SKILLS_CAPABILITY,
+    resources: {},
+    ...(tools !== undefined && { tools: {} }),
+  };
   switch (method) {
     case "initialize":
-      return result({
-        capabilities: tools === undefined ? {} : { tools: {} },
+      return answerLine(id, {
+        capabilities,
         instructions: why,
         protocolVersion: params?.protocolVersion ?? "2025-06-18",
-        serverInfo: { name: "ultrapaint", version: product.version },
+        serverInfo,
+      });
+    case "server/discover":
+      return result({
+        capabilities,
+        instructions: why,
+        supportedVersions: SUPPORTED_VERSIONS,
       });
     case "ping":
-      return result({});
+      return answerLine(id, {});
     case "tools/list":
-      return result(withFolder({ tools: tools?.tools ?? [] }));
-    case "resources/list":
-      return result({ resources: [] });
+      return result(withFolder({ tools: tools?.tools ?? [] }) as object);
     case "prompts/list":
       return result({ prompts: [] });
-    default:
-      return errorAnswer(id, why, -32_601);
+    default: {
+      const skill = designSkillResult(method, params?.uri);
+      if (skill !== undefined) {
+        return result(skill);
+      }
+      // A skill other than the design skill is unknown with or without a project.
+      return method === "skills/get"
+        ? errorAnswer(id, `Skill '${params?.uri}' not found`, -32_602)
+        : errorAnswer(id, why, -32_601);
+    }
   }
 };
 
@@ -474,6 +558,8 @@ const relayStdio = Effect.fnUntraced(function* (
     Effect.orElseSucceed(() => undefined)
   );
   const { handle } = yield* makeRelay({
+    answerDiscover: (text) =>
+      Effect.map(keptTools, (kept) => answerDiscover(text, kept?.instructions)),
     answerInitialize: (text) =>
       Effect.map(keptTools, (kept) =>
         answerInitialize(text, kept?.instructions)

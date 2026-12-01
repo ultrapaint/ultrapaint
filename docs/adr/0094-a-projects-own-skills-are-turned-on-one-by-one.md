@@ -1,6 +1,8 @@
 # ADR 0094: A project's own skills are turned on one by one, and the designs hold no skills
 
-Status: accepted, 2026-11-13. Amends 0048 (which skills a design thread is told).
+Status: accepted, 2026-11-13. Amends 0048 (which skills a design thread is told). The design skill
+offered to agents outside the tool through MCP's Skills extension, a project's own skills not:
+amended by 0181.
 
 ## Context
 

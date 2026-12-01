@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
@@ -31,18 +32,24 @@ import { EditorSelection } from "./services/editor-selection.ts";
 import { AskUser } from "./services/mcp/ask-user.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { GetScreenshot } from "./services/mcp/screenshot.ts";
+import { SKILLS_EXTENSION } from "./services/mcp/skill-manifest.ts";
 import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
-import { skillFiles } from "./skills/index.ts";
+import { skillDescription, skillFiles } from "./skills/index.ts";
 import {
   subscribed,
   TestEnv,
   TestServer,
   waitForThread,
 } from "./testing/harness.ts";
-import { callMcp, initializeLegacy, toolCaller } from "./testing/mcp.ts";
+import {
+  askMcp,
+  callMcp,
+  initializeLegacy,
+  toolCaller,
+} from "./testing/mcp.ts";
 import {
   callRawTool,
   callTool,
@@ -54,6 +61,57 @@ import {
 
 /** A file of the design skill a resource names by its URI. */
 const SKILL_URI_RE = /`(skill:\/\/ultrapaint\/[^`]+\.md)`/g;
+
+/** A `SKILL.md`'s front matter: its name, and its description as a JSON string. */
+const FRONT_MATTER_RE = /^---\nname: (.+)\ndescription: (".*")\n---\n/;
+
+/** A file of a skill as its manifest lists it. */
+interface ManifestFile {
+  readonly digest: string;
+  readonly size: number;
+  readonly uri: string;
+}
+
+/** A skill as `skills/list` and `skills/get` give it. */
+interface ListedSkill {
+  readonly frontmatter: Record<string, unknown>;
+  readonly resources: readonly ManifestFile[];
+  readonly uri: string;
+}
+
+/** What the Skills extension's answers carry, as these tests read them. */
+interface SkillsResult {
+  readonly capabilities?: { readonly extensions?: Record<string, unknown> };
+  readonly contents?: readonly { readonly text: string }[];
+  readonly resources?: readonly { readonly uri: string }[];
+  readonly skill?: ListedSkill;
+  readonly skills?: readonly ListedSkill[];
+}
+
+/** The Skills extension asked over the wire, its answers read as the tests below read them. */
+const askSkills =
+  (port: number, token: string) =>
+  (method: string, params?: Record<string, unknown>) =>
+    Effect.map(askMcp(port, token)(method, params), (answer) => ({
+      error: answer.error,
+      result: answer.result as SkillsResult | undefined,
+    }));
+
+/** The project's own token, the server's settings in force. */
+const outsideAgent = Effect.gen(function* () {
+  const { client, port, settings } = yield* TestEnv;
+  yield* client["settings.set"](settings);
+  const { token } = yield* client["mcp.connection"]();
+  return askSkills(port, token);
+});
+
+/** The design skill as `skills/list` lists it. */
+const listedSkill = Effect.gen(function* () {
+  const ask = yield* outsideAgent;
+  const [skill] = (yield* ask("skills/list")).result?.skills ?? [];
+  assert.isDefined(skill);
+  return { ask, skill: skill as ListedSkill };
+});
 
 /**
  * What only the wire does, on a server of its own over a socket (docs/TESTING.md rules 1 and 3):
@@ -481,6 +539,136 @@ describe("the editor's MCP server, over the wire", () => {
           skills: { ...voiceOn, disabled: ["ultrapaint"] },
         });
         assert.isUndefined(yield* read("skill://ultrapaint/SKILL.md"));
+      })
+  );
+
+  onAServer(
+    "declares the Skills extension on the stateless revision and on a session's (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { client, port } = yield* TestEnv;
+        const ask = yield* outsideAgent;
+        const discovered = yield* ask("server/discover");
+        assert.deepStrictEqual(
+          discovered.result?.capabilities?.extensions?.[SKILLS_EXTENSION],
+          { directoryRead: true }
+        );
+        const { token } = yield* client["mcp.connection"]();
+        const legacy = yield* initializeLegacy(port, token, "2025-11-25");
+        assert.property(
+          (legacy.result.capabilities as { extensions: object }).extensions,
+          SKILLS_EXTENSION
+        );
+      })
+  );
+
+  onAServer(
+    "lists one skill, the design skill, by its name and description, its manifest every file (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { ask, skill } = yield* listedSkill;
+        assert.strictEqual(skill.uri, "skill://ultrapaint/SKILL.md");
+        assert.deepStrictEqual(skill.frontmatter, {
+          description: skillDescription,
+          name: "ultrapaint",
+        });
+        assert.deepStrictEqual(
+          (yield* ask("skills/get", { uri: skill.uri })).result?.skill,
+          skill
+        );
+        assert.sameMembers(
+          skill.resources.map((file) => file.uri),
+          Object.keys(skillFiles).map((file) => `skill://ultrapaint/${file}`)
+        );
+      })
+  );
+
+  onAServer(
+    "reads each file of the design skill as its manifest says, the core's front matter as its listing (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { ask, skill } = yield* listedSkill;
+        // The bytes read are the bytes the manifest describes, or a client discards the skill.
+        for (const file of skill.resources) {
+          const read = yield* ask("resources/read", { uri: file.uri });
+          const bytes = new TextEncoder().encode(
+            read.result?.contents?.[0]?.text ?? ""
+          );
+          assert.strictEqual(bytes.byteLength, file.size, file.uri);
+          assert.strictEqual(
+            `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
+            file.digest,
+            file.uri
+          );
+        }
+        const core = yield* ask("resources/read", { uri: skill.uri });
+        // Typed by hand: the linter otherwise takes the match for non-null.
+        const front: RegExpExecArray | null = FRONT_MATTER_RE.exec(
+          core.result?.contents?.[0]?.text ?? ""
+        );
+        assert.strictEqual(front?.[1], skill.frontmatter.name);
+        assert.strictEqual(
+          JSON.parse(front?.[2] ?? "null"),
+          skill.frontmatter.description
+        );
+      })
+  );
+
+  onAServer(
+    "lists no skill to an editor thread, whose briefing names the files it still reads (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { client, port, settings } = yield* TestEnv;
+        yield* client["settings.set"](settings);
+        const thread = yield* client["threads.create"]({ agentId: "fake" });
+        yield* client["threads.prompt"]({
+          attachments: [],
+          text: "mcp",
+          threadId: thread.id,
+        });
+        const { items } = yield* waitForThread(
+          thread.id,
+          (_, all) => all.at(-1)?.kind === "turn_end"
+        );
+        const said = items
+          .map((i) => (i.kind === "agent" ? i.text : ""))
+          .find((t) => t.startsWith("mcp:"));
+        const [, token = ""] = (said ?? "").slice("mcp:".length).split("|");
+        const ask = askSkills(port, token);
+        assert.deepStrictEqual((yield* ask("skills/list")).result?.skills, []);
+        assert.isDefined(
+          (yield* ask("skills/get", { uri: "skill://ultrapaint/SKILL.md" }))
+            .error
+        );
+        const read = yield* ask("resources/read", {
+          uri: "skill://ultrapaint/SKILL.md",
+        });
+        assert.include(read.result?.contents?.[0]?.text, "# Ultrapaint");
+      })
+  );
+
+  onAServer(
+    "neither lists nor reads the design skill once the settings turn it off (ADR 0094, ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { client, port, settings } = yield* TestEnv;
+        yield* client["settings.set"]({
+          ...settings,
+          skills: { disabled: ["ultrapaint"] },
+        });
+        const { token } = yield* client["mcp.connection"]();
+        const ask = askSkills(port, token);
+        assert.deepStrictEqual((yield* ask("skills/list")).result?.skills, []);
+        assert.notInclude(
+          ((yield* ask("resources/list")).result?.resources ?? []).map(
+            (resource) => resource.uri
+          ),
+          "skill://ultrapaint/SKILL.md"
+        );
+        const read = yield* ask("resources/read", {
+          uri: "skill://ultrapaint/SKILL.md",
+        });
+        assert.include(read.error?.message, "turned off");
       })
   );
 

@@ -60,6 +60,20 @@ export const callMcp = (
   );
 };
 
+/** An answer to one request, as JSON-RPC carries it: a result or an error. */
+export interface McpAnswer {
+  readonly error?: { readonly code: number; readonly message: string };
+  readonly result?: Record<string, unknown>;
+}
+
+/** One stateless request to the editor's MCP server, its JSON-RPC answer parsed. */
+export const askMcp =
+  (port: number, token: string) =>
+  (method: string, params?: Record<string, unknown>) =>
+    Effect.flatMap(callMcp(port, token, { method, params }), (response) =>
+      Effect.promise(() => response.json() as Promise<McpAnswer>)
+    );
+
 /** An agent that asks for an older revision opens a session with `initialize`, as Codex does without its flag. */
 export const initializeLegacy = (
   port: number,

@@ -13,6 +13,7 @@ import {
   Stream,
 } from "effect";
 import {
+  answerDiscover,
   answerInitialize,
   answerWithoutProject,
   makeLocator,
@@ -33,8 +34,14 @@ import {
 } from "./mcp-relay.ts";
 import { KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
 import { MCP_INSTRUCTIONS } from "./services/mcp/route.ts";
+import {
+  SKILLS_CAPABILITY,
+  SKILLS_EXTENSION,
+} from "./services/mcp/skill-manifest.ts";
+import { skillFiles } from "./skills/index.ts";
 import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
+import { askMcp } from "./testing/mcp.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 const STATELESS = "2026-07-28";
@@ -82,6 +89,8 @@ const relayTo = (
     const firstListed = yield* Deferred.make<KeptTools>();
     const changed = yield* Deferred.make<void>();
     const relay = yield* makeRelay({
+      answerDiscover: (text) =>
+        Effect.succeed(answerDiscover(text, options.kept?.instructions)),
       answerInitialize: (text) =>
         Effect.succeed(answerInitialize(text, options.kept?.instructions)),
       keptTools: Effect.succeed(options.kept),
@@ -385,6 +394,56 @@ describe("before the project's server has started (ADR 0164)", () => {
             yield* askServer(target, initialize(revision))
           );
         }
+      }).pipe(Effect.provide(TestServer), Effect.scoped),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  // real clock: the answer is compared with the real server's, over a real socket.
+  it.live(
+    "answers server/discover at once, as the project's server does, and starts the server (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { port } = yield* TestEnv;
+        const target = yield* theServer;
+        const { reach, started } = yield* stillStarting;
+        const reached = yield* Deferred.make<void>();
+        const { answers, handle } = yield* relayTo(() =>
+          Effect.andThen(Deferred.succeed(reached, undefined), reach())
+        );
+        yield* handle(stateless(1, "server/discover"));
+        const [discovered] = yield* answers;
+        const fromServer: unknown = yield* askMcp(
+          port,
+          target.token
+        )("server/discover");
+        assert.deepStrictEqual(discovered, fromServer);
+        const { result } = discovered as {
+          result: { capabilities: { extensions: object } };
+        };
+        assert.property(result.capabilities.extensions, SKILLS_EXTENSION);
+        // The server is started meanwhile, and the calls after it wait for it.
+        yield* Deferred.await(reached);
+        assert.isFalse(yield* Deferred.isDone(started));
+      }).pipe(Effect.provide(TestServer), Effect.scoped),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  // real clock: the server of the test's own, over a real socket.
+  it.live(
+    "passes the Skills extension's calls to the project's server (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const target = yield* theServer;
+        const { answers, handle } = yield* relayTo(() =>
+          Effect.succeed(target)
+        );
+        yield* handle(stateless(2, "skills/list"));
+        const [listed] = yield* answers;
+        const { result } = listed as { result: { skills: { uri: string }[] } };
+        assert.strictEqual(
+          result.skills[0]?.uri,
+          "skill://ultrapaint/SKILL.md"
+        );
       }).pipe(Effect.provide(TestServer), Effect.scoped),
     REAL_CLOCK_TIMEOUT_MS
   );
@@ -932,7 +991,11 @@ describe("in a folder with no project", () => {
     );
     assert.strictEqual(initialized.result.protocolVersion, "2025-11-25");
     assert.strictEqual(initialized.result.instructions, why);
-    assert.deepStrictEqual(initialized.result.capabilities, { tools: {} });
+    assert.deepStrictEqual(initialized.result.capabilities, {
+      extensions: SKILLS_CAPABILITY,
+      resources: {},
+      tools: {},
+    });
     assert.deepStrictEqual(
       answered({ id: 2, method: "tools/list" }, kept).result,
       withFolder(kept)
@@ -943,6 +1006,89 @@ describe("in a folder with no project", () => {
     assert.deepStrictEqual(answered({ id: 2, method: "tools/list" }).result, {
       tools: [],
     });
+  });
+
+  it("answers server/discover with the revisions it speaks and the Skills extension (ADR 0181)", () => {
+    const discovered = JSON.parse(
+      answerWithoutProject(stateless(1, "server/discover"), why, undefined) ??
+        "{}"
+    );
+    assert.deepStrictEqual(discovered.result.supportedVersions, [
+      "2026-07-28",
+      "2025-11-25",
+      "2025-06-18",
+    ]);
+    assert.deepStrictEqual(discovered.result.capabilities, {
+      extensions: SKILLS_CAPABILITY,
+      resources: {},
+    });
+    assert.strictEqual(discovered.result.instructions, why);
+  });
+
+  /** The command's own answer to a stateless request, with no project. */
+  const fromBuild = (method: string, params?: Record<string, unknown>) =>
+    JSON.parse(
+      answerWithoutProject(stateless(1, method, params), why, undefined) ?? "{}"
+    ) as { error?: unknown; result?: Record<string, unknown> };
+  /** A result without who answered it: the command names its build, a server the editor. */
+  const withoutMeta = (result: Record<string, unknown> | undefined) => {
+    const { _meta, ...rest } = result ?? {};
+    return rest;
+  };
+
+  // real clock: the answers are compared with the real server's, over a real socket.
+  it.live(
+    "gives the design skill from its own build, as a project's server gives it (ADR 0181)",
+    () =>
+      Effect.gen(function* () {
+        const { client, port, settings } = yield* TestEnv;
+        yield* client["settings.set"](settings);
+        const { token } = yield* client["mcp.connection"]();
+        const ask = askMcp(port, token);
+        const asked: readonly (readonly [string, Record<string, unknown>?])[] =
+          [
+            ["skills/list"],
+            ["skills/get", { uri: "skill://ultrapaint/SKILL.md" }],
+            ["resources/list"],
+            ["resources/directory/read", { uri: "skill://ultrapaint" }],
+            [
+              "resources/directory/read",
+              { uri: "skill://ultrapaint/references" },
+            ],
+            ...Object.keys(skillFiles).map(
+              (file) =>
+                [
+                  "resources/read",
+                  { uri: `skill://ultrapaint/${file}` },
+                ] as const
+            ),
+          ];
+        for (const [method, params] of asked) {
+          const server = yield* ask(method, params);
+          assert.deepStrictEqual(
+            withoutMeta(fromBuild(method, params).result),
+            withoutMeta(server.result),
+            `${method} ${JSON.stringify(params ?? {})}`
+          );
+        }
+        // Another skill is unknown here as it is to a server.
+        const unknown = { uri: "skill://elsewhere/SKILL.md" };
+        assert.deepStrictEqual(
+          fromBuild("skills/get", unknown).error,
+          (yield* ask("skills/get", unknown)).error
+        );
+      }).pipe(Effect.provide(TestServer), Effect.scoped),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it("gives the design skill to a session's revision without what the stateless one adds (ADR 0181)", () => {
+    assert.deepStrictEqual(answered({ id: 2, method: "skills/list" }).result, {
+      skills: fromBuild("skills/list").result?.skills,
+    });
+    assert.deepStrictEqual(
+      answered({ id: 3, method: "resources/templates/list" }).result,
+      { resourceTemplates: [] }
+    );
   });
 
   it("answers anything else with why, and a notification with nothing", () => {

@@ -1,34 +1,40 @@
 /**
- * The design skills as MCP resources, read from the same list the briefing tells
- * (`SkillsService.list`). A design thread is told them in its briefing; any other agent, in the
- * editor or outside it, reads what it needs here.
+ * The design skills over MCP, read from the same list the briefing tells (`SkillsService.list`).
+ * A design thread is told them in its briefing; any other agent, in the editor or outside it,
+ * reads what it needs here.
  *
- * The URIs, under `skill://ultrapaint/`:
+ * The design skill is offered through MCP's Skills extension (ADR 0181): `skills/list` names it
+ * with its description, `skills/get` lists its files with each one's digest and size, and each
+ * file is a resource, under `skill://ultrapaint/`:
  *
- * - `skill://ultrapaint/SKILL.md`: the design skill's core;
+ * - `skill://ultrapaint/SKILL.md`: the design skill's core, with its front matter;
  * - `skill://ultrapaint/references/<path>`: each of its references by its path in the skill
  *   (`skill://ultrapaint/references/kinds/dialog.md`);
- * - `skill://ultrapaint/<name>`: a project's own skill turned on, its folder's `SKILL.md` (ADR 0094).
+ * - `skill://ultrapaint/<name>`: a project's own skill turned on, its folder's `SKILL.md` (ADR 0094),
+ *   read through a template by its name, which has no `/`. A project's skills are not listed
+ *   through the extension: an agent outside the editor reads them in the repository already.
  *
- * The design skill's files are each a resource of its own, listed: a template's parameter is one
- * segment of the URI (the router stops it at a `/`), so it could not carry a reference's path. A
- * project's skills are read through one template by their names, which have no `/`. The files are
- * worded with these URIs, never the cache's paths: an MCP client may be on another machine.
+ * The files are worded with these URIs, never the cache's paths: an MCP client may be on another
+ * machine. An editor thread's session lists no skill, since its briefing tells it the design
+ * skill already, and reads the files its briefing names; a project that turned the design skill
+ * off has it neither listed nor read.
  */
 import { NotFound } from "@ultrapaint/contracts/errors";
-import {
-  DESIGN_SKILL,
-  describeSkill,
-  SKILL_ROOT_URI,
-  skillUri,
-} from "@ultrapaint/contracts/skills";
+import { DESIGN_SKILL, skillUri } from "@ultrapaint/contracts/skills";
 import { Effect, Layer, Schema } from "effect";
-import { McpServer } from "effect/ai";
+import { McpSchema, McpServer } from "effect/ai";
 import { OpenProject } from "../../project.ts";
-import { coreText, naming, skillFilesAt } from "../../skills/index.ts";
+import { CORE_FILE, servedSkillFiles } from "../../skills/index.ts";
 import { SkillsService } from "../skills.ts";
+import { CallingThread } from "./access.ts";
+import { MARKDOWN } from "./skill-manifest.ts";
 
-const MARKDOWN = "text/markdown";
+/** Where a skill is found rather than read: what an editor thread's session is not shown. */
+const FINDING_METHODS = new Set<McpServer.MiddlewareMethod>([
+  "resources/directory/read",
+  "skills/get",
+  "skills/list",
+]);
 
 export const SkillResources = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -54,24 +60,45 @@ export const SkillResources = Layer.effectDiscard(
         })
       );
 
-    // The design skill's files, each by its path, while it is on.
-    for (const [file, text] of skillFilesAt(SKILL_ROOT_URI)) {
-      const { summary, title } = describeSkill(file, text);
-      yield* McpServer.registerResource({
-        content: Effect.as(skillOf(DESIGN_SKILL), text),
-        description: summary,
-        mimeType: MARKDOWN,
-        name: title,
-        uri: skillUri(file),
-      });
-    }
-    // A project's own skill by its name; the design skill's name reads its core.
+    /**
+     * Whether the design skill is shown for this request: an editor thread does not find it, and
+     * a project that turned it off neither finds it nor reads it, a read told why. With no
+     * project set up yet it is on, as the settings have it by default.
+     */
+    const designSkillShown = McpServer.visibility(({ method }) =>
+      Effect.gen(function* () {
+        if (
+          FINDING_METHODS.has(method) &&
+          (yield* CallingThread) !== undefined
+        ) {
+          return false;
+        }
+        return yield* skillOf(DESIGN_SKILL).pipe(
+          Effect.as(true),
+          Effect.catchTags({
+            NotConfigured: () => Effect.succeed(true),
+            NotFound: (error) =>
+              method === "resources/read"
+                ? Effect.fail(
+                    new McpSchema.InvalidParams({ message: error.message })
+                  )
+                : Effect.succeed(false),
+          })
+        );
+      })
+    );
+
+    // A skill that breaks the extension's rules is the build's fault, never the person's.
+    yield* McpServer.registerSkill({
+      files: servedSkillFiles,
+      uri: skillUri(CORE_FILE),
+    }).pipe(Effect.provide(designSkillShown.layer), Effect.orDie);
+
+    // A project's own skill by its name; the design skill's name reads its core as served.
     yield* McpServer.registerResource`skill://ultrapaint/${Schema.String}`({
       content: (_uri: string, name: string) =>
         Effect.map(skillOf(name), (skill) =>
-          skill.source === "built-in"
-            ? naming(coreText, SKILL_ROOT_URI)
-            : skill.text
+          skill.source === "built-in" ? servedSkillFiles[CORE_FILE] : skill.text
         ),
       description: "A project's own skill by its folder's name.",
       mimeType: MARKDOWN,

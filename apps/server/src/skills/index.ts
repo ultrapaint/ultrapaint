@@ -14,6 +14,7 @@
  * client's `skill://ultrapaint`, has the file (`naming`): every path an agent sees is there.
  */
 
+import { DESIGN_SKILL, SKILL_ROOT_URI } from "@ultrapaint/contracts/skills";
 import { hashContent } from "../hash.ts";
 import { designSkill } from "./design.generated.ts";
 
@@ -67,10 +68,12 @@ export const skillDescription = designSkill.description;
 export const installedSkillFiles = (): readonly (readonly [string, string])[] =>
   Object.entries(skillFiles).map(([file, text]) => [
     file,
-    file === CORE_FILE
-      ? `---\nname: ultrapaint\ndescription: ${JSON.stringify(skillDescription)}\n---\n\n${text}`
-      : text,
+    file === CORE_FILE ? withFrontMatter(text) : text,
   ]);
+
+/** The core with the front matter agents choose the skill by: its name and when to use it. */
+const withFrontMatter = (core: string) =>
+  `---\nname: ${DESIGN_SKILL}\ndescription: ${JSON.stringify(skillDescription)}\n---\n\n${core}`;
 
 /** How the skill names a file of its references (`` `references/layout.md` ``). */
 export const REFERENCES_MENTION = "`references/";
@@ -87,3 +90,15 @@ export const skillFilesAt = (root: string) =>
   Object.entries(skillFiles).map(
     ([file, text]) => [file, naming(text, root)] as const
   );
+
+/**
+ * Every file of the skill as an MCP client reads it, under `skill://ultrapaint` (ADR 0181): each
+ * file it names named there, and `SKILL.md` with its front matter, which the Skills extension
+ * lists the skill by and checks the file against.
+ */
+export const servedSkillFiles: { readonly [CORE_FILE]: string } & Readonly<
+  Record<string, string>
+> = {
+  ...Object.fromEntries(skillFilesAt(SKILL_ROOT_URI)),
+  [CORE_FILE]: withFrontMatter(naming(coreText, SKILL_ROOT_URI)),
+};

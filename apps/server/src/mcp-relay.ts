@@ -8,7 +8,8 @@
  *
  * `initialize` goes to the project's server when one runs. When none does, the relay answers it
  * itself, as that server would, and starts the server meanwhile (ADR 0164): an agent's client
- * gives a server seconds to answer it, and a server takes longer to start. Until the server
+ * gives a server seconds to answer it, and a server takes longer to start. `server/discover`, the
+ * stateless revision's first call, is answered the same way (ADR 0181). Until the server
  * answers, `tools/list` gives the tools a server listed last, and the agent is told when the
  * server's own differ.
  *
@@ -325,6 +326,8 @@ export const makeRelay = Effect.fnUntraced(function* (options: {
   readonly say: (line: string) => Effect.Effect<void>;
   /** The relay's own answer to `initialize`, as a server of its build gives it. */
   readonly answerInitialize: (text: string) => Effect.Effect<string>;
+  /** The relay's own answer to `server/discover`, as a server of its build gives it. */
+  readonly answerDiscover: (text: string) => Effect.Effect<string>;
   /** The tools a server listed last, if any did: what `tools/list` gives before the server answers. */
   readonly keptTools: Effect.Effect<KeptTools | undefined>;
   /** The answer to a message there is no project for, if it has one: why, and what to do. */
@@ -587,43 +590,81 @@ export const makeRelay = Effect.fnUntraced(function* (options: {
   });
 
   /**
-   * `initialize`, answered here when no server runs for the project (ADR 0164): the server is
-   * started meanwhile, and told it before the first call that needs a session, which says the
-   * version that server agrees.
+   * `initialize` or `server/discover`, answered here when no server runs for the project (ADR
+   * 0164, ADR 0181): the server is started meanwhile, and told `initialize` before the first call
+   * that needs a session, which says the version that server agrees.
    */
-  const answerAndStart = Effect.fnUntraced(function* (way: Way, text: string) {
+  const answerAndStart = Effect.fnUntraced(function* (
+    way: Way,
+    ownAnswer: Effect.Effect<string>
+  ) {
     const started = yield* Deferred.make<McpTarget, RelayUnreachable>();
     yield* Effect.forkIn(Deferred.into(way.reach(false), started), scope);
     // Set before the answer is said: the agent's next message comes after it.
     yield* Ref.set(starting, Option.some({ started, way }));
-    yield* options.say(yield* options.answerInitialize(text));
+    yield* options.say(yield* ownAnswer);
   });
 
   /**
-   * `initialize`, passed to the server running for the project, which answers it as it would the
-   * agent directly; one that answers no more is started, as when none ran.
+   * `initialize` or `server/discover`, passed to the server running for the project, which answers
+   * it as it would the agent directly; with none running, or one that answers no more, answered
+   * here (`ownAnswer`) and a server started. The server's response, when it gave one.
+   */
+  const passOnOrAnswer = Effect.fnUntraced(function* (
+    way: Way,
+    text: string,
+    message: Message,
+    ownAnswer: Effect.Effect<string>
+  ) {
+    const running = yield* way.running;
+    const passed = Option.isNone(running)
+      ? Option.none()
+      : yield* Effect.option(
+          Effect.map(post(running.value, text, message), (response) => ({
+            response,
+            target: running.value,
+          }))
+        );
+    if (Option.isNone(passed)) {
+      yield* answerAndStart(way, ownAnswer);
+      return Option.none();
+    }
+    yield* answer(passed.value.response, message);
+    return passed;
+  });
+
+  /**
+   * `initialize`, passed on or answered here (ADR 0164); a server that answered is told the
+   * agent's `notifications/initialized`, and one gone before it heard this is told `initialize`
+   * again by the next call.
    */
   const initializeRunning = Effect.fnUntraced(function* (
     way: Way,
     text: string,
     message: Message
   ) {
-    const running = yield* way.running;
-    if (Option.isNone(running)) {
-      return yield* answerAndStart(way, text);
-    }
-    const target = running.value;
-    const passed = yield* Effect.option(post(target, text, message));
+    const passed = yield* passOnOrAnswer(
+      way,
+      text,
+      message,
+      options.answerInitialize(text)
+    );
     if (Option.isNone(passed)) {
-      return yield* answerAndStart(way, text);
+      return;
     }
-    const response = passed.value;
-    yield* answer(response, message);
-    // A server gone before it heard this is told `initialize` again by the next call.
+    const { response, target } = passed.value;
     if (response.ok && (yield* Effect.isSuccess(initialized(target)))) {
       yield* Ref.update(session, (s) => ({ ...s, initializedAt: target.url }));
     }
   });
+
+  /**
+   * `server/discover`, passed on or answered here (ADR 0181): the stateless revision's first call
+   * names the capabilities, the Skills extension among them, which an agent asks for from its
+   * first turn rather than after the server's start.
+   */
+  const discoverRunning = (way: Way, text: string, message: Message) =>
+    passOnOrAnswer(way, text, message, options.answerDiscover(text));
 
   /**
    * `tools/list` while the server the relay started has not answered yet: the tools a server
@@ -712,6 +753,9 @@ export const makeRelay = Effect.fnUntraced(function* (options: {
       const way = yield* options.locate(message);
       if (message.method === "initialize") {
         return yield* initializeRunning(way, text, message);
+      }
+      if (message.method === "server/discover") {
+        return yield* discoverRunning(way, forwarded, message);
       }
       if (message.method === "tools/list" && (yield* listKept(message))) {
         return;

@@ -450,9 +450,10 @@ refactor and the board view left.
   its outline (`treeForAgent`, for `read_page` and `/implement` alike). The design skills go only
   to threads that draw designs or make the design system (`toldTheDesignSkill`), and to any agent
   as MCP resources (`skill://ultrapaint/SKILL.md`, `skill://ultrapaint/references/<path>`, a
-  project's own `skill://ultrapaint/<name>`): the core whole, or, with the setting
-  `skills.briefing: "summaries"`, by their titles and summaries with where each is read whole
-  (`SkillsTold`); the slash commands are MCP prompts too.
+  project's own `skill://ultrapaint/<name>`), the design skill listed to an agent outside the
+  editor through MCP's **Skills extension**, in a folder with no project too (ADR 0181): the core
+  whole, or, with the setting `skills.briefing: "summaries"`, by their titles and summaries with
+  where each is read whole (`SkillsTold`); the slash commands are MCP prompts too.
 - **Design skill**: what the tool teaches agents about designing interfaces and their design
   systems, one skill, `skills/ultrapaint/`, named `ultrapaint` in the settings (server's
   `skills/`, `SkillsService`). Its **core**, `SKILL.md`, holds every rule as a line with its value,
