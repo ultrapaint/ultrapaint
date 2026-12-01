@@ -1,10 +1,11 @@
+import path from "node:path";
 import { assert, describe } from "@effect/vitest";
 import { APP_FROM } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
 import { walk } from "@ultrapaint/design-document/tree";
 import { defaultLookOf } from "@ultrapaint/system-components/defaults";
-import { type Context, Effect } from "effect";
+import { type Context, Effect, FileSystem } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
 import { CommentsService } from "./services/comments.ts";
 import { ComponentService } from "./services/components.ts";
@@ -14,7 +15,7 @@ import { ImplementationService } from "./services/implementation.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { AgentTasks } from "./services/threads/tasks.ts";
 import { eachTest } from "./testing/each-test.ts";
-import { callTool, ProjectTest } from "./testing/project.ts";
+import { callTool, ProjectFixture, ProjectTest } from "./testing/project.ts";
 
 /** The Button, with a file of its own: the project owns its look. */
 const BUTTON_FILE = `${JSON.stringify(emptySystemComponent("Button"))}\n`;
@@ -843,6 +844,150 @@ describe("handoff's list, drafts included (UP-234)", () => {
           "Nothing to implement yet: the project has no pages."
         );
       })
+    );
+  });
+});
+
+describe("a page no code draws, kept as an exploration (ADR 0183)", () => {
+  const HOME_CODE = "export const Home = () => null;\n";
+
+  eachTest(
+    ProjectTest({
+      files: {
+        "designs/components/Button.component.json": BUTTON_FILE,
+        "src/home.tsx": HOME_CODE,
+      },
+    })
+  )((it) => {
+    const statusOfHome = project(ImplementationService, (i) =>
+      i.item("home.page.json")
+    );
+
+    /** Home kept as an exploration, as an agent keeps it. */
+    const keptAsExploration = handoff({
+      action: "mark",
+      files: [],
+      target: "/home",
+    });
+
+    it.effect("is recorded by a mark naming no files", () =>
+      Effect.gen(function* () {
+        assert.strictEqual(
+          yield* keptAsExploration,
+          "- home.page.json (Home): exploration"
+        );
+        assert.strictEqual((yield* statusOfHome).status, "exploration");
+      })
+    );
+
+    it.effect("is not recorded by a mark that leaves files out", () =>
+      Effect.gen(function* () {
+        assert.include(
+          yield* refusal({ action: "mark", target: "/home" }),
+          "name the files that implement it in files"
+        );
+        assert.strictEqual((yield* statusOfHome).status, "draft");
+      })
+    );
+
+    it.effect(
+      "is never a component, drawn by code or not implemented yet",
+      () =>
+        Effect.gen(function* () {
+          assert.include(
+            yield* refusal({ action: "mark", files: [], target: "Button" }),
+            "a component is no exploration"
+          );
+        })
+    );
+
+    it.effect("is cleared by a mark ready", () =>
+      Effect.gen(function* () {
+        yield* keptAsExploration;
+        yield* project(ImplementationService, (i) =>
+          i.setReady("home.page.json", true)
+        );
+        assert.strictEqual((yield* statusOfHome).status, "ready");
+      })
+    );
+
+    it.effect("is cleared by a mark implemented", () =>
+      Effect.gen(function* () {
+        yield* keptAsExploration;
+        yield* handoff({
+          action: "mark",
+          files: ["src/home.tsx"],
+          target: "/home",
+        });
+        assert.strictEqual((yield* statusOfHome).status, "implemented");
+      })
+    );
+
+    it.effect("is taken back to a draft from the editor", () =>
+      Effect.gen(function* () {
+        yield* keptAsExploration;
+        yield* project(ImplementationService, (i) =>
+          i.setExploration("home.page.json", false)
+        );
+        assert.strictEqual((yield* statusOfHome).status, "draft");
+      })
+    );
+
+    it.effect(
+      "drops a link whose code changed, so it never reads Code changed",
+      () =>
+        Effect.gen(function* () {
+          yield* handoff({
+            action: "mark",
+            files: ["src/home.tsx"],
+            target: "/home",
+          });
+          const { repo } = yield* ProjectFixture;
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.writeFileString(
+            path.join(repo, "src/home.tsx"),
+            "export const Home = () => 'gone';\n"
+          );
+          assert.isTrue((yield* statusOfHome).codeChanged);
+          yield* handoff({ action: "mark", files: [], target: "/home" });
+          const item = yield* statusOfHome;
+          assert.strictEqual(item.status, "exploration");
+          assert.isFalse(item.codeChanged);
+          assert.deepStrictEqual(item.files, []);
+        })
+    );
+
+    it.effect(
+      "is listed after the drafts, not counted among them, as no code is meant to draw it",
+      () =>
+        Effect.gen(function* () {
+          yield* callTool(EditorTools, "create_page", {
+            canvas: "",
+            name: "Orders",
+            route: "/orders",
+          });
+          yield* callTool(EditorTools, "create_page", {
+            canvas: "",
+            name: "Pricing",
+            route: "/pricing",
+          });
+          yield* project(ImplementationService, (i) =>
+            i.setReady("orders.page.json", true)
+          );
+          yield* handoff({ action: "mark", files: [], target: "/pricing" });
+          assert.strictEqual(
+            yield* handoff({ action: "list" }),
+            [
+              "- orders.page.json (Orders): ready",
+              "",
+              "- home.page.json (Home): draft",
+              "- component:Button (Button): draft",
+              "",
+              "- pricing.page.json (Pricing): exploration",
+              '1 page and 1 component are drafts, not marked ready; 1 page is an exploration, which no code is meant to draw; read one with action "read" and its target.',
+            ].join("\n")
+          );
+        })
     );
   });
 });

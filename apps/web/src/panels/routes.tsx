@@ -189,12 +189,13 @@ const PageRow = ({ entry, home }: { entry: Entry; home: string }) => {
 };
 
 /**
- * Where a page stands with its code (ADR 0030): nothing while it is a draft, a dot otherwise —
- * ready, implemented, or changed since on one side or both.
+ * Where a page stands with its code (ADR 0030): nothing while it is a draft or an exploration,
+ * which no code draws (ADR 0183), a dot otherwise — ready, implemented, or changed since on one
+ * side or both.
  */
 const StatusDot = ({ target }: { target: string }) => {
   const item = useImplementation((s) => s.byTarget[target]);
-  if (!item || item.status === "draft") {
+  if (!item || item.status === "draft" || item.status === "exploration") {
     return null;
   }
   const color = tokensWaiting(item)

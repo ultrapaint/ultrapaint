@@ -1,9 +1,9 @@
 /**
  * The link between the designs and their code (ADR 0030), for agents in the editor and outside
- * it: what there is to implement, drafts last, the task that implements one, marking it
- * implemented, writing down behaviour the design cannot show or where the code departs from it,
- * changing a component as its code now draws it (ADR 0122), and bringing the code's tokens up to
- * the design's (ADR 0028). One tool: every agent carries every tool's schema on every turn.
+ * it: what there is to implement, drafts and explorations last (ADR 0183), the task that
+ * implements one, marking it implemented or kept as an exploration, writing down behaviour the
+ * design cannot show or where the code departs from it, changing a component as its code now
+ * draws it (ADR 0122), and bringing the code's tokens up to the design's (ADR 0028). One tool: every agent carries every tool's schema on every turn.
  */
 
 import { ComponentChange } from "@ultrapaint/contracts/components";
@@ -52,7 +52,7 @@ const componentNamed = (target: string) => {
 
 const Handoff = Tool.make("handoff", {
   description:
-    'Designs and code. action "list": all, drafts last; "read": target\'s task; "mark": target implemented by files; "note": text on target (node), behaviour a design cannot show, or plain where code departs; "change": component target by change {op,…}; "export"/"import": tokens design→code/code→design, named or all changed.',
+    'Designs and code. "list": all; "read": target\'s task; "mark": target implemented by files ([]: no code draws it); "note": text on target (node), behaviour designs can\'t show, or plain where code departs; "change": component target by change {op,…}; "export"/"import": tokens to code/to design, named or all changed.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     action: Schema.Literals(HANDOFF_ACTIONS),
@@ -131,28 +131,40 @@ const draftsCounted = (drafts: readonly ImplementationItem[]) => {
 
 /**
  * What there is to implement (UP-234): the designs marked ready, implemented or changed, then
- * the drafts nobody marked ready, which `read` gives the task of all the same, and how to read
- * one. A project with no pages says so, rather than an empty list an agent takes for a failure.
+ * the drafts nobody marked ready, which `read` gives the task of all the same, then the pages
+ * kept as explorations, which no code is meant to draw (ADR 0183), and how to read one. A
+ * project with no pages says so, rather than an empty list an agent takes for a failure.
  */
 const listText = (items: readonly ImplementationItem[], pageList: PageList) => {
   if (items.length === 0) {
     return "Nothing to implement yet: the project has no pages.";
   }
-  const shown = items.filter((i) => i.status !== "draft");
+  const listedLast = new Set(["draft", "exploration"]);
+  const shown = items.filter((i) => !listedLast.has(i.status));
   const drafts = items.filter((i) => i.status === "draft");
+  const explorations = items.filter((i) => i.status === "exploration");
   const read =
     pageList.canvases.length > 1
       ? 'with action "read", its target and its canvas.'
       : 'with action "read" and its target.';
-  const last =
-    drafts.length === 0
-      ? `Read one ${read}`
-      : `${draftsCounted(drafts)} ${drafts.length === 1 ? "is a draft" : "are drafts"}, ${shown.length === 0 ? "none" : "not"} marked ready; read one ${read}`;
+  const last = [
+    drafts.length > 0
+      ? `${draftsCounted(drafts)} ${drafts.length === 1 ? "is a draft" : "are drafts"}, ${shown.length === 0 ? "none" : "not"} marked ready`
+      : null,
+    explorations.length > 0
+      ? `${explorations.length === 1 ? "1 page is an exploration" : `${explorations.length} pages are explorations`}, which no code is meant to draw`
+      : null,
+    `read one ${read}`,
+  ]
+    .filter((part) => part !== null)
+    .join("; ");
+  const groups = [shown, drafts, explorations].filter((g) => g.length > 0);
   return [
-    ...linesOf(shown, pageList),
-    ...(shown.length > 0 && drafts.length > 0 ? [""] : []),
-    ...linesOf(drafts, pageList),
-    last,
+    ...groups.flatMap((group, i) => [
+      ...(i > 0 ? [""] : []),
+      ...linesOf(group, pageList),
+    ]),
+    last.charAt(0).toUpperCase() + last.slice(1),
   ].join("\n");
 };
 
@@ -244,18 +256,25 @@ export const HandoffToolsLive = HandoffTools.toLayer(
           Effect.catchTag("TaskFailure", (failure) => missing(failure.message))
         );
 
+    /**
+     * A design marked implemented by the files that draw it, or, with no files, a page kept as an
+     * exploration, which no code draws (ADR 0183). Files left out are refused: no judgement was
+     * said.
+     */
     const mark = Effect.fnUntraced(function* (
       id: string,
       files: readonly string[] | undefined
     ) {
-      if (!files || files.length === 0) {
+      if (!files) {
         return yield* missing(
-          "name the files that implement it in files, repository-relative"
+          "name the files that implement it in files, repository-relative, or files [] where no code draws it"
         );
       }
       const item = yield* reported(
-        // What an agent marks has to draw as designed: no token of it waiting for the code.
-        implementation((s) => s.mark(id, files, true))
+        files.length === 0
+          ? implementation((s) => s.setExploration(id, true))
+          : // What an agent marks has to draw as designed: no token of it waiting for the code.
+            implementation((s) => s.mark(id, files, true))
       );
       return { text: lineOf(item) };
     });

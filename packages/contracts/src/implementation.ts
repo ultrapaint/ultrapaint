@@ -61,6 +61,12 @@ export const Binding = Schema.Struct({
 export type Binding = typeof Binding.Type;
 
 export const ImplementationEntry = Schema.Struct({
+  /**
+   * An agent judged that no code draws the design, and none is meant to: a board of specs,
+   * sketches or options (ADR 0183). A canvas's update from code leaves it out. Never beside
+   * `implemented` or `ready`, which are the opposite judgement.
+   */
+  exploration: Schema.optional(Schema.Boolean),
   implemented: Schema.optional(Binding),
   /** The design is ready to be implemented. */
   ready: Schema.optional(Schema.Boolean),
@@ -77,6 +83,7 @@ export type ImplementationFile = typeof ImplementationFile.Type;
 /**
  * - `draft`: not bound, not marked ready.
  * - `ready`: marked ready to be implemented.
+ * - `exploration`: not bound, judged by an agent to be drawn by no code (ADR 0183).
  * - `implemented`: bound, and neither side changed since.
  * - `changed`: bound, and the design, the code or both changed since (`designChanged`,
  *   `codeChanged`).
@@ -84,6 +91,7 @@ export type ImplementationFile = typeof ImplementationFile.Type;
 const ImplementationStatus = Schema.Literals([
   "draft",
   "ready",
+  "exploration",
   "implemented",
   "changed",
 ]);

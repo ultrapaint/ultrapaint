@@ -427,7 +427,11 @@ refactor and the board view left.
   plain comment (`handoff`'s `note` with `plain`, UP-235), never a behaviour note, which the next
   implementation would take for a requirement. A design not marked ready and not
   implemented is a **draft** of the link (ADR 0030), which `handoff`'s list gives after the
-  others: not a page without a route, the **draft** of the prototype.
+  others: not a page without a route, the **draft** of the prototype. A page an agent judged no
+  code draws, a board of specs, sketches or options, is an **exploration** of the link (ADR
+  0183, `ImplementationEntry.exploration`), recorded by `handoff`'s `mark` with `files: []` and
+  listed after the drafts; a canvas's Update from code leaves it out until it is named, marked
+  ready or implemented, or marked not an exploration.
 - **Update from code**: a page or a component brought up to date from the code that draws it (ADR
   0115, 0122), by an agent the person sends: rewritten in place to show what the code draws now,
   the design's own changes since it was implemented reconciled with the code's rather than

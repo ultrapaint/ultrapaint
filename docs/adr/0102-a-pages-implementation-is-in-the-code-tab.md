@@ -6,6 +6,10 @@ Status: accepted, 2026-11-17. Amends 0030 (where the inspector shows a page's bi
 > whose code changed has an Update from code button beside Implement, and a page not linked yet
 > has it in the ⋯ menu.
 
+> Amended by [0183](0183-a-page-no-code-draws-is-kept-as-an-exploration.md), 2026-12-01: a page
+> kept as an exploration reads Exploration, and the ⋯ menu offers *Mark not an exploration* beside
+> the marks, as the page's menu does.
+
 ## Context
 
 The right panel has two tabs, Design and Code. A page's link to the code that implements it (its

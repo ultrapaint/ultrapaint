@@ -146,6 +146,7 @@ import {
   setPagesReady,
   setPageUrl,
   unlinkImplementation,
+  unmarkExploration,
   updateComponentFromCode,
   updatePagesFromCode,
   zoomToPage,
@@ -668,6 +669,8 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
       );
     case "unlink":
       return unlinkImplementation(page.id, page.name);
+    case "unmarkExploration":
+      return unmarkExploration(page);
     case "comment":
       // In the frame the menu was opened on, a view's own (ADR 0097), at the point clicked there.
       return startComment(target.pageId, target.at ?? { x: 40, y: 40 });

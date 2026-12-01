@@ -6,7 +6,10 @@
  */
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { isBound } from "@ultrapaint/contracts/implementation";
+import {
+  type ImplementationItem,
+  isBound,
+} from "@ultrapaint/contracts/implementation";
 import type { ViewportPreset } from "@ultrapaint/contracts/pages";
 import type { CodeFormat } from "@ultrapaint/contracts/rpc";
 import { runLinks } from "@ultrapaint/design-document/text-runs";
@@ -535,6 +538,7 @@ export type PageAction =
   | { kind: "readyAll" }
   | { kind: "markImplemented" }
   | { kind: "unlink" }
+  | { kind: "unmarkExploration" }
   | { kind: "comment" }
   | { kind: "copyLink" }
   /** The page as the frame the menu was opened on draws it, at 2×, put on the clipboard (ADR 0174). */
@@ -550,7 +554,7 @@ interface PageFacts {
   /** How many pages the menu acts on: the picked ones, when the page is one of them. */
   count: number;
   /** Where it stands with its code (ADR 0030). */
-  implementation: "draft" | "ready" | "implemented" | "changed";
+  implementation: ImplementationItem["status"];
   name: string;
   /** The canvas is on screen: the prototype has no frames to zoom to. */
   onCanvas: boolean;
@@ -625,7 +629,7 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
     !bound && item({ kind: "adopt" }, "Find its code with an agent"),
     // As the Code tab's ⋯ menu has it (ADR 0102): a page whose code changed has its button there.
     !bound && item({ kind: "updateFromCode" }, "Update from code"),
-    f.implementation === "draft" &&
+    (f.implementation === "draft" || f.implementation === "exploration") &&
       item({ kind: "ready", ready: true }, "Mark ready to implement"),
     f.implementation === "ready" &&
       item({ kind: "ready", ready: false }, "Mark not ready"),
@@ -634,6 +638,8 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
       bound ? "Mark implemented again…" : "Mark implemented…"
     ),
     bound && item({ kind: "unlink" }, "Unlink from its code"),
+    f.implementation === "exploration" &&
+      item({ kind: "unmarkExploration" }, "Mark not an exploration"),
   ];
 };
 

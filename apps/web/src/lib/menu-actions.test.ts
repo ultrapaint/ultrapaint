@@ -1105,6 +1105,7 @@ const EVERY_ACTION = {
     setUrl: true,
     state: true,
     unlink: true,
+    unmarkExploration: true,
     updateFromCode: true,
     variations: true,
     zoomTo: true,
@@ -1132,6 +1133,8 @@ const everyTarget = (): MenuTarget[] => [
   // Right-clicked in its frame: Copy as › PNG (ADR 0174).
   { at: { x: 10, y: 10 }, kind: "page", pageId: HOME },
   { kind: "page", pageId: ABOUT },
+  // Kept as an exploration, which no code draws (ADR 0183).
+  { kind: "page", pageId: BOARD },
   { kind: "page", pageId: BOLD },
   { canvasId: "", kind: "canvasEntry" },
   { at: { x: 100, y: 100 }, kind: "canvas" },
@@ -1148,6 +1151,7 @@ const everyTarget = (): MenuTarget[] => [
 ];
 
 const CONTACT = "contact.page.json";
+const BOARD = "board.page.json";
 
 /**
  * The stores as the menus between them show every item: something copied and selected, a page
@@ -1159,12 +1163,13 @@ const setUpForEvery = () => {
   useCopiedStyle.setState({ style: { fields: { fill: "red" }, type: "text" } });
   select({ frame: HOME, nodeId: "title" });
   useProject.setState((s) => ({
-    pages: [...s.pages, page(CONTACT, "Contact")],
+    pages: [...s.pages, page(CONTACT, "Contact"), page(BOARD, "Board")],
   }));
   usePagePicks.getState().set([BOLD, CONTACT]);
   useImplementation.setState({
     byTarget: {
       [ABOUT]: { files: ["src/about.tsx"], status: "implemented" },
+      [BOARD]: { files: [], status: "exploration" },
       "component:Card": {
         codeChanged: true,
         files: ["src/card.tsx"],

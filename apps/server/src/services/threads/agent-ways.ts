@@ -171,6 +171,11 @@ export interface AgentWays {
   readonly finishStep: (step: string) => string;
   /** Taking the code's values of tokens into the design: a clause, its verb first. */
   readonly importTokens: (which: TokensNamed) => string;
+  /**
+   * Keeping a page no code draws out of its canvas's next update (ADR 0183): what follows
+   * "leave it as it is", its own comma or "and" first.
+   */
+  readonly keepExploration: string;
   /** How a page built already is linked to the files that draw it: a clause after a comma. */
   readonly linkBuilt: string;
   /** How a component brought up to date is linked to the files that draw it: a clause after a comma. */
@@ -283,6 +288,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
    were unsure of. The user reviews the step and goes on to the next one; ${step} is all this thread does.`,
   importTokens: (which) =>
     `call ${handoffCall("import", tokensArgument(which))}: it takes the code's values into the design`,
+  keepExploration: ` and keep it as an exploration: ${handoffCall("mark")}, target its id and
+   files [], so the next update of its canvas leaves it out`,
   linkBuilt: `mark it implemented: ${handoffCall("mark")}, target the page's id as listed and files,
    the repository files that draw it (the route's module, the screen's component, the components
    only it uses). A state's page is implemented by the same files as its page.`,
@@ -355,6 +362,7 @@ page format: ${pageSchema()}`,
    the step done in the Setup view.`,
   importTokens: () =>
     "have the user take them into the design with the Take button of the Design system panel's Sync view",
+  keepExploration: ", unlinked",
   linkBuilt:
     "note its files: without the editor's MCP server the user marks each page in the inspector.",
   linkComponent:

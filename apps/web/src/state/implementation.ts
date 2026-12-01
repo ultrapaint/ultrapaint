@@ -58,6 +58,8 @@ const statusWords = (item: ImplementationItem): string => {
       return "Draft";
     case "ready":
       return "Ready to implement";
+    case "exploration":
+      return "Exploration";
     case "implemented":
       return "Implemented";
     default:

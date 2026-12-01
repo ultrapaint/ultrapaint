@@ -235,3 +235,57 @@ describe("a page's Update from code (ADR 0115)", () => {
     expect(fakeApi.calls.map((c) => c.method)).not.toContain("threads.prompt");
   });
 });
+
+describe("a page kept as an exploration (ADR 0183)", () => {
+  const exploration: ImplementationItem = {
+    changedFiles: [],
+    codeChanged: false,
+    designChanged: false,
+    files: [],
+    kind: "page",
+    name: "Home",
+    ready: false,
+    status: "exploration",
+    target: HOME,
+  };
+
+  it("reads Exploration, muted as a draft", async () => {
+    useImplementation.setState({ byTarget: { [HOME]: exploration } });
+    await selectAndRead("home", 1);
+    expect(container.textContent).toContain("Exploration");
+    expect(container.textContent).not.toContain("Not implemented");
+  });
+
+  it("offers its undo in the menu beside the marks", async () => {
+    useImplementation.setState({ byTarget: { [HOME]: exploration } });
+    await selectAndRead("home", 1);
+    const items = menuItems();
+    expect(items).toContain("Mark ready to implement");
+    expect(items).toContain("Mark implemented…");
+    expect(items).toContain("Mark not an exploration");
+  });
+
+  it("is taken back to a draft by its undo", async () => {
+    useImplementation.setState({ byTarget: { [HOME]: exploration } });
+    fakeApi.respond("implementation.unmarkExploration", () => ({
+      ...exploration,
+      status: "draft",
+    }));
+    await selectAndRead("home", 1);
+    menuItems();
+    const undo = [...document.body.querySelectorAll("[role=menuitem]")].find(
+      (i) => i.textContent === "Mark not an exploration"
+    ) as HTMLElement;
+    act(() => undo.click());
+    await act(() => fakeApi.requested("implementation.unmarkExploration"));
+    expect(fakeApi.calls.at(-1)).toMatchObject({
+      input: { target: HOME },
+      method: "implementation.unmarkExploration",
+    });
+  });
+
+  it("is not offered for a draft", async () => {
+    await selectAndRead("home", 1);
+    expect(menuItems()).not.toContain("Mark not an exploration");
+  });
+});

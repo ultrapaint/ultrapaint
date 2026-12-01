@@ -74,6 +74,13 @@ const task = (request: TaskRequest) =>
 const textOf = (request: TaskRequest) =>
   Effect.map(task(request), ({ text }) => text);
 
+/** `handoff` called as an agent calls it, its answer dropped. */
+const handoffTool = (
+  parameters: Parameters<
+    typeof callTool<typeof EditorTools.tools, "handoff">
+  >[2]
+) => Effect.asVoid(callTool(EditorTools, "handoff", parameters));
+
 /** Why a request is not a task, and what the agent is to tell the user. */
 const failureOf = (request: TaskRequest) =>
   Effect.map(Effect.flip(task(request)), ({ command, message, next }) => ({
@@ -1075,6 +1082,78 @@ describe("bringing pages up to date from their code (ADR 0115)", () => {
     );
 
     it.effect(
+      "leaves out a canvas's pages kept as explorations and says how many, and takes one named (ADR 0183)",
+      () =>
+        Effect.gen(function* () {
+          yield* behindItsCode;
+          // An agent found that no code draws Pricing.
+          yield* handoffTool({
+            action: "mark",
+            files: [],
+            target: "pricing.page.json",
+          });
+          const text = yield* textOf({ _tag: "UpdateFromCode", targets: [""] });
+          assert.include(text, "- home.page.json: Home, /home");
+          assert.notInclude(text, "- pricing.page.json");
+          assert.include(
+            text,
+            "(1 page kept as an exploration was left out; name it to have it judged again.)"
+          );
+          // Named, it is judged again.
+          const named = yield* textOf({
+            _tag: "UpdateFromCode",
+            targets: ["pricing.page.json"],
+          });
+          assert.include(named, "- pricing.page.json: Pricing, /pricing");
+          assert.notInclude(named, "kept as an exploration");
+        })
+    );
+
+    it.effect(
+      "has a page no code draws kept as an exploration through handoff (ADR 0183)",
+      () =>
+        Effect.gen(function* () {
+          yield* behindItsCode;
+          const text = yield* textOf({
+            _tag: "UpdateFromCode",
+            targets: ["pricing.page.json"],
+          });
+          assert.include(
+            text,
+            `leave it as it is and keep it as an exploration: handoff with action "mark", target its id and
+   files [], so the next update of its canvas leaves it out`
+          );
+        })
+    );
+
+    it.effect(
+      "refuses a canvas whose pages are up to date or explorations, saying how many it left out",
+      () =>
+        Effect.gen(function* () {
+          yield* behindItsCode;
+          yield* handoffTool({
+            action: "mark",
+            files: [],
+            target: "pricing.page.json",
+          });
+          yield* handoffTool({
+            action: "mark",
+            files: ["src/home.tsx"],
+            target: "home.page.json",
+          });
+          assert.deepStrictEqual(
+            yield* failureOf({ _tag: "UpdateFromCode", targets: [""] }),
+            {
+              command: "update-from-code",
+              message:
+                "every page named is up to date with its code; 1 page kept as an exploration was left out; name it to have it judged again",
+              next: "Say so, and stop.",
+            }
+          );
+        })
+    );
+
+    it.effect(
       "lists a state's page on its own when it is behind its code too, its base naming it",
       () =>
         Effect.gen(function* () {
@@ -1201,6 +1280,22 @@ describe("bringing pages up to date from their code (ADR 0115)", () => {
           assert.include(text, "Edit the files above directly");
           // Without the tools there is no picture to compare with.
           assert.notInclude(text, "compare your redraw");
+        })
+    );
+
+    it.effect(
+      "leaves a page no code draws unlinked without the editor's tools, which keep no exploration",
+      () =>
+        Effect.gen(function* () {
+          yield* behindItsCode;
+          const text = yield* textOf({
+            _tag: "UpdateFromCode",
+            targets: ["pricing.page.json"],
+          });
+          assert.include(
+            text,
+            "leave it as it is, unlinked,\n   and name it in your last message."
+          );
         })
     );
   });

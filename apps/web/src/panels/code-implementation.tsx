@@ -34,6 +34,7 @@ import {
   markImplemented,
   setPageReady,
   unlinkImplementation,
+  unmarkExploration,
   updateComponentFromCode,
   updatePagesFromCode,
 } from "../lib/page-actions.ts";
@@ -114,7 +115,9 @@ const MoreMenu = ({
             Update from code
           </DropdownMenuItem>
         )}
-        {status === undefined || status === "draft" ? (
+        {status === undefined ||
+        status === "draft" ||
+        status === "exploration" ? (
           <DropdownMenuItem onClick={() => setPageReady(page, true)}>
             Mark ready to implement
           </DropdownMenuItem>
@@ -134,6 +137,12 @@ const MoreMenu = ({
             onClick={() => unlinkImplementation(page.id, page.name)}
           >
             Unlink from its code
+          </DropdownMenuItem>
+        ) : null}
+        {/* An agent's judgement that no code draws it, taken back (ADR 0183). */}
+        {status === "exploration" ? (
+          <DropdownMenuItem onClick={() => unmarkExploration(page)}>
+            Mark not an exploration
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
@@ -169,7 +178,11 @@ const UpdateFromCode = ({
 
 /** A design's status, a warning dot before it while it is behind on one side. */
 const StatusRow = ({ item }: { item: ImplementationItem | undefined }) => {
-  const draft = item?.status === "draft" || item === undefined;
+  // Nothing built: a draft, or an exploration no code draws (ADR 0183).
+  const draft =
+    item === undefined ||
+    item.status === "draft" ||
+    item.status === "exploration";
   const behind = item?.status === "changed" || tokensWaiting(item);
   return (
     <Row label="Status">

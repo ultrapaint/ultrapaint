@@ -104,7 +104,8 @@ ${styles.map((style) => `- ${style.name}: ${JSON.stringify(style)}`).join("\n")}
 
 /**
  * The pages a list of words names: a canvas's id (`""` for the designs directory's own) names
- * all its pages, anything else one page, by the one rule for page names.
+ * all its pages, anything else one page, by the one rule for page names. `namedThemselves` holds those
+ * named themselves, not through their canvas.
  */
 const pagesOf = (
   words: readonly string[],
@@ -112,6 +113,7 @@ const pagesOf = (
   pages: readonly Page[]
 ) => {
   const picked = new Set<string>();
+  const namedThemselves = new Set<string>();
   const unknown: string[] = [];
   for (const word of words) {
     const page = pageNamed(pages, word);
@@ -121,11 +123,12 @@ const pagesOf = (
       }
     } else if (word !== "" && page._tag === "Found") {
       picked.add(page.page.id);
+      namedThemselves.add(page.page.id);
     } else {
       unknown.push(word === "" ? named(word) : word);
     }
   }
-  return { picked, unknown };
+  return { namedThemselves, picked, unknown };
 };
 
 /** A page as a task about several lists it: its id, its name, its state and its URL. */
@@ -181,6 +184,7 @@ const noteLines = (notes: readonly Note[]) =>
  */
 const nothingNamedBehind = (asked: {
   readonly components: boolean;
+  readonly explorations: number;
   readonly noSuchComponent: readonly string[];
   readonly ownUpdate: string | null;
   readonly pages: boolean;
@@ -204,7 +208,8 @@ const nothingNamedBehind = (asked: {
     missingNames.length > 0
       ? `there is ${missingNames.join(" and ")}, and `
       : "";
-  return `${there}${upToDate.join(", and ")}${asked.ownUpdate ? `; ${asked.ownUpdate}` : ""}`;
+  const explorations = explorationsLeftOut(asked.explorations);
+  return `${there}${upToDate.join(", and ")}${asked.ownUpdate ? `; ${asked.ownUpdate}` : ""}${explorations ? `; ${explorations}` : ""}`;
 };
 
 /**
@@ -220,6 +225,7 @@ const nothingToUpdate = (
   words.length > 0
     ? nothingNamedBehind({
         components: components.namedComponents.length > 0,
+        explorations: taken.explorations,
         noSuchComponent: components.noSuchComponent,
         ownUpdate:
           theirOwn.length > 0
@@ -262,7 +268,9 @@ const placedIn = (
 /**
  * The pages an update takes (ADR 0115): named by nothing, those whose code changed; named, those
  * behind their code, a base page named taking its states with it and a state named alone staying
- * alone. A state is a page of its own: it is taken when it is behind, and only then.
+ * alone. A state is a page of its own: it is taken when it is behind, and only then. A page kept
+ * as an exploration is taken only when it, or its base page, is named itself, not through its
+ * canvas (ADR 0183): `explorations` counts those left out.
  */
 const pagesToUpdate = (
   words: readonly string[],
@@ -271,26 +279,55 @@ const pagesToUpdate = (
   itemByTarget: ReadonlyMap<string, ImplementationItem>
 ) => {
   const pageWords = words.filter((w) => !isComponentTarget(w));
-  const { picked, unknown } = pagesOf(pageWords, canvases, pages);
-  const isNamed = (p: Page) =>
-    picked.has(p.id) ||
+  const { namedThemselves, picked, unknown } = pagesOf(
+    pageWords,
+    canvases,
+    pages
+  );
+  const namedIn = (among: ReadonlySet<string>) => (p: Page) =>
+    among.has(p.id) ||
     (p.state !== undefined &&
       familyOf(pages, p).some(
-        (base) => base.state === undefined && picked.has(base.id)
+        (base) => base.state === undefined && among.has(base.id)
       ));
+  const isNamed = namedIn(picked);
+  const isNamedItself = namedIn(namedThemselves);
+  const isExploration = (p: Page) =>
+    itemByTarget.get(p.id)?.status === "exploration";
   const chosen = pages.filter((p) => {
     const item = itemByTarget.get(p.id);
     return words.length === 0
       ? codeChangedSince(item)
-      : isNamed(p) && behindItsCode(item);
+      : isNamed(p) &&
+          behindItsCode(item) &&
+          (!isExploration(p) || isNamedItself(p));
   });
   return {
     chosen,
+    explorations:
+      words.length === 0
+        ? 0
+        : pages.filter(
+            (p) => isNamed(p) && isExploration(p) && !isNamedItself(p)
+          ).length,
     named: pages.filter(isNamed),
     pageWords,
     picked,
     unknown,
   };
+};
+
+/**
+ * What an update says of the pages kept as explorations it left out (ADR 0183), so they read as
+ * left out on purpose, not forgotten: a clause, or nothing.
+ */
+const explorationsLeftOut = (count: number) => {
+  if (count === 0) {
+    return null;
+  }
+  return count === 1
+    ? "1 page kept as an exploration was left out; name it to have it judged again"
+    : `${count} pages kept as explorations were left out; name one to have it judged again`;
 };
 
 /**
@@ -726,6 +763,7 @@ ${numbered([
           componentEntries,
           components: components.chosen,
           entries,
+          explorations: taken.explorations,
           noSuchComponent: components.noSuchComponent,
           pages: taken.chosen,
           theirOwn,
@@ -900,7 +938,7 @@ ${numbered([
       : null,
     anyComponent ? ways.changeComponent : null,
     anyPage
-      ? `Where no code draws a page (an exploration, a board of options), leave it as it is, unlinked,
+      ? `Where no code draws a page (an exploration, a board of options), leave it as it is${ways.keepExploration},
    and name it in your last message.`
       : null,
     anyPage ? `Once a page is up to date, ${ways.linkBuilt}` : null,
@@ -962,6 +1000,8 @@ ${ways.editPages(canvas)}
     /** The components taken (ADR 0122). */
     readonly components: readonly ComponentFile[];
     readonly entries: readonly string[];
+    /** The pages kept as explorations a canvas named and the update left out (ADR 0183). */
+    readonly explorations: number;
     readonly noSuchComponent: readonly string[];
     /** The pages taken. */
     readonly pages: readonly Page[];
@@ -981,11 +1021,12 @@ ${ways.editPages(canvas)}
       singular,
       unlinked: update.unlinked,
     };
+    const explorations = explorationsLeftOut(update.explorations);
     return `<ultrapaint-task command="update-from-code">
 These ${several} of the design have fallen behind the application's code${anyPage ? ", or were never linked to it" : ""}.
 Bring each one up to date: rewrite it in place to show what the code draws now, and link it to
 the files that draw it. Change the designs only, never the application's code. Each ${singular}'s
-version from before stays in the designs' history, where the user can restore it.${leftOut(update.unknown)}${leftOutComponents(update.noSuchComponent)}${pointedToTheirOwn(update.theirOwn)}
+version from before stays in the designs' history, where the user can restore it.${leftOut(update.unknown)}${explorations ? `\n(${explorations}.)` : ""}${leftOutComponents(update.noSuchComponent)}${pointedToTheirOwn(update.theirOwn)}
 ${pagesSection(update.pages, update.entries)}${componentsSection(update.components, update.componentEntries)}
 ${numbered([...readingSteps(flags), ...writingSteps(flags), ...closingSteps(flags)])}
 </ultrapaint-task>`;

@@ -10,6 +10,10 @@ is the Implementation section's one button). Story: UP-110.
 > component whose code changed is brought up to date as a page is, its renames made through
 > `handoff`'s "change" so every instance follows.
 
+> Amended by [0183](0183-a-page-no-code-draws-is-kept-as-an-exploration.md), 2026-12-01: a
+> canvas's update leaves out the pages kept as explorations and says how many; a page named
+> itself is still taken. A page no code draws is marked so rather than left unlinked.
+
 ## Context
 
 0030 made *code changed* "only a flag: the tool does not redraw the design from it", and ruled

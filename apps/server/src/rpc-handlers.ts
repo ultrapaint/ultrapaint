@@ -258,6 +258,8 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
         ),
       "implementation.unbind": ({ target }) =>
         implementation((s) => s.unbind(target)),
+      "implementation.unmarkExploration": ({ target }) =>
+        implementation((s) => s.setExploration(target, false)),
       "logs.recent": () => log.recent(RECENT_LOG_LINES),
       "mcp.connectAgent": ({ agentId }) => outsideAgents.connect(agentId),
       "mcp.connection": () => access.connection,

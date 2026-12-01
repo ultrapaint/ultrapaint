@@ -34,6 +34,11 @@ the server's instructions), 0015 (`/implement`), 0019 (page states beside varian
 > where the build departs, and says that marking, notes and replies write only Ultrapaint's own
 > files (0087), which they do even when those files are kept out of the repository's commits.
 
+> Amended by [0183](0183-a-page-no-code-draws-is-kept-as-an-exploration.md), 2026-12-01: a page
+> an agent judged no code draws is kept as an `exploration` (a fifth status, recorded by
+> `handoff`'s `mark` with `files: []`), dropping its link; Mark ready, Mark implemented or *Mark
+> not an exploration* clear it, and `list` gives explorations after the drafts.
+
 ## Context
 
 `/implement` put a page's whole tree in a prompt and kept nothing: the next change to the design

@@ -1041,6 +1041,15 @@ const requestRpcs = [
     },
     success: ImplementationItem,
   }),
+  /**
+   * An agent's judgement that no code draws a page taken back (ADR 0183): it is a draft again.
+   * Only an agent keeps a page as an exploration, through `handoff`; the editor takes it back.
+   */
+  Rpc.make("implementation.unmarkExploration", {
+    error: EditError,
+    payload: { target: ImplementationTarget },
+    success: ImplementationItem,
+  }),
   /** The binding taken off: the design is a draft again. */
   Rpc.make("implementation.unbind", {
     error: EditError,

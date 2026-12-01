@@ -302,6 +302,15 @@ export class ImplementationService extends Context.Service<
       targets: readonly string[],
       ready: boolean
     ) => Effect.Effect<number, NotFound | EditFailure>;
+    /**
+     * A page kept as an exploration, which an agent judged no code draws (ADR 0183), or taken
+     * back to a draft. Kept, its link to the code is dropped: that judgement replaces it. A
+     * component is never one.
+     */
+    readonly setExploration: (
+      target: string,
+      exploration: boolean
+    ) => Effect.Effect<ImplementationItem, NotFound | EditFailure>;
     readonly unbind: (
       target: string
     ) => Effect.Effect<void, NotFound | EditFailure>;
@@ -484,6 +493,14 @@ export class ImplementationService extends Context.Service<
       });
       const tokenContext = Effect.flatMap(componentsNow, tokenContextOf);
 
+      /** Where a design not bound stands: kept as an exploration, ready, or a draft (ADR 0183). */
+      const unboundStatus = (entry: ImplementationEntry | undefined) => {
+        if (entry?.exploration) {
+          return "exploration";
+        }
+        return entry?.ready ? "ready" : "draft";
+      };
+
       const itemOf = Effect.fnUntraced(function* (
         found: Current,
         entry: ImplementationEntry | undefined,
@@ -503,7 +520,7 @@ export class ImplementationService extends Context.Service<
             kind,
             name: found.name,
             ready,
-            status: ready ? "ready" : "draft",
+            status: unboundStatus(entry),
             target: found.target,
             ...tokens,
           } satisfies ImplementationItem;
@@ -648,12 +665,14 @@ export class ImplementationService extends Context.Service<
           { target, update, ...(snapshot !== undefined && { snapshot }) },
         ]);
 
-      /** A design ready, or not, as an entry has it. */
+      /** A design ready, or not, as an entry has it: ready, it is no exploration (ADR 0183). */
       const readyIn =
         (ready: boolean) =>
         (entry: ImplementationEntry): ImplementationEntry | null => {
-          const { ready: _ready, ...rest } = entry;
-          const next = ready ? { ...rest, ready: true } : rest;
+          const { exploration, ready: _ready, ...rest } = entry;
+          const next = ready
+            ? { ...rest, ready: true }
+            : { ...rest, ...(exploration && { exploration }) };
           return Object.keys(next).length === 0 ? null : next;
         };
 
@@ -738,7 +757,7 @@ export class ImplementationService extends Context.Service<
           },
           target: found.target,
           update: (entry: ImplementationEntry): ImplementationEntry => {
-            const { ready: _ready, ...rest } = entry;
+            const { exploration: _exploration, ready: _ready, ...rest } = entry;
             return { ...rest, implemented: binding };
           },
         };
@@ -760,6 +779,42 @@ export class ImplementationService extends Context.Service<
         return yield* item(found.target);
       });
 
+      /** The design as it was implemented, removed with its link where it is kept. */
+      const snapshotRemoval = Effect.fnUntraced(function* (target: string) {
+        const rel = snapshotRel(target);
+        const kept = yield* fs
+          .exists(path.resolve(paths.root, rel))
+          .pipe(Effect.orElseSucceed(() => false));
+        return kept ? { rel, text: null } : undefined;
+      });
+
+      const setExploration = Effect.fn("ImplementationService.setExploration")(
+        function* (target: string, exploration: boolean) {
+          const found = yield* current(target);
+          if (isComponentTarget(found.target)) {
+            return yield* new BadRequest({
+              message: `a component is no exploration: ${found.name} is drawn by code, or not implemented yet`,
+            });
+          }
+          if (exploration) {
+            yield* writeEntry(
+              found.target,
+              `Keep ${found.name} as an exploration`,
+              () => ({ exploration: true }),
+              yield* snapshotRemoval(found.target)
+            );
+          } else {
+            yield* writeEntry(
+              found.target,
+              `Mark ${found.name} not an exploration`,
+              ({ exploration: _exploration, ...rest }) =>
+                Object.keys(rest).length === 0 ? null : rest
+            );
+          }
+          return yield* item(found.target);
+        }
+      );
+
       const unbind = Effect.fn("ImplementationService.unbind")(function* (
         target: string
       ) {
@@ -768,15 +823,11 @@ export class ImplementationService extends Context.Service<
         if (!file.items[found.target]) {
           return;
         }
-        const rel = snapshotRel(found.target);
-        const kept = yield* fs
-          .exists(path.resolve(paths.root, rel))
-          .pipe(Effect.orElseSucceed(() => false));
         yield* writeEntry(
           found.target,
           `Unlink ${found.name} from its code`,
           () => null,
-          kept ? { rel, text: null } : undefined
+          yield* snapshotRemoval(found.target)
         );
       });
 
@@ -862,6 +913,7 @@ export class ImplementationService extends Context.Service<
         item,
         list,
         mark,
+        setExploration,
         setReady,
         setReadyAll,
         tokens,

@@ -402,6 +402,21 @@ export const markImplemented = async (
   }
 };
 
+/**
+ * Takes back an agent's judgement that no code draws a page (ADR 0183): it is a draft again, and
+ * the next update of its canvas takes it.
+ */
+export const unmarkExploration = async (page: Page) => {
+  try {
+    await api().request("implementation.unmarkExploration", {
+      target: page.id,
+    });
+    toast.success(`${page.name} is a draft again.`);
+  } catch (error) {
+    reportError(error);
+  }
+};
+
 /** Takes a design's link to its code off: it is a draft again. */
 export const unlinkImplementation = async (target: string, name: string) => {
   const ok = await confirmDialog({
