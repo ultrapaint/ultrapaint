@@ -46,6 +46,7 @@ import {
   TitleRow,
 } from "./components/title-bar.tsx";
 import { deferred } from "./lib/deferred.ts";
+import { editOwnConnection } from "./lib/edit-connection.ts";
 import { sendFirstPrompt } from "./lib/first-prompt.ts";
 import { useKeymap } from "./lib/keymap.ts";
 import { openLookPage, startLookPage } from "./lib/look-page.ts";
@@ -323,6 +324,7 @@ const StartSplash = () => {
     return fromShell && fromShell.since > PAGE_BEGAN ? (
       <OpeningSplash
         onCancel={() => projects?.stopOpening().catch(() => undefined)}
+        onEdit={projects ? editOwnConnection : undefined}
         onRetry={() => projects?.retryOpening().catch(() => undefined)}
         opening={fromShell}
       />

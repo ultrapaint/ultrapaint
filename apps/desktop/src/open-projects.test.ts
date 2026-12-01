@@ -17,7 +17,7 @@ import { APP_EDITOR_URL, type AppEditor } from "./app-editor.ts";
 import { Folders } from "./folders.ts";
 import { LoginShell } from "./login-shell.ts";
 import { MAX_VIEWS, OpenProjects } from "./open-projects.ts";
-import { PROJECTS_FILE, ProjectStore } from "./projects.ts";
+import { PROJECTS_FILE, ProjectStore, projectDetail } from "./projects.ts";
 import {
   exitProcess,
   FAKE_VERSION,
@@ -754,6 +754,242 @@ describe("OpenProjects", () => {
         assert.isDefined(again.at(-1)?.problem);
       })
     )
+  );
+
+  it.effect(
+    "a failed open says what can change: the connection over SSH, the folder of one here gone (ADR 0182)",
+    () =>
+      withApp((recorded, dir) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const fs = yield* FileSystem.FileSystem;
+          const site = yield* store.addRemote({ host: "down", path: "~/site" });
+          yield* Effect.ignore(open.open(site.id));
+          assert.strictEqual(recorded.openings.at(-1)?.change, "connection");
+          const gone = yield* store.add("/work/broken");
+          yield* Effect.ignore(open.open(gone.id));
+          assert.strictEqual(recorded.openings.at(-1)?.change, "folder");
+          // There, it failed for another reason: its folder is no answer.
+          const there = path.join(dir, "broken");
+          yield* fs.makeDirectory(there);
+          yield* open.close(gone.id);
+          const kept = yield* store.add(there);
+          yield* Effect.ignore(open.open(kept.id));
+          assert.isDefined(recorded.openings.at(-1)?.problem);
+          assert.isUndefined(recorded.openings.at(-1)?.change);
+        })
+      )
+  );
+
+  it.effect(
+    "a failed open edited opens again in its tab from the new place (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const a = yield* store.add("/work/a");
+          yield* open.open(a.id);
+          const site = yield* store.addRemote({ host: "down", path: "~/site" });
+          yield* Effect.ignore(open.open(site.id));
+          const failedAt = recorded.openings.length;
+          assert.isTrue(
+            yield* open.edit(site.id, {
+              host: "devbox",
+              kind: "ssh",
+              path: "~/site",
+            })
+          );
+          yield* until(recorded, ({ events }) =>
+            events.includes("start devbox:site")
+          );
+          // Begun again from its first step, at the new place, in the same tab.
+          const again = recorded.openings.slice(failedAt);
+          assert.strictEqual(again[0]?.problem, undefined);
+          assert.strictEqual(again[0]?.where, "devbox:~/site");
+          assert.deepStrictEqual(
+            (recorded.tabs.at(-1) ?? []).map((t) => t.id),
+            [a.id, site.id]
+          );
+          assert.strictEqual(recorded.viewsIn.at(-1), site.id);
+          assert.strictEqual(
+            projectDetail(yield* store.get(site.id)),
+            "devbox:~/site"
+          );
+        })
+      )
+  );
+
+  it.effect(
+    "a failed open edited to another wrong place says why on its splash again, with what can change (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const site = yield* store.addRemote({ host: "down", path: "~/site" });
+          yield* Effect.ignore(open.open(site.id));
+          const before = recorded.openings.length;
+          yield* open.edit(site.id, {
+            command: "broken",
+            host: "devbox",
+            kind: "ssh",
+            path: "~/site",
+          });
+          yield* until(recorded, ({ openings }) => {
+            const last = openings.at(-1);
+            return (
+              openings.length > before + 1 &&
+              last?.problem !== undefined &&
+              last.change === "connection" &&
+              last.where === "devbox:~/site"
+            );
+          });
+        })
+      )
+  );
+
+  it.effect(
+    "a failed open saved at the same place opens again all the same, as Try again does (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const site = yield* store.addRemote({ host: "down", path: "~/site" });
+          yield* Effect.ignore(open.open(site.id));
+          const before = recorded.openings.length;
+          yield* open.edit(site.id, {
+            host: "down",
+            kind: "ssh",
+            path: "~/site",
+          });
+          yield* until(recorded, ({ openings }) =>
+            openings
+              .slice(before)
+              .some((o) => o !== null && o.problem === undefined)
+          );
+        })
+      )
+  );
+
+  it.effect(
+    "an open project's place is changed only once the person agrees, with an agent at work there (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const a = yield* store.add("/work/a");
+          yield* open.open(a.id);
+          recorded.working.a = 1;
+          recorded.answers.push(false);
+          assert.isFalse(
+            yield* open.edit(a.id, { folder: "/work/a2", kind: "local" })
+          );
+          assert.deepStrictEqual(recorded.questions, ["Open a again?"]);
+          assert.deepStrictEqual(recorded.details, [
+            "An agent is working there. Opening the project again stops it. What it wrote so far stays.",
+          ]);
+          // Declined: nothing changes, kept or running.
+          assert.strictEqual((yield* store.get(a.id)).path, "/work/a");
+          assert.deepStrictEqual(recorded.events, ["start a"]);
+        })
+      )
+  );
+
+  it.effect(
+    "an open project moved elsewhere stops and starts again there, keeping its tab and session (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const a = yield* store.add("/work/a");
+          const b = yield* store.add("/work/b");
+          yield* open.open(a.id);
+          yield* open.open(b.id);
+          assert.isTrue(
+            yield* open.edit(a.id, { folder: "/work/a2", kind: "local" })
+          );
+          yield* until(recorded, ({ events }) => events.includes("start a2"));
+          assert.deepStrictEqual(recorded.events, [
+            "start a",
+            "start b",
+            "stop a",
+            "start a2",
+          ]);
+          assert.strictEqual(recorded.starts.at(-1)?.cwd, "/work/a2");
+          assert.strictEqual(
+            recorded.starts.at(-1)?.sessionDir,
+            recorded.starts[0]?.sessionDir
+          );
+          assert.strictEqual((yield* store.get(a.id)).path, "/work/a2");
+          // Its tab where it was, under its name.
+          assert.deepStrictEqual(
+            (recorded.tabs.at(-1) ?? []).map((t) => t.name),
+            ["a", "b"]
+          );
+        })
+      )
+  );
+
+  it.effect(
+    "a project in Recent edited is only kept, nothing started (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const c = yield* store.add("/work/c");
+          assert.isTrue(
+            yield* open.edit(c.id, { folder: "/work/c2", kind: "local" })
+          );
+          assert.strictEqual((yield* store.get(c.id)).path, "/work/c2");
+          assert.deepStrictEqual(recorded.events, []);
+        })
+      )
+  );
+
+  it.effect(
+    "an open project saved at the same place, open and well, stays as it is (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const a = yield* store.add("/work/a");
+          yield* open.open(a.id);
+          recorded.working.a = 1;
+          assert.isTrue(
+            yield* open.edit(a.id, { folder: "/work/a/", kind: "local" })
+          );
+          assert.deepStrictEqual(recorded.events, ["start a"]);
+          assert.deepStrictEqual(recorded.questions, []);
+        })
+      )
+  );
+
+  it.effect(
+    "another project's place is refused before the person is asked anything (ADR 0182)",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const a = yield* store.add("/work/a");
+          yield* store.add("/work/c");
+          yield* open.open(a.id);
+          recorded.working.a = 1;
+          const taken = yield* Effect.flip(
+            open.edit(a.id, { folder: "/work/c", kind: "local" })
+          );
+          assert.strictEqual(taken._tag, "PlaceRefused");
+          assert.deepStrictEqual(recorded.questions, []);
+          assert.deepStrictEqual(recorded.events, ["start a"]);
+        })
+      )
   );
 
   it.effect(

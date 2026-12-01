@@ -44,6 +44,11 @@ project off the list and deletes the session the app kept for it. Its folder sta
 the project open now cannot be removed. When that session holds designs not saved to the
 project's folder (a folder with no configuration file), the app asks first.
 
+**Change folder…**, in the same menu, behind a recent project's pencil in the tabs' **+** menu,
+or in the project menu of the project open, points the project at its folder after it moved: the
+app keeps the project, its tab and its session, and opens it again from there. A project whose folder is not
+there any more offers **Choose folder…** on the screen that says it didn't open.
+
 ## From the command line
 
 `ultrapaint new <folder>` writes a new project without the app: a configuration, a designs
@@ -70,6 +75,14 @@ command, installed as in [Install and start](install.md). The app cannot type a 
 key's passphrase: load the key into your agent (`ssh-add`) or set one up (`ssh-copy-id <host>`),
 and connect once in a terminal to accept the host's key. A dropped connection is made again by
 itself, the canvas saying so meanwhile; quitting or switching stops what the app started there.
+
+When a folder over SSH didn't open, **Edit connection…** beside **Try again** shows the host,
+folder and command it was opened with, to correct them; **Save and open** opens it again in the
+same tab. The same action is in the project's **…** menu, behind its pencil in the tabs' **+**
+menu and in the project menu, for a host renamed or a folder moved later. The project keeps its
+name, its icon and its tab; with an agent at work there, the app asks before it opens it again.
+What its sessions keep stays on the machine they were kept on: a project moved to another machine
+starts there without them.
 
 ## Getting it
 

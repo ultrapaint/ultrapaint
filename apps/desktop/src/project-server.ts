@@ -10,6 +10,7 @@ import {
   Context,
   Effect,
   Fiber,
+  FileSystem,
   Layer,
   Option,
   Schema,
@@ -191,10 +192,22 @@ export class ProjectServer extends Context.Service<
       ProjectServer,
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const fs = yield* FileSystem.FileSystem;
 
         const start = Effect.fn("ProjectServer.start")(function* (
           options: ServerOptions
         ) {
+          // Moved or renamed since it was added: said as such, where a start in it would fail
+          // saying only that the server could not be started (ADR 0182).
+          const there = yield* fs.exists(options.cwd).pipe(
+            // Unknown is not gone: the start says what is wrong, if anything is.
+            Effect.orElseSucceed(() => true)
+          );
+          if (!there) {
+            return yield* new ServerStartError({
+              message: `The folder ${options.cwd} is not there. It may have moved or been renamed: choose where it is now`,
+            });
+          }
           const handle = yield* spawner
             .spawn(
               ChildProcess.make(

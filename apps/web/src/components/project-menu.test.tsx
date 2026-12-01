@@ -4,8 +4,16 @@ import type { ProjectInfo } from "@ultrapaint/contracts/project";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Platform, setPlatform } from "../platform.ts";
+import {
+  type Platform,
+  type PlatformProject,
+  setPlatform,
+} from "../platform.ts";
 import { useProject } from "../state/project.ts";
+import {
+  closeRemoteProject,
+  RemoteProjectDialog,
+} from "./remote-project-dialog.tsx";
 import { TitleRow } from "./title-bar.tsx";
 
 vi.mock(
@@ -33,7 +41,20 @@ const INFO: ProjectInfo = {
   },
 };
 
-/** The desktop app's shell, as the project's page sees it: with its folders where they are local. */
+/** What the shell lists this page's project as, here or over SSH. */
+const listed = (local: boolean): PlatformProject => ({
+  id: "shop",
+  name: "Shop admin",
+  place: local
+    ? { folder: "/work/shop-admin" }
+    : { host: "devbox", path: "~/shop-admin" },
+  unsaved: false,
+});
+
+/**
+ * The desktop app's shell, as the project's page sees it: with its folders where they are local.
+ * What it opens and is asked to change is recorded.
+ */
 const desktop = ({ local }: { local: boolean }) => {
   const opened: string[] = [];
   setPlatform({
@@ -47,9 +68,19 @@ const desktop = ({ local }: { local: boolean }) => {
           },
         }
       : {}),
+    pickFolder: () => Promise.resolve("/work/moved/shop-admin"),
+    projectId: {
+      current: () => "shop",
+      subscribe: () => () => undefined,
+    },
     projects: {
       current: () => Promise.resolve("shop"),
-      list: () => Promise.resolve([]),
+      edit: (id: string, place: unknown) => {
+        opened.push(`edit ${id} ${JSON.stringify(place)}`);
+        return Promise.resolve({ saved: true });
+      },
+      list: () => Promise.resolve([listed(local)]),
+      sshHosts: () => Promise.resolve([]),
     },
     serverUrl: "ws://127.0.0.1:1/ws",
   } as unknown as Platform);
@@ -80,6 +111,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  act(() => closeRemoteProject());
   act(() => root.render(null));
   setPlatform(null);
   useProject.setState(initialProject, true);
@@ -149,10 +181,11 @@ describe("the project menu (ADR 0107)", () => {
     const opened = desktop({ local: true });
     draw();
     const items = menuItems();
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     expect(items[0]).toBe("Project settings");
-    expect(items[1]?.startsWith("Show in ")).toBe(true);
-    expect(items[2]).toBe("Copy path");
+    expect(items[1]).toBe("Change folder…");
+    expect(items[2]?.startsWith("Show in ")).toBe(true);
+    expect(items[3]).toBe("Copy path");
     press(
       [...document.body.querySelectorAll("[role=menuitem]")].find((i) =>
         i.textContent?.startsWith("Show in")
@@ -164,7 +197,54 @@ describe("the project menu (ADR 0107)", () => {
   it("over SSH has no Show in, the folder being on another machine", () => {
     desktop({ local: false });
     draw();
-    expect(menuItems()).toEqual(["Project settings", "Copy path"]);
+    expect(menuItems()).toEqual([
+      "Project settings",
+      "Edit connection…",
+      "Copy path",
+    ]);
+  });
+
+  it("over SSH edits the project's connection in the dialog, filled with it, to open it again (ADR 0182)", async () => {
+    desktop({ local: false });
+    act(() =>
+      root.render(
+        <>
+          <TitleRow />
+          <RemoteProjectDialog />
+        </>
+      )
+    );
+    menuItems();
+    press(
+      [...document.body.querySelectorAll("[role=menuitem]")].find(
+        (i) => i.textContent === "Edit connection…"
+      )
+    );
+    await act(() => Promise.resolve());
+    const dialog = document.body.querySelector("[role=dialog]");
+    expect(dialog?.querySelector("h2")?.textContent).toBe("Edit connection");
+    expect(
+      (dialog?.querySelector("#remote-host") as HTMLInputElement | null)?.value
+    ).toBe("devbox");
+    expect(
+      [...(dialog?.querySelectorAll("button") ?? [])].some(
+        (b) => b.textContent === "Save and open"
+      )
+    ).toBe(true);
+  });
+
+  it("here changes the project's folder with the folder picker (ADR 0182)", async () => {
+    const asked = desktop({ local: true });
+    draw();
+    menuItems();
+    press(
+      [...document.body.querySelectorAll("[role=menuitem]")].find(
+        (i) => i.textContent === "Change folder…"
+      )
+    );
+    await act(() => Promise.resolve());
+    await act(() => Promise.resolve());
+    expect(asked).toEqual(['edit shop {"folder":"/work/moved/shop-admin"}']);
   });
 
   it("in a browser offers nothing that opens or closes a project", () => {

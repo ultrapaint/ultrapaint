@@ -114,6 +114,26 @@ export const PlatformAgent = Schema.Struct({
 });
 export type PlatformAgent = typeof PlatformAgent.Type;
 
+/** A folder on another machine, reached over SSH, as the dialog asks for it. */
+const RemoteProjectRequest = Schema.Struct({
+  /** What runs the server there, before the flags the shell adds; `ultrapaint` when empty. */
+  command: Schema.optional(Schema.String),
+  /** An alias of the user's SSH configuration, a host name, `user@host` or `user@host:port`. */
+  host: Schema.String,
+  /** The folder there: absolute, or `~/…`. */
+  path: Schema.String,
+});
+
+/**
+ * Where a project is, as its connection is edited (ADR 0182): a folder on this machine, or a host,
+ * a folder there and the command that runs the server there.
+ */
+export const ProjectPlace = Schema.Union([
+  Schema.Struct({ folder: Schema.String }),
+  RemoteProjectRequest,
+]);
+export type ProjectPlace = typeof ProjectPlace.Type;
+
 /** A project the shell keeps, as the start page and the tabs' + list it. */
 export const PlatformProject = Schema.Struct({
   /** Where it is, for the list: a folder, or a host and a path on it. */
@@ -122,6 +142,8 @@ export const PlatformProject = Schema.Struct({
   icon: Schema.optional(ShownProjectIcon),
   id: Schema.String,
   name: Schema.String,
+  /** Where it is, which Edit connection… fills its dialog with (ADR 0182). */
+  place: ProjectPlace,
   /**
    * Whether the shell keeps a session for it that holds what its folder does not: `remove`
    * deletes it, so the editor asks first.
@@ -179,16 +201,6 @@ export const ProjectLook = Schema.Struct({
   name: Schema.String,
 });
 export type ProjectLook = typeof ProjectLook.Type;
-
-/** A folder on another machine, reached over SSH, as the dialog asks for it. */
-const RemoteProjectRequest = Schema.Struct({
-  /** What runs the server there, before the flags the shell adds; `ultrapaint` when empty. */
-  command: Schema.optional(Schema.String),
-  /** An alias of the user's SSH configuration, a host name, `user@host` or `user@host:port`. */
-  host: Schema.String,
-  /** The folder there: absolute, or `~/…`. */
-  path: Schema.String,
-});
 
 /**
  * What the start screen asks for besides the folder (ADR 0062): the prompt, sent in the
@@ -584,6 +596,21 @@ export const SHELL_BRIDGE = {
    * again. Nothing when another notice took its place.
    */
   "projects.dismissNotice": invoke([Schema.String], Schema.Void),
+  /**
+   * Changes where a project is, keeping its id, name, icon, tab and session (ADR 0182): a folder
+   * here for a project here, a host, folder and command for one on another machine. A project
+   * open in a tab opens again there with it, once the person agreed when an agent is at work
+   * there; one in Recent is only kept. What is wrong with the place comes back as `problem`,
+   * another project's place among it, and nothing changes; `saved` is false when the person
+   * would rather the agents went on.
+   */
+  "projects.edit": invoke(
+    [Schema.String, ProjectPlace],
+    Schema.Struct({
+      problem: Schema.optional(Schema.String),
+      saved: Schema.Boolean,
+    })
+  ),
   /** What a folder holds: an Ultrapaint project, nothing, or anything else. */
   "projects.inspect": invoke([Schema.String], FolderKind),
   "projects.list": invoke([], Schema.Array(PlatformProject)),

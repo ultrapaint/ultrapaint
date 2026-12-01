@@ -2,8 +2,10 @@
  * The project's button in the title row and its menu (ADR 0107), the same in the desktop app and
  * in a browser: the project's icon, name and chevron, opening a menu about this project only:
  * the project as a header (icon, name, path), then Project settings (Settings › Name and icon),
- * Show in Finder where the folder is on this machine, and Copy path. It opens no project and
- * closes none: the desktop app does that from its tabs and start page.
+ * in the desktop app Edit connection… (Change folder… for a folder on this machine, ADR 0182),
+ * which opens the project again from where it is now, Show in Finder where the folder is on this
+ * machine, and Copy path. It opens no project and closes none: the desktop app does that from its
+ * tabs and start page.
  */
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
@@ -16,11 +18,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { editOwnConnection } from "../lib/edit-connection.ts";
 import { isMac } from "../lib/keys.ts";
 import { platform } from "../platform.ts";
 import { reportError, useProject } from "../state/project.ts";
 import { CutPath } from "./cut-path.tsx";
 import { ProjectIcon } from "./project-icon.tsx";
+import { canAddRemoteProjects } from "./remote-project-dialog.tsx";
 
 /** What the system's file manager is called where the editor runs. */
 const fileManager = () => {
@@ -44,6 +48,12 @@ export const ProjectMenu = () => {
   // The folder shows in the file manager only where it is on this machine: the desktop app hides
   // this machine's capabilities from a project over SSH.
   const show = platform().folders?.open;
+  // Where the shell keeps the projects (ADR 0182): a project here, whose view the shell shows
+  // this machine's folders, changes its folder; one on another machine its connection.
+  let edit: string | null = null;
+  if (canAddRemoteProjects()) {
+    edit = show ? "Change folder…" : "Edit connection…";
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -80,6 +90,21 @@ export const ProjectMenu = () => {
           >
             Project settings
           </DropdownMenuItem>
+          {edit ? (
+            <DropdownMenuItem
+              onClick={() => {
+                editOwnConnection()
+                  .then((refused) => {
+                    if (refused) {
+                      toast.error(refused);
+                    }
+                  })
+                  .catch(reportError);
+              }}
+            >
+              {edit}
+            </DropdownMenuItem>
+          ) : null}
           {show ? (
             <DropdownMenuItem
               onClick={() => {

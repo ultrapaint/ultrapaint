@@ -4,6 +4,10 @@
  * there when it is not `ultrapaint` on the login shell's PATH. Only a shell that reaches other
  * machines has it (the desktop app); it opens from the start page and from the tabs' + (ADR
  * 0107), and the project opens in a tab of its own.
+ *
+ * The same dialog edits a project's connection (ADR 0182), filled with what it has now: from its
+ * failed splash, its project menu and Recent. Saved, a project open in a tab opens again there
+ * from its new place ("Save and open"); one in Recent is only kept ("Save").
  */
 import { CircleAlert } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -26,13 +30,34 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { platform, type ShellProjects } from "../platform.ts";
+import {
+  type PlatformProject,
+  platform,
+  type ShellProjects,
+} from "../platform.ts";
 
-const useRemoteProject = create<{ shown: boolean }>(() => ({ shown: false }));
+/** A project whose connection the dialog edits. */
+interface Editing {
+  /** Told once its place is kept, for the list that shows it to read it again. */
+  readonly onSaved?: (() => void) | undefined;
+  readonly project: PlatformProject;
+  /** Whether it is open or failing in a tab, which saving opens again. */
+  readonly reopens: boolean;
+}
+
+const useRemoteProject = create<{
+  /** The project edited; none while a folder is added. */
+  editing: Editing | null;
+  shown: boolean;
+}>(() => ({ editing: null, shown: false }));
 
 /** Opens the dialog, where the shell reaches other machines. */
 export const openRemoteProject = () =>
-  useRemoteProject.setState({ shown: true });
+  useRemoteProject.setState({ editing: null, shown: true });
+
+/** Opens the dialog on a project over SSH, filled with its connection (ADR 0182). */
+export const editRemoteProject = (editing: Editing) =>
+  useRemoteProject.setState({ editing, shown: true });
 
 /** Closes the dialog, as its Cancel does. */
 export const closeRemoteProject = () =>
@@ -47,10 +72,24 @@ export const canAddRemoteProjects = () => platform().projects !== undefined;
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-const Form = ({ projects }: { projects: ShellProjects }) => {
-  const [host, setHost] = useState("");
-  const [path, setPath] = useState("");
-  const [command, setCommand] = useState("");
+/** The fields a project over SSH fills the dialog with; empty while a folder is added. */
+const fieldsOf = (editing: Editing | null) => {
+  const place = editing?.project.place;
+  return place && "host" in place
+    ? { command: place.command ?? "", host: place.host, path: place.path }
+    : { command: "", host: "", path: "" };
+};
+
+const Form = ({
+  editing,
+  projects,
+}: {
+  editing: Editing | null;
+  projects: ShellProjects;
+}) => {
+  const [host, setHost] = useState(() => fieldsOf(editing).host);
+  const [path, setPath] = useState(() => fieldsOf(editing).path);
+  const [command, setCommand] = useState(() => fieldsOf(editing).command);
   const [hosts, setHosts] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -73,23 +112,46 @@ const Form = ({ projects }: { projects: ShellProjects }) => {
     }
     setBusy(true);
     setProblem(null);
+    const fields = { command: command.trim(), host, path };
     try {
-      const result = await projects.addRemote({
-        command: command.trim(),
-        host,
-        path,
-      });
-      if (result.problem) {
-        setProblem(result.problem);
+      if (editing) {
+        const result = await projects.edit(editing.project.id, fields);
+        if (result.problem) {
+          setProblem(result.problem);
+        } else if (result.saved) {
+          // Kept, and opening again in its tab when it is open there.
+          useRemoteProject.setState({ shown: false });
+          editing.onSaved?.();
+        }
+        // Not saved, with no problem: the person would rather the agents there went on.
       } else {
-        // Opened in a tab of its own, or saying why on its splash there.
-        useRemoteProject.setState({ shown: false });
+        const result = await projects.addRemote(fields);
+        if (result.problem) {
+          setProblem(result.problem);
+        } else {
+          // Opened in a tab of its own, or saying why on its splash there.
+          useRemoteProject.setState({ shown: false });
+        }
       }
     } catch (error) {
       setProblem(messageOf(error));
     }
     setBusy(false);
   };
+
+  const words = editing
+    ? {
+        busy: "Saving…",
+        problem: "Couldn’t save the connection",
+        submit: editing.reopens ? "Save and open" : "Save",
+        title: "Edit connection",
+      }
+    : {
+        busy: "Connecting…",
+        problem: "Couldn’t open the folder",
+        submit: "Open",
+        title: "Open over SSH",
+      };
 
   return (
     <form
@@ -100,7 +162,7 @@ const Form = ({ projects }: { projects: ShellProjects }) => {
       }}
     >
       <DialogHeader>
-        <DialogTitle>Open over SSH</DialogTitle>
+        <DialogTitle>{words.title}</DialogTitle>
         <DialogDescription>
           The editor runs on the other machine, with its Node.js and agents,
           through your ssh setup and keys.
@@ -160,7 +222,7 @@ const Form = ({ projects }: { projects: ShellProjects }) => {
       {problem ? (
         <Alert variant="destructive">
           <CircleAlert />
-          <AlertTitle>Couldn’t open the folder</AlertTitle>
+          <AlertTitle>{words.problem}</AlertTitle>
           <AlertDescription className="max-h-40 overflow-y-auto whitespace-pre-wrap">
             {problem}
           </AlertDescription>
@@ -177,7 +239,7 @@ const Form = ({ projects }: { projects: ShellProjects }) => {
         </Button>
         <Button disabled={busy} type="submit">
           {busy ? <Spinner /> : null}
-          {busy ? "Connecting…" : "Open"}
+          {busy ? words.busy : words.submit}
         </Button>
       </DialogFooter>
     </form>
@@ -187,6 +249,7 @@ const Form = ({ projects }: { projects: ShellProjects }) => {
 /** The dialog, where the shell reaches other machines; nothing in a browser. */
 export const RemoteProjectDialog = () => {
   const shown = useRemoteProject((s) => s.shown);
+  const editing = useRemoteProject((s) => s.editing);
   const { projects } = platform();
   if (!projects) {
     return null;
@@ -202,7 +265,7 @@ export const RemoteProjectDialog = () => {
     >
       <DialogContent className="gap-5">
         {/* Mounted with the dialog: each opening starts from a fresh form. */}
-        {shown ? <Form projects={projects} /> : null}
+        {shown ? <Form editing={editing} projects={projects} /> : null}
       </DialogContent>
     </Dialog>
   );

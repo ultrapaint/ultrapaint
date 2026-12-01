@@ -980,9 +980,15 @@ refactor and the board view left.
 - **Menu action**: what a context-menu item does, a typed value run by `runMenuAction`.
 - **Opening**: a project from the click until its editor is ready, and what the splash shows of
   it: the steps with their times, the estimate from the project's last open, the log, and why it
-  failed (`Opening` in `@ultrapaint/contracts/opening`, ADR 0099). The desktop app's `OpenProjects`
-  holds one per project opening (the bridge's `opening`, told that project view), the editor
-  finishes it with its own steps; drawn by `OpeningSplash`. _Avoid_: loading screen.
+  failed (`Opening` in `@ultrapaint/contracts/opening`, ADR 0099), with what the person can change
+  for it to open (`change`: the connection, or a folder gone, ADR 0182). The desktop app's
+  `OpenProjects` holds one per project opening (the bridge's `opening`, told that project view), the
+  editor finishes it with its own steps; drawn by `OpeningSplash`. _Avoid_: loading screen.
+- **Project's place**: where the desktop app finds a project: a folder on this machine, or a host,
+  a folder there and the command that runs the server there (`ProjectPlace`). Changed in place by
+  **Edit connection…** (Change folder… and Choose folder… for a folder here), keeping the project's
+  id, name, icon, tab and session; a project open in a tab opens again there from its new place
+  (ADR 0182; `ProjectStore.edit`, the bridge's `projects.edit`). _Avoid_: location, address.
 - **Open projects**: the projects open in the desktop app, one **tab** each in the order they
   were opened (ADR 0107; `OpenProjects`, `open-projects.ts`). Each keeps its server, started the
   first time its tab is shown and stopped when the tab closes or the app quits, so a **switch**
@@ -996,8 +1002,9 @@ refactor and the board view left.
 - **Tab strip**: the tabs over the desktop app's window (ADR 0107): Home, the start page, then a
   tab per open project with its icon and name, a dot while an agent there waits on the person (a
   question, a permission), else a spinner while one works there, and the shown one's ×, then the
-  **+**, whose menu opens what is chosen in a new tab (Recent, Open folder…,
-  Open over SSH…, New project…) and never a project by itself. The web app's own page
+  **+**, whose menu opens what is chosen in a new tab (Recent, each with a pencil that edits its
+  place and a × that takes it off the list, Open folder…, Open over SSH…, New project…) and never a
+  project by itself. The web app's own page
   (`tabs.html`, `tab-strip.tsx`), in a view over the project views, fed by the bridge's `tabs`;
   the window's title bar on a Mac. _Avoid_: tab bar, project switcher (gone).
 - **Project notice**: the desktop app's news of an agent in an open project not on screen that
@@ -1019,8 +1026,9 @@ refactor and the board view left.
   leaves the project open: they say how it is shown, not what it runs.
 - **Title row**: the top of the left card, the same in the desktop app and in a browser (ADR
   0107, 0126): the mark, which opens nothing, a thin vertical rule, and the project's icon and
-  name opening the **project menu** (Project settings, Show in Finder where the folder is on this
-  machine, Copy path), which opens no project and closes none (`title-bar.tsx`,
+  name opening the **project menu** (Project settings, in the desktop app Edit connection… or
+  Change folder…, Show in Finder where the folder is on this machine, Copy path), which opens no
+  project and closes none, an edited place opening the same project again (`title-bar.tsx`,
   `project-menu.tsx`).
 - **Shell bridge**: the desktop shell's capabilities, one table the web's `Platform` is typed
   from (ADR 0031).

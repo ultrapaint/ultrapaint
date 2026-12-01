@@ -33,6 +33,15 @@ export class ProjectOpen extends Schema.TaggedError<ProjectOpen>()(
 }
 
 /**
+ * A project's place can't change to the one given (ADR 0182): another project of the list is
+ * there, or it would change the project's kind. Says why, in words for the person.
+ */
+export class PlaceRefused extends Schema.TaggedError<PlaceRefused>()(
+  "PlaceRefused",
+  { message: Schema.String }
+) {}
+
+/**
  * The person's folder can't move where they picked (ADR 0091): into itself, onto another
  * `.ultrapaint`, or a copy that failed. Says why and what to pick instead.
  */

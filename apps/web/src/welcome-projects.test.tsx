@@ -3,6 +3,7 @@ import "./testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { closeRemoteProject } from "./components/remote-project-dialog.tsx";
 import { type Platform, setPlatform } from "./platform.ts";
 import { WelcomePage } from "./welcome.tsx";
 
@@ -25,18 +26,32 @@ const draw = async (
   } = {}
 ) => {
   const removed: string[] = [];
+  let lists = 0;
   setPlatform({
     projects: {
-      list: () =>
-        Promise.resolve([
+      edit: (id: string, place: unknown) => {
+        removed.push(`edit ${id} ${JSON.stringify(place)}`);
+        return Promise.resolve({ saved: true });
+      },
+      list: () => {
+        lists += 1;
+        return Promise.resolve([
           {
             detail: "/work/blog",
             id: "blog",
             name: "Blog",
+            place: { folder: "/work/blog" },
             unsaved: shell.unsaved ?? false,
           },
-          { detail: "/work/shop", id: "shop", name: "Shop", unsaved: false },
-        ]),
+          {
+            detail: "devbox:~/shop",
+            id: "shop",
+            name: "Shop",
+            place: { host: "devbox", path: "~/shop" },
+            unsaved: false,
+          },
+        ]);
+      },
       remove: (id: string) => {
         if (shell.refuses !== undefined) {
           return Promise.reject(new Error(shell.refuses));
@@ -44,6 +59,7 @@ const draw = async (
         removed.push(id);
         return Promise.resolve();
       },
+      sshHosts: () => Promise.resolve([]),
     },
     serverUrl: "",
     tabs: {
@@ -61,6 +77,8 @@ const draw = async (
     await Promise.resolve();
   });
   return {
+    /** How many times the page read the list. */
+    lists: () => lists,
     press: (element: Element | null | undefined) =>
       act(() => (element as HTMLElement | null | undefined)?.click()),
     removed,
@@ -92,6 +110,7 @@ const answer = (name: string) =>
   );
 
 afterEach(() => {
+  act(() => closeRemoteProject());
   act(() => mounted?.unmount());
   mounted = null;
   setPlatform(null);
@@ -102,7 +121,7 @@ describe("the start screen's projects", () => {
   it("takes a project off the list from its row's menu, but not one open in a tab", async () => {
     const { press, removed, settled } = await draw();
     await settled();
-    expect(rows()).toEqual(["Blog/work/blog", "Shop/work/shop"]);
+    expect(rows()).toEqual(["Blog/work/blog", "Shopdevbox:~/shop"]);
 
     press(actionsFor("Shop"));
     expect(removeItems().map(offered)).toEqual([false]);
@@ -114,7 +133,7 @@ describe("the start screen's projects", () => {
     press(removeItems().find(offered));
     await settled();
     expect(removed).toEqual(["blog"]);
-    expect(rows()).toEqual(["Shop/work/shop"]);
+    expect(rows()).toEqual(["Shopdevbox:~/shop"]);
   });
 
   it("asks before it removes a project whose designs are not saved to its folder", async () => {
@@ -131,7 +150,7 @@ describe("the start screen's projects", () => {
     press(answer("Cancel"));
     await settled();
     expect(removed).toEqual([]);
-    expect(rows()).toEqual(["Blog/work/blog", "Shop/work/shop"]);
+    expect(rows()).toEqual(["Blog/work/blog", "Shopdevbox:~/shop"]);
 
     press(actionsFor("Blog"));
     press(removeItems().find(offered));
@@ -139,7 +158,44 @@ describe("the start screen's projects", () => {
     press(answer("Remove"));
     await settled();
     expect(removed).toEqual(["blog"]);
-    expect(rows()).toEqual(["Shop/work/shop"]);
+    expect(rows()).toEqual(["Shopdevbox:~/shop"]);
+  });
+
+  it("edits a project's connection from its row's menu, saving and opening again one open in a tab (ADR 0182)", async () => {
+    const { lists, press, removed, settled } = await draw();
+    await settled();
+    press(actionsFor("Shop"));
+    const items = [...document.body.querySelectorAll("[role=menuitem]")];
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Edit connection…",
+      "Remove from list",
+    ]);
+    press(items[0]);
+    await settled();
+    const dialog = () => document.body.querySelector("[role=dialog]");
+    expect(
+      (dialog()?.querySelector("#remote-path") as HTMLInputElement | null)
+        ?.value
+    ).toBe("~/shop");
+    const save = [...(dialog()?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Save and open"
+    );
+    const before = lists();
+    press(save);
+    await settled();
+    expect(removed).toEqual([
+      'edit shop {"command":"","host":"devbox","path":"~/shop"}',
+    ]);
+    expect(dialog()).toBeNull();
+    // Read again, for its row to say where it is now.
+    expect(lists()).toBeGreaterThan(before);
+    // A folder here is changed with the folder picker.
+    press(actionsFor("Blog"));
+    expect(
+      [...document.body.querySelectorAll("[role=menuitem]")].map(
+        (i) => i.textContent
+      )
+    ).toEqual(["Change folder…", "Remove from list"]);
   });
 
   it("says a project could not be removed, and why", async () => {
@@ -154,6 +210,6 @@ describe("the start screen's projects", () => {
     expect(document.body.querySelector("[role=alert]")?.textContent).toBe(
       "Couldn’t remove the projectThe project list could not be written."
     );
-    expect(rows()).toEqual(["Blog/work/blog", "Shop/work/shop"]);
+    expect(rows()).toEqual(["Blog/work/blog", "Shopdevbox:~/shop"]);
   });
 });

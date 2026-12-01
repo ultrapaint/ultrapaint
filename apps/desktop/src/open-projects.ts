@@ -66,6 +66,7 @@ import { Agents } from "./agents.ts";
 import type { AppEditor } from "./app-editor.ts";
 import { changes } from "./changes.ts";
 import {
+  PlaceRefused,
   ProjectOpen,
   ServerNotOurs,
   type ServerStartError,
@@ -85,10 +86,13 @@ import {
   serverVersion,
 } from "./project-server.ts";
 import {
+  type NewPlace,
   type Project,
   ProjectStore,
+  placeChecked,
   projectDetail,
   type RemoteProjectInput,
+  sameConnection,
   withLook,
 } from "./projects.ts";
 import { RemoteProjects } from "./remote-project.ts";
@@ -163,6 +167,19 @@ const closeQuestion = (name: string, working: number) => ({
   message: `Close ${name}?`,
 });
 
+/**
+ * What the person is asked before a project with agents at work opens again from the place its
+ * connection was changed to (ADR 0182).
+ */
+const reopenQuestion = (name: string, working: number) => ({
+  action: "Open again",
+  detail:
+    working === 1
+      ? "An agent is working there. Opening the project again stops it. What it wrote so far stays."
+      : `${working} agents are working there. Opening the project again stops them. What they wrote so far stays.`,
+  message: `Open ${name} again?`,
+});
+
 /** What changed in a project's agents that is news to the person: one asks, or one finished. */
 type News = ProjectNotice["news"];
 
@@ -202,10 +219,11 @@ const NEWS_WORDS: Record<
 };
 
 /**
- * Why a launch is stopped: its tab closed, the app quits, or another start of the tab is under
- * way already (which the tab's lock rules out; refused rather than run twice).
+ * Why a launch is stopped: its tab closed, the app quits, another start of the tab is under way
+ * already (which the tab's lock rules out; refused rather than run twice), or it opens again
+ * from its project's place, edited (ADR 0182).
  */
-type StopReason = "close" | "quit" | "taken";
+type StopReason = "close" | "quit" | "taken" | "again";
 
 /** How a launch that can be stopped ended: what it gave, or why it was stopped. */
 type Launched<A> =
@@ -283,6 +301,18 @@ export class OpenProjects extends Context.Service<
     readonly close: (id: string) => Effect.Effect<boolean>;
     /** The project whose tab is shown; none while Home is. */
     readonly current: Effect.Effect<Option.Option<Project>>;
+    /**
+     * Changes where a project is (ADR 0182), keeping its id, tab and session. One open in a tab
+     * opens again there from its new place, as Try again opens one, asking first when agents are
+     * at work there: false when the person would rather they went on, and nothing changes. One
+     * whose open failed opens again even at the same place; one open and well at the same place,
+     * or a tab not started since the app started, stays as it is. Answers once the place is kept,
+     * the open again under way on its splash.
+     */
+    readonly edit: (
+      id: string,
+      place: NewPlace
+    ) => Effect.Effect<boolean, StoreError | UnknownProject | PlaceRefused>;
     /**
      * The notice `id` is over, its toast closed or timed out: the views are told none is, so
      * none shows it again. Nothing when another took its place.
@@ -707,6 +737,27 @@ export class OpenProjects extends Context.Service<
             })
           );
 
+        /**
+         * What the person can change for a tab's open to succeed (ADR 0182): the connection of a
+         * project on another machine, the folder of one here that is not there any more.
+         */
+        const changeFor = (project: Project) =>
+          project.kind === "ssh"
+            ? Effect.succeed("connection" as const)
+            : Effect.map(
+                fs.exists(project.path).pipe(Effect.orElseSucceed(() => true)),
+                (there) => (there ? undefined : ("folder" as const))
+              );
+
+        /** Fails `underway` with `message`, saying what the person can change for it to open. */
+        const failWith = (tab: Tab, underway: ShownOpening, message: string) =>
+          Effect.flatMap(changeFor(tab.project), (change) =>
+            changeOpening(tab, underway, (o, now) => ({
+              ...failOpening(o, message, now),
+              ...(change === undefined ? {} : { change }),
+            }))
+          );
+
         /** What a start tells `underway`: its lines, and the steps it reaches. */
         const reportTo = (tab: Tab, underway: ShownOpening): OpeningReport => ({
           line: (text) =>
@@ -903,12 +954,7 @@ export class OpenProjects extends Context.Service<
             )
           ).pipe(
             Effect.tapError((error) =>
-              Effect.andThen(
-                changeOpening(tab, underway, (o, now) =>
-                  failOpening(o, error.message, now)
-                ),
-                tellTabs
-              )
+              Effect.andThen(failWith(tab, underway, error.message), tellTabs)
             )
           );
           // Stopped, what stopped it saw to the tab: its close, or the quit. A quit the person
@@ -1108,10 +1154,14 @@ export class OpenProjects extends Context.Service<
         });
 
         /**
-         * Whether the person lets a tab's agents at work be stopped: asked when there are any, in
-         * a server the app started; true when there is nothing to ask.
+         * Whether the person lets a tab's agents at work be stopped, asked with `question` (a
+         * close's, or an open again's) when there are any, in a server the app started; true when
+         * there is nothing to ask.
          */
-        const agreeToClose = Effect.fnUntraced(function* (tab: Tab) {
+        const agreeToStopTab = Effect.fnUntraced(function* (
+          tab: Tab,
+          question: typeof closeQuestion = closeQuestion
+        ) {
           const { running } = tab;
           if (!running || running.server.attached) {
             return true;
@@ -1119,7 +1169,7 @@ export class OpenProjects extends Context.Service<
           const { working } = countsOr(yield* running.server.agents);
           return (
             working === 0 ||
-            (yield* confirm(closeQuestion(tab.project.name, working)))
+            (yield* confirm(question(tab.project.name, working)))
           );
         });
 
@@ -1128,11 +1178,82 @@ export class OpenProjects extends Context.Service<
           if (!tab) {
             return true;
           }
-          if (!(yield* agreeToClose(tab))) {
+          if (!(yield* agreeToStopTab(tab))) {
             return false;
           }
           // Its id taken until its server and view are let go: opened again, it waits for them.
           return yield* ofId(id)(teardown(tab));
+        });
+
+        /**
+         * Opens a tab again from its project's place (ADR 0182), as Try again does: a start under
+         * way is given up, its server stops, and it starts again on its splash. Nothing for a tab
+         * closed meanwhile; a start that fails says why on the splash.
+         */
+        const openAgain = (tab: Tab) =>
+          Effect.andThen(
+            stopLaunch(tab, "again"),
+            ofTab(tab)(
+              Effect.gen(function* () {
+                if (!isOpen(tab) || tab.launch) {
+                  return;
+                }
+                yield* stopForAgain(tab);
+                const underway = yield* beginOpening(tab);
+                if (views.includes(tab.id)) {
+                  yield* shell.load(tab.id, { _tag: "Opening" });
+                }
+                yield* tellTabs;
+                yield* launch(tab, underway);
+              })
+            )
+          );
+
+        /**
+         * Whether a tab opens again for its project to be as `placed`: its open failed, or it is
+         * started and reached another way now; never a tab not started since the app started.
+         */
+        const opensAgain = (tab: Tab, placed: Project) =>
+          !unstarted(tab) &&
+          (tab.opening?.state.problem !== undefined ||
+            !sameConnection(placed, tab.project));
+
+        const edit = Effect.fn("OpenProjects.edit")(function* (
+          id: string,
+          place: NewPlace
+        ) {
+          // Refused before anyone is asked anything: another project's place changes nothing.
+          const checked = placeChecked(
+            yield* store.list,
+            yield* store.get(id),
+            place,
+            path.resolve
+          );
+          if ("refused" in checked) {
+            return yield* new PlaceRefused({ message: checked.refused });
+          }
+          const tab = find(id);
+          const again = tab !== undefined && opensAgain(tab, checked.placed);
+          if (again && !(yield* agreeToStopTab(tab, reopenQuestion))) {
+            return false;
+          }
+          const project = yield* ofId(id)(store.edit(id, place));
+          const open = find(id);
+          if (!open) {
+            return true;
+          }
+          // Its name and icon as its view last said them, which the list follows.
+          open.project = withLook(project, {
+            ...(open.project.icon ? { icon: open.project.icon } : {}),
+            name: open.project.name,
+          });
+          if (again && open === tab) {
+            // Answered once the place is kept: the open goes on on its splash.
+            yield* Effect.forkIn(Effect.ignore(openAgain(open)), appScope, {
+              startImmediately: true,
+            });
+          }
+          return true;
         });
 
         /** A tab closes: it goes from the strip, its view is let go, then its server stops. */
@@ -1183,9 +1304,7 @@ export class OpenProjects extends Context.Service<
             Effect.catch((error) =>
               Effect.gen(function* () {
                 const underway = yield* beginOpening(tab);
-                yield* changeOpening(tab, underway, (o, now) =>
-                  failOpening(o, error.message, now)
-                );
+                yield* failWith(tab, underway, error.message);
                 if (views.includes(tab.id)) {
                   yield* shell.load(tab.id, { _tag: "Opening" });
                 }
@@ -1492,6 +1611,7 @@ export class OpenProjects extends Context.Service<
               notice = null;
               return shell.notice(null);
             }),
+          edit,
           isRemote: (id) => Effect.sync(() => remoteIds.has(id)),
           loadFailed: Effect.fn("OpenProjects.loadFailed")(function* (
             id: string,

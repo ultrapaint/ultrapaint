@@ -54,6 +54,11 @@ import {
   RemoteProjectDialog,
 } from "./components/remote-project-dialog.tsx";
 import { admit, pastedImages, readFiles } from "./lib/attach-files.ts";
+import {
+  editConnection,
+  editLabel,
+  editOwnConnection,
+} from "./lib/edit-connection.ts";
 import { attachmentOfFile, type FileChip } from "./lib/file-chips.ts";
 import { removeFromList } from "./lib/remove-project.ts";
 import {
@@ -547,16 +552,20 @@ const OpenProject = ({ onProblem }: { onProblem: (m: string) => void }) => {
 };
 
 /**
- * A project of the list: the row opens it, and its menu takes it off the list, asking first
- * when its unsaved designs would go with it. One open in a tab stays on it.
+ * A project of the list: the row opens it, and its menu changes where it is (Edit connection…,
+ * or Change folder… for a folder here, ADR 0182) and takes it off the list, asking first when its
+ * unsaved designs would go with it. One open in a tab stays on it.
  */
 const ProjectRow = ({
   isOpen,
+  onEdit,
   onOpen,
   onRemove,
   project,
 }: {
   isOpen: boolean;
+  /** Where the shell can change where it is (the desktop app). */
+  onEdit: (() => void) | undefined;
   onOpen: () => void;
   onRemove: () => void;
   project: PlatformProject;
@@ -589,6 +598,11 @@ const ProjectRow = ({
         }
       />
       <DropdownMenuContent align="end" className="w-44">
+        {onEdit ? (
+          <DropdownMenuItem onClick={onEdit}>
+            {editLabel(project)}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem disabled={isOpen} onClick={onRemove}>
           Remove from list
         </DropdownMenuItem>
@@ -611,13 +625,31 @@ const Welcome = () => {
   // Read again as the tabs change: a project opened since is on the list, its name as it shows.
   const opened = tabs.map((t) => `${t.id}\u0000${t.name}`).join("\u0001");
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the tabs' key stands for them.
+  // Read again once a project's place changed (ADR 0182): its row shows where it is now.
+  const [edited, setEdited] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the tabs' key and the edits stand for them.
   useEffect(() => {
     projects
       ?.list()
       .then(setList)
       .catch((error: unknown) => setProblem(problemOf(error)));
-  }, [projects, opened]);
+  }, [projects, opened, edited]);
+
+  const edit = (project: PlatformProject, reopens: boolean) => {
+    setProblem(null);
+    editConnection(project, {
+      onSaved: () => setEdited((n) => n + 1),
+      reopens,
+    })
+      .then((refused) => {
+        if (refused) {
+          setProblem(problemOf(refused, "Couldn’t change the folder"));
+        }
+      })
+      .catch((error: unknown) =>
+        setProblem(problemOf(error, "Couldn’t change the folder"))
+      );
+  };
 
   const remove = (project: PlatformProject) => {
     if (!projects) {
@@ -641,6 +673,7 @@ const Welcome = () => {
       {opening ? (
         <OpeningSplash
           onCancel={() => projects?.stopOpening().catch(say)}
+          onEdit={projects ? editOwnConnection : undefined}
           onRetry={() => projects?.retryOpening().catch(say)}
           opening={opening}
         />
@@ -680,6 +713,15 @@ const Welcome = () => {
               <ProjectRow
                 isOpen={tabs.some((t) => t.id === project.id)}
                 key={project.id}
+                onEdit={
+                  canAddRemoteProjects()
+                    ? () =>
+                        edit(
+                          project,
+                          tabs.some((t) => t.id === project.id)
+                        )
+                    : undefined
+                }
                 // A project that could not be opened says why on the splash; what failed before
                 // one began (gone from the list, say) is said here.
                 onOpen={() =>

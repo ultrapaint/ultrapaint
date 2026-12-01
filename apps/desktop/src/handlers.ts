@@ -11,6 +11,7 @@ import type {
   FirstPrompt,
   FolderKind,
   FolderMove,
+  ProjectPlace,
 } from "@ultrapaint/contracts/shell-bridge";
 import {
   type BuiltInAgentId,
@@ -22,12 +23,22 @@ import { Agents } from "./agents.ts";
 import type { BridgeHandlers } from "./bridge-server.ts";
 import { Caller } from "./caller.ts";
 import { CommandLine } from "./command-line.ts";
-import { PathNotShown } from "./errors.ts";
+import {
+  PathNotShown,
+  type StoreError,
+  type UnknownProject,
+} from "./errors.ts";
 import { Folders } from "./folders.ts";
 import { NewDesigns } from "./new-design.ts";
 import { Notices } from "./notices.ts";
 import { OpenProjects } from "./open-projects.ts";
-import { ProjectStore, projectDetail, remoteInputOf } from "./projects.ts";
+import {
+  type NewPlace,
+  ProjectStore,
+  placeOf,
+  projectDetail,
+  remoteInputOf,
+} from "./projects.ts";
 import { Shell } from "./shell.ts";
 import { readSshHosts } from "./ssh-hosts.ts";
 import { Updater } from "./updater.ts";
@@ -148,6 +159,38 @@ const inspectFolder = (folder: string) =>
     const empty = there.every((entry) => LEFT_BY_OTHERS.has(entry));
     return { kind: empty ? "empty" : "folder", name } satisfies FolderKind;
   });
+
+/**
+ * Changes where a project is, from the dialog's fields or a folder picked (ADR 0182): what is
+ * wrong with them, or with the place, comes back for the dialog to say; `saved` is false when
+ * the person would rather the agents at work there went on.
+ */
+const editPlace = (
+  id: string,
+  place: ProjectPlace
+): Effect.Effect<
+  { readonly problem?: string; readonly saved: boolean },
+  StoreError | UnknownProject,
+  OpenProjects
+> => {
+  let placed: NewPlace;
+  if ("folder" in place) {
+    placed = { folder: place.folder, kind: "local" };
+  } else {
+    const checked = remoteInputOf(place);
+    if ("problem" in checked) {
+      return Effect.succeed({ problem: checked.problem, saved: false });
+    }
+    placed = { ...checked.input, kind: "ssh" };
+  }
+  return OpenProjects.use((o) => o.edit(id, placed)).pipe(
+    Effect.map((saved) => ({ saved })),
+    // Another project's place, or another kind: the dialog says so.
+    Effect.catchTag("PlaceRefused", (refused) =>
+      Effect.succeed({ problem: refused.message, saved: false })
+    )
+  );
+};
 
 /**
  * Whether the calling view's project runs on another machine: its view is shown none of this
@@ -299,6 +342,7 @@ export const bridgeHandlers = (
     ),
   "projects.dismissNotice": (id) =>
     OpenProjects.use((o) => o.dismissNotice(id)),
+  "projects.edit": (id, place) => editPlace(id, place),
   "projects.inspect": (folder) => inspectFolder(folder),
   "projects.list": () =>
     Effect.gen(function* () {
@@ -310,6 +354,7 @@ export const bridgeHandlers = (
           ...(p.icon ? { icon: p.icon } : {}),
           id: p.id,
           name: p.name,
+          place: placeOf(p),
           unsaved,
         }))
       );

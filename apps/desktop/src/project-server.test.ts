@@ -112,6 +112,29 @@ describe("ProjectServer", () => {
   );
 
   it.effect(
+    "says a project's folder is not there rather than starting nothing in it (ADR 0182)",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const gone = path.join(dir, "moved-away");
+        const servers = yield* ProjectServer;
+        const error = yield* Effect.flip(
+          servers.start({
+            cwd: gone,
+            env: { FAKE_SERVER: "ready" },
+            sessionDir: dir,
+            userDirIn: dir,
+          })
+        );
+        assert.strictEqual(
+          error.message,
+          `The folder ${gone} is not there. It may have moved or been renamed: choose where it is now`
+        );
+      }).pipe(Effect.scoped, Effect.provide(withFake))
+  );
+
+  it.effect(
     "says why a server that exits without a ready line did not start",
     () =>
       Effect.gen(function* () {

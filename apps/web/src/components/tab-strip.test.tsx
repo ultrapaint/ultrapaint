@@ -33,11 +33,46 @@ const DOCS: ShellTab = {
 };
 
 const LISTED: PlatformProject[] = [
-  { detail: "/work/stuck", id: "stuck", name: "stuck", unsaved: false },
-  { detail: "~/Code/bike-shop", id: "bike", name: "bike-shop", unsaved: false },
-  { detail: "/work/docs", id: "docs", name: "docs-site", unsaved: false },
-  { detail: "/work/shop", id: "shop", name: "shop-admin", unsaved: false },
+  {
+    detail: "/work/stuck",
+    id: "stuck",
+    name: "stuck",
+    place: { folder: "/work/stuck" },
+    unsaved: false,
+  },
+  {
+    detail: "~/Code/bike-shop",
+    id: "bike",
+    name: "bike-shop",
+    place: {
+      command: "node ~/up/cli.ts",
+      host: "devbox:2222",
+      path: "~/Code/bike-shop",
+    },
+    unsaved: false,
+  },
+  {
+    detail: "/work/docs",
+    id: "docs",
+    name: "docs-site",
+    place: { folder: "/work/docs" },
+    unsaved: false,
+  },
+  {
+    detail: "/work/shop",
+    id: "shop",
+    name: "shop-admin",
+    place: { folder: "/work/shop" },
+    unsaved: false,
+  },
 ];
+
+const PICK_OR_EDIT = /^(pick|edit)/;
+
+/** What the next edits answer, in order; saved when none is left. */
+let editAnswers: { problem?: string; saved: boolean }[] = [];
+/** What the next folder pickers return, in order; cancelled when none is left. */
+let picks: string[] = [];
 
 /**
  * The strip on a shell with `tabs` open, which records what is asked of it: a page of its own for
@@ -61,6 +96,10 @@ const draw = async (
       add: call("add"),
       close: call("close"),
       coverWindow: call("cover"),
+      edit: (id: string, place: unknown) => {
+        asked.push(`edit ${id} ${JSON.stringify(place)}`);
+        return Promise.resolve(editAnswers.shift() ?? { saved: true });
+      },
       list: () => Promise.resolve(LISTED),
       open: call("open"),
       remove: (id: string) =>
@@ -82,6 +121,10 @@ const draw = async (
           },
         }
       : {}),
+    pickFolder: (picker?: { defaultPath?: string; title?: string }) => {
+      asked.push(`pick ${picker?.defaultPath} ${picker?.title}`);
+      return Promise.resolve(picks.shift() ?? null);
+    },
     serverUrl: "",
     tabs: {
       current: () => current,
@@ -131,7 +174,39 @@ const item = (text: string) =>
     i.textContent?.includes(text)
   );
 
+/** Types `value` into the field labelled `label`, as the person does. */
+const typeInto = (label: string, value: string) =>
+  act(() => {
+    const input = [...document.body.querySelectorAll("label")].find(
+      (l) => l.textContent === label
+    )?.control as HTMLInputElement | null | undefined;
+    if (!input) {
+      throw new Error(`no field ${label}`);
+    }
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+/** The dialog's fields, by their label, as they are filled now. */
+const fields = () =>
+  Object.fromEntries(
+    [...document.body.querySelectorAll("[role=dialog] label")].map((l) => [
+      l.textContent,
+      ((l as HTMLLabelElement).control as HTMLInputElement | null)?.value,
+    ])
+  );
+
+const dialogButton = (text: string) =>
+  [...document.body.querySelectorAll("[role=dialog] button")].find(
+    (b) => b.textContent?.trim() === text
+  );
+
 afterEach(() => {
+  editAnswers = [];
+  picks = [];
   act(() => mounted?.unmount());
   mounted = null;
   // A dialog left open would cover the window from the next test's first draw.
@@ -252,6 +327,90 @@ describe("the tab strip", () => {
       "stuck is open. Close its tab, then remove it from the list."
     );
     expect(items()[0]).toContain("stuck");
+  });
+
+  it("edits a recent project's connection in the SSH dialog, filled with it, and only keeps it (ADR 0182)", async () => {
+    const { asked, press, settled } = await draw();
+    press(byLabel("Open a project"));
+    await settled();
+    press(byLabel("Edit connection of bike-shop"));
+    await settled();
+    const dialog = () => document.body.querySelector("[role=dialog]");
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Edit connection");
+    expect(fields()).toEqual({
+      Command: "node ~/up/cli.ts",
+      Folder: "~/Code/bike-shop",
+      Host: "devbox:2222",
+    });
+    // An empty field says so, and nothing is asked of the shell.
+    await typeInto("Host", " ");
+    press(dialogButton("Save"));
+    await settled();
+    expect(
+      dialog()?.querySelector("#remote-host")?.getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(asked.some((a) => a.startsWith("edit"))).toBe(false);
+    // What the shell refuses stays in the dialog, which stays open.
+    editAnswers = [
+      {
+        problem: "docs-site is already at devbox:~/docs. Choose another place.",
+        saved: false,
+      },
+    ];
+    await typeInto("Host", "naf@devbox");
+    press(dialogButton("Save"));
+    await settled();
+    expect(dialog()?.querySelector("[role=alert]")?.textContent).toContain(
+      "docs-site is already at devbox:~/docs."
+    );
+    press(dialogButton("Save"));
+    await settled();
+    expect(asked.filter((a) => a.startsWith("edit"))).toEqual([
+      'edit bike {"command":"node ~/up/cli.ts","host":"naf@devbox","path":"~/Code/bike-shop"}',
+      'edit bike {"command":"node ~/up/cli.ts","host":"naf@devbox","path":"~/Code/bike-shop"}',
+    ]);
+    expect(dialog()).toBeNull();
+    // Nothing opened: a project in Recent is only kept.
+    expect(asked.some((a) => a.startsWith("open"))).toBe(false);
+  });
+
+  it("changes nothing when the edit is cancelled", async () => {
+    const { asked, press, settled } = await draw();
+    press(byLabel("Open a project"));
+    await settled();
+    press(byLabel("Edit connection of bike-shop"));
+    await settled();
+    await typeInto("Folder", "~/elsewhere");
+    press(dialogButton("Cancel"));
+    await settled();
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
+    expect(asked.some((a) => a.startsWith("edit"))).toBe(false);
+  });
+
+  it("changes a recent project's folder with the folder picker, saying why one is refused (ADR 0182)", async () => {
+    const { asked, press, settled } = await draw();
+    press(byLabel("Open a project"));
+    await settled();
+    // Cancelled: nothing changes.
+    press(byLabel("Change folder of stuck"));
+    await settled();
+    picks = ["/work/docs"];
+    editAnswers = [
+      {
+        problem: "docs-site is already at /work/docs. Choose another place.",
+        saved: false,
+      },
+    ];
+    press(byLabel("Change folder of stuck"));
+    await settled();
+    expect(asked.filter((a) => PICK_OR_EDIT.test(a))).toEqual([
+      "pick /work/stuck Where is stuck now?",
+      "pick /work/stuck Where is stuck now?",
+      'edit stuck {"folder":"/work/docs"}',
+    ]);
+    expect(document.body.querySelector("[role=alert]")?.textContent).toBe(
+      "docs-site is already at /work/docs. Choose another place."
+    );
   });
 
   it("takes a recent project off the list with its ×", async () => {

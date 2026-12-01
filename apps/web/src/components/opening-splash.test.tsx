@@ -11,6 +11,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpeningSplash, type OpeningSplashProps } from "./opening-splash.tsx";
+import {
+  closeRemoteProject,
+  openRemoteProject,
+} from "./remote-project-dialog.tsx";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -123,6 +127,51 @@ describe("the splash a project opens on", () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
+  it("offers Edit connection… beside Try again where the shell says the connection can change, saying why a change was refused (ADR 0182)", async () => {
+    const onEdit = vi.fn(() =>
+      Promise.resolve<string | null>(
+        "docs is already at /work/docs. Choose another place."
+      )
+    );
+    const failed = failOpening(local(), "down could not be reached.", NOW);
+    show({
+      onCancel: () => undefined,
+      onEdit,
+      onRetry: () => undefined,
+      opening: { ...failed, change: "connection" },
+    });
+    const footer = [...document.querySelectorAll("footer button")].map(
+      (b) => b.textContent
+    );
+    expect(footer).toEqual(["Cancel", "Edit connection…", "Try again"]);
+    await act(async () => {
+      button("Edit connection…")?.click();
+      await Promise.resolve();
+    });
+    expect(onEdit).toHaveBeenCalledOnce();
+    expect(document.querySelector("[role=alert]")?.textContent).toBe(
+      "docs is already at /work/docs. Choose another place."
+    );
+  });
+
+  it("offers Choose folder… for a folder that is not there, and nothing to change while it opens or where nothing can (ADR 0182)", () => {
+    const onEdit = vi.fn(() => Promise.resolve(null));
+    const failed = failOpening(local(), "The folder is not there.", NOW);
+    show({ onEdit, opening: { ...failed, change: "folder" } });
+    expect(button("Choose folder…")).toBeDefined();
+    act(() => root?.unmount());
+    // Still opening: nothing to change yet.
+    show({ onEdit, opening: { ...local(), change: "connection" } });
+    expect(button("Edit connection…")).toBeUndefined();
+    act(() => root?.unmount());
+    // Failed with nothing the shell can change, or in a browser (no onEdit).
+    show({ onEdit, opening: failed });
+    expect(button("Edit connection…")).toBeUndefined();
+    act(() => root?.unmount());
+    show({ opening: { ...failed, change: "connection" } });
+    expect(button("Edit connection…")).toBeUndefined();
+  });
+
   it("is cancelled with Escape", () => {
     const onCancel = vi.fn();
     show({ onCancel, opening: local() });
@@ -130,6 +179,17 @@ describe("the splash a project opens on", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Escape to the connection's dialog while it is open over the splash", () => {
+    const onCancel = vi.fn();
+    act(() => openRemoteProject());
+    show({ onCancel, opening: local() });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    act(() => closeRemoteProject());
+    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it("offers a remote project's log, to read and to copy", () => {

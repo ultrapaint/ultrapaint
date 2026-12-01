@@ -44,6 +44,169 @@ describe("ProjectStore", () => {
       )
   );
 
+  it.effect(
+    "changes where a project is, keeping its id, name, icon, tab and last open, across a restart (ADR 0182)",
+    () =>
+      inTemp((dir) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const site = yield* store.addRemote({
+            command: "ultrapaint",
+            host: "devbx",
+            path: "~/site",
+          });
+          const shop = yield* store.add("/work/shop");
+          yield* store.describe(site.id, {
+            icon: { color: "blue", kind: "icon", name: "globe" } as const,
+            name: "Site",
+          });
+          yield* store.opened(site.id);
+          yield* store.setTabs({ open: [shop.id, site.id], shown: site.id });
+          const was = yield* store.get(site.id);
+          const edited = yield* store.edit(site.id, {
+            command: "node ~/up/cli.ts",
+            host: "naf@devbox",
+            kind: "ssh",
+            path: "~/site/",
+            port: 2222,
+          });
+          // Read again from the file, as the next start of the app does.
+          const reread = yield* Effect.provide(
+            Effect.all([
+              ProjectStore.use((s) => s.get(site.id)),
+              ProjectStore.use((s) => s.tabs),
+            ]),
+            ProjectStore.layer(dir)
+          );
+          assert.deepStrictEqual(reread[0], edited);
+          assert.deepStrictEqual(edited, {
+            command: "node ~/up/cli.ts",
+            host: "naf@devbox",
+            icon: { color: "blue", kind: "icon", name: "globe" } as const,
+            id: site.id,
+            kind: "ssh",
+            lastOpened: was.lastOpened,
+            name: "Site",
+            path: "~/site",
+            port: 2222,
+          } as typeof edited);
+          assert.deepStrictEqual(reread[1], {
+            open: [shop.id, site.id],
+            shown: site.id,
+          });
+          assert.strictEqual(projectDetail(edited), "naf@devbox:2222:~/site");
+          // A folder here takes a folder, resolved; an empty command is the default again.
+          const moved = yield* store.edit(shop.id, {
+            folder: "/work/../moved/shop",
+            kind: "local",
+          });
+          assert.strictEqual(moved.path, "/moved/shop");
+          assert.strictEqual(moved.id, shop.id);
+          const plain = yield* store.edit(site.id, {
+            command: " ",
+            host: "naf@devbox",
+            kind: "ssh",
+            path: "~/site",
+            port: 2222,
+          });
+          assert.isUndefined(plain.kind === "ssh" ? plain.command : "");
+        })
+      )
+  );
+
+  it.effect(
+    "forgets a project's last open once its host or folder changed, not its command (ADR 0182)",
+    () =>
+      inTemp(() =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const site = yield* store.addRemote({ host: "devbox", path: "~/a" });
+          const shop = yield* store.add("/work/shop");
+          const times = { connect: 300, project: 200, remote: 900 };
+          yield* store.timed(site.id, times);
+          yield* store.timed(shop.id, { server: 400 });
+          const commanded = yield* store.edit(site.id, {
+            command: "up",
+            host: "devbox",
+            kind: "ssh",
+            path: "~/a",
+          });
+          assert.deepStrictEqual(commanded.lastOpening, times);
+          const elsewhere = yield* store.edit(site.id, {
+            command: "up",
+            host: "devbox2",
+            kind: "ssh",
+            path: "~/a",
+          });
+          assert.isUndefined(elsewhere.lastOpening);
+          const moved = yield* store.edit(shop.id, {
+            folder: "/work/shop2",
+            kind: "local",
+          });
+          assert.isUndefined(moved.lastOpening);
+          // The same place again changes nothing, and keeps nothing it had from going.
+          yield* store.timed(shop.id, { server: 500 });
+          const same = yield* store.edit(shop.id, {
+            folder: "/work/shop2",
+            kind: "local",
+          });
+          assert.deepStrictEqual(same.lastOpening, { server: 500 });
+        })
+      )
+  );
+
+  it.effect(
+    "refuses another project's place, or a place of another kind, and changes nothing (ADR 0182)",
+    () =>
+      inTemp((dir) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const fs = yield* FileSystem.FileSystem;
+          const a = yield* store.addRemote({ host: "devbox", path: "~/a" });
+          const b = yield* store.addRemote({
+            host: "devbox",
+            path: "~/b",
+            port: 2222,
+          });
+          const shop = yield* store.add("/work/shop");
+          const docs = yield* store.add("/work/docs");
+          const file = path.join(dir, PROJECTS_FILE);
+          const written = yield* fs.readFileString(file);
+          const taken = yield* Effect.flip(
+            store.edit(a.id, {
+              host: "devbox",
+              kind: "ssh",
+              path: "~/b/",
+              port: 2222,
+            })
+          );
+          assert.strictEqual(taken._tag, "PlaceRefused");
+          assert.include(taken.message, "b is already at devbox:2222:~/b");
+          const folderTaken = yield* Effect.flip(
+            store.edit(shop.id, { folder: "/work/docs", kind: "local" })
+          );
+          assert.include(folderTaken.message, "docs is already at /work/docs");
+          const otherKind = yield* Effect.flip(
+            store.edit(shop.id, { host: "devbox", kind: "ssh", path: "~/s" })
+          );
+          assert.strictEqual(otherKind._tag, "PlaceRefused");
+          const unknown = yield* Effect.flip(
+            store.edit("nope", { folder: "/x", kind: "local" })
+          );
+          assert.strictEqual(unknown._tag, "UnknownProject");
+          assert.strictEqual(yield* fs.readFileString(file), written);
+          // Its own place is no other project's.
+          yield* store.edit(b.id, {
+            host: "devbox",
+            kind: "ssh",
+            path: "~/b",
+            port: 2222,
+          });
+          yield* store.edit(docs.id, { folder: "/work/docs", kind: "local" });
+        })
+      )
+  );
+
   it.effect("starts empty, with no file until a project is added", () =>
     inTemp((dir) =>
       Effect.gen(function* () {

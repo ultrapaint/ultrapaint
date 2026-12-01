@@ -15,7 +15,7 @@ import { LoginShell } from "./login-shell.ts";
 import { NewDesigns } from "./new-design.ts";
 import { Notices } from "./notices.ts";
 import { OpenProjects } from "./open-projects.ts";
-import { ProjectStore } from "./projects.ts";
+import { ProjectStore, projectDetail } from "./projects.ts";
 import {
   fakeRemoteProjects,
   fakeServers,
@@ -145,6 +145,11 @@ describe("the bridge's handlers", () => {
             ["site", "devbox:~/site"],
           ]
         );
+        // And where each is, as Edit connection… fills its dialog (ADR 0182).
+        assert.deepStrictEqual(
+          listed.map((p) => p.place),
+          [{ folder: "/work/shop" }, { host: "devbox", path: "~/site" }]
+        );
         assert.deepStrictEqual(recorded.events, ["start shop"]);
       })
     )
@@ -208,6 +213,83 @@ describe("the bridge's handlers", () => {
           );
         })
       )
+  );
+
+  it.effect(
+    "give what is wrong with a connection's fields, or its place, back to the dialog, changing nothing (ADR 0182)",
+    () =>
+      withHandlers((handlers) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const site = yield* store.addRemote({ host: "devbox", path: "~/a" });
+          yield* store.addRemote({ host: "devbox", path: "~/b" });
+          const wrong = yield* handlers["projects.edit"](site.id, {
+            host: "",
+            path: "~/a",
+          });
+          assert.include(wrong.problem ?? "", "An empty host is not a host");
+          assert.isFalse(wrong.saved);
+          assert.deepStrictEqual(
+            yield* handlers["projects.edit"](site.id, {
+              host: "devbox",
+              path: "~/b",
+            }),
+            {
+              problem: "b is already at devbox:~/b. Choose another place.",
+              saved: false,
+            }
+          );
+          assert.strictEqual(
+            projectDetail(yield* store.get(site.id)),
+            "devbox:~/a"
+          );
+        })
+      )
+  );
+
+  it.effect(
+    "keep a connection's fields as adding takes them, and list the project with them (ADR 0182)",
+    () =>
+      withHandlers((handlers, recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const site = yield* store.addRemote({ host: "devbox", path: "~/a" });
+          // A user, a host and a port, as adding parses them.
+          assert.deepStrictEqual(
+            yield* handlers["projects.edit"](site.id, {
+              command: "node ~/up/cli.ts",
+              host: "naf@devbox:2222",
+              path: "~/a",
+            }),
+            { saved: true }
+          );
+          assert.deepStrictEqual(
+            (yield* handlers["projects.list"]()).find((p) => p.id === site.id)
+              ?.place,
+            {
+              command: "node ~/up/cli.ts",
+              host: "naf@devbox:2222",
+              path: "~/a",
+            }
+          );
+          // Not open: kept, and nothing started.
+          assert.deepStrictEqual(recorded.events, []);
+        })
+      )
+  );
+
+  it.effect("keep a folder picked as a project's folder here (ADR 0182)", () =>
+    withHandlers((handlers) =>
+      Effect.gen(function* () {
+        const store = yield* ProjectStore;
+        const shop = yield* store.add("/work/shop");
+        assert.deepStrictEqual(
+          yield* handlers["projects.edit"](shop.id, { folder: "/work/shop2" }),
+          { saved: true }
+        );
+        assert.strictEqual((yield* store.get(shop.id)).path, "/work/shop2");
+      })
+    )
   );
 
   it.effect(

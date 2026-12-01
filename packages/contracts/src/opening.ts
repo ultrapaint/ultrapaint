@@ -85,6 +85,12 @@ export const Opening = Schema.Struct({
    */
   back: Schema.optional(Schema.String),
   /**
+   * What the person can change for a failed open to succeed, which the splash offers beside Try
+   * again (ADR 0182): the connection of a project on another machine, or the folder of one here
+   * that is no longer there. Set by the desktop app only, which keeps the projects.
+   */
+  change: Schema.optional(Schema.Literals(["connection", "folder"])),
+  /**
    * How long the whole open took last time, in milliseconds: the bar's length. Absent on a
    * project's first open, which shows its steps without a bar.
    */

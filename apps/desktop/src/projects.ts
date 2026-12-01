@@ -8,7 +8,10 @@
 
 import { OpeningTimes } from "@ultrapaint/contracts/opening";
 import { ShownProjectIcon } from "@ultrapaint/contracts/project";
-import type { ProjectLook } from "@ultrapaint/contracts/shell-bridge";
+import type {
+  ProjectLook,
+  ProjectPlace,
+} from "@ultrapaint/contracts/shell-bridge";
 import {
   Clock,
   Context,
@@ -23,7 +26,7 @@ import {
 } from "effect";
 import { writeAtomic } from "./atomic-write.ts";
 import { sameValue } from "./changes.ts";
-import { StoreError, UnknownProject } from "./errors.ts";
+import { PlaceRefused, StoreError, UnknownProject } from "./errors.ts";
 import { parseHostInput } from "./ssh-hosts.ts";
 
 const LocalProject = Schema.Struct({
@@ -78,6 +81,18 @@ export interface RemoteProjectInput {
 }
 
 /**
+ * Where a project is, as its connection is edited (ADR 0182): a folder here, or a folder on
+ * another machine as `addRemote` takes it.
+ */
+export type NewPlace =
+  | { readonly folder: string; readonly kind: "local" }
+  | (RemoteProjectInput & { readonly kind: "ssh" });
+
+/** What runs a project's server on its machine; none for a project here, or the default. */
+const commandOf = (project: Project) =>
+  project.kind === "ssh" ? project.command : undefined;
+
+/**
  * The dialog's fields as a remote project, or what is wrong with them: a host `ssh` takes, and a
  * path that is absolute or under the home directory.
  */
@@ -113,6 +128,22 @@ export const withLook = (project: Project, look: ProjectLook): Project => {
   };
 };
 
+/**
+ * Where a project is, as Edit connection… fills its dialog (ADR 0182): its folder, or its host
+ * as typed (with its port), its folder there and its command.
+ */
+export const placeOf = (project: Project): ProjectPlace =>
+  project.kind === "local"
+    ? { folder: project.path }
+    : {
+        ...(project.command === undefined ? {} : { command: project.command }),
+        host:
+          project.port === undefined
+            ? project.host
+            : `${project.host}:${project.port}`,
+        path: project.path,
+      };
+
 /** Where a project is, for the lists: its folder, or `host:path`. */
 export const projectDetail = (project: Project) =>
   project.kind === "local"
@@ -130,6 +161,71 @@ const lastSegment = (path: string) =>
     .split("/")
     .filter((part) => part !== "" && part !== "~")
     .at(-1);
+
+/**
+ * A project at `place`, all else kept, its folder made absolute with `resolve`; none when the
+ * place is of another kind than the project's.
+ */
+const placedAt = (
+  project: Project,
+  place: NewPlace,
+  resolve: (folder: string) => string
+): Project | undefined => {
+  if (project.kind === "local") {
+    return place.kind === "local"
+      ? { ...project, path: resolve(place.folder) }
+      : undefined;
+  }
+  if (place.kind !== "ssh") {
+    return undefined;
+  }
+  const { command: _command, port: _port, ...rest } = project;
+  const command = place.command?.trim() || undefined;
+  return {
+    ...rest,
+    ...(command === undefined ? {} : { command }),
+    host: place.host.trim(),
+    path: normalizeRemotePath(place.path),
+    ...(place.port === undefined ? {} : { port: place.port }),
+  };
+};
+
+/** Whether two projects are in the same place: one folder here, or one host, port and path. */
+const samePlace = (a: Project, b: Project) =>
+  a.kind === b.kind && projectDetail(a) === projectDetail(b);
+
+/**
+ * `project` at `place` among `projects`, or why it can't go there: another project of the list is
+ * there, or the place is of another kind than the project's (ADR 0182).
+ */
+export const placeChecked = (
+  projects: readonly Project[],
+  project: Project,
+  place: NewPlace,
+  resolve: (folder: string) => string
+): { readonly placed: Project } | { readonly refused: string } => {
+  const placed = placedAt(project, place, resolve);
+  if (placed === undefined) {
+    return {
+      refused:
+        project.kind === "local"
+          ? `${project.name} is a folder on this computer and stays one. To open a folder on another machine, add it as a new project.`
+          : `${project.name} is a folder on another machine and stays one. To open a folder on this computer, add it as a new project.`,
+    };
+  }
+  const there = projects.find(
+    (p) => p.id !== project.id && samePlace(p, placed)
+  );
+  return there
+    ? {
+        refused: `${there.name} is already at ${projectDetail(there)}. Choose another place.`,
+      }
+    : { placed };
+};
+
+/** Whether two projects are reached the same way: one place, and one command there. */
+export const sameConnection = (a: Project, b: Project) =>
+  projectDetail(a) === projectDetail(b) && commandOf(a) === commandOf(b);
 
 /** The tabs open over the window (ADR 0107), as the next start brings them back. */
 export interface OpenTabs {
@@ -180,6 +276,16 @@ export class ProjectStore extends Context.Service<
     readonly get: (
       id: string
     ) => Effect.Effect<Project, StoreError | UnknownProject>;
+    /**
+     * Changes where a project is (ADR 0182), keeping its id, name, icon and when it was last
+     * opened; the times of its last open go when its folder or its host changed, the next
+     * estimate being for the new place. Refused when another project of the list is there, or
+     * the place is of another kind than the project's.
+     */
+    readonly edit: (
+      id: string,
+      place: NewPlace
+    ) => Effect.Effect<Project, StoreError | UnknownProject | PlaceRefused>;
     /** The one opened last, which the app opens when it starts. */
     readonly last: Effect.Effect<Option.Option<Project>, StoreError>;
     /** In the order the switcher lists them: by name. */
@@ -370,6 +476,31 @@ export class ProjectStore extends Context.Service<
           return project;
         }, lock.withPermits(1));
 
+        const edit = Effect.fn("ProjectStore.edit")(function* (
+          id: string,
+          place: NewPlace
+        ) {
+          const projects = yield* read;
+          const known = projects.find((p) => p.id === id);
+          if (!known) {
+            return yield* new UnknownProject({ id });
+          }
+          const checked = placeChecked(projects, known, place, path.resolve);
+          if ("refused" in checked) {
+            return yield* new PlaceRefused({ message: checked.refused });
+          }
+          const { placed } = checked;
+          if (sameConnection(placed, known)) {
+            return known;
+          }
+          // Somewhere else, its last open says nothing of how long the next one takes.
+          const moved = projectDetail(placed) !== projectDetail(known);
+          const { lastOpening: _was, ...fresh } = placed;
+          const changed: Project = moved ? fresh : placed;
+          yield* write(projects.map((p) => (p.id === id ? changed : p)));
+          return changed;
+        }, lock.withPermits(1));
+
         const opened = Effect.fn("ProjectStore.opened")(function* (id: string) {
           const now = yield* Clock.currentTimeMillis;
           const projects = yield* read;
@@ -452,6 +583,7 @@ export class ProjectStore extends Context.Service<
           add,
           addRemote,
           describe,
+          edit,
           get,
           last: Effect.map(read, lastOf),
           list: Effect.map(read, (projects) =>

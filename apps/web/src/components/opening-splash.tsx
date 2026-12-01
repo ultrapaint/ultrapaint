@@ -2,9 +2,10 @@
  * The splash a project opens on (ADR 0099), from the click until its editor is ready: the
  * lockup, the project and where it is, a bar from its last open, every step with its time, and
  * Cancel. Past the estimate it says so, with the last line the step printed; over SSH the log is
- * a click away; a step that fails stays with why, and Try again. The pointer paints while it
- * waits (`PaintLayer`), and the bar is painted by the brush of the mark, whose bristles' tip is
- * the stroke's end. It draws an `Opening`: the desktop app's (the shell bridge's `opening`), or
+ * a click away; a step that fails stays with why, and Try again, with Edit connection… (or Choose
+ * folder… for a folder here gone) where the desktop app can change where the project is (ADR
+ * 0182). The pointer paints while it waits (`PaintLayer`), and the bar is painted by the brush of
+ * the mark, whose bristles' tip is the stroke's end. It draws an `Opening`: the desktop app's (the shell bridge's `opening`), or
  * the editor's own in a browser.
  */
 import {
@@ -29,6 +30,7 @@ import {
 import { cn } from "@/lib/cn";
 import { BRUSH_WITHOUT_TIP, Lockup } from "./logo.tsx";
 import { PaintLayer } from "./paint-layer.tsx";
+import { useRemoteProjectShown } from "./remote-project-dialog.tsx";
 
 /** Before this long the splash shows the project alone: a quick open shows no bar to jump. */
 const SETTLE_MS = 500;
@@ -287,15 +289,17 @@ const StepRow = ({
  * the left. None in a browser's local open, where there is nothing to do.
  */
 const Footer = ({
+  edit,
   log,
   onCancel,
   onRetry,
 }: {
+  readonly edit: { readonly label: string; readonly run: () => void } | null;
   readonly log: { readonly shown: boolean; readonly toggle: () => void } | null;
   readonly onCancel: (() => void) | undefined;
   readonly onRetry: (() => void) | undefined;
 }) =>
-  log || onCancel || onRetry ? (
+  log || onCancel || onRetry || edit ? (
     <footer className="flex items-center gap-2">
       {log ? (
         <Button onClick={log.toggle} variant="ghost">
@@ -308,9 +312,20 @@ const Footer = ({
           Cancel
         </Button>
       ) : null}
+      {edit ? (
+        <Button onClick={edit.run} variant="outline">
+          {edit.label}
+        </Button>
+      ) : null}
       {onRetry ? <Button onClick={onRetry}>Try again</Button> : null}
     </footer>
   ) : null;
+
+/** What the splash offers to change for a failed open, by what the shell says can change. */
+const EDIT_LABELS = {
+  connection: "Edit connection…",
+  folder: "Choose folder…",
+} as const;
 
 /**
  * While the splash is up, the page under it takes no focus and no pointer (`inert`): the splash
@@ -393,6 +408,11 @@ export interface OpeningSplashProps {
   readonly leaving?: boolean;
   /** Takes the splash away: back to the project open before, or the start screen. */
   readonly onCancel?: (() => void) | undefined;
+  /**
+   * Changes where the project is, for a failed open that says what can change (`change`, ADR
+   * 0182): resolves to why the change was refused, which the splash says, or null.
+   */
+  readonly onEdit?: (() => Promise<string | null>) | undefined;
   /** Runs a failed open again. */
   readonly onRetry?: (() => void) | undefined;
   readonly opening: Opening;
@@ -401,6 +421,7 @@ export interface OpeningSplashProps {
 export const OpeningSplash = ({
   leaving = false,
   onCancel,
+  onEdit,
   onRetry,
   opening,
 }: OpeningSplashProps) => {
@@ -411,8 +432,29 @@ export const OpeningSplash = ({
   const elapsed = Math.max(0, now - opening.since);
   const [showLog, setShowLog] = useState(false);
   const titleId = useId();
-  useEscape(onCancel);
+  // Why the change asked for was refused, until the next one.
+  const [editProblem, setEditProblem] = useState<string | null>(null);
+  // Escape is the dialog's while it is over the splash: it closes the dialog, not the open.
+  const editing = useRemoteProjectShown();
+  useEscape(editing ? undefined : onCancel);
   useModal(area);
+  const change = failed ? opening.change : undefined;
+  const edit =
+    change && onEdit
+      ? {
+          label: EDIT_LABELS[change],
+          run: () => {
+            setEditProblem(null);
+            onEdit()
+              .then(setEditProblem)
+              .catch((error: unknown) =>
+                setEditProblem(
+                  error instanceof Error ? error.message : String(error)
+                )
+              );
+          },
+        }
+      : null;
 
   const fraction = barAt(opening, elapsed, done);
   const settled = failed || done || elapsed >= SETTLE_MS;
@@ -469,7 +511,13 @@ export const OpeningSplash = ({
             ))}
           </ol>
           {showLog ? <LogBox lines={opening.log} /> : null}
+          {edit && editProblem ? (
+            <p className="font-body-small text-destructive" role="alert">
+              {editProblem}
+            </p>
+          ) : null}
           <Footer
+            edit={edit}
             log={
               opening.remote
                 ? { shown: showLog, toggle: () => setShowLog((s) => !s) }

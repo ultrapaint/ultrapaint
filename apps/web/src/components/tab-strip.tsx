@@ -6,14 +6,14 @@
  * name and marks, the name cut short with an ellipsis, narrower only when the window runs out of
  * room; past that the project tabs scroll sideways, the shown one kept in view, Home and the +
  * always in sight. The + opens a menu and never a project by itself: Recent (the projects not open,
- * each with a × that takes it off the list), Open folder…, Open over SSH…, New project…; what is
- * chosen opens in a new tab. The strip is the window's title bar on a Mac, the room for its
+ * each with a pencil that changes where it is, ADR 0182, and a × that takes it off the list), Open
+ * folder…, Open over SSH…, New project…; what is chosen opens in a new tab. The strip is the window's title bar on a Mac, the room for its
  * buttons left at its start. It is a page of its own (`tabs.html`), in a view over the projects'
  * pages, that covers the window while a menu or dialog of its is open. Ultrapaint Dev lays its
  * blueprint under the strip and its drawing in the room past the + (ADR 0113).
  */
 import type { ShellTab } from "@ultrapaint/contracts/shell-bridge";
-import { House, LoaderCircle, Plus, X } from "lucide-react";
+import { House, LoaderCircle, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { editConnection, editLabel, editName } from "../lib/edit-connection.ts";
 import { removeFromList } from "../lib/remove-project.ts";
 import { devCheckout } from "../lib/ultrapaint-dev.ts";
 import { type PlatformProject, platform } from "../platform.ts";
@@ -137,11 +138,20 @@ const ProjectTab = ({ tab }: { tab: ShellTab }) => {
   );
 };
 
-/** A project of Recent: the row opens it, its × takes it off the list. */
+/** What a row's buttons share: hidden until the row is under the pointer or highlighted. */
+const ROW_BUTTON =
+  "flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 group-hover/recent:opacity-100 group-data-highlighted/recent:opacity-100";
+
+/**
+ * A project of Recent: the row opens it, its pencil changes where it is (ADR 0182), its × takes
+ * it off the list.
+ */
 const RecentItem = ({
+  onEdit,
   onRemove,
   project,
 }: {
+  onEdit: () => void;
   onRemove: () => void;
   project: PlatformProject;
 }) => {
@@ -167,8 +177,20 @@ const RecentItem = ({
         ) : null}
       </span>
       <button
+        aria-label={editName(project)}
+        className={ROW_BUTTON}
+        onClick={(event) => {
+          event.stopPropagation();
+          onEdit();
+        }}
+        title={editLabel(project)}
+        type="button"
+      >
+        <Pencil className="size-3.5" />
+      </button>
+      <button
         aria-label={`Remove ${project.name} from the list`}
-        className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 group-hover/recent:opacity-100 group-data-highlighted/recent:opacity-100"
+        className={ROW_BUTTON}
         onClick={(event) => {
           event.stopPropagation();
           onRemove();
@@ -220,6 +242,25 @@ const NewTab = ({
         setProblem(error instanceof Error ? error.message : String(error))
       );
   };
+  // Read again once a project's place changed, for its row to say where it is now.
+  const reread = () => {
+    projects
+      ?.list()
+      .then(setListed)
+      .catch(() => undefined);
+  };
+  const edit = (project: PlatformProject) => {
+    if ("host" in project.place) {
+      // The dialog draws over the strip in the menu's place.
+      onOpenChange(false);
+    }
+    setProblem(null);
+    editConnection(project, { onSaved: reread, reopens: false })
+      .then(setProblem)
+      .catch((error: unknown) =>
+        setProblem(error instanceof Error ? error.message : String(error))
+      );
+  };
   return (
     <DropdownMenu
       onOpenChange={(next) => {
@@ -244,6 +285,7 @@ const NewTab = ({
               {recent.map((project) => (
                 <RecentItem
                   key={project.id}
+                  onEdit={() => edit(project)}
                   onRemove={() => remove(project)}
                   project={project}
                 />
