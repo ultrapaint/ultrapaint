@@ -620,9 +620,10 @@ export const main = (args: readonly string[]): void => {
                 "--token",
                 token,
                 ...session,
-                ...withoutFlag(serverArgs, "--port").filter(
-                  (arg) => arg !== "--stop-with-stdin"
-                ),
+                // Each flag set above once only: the server refuses one given twice.
+                ...["--host", "--port", "--editor-port", "--token"]
+                  .reduce(withoutFlag, serverArgs)
+                  .filter((arg) => arg !== "--stop-with-stdin"),
               ]),
               cwd,
               {
