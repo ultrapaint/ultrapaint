@@ -11,7 +11,7 @@ import { NODE_ATTRIBUTE } from "./preview.ts";
 import { BODY_ATTRIBUTE } from "./styles.ts";
 import { scriptedPreview } from "./testing.ts";
 
-/** html-to-image lays nothing out in happy-dom: a picture is what it was asked to draw. */
+/** snapdom lays nothing out in happy-dom: a picture is what it was asked to draw. */
 const { pictured } = vi.hoisted(() => ({
   pictured: vi.fn((_node: HTMLElement, _options: { pixelRatio?: number }) =>
     Promise.resolve({

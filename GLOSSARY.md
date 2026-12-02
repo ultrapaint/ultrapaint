@@ -767,10 +767,10 @@ refactor and the board view left.
   (`Screenshots`, `PreviewState`): still asked, but waited for 5 seconds, not 30, and the agent
   told to have the person reload the editor, until a picture is drawn again. Before its first
   picture it is _starting_, and an unanswered request says it may be.
-- **Undrawn image**: an image a picture could not have (ADR 0166, `undrawn`): a mask drawn clear,
-  anything else grey, and named by the design's `src` or URL in the picture's answer and in
-  `get_screenshot`'s. A picture takes its images itself (`pictureOf`), one from the web through the
-  server's **remote image** route (`/api/remote-image`, `RemoteImages`).
+- **Undrawn image**: an image a picture could not have (ADR 0166, 0188, `undrawn`): a mask or a
+  fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
+  answer and in `get_screenshot`'s. snapdom takes a picture's images (`pictureOf`), one from the
+  web through the server's **remote image** route (`/api/remote-image`, `RemoteImages`).
 - **Export screens**: a canvas's pages, or the pages picked, as PNG files at 2× (ADR 0169,
   contracts' `screen-export`): each page at its frame's width and each of its views', in the
   canvas's **reading order** (rows top to bottom, each left to right, `readingOrder`), named

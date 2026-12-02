@@ -114,7 +114,6 @@ beforeEach(() => {
       shadowRoot: {},
       style: {},
     }),
-    visibilityState: "visible",
   });
   vi.stubGlobal("requestAnimationFrame", (cb: () => void) =>
     // fake clock: a frame is a timer of the fake clock set above.
@@ -168,17 +167,6 @@ describe("drawSpecimen", () => {
     await expect(late).resolves.toBeNull();
     await expect(next).resolves.toBe("data:image/png;base64,AA");
     expect(fake.mounted).toEqual(["r", "r"]);
-  });
-
-  it("says a picture is not drawn in time in a tab in the background, and what helps", async () => {
-    preview = fakePreview("data:image/png;base64,AA", [never]).value;
-    vi.stubGlobal("document", { ...document, visibilityState: "hidden" });
-    const stuck = drawSpecimen(node, null, { canvas: "h" });
-    const fails = expect(stuck).rejects.toThrow(
-      "bring the editor to the front"
-    );
-    await vi.advanceTimersByTimeAsync(16_000);
-    await fails;
   });
 
   it("draws in the stylesheet's own defaults a canvas whose defaults are not read in time", async () => {

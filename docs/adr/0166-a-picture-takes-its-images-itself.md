@@ -1,6 +1,8 @@
 # ADR 0166: a picture takes its images itself, one from the web through the server
 
-Status: accepted, 2026-11-30. Follows 0034 (pictures drawn by the frames in the editor's page),
+Status: accepted, 2026-11-30; what draws the picture and how it takes its images: amended by
+0188, snapdom with the server's route as its proxy. Follows 0034 (pictures drawn by the frames in
+the editor's page),
 0100 (the desktop app's connect policy, unchanged) and 0149 (a fill's `url()` found where an
 image's `src` is).
 

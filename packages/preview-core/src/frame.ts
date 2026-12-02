@@ -41,7 +41,7 @@ import {
   writeStyle,
 } from "./frame-host.ts";
 import { elementAt, type HitScope } from "./hit.ts";
-import { imageSource, pictureOf } from "./picture.ts";
+import { pictureOf } from "./picture.ts";
 import type {
   FrameRect,
   FrameRuntime,
@@ -94,16 +94,7 @@ const WHOLE_RE = /^\d+$/;
 const SHARP_CROP_WIDTH = 800;
 
 /**
- * html-to-image caches what it fetched (the fonts, now that a picture takes its own images) by
- * the URL without its query unless told otherwise.
- */
-const PICTURE_OPTIONS = {
-  cacheBust: true,
-  includeQueryParams: true,
-};
-
-/**
- * html-to-image copies an element's computed style but not its `::placeholder`, so an empty
+ * A picture copies an element's computed style but not its `::placeholder`, so an empty
  * field's placeholder was pictured in the field's text colour: every picture showed it as if
  * typed. While a picture is taken, an empty field takes its placeholder's colour as its own (the
  * placeholder is the only text it shows); the function returned puts each one back.
@@ -842,7 +833,6 @@ const mountFrame = (
     }
   };
 
-  const source = imageSource(input.remoteImages);
   /** A picture's images that could not be drawn, as the design names them. */
   const named = (undrawn: readonly string[]) =>
     undrawn.map((url) => srcOf(input.assets, url));
@@ -853,11 +843,10 @@ const mountFrame = (
     scale: number | undefined
   ) => {
     if (nodeIds === undefined) {
-      const { canvas: drawn, undrawn } = await pictureOf(
-        target,
-        { ...PICTURE_OPTIONS, pixelRatio: scale ?? (mode === "fit" ? 2 : 1) },
-        source
-      );
+      const { canvas: drawn, undrawn } = await pictureOf(target, {
+        pixelRatio: scale ?? (mode === "fit" ? 2 : 1),
+        remote: input.remoteImages,
+      });
       return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
     }
     // Several are cut out as one: the smallest box holding every one of them that draws.
@@ -872,11 +861,10 @@ const mountFrame = (
     const origin = toFrame(target.getBoundingClientRect(), at);
     const pixelRatio =
       scale ?? (mode === "fit" || node.width <= SHARP_CROP_WIDTH ? 2 : 1);
-    const { canvas: whole, undrawn } = await pictureOf(
-      target,
-      { ...PICTURE_OPTIONS, pixelRatio },
-      source
-    );
+    const { canvas: whole, undrawn } = await pictureOf(target, {
+      pixelRatio,
+      remote: input.remoteImages,
+    });
     const x = Math.max(0, Math.floor((node.x - origin.x) * pixelRatio));
     const y = Math.max(0, Math.floor((node.y - origin.y) * pixelRatio));
     const width = Math.min(whole.width - x, Math.ceil(node.width * pixelRatio));

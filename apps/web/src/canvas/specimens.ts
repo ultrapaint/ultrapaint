@@ -30,8 +30,9 @@ const HEIGHT = 900;
  * How long each step of a picture may take. Together they stay under the server's 30 seconds
  * (`Screenshots`), so an editor that cannot draw a picture says so before the server gives up on
  * it, and the server tells an editor that failed from one that stopped answering. The capture
- * waits on steps of html-to-image that may never settle: a frame of a tab in the background, an
- * image the browser cannot decode, a resource that never answers.
+ * waits on steps that may never settle: an image the browser cannot decode, a resource that never
+ * answers. A tab in the background is no reason: a picture waits on no animation frame
+ * (`pictureOf`).
  */
 const DEFAULTS_MS = 5000;
 const RENDER_MS = 8000;
@@ -212,11 +213,7 @@ const captureWithin = async (
     return picture;
   }
   close();
-  throw new Error(
-    document.visibilityState === "hidden"
-      ? "the preview could not draw it in time: the editor's tab is in the background, where the browser draws nothing; ask the person to bring the editor to the front"
-      : "the preview could not draw it in time"
-  );
+  throw new Error("the preview could not draw it in time");
 };
 
 /** The node drawn in the frame nobody sees, captured, and measured when `measure` says so. */

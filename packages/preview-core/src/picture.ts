@@ -1,49 +1,42 @@
 /**
- * A picture of an element of a frame (ADR 0034, ADR 0166): html-to-image's own steps
- * (`toCanvas`), with the images of the copy it draws taken here first.
+ * A picture of an element of a frame (ADR 0034, ADR 0166, ADR 0188), drawn by snapdom.
  *
- * html-to-image fetches every image again from the editor's page to embed it, and the desktop
- * app's page connects to its own servers only (ADR 0100): every image from the web was refused,
- * and its placeholder, opaque, made a tinted icon's mask a square of its tint. So the copy's
- * images are fetched here, one from the web through the server, and one that cannot be had is
- * drawn as the canvas draws an image it cannot load: a mask lets nothing through, and a photo is
- * grey, as before. The picture says which they were.
+ * snapdom copies the element with its styles into an SVG and draws that on a canvas, as
+ * html-to-image did before it, in about half the time on a page of the Redesign canvas, and with
+ * no wait on an animation frame, which a tab in the background never draws: a picture asked of
+ * an editor the person is not looking at is drawn all the same.
+ *
+ * It fetches the images of the copy itself. The desktop app's page connects to its own servers
+ * only (ADR 0100), so an image from the web goes through the server's route (`useProxy`), and so
+ * does a font from the web, which the route does not answer: it is drawn in the face the page
+ * falls back to, as html-to-image drew it. An image that cannot be had is drawn as the canvas
+ * draws one it cannot load: a mask lets nothing through, a fill's image is not there, and a photo
+ * is grey (`drawUntaken`). The picture names them, found by fetching each image the element draws,
+ * from the same places, alongside the picture (`undrawnIn`).
  */
 
-import { applyStyle } from "html-to-image/es/apply-style";
-import { cloneNode } from "html-to-image/es/clone-node";
-import { embedImages } from "html-to-image/es/embed-images";
-import { embedWebFonts } from "html-to-image/es/embed-webfonts";
-import type { Options } from "html-to-image/es/types";
-import {
-  checkCanvasDimensions,
-  createImage,
-  getImageSize,
-  getPixelRatio,
-  nodeToDataURL,
-} from "html-to-image/es/util";
+import { snapdom } from "@zumer/snapdom";
 
-/** A 1 × 1 grey GIF: where a photo or a fill's image could not be had. */
-export const GREY_IMAGE =
+/** A 1 × 1 grey GIF: where a photo could not be had. */
+const GREY_IMAGE =
   "data:image/gif;base64,R0lGODlhAQABAIAAAMzMzAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==";
-/** A 1 × 1 transparent GIF: where a mask could not be had, so the box it cuts draws nothing. */
-export const CLEAR_IMAGE =
+
+/** A 1 × 1 clear GIF: where a mask or a fill's image could not be had. */
+const CLEAR_IMAGE =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-/** The properties of an element whose `url()` is a mask: nothing of the box shows where it is clear. */
-const MASKS = ["mask-image", "-webkit-mask-image"];
-/** The properties of an element whose `url()` is drawn: a fill's image (ADR 0149). */
-const FILLS = ["background-image"];
-/** Each property drawing an image, and whether that image is a mask. */
-const LAYERS = [
-  [MASKS, true],
-  [FILLS, false],
-] as const;
+/** How long snapdom waits for a file before it draws the picture without it. */
+const FILE_WAIT_MS = 3000;
+
+/** The properties whose `url()` an element draws: a mask, or a fill's image (ADR 0149). */
+const LAYERS = ["mask-image", "-webkit-mask-image", "background-image"];
 const URL_RE = /url\((['"]?)([^'"]+?)\1\)/g;
 const DATA_URL_RE = /^data:/i;
+/** A `url()` to a file: neither in the page already nor a fragment of it. */
+const FILE_URL_RE = /url\((['"]?)(?!data:|#)([^'")]+)\1\)/gi;
 
 /** An image's file as a data URL, or null when it could not be had. */
-export type ImageSource = (url: string) => Promise<string | null>;
+type ImageSource = (url: string) => Promise<string | null>;
 
 /** What a picture drew, and the images it could not: their URLs, each once. */
 export interface DrawnPicture {
@@ -51,10 +44,82 @@ export interface DrawnPicture {
   readonly undrawn: readonly string[];
 }
 
+/** How a picture is drawn. */
+export interface PictureOptions {
+  /** Pixels of the picture to a CSS pixel of the element. */
+  readonly pixelRatio: number;
+  /** The server's route for an image from the web (`/api/remote-image`). */
+  readonly remote: string;
+}
+
+/**
+ * The server's `remote` route as snapdom's proxy: the address an image from the web is fetched at,
+ * its URL appended. snapdom fetches the page's own files and the server's as they are.
+ */
+const proxyOf = (remote: string) =>
+  `${new URL(remote, location.href).href}?url=`;
+
+/**
+ * Where a picture fetches the file at `url`, as snapdom does: one of the editor's own servers, or
+ * of the page, as it is; any other, from the web, through the server's `remote` route, which the
+ * page may connect to (ADR 0100).
+ */
+const addressOf = (remote: string, url: string): string => {
+  const at = new URL(url, location.href);
+  const own = new Set([location.origin, new URL(remote, location.href).origin]);
+  const fromWeb =
+    (at.protocol === "http:" || at.protocol === "https:") &&
+    !own.has(at.origin);
+  return fromWeb ? `${proxyOf(remote)}${encodeURIComponent(at.href)}` : at.href;
+};
+
+/** `css` with each file it names, which snapdom could not take in, drawn clear. */
+const clearedOfFiles = (css: string) =>
+  css.replace(FILE_URL_RE, `url("${CLEAR_IMAGE}")`);
+
+/** What a snapdom plugin is handed of the copy. */
+interface CopyContext {
+  classCSS?: string;
+  clone?: Element | null;
+}
+
+/** The attribute an `<img>` or an SVG `<image>` names its file in; none for any other element. */
+const fileAttributeOf = (el: Element) => {
+  if (el instanceof HTMLImageElement) {
+    return "src";
+  }
+  return el instanceof SVGImageElement ? "href" : undefined;
+};
+
+/**
+ * snapdom leaves a file it could not take in at its URL, which the copy, drawn as an image, cannot
+ * load: a mask would be dropped, and a tinted icon drawn as a square of its colour. Each is drawn
+ * as the canvas draws a file it cannot load (ADR 0166): clear in a style, which snapdom writes into
+ * classes and keeps on an element's own `style`, and grey as an image's file.
+ */
+const drawUntaken = {
+  beforeRender: (ctx: CopyContext) => {
+    ctx.classCSS &&= clearedOfFiles(ctx.classCSS);
+    const { clone } = ctx;
+    for (const el of clone ? [clone, ...clone.querySelectorAll("*")] : []) {
+      const style = el.getAttribute("style");
+      if (style) {
+        el.setAttribute("style", clearedOfFiles(style));
+      }
+      const attr = fileAttributeOf(el);
+      const file = attr && el.getAttribute(attr);
+      if (attr && file && !DATA_URL_RE.test(file)) {
+        el.setAttribute(attr, GREY_IMAGE);
+      }
+    }
+  },
+  name: "ultrapaint-draw-untaken",
+};
+
 /** The file an `<img>` or an SVG `<image>` draws; none for any other element. */
 const fileOf = (el: Element): string | undefined => {
   if (el instanceof HTMLImageElement) {
-    return el.src;
+    return el.currentSrc || el.src;
   }
   if (el instanceof SVGImageElement) {
     return el.href.baseVal;
@@ -62,105 +127,72 @@ const fileOf = (el: Element): string | undefined => {
   return undefined;
 };
 
-/** The URLs of the images an element of the copy draws, and how each is drawn. */
-const imagesOf = (el: Element): { url: string; mask: boolean }[] => {
-  const found: { url: string; mask: boolean }[] = [];
-  const style = (el as HTMLElement).style as CSSStyleDeclaration | undefined;
-  for (const [props, mask] of LAYERS) {
-    for (const prop of props) {
-      for (const [, , url] of style?.getPropertyValue(prop).matchAll(URL_RE) ??
-        []) {
-        if (url !== undefined) {
-          found.push({ mask, url });
-        }
-      }
-    }
-  }
+/** The URLs of the images an element draws, as its style resolves them. */
+const imagesOf = (el: Element): string[] => {
+  const style = getComputedStyle(el);
+  const found = LAYERS.flatMap((prop) =>
+    [...style.getPropertyValue(prop).matchAll(URL_RE)].flatMap(([, , url]) =>
+      url === undefined ? [] : [url]
+    )
+  );
   const src = fileOf(el);
   if (src) {
-    found.push({ mask: false, url: src });
+    found.push(src);
   }
-  return found.filter(({ url }) => !DATA_URL_RE.test(url));
+  return found.filter((url) => !DATA_URL_RE.test(url));
+};
+
+/** What `source` gives for `url` within `ms`, or null. */
+const within = (source: ImageSource, url: string, ms: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    source(url).catch(() => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
 };
 
 /**
- * Takes the images of `copy` from `source`, each written into it as a data URL, so html-to-image
- * has none left to fetch. One `source` cannot give is clear as a mask and grey as anything else;
- * what is returned are their URLs.
+ * The images `root` draws that `source` cannot give within the time snapdom waits for one, each
+ * once, by URL.
  */
-export const takeImages = async (
-  copy: Element,
+const undrawnIn = async (
+  root: Element,
   source: ImageSource
 ): Promise<readonly string[]> => {
-  const elements = [copy, ...copy.querySelectorAll("*")];
-  const urls = new Set(
-    elements.flatMap((el) => imagesOf(el).map((i) => i.url))
+  const urls = [
+    ...new Set([root, ...root.querySelectorAll("*")].flatMap(imagesOf)),
+  ];
+  const had = await Promise.all(
+    urls.map(async (url) => (await within(source, url, FILE_WAIT_MS)) !== null)
   );
-  const taken = new Map(
-    await Promise.all(
-      [...urls].map(
-        async (url) => [url, await source(url).catch(() => null)] as const
-      )
-    )
-  );
-  const dataOf = (url: string, mask: boolean) =>
-    taken.get(url) ?? (mask ? CLEAR_IMAGE : GREY_IMAGE);
-  for (const el of elements) {
-    const style = (el as HTMLElement).style as CSSStyleDeclaration | undefined;
-    for (const [props, mask] of LAYERS) {
-      for (const prop of props) {
-        const value = style?.getPropertyValue(prop) ?? "";
-        if (!value.includes("url(")) {
-          continue;
-        }
-        style?.setProperty(
-          prop,
-          value.replace(URL_RE, (whole, _quote, url: string) =>
-            DATA_URL_RE.test(url) ? whole : `url("${dataOf(url, mask)}")`
-          ),
-          style.getPropertyPriority(prop)
-        );
-      }
-    }
-    const src = fileOf(el);
-    if (!src || DATA_URL_RE.test(src)) {
-      continue;
-    }
-    if (el instanceof HTMLImageElement) {
-      el.srcset = "";
-      el.src = dataOf(src, false);
-    } else if (el instanceof SVGImageElement) {
-      el.href.baseVal = dataOf(src, false);
-    }
-  }
-  return [...urls].filter((url) => taken.get(url) === null);
+  return urls.filter((_, i) => !had[i]);
 };
 
-/** The picture of `node` at `options.pixelRatio`, its images taken from `source`. */
+/**
+ * The picture of `node`, and the images it could not draw.
+ *
+ * Nothing is kept from one picture to the next: a canvas's file changes under the same URL as it
+ * is saved, and a look's stylesheet is changed in place, which snapdom cannot see.
+ */
 export const pictureOf = async (
   node: HTMLElement,
-  options: Options,
-  source: ImageSource
+  { pixelRatio, remote }: PictureOptions
 ): Promise<DrawnPicture> => {
-  const { width, height } = getImageSize(node, options);
-  const copy = await cloneNode(node, options, true);
-  if (!copy) {
-    throw new Error("nothing to draw");
-  }
-  const undrawn = await takeImages(copy, source);
-  await embedWebFonts(copy, options);
-  await embedImages(copy, options);
-  applyStyle(copy, options);
-  const image = await createImage(await nodeToDataURL(copy, width, height));
-  const canvas = document.createElement("canvas");
-  const ratio = options.pixelRatio ?? getPixelRatio();
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  checkCanvasDimensions(canvas);
-  canvas.style.width = `${width}`;
-  canvas.style.height = `${height}`;
-  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return { canvas, undrawn };
+  const undrawn = undrawnIn(node, imageSource(remote));
+  const picture = await snapdom(node, {
+    cache: "disabled",
+    dpr: 1,
+    embedFonts: true,
+    // A function, so snapdom gives no picture from its memory of an earlier one either.
+    fallbackURL: () => GREY_IMAGE,
+    invalidate: true,
+    plugins: [drawUntaken],
+    scale: pixelRatio,
+    useProxy: proxyOf(remote),
+  });
+  return { canvas: await picture.toCanvas(), undrawn: await undrawn };
 };
 
 /** A blob as a data URL. */
@@ -173,25 +205,14 @@ const dataUrlOf = (blob: Blob) =>
   });
 
 /**
- * Where a picture takes its images: one of the editor's own servers, or of the page, as it is;
- * any other, from the web, through the server's `remote` route, which the page may connect to
- * (ADR 0100). Only an image is taken: anything else is not one the canvas draws either.
+ * Where a picture takes its images (`addressOf`). Only an image is taken: anything else is not one
+ * the canvas draws either.
  */
-export const imageSource =
+const imageSource =
   (remote: string): ImageSource =>
   async (url) => {
-    const at = new URL(url, location.href);
-    const own = new Set([
-      location.origin,
-      new URL(remote, location.href).origin,
-    ]);
-    const fromWeb =
-      (at.protocol === "http:" || at.protocol === "https:") &&
-      !own.has(at.origin);
     const response = await fetch(
-      fromWeb
-        ? `${remote}?${new URLSearchParams({ url: at.href }).toString()}`
-        : at.href,
+      addressOf(remote, url),
       // A canvas's file changes under the same URL as it is saved.
       { cache: "no-cache" }
     );
