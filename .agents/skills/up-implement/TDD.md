@@ -35,7 +35,7 @@ When the shape of the interface is itself in question — how deep the module is
 - **Red tests are frozen.** Once a story's test has gone red, the build changes the code, not the test. The code is correct for every valid input the story covers, never shaped around the test's own inputs. A test that turns out wrong is fixed as a test, and the change and its reason go in the hand-off; a test whose expectation you doubt is an **open question** for the user.
 - **Red before green.** Write the failing test first, then only enough code to pass it. Do not anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review, [`/up-implement` § 8](./SKILL.md#8-review-the-diff), not the red → green cycle.
+- **Refactoring is not part of the loop.** It belongs to the review, [`/up-implement` § 9](./SKILL.md#9-review-the-diff), not the red → green cycle.
 
 ## Good and bad tests
 

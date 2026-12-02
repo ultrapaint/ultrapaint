@@ -4,7 +4,7 @@ description: Ask what to do with a request, and get walked through it. The route
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.8.0
+  version: 0.9.0
 ---
 
 # EP
@@ -45,6 +45,7 @@ Done when you can name the issue this work came from or say it has none, name wh
 | A question about this codebase | `/up-explore`, then answer. Ends in an answer, not a PR — say so rather than inventing work |
 | What is outdated, or what a new release brings | `/up-outdated`. Ends in a report, not a PR |
 | Dependencies to upgrade — named packages, or all of them | `/up-upgrade` → `/up-to-pr` → `/up-ship`. No story |
+| A branch to understand before reading its diff — what it changed, the calls made, where to look | `/up-recap`. Ends in a page to read, not a PR |
 | A committed branch with no PR | `/up-to-pr` → `/up-ship` |
 | An open PR that needs carrying to merged | `/up-ship` |
 | An idea to keep, not to build now — "save it as an idea" | A draft in the board's Ideas stage ([`BOARD.md`](./BOARD.md) `board_idea`). Ends in the draft, not a PR |
@@ -130,7 +131,7 @@ Every `up-*` skill on a route uses these five terms, and this is where they are 
 - **Sibling** — the same defect at a site the request did not name. It always raises an open question: whether it rides along is the user's scope call.
 - **Small fix** — a fix that lands on the branch even when the branch did not cause the defect: it fixes a defect, adds no behaviour, needs no decision from the user, and fits in one commit the branch's own gate validates. It goes in as its own commit, and the PR body names it.
 - **Security gap** — a way past auth, a permission, a limit or a secret, or a check meant to stop one that lets it through, in a file the branch changes. It always raises an open question, like a sibling: whether its fix rides along is the user's call.
-- **Found in passing** — the PR body's heading for every finding larger than a small fix that can wait until after the merge: one that would be its own story either way. The change's own follow-through cannot wait — what it leaves stale or half-done, such as a list, a doc or a caller naming what it changed — because acting on it after the merge costs a second PR for the same change. It lands on the branch as a commit, or, where a line drawn around the work leaves it out, it is an open question. The user decides whether it becomes a story, and under `/up-deliver` first reads it in the report, after the merge. Off a branch, the finding goes in your reply before the push.
+- **Found in passing** — the PR body's heading for every finding larger than a small fix that can wait until after the merge: one that would be its own story either way. A part of the story the work leaves out is an open question instead, even a part that would make a story of its own: leaving it out is a line drawn around the work. The change's own follow-through cannot wait — what it leaves stale or half-done, such as a list, a doc or a caller naming what it changed — because acting on it after the merge costs a second PR for the same change. It lands on the branch as a commit, or, where a line drawn around the work leaves it out, it is an open question. The user decides whether it becomes a story — under `/up-deliver`, first reading it in the report after the merge — and until they do, it holds the end of the run (`/up-ship` § 3). Off a branch, the finding goes in your reply before the push.
 
 A finding earns a durable home in exactly four cases: the user asked for one, it becomes a story on the tracker, it is a decision that earns an ADR ([`DECISIONS.md`](./DECISIONS.md)), or it is context the project's agent files genuinely lack. Otherwise a new file or a new section is work nobody requested, nobody reviewed, and nobody maintains.
 

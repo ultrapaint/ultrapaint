@@ -1,0 +1,271 @@
+<!doctype html>
+<!--
+  The recap page. Copy this file, then fill each section the way PAGE.md says.
+  Keep the stylesheet as it stands, so every recap reads the same way.
+  Comments in UPPER CASE are placeholders: replace each one, or remove its section where PAGE.md allows.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><!-- TITLE --> · recap</title>
+    <!-- MERMAID: only when the picture is a Mermaid diagram, uncomment this script.
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "neutral" });
+    </script>
+    -->
+    <style>
+      :root {
+        --bg: #f7f7f5; --surface: #ffffff; --sunken: #f0efeb; --line: #e6e4df;
+        --ink: #18181b; --ink-2: #52525b; --ink-3: #8a8a93;
+        --accent: #5b5bd6; --call: #b45309; --call-soft: #fdf6ea;
+        --ok: #15803d; --ok-soft: #e9f7ee; --bad: #c2410c; --bad-soft: #fdeee8;
+        --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e0e10; --surface: #17171a; --sunken: #1f1f23; --line: #2a2a2f;
+          --ink: #ececef; --ink-2: #a1a1aa; --ink-3: #71717a;
+          --accent: #9b9bff; --call: #f5b44a; --call-soft: #2a2010;
+          --ok: #4ade80; --ok-soft: #10261a; --bad: #fb7a52; --bad-soft: #2c1610;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { background: var(--bg); }
+      body { margin: 0; color: var(--ink); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+      main { max-width: 920px; margin: 0 auto; padding: 64px 32px 96px; }
+      a { color: var(--accent); }
+      code { font-family: var(--mono); font-size: 0.9em; }
+      .label { font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; }
+
+      /* Header */
+      .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; color: var(--ink-3); }
+      .eyebrow .kind { color: var(--accent); font-weight: 700; text-transform: uppercase; }
+      .eyebrow .branch { color: var(--ink-2); }
+      .eyebrow .spacer { flex: 1; }
+      h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 700; margin: 20px 0 0; text-wrap: balance; }
+      .lead { font-size: 19px; line-height: 1.55; color: var(--ink-2); max-width: 760px; margin: 20px 0 0; }
+      .lead strong { color: var(--ink); font-weight: 600; }
+      .stats { display: flex; align-items: center; gap: 20px; margin-top: 20px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+      .stats .add { color: var(--ok); }
+      .stats .del { color: var(--bad); }
+      .stats .bar { display: flex; gap: 2px; width: 160px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--sunken); }
+      .stats .bar > .a { background: var(--ok); }
+      .stats .bar > .d { background: var(--bad); }
+      .gates { list-style: none; display: flex; gap: 6px; padding: 0; margin: 28px 0 0; }
+      .gates li { flex: 1; min-width: 0; border-top: 4px solid var(--line); border-radius: 2px; padding-top: 8px; font-size: 13px; color: var(--ink-3); }
+      .gates b { display: block; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+      .gates b::before { content: "○ "; }
+      .gates .done { border-top-color: var(--ok); color: var(--ink-2); }
+      .gates .done b { color: var(--ink); }
+      .gates .done b::before { content: "✓ "; color: var(--ok); }
+      .gates .here { border-top-color: var(--accent); color: var(--ink-2); }
+      .gates .here b { color: var(--ink); }
+      .gates .here b::before { content: "● "; color: var(--accent); }
+      .gates .failed { border-top-color: var(--bad); color: var(--bad); }
+      .gates .failed b { color: var(--bad); }
+      .gates .failed b::before { content: "✕ "; }
+
+      /* Sections: a label column, then the content */
+      .sec { display: flex; gap: 40px; border-top: 1px solid var(--line); padding-top: 28px; margin-top: 56px; }
+      .side { flex: 0 0 150px; }
+      .side .num { display: block; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; color: var(--accent); margin-bottom: 6px; }
+      .side h2 { font-size: 13px; font-weight: 600; line-height: 1.4; margin: 0; }
+      .side .sub { display: block; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+      .sec.calls .num { color: var(--call); }
+      .body { flex: 1; min-width: 0; }
+      @media (max-width: 720px) {
+        main { padding: 40px 20px 72px; }
+        .sec { flex-direction: column; gap: 16px; }
+        .side { flex: none; }
+        .eyebrow .spacer { display: none; }
+        .gates { flex-wrap: wrap; }
+        .gates li { flex-basis: 40%; }
+      }
+
+      /* 01 What changed */
+      .changes { list-style: none; margin: 0; padding: 0; }
+      .changes li { display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+      .changes li:last-child { border-bottom: 0; }
+      .changes li > span { flex: 1; }
+      .changes .where { font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; color: var(--ink-3); white-space: nowrap; }
+
+      /* 02 The picture */
+      .pair { display: flex; gap: 12px; }
+      .pair > * { flex: 1; min-width: 0; }
+      .pane { background: var(--sunken); border-radius: 10px; padding: 16px; }
+      .pane > .label { display: block; color: var(--ink-3); text-transform: uppercase; margin-bottom: 10px; }
+      .pane pre, .pane .mermaid { margin: 0; font: 13px/1.6 var(--mono); color: var(--ink-2); overflow-x: auto; }
+      .pane pre > ins { display: block; text-decoration: none; color: var(--ok); background: var(--ok-soft); border-radius: 4px; }
+      .pane pre > del { display: block; text-decoration: none; color: var(--bad); background: var(--bad-soft); border-radius: 4px; }
+      .pane img { display: block; max-width: 100%; border-radius: 6px; }
+      .caption { font-size: 13px; color: var(--ink-3); margin: 12px 0 0; }
+      @media (max-width: 720px) { .pair { flex-direction: column; } }
+
+      /* 03 Stories and their tests */
+      .stories { list-style: none; margin: 0; padding: 0; }
+      .stories li { display: flex; align-items: flex-start; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+      .stories li:last-child { border-bottom: 0; }
+      .stories .n { flex: 0 0 20px; font: 500 12px/24px var(--mono); color: var(--ink-3); }
+      .stories .what { flex: 1; min-width: 0; }
+      .stories .test { display: block; font: 500 12px/1.4 var(--mono); letter-spacing: 0.02em; color: var(--ink-3); margin-top: 2px; overflow-wrap: anywhere; }
+      .pill { flex: none; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: var(--ink-2); border: 1px solid var(--line); }
+      .pill.green { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+      .pill.red { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+
+      /* 04 Calls made for you */
+      .call { background: var(--call-soft); border-left: 3px solid var(--call); border-radius: 10px; padding: 16px 20px; }
+      .call + .call { margin-top: 10px; }
+      .call h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+      .call dl { display: grid; grid-template-columns: 72px 1fr; gap: 8px 16px; margin: 0; }
+      .call dt { font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--call); padding-top: 2px; }
+      .call dd { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+      .none { color: var(--ink-2); margin: 0; }
+
+      /* 05 Where to look */
+      .look { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .look + .look { margin-top: 16px; }
+      .look header { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px 4px; }
+      .look h3 { flex: 1; font-size: 15px; font-weight: 600; margin: 0; }
+      .look header code { font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; color: var(--accent); white-space: nowrap; }
+      .look p { font-size: 13px; color: var(--ink-2); margin: 0; padding: 0 16px 12px; }
+      .look pre { margin: 0; padding: 10px 0; background: var(--sunken); border-top: 1px solid var(--line); font: 13px/1.6 var(--mono); overflow-x: auto; }
+      .look pre > span, .look pre > ins, .look pre > del { display: block; padding: 0 16px; white-space: pre; text-decoration: none; color: var(--ink-2); }
+      .look pre > ins { color: var(--ok); background: var(--ok-soft); }
+      .look pre > del { color: var(--bad); background: var(--bad-soft); }
+      .look pre > .hunk { color: var(--ink-3); }
+
+      /* 06 Left out */
+      .left { list-style: none; margin: 0; padding: 0; color: var(--ink-2); }
+      .left li { position: relative; padding-left: 28px; }
+      .left li + li { margin-top: 8px; }
+      .left li::before { content: "—"; position: absolute; left: 0; color: var(--ink-3); }
+
+      /* 07 Every file */
+      .files .group { font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 6px; }
+      .files .group:not(:first-child) { padding-top: 16px; }
+      .files .file { display: flex; align-items: center; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+      .files .file > code { flex: 0 0 260px; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+      .files .file > span { flex: 1; font-size: 13px; color: var(--ink-2); }
+      .files .stat { flex: 0 0 auto !important; display: flex; gap: 6px; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; }
+      .files .stat ins { color: var(--ok); text-decoration: none; }
+      .files .stat del { color: var(--bad); text-decoration: none; }
+      @media (max-width: 720px) { .files .file { flex-wrap: wrap; gap: 2px 12px; } .files .file > code { flex-basis: 100%; } }
+
+      footer { margin-top: 56px; font: 500 12px/1.4 var(--mono); letter-spacing: 0.06em; color: var(--ink-3); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- HEADER -->
+      <header>
+        <div class="eyebrow">
+          <span class="kind">Recap</span><span>/</span>
+          <span class="branch"><!-- BRANCH --> → <!-- BASE --></span>
+          <span class="spacer"></span>
+          <span><!-- ISSUE LINK, OR "No issue" --> · <!-- "at <short SHA>", OR "working tree on <short SHA>" --></span>
+        </div>
+        <h1><!-- TITLE --></h1>
+        <p class="lead"><!-- TL;DR: TWO SENTENCES AT MOST --></p>
+        <div class="stats">
+          <span><!-- N --> files</span><span class="add">+<!-- A --></span><span class="del">−<!-- D --></span>
+          <span class="bar"><span class="a" style="flex: /* A */ 1"></span><span class="d" style="flex: /* D */ 1"></span></span>
+        </div>
+        <!-- ONE ITEM PER GATE, IN ORDER. Class: done, failed, here (this page), or none (not run yet). -->
+        <ol class="gates">
+          <li class="done"><b>Tests</b><!-- N new, all green --></li>
+          <li class="done"><b>Check</b><!-- passed --></li>
+          <li class="here"><b>You are here</b>Read, then go on or steer</li>
+          <li><b>Proof</b>Not yet</li>
+          <li><b>Review</b>Not yet</li>
+        </ol>
+      </header>
+
+      <!-- 01 WHAT CHANGED -->
+      <section class="sec">
+        <div class="side"><span class="num">01</span><h2>What changed</h2></div>
+        <div class="body">
+          <ul class="changes">
+            <li><span><!-- ONE BEHAVIOUR --></span><code class="where"><!-- FILE --></code></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 02 THE PICTURE: one .pane, or a .pair of two. Remove the section when the change has no shape to show, and renumber. -->
+      <section class="sec">
+        <div class="side"><span class="num">02</span><h2>The picture</h2></div>
+        <div class="body">
+          <div class="pair">
+            <div class="pane"><span class="label">Before</span><pre><!-- A TREE, OUTPUT, <img> OR <pre class="mermaid"> --></pre></div>
+            <div class="pane"><span class="label">After</span><pre><!-- THE SAME, WITH <ins> AND <del> ON THE LINES THAT MOVE --></pre></div>
+          </div>
+          <p class="caption"><!-- ONE LINE: WHAT TO NOTICE --></p>
+        </div>
+      </section>
+
+      <!-- 03 STORIES AND THEIR TESTS -->
+      <section class="sec">
+        <div class="side"><span class="num">03</span><h2>Stories and their tests</h2><span class="sub"><!-- e.g. 4 green · 1 by hand --></span></div>
+        <div class="body">
+          <ol class="stories">
+            <li>
+              <span class="n"><!-- N --></span>
+              <span class="what"><!-- THE STORY, SHORTENED --><code class="test"><!-- TEST FILE › TEST NAME --></code></span>
+              <span class="pill green">green</span><!-- OR class="pill red" not covered, OR class="pill" by hand -->
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 04 CALLS MADE FOR YOU: always present. With none: <p class="none">None — the story settled every call.</p> -->
+      <section class="sec calls">
+        <div class="side"><span class="num">04</span><h2>Calls made for you</h2><span class="sub"><!-- N to confirm --></span></div>
+        <div class="body">
+          <div class="call">
+            <h3><!-- THE CALL --></h3>
+            <dl>
+              <dt>Why</dt><dd><!-- THE ALTERNATIVE, AND WHY THIS ONE --></dd>
+              <dt>Reverse</dt><dd><!-- WHAT IT TAKES TO GO THE OTHER WAY --></dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 WHERE TO LOOK: one to three places. -->
+      <section class="sec">
+        <div class="side"><span class="num">05</span><h2>Where to look</h2></div>
+        <div class="body">
+          <article class="look">
+            <header><h3><!-- WHAT THIS PLACE DOES --></h3><code><!-- FILE:LINE --></code></header>
+            <p><!-- ONE SENTENCE: WHY IT DESERVES THE READ --></p>
+            <pre><span class="hunk">@@ <!-- HUNK HEADER --> @@</span><span> <!-- CONTEXT LINE --></span><del>-<!-- REMOVED LINE --></del><ins>+<!-- ADDED LINE --></ins></pre>
+          </article>
+        </div>
+      </section>
+
+      <!-- 06 LEFT OUT: always present. With nothing: <p class="none">Nothing — the branch does all the story asks.</p> -->
+      <section class="sec">
+        <div class="side"><span class="num">06</span><h2>Left out</h2></div>
+        <div class="body">
+          <ul class="left">
+            <li><!-- WHAT, AND WHY --></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 07 EVERY FILE -->
+      <section class="sec">
+        <div class="side"><span class="num">07</span><h2>Every file</h2><span class="sub"><!-- N files --></span></div>
+        <div class="body files">
+          <div class="group"><!-- AREA --></div>
+          <div class="file"><code><!-- PATH --></code><span><!-- ONE LINE: WHY IT CHANGED --></span><span class="stat"><ins>+<!-- A --></ins><del>−<!-- D --></del></span></div>
+        </div>
+      </section>
+
+      <footer><!-- "Written <date> from <short SHA>, before the proof and the review." --></footer>
+    </main>
+  </body>
+</html>

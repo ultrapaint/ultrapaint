@@ -3,7 +3,7 @@ name: up-implement
 description: Builds one story on one branch — test-first, validated, reviewed, committed. Use when an issue is ready to build.
 metadata:
   pack: epicparty/skills
-  version: 0.5.0
+  version: 0.6.0
 ---
 
 # Implement
@@ -80,7 +80,15 @@ A change to code that other parts depend on validates those parts too, not only 
 
 Done when the check passes, or its failure is understood and fixed rather than worked around.
 
-## 7. Prove it
+## 7. Recap the change
+
+Read the **Recap** setting at the settings home, when it is set. Unset or **None**, go on to § 8. Otherwise run [`/up-recap`](../up-recap/SKILL.md) on the branch, with what the diff cannot tell it: the coverage map, the check's result, and every open question, small fix and finding so far. It writes the page from the diff and shows it to the user.
+
+Under **Write it and wait**, the user's answer decides: **Go on** is § 8; **Change something** returns to § 5 with the change, as new or amended map rows, then runs § 6 and this step again. A worker `/up-deliver` started never waits.
+
+Done when the setting is off, or the user has the page — and, under **Write it and wait** outside a `/up-deliver` worker, has said go on.
+
+## 8. Prove it
 
 <!-- upstream: backnotprop/pstack skills/create-verification-skill/SKILL.md -->
 
@@ -93,7 +101,7 @@ Tests prove the code at its seams; the **proof** shows each story working where 
 
 Done when every numbered user story has evidence from its user's surface, or is reported as inconclusive or manual with the reason, and every measured target is met or reported with its numbers.
 
-## 8. Review the diff
+## 9. Review the diff
 
 Run [`/up-code-review`](../up-code-review/SKILL.md) against the merge-base, and pass it the story as its spec — the issue with its comments, or what the conversation settled when there is none. It reviews on two axes: **Standards**, whether the code follows the project's documented rules, and **Spec**, whether it does what the story asked.
 
@@ -101,7 +109,7 @@ Fix the Standards findings. A Spec finding naming a missing requirement means th
 
 Done when the diff has been reviewed and every finding is fixed or dispositioned with a stated reason.
 
-## 9. Commit
+## 10. Commit
 
 Commit per [`GIT.md`](../up/GIT.md) `## Commits`: Conventional Commit subjects, each commit standing alone, written for the reader who finds it on the default branch.
 
@@ -109,7 +117,7 @@ Done when your work is committed and `git status` shows nothing of yours left be
 
 ## Hand off
 
-Report the branch, the issue, what you built, the validation result, the proof — each story's evidence, and each inconclusive or manual one —, the blast radius `/up-code-review` named with its evidence, every **small fix** you committed, every larger finding, and every **open question** you are leaving — the calls that are the user's. Then [`/up-to-pr`](../up-to-pr/SKILL.md) opens the pull request, carrying the proof, the blast radius, the findings and the questions into its body, and [`/up-ship`](../up-ship/SKILL.md) carries it to merged and into production.
+Report the branch, the issue, what you built, the validation result, the proof — each story's evidence, and each inconclusive or manual one —, the recap's path where § 7 wrote one, the blast radius `/up-code-review` named with its evidence, every **small fix** you committed, every larger finding, and every **open question** you are leaving — the calls that are the user's. Then [`/up-to-pr`](../up-to-pr/SKILL.md) opens the pull request, carrying the proof, the blast radius, the findings and the questions into its body, and [`/up-ship`](../up-ship/SKILL.md) carries it to merged and into production.
 
 ## Guardrails
 
@@ -130,7 +138,7 @@ This skill asks for two **settings** when they are missing: **Test levels** at �
 2. **The setting.** Read it at the settings home. Present: use it, and ask nothing.
 3. **Missing.** Ask its question below, recommended answer first, with the follow-up its option needs. Write the answer at the settings home, tell the user where it went and that they can edit it there or through `/up-setup`, then continue.
 
-It also reads four settings `/up` `## Settings` defines — **Tracker** and **Checkout** at § 1, **Labels** and **Scopes** at § 2 — when they are set, and never asks for them: without them it uses GitHub where `gh repo view` finds the repo, and names the branch from the change.
+It also reads four settings `/up` `## Settings` defines — **Tracker** and **Checkout** at § 1, **Labels** and **Scopes** at § 2 — when they are set, and never asks for them: without them it uses GitHub where `gh repo view` finds the repo, and names the branch from the change. The same holds for **Recap** at § 7, which `/up-recap` defines: unset, no recap is written.
 
 ### Scoped check
 

@@ -3,7 +3,7 @@
 <!-- upstream: backnotprop/pstack skills/poteto-mode/playbooks/hillclimb.md -->
 <!-- upstream: backnotprop/pstack skills/benchmark-checklist/SKILL.md -->
 
-How [`/up-implement` § 7](./SKILL.md#7-prove-it) proves a story whose outcome is a number — a response time, a bundle size, memory, a query count, an accuracy score — and how [`/up-diagnose`](../up-diagnose/SKILL.md) reads a slowdown's timings. The story's `## Testing Decisions` names it in a **Measure** line: the target, the command that measures it, and its inputs.
+How [`/up-implement` § 8](./SKILL.md#8-prove-it) proves a story whose outcome is a number — a response time, a bundle size, memory, a query count, an accuracy score — and how [`/up-diagnose`](../up-diagnose/SKILL.md) reads a slowdown's timings. The story's `## Testing Decisions` names it in a **Measure** line: the target, the command that measures it, and its inputs.
 
 The work is a **hill climb**: measure, make one change, measure again, keep the change only when the number moved by more than its noise. Every rule below exists because a number is easy to fool, and an agent climbing it is the likeliest to fool it.
 
