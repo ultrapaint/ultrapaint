@@ -952,7 +952,8 @@ refactor and the board view left.
   `state/theme.ts`); the editor's chrome only, never a design's theme.
 - **Preferences**: how the editor looks and behaves for the person, in every project, drawn on
   the root as data attributes (ADR 0093; `state/preferences.ts`): the **accent**, the **text
-  size**, **increase contrast**, **motion**, the **scroll wheel**, **notifications** and
+  size**, **increase contrast**, **motion**, the **scroll wheel**, **clicking a component**
+  (ADR 0189; not drawn on the root, the Library reads it), **notifications** and
   **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0142). The chrome only,
   never a design. With the theme, the send key, the grid and comments shown and the
@@ -967,9 +968,10 @@ refactor and the board view left.
   (`SETTINGS_INDEX`) and outlines its row.
 - **Library**: the components as the rail's **Components** place lists them (ADR 0045, 0185;
   `library` in the code): **App components**, then **System components**, one panel whatever
-  the main area shows: the **insert list** (a click inserts into the selection, or on a board view
-  opens the component's board; a drag places anywhere; its chevron or its menu's Open board opens
-  a component's board; + New makes an app component), led by **Recent**, the four components
+  the main area shows: the **insert list** (a click opens the component's board or inserts it
+  into the selection, as the person's **Clicking a component** says, the other being the row's
+  action on hover, and on a board view opens its board; a drag places anywhere; its menu has both;
+  + New makes an app component; ADR 0189), led by **Recent**, the four components
   placed from it last in this project, while there are any and nothing is searched
   (`state/recent-components.ts`), under an **Overview** of every component in its default look;
   the board open is lit. The elements are not in it: the tools'

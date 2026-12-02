@@ -2,11 +2,12 @@
  * The Library (ADR 0045), Components on the rail: the components a design places, the App
  * components then the System components, as a list or as a grid of thumbnails, the components
  * placed last leading it, as Recent. One panel on the page canvas and on a board view (ADR 0185):
- * a click inserts into the selection, or on a board view opens the component's board; a drag puts
- * one anywhere, on a page or on the canvas; a chevron, or Open board in its menu, opens its board,
- * and the Overview at the top opens the Library's; the board open is lit. Each group is one Tab
- * stop, the arrow keys moving among its rows. The elements (rows, columns, text, images) are the
- * tools' Insert menu's.
+ * a click opens the component's board or inserts it into the selection, as the person chose (ADR
+ * 0189), the other being the row's action on hover; on a board view, where there is no page to
+ * insert into, a click opens its board. A drag puts one anywhere, on a page or on the canvas; its
+ * menu has both. The Overview at the top, a row like the others, opens the Library's board; the
+ * board open is lit. Each group is one Tab stop, the arrow keys moving among its rows. The elements
+ * (rows, columns, text, images) are the tools' Insert menu's.
  */
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
@@ -65,6 +66,7 @@ import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf, pageOfRef } from "../state/frame-ref.ts";
 import { useDesignLook } from "../state/look.ts";
+import { usePreferences } from "../state/preferences.ts";
 import { reportError, useProject } from "../state/project.ts";
 import { noteLanded, useRecentComponents } from "../state/recent-components.ts";
 import { ensureEditable } from "../state/setup.ts";
@@ -80,20 +82,63 @@ const nextId = () => makeIdGenerator();
 
 const instanceOf = (c: ComponentMeta) => newInstance(c, nextId());
 
+/** Inserts a component into the selection, or the page; noted as Recent once it lands. */
+const insert = (make: () => DesignNode) => {
+  const node = make();
+  Promise.resolve(insertNode(node)).then(noteLanded(node));
+};
+
+const openComponent = (name: string) =>
+  openBoard({ item: name, view: "library" });
+
 /**
- * Everything an entry of the Library does: a click inserts, or on a board view, where there is no
- * page to insert into, opens its board; a drag carries the node, a right-click, or the menu key
- * on the row, offers where else it can go and its board.
+ * What the pointer carries out of the Library: the component's name on a chip, over its picture
+ * when the grid drew one, rather than a picture of the whole row and its hover action. Drawn off
+ * screen for the browser to copy, and gone once it has.
+ */
+const dragImage = (e: React.DragEvent<HTMLElement>, name: string) => {
+  if (!e.dataTransfer.setDragImage) {
+    return;
+  }
+  const chip = document.createElement("div");
+  chip.className =
+    "fixed top-0 -left-[9999px] flex max-w-48 flex-col gap-1 rounded-md bg-popover p-1 font-body-medium text-popover-foreground shadow-md ring-1 ring-border";
+  const picture = e.currentTarget.querySelector("img");
+  if (picture) {
+    const frame = document.createElement("div");
+    frame.className =
+      "flex h-16 items-center justify-center overflow-hidden rounded-sm bg-specimen p-1";
+    const copy = picture.cloneNode() as HTMLImageElement;
+    copy.className = "max-h-full max-w-full object-contain";
+    frame.append(copy);
+    chip.append(frame);
+  }
+  const label = document.createElement("span");
+  label.className = "truncate px-1.5";
+  label.textContent = name;
+  chip.append(label);
+  document.body.append(chip);
+  e.dataTransfer.setDragImage(chip, 12, chip.offsetHeight / 2);
+  setTimeout(() => chip.remove());
+};
+
+/**
+ * Everything an entry of the Library does: a click does what the person chose (ADR 0189), opening
+ * its board or inserting it, and on a board view, where there is no page to insert into, opens its
+ * board; a drag carries the node, a right-click, or the menu key on the row, offers where else it
+ * can go and its board.
  */
 const entryHandlers = (make: () => DesignNode, name: string) => ({
   draggable: true,
   onClick: () => {
-    if (useBoard.getState().open) {
-      openBoard({ item: name, view: "library" });
+    if (
+      useBoard.getState().open ||
+      usePreferences.getState().componentClick === "open"
+    ) {
+      openComponent(name);
       return;
     }
-    const node = make();
-    Promise.resolve(insertNode(node)).then(noteLanded(node));
+    insert(make);
   },
   onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
     const target: MenuTarget = { kind: "component", make, name };
@@ -111,32 +156,49 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
       cancelDrag();
     }
   },
-  onDragStart: (e: React.DragEvent) => {
+  onDragStart: (e: React.DragEvent<HTMLElement>) => {
     if (!ensureEditable()) {
       e.preventDefault();
       return;
     }
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData(LIBRARY_MIME, JSON.stringify(make()));
+    dragImage(e, name);
     beginDrag({ kind: "new", name }, e.clientX, e.clientY, false);
   },
 });
 
 /**
- * Opens a component's board (ADR 0045), from the Library's list or grid; shown on hover. No Tab
- * stop of its own: from the keyboard, the row's menu has Open board.
+ * An entry's other action, at its right and shown on hover (ADR 0189): what a click does not do.
+ * Insert, under a click that opens; its board (ADR 0045), under a click that inserts. None on a
+ * board view, whose click opens the board and where there is no page to insert into. No Tab stop
+ * of its own: from the keyboard, the row's menu has both.
  */
-const OpenBoard = ({ name }: { name: string }) => (
-  <IconButton
-    className="invisible text-muted-foreground group-focus-within/item:visible group-hover/item:visible"
-    onClick={() => openBoard({ item: name, view: "library" })}
-    size="icon-sm"
-    tabIndex={-1}
-    tooltip={`Open ${name}'s board`}
-  >
-    <ChevronRight />
-  </IconButton>
-);
+const EntryAction = ({
+  make,
+  name,
+}: {
+  make: () => DesignNode;
+  name: string;
+}) => {
+  const click = usePreferences((s) => s.componentClick);
+  const onBoard = useBoard((s) => s.open !== null);
+  if (onBoard) {
+    return null;
+  }
+  const opens = click === "insert";
+  return (
+    <IconButton
+      className="invisible text-muted-foreground group-focus-within/item:visible group-hover/item:visible"
+      onClick={() => (opens ? openComponent(name) : insert(make))}
+      size="icon-sm"
+      tabIndex={-1}
+      tooltip={opens ? `Open ${name}` : `Insert ${name}`}
+    >
+      {opens ? <ChevronRight /> : <Plus />}
+    </IconButton>
+  );
+};
 
 /** Whether a one-line name is cut short by its `truncate`. */
 const isCut = (el: HTMLElement) => el.scrollWidth > el.clientWidth;
@@ -259,7 +321,7 @@ const ListItem = ({
     >
       <ComponentName className="truncate" component={c} />
     </button>
-    <OpenBoard name={c.name} />
+    <EntryAction make={() => instanceOf(c)} name={c.name} />
   </li>
 );
 
@@ -344,8 +406,8 @@ const Thumbnail = ({
 };
 
 /**
- * A tile: its picture and its name are one button that inserts it, and the board's chevron sits
- * beside the name, outside that button. The name starts on the list's text edge.
+ * A tile: its picture and its name are one button, and its other action sits beside the name,
+ * outside that button. The name starts on the list's text edge.
  */
 const GridItem = ({
   component: c,
@@ -385,7 +447,7 @@ const GridItem = ({
       </span>
     </button>
     <span className="absolute right-1 bottom-1 flex">
-      <OpenBoard name={c.name} />
+      <EntryAction make={() => instanceOf(c)} name={c.name} />
     </span>
   </li>
 );
@@ -731,11 +793,14 @@ const NoAppComponents = () => {
   );
 };
 
-/** The Library's Overview, at the top of the list: lit while its board is open, a click opening it. */
+/**
+ * The Library's Overview, at the top of the list: a row like a component's, in its text and its
+ * hover, lit while its board is open, a click opening it.
+ */
 const OverviewRow = ({ lit }: { lit: boolean }) => (
   <button
     aria-current={lit ? "page" : undefined}
-    className="mx-2 flex h-7 w-[calc(100%-1rem)] shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+    className="mx-2 flex h-7 w-[calc(100%-1rem)] shrink-0 items-center rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent"
     onClick={() => openBoard({ item: OVERVIEW, view: "library" })}
     type="button"
   >
@@ -752,7 +817,7 @@ export const Library = () => {
 };
 
 /**
- * Where a click inserts, at the panel's foot while something is selected: the node or the page
+ * Where an insert goes, at the panel's foot while something is selected: the node or the page
  * picked. With nothing selected it would only name the default, so it is not shown.
  */
 const InsertHint = () => {

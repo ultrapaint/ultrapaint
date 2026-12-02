@@ -15,6 +15,11 @@ export type TextSize = "small" | "default" | "large";
 export type Motion = "system" | "reduced" | "full";
 /** How an agent's work is marked on the canvas: a light passing through it, or a still outline. */
 export type AgentsAtWork = "animated" | "calm";
+/**
+ * What a click on a component in Components does (ADR 0189): open its board, or insert it. The
+ * other is the row's action on hover; a drag places it either way.
+ */
+export type ComponentClick = "open" | "insert";
 /** What a plain mouse wheel does over the canvas; pinch and ⌘/Ctrl+wheel always zoom. */
 export type ScrollWheel = "pan" | "zoom";
 /** How the editor tells of an agent that finished or asks, while the window is away. */
@@ -25,6 +30,7 @@ export interface Preferences {
   agentsAtWork: AgentsAtWork;
   /** How the chat list groups its chats (ADR 0141): by state, as T3 Code does, by default. */
   chatGrouping: ChatGrouping;
+  componentClick: ComponentClick;
   contrast: boolean;
   /**
    * A chat shows every step its agent takes, as the agent reports them, rather than each turn's
@@ -49,6 +55,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   accent: "ultramarine",
   agentsAtWork: "animated",
   chatGrouping: "state",
+  componentClick: "open",
   contrast: false,
   everyStep: false,
   motion: "system",
@@ -63,6 +70,7 @@ const CHOICES: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   accent: ACCENTS.map((a) => a.value),
   agentsAtWork: ["animated", "calm"],
   chatGrouping: CHAT_GROUPINGS.map((g) => g.value),
+  componentClick: ["open", "insert"],
   contrast: [false, true],
   everyStep: [false, true],
   motion: ["system", "reduced", "full"],
@@ -137,6 +145,7 @@ const valuesOf = (s: PreferencesStore): Preferences => ({
   accent: s.accent,
   agentsAtWork: s.agentsAtWork,
   chatGrouping: s.chatGrouping,
+  componentClick: s.componentClick,
   contrast: s.contrast,
   everyStep: s.everyStep,
   motion: s.motion,

@@ -1,5 +1,6 @@
 /**
- * Settings › Appearance: the editor's theme and accent, the canvas's grid, comments and wheel, and
+ * Settings › Appearance: the editor's theme and accent, the canvas's grid, comments and wheel, what
+ * a click on a component does, and
  * the interface's text size, contrast, motion and how an agent's work is marked. The person's, in
  * every project, kept in the browser and drawn at once; the designs keep their own look.
  */
@@ -19,6 +20,7 @@ import {
   ACCENTS,
   type Accent,
   type AgentsAtWork,
+  type ComponentClick,
   DEFAULT_PREFERENCES,
   type Motion,
   type Preferences,
@@ -272,6 +274,22 @@ export const AppearanceSection = () => {
               { label: "Zooms", value: "zoom" },
             ]}
             value={preferences.scrollWheel}
+          />
+        </Row>
+        <Row
+          description="In Components. The other is on the row’s right as you hover; a drag always places it."
+          onReset={resetOf("componentClick", preferences.componentClick)}
+          setting="component-click"
+          title="Clicking a component"
+        >
+          <Segmented<ComponentClick>
+            aria-label="Clicking a component"
+            onChange={(v) => set("componentClick", v)}
+            options={[
+              { label: "Opens it", value: "open" },
+              { label: "Inserts it", value: "insert" },
+            ]}
+            value={preferences.componentClick}
           />
         </Row>
       </Group>

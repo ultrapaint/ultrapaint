@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
+import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { Library } from "./library.tsx";
@@ -39,6 +40,10 @@ const initialBoard = useBoard.getState();
 
 let mounted: Root;
 let container: HTMLElement;
+/** A click on a component inserts it, rather than opening its board (ADR 0189). */
+const clickInserts = () =>
+  usePreferences.getState().set("componentClick", "insert");
+
 /** Resolves once every component listed has been drawn, or has failed to be. */
 let allDrawn: Promise<void>;
 
@@ -106,6 +111,7 @@ afterEach(() => {
   useProject.setState(initialProject, true);
   useComponents.setState(initialComponents, true);
   useBoard.setState(initialBoard, true);
+  usePreferences.getState().reset("componentClick");
   drawSpecimen.mockReset();
   insertNode.mockReset();
 });
@@ -131,6 +137,7 @@ describe("the Library's grid", () => {
   });
 
   it("inserts a component from a click on its name, which is part of its tile", async () => {
+    clickInserts();
     act(() => mounted.render(<Library />));
     await settled();
     const button = tile("Button");
@@ -152,16 +159,17 @@ describe("Components, one panel (ADR 0185)", () => {
       (b) => b.getAttribute("aria-label") ?? b.textContent
     );
 
-  it("places a component on the page canvas, and opens its board from its chevron, lit", () => {
+  const action = (label: string) =>
+    container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+
+  it("opens a component's board from a click on the page canvas, lit, and inserts it from its hover action (ADR 0189)", () => {
     localStorage.setItem(VIEW_KEY, "list");
     act(() => mounted.render(<Library />));
+    act(() => action("Insert Card")?.click());
+    expect(insertNode).toHaveBeenCalledOnce();
+    expect(useBoard.getState().open).toBeNull();
     act(() => rowNamed("Button")?.click());
     expect(insertNode).toHaveBeenCalledOnce();
-    act(() =>
-      container
-        .querySelector<HTMLElement>('[aria-label="Open Button\'s board"]')
-        ?.click()
-    );
     expect(useBoard.getState().open).toEqual({
       item: "Button",
       view: "library",
@@ -169,12 +177,31 @@ describe("Components, one panel (ADR 0185)", () => {
     expect(lit()).toEqual(["Button"]);
   });
 
-  it("opens a component's board from its row on a board view, and the Overview from the top", () => {
+  it("inserts a component from a click when the person chose so, and opens its board from its hover action", () => {
+    clickInserts();
+    localStorage.setItem(VIEW_KEY, "list");
+    act(() => mounted.render(<Library />));
+    expect(action("Insert Button")).toBeNull();
+    act(() => rowNamed("Button")?.click());
+    expect(insertNode).toHaveBeenCalledOnce();
+    act(() => action("Open Button")?.click());
+    expect(useBoard.getState().open).toEqual({
+      item: "Button",
+      view: "library",
+    });
+    expect(lit()).toEqual(["Button"]);
+  });
+
+  it("opens a component's board from its row on a board view, whatever the person chose, and the Overview from the top", () => {
+    clickInserts();
     localStorage.setItem(VIEW_KEY, "list");
     useBoard.setState({ open: { item: "Button", view: "library" } });
     act(() => mounted.render(<Library />));
     act(() => rowNamed("Badge")?.click());
     expect(insertNode).not.toHaveBeenCalled();
+    // No page to insert into: the row has no other action.
+    expect(action("Open Badge")).toBeNull();
+    expect(action("Insert Badge")).toBeNull();
     expect(useBoard.getState().open).toEqual({
       item: "Badge",
       view: "library",
@@ -251,6 +278,7 @@ describe("the Library's catalogue", () => {
 
 describe("the Library's Recent group", () => {
   it("is shown only once a component is placed, leads the list, and is kept for the project", async () => {
+    clickInserts();
     localStorage.setItem(VIEW_KEY, "list");
     useProject.setState({
       info: { ...useProject.getState().info, repoPath: "/recent-shop" },
@@ -289,6 +317,7 @@ describe("the Library's Recent group", () => {
   });
 
   it("is not recorded for an insert that did not land", async () => {
+    clickInserts();
     localStorage.setItem(VIEW_KEY, "list");
     useProject.setState({
       info: { ...useProject.getState().info, repoPath: "/nowhere-shop" },
@@ -313,14 +342,14 @@ describe("the Library's keyboard", () => {
     ];
     expect(rows.map((r) => r.tabIndex).filter((t) => t === 0)).toHaveLength(1);
     expect(rows[0]?.tabIndex).toBe(0);
-    // The board's chevron is no Tab stop: the row's menu has Open board.
-    expect(
-      [
-        ...container.querySelectorAll<HTMLElement>(
-          'section:last-child button[aria-label^="Open "]'
-        ),
-      ].every((b) => b.tabIndex === -1)
-    ).toBe(true);
+    // The hover action is no Tab stop: the row's menu has Insert too.
+    const actions = [
+      ...container.querySelectorAll<HTMLElement>(
+        'section:last-child button[aria-label^="Insert "]'
+      ),
+    ];
+    expect(actions.length).toBe(rows.length);
+    expect(actions.every((b) => b.tabIndex === -1)).toBe(true);
 
     act(() => rows[0]?.focus());
     press(rows[0], "ArrowDown");

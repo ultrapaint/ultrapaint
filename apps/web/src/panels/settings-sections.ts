@@ -170,6 +170,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: "Scroll wheel",
   },
   {
+    id: "component-click",
+    section: "appearance",
+    terms: "components library insert place open board preview",
+    title: "Clicking a component",
+  },
+  {
     id: "text-size",
     section: "appearance",
     terms: "font size zoom larger smaller",
