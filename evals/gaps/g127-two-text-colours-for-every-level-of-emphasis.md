@@ -55,3 +55,5 @@ computed in each theme (any text under `4.5:1` counts as a fault), and blind pai
 person's eye on the dense screens side by side, as the levels' gain is in how a screen reads.
 
 **Result.**
+
+- `g127`, decided in part (the person, 2026-12-03, `decisions/g127-dec02`): three levels on every product and four on technical ones, as the agent called it; the round after g126's. The floor is open: "most of the times you recommend contrasts you are too harsh … I want that you look at the references and show me actual colors. From the image you showed me the faint colors are closer to the 3.2:1 rather than the 4.5:1 since they must really [be] faint texts." The faint level's contrast is measured in the reference product's and the corpus's screens and put to the person before the round.
