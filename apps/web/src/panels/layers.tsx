@@ -386,7 +386,7 @@ const emptyOf = (canvas: string | null, count: number) => {
         icon={<LayersIcon />}
         title="No canvas open"
       >
-        Pick a canvas from the menu above to see its pages and their layers.
+        Pick a canvas from the menu above, or start a new one.
       </PanelEmpty>
     );
   }
