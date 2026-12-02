@@ -62,9 +62,13 @@ const under = vi.hoisted(() => ({
   held: [] as string[],
 }));
 
+/** The texts the page's preview was asked to edit in place. */
+const edited = vi.hoisted(() => [] as string[]);
+
 /** The page's preview: `under` at every point, the text `t1` where it is drawn. */
 vi.mock("./editor-frame.ts", () => ({
   frameOf: () => ({
+    editText: (id: string) => edited.push(id),
     hitTest: (x: number) => under.at?.(x) ?? under.chain,
     measure: () => ({
       "home-root": { height: 900, width: 1440, x: 0, y: 0 },
@@ -237,6 +241,7 @@ afterEach(() => {
   under.at = null;
   under.chain = ["home-root", "t1"];
   under.held = [];
+  edited.length = 0;
   useIsolation.setState({ isolated: null });
   platform.mac = false;
 });
@@ -369,6 +374,33 @@ describe("a click with S held, the chat key (ADR 0184, 0190)", () => {
     windowHears("pointerup", 200, 200);
     act(() => current().onSelectClick(click()));
     expect(inChat()).toEqual([]);
+  });
+});
+
+describe("a double-click on a text", () => {
+  const twice = (fields: Partial<Record<string, unknown>> = {}) =>
+    ({ ...pointerAt(20, 20), detail: 2, ...fields }) as unknown as Parameters<
+      Handlers["onDoubleClick"]
+    >[0];
+  const selected = () => [
+    useEditor.getState().selection?.nodeId,
+    ...useEditor.getState().also.map((a) => a.nodeId),
+  ];
+
+  beforeEach(() => {
+    useEditor.setState({ also: [], selection: { frame: HOME, nodeId: "t2" } });
+  });
+
+  it("selects the text and edits it where it is written", () => {
+    act(() => current().onDoubleClick(twice()));
+    expect(selected()).toEqual(["t1"]);
+    expect(edited).toEqual(["t1"]);
+  });
+
+  it("with Shift held edits nothing and leaves the selection to its two clicks", () => {
+    act(() => current().onDoubleClick(twice({ shiftKey: true })));
+    expect(selected()).toEqual(["t2"]);
+    expect(edited).toEqual([]);
   });
 });
 

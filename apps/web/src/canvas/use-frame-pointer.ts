@@ -307,6 +307,11 @@ export const useFramePointer = ({
     }
   };
   const onDoubleClick = (e: ReactMouseEvent) => {
+    // With Shift held each click adds to the selection or takes out of it, and a double-click
+    // is two of those, never a text edited.
+    if (e.shiftKey) {
+      return;
+    }
     const { x, y } = toFrame(e);
     // Text is edited where it is written, whatever the two clicks before this selected, a layer
     // of an instance's too. A double-click only goes deeper: the main component is opened by
