@@ -41,6 +41,18 @@
       }
     },
     {
+      "includes": [".agents/skills/up*/**", ".claude/skills/up*/**"],
+      "assist": {
+        "enabled": false
+      },
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["epicparty-skills.json"],
       "formatter": {
         "enabled": false
