@@ -93,7 +93,7 @@ describe("the words of a text asked about on ⌘K (ADR 0163)", () => {
     start: 29,
   };
 
-  it("open the inspector's Goes to by them", () => {
+  it("open the Prototype tab's Goes to by them", () => {
     expect(document.body.textContent).not.toContain("Goes to");
     act(() => askWordsLink(asked));
     expect(document.body.textContent).toContain("Goes to");

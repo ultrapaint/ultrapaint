@@ -60,8 +60,11 @@ export const railTabs: readonly LeftTab[] = [
   "changes",
 ];
 
-/** What the right panel shows: the selection's fields, or the code it stands for. */
-export type RightTab = "design" | "code";
+/**
+ * What the right panel shows: the selection's fields, the code it stands for, or what the
+ * prototype follows (ADR 0185).
+ */
+export type RightTab = "design" | "code" | "prototype";
 
 /**
  * A node of a design. `frame` is where it is shown: a page's id, or `node:<id>` for a node

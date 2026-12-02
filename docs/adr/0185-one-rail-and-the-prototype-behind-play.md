@@ -47,6 +47,13 @@ back, and the prototype one press away at the top right.
   In the prototype that corner holds **× Close prototype**, back to the page canvas as it was left.
   Its tooltip names `workspace:prototype`'s keys; `workspace:design` now takes the page canvas back
   from a board view too.
+- **The Prototype tab**, the right panel's third tab beside Design and Code (`RightTab`
+  `"prototype"`, `panels/inspector-prototype.tsx`), holds what the prototype follows for the
+  selection: a page's frame, its route (with the draft's hint, `editPageUrl`); elements of a page,
+  **Goes to**, mixed for a mixed selection. The Design tab no longer has its Prototype section nor
+  the Page section's Route. With nothing the prototype follows selected (nothing, a node beside
+  the pages, a part of a variation) it says what the tab is for and what to select. The row put
+  away keeps all three tabs. A board view's right panel, its inspector with no tabs, is unchanged.
 - The prototype is otherwise as it was: its routes in the left panel, the page centred, its bar
   at the bottom, the room at the top kept for Close prototype. `?mode=prototype` and a link that
   names a board open where they name.

@@ -35,19 +35,8 @@ import type * as React from "react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import {
-  LinkField,
-  WordsLinkNote,
-  wordsLinkIn,
-} from "../components/link-field.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
@@ -61,14 +50,12 @@ import {
 } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
 import { copyNodeRef } from "../lib/node-links.ts";
-import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { presetOf, viewportPresets } from "../lib/presets.ts";
 import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { withSides } from "../lib/sides.ts";
 import { uploadImage } from "../lib/upload-image.ts";
 import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
 import { useEditor } from "../state/editor.ts";
-import { frameRefOf, hasPrototypeLinks } from "../state/frame-ref.ts";
 import { setPreset } from "../state/page-layout.ts";
 import { showLeftPanel, usePanels } from "../state/panels.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -194,10 +181,6 @@ export const Inspector = () => {
           <SpacingSection nodes={nodes} write={writeSides} />
           <AppearanceSection nodes={nodes} />
           {showsColoursUsed(nodes) && <ColoursUsedSection frame={frame} />}
-          {/* Only a page's node is in the prototype: nothing would follow a link anywhere else. */}
-          {node.type !== "page" && hasPrototypeLinks(frameRefOf(frame)) && (
-            <LinkSection nodes={nodes} />
-          )}
         </div>
       </InstanceOverrideMarks>
     </InspectedKey.Provider>
@@ -524,28 +507,6 @@ const PageSection = ({ frame }: { frame: string }) => {
   }
   return (
     <Section title="Page">
-      <Row label="Route">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                className={cn(
-                  "h-7 min-w-0 flex-1 truncate rounded-md bg-muted px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25",
-                  "font-body",
-                  page.route === undefined && "text-muted-foreground"
-                )}
-                onClick={() => editPageUrl(page)}
-                type="button"
-              />
-            }
-          >
-            {page.route ?? "None: a draft"}
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">
-            {page.route === undefined ? DRAFT_HINT : "Change the route"}
-          </TooltipContent>
-        </Tooltip>
-      </Row>
       <Row label="Viewport">
         <OptionSelect
           onChange={(v) => setPreset(frame, v as ViewportPreset)}
@@ -706,28 +667,6 @@ const ImageSection = ({ nodes }: { nodes: readonly ImageNode[] }) => {
           nodes={nodes}
           placeholder="None"
         />
-      </Row>
-    </Section>
-  );
-};
-
-// ---- Prototype ----
-
-/** Where the nodes lead when pressed in the prototype. */
-const LinkSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
-  const shared = sharedOf(nodes, (n) => n.link);
-  return (
-    <Section title="Prototype">
-      <Row fields={["link"]} label="Goes to">
-        {wordsLinkIn(nodes) ? (
-          <WordsLinkNote />
-        ) : (
-          <LinkField
-            link={shared === MIXED ? undefined : (shared ?? undefined)}
-            mixed={shared === MIXED}
-            onChange={(link) => set("link", link)}
-          />
-        )}
       </Row>
     </Section>
   );

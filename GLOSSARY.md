@@ -928,6 +928,10 @@ refactor and the board view left.
   prototype, drawn whether the right panel is out, put away or not drawn (ADR 0185;
   `PlayButton`, `PlayCorner`); in the prototype its place holds **Close prototype**, back to the
   page canvas as it was left.
+- **Prototype tab**: the right panel's third tab, beside Design and Code (ADR 0185;
+  `panels/inspector-prototype.tsx`): what the prototype follows for the selection, a page's
+  **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
+  select. Not on a board view, whose right panel is its inspector.
 - **Problems**: what needs fixing in the design system's files, the sync and the components, the
   rail's place for it, shown while there are some (ADR 0106; `lib/problems.ts`,
   `panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the tokens file

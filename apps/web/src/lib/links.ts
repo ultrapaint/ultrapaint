@@ -46,7 +46,7 @@ export const followLink = (link: string, options?: { push?: boolean }) => {
   const page = pageOfLink(pages, link);
   if (!page) {
     toast.error("This link leads nowhere", {
-      description: `${link} is not a page of this canvas. Choose where it goes in the Design inspector.`,
+      description: `${link} is not a page of this canvas. Choose where it goes in the Prototype tab.`,
     });
     return;
   }

@@ -115,9 +115,12 @@ afterEach(() => {
 });
 
 describe("the inspector's sections", () => {
-  it("say where a node of a page leads in the prototype", () => {
+  it("leave where a node leads, and a page's route, to the Prototype tab (ADR 0185)", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
-    expect(container.textContent).toContain("Prototype");
+    expect(container.textContent).not.toContain("Goes to");
+    act(() => select({ frame: HOME, nodeId: "home" }));
+    expect(container.textContent).not.toContain("Route");
+    expect(container.textContent).toContain("Viewport");
   });
 
   it("place a group's layer at its X and Y, and nothing else (ADR 0176)", () => {
@@ -151,48 +154,19 @@ describe("the inspector's sections", () => {
     expect(container.textContent).not.toContain("Position");
   });
 
-  it("say a text whose words link leads nowhere as a whole, rather than offer it a link (ADR 0163)", () => {
-    const legal = {
-      id: "legal",
-      role: "paragraph",
-      runs: [
-        { text: "Accept the " },
-        { link: "terms.page.json", text: "terms" },
-      ],
-      text: "Accept the terms",
-      type: "text",
-    } as DesignNode;
-    useDocuments.setState({
-      docs: {
-        [HOME]: {
-          ...home,
-          root: { children: [legal], id: "home", type: "page" } as DesignNode,
-        },
-      },
-    });
-    act(() => select({ frame: HOME, nodeId: "legal" }));
-    const label = [...container.querySelectorAll("*")].find(
-      (el) => el.children.length === 0 && el.textContent === "Goes to"
-    );
-    const row = label?.closest(".grid");
-    expect(row?.textContent).toContain("Its words link");
-    expect(row?.querySelector("button")).toBeNull();
-  });
-
   it("hold nothing of the code for a page: its implementation is the Code tab's", () => {
     act(() => select({ frame: HOME, nodeId: "home" }));
-    expect(container.textContent).toContain("Route");
+    expect(container.textContent).toContain("Viewport");
     expect(container.textContent).not.toContain("Implement");
   });
 
-  it("have no prototype for a node of an app component's tree on its board", () => {
+  it("show a node of an app component's tree on its board", () => {
     act(() => {
       openBoard({ item: "Promo", view: "library" });
       select({ frame: PROMO_BOARD, nodeId: "sale" });
     });
     expect(useEditor.getState().selection?.nodeId).toBe("sale");
     expect(container.textContent).toContain("sale");
-    expect(container.textContent).not.toContain("Prototype");
   });
 });
 

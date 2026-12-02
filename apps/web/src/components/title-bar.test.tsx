@@ -105,7 +105,7 @@ describe("the first change's save", () => {
   });
 });
 
-describe("the right panel put away (ADR 0127)", () => {
+describe("the right panel put away (ADR 0127, 0185)", () => {
   const putAway = (tabs: boolean) => {
     useEditor.setState({ rightTab: "design", workspace: "design" });
     usePanels.setState({ right: true });
@@ -125,6 +125,7 @@ describe("the right panel put away (ADR 0127)", () => {
     expect(buttons()).toEqual([
       "Design",
       "Code",
+      "Prototype",
       "Play prototype",
       "Show the right panel",
     ]);

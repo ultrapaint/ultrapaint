@@ -56,6 +56,7 @@ import { followProjectNotices } from "./lib/project-notices.ts";
 import { CanvasPicker } from "./panels/canvases.tsx";
 import { CodePanel } from "./panels/code.tsx";
 import { Inspector } from "./panels/inspector.tsx";
+import { PrototypeInspector } from "./panels/inspector-prototype.tsx";
 import { SaveConfigDialog } from "./panels/save-config.tsx";
 import { Threads } from "./panels/threads.tsx";
 import { platform } from "./platform.ts";
@@ -542,6 +543,9 @@ const RightPanel = ({
         </TabsContent>
         <TabsContent className="min-h-0 overflow-auto" value="code">
           <CodePanel />
+        </TabsContent>
+        <TabsContent className="min-h-0 overflow-auto" value="prototype">
+          <PrototypeInspector />
         </TabsContent>
       </Tabs>
       {handle}

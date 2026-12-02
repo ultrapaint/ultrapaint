@@ -303,7 +303,10 @@ export const RightPanelToggle = () => {
   );
 };
 
-/** The right panel's tabs, Design and Code, in a `Tabs` that says which one is open. */
+/**
+ * The right panel's tabs, Design, Code and Prototype (ADR 0185), in a `Tabs` that says which one
+ * is open.
+ */
 export const RightTabsList = () => (
   <TabsList className="h-8!" data-right-tabs variant="default">
     <TabsTrigger className="px-2.5" value="design">
@@ -311,6 +314,9 @@ export const RightTabsList = () => (
     </TabsTrigger>
     <TabsTrigger className="px-2.5" value="code">
       Code
+    </TabsTrigger>
+    <TabsTrigger className="px-2.5" value="prototype">
+      Prototype
     </TabsTrigger>
   </TabsList>
 );

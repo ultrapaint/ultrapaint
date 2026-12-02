@@ -1,5 +1,5 @@
 /**
- * What the inspector shows of a page beyond its route and viewport, and of anything selected, its
+ * What the inspector shows of a page beyond its viewport (its route is the Prototype tab's), and of anything selected, its
  * behaviour notes (ADR 0086).
  */
 
