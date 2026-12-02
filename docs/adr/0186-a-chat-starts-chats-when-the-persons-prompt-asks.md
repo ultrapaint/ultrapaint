@@ -2,7 +2,8 @@
 
 Status: accepted, 2026-12-02. Amends 0074 (what a run the person started may prompt). Follows
 0018 (the queue), 0118 (every chat in the one repository), 0063 (a run's review models stopped
-with its turn). Story: UP-327.
+with its turn). Story: UP-327. Amended by 0187: a chat lists and reads every chat of the
+project; acting stays on the chats it started.
 
 ## Context
 

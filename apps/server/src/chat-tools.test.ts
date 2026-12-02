@@ -1,6 +1,7 @@
 /**
- * `chats` (ADR 0186): a chat's agent starts other chats, sends them prompts marked as its own,
- * waits for them inside its turn, reads them and stops them, on the agents a test plays.
+ * `chats` (ADR 0186, 0187): a chat's agent lists and reads every chat of the project, and starts
+ * other chats, sends them prompts marked as its own, waits for them inside its turn and stops
+ * them, on the agents a test plays.
  */
 import { assert, describe } from "@effect/vitest";
 import type { ThreadItem } from "@ultrapaint/contracts/threads";
@@ -34,14 +35,29 @@ const test = <A, E>(
 
 type Params = Parameters<typeof Chats.parametersSchema.make>[0];
 
-/** `chats`, called by the agent of `thread`. */
+/** What `chats` answers of one chat, called by the agent of `thread`. */
 const chats = (params: Params, thread?: string) =>
-  callTool(ChatTools, "chats", params, thread);
+  Effect.map(
+    callTool(ChatTools, "chats", params, thread),
+    ({ chat, state, title, ...rest }) =>
+      chat === undefined || state === undefined || title === undefined
+        ? assert.fail("expected one chat's report")
+        : { ...rest, chat, state, title }
+  );
+
+/** The chats `list` gives the agent of `thread`, and how many more there are. */
+const listed = (thread?: string) =>
+  Effect.map(
+    callTool(ChatTools, "chats", { action: "list" }, thread),
+    ({ chats: rows, more }) => ({ more, rows: rows ?? [] })
+  );
 
 /** What `chats` refuses with, called by the agent of `thread`. */
 const refused = (params: Params, thread?: string) =>
   Effect.gen(function* () {
-    const exit = yield* Effect.exit(chats(params, thread));
+    const exit = yield* Effect.exit(
+      callTool(ChatTools, "chats", params, thread)
+    );
     assert.isTrue(Exit.isFailure(exit), "expected a refusal");
     return Exit.isFailure(exit) ? String(exit.cause) : "";
   });
@@ -381,7 +397,7 @@ describe("driving a started chat", () => {
       assert.strictEqual(stopped.state, "stopped");
     }));
 
-  test("refuses a chat it did not start, naming those it did", () =>
+  test("sends to, waits on and stops no chat it did not start, saying it can read it", () =>
     Effect.gen(function* () {
       const sessions = yield* ThreadSessions;
       const { parent } = yield* parentAtWork();
@@ -390,12 +406,28 @@ describe("driving a started chat", () => {
         agentId: "scripted",
         title: "Mine",
       });
+      for (const action of ["send", "wait", "stop"] as const) {
+        const message = yield* refused(
+          { action, chat: mine.id, prompt: "Go" },
+          parent.id
+        );
+        assert.include(message, `${mine.id} is no chat you started`, action);
+        assert.include(message, "read it", action);
+        assert.include(message, report.chat, action);
+      }
+    }));
+
+  test("refuses a title two chats it started share, naming both", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* parentAtWork();
+      const first = yield* childAtWork(parent.id);
+      const second = yield* childAtWork(parent.id);
       const message = yield* refused(
-        { action: "read", chat: mine.id },
+        { action: "send", chat: "Review", prompt: "Go" },
         parent.id
       );
-      assert.include(message, `${mine.id} is no chat you started`);
-      assert.include(message, report.chat);
+      assert.include(message, first.report.chat);
+      assert.include(message, second.report.chat);
     }));
 
   test("tells a chat that started none so", () =>
@@ -405,7 +437,10 @@ describe("driving a started chat", () => {
       const { report } = yield* childAtWork(parent.id);
       const other = yield* sessions.create({ agentId: "scripted" });
       assert.include(
-        yield* refused({ action: "read", chat: report.chat }, other.id),
+        yield* refused(
+          { action: "send", chat: report.chat, prompt: "Go" },
+          other.id
+        ),
         "you started none"
       );
     }));
@@ -426,5 +461,166 @@ describe("driving a started chat", () => {
         (yield* store.get(report.chat))?.startedBy?.title,
         "Pricing page"
       );
+    }));
+});
+
+/** A chat the person started and prompted, whose agent answered `answer` and ended its turn. */
+const answeredChat = Effect.fnUntraced(function* (
+  title: string,
+  asked: string,
+  answer: string
+) {
+  const sessions = yield* ThreadSessions;
+  const agents = yield* ScriptedAgents;
+  const chat = yield* sessions.create({ agentId: "scripted", title });
+  yield* promptThread({ attachments: [], text: asked, threadId: chat.id });
+  const turn = yield* (yield* agents.next).nextTurn;
+  yield* turn.say(answer);
+  yield* turn.end();
+  yield* threadWhen(chat.id, turnEnded);
+  return chat;
+});
+
+describe("reading every chat of the project", () => {
+  test("list gives each chat's id, title, agent, state, settling and starter, newest first", () =>
+    Effect.gen(function* () {
+      const sessions = yield* ThreadSessions;
+      const store = yield* ThreadStore;
+      const checkout = yield* sessions.create({
+        agentId: "other",
+        title: "Checkout",
+      });
+      yield* store.update(
+        checkout.id,
+        { settledAt: Date.UTC(2026, 11, 1) },
+        { news: false }
+      );
+      yield* TestClock.adjust("1 second");
+      const { parent } = yield* parentAtWork();
+      yield* TestClock.adjust("1 second");
+      const { report } = yield* childAtWork(parent.id);
+      const { more, rows } = yield* listed(parent.id);
+      assert.deepStrictEqual(rows, [
+        {
+          agent: "scripted",
+          chat: report.chat,
+          startedBy: parent.id,
+          state: "working",
+          title: "Review",
+        },
+        {
+          agent: "scripted",
+          chat: parent.id,
+          state: "working",
+          title: "Pricing page",
+        },
+        {
+          agent: "other",
+          chat: checkout.id,
+          settled: true,
+          state: "done",
+          title: "Checkout",
+        },
+      ]);
+      assert.isUndefined(more);
+    }));
+
+  test("list gives the 20 most recently updated and says how many more there are", () =>
+    Effect.gen(function* () {
+      const sessions = yield* ThreadSessions;
+      const { parent } = yield* parentAtWork();
+      for (let i = 0; i < 22; i += 1) {
+        yield* TestClock.adjust("1 second");
+        yield* sessions.create({ agentId: "scripted", title: `Chat ${i}` });
+      }
+      const { more, rows } = yield* listed(parent.id);
+      assert.lengthOf(rows, 20);
+      assert.strictEqual(rows[0]?.title, "Chat 21");
+      assert.strictEqual(rows[19]?.title, "Chat 2");
+      assert.strictEqual(more, 3);
+    }));
+
+  test("read gives any chat's state, prompt and answer, named by its id or its title", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* parentAtWork();
+      const checkout = yield* answeredChat(
+        "Checkout",
+        "Make checkout one step",
+        "Checkout is one step now."
+      );
+      const byTitle = yield* chats(
+        { action: "read", chat: "Checkout" },
+        parent.id
+      );
+      assert.deepStrictEqual(byTitle, {
+        answer: "Checkout is one step now.",
+        asked: "Make checkout one step",
+        chat: checkout.id,
+        state: "done",
+        title: "Checkout",
+      });
+      assert.deepStrictEqual(
+        yield* chats({ action: "read", chat: checkout.id }, parent.id),
+        byTitle
+      );
+    }));
+
+  test("read refuses a title two chats share, naming both", () =>
+    Effect.gen(function* () {
+      const sessions = yield* ThreadSessions;
+      const { parent } = yield* parentAtWork();
+      const first = yield* sessions.create({
+        agentId: "scripted",
+        title: "Checkout",
+      });
+      const second = yield* sessions.create({
+        agentId: "scripted",
+        title: "Checkout",
+      });
+      const message = yield* refused(
+        { action: "read", chat: "Checkout" },
+        parent.id
+      );
+      assert.include(message, first.id);
+      assert.include(message, second.id);
+    }));
+
+  test("read points to list for a chat there is not", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* parentAtWork();
+      const message = yield* refused(
+        { action: "read", chat: "Pricing" },
+        parent.id
+      );
+      assert.include(message, "no chat Pricing");
+      assert.include(message, "list");
+    }));
+
+  test("a started chat lists and reads the rest of the project", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* parentAtWork();
+      const { report } = yield* childAtWork(parent.id);
+      const { rows } = yield* listed(report.chat);
+      assert.sameMembers(
+        rows.map((r) => r.chat),
+        [parent.id, report.chat]
+      );
+      const read = yield* chats(
+        { action: "read", chat: parent.id },
+        report.chat
+      );
+      assert.strictEqual(read.state, "working");
+      assert.strictEqual(read.asked, "Ask another chat");
+    }));
+
+  test("list and read are refused to an agent outside the editor", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* parentAtWork();
+      for (const params of [
+        { action: "list" },
+        { action: "read", chat: parent.id },
+      ] as const) {
+        assert.include(yield* refused(params), "outside the editor");
+      }
     }));
 });

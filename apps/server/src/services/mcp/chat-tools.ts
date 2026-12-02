@@ -1,8 +1,9 @@
 /**
- * `chats`: the chats a chat's agent starts and drives when the person's prompt asks it to (ADR
- * 0186). Each is an ordinary chat of the editor, which the person opens and carries on; what the
- * agent sends it is marked as sent by the chat that started it. One tool with an action, as
- * `handoff` is: every agent reads every tool's schema, every session.
+ * `chats`: a chat's agent lists and reads every chat of the project (ADR 0187), and starts and
+ * drives other chats when the person's prompt asks it to (ADR 0186). Each is an ordinary chat of
+ * the editor, which the person opens and carries on; what the agent sends it is marked as sent by
+ * the chat that started it. One tool with an action, as `handoff` is: every agent reads every
+ * tool's schema, every session.
  */
 import {
   type ChatSender,
@@ -37,7 +38,17 @@ const waitCapFor = (agentId: string) =>
 /** How long a model named waits for a new chat's agent to tell its models. */
 const MODELS_WAIT = "20 seconds";
 
-const CHATS_ACTIONS = ["start", "send", "read", "wait", "stop"] as const;
+/** How many chats `list` gives, the most recently updated: the rest it counts. */
+const MAX_LISTED = 20;
+
+const CHATS_ACTIONS = [
+  "list",
+  "read",
+  "start",
+  "send",
+  "wait",
+  "stop",
+] as const;
 
 /** Where a chat stands, in the words the agent passes on. */
 const ChatState = Schema.Literals([
@@ -51,6 +62,8 @@ const ChatState = Schema.Literals([
 const ChatReport = Schema.Struct({
   /** Its last message, once its turn ended: what it answered. */
   answer: opt(Schema.String),
+  /** Its last turn's prompt. */
+  asked: opt(Schema.String),
   chat: Schema.String,
   /** The files its last turn changed. */
   files: opt(Schema.Array(Schema.String)),
@@ -61,9 +74,35 @@ const ChatReport = Schema.Struct({
 });
 type ChatReport = typeof ChatReport.Type;
 
+/** A chat's row in `list`. */
+const ChatRow = Schema.Struct({
+  agent: Schema.String,
+  chat: Schema.String,
+  /** The person put it aside (ADR 0141). */
+  settled: opt(Schema.Literal(true)),
+  /** The id of the chat that started it (ADR 0186). */
+  startedBy: opt(Schema.String),
+  state: ChatState,
+  title: Schema.String,
+});
+type ChatRow = typeof ChatRow.Type;
+
+/**
+ * What `chats` answers: one chat's report, or for `list` the chats and how many more there are.
+ * One object either way, as MCP asks of a tool's output schema.
+ */
+const ChatsAnswer = Schema.Struct({
+  ...ChatReport.fields,
+  chat: opt(Schema.String),
+  chats: opt(Schema.Array(ChatRow)),
+  more: opt(Schema.Number),
+  state: opt(ChatState),
+  title: opt(Schema.String),
+});
+
 export const Chats = Tool.make("chats", {
   description:
-    "Start other chats only when the user asks: start (prompt; title, agent, model), then send, read, wait (for its turn's end) or stop one you started.",
+    "List or read any chat. Start other chats only when the user asks: start (prompt; title, agent, model), then send, wait (for its turn's end) or stop one you started.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     action: Schema.Literals(CHATS_ACTIONS),
@@ -73,7 +112,7 @@ export const Chats = Tool.make("chats", {
     prompt: opt(Schema.String),
     title: opt(Schema.String),
   }),
-  success: ChatReport,
+  success: ChatsAnswer,
 }).annotateMerge(doing("edit"));
 
 export const ChatTools = Toolkit.make(Chats);
@@ -101,7 +140,17 @@ const stateOf = (
 /** What the agent hears of a chat: where it stands and, once its turn ended, what it said. */
 const reportOf = (thread: Thread, items: readonly ThreadItem[]): ChatReport => {
   const state = stateOf(thread, items);
-  const base = { chat: thread.id, state, title: thread.title };
+  // As the turn card counts them: a review round's findings and a prompt sent into the turn under
+  // way started no turn.
+  const asked = items.findLast(
+    (i) => i.kind === "user" && i.review === undefined && i.steer !== true
+  );
+  const base = {
+    ...(asked?.kind === "user" && { asked: asked.text }),
+    chat: thread.id,
+    state,
+    title: thread.title,
+  };
   if (state === "waiting on the user") {
     return { ...base, question: summarise(items).text };
   }
@@ -119,6 +168,17 @@ const reportOf = (thread: Thread, items: readonly ThreadItem[]): ChatReport => {
       end.changedFiles.length > 0 && { files: end.changedFiles }),
   };
 };
+
+const rowOf = (thread: Thread, items: readonly ThreadItem[]): ChatRow => ({
+  agent: thread.agentId,
+  chat: thread.id,
+  ...(thread.settledAt !== undefined && { settled: true }),
+  ...(thread.startedBy !== undefined && {
+    startedBy: thread.startedBy.threadId,
+  }),
+  state: stateOf(thread, items),
+  title: thread.title,
+});
 
 /** The model option of a new chat and the value `named` is in it, by its value or its name. */
 const modelOf = (chat: Thread, named: string) => {
@@ -171,28 +231,72 @@ export const ChatToolsLive = ChatTools.toLayer(
         all.filter((t) => t.startedBy?.threadId === parent.id)
       );
 
+    /**
+     * The chat `chat` names among `among`, by its id or its title; refused with `refusal` when
+     * none is, and with their ids when two share the title.
+     */
+    const pick = Effect.fnUntraced(function* (
+      among: readonly Thread[],
+      chat: string,
+      refusal: string
+    ) {
+      const byId = among.find((t) => t.id === chat);
+      if (byId !== undefined) {
+        return byId;
+      }
+      const titled = among.filter((t) => t.title === chat);
+      if (titled.length > 1) {
+        return yield* missing(
+          `${titled.length} chats are titled ${chat}: name one by its id, ${titled.map((t) => t.id).join(" or ")}`
+        );
+      }
+      return titled[0] ?? (yield* missing(refusal));
+    });
+
+    /** Any chat of the project, by its id or its title. */
+    const chatNamed = Effect.fnUntraced(function* (chat: string | undefined) {
+      if (chat === undefined) {
+        return yield* missing(
+          "name the chat, by its id or its title: list gives them"
+        );
+      }
+      return yield* pick(
+        yield* store.list,
+        chat,
+        `no chat ${chat}: list gives the chats there are`
+      );
+    });
+
     /** A chat `parent` started, by its id or its title. */
     const childNamed = Effect.fnUntraced(function* (
       parent: Thread,
       chat: string | undefined
     ) {
       const children = yield* childrenOf(parent);
-      const found =
-        chat === undefined
-          ? undefined
-          : children.find((t) => t.id === chat || t.title === chat);
-      if (found !== undefined) {
-        return found;
-      }
       const yours =
         children.length === 0
           ? "you started none"
           : `yours: ${children.map((t) => `${t.id} (${t.title})`).join(", ")}`;
-      return yield* missing(
-        chat === undefined
-          ? `name the chat, by the id start gave; ${yours}`
-          : `${chat} is no chat you started; ${yours}`
+      if (chat === undefined) {
+        return yield* missing(`name the chat, by the id start gave; ${yours}`);
+      }
+      return yield* pick(
+        children,
+        chat,
+        `${chat} is no chat you started: you can read it, as any chat; ${yours}`
       );
+    });
+
+    /** The chats most recently updated, and how many more there are. */
+    const list = Effect.gen(function* () {
+      const all = yield* store.list;
+      const chats = yield* Effect.forEach(all.slice(0, MAX_LISTED), (t) =>
+        Effect.map(store.items(t.id), (items) => rowOf(t, items))
+      );
+      return {
+        chats,
+        ...(all.length > MAX_LISTED && { more: all.length - MAX_LISTED }),
+      };
     });
 
     const report = Effect.fnUntraced(function* (threadId: string) {
@@ -391,13 +495,18 @@ export const ChatToolsLive = ChatTools.toLayer(
     return ChatTools.of({
       chats: Effect.fn("ChatTools.chats")(function* (params) {
         const parent = yield* caller;
+        if (params.action === "list") {
+          return yield* list;
+        }
+        if (params.action === "read") {
+          return yield* report((yield* chatNamed(params.chat)).id);
+        }
         if (params.action === "start") {
           return yield* starting.withPermits(1)(start(parent, params));
         }
+        // The rest act on a chat: only on one the caller started.
         const child = yield* childNamed(parent, params.chat);
         switch (params.action) {
-          case "read":
-            return yield* report(child.id);
           case "wait":
             return yield* wait(parent, child);
           case "stop": {

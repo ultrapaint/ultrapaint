@@ -357,8 +357,9 @@ refactor and the board view left.
   sends one at once.
 - **Started chat**: a chat another chat's agent started with `chats` because the person's prompt
   asked (ADR 0186): an ordinary chat that remembers who started it (`Thread.startedBy`). The chat
-  that started it can `send` it prompts, `read` it, `wait` for its turn's end inside its own turn,
-  and `stop` it; a started chat starts none. A prompt one chat sends another carries its sender
+  that started it can `send` it prompts, `wait` for its turn's end inside its own turn, and `stop`
+  it; a started chat starts none. Any chat `list`s and `read`s every chat of the project, started
+  or not (ADR 0187). A prompt one chat sends another carries its sender
   (`from`, a `ChatSender`) and is drawn apart from the person's, under the sender's title.
 - **Steer**: a prompt sent into the turn the agent works on rather than starting one (ADR 0137):
   ACP's `_session/steering`, for an agent whose `initialize` says it steers
