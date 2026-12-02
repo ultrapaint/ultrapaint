@@ -92,9 +92,20 @@ const turnsKind = (from: unknown, to: unknown) =>
   CONTAINER_KINDS.has(String(from)) && CONTAINER_KINDS.has(String(to));
 
 /**
+ * Props laid over a layer's, a `null` taking one out (a swapped instance's, ADR 0192); over
+ * another override's (`onLayer` false), kept as they are.
+ */
+const layProps = (props: unknown, over: object, onLayer: boolean) => {
+  const laid = { ...(props as Fields | undefined), ...over };
+  return onLayer
+    ? Object.fromEntries(Object.entries(laid).filter(([, v]) => v !== null))
+    : laid;
+};
+
+/**
  * A layer's instance override laid over it (ADR 0114): its fields over the layer's, a breakpoint's
- * beside the layer's own at that breakpoint, a nested instance's props over its own. Laid over
- * another override (`onLayer` false), it is merged as it is.
+ * beside the layer's own at that breakpoint, a nested instance's props over its own, a `null` one
+ * taking the main's out. Laid over another override (`onLayer` false), it is merged as it is.
  */
 const layOverride = (fields: Fields, over: Fields, onLayer = true) => {
   for (const [key, value] of Object.entries(over)) {
@@ -102,7 +113,7 @@ const layOverride = (fields: Fields, over: Fields, onLayer = true) => {
       continue;
     }
     if (key === "props" && typeof value === "object") {
-      fields.props = { ...(fields.props as Fields | undefined), ...value };
+      fields.props = layProps(fields.props, value, onLayer);
     } else if (key === "type" && onLayer && !turnsKind(fields.type, value)) {
       // Only a container's kind is turned, a group, a row or a column into another of the three.
     } else if (key === "at" && typeof value === "object") {

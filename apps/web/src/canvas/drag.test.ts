@@ -5,7 +5,7 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Rect } from "@ultrapaint/contracts/preview";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { catalogueOf } from "@ultrapaint/system-components/catalogue";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   openBoard,
   setBoardSize,
@@ -13,7 +13,7 @@ import {
   useBoard,
 } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
-import { editFrameAs } from "../state/documents.ts";
+import { editFrameAs, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useIsolation } from "../state/isolation.ts";
 import { useProject } from "../state/project.ts";
@@ -455,5 +455,196 @@ describe("a Library drag's picture (ADR 0189)", () => {
     cancelDrag();
     beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
     expect(useDrag.getState().picture).toBeNull();
+  });
+});
+
+describe("a Library drag with Alt held swaps an instance (ADR 0192)", () => {
+  const HOME = "home.page.json";
+  const initial = {
+    components: useComponents.getState(),
+    documents: useDocuments.getState(),
+    editor: useEditor.getState(),
+    project: useProject.getState(),
+  };
+  const shell = {
+    name: "Shell",
+    origin: "app",
+    properties: [],
+    slots: [],
+    tree: {
+      children: [
+        {
+          component: "Button",
+          from: "@ultrapaint/system",
+          id: "cta",
+          type: "instance",
+        },
+      ],
+      id: "shell-root",
+      type: "column",
+    },
+    version: 1,
+  };
+  const save: DesignNode = {
+    component: "Button",
+    from: "@ultrapaint/system",
+    id: "save",
+    text: "Save",
+    type: "instance",
+  };
+  const badge: DesignNode = {
+    component: "Badge",
+    from: "@ultrapaint/system",
+    id: "new",
+    text: "Badge",
+    type: "instance",
+  };
+
+  /** The pointer over these ids, outermost first, each measured at the frame's corner. */
+  const over = (chain: string[]) => {
+    vi.spyOn(frameOf(HOME), "hitTest").mockReturnValue(chain);
+    vi.spyOn(frameOf(HOME), "measure").mockReturnValue(
+      Object.fromEntries(chain.map((id) => [id, rect(0, 0, 100, 40)]))
+    );
+  };
+
+  /** Drags Badge from the Library to the frame's middle, Alt and ⌘/Ctrl as given. */
+  const dragBadge = (alt: boolean, deep = false) => {
+    beginDrag(
+      { from: "@ultrapaint/system", kind: "new", name: "Badge" },
+      0,
+      0,
+      false
+    );
+    moveDrag(50, 20, alt, deep);
+    return useDrag.getState().drop;
+  };
+
+  beforeEach(() => {
+    fakeApi.reset();
+    fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
+    useProject.setState({
+      info: { ...initial.project.info, configured: true },
+      settings: defaultSettings("/repo"),
+    });
+    useComponents.setState({
+      catalogue: catalogueOf([shell as never]),
+      components: [shell as never],
+    });
+    useEditor.setState({
+      canvas: "main",
+      frames: {
+        [HOME]: { height: 900, preset: "desktop", width: 1440, x: 0, y: 0 },
+      },
+      view: { x: 0, y: 0, zoom: 1 },
+      workspace: "design",
+    });
+    useDocuments.setState({
+      canvas: "main",
+      docs: {
+        [HOME]: {
+          doc: HOME,
+          hash: "h",
+          root: {
+            children: [
+              save,
+              text("note"),
+              { component: "Shell", from: "#app", id: "a", type: "instance" },
+            ],
+            id: "home",
+            type: "page",
+          },
+        },
+      },
+      loaded: true,
+    });
+  });
+
+  afterEach(() => {
+    cancelDrag();
+    useComponents.setState(initial.components, true);
+    useDocuments.setState(initial.documents, true);
+    useEditor.setState(initial.editor, true);
+    useProject.setState(initial.project, true);
+  });
+
+  it("outlines the instance under the pointer to be swapped", () => {
+    over(["home", "save"]);
+    expect(dragBadge(true)).toEqual({
+      frame: HOME,
+      kind: "swap",
+      nodeId: "save",
+      rect: rect(0, 0, 100, 40),
+    });
+  });
+
+  it("inserts as before without Alt", () => {
+    over(["home", "save"]);
+    expect(dragBadge(false)?.kind).toBe("into");
+  });
+
+  it("inserts as before once Alt is let go mid-drag", () => {
+    over(["home", "save"]);
+    dragBadge(true);
+    moveDrag(50, 20, false);
+    expect(useDrag.getState().drop?.kind).toBe("into");
+  });
+
+  it("inserts as before for a drag that says no component, from another window", () => {
+    over(["home", "save"]);
+    beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
+    moveDrag(50, 20, true);
+    expect(useDrag.getState().drop?.kind).toBe("into");
+  });
+
+  it("inserts as before over what is no instance", () => {
+    over(["home", "note"]);
+    expect(dragBadge(true)?.kind).toBe("into");
+  });
+
+  it("offers no swap of an instance for its own component", () => {
+    over(["home", "save"]);
+    beginDrag(
+      { from: "@ultrapaint/system", kind: "new", name: "Button" },
+      0,
+      0,
+      false
+    );
+    moveDrag(50, 20, true);
+    expect(useDrag.getState().drop?.kind).not.toBe("swap");
+  });
+
+  it("swaps the page's instance, not its layer, with Alt alone", () => {
+    over(["home", "a", "a/shell-root", "a/cta"]);
+    expect(dragBadge(true)).toMatchObject({ kind: "swap", nodeId: "a" });
+  });
+
+  it("swaps the innermost instance, a layer of another, with Alt and ⌘/Ctrl", () => {
+    over(["home", "a", "a/shell-root", "a/cta"]);
+    expect(dragBadge(true, true)).toMatchObject({
+      kind: "swap",
+      nodeId: "a/cta",
+    });
+  });
+
+  it("replaces the instance where it is let go, keeping its id", async () => {
+    over(["home", "save"]);
+    dragBadge(true);
+    await endDrag(badge);
+    const apply = fakeApi.calls.find((c) => c.method === "documents.apply");
+    expect(apply?.input).toMatchObject({
+      edits: [
+        {
+          doc: HOME,
+          ops: [
+            {
+              ids: ["save"],
+              node: { component: "Badge", id: "save", text: "Save" },
+              op: "replace",
+            },
+          ],
+        },
+      ],
+    });
   });
 });

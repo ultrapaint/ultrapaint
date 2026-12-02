@@ -131,7 +131,8 @@ export const Canvas = () => {
         if (!useDrag.getState().dragged) {
           beginDrag({ kind: "new", name: "" }, e.clientX, e.clientY, false);
         }
-        moveDrag(e.clientX, e.clientY, false, holdsFree(e));
+        // Alt over an instance swaps it for the component (ADR 0192).
+        moveDrag(e.clientX, e.clientY, e.altKey, holdsFree(e));
       }
     };
     // Leaving the canvas, a drag from this editor's Library goes on, landing nowhere, and keeps

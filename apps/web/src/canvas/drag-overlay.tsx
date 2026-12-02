@@ -25,7 +25,8 @@ export const OVER_FRAMES = { zIndex: 2 };
 
 /**
  * What a drag looks like: the element following the pointer as an outline, a component from the
- * Library as its picture once drawn, and where it would land. Drawn in the canvas's own
+ * Library as its picture once drawn, and where it would land; with Alt held over an instance, that
+ * instance outlined to be swapped (ADR 0192). Drawn in the canvas's own
  * coordinates, so it zooms with the frames; strokes and labels keep their size on screen.
  */
 export const DragOverlay = () => {
@@ -55,6 +56,7 @@ export const DragOverlay = () => {
   } else if (dragged.kind === "new") {
     label = `Insert ${dragged.name}`;
   }
+  const swap = drop?.kind === "swap" ? drop : null;
   return (
     <div
       className="pointer-events-none absolute top-0 left-0"
@@ -96,7 +98,7 @@ export const DragOverlay = () => {
           fromLibrary={dragged.name !== ""}
           inv={inv}
           label={label}
-          landing={drop !== null}
+          landing={drop !== null && !swap}
           picture={picture}
           pointer={pointer}
         />
@@ -105,6 +107,11 @@ export const DragOverlay = () => {
       {drop?.kind === "into" && drop.line && (
         <Line inv={inv} rect={drop.line} />
       )}
+      {swap && dragged.kind === "new" ? (
+        <Box inv={inv} rect={swap.rect}>
+          <Tag inv={inv}>Swap for {dragged.name}</Tag>
+        </Box>
+      ) : null}
     </div>
   );
 };
@@ -226,9 +233,18 @@ const Tag = ({ children, inv }: { children: ReactNode; inv: number }) => (
   </span>
 );
 
-const Box = ({ rect, inv }: { rect: Rect; inv: number }) => (
+const Box = ({
+  children,
+  inv,
+  rect,
+}: {
+  children?: ReactNode;
+  inv: number;
+  rect: Rect;
+}) => (
   <div
     className="absolute"
+    data-drop-box
     style={{
       background: "color-mix(in srgb, var(--selection) 6%, transparent)",
       height: rect.height,
@@ -237,7 +253,9 @@ const Box = ({ rect, inv }: { rect: Rect; inv: number }) => (
       top: rect.y,
       width: rect.width,
     }}
-  />
+  >
+    {children}
+  </div>
 );
 
 /** Where a knob sits on the bar: centred across it, at one end along it. */

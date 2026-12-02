@@ -149,6 +149,20 @@ describe("an instance's overrides (ADR 0114)", () => {
     });
   });
 
+  it("take a nested instance's prop out where they set it to null (ADR 0192)", () => {
+    const { tree } = expandAppInstance(
+      PLAN,
+      instance({
+        overrides: { b: { component: "Badge", props: { variant: null } } },
+      })
+    );
+    expect(childrenOf(tree)[2]).toMatchObject({
+      component: "Badge",
+      props: {},
+    });
+    expect(childrenOf(tree)[2]).not.toHaveProperty("props.variant");
+  });
+
   it("turn a container's kind, never a text's", () => {
     const { tree } = expandAppInstance(
       PLAN,

@@ -731,11 +731,19 @@ refactor and the board view left.
 - **Instance override**: a field of a layer of an app component changed on one instance alone
   (ADR 0114): kept on the instance (`overrides`), keyed by the layer's id in the component, a
   nested instance's layer by the way to it (`nav/label`), any field but never the structure
-  (Delete hides the layer there); the main component's value holds wherever the instance did not
-  change it, and a field a property targets is set as the property instead
-  (`throughProperties`). Reset, applied to the main component, or made a property; a prop of the
+  (Delete hides the layer there), a nested instance's `component` too (a **swap**, ADR 0192);
+  the main component's value holds wherever the instance did not change it, and a field a
+  property targets is set as the property instead (`throughProperties`). Reset, applied to the main component, or made a property; a prop of the
   component in its code. _Avoid_ "override" alone: a variant's **overrides** are its members'
   values in a node's `at`.
+- **Swap**: an instance made an instance of another component in its place (ADR 0192,
+  `lib/swap.ts`): by a Library drag let go with Alt held over it (the page's instance under the
+  pointer; with ⌘/Ctrl too, the innermost, an instance layer) or **Swap component…** in its menu,
+  which picks from the catalogue (`component-picker.tsx`). The new instance keeps the old one's
+  id, where it sits, its size and its name, the props the new component takes by name and value,
+  and its children and text when the new component takes a default slot; an instance layer is
+  swapped for its instance alone, as its instance override's `component`. One undo step; it joins
+  Recent. _Avoid_: replace (the document's operation), exchange.
 - **Instance layer**: a layer of an app component as an instance on a page draws it, selected and
   edited there (design-document's `instance-layers`, ADR 0114): named by the way to it from the
   page's instance (`shell/side`, `shell/nav/label`), found by `layerPath`, the same object while
@@ -970,7 +978,8 @@ refactor and the board view left.
   `library` in the code): **App components**, then **System components**, one panel whatever
   the main area shows: the **insert list** (a click opens the component's board or inserts it
   into the selection, as the person's **Clicking a component** says, the other being the row's
-  action on hover, and on a board view opens its board; a drag places anywhere; its menu has both;
+  action on hover, and on a board view opens its board; a drag places anywhere, with Alt over an
+  instance a **swap** (ADR 0192); its menu has both;
   + New makes an app component; ADR 0189), led by **Recent**, the four components
   placed from it last in this project, while there are any and nothing is searched
   (`state/recent-components.ts`), under an **Overview** of every component in its default look;

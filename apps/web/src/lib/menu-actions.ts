@@ -17,6 +17,7 @@ import { canvasPoint } from "../canvas/drag.ts";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { layersUnder } from "../canvas/hit-test.ts";
 import { sendComment } from "../canvas/send-to-agent.tsx";
+import { pickComponent } from "../components/component-picker.tsx";
 import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 import { askLinkUrl } from "../components/link-field.tsx";
 import { markUnread, useAgents } from "../state/agents.ts";
@@ -35,7 +36,11 @@ import {
 } from "../state/comments.ts";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
-import type { MenuTarget, Point } from "../state/context-menu.ts";
+import {
+  type MenuTarget,
+  type Point,
+  useContextMenu,
+} from "../state/context-menu.ts";
 import { nodeIn, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, type Selection, useEditor } from "../state/editor.ts";
 import {
@@ -154,6 +159,7 @@ import {
 import { reveal } from "./reveal.ts";
 import { startTask } from "./start-thread.ts";
 import { copyStyle, pasteStyle, useCopiedStyle } from "./style-clipboard.ts";
+import { swapInstance } from "./swap.ts";
 import { deleteThread, openChat, stopThread } from "./thread-actions.ts";
 
 // ---- An action, bound to what it acts on ----
@@ -478,6 +484,23 @@ const askLink = async (sel: Selection) => {
   }
 };
 
+/** An instance swapped for the component picked from the catalogue (ADR 0192). */
+const swapFromMenu = async (sel: Selection) => {
+  const node = selected(nodeContext(sel))?.node;
+  if (!(node?.type === "instance" && ensureEditable())) {
+    return;
+  }
+  const picked = await pickComponent({
+    // Where the menu was: its request outlives the menu closing.
+    anchor: useContextMenu.getState().request?.anchor,
+    except: { component: node.component, from: node.from },
+    title: `Swap ${node.component} for`,
+  });
+  if (picked) {
+    await swapInstance(sel, picked);
+  }
+};
+
 /**
  * Nodes of a page, siblings, made an app component (ADR 0041): they become its tree, and an
  * instance of it takes their place, which other pages can place too.
@@ -552,6 +575,8 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
     }
     case "detach":
       return ensureEditable() && detachInstances(sel);
+    case "swap":
+      return swapFromMenu(sel);
     case "link":
       return setLink(sel, act.to);
     case "linkUrl":

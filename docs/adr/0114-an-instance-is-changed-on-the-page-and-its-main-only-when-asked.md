@@ -13,6 +13,9 @@ of 0041 stands: properties, slots, variants, nesting, Detach and implementing.
 > Amended by [0184](0184-an-element-goes-to-the-chat-only-when-added.md), 2026-12-02: the
 > innermost layer is Alt-click everywhere and Ctrl-click on a Mac; ⌘-click (Ctrl elsewhere) adds
 > to the chat.
+>
+> Amended by [0192](0192-an-instance-is-swapped-for-another-component.md), 2026-12-02: a nested
+> instance's component is a field an instance override may set (a swap), not its structure.
 
 ## Context
 

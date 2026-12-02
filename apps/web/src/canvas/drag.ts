@@ -8,14 +8,20 @@
  * the answer is read off them, and only the rectangles are asked of the preview.
  *
  * Alt copies instead of moving, as it does in every design tool. With the grid on, what lands on
- * the canvas lands on the grid, unless ⌘/Ctrl is held.
+ * the canvas lands on the grid, unless ⌘/Ctrl is held. A component from the Library dragged with
+ * Alt held over an instance swaps it for itself (ADR 0192): the page's instance under the pointer,
+ * or with ⌘/Ctrl too, the innermost, a layer of another.
  */
 
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
+import { type ComponentMeta, metaOf } from "@ultrapaint/contracts/catalogue";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Rect } from "@ultrapaint/contracts/preview";
 import { runsInRow } from "@ultrapaint/design-document/css";
-import { isLayerOf } from "@ultrapaint/design-document/instance-layers";
+import {
+  findLayer,
+  isLayerOf,
+} from "@ultrapaint/design-document/instance-layers";
 import {
   canvasDocOf,
   childrenOf,
@@ -30,9 +36,15 @@ import {
   nodesOf,
   type Place,
 } from "../lib/node-actions.ts";
+import { placesComponent, swapInstance } from "../lib/swap.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
-import { holdsChildren } from "../state/components.ts";
-import { docOfFrame, rootOfFrame, useDocuments } from "../state/documents.ts";
+import { holdsChildren, useComponents } from "../state/components.ts";
+import {
+  appFileOf,
+  docOfFrame,
+  rootOfFrame,
+  useDocuments,
+} from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf } from "../state/frame-ref.ts";
 import { holdUntil } from "../state/page-layout.ts";
@@ -72,7 +84,12 @@ export type Dragged =
       /** Where it was when the drag began. */
       origin: { x: number; y: number };
     }
-  | { kind: "new"; name: string };
+  | {
+      /** Where the component is imported from, for a Library drag: what an Alt swap places. */
+      from?: string;
+      kind: "new";
+      name: string;
+    };
 
 /** Where a drop would land, with what to draw for it; coordinates are the canvas's own. */
 export type Drop =
@@ -95,7 +112,12 @@ export type Drop =
         readonly origin: { readonly x: number; readonly y: number };
       };
     }
-  | { kind: "canvas" };
+  | { kind: "canvas" }
+  /** An instance swapped for the component dragged from the Library (ADR 0192), outlined. */
+  | { frame: string; kind: "swap"; nodeId: string; rect: Rect };
+
+/** Where a drop puts what it carries: anywhere but in place of an instance. */
+export type PlacingDrop = Exclude<Drop, { kind: "swap" }>;
 
 /**
  * A picture of what a Library drag carries, drawn as it would land (ADR 0189): its own size on
@@ -233,7 +255,7 @@ const placingIn = (
   group: DesignNode,
   own: Rect,
   exclude: readonly string[]
-): Drop => {
+): PlacingDrop => {
   const children = childrenOf(group);
   const at = children.findIndex((c) => exclude.includes(c.id));
   const others = children.filter((c) => !exclude.includes(c.id));
@@ -267,7 +289,7 @@ export const dropInside = (
   frame: Box,
   px: number,
   py: number
-): Drop => {
+): PlacingDrop => {
   const boxes = children.map((c) => {
     const r = rects[c.id];
     return r ? offset(r, frame) : null;
@@ -321,7 +343,11 @@ const edgeOf = (node: DesignNode, holds: boolean) => {
 };
 
 /** The drop one node offers: beside it near its edges, else inside it when it holds others. */
-export const dropAt = (spot: Spot, px: number, py: number): Drop | null => {
+export const dropAt = (
+  spot: Spot,
+  px: number,
+  py: number
+): PlacingDrop | null => {
   const { exclude, frame, frameId, node, parent } = spot;
   const holds = holdsChildren(node);
   const inner = holds
@@ -386,7 +412,7 @@ const placementIn = (
   px: number,
   py: number,
   dragged: Dragged
-): Drop | null => {
+): PlacingDrop | null => {
   const s = useEditor.getState();
   const frame = allFrames()[frameId];
   const root = rootOfFrame(useDocuments.getState().docs, s.canvas, frameId);
@@ -484,13 +510,82 @@ export const moveDrag = (
   const p = canvasPoint(clientX, clientY);
   useDrag.setState({
     copy: alt,
-    drop: resolveDrop(p.x, p.y, dragged),
+    drop: resolveDrop(p.x, p.y, dragged, alt, free),
     free,
     pointer: p,
   });
 };
 
-const resolveDrop = (x: number, y: number, dragged: Dragged): Drop | null => {
+/**
+ * The instance a Library drag with Alt held would swap (ADR 0192): of those under the pointer, the
+ * innermost of the page's own, or with ⌘/Ctrl (`deep`) the innermost of all, a layer of another
+ * instance included. None over what is no instance, over an instance of the component dragged,
+ * or on a board, which is no page.
+ */
+const swapAt = (
+  frameId: string,
+  px: number,
+  py: number,
+  meta: ComponentMeta,
+  deep: boolean
+): Extract<Drop, { kind: "swap" }> | null => {
+  const frame = allFrames()[frameId];
+  const root = rootOfFrame(
+    useDocuments.getState().docs,
+    useEditor.getState().canvas,
+    frameId
+  );
+  if (!(frame && root) || frameRefOf(frameId).kind === "board") {
+    return null;
+  }
+  const instanceOf = (id: string) => {
+    const node = findLayer(root, id, appFileOf);
+    return node?.type === "instance" ? node : null;
+  };
+  const swapped = frameOf(frameId)
+    .hitTest(px - frame.x, py - frame.y)
+    .findLast(
+      (at) => (deep || !isLayerOf(root, at)) && instanceOf(at) !== null
+    );
+  const rect = swapped && frameOf(frameId).measure([swapped])[swapped];
+  const instance = swapped ? instanceOf(swapped) : null;
+  if (!(swapped && rect && instance) || placesComponent(instance, meta)) {
+    return null;
+  }
+  return {
+    frame: frameId,
+    kind: "swap",
+    nodeId: swapped,
+    rect: offset(rect, frame),
+  };
+};
+
+/** Where a drop would land: in place of an instance, for a Library drag with Alt held over one. */
+const resolveDrop = (
+  x: number,
+  y: number,
+  dragged: Dragged,
+  alt: boolean,
+  deep: boolean
+): Drop | null => {
+  const meta =
+    alt && dragged.kind === "new" && dragged.from !== undefined
+      ? metaOf(useComponents.getState().catalogue, {
+          component: dragged.name,
+          from: dragged.from,
+        })
+      : undefined;
+  const frameId = meta && frameAt(x, y);
+  const swap = meta && frameId && swapAt(frameId, x, y, meta, deep);
+  return swap || placingDropAt(x, y, dragged);
+};
+
+/** Where what is dragged would be put at this canvas point, in a page or on the canvas. */
+const placingDropAt = (
+  x: number,
+  y: number,
+  dragged: Dragged
+): PlacingDrop | null => {
   const except = dragged.kind === "loose" ? dragged.frame : undefined;
   const frameId = frameAt(x, y, except);
   if (!frameId) {
@@ -516,7 +611,7 @@ const round = (p: { x: number; y: number }) => ({
  * that point of the group (ADR 0176).
  */
 export const placeOfDrop = (
-  drop: Drop,
+  drop: PlacingDrop,
   at: { x: number; y: number }
 ): Place => {
   if (drop.kind === "canvas") {
@@ -550,6 +645,28 @@ export const endDrag = async (created?: DesignNode) => {
 };
 
 /**
+ * Something new let go: a component from the Library swapped for the instance outlined (ADR 0192),
+ * or inserted where it lands, and noted in Recent once it has.
+ */
+const landNew = async (
+  drop: Drop | null,
+  at: { x: number; y: number },
+  created: DesignNode | undefined
+) => {
+  if (drop?.kind === "swap") {
+    const meta =
+      created?.type === "instance"
+        ? metaOf(useComponents.getState().catalogue, created)
+        : undefined;
+    if (meta) {
+      await swapInstance({ frame: drop.frame, nodeId: drop.nodeId }, meta);
+    }
+  } else if (drop && created) {
+    noteLanded(created)(await insertNodesAt(placeOfDrop(drop, at), [created]));
+  }
+};
+
+/**
  * What a drop does: a node from the Library inserted, one dragged copied or moved. A node on
  * the canvas let go over the canvas moves to where it was let go.
  */
@@ -565,11 +682,7 @@ const carryOut = async (
     return;
   }
   if (dragged.kind === "new") {
-    if (drop && created) {
-      noteLanded(created)(
-        await insertNodesAt(placeOfDrop(drop, at), [created])
-      );
-    }
+    await landNew(drop, at, created);
     return;
   }
   const { frame } = dragged;
@@ -584,7 +697,7 @@ const carryOut = async (
   const place =
     dragged.kind === "loose" && drop?.kind !== "into"
       ? ({ at, kind: "canvas" } as const)
-      : drop && placeOfDrop(drop, at);
+      : drop && drop.kind !== "swap" && placeOfDrop(drop, at);
   if (!place) {
     return;
   }
@@ -608,4 +721,4 @@ const carryOut = async (
 
 /** Where something new put at this canvas point would land. */
 export const placementAt = (x: number, y: number) =>
-  resolveDrop(x, y, { kind: "new", name: "" });
+  placingDropAt(x, y, { kind: "new", name: "" });

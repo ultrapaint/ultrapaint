@@ -68,6 +68,17 @@ const answers = vi.hoisted(() => ({
   prompt: "Typed" as string | null,
 }));
 
+/** The component Swap component… is answered with (ADR 0192): none, as dismissed. */
+const picked = vi.hoisted(() => ({ name: null as string | null }));
+vi.mock("../components/component-picker.tsx", async (original) => ({
+  ...(await original<typeof import("../components/component-picker.tsx")>()),
+  pickComponent: () =>
+    Promise.resolve(
+      useComponents.getState().catalogue.find((c) => c.name === picked.name) ??
+        null
+    ),
+}));
+
 vi.mock("../components/dialogs.tsx", async (original) => ({
   ...(await original<typeof import("../components/dialogs.tsx")>()),
   confirmDialog: () => Promise.resolve(answers.confirm),
@@ -1077,6 +1088,7 @@ const EVERY_ACTION = {
     rename: true,
     selectLayerUnder: true,
     selectParent: true,
+    swap: true,
     unwrap: true,
     variations: true,
     viewCode: true,
@@ -1121,6 +1133,36 @@ const EVERY_ACTION = {
 } satisfies {
   [A in MenuAction as A["on"]]: Record<A["act"]["kind"], true>;
 };
+
+describe("Swap component… (ADR 0192)", () => {
+  beforeEach(setUp);
+
+  it("replaces the instance with the component picked, in place, keeping its id", async ({
+    onTestFinished,
+  }) => {
+    picked.name = "Badge";
+    onTestFinished(() => {
+      picked.name = null;
+    });
+    await choose(nodeAt(HOME, "promo"), { kind: "swap" });
+    expect(lastEdit()).toEqual({
+      label: "Swap for Badge",
+      ops: [
+        expect.objectContaining({
+          doc: HOME,
+          ids: ["promo"],
+          node: expect.objectContaining({ component: "Badge", id: "promo" }),
+          op: "replace",
+        }),
+      ],
+    });
+  });
+
+  it("changes nothing when the picker is dismissed", async () => {
+    await choose(nodeAt(HOME, "promo"), { kind: "swap" });
+    expect(sent("documents.apply")).toEqual([]);
+  });
+});
 
 /** Targets whose menus between them hold every kind of action. */
 const everyTarget = (): MenuTarget[] => [

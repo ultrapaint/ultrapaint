@@ -148,6 +148,8 @@ export type NodeAction =
   /** An app component's instance: its component edited in place, or the instance detached from it (ADR 0041). */
   | { kind: "editComponent" }
   | { kind: "detach" }
+  /** An instance swapped for another component, picked from the catalogue (ADR 0192). */
+  | { kind: "swap" }
   /** Leads to a page, by its file, or `back`; `null` takes the link away. */
   | { kind: "link"; to: string | null }
   /** Asks for a URL or another site to lead to. */
@@ -357,7 +359,10 @@ const frameEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   ];
 };
 
-/** An instance's own: an app component's edited or detached. */
+/**
+ * An instance's own: an app component's edited or detached, and any instance swapped for another
+ * component, one at a time and on a page only (ADR 0192).
+ */
 const instanceEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const { node } = f;
   if (node.type !== "instance") {
@@ -370,6 +375,8 @@ const instanceEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
       item({ kind: "editComponent" }, "Edit main component", {
         disabled: several,
       }),
+    f.frame.kind !== "board" &&
+      item({ kind: "swap" }, "Swap component…", { disabled: several }),
     // A nested instance is detached in its main component, never on the page (ADR 0114).
     app && f.layer !== true && item({ kind: "detach" }, "Detach"),
   ];

@@ -28,6 +28,7 @@ import { Toolbar } from "./canvas/toolbar.tsx";
 import { WordsLinkPopover } from "./canvas/words-link.tsx";
 import { BackToCanvas } from "./components/back-to-canvas.tsx";
 import { CommandPalette } from "./components/command-palette.tsx";
+import { ComponentPicker } from "./components/component-picker.tsx";
 import { ContextMenuHost } from "./components/context-menu-host.tsx";
 import { DialogHost } from "./components/dialogs.tsx";
 import { preloadMarkdown } from "./components/markdown.tsx";
@@ -828,6 +829,7 @@ export const App = () => {
         <DialogHost />
         <ShortcutSheet />
         <CommandPalette />
+        <ComponentPicker />
         <ContextMenuHost />
         <WordsLinkPopover />
         <Toaster

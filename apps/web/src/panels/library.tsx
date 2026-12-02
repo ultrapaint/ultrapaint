@@ -10,7 +10,6 @@
  * (rows, columns, text, images) are the tools' Insert menu's.
  */
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
-import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -56,6 +55,7 @@ import { IconButton } from "../components/icon-button.tsx";
 import { NoFolder } from "../components/no-folder.tsx";
 import { PanelEmpty, PanelFailed } from "../components/panel.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { librarySections } from "../lib/library-sections.ts";
 import { insertComponent, makeAppOf } from "../lib/menu-actions.ts";
 import { insertTarget } from "../lib/node-actions.ts";
 import { openBoard, useBoard } from "../state/board.ts";
@@ -139,9 +139,11 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
       return;
     }
     e.dataTransfer.effectAllowed = "copy";
-    e.dataTransfer.setData(LIBRARY_MIME, JSON.stringify(make()));
+    const node = make();
+    e.dataTransfer.setData(LIBRARY_MIME, JSON.stringify(node));
     hideBrowserDragImage(e);
-    beginDrag({ kind: "new", name }, e.clientX, e.clientY, false);
+    const from = node.type === "instance" ? node.from : undefined;
+    beginDrag({ from, kind: "new", name }, e.clientX, e.clientY, false);
     drawDragPicture(make, name);
   },
 });
@@ -521,46 +523,6 @@ const useThumbnails = (
   }, [active, loaded, key, names]);
 
   return { failed, thumbnails };
-};
-
-interface Section {
-  readonly items: readonly ComponentMeta[];
-  readonly title: string;
-}
-
-/**
- * The catalogue's components matching a search, in the Library's two sections, each by name; with
- * no search, the components placed last (`recent`, newest first) lead them as Recent, when there
- * are any.
- */
-const librarySections = (
-  components: readonly ComponentMeta[],
-  query: string,
-  recent: readonly string[] = []
-): readonly Section[] => {
-  const q = query.trim().toLowerCase();
-  const found = components
-    .filter(
-      (c) =>
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q)
-    )
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const placed = q
-    ? []
-    : recent.flatMap((name) => components.find((c) => c.name === name) ?? []);
-  return [
-    ...(placed.length > 0 ? [{ items: placed, title: "Recent" }] : []),
-    {
-      items: found.filter((c) => c.importFrom === APP_FROM),
-      title: "App components",
-    },
-    {
-      items: found.filter((c) => c.importFrom !== APP_FROM),
-      title: "System components",
-    },
-  ];
 };
 
 /**

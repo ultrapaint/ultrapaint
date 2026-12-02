@@ -705,3 +705,55 @@ describe("the Library's menu", () => {
     expect(find(defaultLook, "resetLook")).toBeUndefined();
   });
 });
+
+describe("Swap component… (ADR 0192)", () => {
+  const instance: DesignNode = {
+    component: "Button",
+    from: "@ultrapaint/system",
+    id: "save",
+    type: "instance",
+  };
+
+  it("is offered on an instance", () => {
+    expect(find(nodeEntries(facts({ node: instance })), "swap")).toMatchObject({
+      label: "Swap component…",
+    });
+  });
+
+  it("sits after Edit main component and before Detach", () => {
+    const app = { ...instance, component: "Shell", from: "#app" } as DesignNode;
+    const order = kinds(nodeEntries(facts({ node: app })));
+    expect(
+      order.slice(order.indexOf("editComponent"), order.indexOf("detach") + 1)
+    ).toEqual(["editComponent", "swap", "detach"]);
+  });
+
+  it("is offered on an instance that is a layer of another", () => {
+    expect(
+      find(nodeEntries(facts({ layer: true, node: instance })), "swap")
+    ).toBeDefined();
+  });
+
+  it("is not offered on what is no instance", () => {
+    expect(find(nodeEntries(facts()), "swap")).toBeUndefined();
+  });
+
+  it("is not offered on a board, which is no page", () => {
+    const onBoard = facts({
+      frame: {
+        item: "Promo",
+        kind: "board",
+        name: "component",
+        view: "library",
+      },
+      node: instance,
+    });
+    expect(find(nodeEntries(onBoard), "swap")).toBeUndefined();
+  });
+
+  it("swaps one instance at a time", () => {
+    expect(
+      find(nodeEntries(facts({ count: 2, node: instance })), "swap")
+    ).toMatchObject({ disabled: true });
+  });
+});
