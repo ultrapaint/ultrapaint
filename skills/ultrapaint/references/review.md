@@ -106,6 +106,7 @@ each gap. A row that matches is a finding: report where it is, the row's id and 
 | S9 | An empty state that doesn't say it is empty | "None yet" and the action that fills it |
 | S10 | A destructive action beside safe ones, in their style | Apart: the row's menu or the destructive variant, with its undo |
 | S11 | A confirm for what can be undone | Act, and offer the undo; a confirm's title names what is lost |
+| S12 | A list drawn at its sample's count, nothing for what it really reaches; or pages, search or "See all" on a list that stays small | Its range held against its place: the way past what fits where it can outgrow it, its empty state; a list that stays small drawn whole |
 
 ## Usability
 

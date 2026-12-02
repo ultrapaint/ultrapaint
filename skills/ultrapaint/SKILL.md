@@ -320,7 +320,8 @@ says what the content already shows is noise: remove it, rather than shrinking o
 ### States
 
 - Draw the states the content implies: text it does not author (empty, one word, typical, long,
-  one unbreakable string); a list (none, one, the real count, ten times it); the network (loading
+  one unbreakable string); a list (how many it can really hold, against its place: drawn whole
+  if that fits, else a way past what fits; its empty state); the network (loading
   and the error); input (field errors, submitting); a change (success, the confirmation or undo).
 - An empty state says it is empty and offers the action that fills it; three or four suggestions
   at most.
@@ -331,7 +332,7 @@ says what the content already shows is noise: remove it, rather than shrinking o
 - What can be undone acts and offers the undo; a confirmation names what is lost.
 - In a run of steps (a build, an import, a checkout), the steps that depend on a failed one did
   not run: no tick, no time, marked as not run.
-- More: `references/states.md`, when you draw any state beyond the loaded one.
+- More: `references/states.md`, when you draw a list or any state beyond the loaded one.
 
 ### Usability
 

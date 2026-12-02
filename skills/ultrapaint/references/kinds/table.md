@@ -58,7 +58,9 @@ Open with it, before the first element: `references/components.md`, `references/
 
 ## Pagination and the edge
 
-- Enough varied rows to read as data, then the edge: it scrolls, pages, or offers "Show 12 more".
+- Enough varied rows to read as data. The edge only once the table can pass a page: it pages, loads
+  more, or offers "Show 12 more"; a table that stays short has none (`references/states.md`, "Lists
+  know their range").
 - Pages: "Page 1 of 10" with Previous and Next; numbered pages with an ellipsis for long sets; a
   rows-per-page select only where people change it.
 
