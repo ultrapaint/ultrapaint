@@ -38,8 +38,8 @@ an iOS screen with a home indicator, the system bar's own height on Android. "Th
 that inset's top.
 
 - **Scrolling content** may pass under the zone, but its last item must scroll clear of it.
-- **A control with no bar behind it** ends 16–24 pt above the zone. Its bottom edge sits 50–58 pt
-from the screen edge.
+- **A control with no bar behind it** ends 16–24 pt above the zone. On iOS its bottom edge sits 50–58
+pt from the screen's edge; on Android, the system bar's height plus 16–24 pt.
 - **A docked tab or action bar** runs its own fill under the home indicator to the screen edge, with
 its controls and labels above the line. Never stop the fill at the line and leave a strip of
 page ground beneath it.
