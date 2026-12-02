@@ -1114,7 +1114,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         title="Your code"
       >
         <Row
-          description="The app designs are built in, with its package.json. None is needed to design."
+          description="Your app’s folder, the one with its package.json. Optional."
           htmlFor="settings-resolve"
           layout="field"
           message={messageAt("application")}
@@ -1138,7 +1138,6 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           />
         </Row>
         <Row
-          description="Folders whose components agents may use."
           htmlFor="settings-libs"
           layout="field"
           message={messageAt("components")}
