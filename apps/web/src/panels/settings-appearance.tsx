@@ -1,8 +1,8 @@
 /**
- * Settings › Appearance: the editor's theme and accent, the canvas's grid, comments and wheel, what
- * a click on a component does, and
- * the interface's text size, contrast, motion and how an agent's work is marked. The person's, in
- * every project, kept in the browser and drawn at once; the designs keep their own look.
+ * Settings › Appearance: the editor's theme and accent, the canvas's grid, comments and wheel,
+ * what a click on a component does, and the interface's text size, contrast, motion and how an
+ * agent's work is marked. The person's, in every project, kept in the browser and drawn at once;
+ * the designs keep their own look.
  */
 import { Check } from "lucide-react";
 import type * as React from "react";

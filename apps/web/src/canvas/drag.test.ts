@@ -3,6 +3,7 @@ import "../testing/fake-browser.ts";
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Rect } from "@ultrapaint/contracts/preview";
+import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { catalogueOf } from "@ultrapaint/system-components/catalogue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,6 +16,7 @@ import { useComponents } from "../state/components.ts";
 import { editFrameAs } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useIsolation } from "../state/isolation.ts";
+import { useProject } from "../state/project.ts";
 import { select } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import {
@@ -23,7 +25,6 @@ import {
   dropAt,
   dropInside,
   endDrag,
-  landingPoint,
   moveDrag,
   showDragPicture,
   useDrag,
@@ -389,11 +390,15 @@ describe("a node dragged out of an app component's tree on its board (ADR 0045)"
 });
 
 describe("a Library drag's picture (ADR 0189)", () => {
-  afterEach(() => cancelDrag());
+  const initialProject = useProject.getState();
+  afterEach(() => {
+    cancelDrag();
+    useProject.setState(initialProject, true);
+  });
 
   const picture = { height: 40, src: "data:image/png;base64,", width: 120 };
 
-  it("is held by its middle once drawn, so it lands where it is drawn", () => {
+  it("is held by its middle once drawn", () => {
     beginDrag({ kind: "new", name: "Card" }, 0, 0, false);
     expect(useDrag.getState().picture).toBeNull();
     showDragPicture("Card", picture);
@@ -401,22 +406,53 @@ describe("a Library drag's picture (ADR 0189)", () => {
       grab: { x: 60, y: 20 },
       picture,
     });
-    useDrag.setState({ free: true, pointer: { x: 300, y: 200 } });
-    const { free, grab, pointer } = useDrag.getState();
-    expect(landingPoint(pointer, grab, free, false)).toEqual({
-      x: 240,
-      y: 180,
-    });
   });
 
-  it("is not given to a drag it was not drawn for, nor kept past one", () => {
+  it("lands on the canvas where it is drawn, its middle under the pointer", async () => {
+    fakeApi.reset();
+    fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
+    useProject.setState({
+      info: { ...initialProject.info, configured: true },
+      settings: defaultSettings("/repo"),
+    });
+    useEditor.setState({
+      canvas: "main",
+      view: { x: 0, y: 0, zoom: 1 },
+      workspace: "design",
+    });
+    const card: DesignNode = {
+      component: "Card",
+      from: "#app",
+      id: "n1",
+      type: "instance",
+    };
+    beginDrag({ kind: "new", name: "Card" }, 0, 0, false);
+    showDragPicture("Card", picture);
+    // Off the grid, over the ground, where nothing else is.
+    moveDrag(300, 200, false, true);
+    expect(useDrag.getState().drop).toEqual({ kind: "canvas" });
+    await endDrag(card);
+    const apply = fakeApi.calls.find((c) => c.method === "documents.apply");
+    expect(JSON.stringify(apply?.input)).toContain('"x":240,"y":180');
+  });
+
+  it("is not given to a drag of another component", () => {
     beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
     showDragPicture("Card", picture);
     expect(useDrag.getState().picture).toBeNull();
-    showDragPicture("Badge", picture);
+  });
+
+  it("is not given to a drag that has ended", () => {
+    beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
     cancelDrag();
     showDragPicture("Badge", picture);
     expect(useDrag.getState().picture).toBeNull();
+  });
+
+  it("is not kept for the next drag", () => {
+    beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
+    showDragPicture("Badge", picture);
+    cancelDrag();
     beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
     expect(useDrag.getState().picture).toBeNull();
   });

@@ -136,6 +136,17 @@ describe("the Library's grid", () => {
     expect(drawSpecimen.mock.calls.length).toBe(first * 2);
   });
 
+  it("opens a component's board from a click on its tile, by default (ADR 0189)", async () => {
+    act(() => mounted.render(<Library />));
+    await settled();
+    act(() => tile("Button")?.click());
+    expect(insertNode).not.toHaveBeenCalled();
+    expect(useBoard.getState().open).toEqual({
+      item: "Button",
+      view: "library",
+    });
+  });
+
   it("inserts a component from a click on its name, which is part of its tile", async () => {
     clickInserts();
     act(() => mounted.render(<Library />));
@@ -162,56 +173,85 @@ describe("Components, one panel (ADR 0185)", () => {
   const action = (label: string) =>
     container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
-  it("opens a component's board from a click on the page canvas, lit, and inserts it from its hover action (ADR 0189)", () => {
+  const onListPage = () => {
     localStorage.setItem(VIEW_KEY, "list");
     act(() => mounted.render(<Library />));
-    act(() => action("Insert Card")?.click());
-    expect(insertNode).toHaveBeenCalledOnce();
-    expect(useBoard.getState().open).toBeNull();
+  };
+
+  it("opens a component's board from a click on a page, by default (ADR 0189)", () => {
+    onListPage();
     act(() => rowNamed("Button")?.click());
-    expect(insertNode).toHaveBeenCalledOnce();
+    expect(insertNode).not.toHaveBeenCalled();
     expect(useBoard.getState().open).toEqual({
       item: "Button",
       view: "library",
     });
+  });
+
+  it("lights the row of the component whose board is open", () => {
+    onListPage();
+    act(() => rowNamed("Button")?.click());
     expect(lit()).toEqual(["Button"]);
   });
 
-  it("inserts a component from a click when the person chose so, and opens its board from its hover action", () => {
+  it("inserts a component from its hover action, by default (ADR 0189)", () => {
+    onListPage();
+    act(() => action("Insert Card")?.click());
+    expect(insertNode).toHaveBeenCalledOnce();
+    expect(useBoard.getState().open).toBeNull();
+  });
+
+  it("inserts a component from a click when the person chose so (ADR 0189)", () => {
     clickInserts();
-    localStorage.setItem(VIEW_KEY, "list");
-    act(() => mounted.render(<Library />));
-    expect(action("Insert Button")).toBeNull();
+    onListPage();
     act(() => rowNamed("Button")?.click());
     expect(insertNode).toHaveBeenCalledOnce();
+    expect(useBoard.getState().open).toBeNull();
+  });
+
+  it("opens a component's board from its hover action when a click inserts it", () => {
+    clickInserts();
+    onListPage();
+    expect(action("Insert Button")).toBeNull();
     act(() => action("Open Button")?.click());
     expect(useBoard.getState().open).toEqual({
       item: "Button",
       view: "library",
     });
-    expect(lit()).toEqual(["Button"]);
   });
 
-  it("opens a component's board from its row on a board view, whatever the person chose, and the Overview from the top", () => {
-    clickInserts();
-    localStorage.setItem(VIEW_KEY, "list");
-    useBoard.setState({ open: { item: "Button", view: "library" } });
-    act(() => mounted.render(<Library />));
-    act(() => rowNamed("Badge")?.click());
-    expect(insertNode).not.toHaveBeenCalled();
-    // No page to insert into: the row has no other action.
-    expect(action("Open Badge")).toBeNull();
-    expect(action("Insert Badge")).toBeNull();
-    expect(useBoard.getState().open).toEqual({
-      item: "Badge",
-      view: "library",
+  describe("on a board view", () => {
+    const onBoard = () => {
+      clickInserts();
+      useBoard.setState({ open: { item: "Button", view: "library" } });
+      onListPage();
+    };
+
+    it("opens a component's board from its row, whatever the person chose", () => {
+      onBoard();
+      act(() => rowNamed("Badge")?.click());
+      expect(insertNode).not.toHaveBeenCalled();
+      expect(useBoard.getState().open).toEqual({
+        item: "Badge",
+        view: "library",
+      });
     });
-    act(() =>
-      [...container.querySelectorAll<HTMLElement>("button")]
-        .find((b) => b.textContent === "Overview")
-        ?.click()
-    );
-    expect(lit()).toEqual(["Overview"]);
+
+    it("gives a row no hover action: there is no page to insert into", () => {
+      onBoard();
+      expect(action("Open Badge")).toBeNull();
+      expect(action("Insert Badge")).toBeNull();
+    });
+
+    it("opens the Overview from the top row", () => {
+      onBoard();
+      act(() =>
+        [...container.querySelectorAll<HTMLElement>("button")]
+          .find((b) => b.textContent === "Overview")
+          ?.click()
+      );
+      expect(lit()).toEqual(["Overview"]);
+    });
   });
 });
 

@@ -5,6 +5,10 @@ boards), 0058 (the place switch), 0075 (how the prototype is entered), 0106 (Pro
 rail, no switch to carry its sign) and 0127 (what the right panel's top row holds). Follows 0102
 (the editor designed with the design skill). Story: UP-321.
 
+> Amended by [0189](0189-a-click-on-a-component-is-the-persons-choice.md), 2026-12-02: a click
+> on a component on the page canvas opens its board by default, or inserts it as the person
+> chooses; the Overview is a row like the components'.
+
 ## Context
 
 A switch at the top of the canvas held three places: **Canvas**, **Design system** and

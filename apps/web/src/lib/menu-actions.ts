@@ -805,15 +805,19 @@ const componentOrigin = (name: string) => {
   };
 };
 
+/** Inserts a component into the selection, or the page; noted as Recent once it lands. */
+export const insertComponent = (make: () => DesignNode) => {
+  const node = make();
+  return Promise.resolve(insertNode(node)).then(noteLanded(node));
+};
+
 const runComponent = (
   target: TargetOf<"component">,
   act: ComponentAction
 ): unknown => {
   switch (act.kind) {
-    case "insert": {
-      const node = target.make();
-      return Promise.resolve(insertNode(node)).then(noteLanded(node));
-    }
+    case "insert":
+      return insertComponent(target.make);
     case "insertCanvas": {
       const node = target.make();
       return insertOnCanvas(node).then(noteLanded(node));

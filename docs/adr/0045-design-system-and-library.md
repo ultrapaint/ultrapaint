@@ -18,6 +18,10 @@ are in `GLOSSARY.md`.
 > the page canvas and every board view (the prototype keeps its Pages), the boards shown over the
 > page canvas until Back to canvas.
 
+> Amended by [0189](0189-a-click-on-a-component-is-the-persons-choice.md), 2026-12-02: a click
+> on a component in Components opens its board by default, or inserts it as the person chooses
+> (`componentClick`); the other is the row's hover action, and a drag is drawn by the editor.
+
 ## Context
 
 The design system has one panel, the width of the rail's column: swatches, type specimens and

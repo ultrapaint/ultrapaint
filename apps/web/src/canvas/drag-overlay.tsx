@@ -5,7 +5,13 @@ import { useInv } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useEditor } from "../state/editor.ts";
 import { boxOf, isCreateTool, useCreate } from "./create-tool.ts";
-import { landingPoint, nodesDragged, offsetInDrag, useDrag } from "./drag.ts";
+import {
+  type DragPicture,
+  landingPoint,
+  nodesDragged,
+  offsetInDrag,
+  useDrag,
+} from "./drag.ts";
 
 /** The canvas's own blue: what is dragged or drawn is what will be selected. */
 const BRAND = "var(--selection)";
@@ -19,8 +25,8 @@ export const OVER_FRAMES = { zIndex: 2 };
 
 /**
  * What a drag looks like: the element following the pointer as an outline, a component from the
- * Library as its picture once drawn, and where it would land. Drawn in the canvas's own coordinates, so it zooms with the frames; strokes and labels
- * keep their size on screen.
+ * Library as its picture once drawn, and where it would land. Drawn in the canvas's own
+ * coordinates, so it zooms with the frames; strokes and labels keep their size on screen.
  */
 export const DragOverlay = () => {
   const inv = useInv();
@@ -84,41 +90,82 @@ export const DragOverlay = () => {
             </div>
           );
         })}
-      {dragged.kind === "new" && picture && drop ? (
-        // The component itself, as it would land (ADR 0189).
-        <div
-          className="absolute rounded-sm"
-          style={{
-            height: picture.height,
-            left: at.x,
-            outline: `${1.5 * inv}px dashed ${BRAND}`,
-            top: at.y,
-            width: picture.width,
-          }}
-        >
-          <img
-            alt=""
-            className="size-full opacity-80"
-            draggable={false}
-            height={picture.height}
-            src={picture.src}
-            width={picture.width}
-          />
-          {label ? <Tag inv={inv}>{label}</Tag> : null}
-        </div>
-      ) : null}
-      {dragged.kind === "new" && !(picture && drop) && label && (
-        <div
-          className="absolute"
-          style={{ left: pointer.x, top: pointer.y + 16 * inv }}
-        >
-          <Tag inv={inv}>{label}</Tag>
-        </div>
+      {dragged.kind === "new" && (
+        <NewOnCanvas
+          at={at}
+          fromLibrary={dragged.name !== ""}
+          inv={inv}
+          label={label}
+          landing={drop !== null}
+          picture={picture}
+          pointer={pointer}
+        />
       )}
       {drop?.kind === "into" && drop.box && <Box inv={inv} rect={drop.box} />}
       {drop?.kind === "into" && drop.line && (
         <Line inv={inv} rect={drop.line} />
       )}
+    </div>
+  );
+};
+
+/**
+ * Something new dragged over the canvas. Where it would land, a component from the Library is
+ * itself, faded and outlined, labelled with where it lands (ADR 0189), once its picture is drawn,
+ * and the label under the pointer until then. Where it would not, the Library's chip says what it
+ * is (`DragChip`) and the canvas draws nothing; a drag from outside the editor keeps its label.
+ */
+const NewOnCanvas = ({
+  at,
+  fromLibrary,
+  inv,
+  label,
+  landing,
+  picture,
+  pointer,
+}: {
+  at: { x: number; y: number };
+  fromLibrary: boolean;
+  inv: number;
+  label: string | null;
+  landing: boolean;
+  picture: DragPicture | null;
+  pointer: { x: number; y: number };
+}) => {
+  if (picture && landing) {
+    return (
+      <div
+        className="absolute rounded-sm"
+        data-drag-picture
+        style={{
+          height: picture.height,
+          left: at.x,
+          outline: `${1.5 * inv}px dashed ${BRAND}`,
+          top: at.y,
+          width: picture.width,
+        }}
+      >
+        <img
+          alt=""
+          className="size-full opacity-80"
+          draggable={false}
+          height={picture.height}
+          src={picture.src}
+          width={picture.width}
+        />
+        {label ? <Tag inv={inv}>{label}</Tag> : null}
+      </div>
+    );
+  }
+  if (!label || (fromLibrary && !landing)) {
+    return null;
+  }
+  return (
+    <div
+      className="absolute"
+      style={{ left: pointer.x, top: pointer.y + 16 * inv }}
+    >
+      <Tag inv={inv}>{label}</Tag>
     </div>
   );
 };

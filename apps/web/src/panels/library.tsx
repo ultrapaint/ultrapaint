@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useEffectEvent, useState } from "react";
-import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -43,9 +42,13 @@ import {
   beginDrag,
   cancelDrag,
   LIBRARY_MIME,
-  showDragPicture,
   useDrag,
 } from "../canvas/drag.ts";
+import {
+  DragChip,
+  drawDragPicture,
+  hideBrowserDragImage,
+} from "../canvas/library-drag.tsx";
 import { drawSpecimen, hashOf } from "../canvas/specimens.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
@@ -53,8 +56,8 @@ import { IconButton } from "../components/icon-button.tsx";
 import { NoFolder } from "../components/no-folder.tsx";
 import { PanelEmpty, PanelFailed } from "../components/panel.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { makeAppOf } from "../lib/menu-actions.ts";
-import { insertNode, insertTarget } from "../lib/node-actions.ts";
+import { insertComponent, makeAppOf } from "../lib/menu-actions.ts";
+import { insertTarget } from "../lib/node-actions.ts";
 import { openBoard, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
@@ -68,9 +71,9 @@ import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf, pageOfRef } from "../state/frame-ref.ts";
 import { useDesignLook } from "../state/look.ts";
-import { usePreferences } from "../state/preferences.ts";
+import { type ComponentClick, usePreferences } from "../state/preferences.ts";
 import { reportError, useProject } from "../state/project.ts";
-import { noteLanded, useRecentComponents } from "../state/recent-components.ts";
+import { useRecentComponents } from "../state/recent-components.ts";
 import { ensureEditable } from "../state/setup.ts";
 
 type View = "list" | "grid";
@@ -84,55 +87,15 @@ const nextId = () => makeIdGenerator();
 
 const instanceOf = (c: ComponentMeta) => newInstance(c, nextId());
 
-/** Inserts a component into the selection, or the page; noted as Recent once it lands. */
-const insert = (make: () => DesignNode) => {
-  const node = make();
-  Promise.resolve(insertNode(node)).then(noteLanded(node));
-};
-
 const openComponent = (name: string) =>
   openBoard({ item: name, view: "library" });
 
 /**
- * The browser's own drag picture, a copy of the row, is not shown: a Library drag is drawn by the
- * editor, the chip over the panels and the component itself on the canvas (ADR 0189).
+ * Whether a click on an entry opens its board: as the person chose (ADR 0189), and always on a
+ * board view, where there is no page to insert into.
  */
-const NO_DRAG_IMAGE =
-  typeof Image === "undefined"
-    ? null
-    : Object.assign(new Image(), {
-        src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-      });
-
-/** The size a picture taken at twice the node's size draws the node at. */
-const pictureSize = (src: string) =>
-  new Promise<{ height: number; width: number } | null>((resolve) => {
-    const image = new Image();
-    image.onload = () =>
-      resolve({
-        height: image.naturalHeight / 2,
-        width: image.naturalWidth / 2,
-      });
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
-
-/**
- * Draws the dragged component as it would land, in the canvas's theme, and gives it to the drag
- * if it still goes on. None drawn: the canvas keeps saying where it lands, without the picture.
- */
-const drawDragPicture = async (make: () => DesignNode, name: string) => {
-  const { canvas } = useEditor.getState();
-  const src = await drawSpecimen(
-    make(),
-    useDesignSystem.getState().designSystem,
-    { ...(canvas !== null && { canvas }), scale: 2 }
-  ).catch(() => null);
-  const size = src ? await pictureSize(src) : null;
-  if (src && size) {
-    showDragPicture(name, { ...size, src });
-  }
-};
+const clickOpens = (onBoard: boolean, click: ComponentClick) =>
+  onBoard || click === "open";
 
 /**
  * Everything an entry of the Library does: a click does what the person chose (ADR 0189), opening
@@ -144,13 +107,15 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
   draggable: true,
   onClick: () => {
     if (
-      useBoard.getState().open ||
-      usePreferences.getState().componentClick === "open"
+      clickOpens(
+        useBoard.getState().open !== null,
+        usePreferences.getState().componentClick
+      )
     ) {
       openComponent(name);
       return;
     }
-    insert(make);
+    insertComponent(make);
   },
   onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
     const target: MenuTarget = { kind: "component", make, name };
@@ -175,9 +140,7 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
     }
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData(LIBRARY_MIME, JSON.stringify(make()));
-    if (NO_DRAG_IMAGE && e.dataTransfer.setDragImage) {
-      e.dataTransfer.setDragImage(NO_DRAG_IMAGE, 0, 0);
-    }
+    hideBrowserDragImage(e);
     beginDrag({ kind: "new", name }, e.clientX, e.clientY, false);
     drawDragPicture(make, name);
   },
@@ -201,67 +164,20 @@ const EntryAction = ({
   if (onBoard) {
     return null;
   }
-  const opens = click === "insert";
+  // The action is the one the click is not.
+  const actionOpens = !clickOpens(false, click);
   return (
     <IconButton
-      className="invisible text-muted-foreground group-focus-within/item:visible group-hover/item:visible"
-      onClick={() => (opens ? openComponent(name) : insert(make))}
+      className="invisible text-muted-foreground group-hover/item:visible group-has-[[data-row]:focus-visible]/item:visible"
+      onClick={() =>
+        actionOpens ? openComponent(name) : insertComponent(make)
+      }
       size="icon-sm"
       tabIndex={-1}
-      tooltip={opens ? `Open ${name}` : `Insert ${name}`}
+      tooltip={actionOpens ? `Open ${name}` : `Insert ${name}`}
     >
-      {opens ? <ChevronRight /> : <Plus />}
+      {actionOpens ? <ChevronRight /> : <Plus />}
     </IconButton>
-  );
-};
-
-/**
- * What a Library drag carries over the panels, under the pointer: the component's name, with its
- * picture once drawn. Over the canvas, where it would land, the canvas draws the component
- * instead (`DragOverlay`).
- */
-const DragChip = () => {
-  const dragged = useDrag((s) => s.dragged);
-  const landing = useDrag((s) => s.drop !== null);
-  const picture = useDrag((s) => s.picture);
-  // Where the pointer was last heard, and in which drag.
-  const [at, setAt] = useState<{
-    readonly name: string;
-    readonly x: number;
-    readonly y: number;
-  } | null>(null);
-  const name = dragged?.kind === "new" ? dragged.name : "";
-  useEffect(() => {
-    if (!name) {
-      return;
-    }
-    const follow = (e: DragEvent) =>
-      setAt({ name, x: e.clientX, y: e.clientY });
-    document.addEventListener("dragover", follow);
-    return () => document.removeEventListener("dragover", follow);
-  }, [name]);
-  if (!name || at?.name !== name || landing) {
-    return null;
-  }
-  return createPortal(
-    <div
-      className="pointer-events-none fixed z-50 flex max-w-48 flex-col gap-1 rounded-md bg-popover p-1 font-body-medium text-popover-foreground shadow-md ring-1 ring-border"
-      style={{ left: at.x + 12, top: at.y + 12 }}
-    >
-      {picture ? (
-        <span className="flex h-16 items-center justify-center overflow-hidden rounded-sm bg-specimen p-1">
-          <img
-            alt=""
-            className="max-h-full max-w-full object-contain"
-            height={picture.height}
-            src={picture.src}
-            width={picture.width}
-          />
-        </span>
-      ) : null}
-      <span className="truncate px-1.5">{name}</span>
-    </div>,
-    document.body
   );
 };
 
