@@ -44,7 +44,7 @@ const showCanvas = async (id: string, at?: Omit<GoTo, "canvas">) => {
   }
 };
 
-/** Shows canvas `id`; the one shown already, in Design System mode too, goes back to Canvas mode. */
+/** Shows canvas `id`; the one shown already, from a board view, takes the page canvas back. */
 export const openCanvas = (id: string) => {
   if (useEditor.getState().canvas !== id || useBoard.getState().open) {
     showCanvas(id);

@@ -61,7 +61,7 @@ const Words = ({ text }: { text: string }) =>
 
 const fix = (problems: readonly Problem[]) => startPrompt(fixPrompt(problems));
 
-/** The Sync, where a waiting step is answered: Design System mode's panel, on its Sync view. */
+/** The Sync, where a waiting step is answered: the Design system panel, on its Sync view. */
 const reviewSync = () => {
   useDesignSystemSetup.getState().show(true);
   showLeftPanel("designSystem");

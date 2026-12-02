@@ -6,6 +6,9 @@ the brush-and-bolt of `docs/brand/`. The bar over the tools and the selection's 
 0086 (no bar; the selection drawn as Figma draws it). The right card put away: amended by 0127
 (its tabs' row alone).
 
+> Amended by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: the place switch
+> goes; one rail, Back to canvas, and Play at the top right.
+
 ## Context
 
 The editor had grown screen by screen: cool zinc greys, the system's font (a different face on

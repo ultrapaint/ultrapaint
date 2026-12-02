@@ -2,7 +2,8 @@
  * The board view (ADR 0045, B4): the main area showing the item picked in Design system or the
  * Library as boards, generated documents drawn as frames on a canvas of their own. It is a view
  * of the canvas workspace, not a third workspace: the page canvas is put aside as it was (its
- * camera, its selection, its tool and the left panel shown) and found again on leaving.
+ * camera, its selection and its tool) and found again on leaving, the left panel as it is then
+ * (ADR 0185).
  *
  * While a board view is open the editor's camera is the board's: `useEditor.view`, moved by
  * `camera.ts` as on the page canvas, and the frames it fits and zooms to the boards', laid out
@@ -38,11 +39,9 @@ import { setView, type View, viewportSize } from "./camera.ts";
 import { appComponentOf, useComponents } from "./components.ts";
 import type { useDocuments } from "./documents.ts";
 import {
-  canvasRail,
   type LeftTab,
   type Mode,
   type Selection,
-  systemRail,
   unpicked,
   useEditor,
 } from "./editor.ts";
@@ -77,7 +76,6 @@ interface Size {
 
 /** The page canvas as a board view found it, put back on leaving. */
 interface Left {
-  readonly leftTab: LeftTab;
   readonly mode: Mode;
   readonly picked: Picked;
   readonly view: View;
@@ -100,8 +98,6 @@ interface BoardStore {
   frames: Readonly<Record<string, Box>>;
   /** A guideline's text as it is typed in its inspector, drawn on its board until it is saved. */
   guideDraft: { readonly item: string; readonly text: string } | null;
-  /** The item each view showed last, which its button opens again. */
-  last: Readonly<Partial<Record<BoardView, string>>>;
   /** The page canvas, while a board view is open. */
   left: Left | null;
   /** The board view open; null on the page canvas. */
@@ -122,7 +118,6 @@ export const useBoard = create<BoardStore>(() => ({
   fitting: null,
   frames: {},
   guideDraft: null,
-  last: {},
   left: null,
   open: null,
   picks: {},
@@ -177,7 +172,7 @@ export const editSelectedOnBoard = (frame: string) => {
 const boardKey = (place: BoardPlace) => `${place.view}/${place.item}`;
 
 /** The item a view opens on the first time: Color, and the Library's Overview. */
-export const FIRST_ITEM: Readonly<Record<BoardView, string>> = {
+const FIRST_ITEM: Readonly<Record<BoardView, string>> = {
   library: "overview",
   system: "color",
 };
@@ -201,20 +196,6 @@ const appOpen = (open: BoardPlace | null): AppComponentFile | undefined => {
       ? appComponentOf(useComponents.getState().components, open.item)
       : undefined;
   return file?.origin === "app" ? file : undefined;
-};
-
-/**
- * The rail where the board view is open, or on the page canvas with none (ADR 0053): Canvas
- * mode's, or Design System mode's, with Layers after the components on an app component's board,
- * whose tree it shows.
- */
-export const railTabsFor = (open: BoardPlace | null): readonly LeftTab[] => {
-  if (!open) {
-    return canvasRail;
-  }
-  return appOpen(open)
-    ? ["chat", "designSystem", "library", "layers", "problems", "changes"]
-    : systemRail;
 };
 
 /**
@@ -270,7 +251,6 @@ export const openBoard = (place: BoardPlace, history: History = "push") => {
   leaveTo(0);
   const now = useEditor.getState();
   const left: Left = board.left ?? {
-    leftTab: now.leftTab,
     mode: now.mode,
     picked: {
       also: now.also,
@@ -288,7 +268,6 @@ export const openBoard = (place: BoardPlace, history: History = "push") => {
     cameras,
     fitting: saved ? null : { key: boardKey(place), view },
     frames: {},
-    last: { ...board.last, [place.view]: place.item },
     left,
     open: place,
   });
@@ -303,16 +282,8 @@ export const openBoard = (place: BoardPlace, history: History = "push") => {
   }
 };
 
-/** The left panel the page is found with: Design system's list is a board view's. */
-const tabOnPage = (tab: LeftTab, view: BoardView): LeftTab => {
-  if (tab !== "designSystem") {
-    return tab;
-  }
-  return view === "library" ? "library" : "chat";
-};
-
 /** The board view closed, its item's camera kept; what the page was left with is the answer. */
-const close = (): { left: Left | null; view: BoardView } | null => {
+const close = (): { left: Left | null } | null => {
   const { cameras, left, open } = useBoard.getState();
   if (!open) {
     return null;
@@ -326,7 +297,7 @@ const close = (): { left: Left | null; view: BoardView } | null => {
     left: null,
     open: null,
   });
-  return { left, view: open.view };
+  return { left };
 };
 
 /** Back to the page canvas as the board view found it: its camera, its selection, its tool. */
@@ -335,11 +306,11 @@ export const leaveBoard = (history: History = "push") => {
   if (!closed) {
     return;
   }
-  const { left, view } = closed;
+  const { left } = closed;
+  // The panel open stays as it is (ADR 0185): the rail is the same on the page canvas.
   if (left) {
     useEditor.setState({
       ...left.picked,
-      leftTab: tabOnPage(left.leftTab, view),
       mode: left.mode,
     });
     setView(left.view);
@@ -563,10 +534,9 @@ const giveWayToPrototype = () => {
   if (!closed) {
     return;
   }
-  const { left, view } = closed;
+  const { left } = closed;
   if (left) {
     useEditor.setState((s) => ({
-      leftTab: tabOnPage(left.leftTab, view),
       memory: {
         modes: { ...s.memory.modes, design: left.mode },
         putAside: left.picked,

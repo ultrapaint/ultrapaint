@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * A compact note floating over the canvas, as the place switch and the tools do: what the canvas
- * is showing at the top, just under the place switch, with its way out at its right end; what
+ * A compact note floating over the canvas, as the tools do: what the canvas is showing at the
+ * top, clear of the cards' top rows, with its way out at its right end; what
  * the editor is waiting on at the bottom, just over the tools. One line, never wider than the
  * canvas; what it names is cut short first.
  */

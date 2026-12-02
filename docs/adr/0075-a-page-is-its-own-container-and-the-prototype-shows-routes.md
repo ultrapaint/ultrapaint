@@ -4,6 +4,9 @@ Status: accepted, 2026-11-10; the route on the canvas: amended by 0085; a press 
 page that travels: amended by 0180. Amends 0015 (a page's root), 0020 (the Pages panel, a page without
 a URL in the prototype) and 0021 (a link to a page without a URL).
 
+> Amended by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: the prototype is
+> entered by Play, at the top right, and left by Close prototype.
+
 ## Context
 
 A page was three boxes on one rectangle: its frame, its root, and a wrapper under the root. The

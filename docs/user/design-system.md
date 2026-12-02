@@ -26,7 +26,7 @@ The design system is three files, all meant to be committed:
 
 **A token's value lives in the design system**
 ([ADR 0028](../adr/0028-the-design-holds-the-values.md)). A change made in the editor writes both
-files in one step you can undo. When `design.tokens.json` does not read, **Foundations** says so
+files in one step you can undo. When `design.tokens.json` does not read, **Design system** says so
 over its list (**Not a valid tokens file.**), with the file to fix and why: until then the values
 shown are `design-system.json`'s and the code's. When `design-system.json` does not read, it says
 **Not a valid design system.**, lists no foundations, and designs are drawn in Ultrapaint's
@@ -35,7 +35,7 @@ default look until you fix it. The editor reads a file again when it is saved.
 ## Problems
 
 While something in the design system needs fixing, **Problems** is on the rail, at its foot over
-**Changes**, in both modes, and **Design system** in the place switch shows a warning sign
+**Changes**, whatever the canvas shows
 ([ADR 0106](../adr/0106-problems-are-a-place-on-the-rail.md)). It lists, by the file each comes
 from, the steps Sync waits on, a file that does not read, what `design.tokens.json` left out, and
 the warnings and errors of `DESIGN.md`'s linter (not its information, such as how many tokens
@@ -52,14 +52,16 @@ the item is not there.
 
 ## Foundations
 
-**Design system**, in the place switch at the top, shows the design system on boards of its own,
-on a tinted, dotted canvas so that it is never taken for the pages. **Foundations**, on the rail,
-lists the foundations it has tokens for (Colour, Typography, Spacing, Radius, Elevation, Motion,
-Breakpoints) and the **Guidelines**, `DESIGN.md`'s sections, with a search over the tokens. Each
-opens as boards: every palette as its ramp, 50 to 950,
-the light and the dark theme side by side, with the usual pairs of foreground and background and
-their contrast; the type scale and the text styles; the other tokens as specimens, the easings
-animated. On boards other than Colour, the tools' sun and moon pick the theme they are drawn in.
+**Design system**, on the rail, shows the design system on boards of its own, in the page canvas's
+place, on a tinted, dotted canvas so that it is never taken for the pages; **Back to canvas**, at
+the canvas's top left, or Escape with nothing picked, takes the pages back as you left them ([ADR
+0185](../adr/0185-one-rail-and-the-prototype-behind-play.md)). Its panel lists the foundations it
+has tokens for (Colour, Typography, Spacing, Radius, Elevation, Motion, Breakpoints) and the
+**Guidelines**, `DESIGN.md`'s sections, with a search over the tokens. Each opens as boards: every
+palette as its ramp, 50 to 950, the light and the dark theme side by side, with the usual pairs of
+foreground and background and their contrast; the type scale and the text styles; the other tokens
+as specimens, the easings animated. On boards other than Colour, the tools' sun and moon pick the
+theme they are drawn in.
 
 Click a token and the inspector edits its **Value** in each theme, its **Description** and, for a
 colour, its **Group**, and says where it is **Used in**; its **…** deletes it. A colour offers
@@ -82,7 +84,7 @@ with the design system's as a Figma file's tokens are, until you take it in.
 
 A project has no design system until you make one
 ([ADR 0062](../adr/0062-a-new-person-starts-from-a-prompt-or-a-project.md)). Until then its
-designs are drawn in **Ultrapaint’s default look**, which Foundations shows like any design
+designs are drawn in **Ultrapaint’s default look**, which Design system shows like any design
 system, with the ways to make the project's own above it:
 
 - **Make it from the code** opens a chat, **Design system from the code**, in which an agent
@@ -108,10 +110,9 @@ before the first screen, and your prompt is sent once the look is settled.
 
 ## Sync
 
-**Sync** (Foundations' ⟳ **Sync with the code**, or `/sync` in a chat) reads what the repository
-has and lays out the steps for its case. While a step waits for you, **Problems** is on the rail
-and **Design system** in the place switch shows a warning sign; the step is listed in Problems
-under **Sync**, with **Review**.
+**Sync** (Design system's ⟳ **Sync with the code**, or `/sync` in a chat) reads what the repository
+has and lays out the steps for its case. While a step waits for you, **Problems** is on the rail;
+the step is listed in Problems under **Sync**, with **Review**.
 
 | You have | Sync does |
 |---|---|
@@ -143,7 +144,7 @@ compared with what the last sync agreed on, which is kept in `design-system.json
 | the design system changed it | it is kept; Figma is behind |
 | both changed it, or there was no earlier sync and they differ | you pick, one by one or **All from Figma** / **All from the design system** |
 
-`/init` (Foundations' wand, **Run /init with an agent**) is still the quick way to have an agent
+`/init` (Design system's wand, **Run /init with an agent**) is still the quick way to have an agent
 describe a theme that is already the design system.
 
 ## Setting one up step by step

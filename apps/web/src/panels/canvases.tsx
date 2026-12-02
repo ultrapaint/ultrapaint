@@ -34,9 +34,9 @@ import {
   reorderCanvases,
 } from "../lib/canvas-actions.ts";
 import { pickFigmaFile } from "../lib/import-figma.ts";
+import { useBoard } from "../state/board.ts";
 import { showMenu, useContextMenu } from "../state/context-menu.ts";
 import { useEditor } from "../state/editor.ts";
-import { useEditorMode } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 
 const CANVAS_DRAG_TYPE = "application/x-ultrapaint-canvas";
@@ -185,9 +185,10 @@ const CanvasRow = ({
     setRenaming(false);
     renameCanvas(canvas, name);
   };
-  // The canvas shown stays open on a click, so a double click on it still renames it in place.
+  // The canvas shown stays open on a click, so a double click on it still renames it in place;
+  // from a board view it takes the page canvas back.
   const open = () => {
-    if (!current) {
+    if (!current || useBoard.getState().open) {
       openCanvas(canvas.id);
       onOpen();
     }
@@ -267,15 +268,15 @@ const CanvasRow = ({
 };
 
 /**
- * Under the project, in its card: the canvas shown, in Canvas mode and the prototype; its list
- * opens over the left panel rather than growing the card. The mode itself is the place switch's.
+ * Under the project, in its card: the canvas shown, on the page canvas, a board view (picking a
+ * canvas takes the page canvas back, ADR 0185) and the prototype; its list opens over the left
+ * panel rather than growing the card.
  */
 export const CanvasPicker = () => {
   const configured = useProject((s) => s.info.configured);
   const canvases = useProject((s) => s.canvases);
   const current = useEditor((s) => s.canvas);
-  const mode = useEditorMode();
-  if (!configured || canvases.length === 0 || mode !== "canvas") {
+  if (!configured || canvases.length === 0) {
     return null;
   }
   return <CanvasPickerPopover canvases={canvases} current={current} />;

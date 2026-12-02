@@ -44,40 +44,18 @@ const workspaceInUrl = (): Workspace =>
   workspaceOrder.find((w) => w === readUrl().mode) ?? "design";
 
 /**
- * Every left panel, in the order the command palette lists them: the agents always first. The
- * prototype has no rail: its left panel is its pages and the URLs they serve.
+ * The rail (ADR 0185), one list on the page canvas and on a board view: the agents first, the
+ * pages' layers, the components to place and open, the design system's foundations and
+ * guidelines, the pages' comments (ADR 0058), the design system's problems (ADR 0106), the
+ * changes. The command palette lists the panels in this order. The prototype has no rail: its
+ * left panel is its pages and the URLs they serve.
  */
 export const railTabs: readonly LeftTab[] = [
   "chat",
   "layers",
+  "library",
   "designSystem",
-  "library",
   "comments",
-  "problems",
-  "changes",
-];
-
-/**
- * The rail in Canvas mode (ADR 0053): the agents, the pages' layers, the components to place,
- * the pages' comments (ADR 0058), the design system's problems (ADR 0106), the changes.
- */
-export const canvasRail: readonly LeftTab[] = [
-  "chat",
-  "layers",
-  "library",
-  "comments",
-  "problems",
-  "changes",
-];
-
-/**
- * The rail in Design System mode (ADR 0053): the agents, the foundations and guidelines, the
- * components' boards, the design system's problems (ADR 0106), the changes.
- */
-export const systemRail: readonly LeftTab[] = [
-  "chat",
-  "designSystem",
-  "library",
   "problems",
   "changes",
 ];

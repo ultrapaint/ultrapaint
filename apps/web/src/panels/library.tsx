@@ -1,11 +1,12 @@
 /**
- * The Library (ADR 0045): the components a design places, the App components then the System
- * components, as a list or as a grid of thumbnails. On a page canvas it is the insert list: a
- * click inserts into the selection, a drag puts one anywhere, on a page or on the canvas, and a
- * chevron, or Open board in its menu, opens the component's board; the components placed last lead
- * it, as Recent. On a board view it is that view's navigation. Each group is one Tab stop, the
- * arrow keys moving among its rows. The elements (rows, columns, text, images) are the tools'
- * Insert menu's.
+ * The Library (ADR 0045), Components on the rail: the components a design places, the App
+ * components then the System components, as a list or as a grid of thumbnails, the components
+ * placed last leading it, as Recent. One panel on the page canvas and on a board view (ADR 0185):
+ * a click inserts into the selection, or on a board view opens the component's board; a drag puts
+ * one anywhere, on a page or on the canvas; a chevron, or Open board in its menu, opens its board,
+ * and the Overview at the top opens the Library's; the board open is lit. Each group is one Tab
+ * stop, the arrow keys moving among its rows. The elements (rows, columns, text, images) are the
+ * tools' Insert menu's.
  */
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
@@ -33,6 +34,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { OVERVIEW } from "../boards/library-boards.ts";
 import {
   beginDrag,
@@ -78,12 +80,17 @@ const nextId = () => makeIdGenerator();
 const instanceOf = (c: ComponentMeta) => newInstance(c, nextId());
 
 /**
- * Everything an entry of the Library does: a click inserts, a drag carries the node, a
- * right-click, or the menu key on the row, offers where else it can go and its board.
+ * Everything an entry of the Library does: a click inserts, or on a board view, where there is no
+ * page to insert into, opens its board; a drag carries the node, a right-click, or the menu key
+ * on the row, offers where else it can go and its board.
  */
 const entryHandlers = (make: () => DesignNode, name: string) => ({
   draggable: true,
   onClick: () => {
+    if (useBoard.getState().open) {
+      openBoard({ item: name, view: "library" });
+      return;
+    }
     const node = make();
     Promise.resolve(insertNode(node)).then(noteLanded(node));
   },
@@ -221,17 +228,28 @@ const useRovingRows = (count: number, columns = 1) => {
   };
 };
 
+/** The component whose board is open, lit in the list. */
+const useOpenComponent = () =>
+  useBoard((s) => (s.open?.view === "library" ? s.open.item : null));
+
 const ListItem = ({
   component: c,
+  lit,
   tabIndex,
 }: {
   component: ComponentMeta;
+  lit: boolean;
   tabIndex: number;
 }) => (
   <li
-    className={`group/item mx-2 flex h-7 items-center rounded-md pr-1 transition-colors hover:bg-accent ${ITEM_FOCUS}`}
+    className={cn(
+      "group/item mx-2 flex h-7 items-center rounded-md pr-1 transition-colors hover:bg-accent",
+      ITEM_FOCUS,
+      lit && "bg-accent"
+    )}
   >
     <button
+      aria-current={lit ? "page" : undefined}
       className="flex h-full min-w-0 flex-1 items-center pl-2 text-left font-body-medium outline-none"
       data-row
       tabIndex={tabIndex}
@@ -331,18 +349,25 @@ const Thumbnail = ({
 const GridItem = ({
   component: c,
   failed,
+  lit,
   tabIndex,
   thumbnail,
 }: {
   component: ComponentMeta;
   failed: boolean;
+  lit: boolean;
   tabIndex: number;
   thumbnail: string | undefined;
 }) => (
   <li
-    className={`group/item relative min-w-0 rounded-lg transition-colors hover:bg-accent ${ITEM_FOCUS}`}
+    className={cn(
+      "group/item relative min-w-0 rounded-lg transition-colors hover:bg-accent",
+      ITEM_FOCUS,
+      lit && "bg-accent"
+    )}
   >
     <button
+      aria-current={lit ? "page" : undefined}
       aria-label={c.name}
       className="flex w-full min-w-0 flex-col gap-1 p-1 text-left outline-none"
       data-row
@@ -587,8 +612,7 @@ const Title = () => (
 );
 
 /**
- * The search, and the list or grid choice on the page (the board view's navigation is a list),
- * at the head of the Library.
+ * The search, and the list or grid choice, at the head of the Library.
  */
 const SearchBar = ({
   onQuery,
@@ -597,9 +621,9 @@ const SearchBar = ({
   view,
 }: {
   onQuery: (query: string) => void;
-  onView?: (view: View) => void;
+  onView: (view: View) => void;
   query: string;
-  view?: View;
+  view: View;
 }) => (
   <div className="flex shrink-0 items-center gap-2 px-2 pb-2">
     <InputGroup>
@@ -619,25 +643,23 @@ const SearchBar = ({
         value={query}
       />
     </InputGroup>
-    {onView && view ? (
-      <Segmented
-        className="w-auto shrink-0"
-        onChange={onView}
-        options={[
-          {
-            label: <List className="size-3.5" />,
-            title: "List",
-            value: "list",
-          },
-          {
-            label: <LayoutGrid className="size-3.5" />,
-            title: "Grid",
-            value: "grid",
-          },
-        ]}
-        value={view}
-      />
-    ) : null}
+    <Segmented
+      className="w-auto shrink-0"
+      onChange={onView}
+      options={[
+        {
+          label: <List className="size-3.5" />,
+          title: "List",
+          value: "list",
+        },
+        {
+          label: <LayoutGrid className="size-3.5" />,
+          title: "Grid",
+          value: "grid",
+        },
+      ]}
+      value={view}
+    />
   </div>
 );
 
@@ -684,103 +706,24 @@ const NoAppComponents = () => {
   );
 };
 
-/** A place of the board view's navigation: lit while it is open, a click opening it. */
-const NavRow = ({
-  children,
-  item,
-  lit,
-  tabIndex,
-}: {
-  children: React.ReactNode;
-  item: string;
-  lit: boolean;
-  tabIndex?: number;
-}) => (
+/** The Library's Overview, at the top of the list: lit while its board is open, a click opening it. */
+const OverviewRow = ({ lit }: { lit: boolean }) => (
   <button
     aria-current={lit ? "page" : undefined}
-    className="mx-2 flex h-7 w-[calc(100%-1rem)] items-center gap-2 rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
-    data-row
-    onClick={() => openBoard({ item, view: "library" })}
-    tabIndex={tabIndex}
+    className="mx-2 flex h-7 w-[calc(100%-1rem)] shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+    onClick={() => openBoard({ item: OVERVIEW, view: "library" })}
     type="button"
   >
-    {children}
+    Overview
   </button>
 );
 
-/** A group of the navigation: one Tab stop, the arrow keys moving among its rows. */
-const NavRows = ({
-  items,
-  open,
-}: {
-  items: readonly ComponentMeta[];
-  open: string;
-}) => {
-  const roving = useRovingRows(items.length);
-  return (
-    <ul {...roving.list}>
-      {items.map((c, i) => (
-        <li key={c.name}>
-          <NavRow
-            item={c.name}
-            lit={open === c.name}
-            tabIndex={roving.tabIndexOf(i)}
-          >
-            <ComponentName className="truncate" component={c} />
-          </NavRow>
-        </li>
-      ))}
-    </ul>
-  );
-};
-
-/**
- * Components in Design System mode (ADR 0045, 0053): the same list, now the navigation. The
- * Overview, then every component; the one open is lit.
- */
-const LibraryNav = ({ open }: { open: string }) => {
-  const components = useComponents((s) => s.catalogue);
-  const status = useComponents((s) => s.status);
-  const [query, setQuery] = useState("");
-  const sections = librarySections(components, query);
-  const ready = status === "ready";
-  const none = sections.every((s) => s.items.length === 0);
-  return (
-    <div className="flex h-full flex-col">
-      <Title />
-      <SearchBar onQuery={setQuery} query={query} />
-      <div className={GROUPS}>
-        {query.trim() ? null : (
-          <NavRow item={OVERVIEW} lit={open === OVERVIEW}>
-            Overview
-          </NavRow>
-        )}
-        {ready ? null : <Unread failed={status === "failed"} />}
-        {ready && none && query.trim() ? (
-          <NoMatch onClear={() => setQuery("")} query={query} />
-        ) : null}
-        {(ready ? sections : []).map((section) =>
-          section.items.length === 0 ? null : (
-            <section className={SECTION} key={section.title}>
-              <SectionTitle>{section.title}</SectionTitle>
-              <NavRows items={section.items} open={open} />
-            </section>
-          )
-        )}
-      </div>
-    </div>
-  );
-};
-
 export const Library = () => {
   const configured = useProject((s) => s.info.configured);
-  const open = useBoard((s) =>
-    s.open?.view === "library" ? s.open.item : null
-  );
   if (!configured) {
     return <NoFolder />;
   }
-  return open === null ? <InsertList /> : <LibraryNav open={open} />;
+  return <InsertList />;
 };
 
 /**
@@ -825,12 +768,14 @@ const InsertRows = ({
   view: View;
 }) => {
   const roving = useRovingRows(items.length, view === "grid" ? 2 : 1);
+  const open = useOpenComponent();
   return view === "list" ? (
     <ul {...roving.list}>
       {items.map((c, i) => (
         <ListItem
           component={c}
           key={`${c.importFrom}:${c.name}`}
+          lit={c.name === open}
           tabIndex={roving.tabIndexOf(i)}
         />
       ))}
@@ -842,6 +787,7 @@ const InsertRows = ({
           component={c}
           failed={failed.has(c.name)}
           key={`${c.importFrom}:${c.name}`}
+          lit={c.name === open}
           tabIndex={roving.tabIndexOf(i)}
           thumbnail={thumbnails[c.name]}
         />
@@ -850,8 +796,9 @@ const InsertRows = ({
   );
 };
 
-/** The Library on a page canvas: the insert list. */
+/** The Library's list, on the page canvas and on a board view. */
 const InsertList = () => {
+  const overview = useOpenComponent() === OVERVIEW;
   const components = useComponents((s) => s.catalogue);
   const status = useComponents((s) => s.status);
   const recent = useRecentComponents();
@@ -877,6 +824,7 @@ const InsertList = () => {
       <Title />
       <SearchBar onQuery={setQuery} onView={onView} query={query} view={view} />
       <div className={GROUPS}>
+        {searching ? null : <OverviewRow lit={overview} />}
         {ready ? null : <Unread failed={status === "failed"} />}
         {ready && none && searching ? (
           <NoMatch onClear={() => setQuery("")} query={query} />

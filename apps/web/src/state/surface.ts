@@ -2,10 +2,11 @@
  * What the main area of the canvas workspace is (ADR 0045): the page canvas, or a board view in
  * its place. Both are panned and zoomed by the one camera (`camera.ts`) over frames of their own,
  * and differ in what those frames are and what can be done there: the board view's frames are its
- * boards, it takes a selection only in an app component's tree, it has a few tools, its rail has
- * Layers only with a tree, its right panel is the inspector of what is picked, its ground is no
- * document and a press on it lets the pick go, and the commands that are about pages (their code,
- * their comments, the grid) are not offered there.
+ * boards, it takes a selection only in an app component's tree, it has a few tools, its right
+ * panel is the inspector of what is picked, its ground is no document and a press on it lets the
+ * pick go, Escape with nothing picked takes the page canvas back, and the commands that are about
+ * pages (their code, their comments, the grid) are not offered there. The rail is the same on
+ * both (ADR 0185).
  *
  * Every module that asks "on a board?" asks the surface instead, which is the same question for
  * every caller, and a test sets a board view open to be on one (`openBoard`), nothing to import.
@@ -19,19 +20,13 @@ import {
   editSelectedOnBoard,
   pickOf,
   pickOnBoard,
-  railTabsFor,
   useBoard,
 } from "./board.ts";
 import { clearCanvasPicks } from "./canvas-picks.ts";
 import { useComments } from "./comments.ts";
-import {
-  canvasRail,
-  type LeftTab,
-  type Mode,
-  railTabs,
-  useEditor,
-} from "./editor.ts";
+import { type Mode, useEditor } from "./editor.ts";
 import { leaveIsolation } from "./isolation.ts";
+import { toPageCanvas } from "./location.ts";
 import { pageCanvasFrames } from "./page-layout.ts";
 import { selectPage } from "./selection.ts";
 
@@ -39,8 +34,9 @@ export interface Surface {
   /** Its ground: the page canvas's (its grid), or the board view's tinted dots. */
   readonly background: "page" | "board";
   /**
-   * What Escape lets go of there before the selection (`stepBack` in `shortcuts.ts`): a board's
-   * pick. Whether there was anything.
+   * What Escape does there before the selection (`stepBack` in `shortcuts.ts`): a board's pick
+   * let go, or with nothing picked or selected, the page canvas taken back (ADR 0185). Whether it
+   * did anything.
    */
   readonly escape: () => boolean;
   /** Every frame on it, by id: what fits, zooms, drops and reveals look at. */
@@ -58,11 +54,6 @@ export interface Surface {
    * picked let go.
    */
   readonly onGroundPress: () => void;
-  /**
-   * The rail's places on it: Canvas mode's on the page canvas, Design System mode's on a board
-   * view (ADR 0053), as the components known now say (an app component's board has Layers).
-   */
-  readonly railTabs: () => readonly LeftTab[];
   /** The right panel: the selection's tabs (Design, Code), or the inspector of the pick. */
   readonly rightPanel: "tabs" | "inspector";
   /** What a selection made in one of its frames does besides being made. */
@@ -88,10 +79,7 @@ const pageSurface: Surface = {
   groundDrops: true,
   kind: "page",
   modes: MODES,
-  offers: (id) => {
-    const panel = panelOf(id);
-    return panel === null || railTabs.includes(panel);
-  },
+  offers: () => true,
   onGroundPress: () => {
     leaveIsolation();
     clearCanvasPicks();
@@ -99,62 +87,57 @@ const pageSurface: Surface = {
     useComments.getState().setDraft(null);
     useComments.getState().setOpen(null);
   },
-  railTabs: () => canvasRail,
   rightPanel: "tabs",
   selectedIn: () => undefined,
   takesSelection: () => true,
 };
 
-/** The rail's place a `panel:<tab>` command shows; null for any other command. */
-const panelOf = (id: string): LeftTab | null =>
-  id.startsWith("panel:") ? (id.slice("panel:".length) as LeftTab) : null;
-
 /** What a board view has nothing for: the pages' code, comments and grid, and the page tools. */
 const NOT_ON_BOARDS = new Set(["right:code", "toggleComments", "grid"]);
 
-/** The board view open on `place`. */
-const boardSurface = (place: BoardPlace): Surface => {
-  const tabs = () => railTabsFor(place);
-  return {
-    background: "board",
-    escape: () => {
-      if (!pickOf(useBoard.getState())) {
-        return false;
-      }
+/**
+ * The board view open, whichever item it shows: built when asked, as `board.ts`, which it reads,
+ * is one of the modules this one's own imports lean on.
+ */
+const boardSurface = (): Surface => ({
+  background: "board",
+  escape: () => {
+    if (pickOf(useBoard.getState())) {
       pickOnBoard(null);
       return true;
-    },
-    frames: () => ({ ...useBoard.getState().frames }),
-    groundDrops: false,
-    kind: "board",
-    modes: BOARD_MODES,
-    offers: (id) => {
-      // The palette offers every panel: one of the other mode takes the canvas there.
-      if (panelOf(id) !== null) {
-        return true;
-      }
-      if (id.startsWith("tool:")) {
-        return BOARD_MODES.includes(id.slice("tool:".length) as Mode);
-      }
-      // Only a node of an app component's tree is ever selected there.
-      if (id === "zoomSelection") {
-        return useEditor.getState().selection !== null;
-      }
-      return !NOT_ON_BOARDS.has(id);
-    },
-    onGroundPress: () => {
-      leaveIsolation();
-      pickOnBoard(null);
-    },
-    railTabs: tabs,
-    rightPanel: "inspector",
-    selectedIn: editSelectedOnBoard,
-    takesSelection: boardTakesSelection,
-  };
-};
+    }
+    // A node of an app component's tree is stepped out of first, as on the page canvas.
+    if (useEditor.getState().selection !== null) {
+      return false;
+    }
+    toPageCanvas();
+    return true;
+  },
+  frames: () => ({ ...useBoard.getState().frames }),
+  groundDrops: false,
+  kind: "board",
+  modes: BOARD_MODES,
+  offers: (id) => {
+    if (id.startsWith("tool:")) {
+      return BOARD_MODES.includes(id.slice("tool:".length) as Mode);
+    }
+    // Only a node of an app component's tree is ever selected there.
+    if (id === "zoomSelection") {
+      return useEditor.getState().selection !== null;
+    }
+    return !NOT_ON_BOARDS.has(id);
+  },
+  onGroundPress: () => {
+    leaveIsolation();
+    pickOnBoard(null);
+  },
+  rightPanel: "inspector",
+  selectedIn: editSelectedOnBoard,
+  takesSelection: boardTakesSelection,
+});
 
 const surfaceOf = (open: BoardPlace | null): Surface =>
-  open ? boardSurface(open) : pageSurface;
+  open ? boardSurface() : pageSurface;
 
 /** The main area as it is now. */
 export const surfaceNow = (): Surface => surfaceOf(useBoard.getState().open);

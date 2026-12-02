@@ -13,7 +13,6 @@ import {
   pickOf,
   pickOnBoard,
   placeOfUrl,
-  railTabsFor,
   setBoardSize,
   showBoards,
   startBoardView,
@@ -128,7 +127,7 @@ describe("openBoard", () => {
     showBoards(["board:library/Badge/matrix"], "column");
     // A board says 0 by 0 before it has drawn: no fit on that.
     setBoardSize("board:library/Badge/matrix", { height: 0, width: 0 });
-    expect(useEditor.getState().view).toEqual({ x: 332, y: 72, zoom: 1 });
+    expect(useEditor.getState().view).toEqual({ x: 332, y: 88, zoom: 1 });
     setBoardSize("board:library/Badge/matrix", { height: 200, width: 400 });
     // In the middle of the 1000 by 800 seen past the left panel, at 100%.
     expect(useEditor.getState().view).toEqual({
@@ -153,7 +152,7 @@ describe("openBoard", () => {
       leftTab: "designSystem",
       mode: "select",
       selection: null,
-      view: { x: 332, y: 72, zoom: 1 },
+      view: { x: 332, y: 88, zoom: 1 },
     });
     expect(readUrl().board).toEqual({ item: "color", view: "system" });
     // Opening a board from the page is a navigation of its own.
@@ -173,7 +172,7 @@ describe("openBoard", () => {
     openBoard({ item: "color", view: "system" });
     useEditor.setState({ view: { x: 1, y: 2, zoom: 2 } });
     openBoard({ item: "spacing", view: "system" });
-    expect(useEditor.getState().view).toEqual({ x: 332, y: 72, zoom: 1 });
+    expect(useEditor.getState().view).toEqual({ x: 332, y: 88, zoom: 1 });
     openBoard({ item: "color", view: "system" });
     expect(useEditor.getState().view).toEqual({ x: 1, y: 2, zoom: 2 });
     expect(fakeBrowser.history().entries).toHaveLength(2);
@@ -209,26 +208,20 @@ describe("openBoard", () => {
 });
 
 describe("leaveBoard", () => {
-  it("finds the page as it was: its camera, its selection, its tool and its panel", () => {
+  it("finds the page as it was, its camera, its selection and its tool, the panel kept open (ADR 0185)", () => {
     openBoard({ item: "color", view: "system" });
     openBoard({ item: "Button", view: "library" });
+    useEditor.setState({ leftTab: "chat" });
     leaveBoard();
     expect(useBoard.getState().open).toBeNull();
     expect(useEditor.getState()).toMatchObject({
-      leftTab: "layers",
+      leftTab: "chat",
       mode: "group",
       selection: HERO,
       view: PAGE_VIEW,
     });
     expect(readUrl().board).toBeNull();
     expect(readUrl().canvas).toBe("main");
-  });
-
-  it("shows the Library on the page when the board was opened from Design system's panel", () => {
-    useEditor.setState({ leftTab: "designSystem" });
-    openBoard({ item: "Button", view: "library" });
-    leaveBoard();
-    expect(useEditor.getState().leftTab).toBe("library");
   });
 
   it("gives way to the prototype, the page's selection put aside for the canvas", () => {
@@ -312,45 +305,6 @@ const PLAN = {
 } as const;
 
 const FEATURED = "board:library/Plan/tone=featured";
-
-describe("the rail (ADR 0053, 0106)", () => {
-  it("is Canvas mode's on the page canvas, Design System mode's on a board view, Problems in both", () => {
-    expect(railTabsFor(null)).toEqual([
-      "chat",
-      "layers",
-      "library",
-      "comments",
-      "problems",
-      "changes",
-    ]);
-    expect(railTabsFor({ item: "color", view: "system" })).toEqual([
-      "chat",
-      "designSystem",
-      "library",
-      "problems",
-      "changes",
-    ]);
-    expect(railTabsFor({ item: "Button", view: "library" })).toEqual([
-      "chat",
-      "designSystem",
-      "library",
-      "problems",
-      "changes",
-    ]);
-  });
-
-  it("has Layers after the components on an app component's board, for its tree", () => {
-    useComponents.setState({ components: [PLAN] });
-    expect(railTabsFor({ item: "Plan", view: "library" })).toEqual([
-      "chat",
-      "designSystem",
-      "library",
-      "layers",
-      "problems",
-      "changes",
-    ]);
-  });
-});
 
 describe("an app component's board", () => {
   it("edits its tree in place where a node of it is selected, landing on the board's member", () => {

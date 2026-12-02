@@ -210,16 +210,16 @@ wide by default, 20px padding. A list's last row keeps the panel's padding under
 
 ## Elevation & Depth
 
-The canvas is the ground. The left card, the right card, the place switch and the tools float over
-it: {colors.sidebar}, a hairline border, `shadow-floating`. The left card has two levels: its frame
-(the project, the canvas picker, the rail) on {colors.rail}, a step down, and the panel raised
+The canvas is the ground. The left card, the right card, Back to canvas, Play and the tools float
+over it: {colors.sidebar}, a hairline border, `shadow-floating`. The left card has two levels: its
+frame (the project, the canvas picker, the rail) on {colors.rail}, a step down, and the panel raised
 inside it on {colors.sidebar}, flush with the card's edges, a hairline and a 10px corner only where
 it meets the frame. A dialog with a list of its own sections takes the same two levels. The current
 item of such a list is raised the same way, so it reads as the panel it opens. Menus, popovers and
 tooltips sit above with `shadow-overlay` and a hairline ring; dialogs with `shadow-overlay` over a
 30% (light) or 60% (dark) black backdrop, no blur. Inside a card, depth is a filled field or a
-hairline, never a shadow; a group of rows on a panel is drawn by its hairline alone, and a field
-or a track ({colors.muted}) sits a full step over the panel.
+hairline, never a shadow; a group of rows on a panel is drawn by its hairline alone, and a field or
+a track ({colors.muted}) sits a full step over the panel.
 
 ## Shapes
 

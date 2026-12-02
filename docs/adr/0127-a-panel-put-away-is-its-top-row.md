@@ -2,6 +2,9 @@
 
 Status: accepted, 2026-11-24. Amends 0058 (the right card put away).
 
+> Amended by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: Play sits before
+> the toggle, out or put away, and alone in its place with no right panel.
+
 ## Context
 
 Put away by the person while something is selected, the right card was a small card with the

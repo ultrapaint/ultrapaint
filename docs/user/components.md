@@ -15,13 +15,14 @@ tools at the bottom of the canvas. **Components**, on the rail, lists the **App 
 the **System components**, as a list or as a grid of thumbnails: a click inserts one into the
 selection, a drag places it anywhere, **↗** opens its board, and the + beside the panel's title
 (**New app component**) makes an empty app component and opens its board. Colours, type and
-spacing are in **Foundations** ([The design system](design-system.md)).
+spacing are in **Design system** ([The design system](design-system.md)).
 
-**Design system**, in the place switch at the top of the window, shows the components and the
-foundations on boards ([ADR 0053](../adr/0053-canvas-and-design-system-modes.md),
-[ADR 0058](../adr/0058-the-editor-redrawn.md)); **Canvas** shows the pages. In Design system the
-rail has **Agents**, **Foundations**, **Components** and **Changes**, and **Layers** too on an app
-component's board. It shows the item picked alone on a canvas of its own, tinted and dotted so
+A component's board, opened from **Components**, or **Overview** at the top of its list, is shown
+in the page canvas's place ([ADR 0185](../adr/0185-one-rail-and-the-prototype-behind-play.md));
+the rail and the panel stay as they were, and on a board a click on a component opens its board
+rather than placing it. **Back to canvas**, at the canvas's top left, or Escape with nothing
+picked, takes the pages back as you left them. **Layers** lists an app component's tree on its
+board. A board shows the item picked alone on a canvas of its own, tinted and dotted so
 that it is never taken for the pages: its **boards**, drawn by the renderer that draws the pages
 from the design system and the component files, so they cannot drift from them. The camera is
 the canvas's (wheel, pan, zoom), an item first seen fits between the panels, the URL says where

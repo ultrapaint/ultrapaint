@@ -11,6 +11,7 @@ import { useProject } from "../state/project.ts";
 import { followServer } from "../state/server-data.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import {
+  PlayCorner,
   RightPanelPutAway,
   RightPanelToggle,
   RightTabsList,
@@ -121,7 +122,12 @@ describe("the right panel put away (ADR 0127)", () => {
 
   it("is its tabs' row, none of them open, and the toggle that shows it", () => {
     putAway(true);
-    expect(buttons()).toEqual(["Design", "Code", "Show the right panel"]);
+    expect(buttons()).toEqual([
+      "Design",
+      "Code",
+      "Play prototype",
+      "Show the right panel",
+    ]);
     expect(
       container.querySelectorAll("[role=tab][aria-selected=true]")
     ).toHaveLength(0);
@@ -145,9 +151,47 @@ describe("the right panel put away (ADR 0127)", () => {
     expect(useEditor.getState().rightTab).toBe("design");
   });
 
-  it("is the toggle alone where the panel has no tabs", () => {
+  it("is Play and the toggle alone where the panel has no tabs", () => {
     putAway(false);
-    expect(buttons()).toEqual(["Show the right panel"]);
+    expect(buttons()).toEqual(["Play prototype", "Show the right panel"]);
+  });
+});
+
+describe("Play (ADR 0185)", () => {
+  const buttons = () =>
+    [...container.querySelectorAll("button")].map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent
+    );
+  const press = (name: string) =>
+    act(() =>
+      [...container.querySelectorAll<HTMLElement>("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)
+        ?.click()
+    );
+
+  it("sits before the right panel's toggle, out or put away", () => {
+    usePanels.setState({ right: false });
+    act(() => mounted.render(<RightPanelToggle />));
+    expect(buttons()).toEqual(["Play prototype", "Hide the right panel"]);
+  });
+
+  it("is alone in the corner with no right panel, and opens the prototype", () => {
+    useEditor.setState({ workspace: "design" });
+    act(() => mounted.render(<PlayCorner />));
+    expect(buttons()).toEqual(["Play prototype"]);
+    press("Play prototype");
+    expect(useEditor.getState().workspace).toBe("prototype");
+  });
+
+  it("is Close prototype in the prototype, back to the page canvas as it was left", () => {
+    const view = { x: 5, y: 6, zoom: 1.5 };
+    useEditor.setState({ view, workspace: "design" });
+    useEditor.getState().setWorkspace("prototype");
+    act(() => mounted.render(<PlayCorner />));
+    expect(buttons()).toEqual(["Close prototype"]);
+    press("Close prototype");
+    expect(useEditor.getState()).toMatchObject({ view, workspace: "design" });
+    expect(buttons()).toEqual(["Play prototype"]);
   });
 });
 

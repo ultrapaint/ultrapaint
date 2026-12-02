@@ -50,7 +50,7 @@ import { HotspotLayer, HotspotsToggle, onPrototypePress } from "./hotspots.tsx";
 import { pageRequest } from "./page-request.ts";
 import { PreviewSurface } from "./preview-surface.tsx";
 
-/** Room kept free around the page for the place switch at the top and the bar at the bottom. */
+/** Room kept free around the page for Close prototype at the top and the bar at the bottom. */
 const inset = { bottom: 72, side: 32, top: 64 };
 
 /** Asks the prototype to draw its page anew, which restarts the canvas from its current route. */

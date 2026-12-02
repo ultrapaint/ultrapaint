@@ -471,7 +471,34 @@ type Line =
   | { kind: "heading"; text: string }
   | { kind: "row"; row: VisibleRow; spaced: boolean };
 
+/**
+ * Layers: the page canvas's pages and what is placed beside them, or an app component's tree on
+ * its board; a board view with no tree has no layers, and says so rather than listing the pages
+ * behind it (ADR 0185).
+ */
 export const Layers = () => {
+  const board = useBoard((s) => s.open);
+  // Whether a board has a tree is known once the components are: asked again when they change.
+  const components = useComponents((s) => s.components);
+  const treeless = useMemo(
+    () => board !== null && components && boardTree(board, {}) === null,
+    [board, components]
+  );
+  if (treeless) {
+    return (
+      <div className="flex h-full flex-col">
+        <LayersHeading canAddPage={false} />
+        <PanelEmpty icon={<LayersIcon />} title="No layers on this board">
+          Only an app component’s board has layers. Go back to the canvas to see
+          your pages’ layers.
+        </PanelEmpty>
+      </div>
+    );
+  }
+  return <LayerList />;
+};
+
+const LayerList = () => {
   const canvas = useEditor((s) => s.canvas);
   const allPages = useProject((s) => s.pages);
   const pages = allPages.filter((p) => p.canvas === canvas);

@@ -312,7 +312,7 @@ export const SyncView = ({
             <IconButton
               className="-ml-1.5"
               onClick={onBack}
-              tooltip="Foundations"
+              tooltip="Design system"
             >
               <ChevronLeft />
             </IconButton>

@@ -9,7 +9,6 @@ import {
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
 import {
   Tooltip,
   TooltipContent,
@@ -19,8 +18,7 @@ import { cn } from "@/lib/cn";
 import { worstOf } from "../lib/problems.ts";
 import { someBusy } from "../lib/thread-view.ts";
 import { useAgents } from "../state/agents.ts";
-import { useComponents } from "../state/components.ts";
-import { type LeftTab, useEditor } from "../state/editor.ts";
+import { type LeftTab, railTabs, useEditor } from "../state/editor.ts";
 import {
   showLeftPanel,
   showLeftPanelStart,
@@ -28,7 +26,6 @@ import {
 } from "../state/panels.ts";
 import { useProblems } from "../state/problems.ts";
 import { useProject } from "../state/project.ts";
-import { useSurface } from "../state/surface.ts";
 import { UpdateRailItem } from "./app-update.tsx";
 import { GitUserButton } from "./git-user.tsx";
 import { CommandKeys } from "./shortcut-sheet.tsx";
@@ -38,7 +35,7 @@ export const railItems: Record<LeftTab, { label: string; icon: LucideIcon }> = {
   changes: { icon: GitCompareArrows, label: "Changes" },
   chat: { icon: Sparkles, label: "Agents" },
   comments: { icon: MessageCircle, label: "Comments" },
-  designSystem: { icon: PaletteIcon, label: "Foundations" },
+  designSystem: { icon: PaletteIcon, label: "Design system" },
   layers: { icon: LayersIcon, label: "Layers" },
   library: { icon: LibraryBig, label: "Components" },
   problems: { icon: TriangleAlert, label: "Problems" },
@@ -144,7 +141,7 @@ const RailButton = ({
 };
 
 /**
- * Problems (ADR 0106), at the rail's foot in either mode while there is something to fix, its icon
+ * Problems (ADR 0106), at the rail's foot while there is something to fix, its icon
  * in the warning's colour, or the error's when one is an error; kept while its panel is open, so
  * the panel fixed to none still has its item.
  */
@@ -167,25 +164,21 @@ const ProblemsRailButton = () => {
  * release of the app while there is one (ADR 0078) and the problems while there are some (ADR 0106).
  */
 export const Rail = () => {
-  // The mode's places (ADR 0053): Canvas's on the page canvas, Design System's on a board view,
-  // with Layers on an app component's, known once the components are: asked of the surface
-  // again when they change, as it reads them itself.
-  const surface = useSurface();
-  const tabs = useComponents(useShallow(() => surface.railTabs()));
+  // One rail, the same on the page canvas and on a board view (ADR 0185).
   return (
     <nav
       aria-label="Panels"
       className="flex min-h-0 w-11 shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0.5 pb-2 [scrollbar-width:none]"
     >
-      {tabs
+      {railTabs
         .filter((value) => value !== "changes" && value !== "problems")
         .map((value) => (
           <RailButton key={value} value={value} />
         ))}
       <div className="flex-1" />
       <UpdateRailItem />
-      {tabs.includes("problems") ? <ProblemsRailButton /> : null}
-      {tabs.includes("changes") ? <RailButton value="changes" /> : null}
+      <ProblemsRailButton />
+      <RailButton value="changes" />
       <RailItem
         command="settings"
         icon={Settings}

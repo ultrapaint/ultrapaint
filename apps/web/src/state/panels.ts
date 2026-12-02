@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { useAgents } from "./agents.ts";
-import { FIRST_ITEM, openBoard, useBoard } from "./board.ts";
+import { useBoard } from "./board.ts";
 import { settledPicks, useCanvasPicks } from "./canvas-picks.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { useDesignSystemSetup } from "./design-system-setup.ts";
@@ -16,7 +16,6 @@ import {
 import { useIsolation } from "./isolation.ts";
 import { toPageCanvas } from "./location.ts";
 import { LOOK_ITEM } from "./look-page.ts";
-import { surfaceNow } from "./surface.ts";
 import { useVariations } from "./variations.ts";
 
 /**
@@ -257,27 +256,6 @@ const showThread = async (chat: string | Thread, draft: string | undefined) => {
 };
 
 /**
- * The left panel `tab` on the canvas, and the main area beside it (ADR 0045): Design system's
- * list opens its board view, on the item it showed last; the Library's is the navigation of its
- * board view while one is open, and the insert list on the page; a place the board view has no
- * room for on the rail (Layers) is the page's.
- */
-const showTab = (tab: LeftTab) => {
-  const { last, open } = useBoard.getState();
-  if (tab === "designSystem" || (tab === "library" && open)) {
-    const view = tab === "library" ? "library" : "system";
-    const item =
-      open?.view === view ? open.item : (last[view] ?? FIRST_ITEM[view]);
-    openBoard({ item, view });
-    return;
-  }
-  if (open && !surfaceNow().railTabs().includes(tab)) {
-    toPageCanvas();
-  }
-  useEditor.setState({ leftTab: tab });
-};
-
-/**
  * Shows a left panel with what it is asked to show, bringing the panel back when it was put
  * away. The left panels are the canvas's: one asked for from the prototype brings the canvas
  * back. A thread asked for opens in the chat, unless it is the one open; done once its transcript
@@ -285,7 +263,8 @@ const showTab = (tab: LeftTab) => {
  */
 export const showLeftPanel = async (shown: LeftShown) => {
   useEditor.getState().setWorkspace("design");
-  showTab(tabOf(shown));
+  // The rail is the same on a board view (ADR 0185): a panel opened leaves the main area as it is.
+  useEditor.setState({ leftTab: tabOf(shown) });
   if (usePanels.getState().left) {
     usePanels.getState().setHidden({ left: false });
   }
@@ -323,24 +302,10 @@ export const showLeftPanelStart = (tab: LeftTab) => {
 };
 
 /**
- * The editor's two modes (ADR 0053): the page canvas, with its pages and what is placed on them,
- * or the design system, its foundations and components on boards. The mode is Design System while
- * a board view is open.
+ * The page canvas as it was left, its camera, its selection, from the prototype or a board view
+ * shown in its place (ADR 0185): what Close prototype, Back to canvas and the canvas's command do.
  */
-export type EditorMode = "canvas" | "designSystem";
-
-export const useEditorMode = (): EditorMode =>
-  useBoard((s) => (s.open ? "designSystem" : "canvas"));
-
-/**
- * Switches to `mode`: Design System opens its foundations where they were left; Canvas takes the
- * page canvas back as it was left, its camera, its selection and its panel, from the prototype too.
- */
-export const showMode = async (mode: EditorMode) => {
-  if (mode === "designSystem") {
-    await showLeftPanel("designSystem");
-    return;
-  }
+export const showPageCanvas = () => {
   useEditor.getState().setWorkspace("design");
   toPageCanvas();
 };

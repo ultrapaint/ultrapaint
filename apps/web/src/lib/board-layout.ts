@@ -64,9 +64,9 @@ export const wrappedBoards = (
 
 /**
  * Where an item's boards begin the first time it is opened, from the seen part's corner: a little
- * in from its left, and low enough for the names over them.
+ * in from its left, and low enough for the names over them to clear Back to canvas (ADR 0185).
  */
-export const BOARD_MARGIN = { x: 32, y: 72 } as const;
+export const BOARD_MARGIN = { x: 32, y: 88 } as const;
 
 /** How wide a row of boards can be between the panels, at 100%. */
 export const boardRoom = (seen: { readonly width: number }) =>

@@ -1,10 +1,10 @@
 # Importing a Figma file
 
-**Import a Figma file…** takes a `.fig` file (File → Save local copy in Figma) and opens Sync on
-it. It is in the Sync view, the list of canvases, the canvas's right-click menu and ⌘K; a project
-with no design system also has it in Foundations, as **Other ways** › **Import from Figma…**, and
-a chat's **Attach** (+) menu as **Import a .fig file…**. Its tokens come first: variables mode by
-mode (Light and Dark become your themes), aliases followed, and colour and shadow styles, named
+**Import a Figma file…** takes a `.fig` file (File → Save local copy in Figma) and opens Sync on it.
+It is in the Sync view, the list of canvases, the canvas's right-click menu and ⌘K; a project with
+no design system also has it in the Design system panel, as **Other ways** › **Import from Figma…**,
+and a chat's **Attach** (+) menu as **Import a .fig file…**. Its tokens come first: variables mode
+by mode (Light and Dark become your themes), aliases followed, and colour and shadow styles, named
 the way your code names tokens (`Colors/Primary/500` is `color-primary-500`), compared with your
 code as [Sync](design-system.md#sync) does.
 

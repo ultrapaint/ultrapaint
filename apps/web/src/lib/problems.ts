@@ -2,7 +2,7 @@
  * Problems (ADR 0106), worked out from what the editor reads: what the design system's files and
  * the sync say needs fixing, the instances of a variant member a look takes out (ADR 0161),
  * and the status roles a placed member draws with that the design system lacks (ADR 0162), in
- * one list the rail opens in either mode. DESIGN.md's linter (`@google/design.md`) speaks for its own
+ * one list the rail opens wherever the main area is. DESIGN.md's linter (`@google/design.md`) speaks for its own
  * tools, so its findings are said again here in Ultrapaint's words, each with what it costs and
  * the raw message kept for the agent asked to fix it. Information is not a problem; a waiting sync
  * step is, and the Sync is where it is answered.

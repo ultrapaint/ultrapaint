@@ -1,6 +1,6 @@
 /**
- * Design system's panel (ADR 0045): the navigation of its board view. The Foundations the design
- * system has data for, then the Guidelines, DESIGN.md's sections, with a search over the tokens;
+ * Design system's panel (ADR 0045, 0185): the navigation of its board view, from the page canvas
+ * or a board view alike. The Foundations the design system has data for, then the Guidelines, DESIGN.md's sections, with a search over the tokens;
  * the item open is lit, a click opens another. The Sync and `/init` are in its title, and the
  * Sync's view takes its place while the set-up is shown. A project with no design system of its
  * own sees the default look's foundations, and the ways to make its own (ADR 0062). A file of the
@@ -211,7 +211,7 @@ export const DesignSystemList = () => {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center gap-0.5 pr-2 pl-4">
-        <h2 className="flex-1 truncate font-heading-xsmall">Foundations</h2>
+        <h2 className="flex-1 truncate font-heading-xsmall">Design system</h2>
         <IconButton
           className="text-muted-foreground"
           onClick={showSetup}

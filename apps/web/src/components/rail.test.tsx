@@ -52,13 +52,33 @@ afterEach(() => {
   useEditor.setState(initialEditor, true);
 });
 
-describe("the rail on an app component's board (ADR 0053)", () => {
-  it("has Layers once the components are known, when the board was open before them", () => {
-    useBoard.setState({ open: { item: "Plan", view: "library" } });
+/** The places on the rail, as named, without its foot's settings and account. */
+const railPlaces = () =>
+  places().filter(
+    (name) => name !== "Settings" && name !== null && !name.startsWith("Git")
+  );
+
+describe("one rail (ADR 0185)", () => {
+  it("lists the same places on the page canvas and on every board view", () => {
+    useComponents.setState({ components: [PLAN] });
     act(() => root.render(<Rail />));
-    expect(places()).not.toContain("Layers");
-    act(() => useComponents.setState({ components: [PLAN] }));
-    expect(places()).toContain("Layers");
+    const canvas = railPlaces();
+    expect(canvas).toEqual([
+      "Agents",
+      "Layers",
+      "Components",
+      "Design system",
+      "Comments",
+      "Changes",
+    ]);
+    for (const open of [
+      { item: "color", view: "system" },
+      { item: "Button", view: "library" },
+      { item: "Plan", view: "library" },
+    ] as const) {
+      act(() => useBoard.setState({ open }));
+      expect(railPlaces()).toEqual(canvas);
+    }
   });
 });
 
@@ -112,7 +132,7 @@ describe("Problems on the rail (ADR 0106)", () => {
     expect(board.indexOf("Problems")).toBe(board.indexOf("Changes") - 1);
   });
 
-  it("opens Problems in the mode it is in", () => {
+  it("opens Problems with the board view kept", () => {
     withWarning();
     useBoard.setState({ open: { item: "color", view: "system" } });
     act(() => root.render(<Rail />));

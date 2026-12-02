@@ -44,9 +44,10 @@ right-click menu offers, a page, a canvas or a chat.
 
 The editor is cards floating over the canvas. At the top left, one card holds the project (its
 name over its branch, **Search** and the left panel's toggle), the canvas shown, and the rail of
-panels beside the left panel: **Agents**, **Layers**, **Components**, **Comments** and **Changes**
-on the canvas, with **Settings** and who you are at its foot. At the top centre, the place switch
-says where you are: **Canvas**, **Design system** or **Prototype**. At the bottom centre are the
+panels beside the left panel: **Agents**, **Layers**, **Components**, **Design system**,
+**Comments** and **Changes**, the same whatever the canvas shows, with **Settings** and who you are
+at its foot. At the top right, **Play** opens the prototype, beside the right panel's toggle; in
+the prototype it is **Close prototype**. At the bottom centre are the
 tools in one row: **Insert** (+, a row, a column, a text or an image), the tools, **Undo** and
 **Redo**, and the zoom. While something is selected, its bar sits above the tools: what your
 design system offers for it, a link, and its menu (**More**). On the canvas the selection keeps

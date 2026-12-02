@@ -3,6 +3,7 @@ import "../testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBoard } from "../state/board.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
@@ -41,6 +42,7 @@ afterEach(() => {
     loaded: false,
   });
   useEditor.setState({ canvas: null });
+  useBoard.setState({ open: null });
 });
 
 describe("Layers while the canvas's documents are read", () => {
@@ -65,5 +67,13 @@ describe("Layers while the canvas's documents are read", () => {
     await act(() => until(useDocuments, (s) => s.loaded));
     expect(container.textContent).not.toContain("didn’t load");
     expect(container.textContent).toContain("No pages yet");
+  });
+});
+
+describe("Layers on a board view (ADR 0185)", () => {
+  it("says a board with no tree has no layers, rather than listing the pages behind it", () => {
+    useBoard.setState({ open: { item: "color", view: "system" } });
+    act(() => mounted.render(<Layers />));
+    expect(container.textContent).toContain("No layers on this board");
   });
 });

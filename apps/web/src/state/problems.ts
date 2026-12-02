@@ -2,7 +2,7 @@
  * Problems (ADR 0106) as the stores have them now: the design system's files as read, and the
  * sync's plan, worked out in `lib/problems.ts`; less the ones left as they are, for the project
  * (its settings, `ignoredProblems`, shared with the team) or for the person alone (their
- * profile, by project). The rail, the place switch and the panel ask for the ones to fix;
+ * profile, by project). The rail and the panel ask for the ones to fix;
  * Settings lists the ones left.
  */
 import { useMemo } from "react";

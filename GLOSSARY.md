@@ -915,13 +915,19 @@ refactor and the board view left.
   rename in its Layers row) that waits until the panel takes it up (`useRequest`). The open
   panel's rail item, clicked again, takes it back to where it starts (`showLeftPanelStart`,
   ADR 0086).
-- **Mode**: Canvas or Design system (ADR 0053; the web's `useEditorMode`, `showMode`): the page
-  canvas, or the design system on boards. It is Design system exactly while a board view is open,
-  and the rail shows the mode's places.
-- **Place switch**: Canvas · Design system · Prototype at the top centre of the canvas (ADR 0058;
-  `components/place-switch.tsx`): the two modes and the prototype workspace in one control Design system carries the warning sign while there are **Problems**.
+- **Rail**: the column of places at the left card's edge, one list whatever the main area shows
+  (ADR 0185; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design system,
+  Comments, then Problems while there are some and Changes at its foot. Opening a place never
+  changes the main area. _Avoid_: mode, Canvas mode, Design System mode (ADR 0053's, superseded).
+- **Back to canvas**: the floating button at the top left of the canvas while a **board view** is
+  shown, and Escape there with nothing picked (ADR 0185; `components/back-to-canvas.tsx`,
+  `showPageCanvas`): the page canvas taken back as it was left, its camera and its selection.
+- **Play**: the button at the top right, beside the right panel's toggle, that opens the
+  prototype, drawn whether the right panel is out, put away or not drawn (ADR 0185;
+  `PlayButton`, `PlayCorner`); in the prototype its place holds **Close prototype**, back to the
+  page canvas as it was left.
 - **Problems**: what needs fixing in the design system's files, the sync and the components, the
-  rail's place for it in both modes, shown while there are some (ADR 0106; `lib/problems.ts`,
+  rail's place for it, shown while there are some (ADR 0106; `lib/problems.ts`,
   `panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the tokens file
   left out, DESIGN.md's linter findings in Ultrapaint's words, and the instances of a **removed
   member** (ADR 0161, `lib/removed-members.ts`), and the status roles a placed member needs that
@@ -945,13 +951,14 @@ refactor and the board view left.
   Connections, About).
   The **settings search** finds a setting by its name or the words it is looked for by
   (`SETTINGS_INDEX`) and outlines its row.
-- **Library**: the components as the rail's **Components** place lists them (ADR 0045, 0053;
-  `library` in the code): **App components**, then **System components**. In Canvas mode it is
-  the **insert list** (a click inserts into the selection, a drag places anywhere, its chevron or
-  its menu's Open board opens a component's board, + New makes an app component), led by
-  **Recent**, the four components placed from it last in this project, while there are any and
-  nothing is searched (`state/recent-components.ts`); in Design System mode the same list is the
-  navigation, with an **Overview** of every component in its default look. The elements are not in it: the tools'
+- **Library**: the components as the rail's **Components** place lists them (ADR 0045, 0185;
+  `library` in the code): **App components**, then **System components**, one panel whatever
+  the main area shows: the **insert list** (a click inserts into the selection, or on a board view
+  opens the component's board; a drag places anywhere; its chevron or its menu's Open board opens
+  a component's board; + New makes an app component), led by **Recent**, the four components
+  placed from it last in this project, while there are any and nothing is searched
+  (`state/recent-components.ts`), under an **Overview** of every component in its default look;
+  the board open is lit. The elements are not in it: the tools'
   **Insert** menu offers them.
 - **Board**: a generated document drawn as a frame, by the renderer that draws pages, to show one
   item of the design system or the Library (ADR 0045): a palette's ramps in a theme, a type
@@ -961,8 +968,8 @@ refactor and the board view left.
   inspector of what is picked. A pick sent to the chat is a
   **board attachment**: what it is, what it is now and its file, told to the agent in a sentence
   (`boardPickText`), with no tool added.
-- **Board view**: the main area in Design System mode, a Foundations or Components item open
-  (ADR 0045, 0053): the
+- **Board view**: the main area in the page canvas's place, a Design system or Components item
+  open (ADR 0045, 0185), until **Back to canvas**: the
   canvas's pan and zoom over that item's boards only, on a tinted dotted background of its own
   and with a camera of its own, no selection chrome, the URL saying the item
   (`?view=system&item=color`, `?view=library&item=Button`). Leaving it goes back to the page and

@@ -20,7 +20,7 @@ import {
   rightHasSubject,
   showLeftPanel,
   showLeftPanelStart,
-  showMode,
+  showPageCanvas,
   takeRequest,
   usePanels,
 } from "./panels.ts";
@@ -127,60 +127,46 @@ describe("showLeftPanel", () => {
     expect(usePanels.getState()).toMatchObject({ left: false, right: true });
   });
 
-  it("opens Design system's board view, on the item it showed last", async () => {
+  it("opens Design system's list and leaves the page canvas shown", async () => {
     await showLeftPanel("designSystem");
-    expect(useBoard.getState().open).toEqual({ item: "color", view: "system" });
     expect(useEditor.getState().leftTab).toBe("designSystem");
-    openBoard({ item: "radius", view: "system" });
-    openBoard({ item: "Button", view: "library" });
-    await showLeftPanel("designSystem");
-    expect(useBoard.getState().open).toEqual({
-      item: "radius",
-      view: "system",
-    });
+    expect(useBoard.getState().open).toBeNull();
   });
 
-  it("shows the Library's insert list on the page, and its board view's navigation on one", async () => {
-    await showLeftPanel("library");
-    expect(useBoard.getState().open).toBeNull();
-    expect(useEditor.getState().leftTab).toBe("library");
-    await showLeftPanel("designSystem");
-    await showLeftPanel("library");
-    expect(useBoard.getState().open).toEqual({
-      item: "overview",
-      view: "library",
-    });
-  });
-
-  it("keeps a board view for the chat, and leaves it for Layers", async () => {
-    await showLeftPanel("designSystem");
-    await showLeftPanel("chat");
-    expect(useBoard.getState().open).not.toBeNull();
-    expect(useEditor.getState().leftTab).toBe("chat");
-    await showLeftPanel("layers");
-    expect(useBoard.getState().open).toBeNull();
+  it("keeps a board view shown whichever panel opens next (ADR 0185)", async () => {
+    openBoard({ item: "color", view: "system" });
+    const tabs = ["chat", "changes", "problems", "layers"] as const;
+    const shown = await Promise.all(
+      tabs.map((tab) => showLeftPanel(tab).then(() => useBoard.getState().open))
+    );
+    expect(shown).toEqual(tabs.map(() => ({ item: "color", view: "system" })));
     expect(useEditor.getState().leftTab).toBe("layers");
   });
 
-  it("switches between Canvas and Design System, the page found as it was left", async () => {
-    useEditor.setState({ leftTab: "layers" });
-    await showMode("designSystem");
-    expect(useBoard.getState().open).toEqual({ item: "color", view: "system" });
-    expect(useEditor.getState().leftTab).toBe("designSystem");
-    await showMode("canvas");
+  it("takes the page canvas back as it was left, its selection and its panel", () => {
+    const view = { x: 12, y: 34, zoom: 2 };
+    useEditor.setState({ leftTab: "designSystem", selection: HERO, view });
+    openBoard({ item: "color", view: "system" });
+    openBoard({ item: "typography", view: "system" });
+    expect(useEditor.getState().selection).toBeNull();
+    showPageCanvas();
     expect(useBoard.getState().open).toBeNull();
-    expect(useEditor.getState().leftTab).toBe("layers");
+    expect(useEditor.getState()).toMatchObject({
+      leftTab: "designSystem",
+      selection: HERO,
+      view,
+    });
   });
 
-  it("goes back to Canvas mode when the canvas shown is picked again", async () => {
-    await showMode("designSystem");
+  it("takes the page canvas back when the canvas shown is picked again", () => {
+    openBoard({ item: "color", view: "system" });
     openCanvas(useEditor.getState().canvas ?? "");
     expect(useBoard.getState().open).toBeNull();
   });
 
-  it("takes Canvas mode back from the prototype", async () => {
+  it("takes the page canvas back from the prototype", () => {
     useEditor.setState({ workspace: "prototype" });
-    await showMode("canvas");
+    showPageCanvas();
     expect(useEditor.getState().workspace).toBe("design");
   });
 

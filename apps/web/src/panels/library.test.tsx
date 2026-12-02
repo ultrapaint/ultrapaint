@@ -4,6 +4,7 @@ import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
@@ -34,6 +35,7 @@ vi.mock("../lib/node-actions.ts", async (importOriginal) => ({
 const VIEW_KEY = "ultrapaint:library-view";
 const initialProject = useProject.getState();
 const initialComponents = useComponents.getState();
+const initialBoard = useBoard.getState();
 
 let mounted: Root;
 let container: HTMLElement;
@@ -103,6 +105,7 @@ afterEach(() => {
   localStorage.removeItem(VIEW_KEY);
   useProject.setState(initialProject, true);
   useComponents.setState(initialComponents, true);
+  useBoard.setState(initialBoard, true);
   drawSpecimen.mockReset();
   insertNode.mockReset();
 });
@@ -140,6 +143,48 @@ describe("the Library's grid", () => {
     expect(insertNode.mock.calls[0]?.[0]).toMatchObject({
       component: "Button",
     });
+  });
+});
+
+describe("Components, one panel (ADR 0185)", () => {
+  const lit = () =>
+    [...container.querySelectorAll("[aria-current=page]")].map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent
+    );
+
+  it("places a component on the page canvas, and opens its board from its chevron, lit", () => {
+    localStorage.setItem(VIEW_KEY, "list");
+    act(() => mounted.render(<Library />));
+    act(() => rowNamed("Button")?.click());
+    expect(insertNode).toHaveBeenCalledOnce();
+    act(() =>
+      container
+        .querySelector<HTMLElement>('[aria-label="Open Button\'s board"]')
+        ?.click()
+    );
+    expect(useBoard.getState().open).toEqual({
+      item: "Button",
+      view: "library",
+    });
+    expect(lit()).toEqual(["Button"]);
+  });
+
+  it("opens a component's board from its row on a board view, and the Overview from the top", () => {
+    localStorage.setItem(VIEW_KEY, "list");
+    useBoard.setState({ open: { item: "Button", view: "library" } });
+    act(() => mounted.render(<Library />));
+    act(() => rowNamed("Badge")?.click());
+    expect(insertNode).not.toHaveBeenCalled();
+    expect(useBoard.getState().open).toEqual({
+      item: "Badge",
+      view: "library",
+    });
+    act(() =>
+      [...container.querySelectorAll<HTMLElement>("button")]
+        .find((b) => b.textContent === "Overview")
+        ?.click()
+    );
+    expect(lit()).toEqual(["Overview"]);
   });
 });
 

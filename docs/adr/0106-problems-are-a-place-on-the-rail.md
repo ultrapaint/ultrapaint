@@ -5,6 +5,9 @@ the linter's findings are shown) and 0053 (the modes' rails).
 
 > Amended by [0161](0161-a-look-adds-and-takes-out-variant-members.md), 2026-11-27: Problems also lists the instances of a variant member a system component's look takes out, under Components, its fix Move to… a member the look offers, in one undo step.
 
+> Amended by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: one rail with
+> Problems at its foot on every surface; the place switch, and the sign it carried, are gone.
+
 ## Context
 
 What DESIGN.md's linter (`@google/design.md`) found was listed under Foundations' guidelines, in

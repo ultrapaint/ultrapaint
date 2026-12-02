@@ -1,6 +1,8 @@
 # ADR 0053: Canvas and Design System, two modes
 
-Status: accepted, 2026-11-03. Supersedes 0052; amends 0045 (the rail and the way to the boards).
+Status: superseded by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: one rail,
+no modes. Was accepted, 2026-11-03; superseded 0052 and amended 0045 (the rail and the way to the
+boards).
 
 > Amended by [0106](0106-problems-are-a-place-on-the-rail.md), 2026-11-19: both modes' rails have
 > Problems at their foot, over Changes, while there is something to fix.

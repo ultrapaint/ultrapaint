@@ -11,11 +11,14 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Play,
   Search,
+  X,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
+import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -25,8 +28,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { chooseFolder } from "../lib/project-setup.ts";
-import type { RightTab } from "../state/editor.ts";
-import { showRightPanel, usePanels } from "../state/panels.ts";
+import { type RightTab, useEditor } from "../state/editor.ts";
+import { showPageCanvas, showRightPanel, usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { useWindowChrome } from "../state/window-controls.ts";
 import { openCommandPalette } from "./command-palette.tsx";
@@ -36,7 +39,7 @@ import { CommandKeys } from "./shortcut-sheet.tsx";
 
 /** Where the cards sit: this far from the window's edges, and this tall. */
 export const EDGE = 8;
-const TITLE_HEIGHT = 48;
+export const TITLE_HEIGHT = 48;
 
 /**
  * The open project's button, which opens its menu (ADR 0107), or the way to set one up when
@@ -133,6 +136,80 @@ const TopButton = ({
   </Tooltip>
 );
 
+/**
+ * A labelled button floating over the canvas, alone in its card: a way out of a place (Back to
+ * canvas, Close prototype), its keys in its tooltip.
+ */
+export const WayOut = ({
+  children,
+  command,
+  keys,
+  onClick,
+}: {
+  children: ReactNode;
+  /** The command it is, whose keys the tooltip shows. */
+  command?: string;
+  /** Its keys, when it is no command. */
+  keys?: string;
+  onClick: () => void;
+}) => (
+  <div className="floating pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            className="window-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md pr-2.5 pl-2 font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25 [&_svg]:size-4 [&_svg]:text-muted-foreground"
+            onClick={onClick}
+            type="button"
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {command ? <CommandKeys id={command} /> : <Kbd>{keys}</Kbd>}
+      </TooltipContent>
+    </Tooltip>
+  </div>
+);
+
+const play = () => useEditor.getState().setWorkspace("prototype");
+
+/**
+ * Play (ADR 0185): the prototype, from beside the right panel's toggle, where it is drawn whether
+ * the panel is out, put away, or not drawn with nothing selected.
+ */
+export const PlayButton = () => (
+  <TopButton
+    command="workspace:prototype"
+    label="Play prototype"
+    onClick={play}
+  >
+    <Play />
+  </TopButton>
+);
+
+/**
+ * The top right corner with no right panel drawn: Play alone, or in the prototype, × Close
+ * prototype, back to the page canvas as it was left (ADR 0185).
+ */
+export const PlayCorner = () => {
+  const prototype = useEditor((s) => s.workspace === "prototype");
+  if (prototype) {
+    return (
+      <WayOut command="workspace:design" onClick={showPageCanvas}>
+        <X />
+        Close prototype
+      </WayOut>
+    );
+  }
+  return (
+    <div className="floating pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
+      <PlayButton />
+    </div>
+  );
+};
+
 const toggleLeft = () => usePanels.getState().toggleLeft();
 const toggleRight = () => usePanels.getState().toggleRight();
 
@@ -204,21 +281,25 @@ const keepFocus = (change: () => void, target: string) => {
 const RIGHT_TOGGLE = "[data-top-button=right-panel]";
 
 /**
- * The right panel's toggle, at the end of its tabs' row or of the board inspector's header: in the
- * same place whether the panel is out or put away, where the row is all that is left of it.
+ * The right panel's toggle, at the end of its tabs' row or of the board inspector's header, Play
+ * before it: in the same place whether the panel is out or put away, where the row is all that is
+ * left of it.
  */
 export const RightPanelToggle = () => {
   const hidden = usePanels((s) => s.right);
   const PanelIcon = hidden ? PanelRightOpen : PanelRightClose;
   return (
-    <TopButton
-      command="toggleRight"
-      label={hidden ? "Show the right panel" : "Hide the right panel"}
-      name="right-panel"
-      onClick={() => keepFocus(toggleRight, RIGHT_TOGGLE)}
-    >
-      <PanelIcon />
-    </TopButton>
+    <div className="flex shrink-0 items-center gap-0.5">
+      <PlayButton />
+      <TopButton
+        command="toggleRight"
+        label={hidden ? "Show the right panel" : "Hide the right panel"}
+        name="right-panel"
+        onClick={() => keepFocus(toggleRight, RIGHT_TOGGLE)}
+      >
+        <PanelIcon />
+      </TopButton>
+    </div>
   );
 };
 

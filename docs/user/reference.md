@@ -26,18 +26,19 @@ The agent's own slash commands are listed after these.
 
 | Where | What to do there |
 |---|---|
-| The place switch, at the top centre | **Canvas** (the pages), **Design system** (the foundations and components on boards) or **Prototype** (click through the canvas) |
+| **Play**, at the top right | The prototype: click through the canvas; **Close prototype** in its place takes the canvas back |
+| **Back to canvas**, at the canvas's top left, or Escape | From a board, the pages as you left them |
 | **Search**, in the project's card, or ⌘K | Every command of the editor, by name, and the pages, canvases and chats to go to |
 | `?` | Every keyboard shortcut |
 | The tools, at the bottom centre | **Insert** (+): a row, a column, a text or an image; the tools; **Undo** and **Redo**; the zoom |
 | **Agents**, on the rail | Your chats, and a new one; **Set up** and the folder's name while its settings are not saved |
-| **Components**, on the rail | Your components, as a list or a grid: click to insert, drag onto the canvas, ↗ for its board, + for a new app component |
+| **Components**, on the rail | Your components, as a list or a grid: click to insert, drag onto the canvas, ↗ or **Overview** for a board, + for a new app component |
 | **Comments**, on the rail | The comments left on the canvas's pages |
 | **Changes**, on the rail | **History**: your edits, each agent's turn and the versions you saved, each to see before and after and to restore; **Save version** names the designs as they are. In a git repository, a second tab by its branch lists the files git sees changed and commits the ones you tick |
-| Design system → **Foundations** | The foundations and the guidelines; click a token, a group or a text style to edit it in the inspector |
-| Foundations → ⟳ **Sync with the code** | Bring the design system and the code together, whatever you start from |
-| Foundations → the wand, **Run /init with an agent** | `/init` in a new chat's composer |
-| Foundations → **Make it from the code**, **Other ways** | While the project has no design system: make it from the code, **Pick a new look…** or **Import from Figma…** |
+| **Design system**, on the rail | The foundations and the guidelines; click a token, a group or a text style to edit it in the inspector |
+| Design system → ⟳ **Sync with the code** | Bring the design system and the code together, whatever you start from |
+| Design system → the wand, **Run /init with an agent** | `/init` in a new chat's composer |
+| Design system → **Make it from the code**, **Other ways** | While the project has no design system: make it from the code, **Pick a new look…** or **Import from Figma…** |
 | Components → a component's board | Its look in every variant and state, or an app component's variants; the inspector edits it |
 | A board's inspector → **Add to chat** | Send what is picked to the chat |
 | The inspector → **Code** → **Implement** | `/implement` for that page |

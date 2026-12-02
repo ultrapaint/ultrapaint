@@ -94,7 +94,7 @@ const arrive = (
   board: BoardWay = "keep"
 ) => {
   if (board === "leave") {
-    // The page canvas found as the board view left it: its camera, its tool, its panel.
+    // The page canvas found as the board view left it: its camera, its selection, its tool.
     leaveBoard("none");
   }
   useEditor.setState({ ...also, ...place });

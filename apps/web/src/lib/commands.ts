@@ -33,6 +33,7 @@ import { overrideOf } from "../state/keybindings.ts";
 import {
   rightHasSubject,
   showLeftPanel,
+  showPageCanvas,
   showRightPanel,
   usePanels,
 } from "../state/panels.ts";
@@ -287,7 +288,7 @@ const leftPanels: readonly {
   {
     keywords: "design system tokens colours typography theme sync guidelines",
     tab: "designSystem",
-    title: "Foundations",
+    title: "Design system",
   },
   {
     keywords: "library insert assets",
@@ -319,7 +320,7 @@ const tools: readonly { keys: string; title: string; tool: Mode }[] = [
 
 const workspaceTitles: Record<Workspace, string> = {
   design: "Canvas",
-  prototype: "Prototype: click through the design",
+  prototype: "Play prototype: click through the design",
 };
 
 const toolCommand = (t: (typeof tools)[number]): CommandSpec => {
@@ -342,7 +343,9 @@ const workspaceCommand = (w: Workspace, i: number): CommandSpec => ({
   // tabs.
   keys: [{ mac: `ctrl+${i + 1}`, other: `alt+${i + 1}` }],
   keywords: w === "prototype" ? "play preview" : "design edit",
-  run: () => editor().setWorkspace(w),
+  // The canvas is the page canvas, from a board view too (ADR 0185).
+  run: () =>
+    w === "design" ? showPageCanvas() : editor().setWorkspace("prototype"),
   scope: "always",
   title: workspaceTitles[w],
 });

@@ -10,18 +10,19 @@ none. A page without a URL is drawn and edited like any other, but no link reach
 prototype warns when it shows one. A canvas made before URLs were optional serves each page at
 the route its path names until its pages next change.
 
-**Prototype**, in the place switch at the top (⌃2 on a Mac, Alt+2 elsewhere), clicks through the
-canvas. Its left panel is **Pages**: every page of the canvas with its URL, or **No URL**; a click
-opens one. A page's URL is given, changed and taken off in its menu on the canvas (**Set URL…**,
-**Change URL…**, **Remove URL**) or in the inspector's **Page** section. Any node in a page can link
-to another page (it keeps leading there when the page is renamed or its URL changes), to a URL with
-its parameters, back, or to another site: in the inspector, its right-click menu or the selection's
-bar. The prototype's bar, at the bottom, has **Back**, **Forward** and **Restart**, the URL, the
-device it is tried on (a phone, a tablet or a desktop, without changing the design), **Show
-hotspots** for what can be pressed (a press on nothing flashes it too), and **Comment** for the page
-you are on. The prototype is one frame: pressing a link swaps the page inside it, and the route is
-in the editor's own URL, so the browser's back and forward buttons are the prototype's, and a
-prototype state can be reloaded or pasted to someone else.
+**Play**, at the top right beside the right panel's toggle (⌃2 on a Mac, Alt+2 elsewhere), clicks
+through the canvas in the prototype, and **Close prototype** in its place takes the canvas back. Its
+left panel is **Pages**: every page of the canvas with its URL, or **No URL**; a click opens one. A
+page's URL is given, changed and taken off in its menu on the canvas (**Set URL…**, **Change URL…**,
+**Remove URL**) or in the inspector's **Page** section. Any node in a page can link to another page
+(it keeps leading there when the page is renamed or its URL changes), to a URL with its parameters,
+back, or to another site: in the inspector, its right-click menu or the selection's bar. The
+prototype's bar, at the bottom, has **Back**, **Forward** and **Restart**, the URL, the device it is
+tried on (a phone, a tablet or a desktop, without changing the design), **Show hotspots** for what
+can be pressed (a press on nothing flashes it too), and **Comment** for the page you are on. The
+prototype is one frame: pressing a link swaps the page inside it, and the route is in the editor's
+own URL, so the browser's back and forward buttons are the prototype's, and a prototype state can be
+reloaded or pasted to someone else.
 
 A page, or anything on it, can have **variations**: other ways to draw it, kept with it in
 `pricing.variations.json` beside the page. The inspector's **Variations** section lists them;

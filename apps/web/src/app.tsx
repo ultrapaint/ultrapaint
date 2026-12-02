@@ -26,12 +26,12 @@ import { provideCanvasDefaults } from "./canvas/specimens.ts";
 import { CanvasStatus } from "./canvas/status.tsx";
 import { Toolbar } from "./canvas/toolbar.tsx";
 import { WordsLinkPopover } from "./canvas/words-link.tsx";
+import { BackToCanvas } from "./components/back-to-canvas.tsx";
 import { CommandPalette } from "./components/command-palette.tsx";
 import { ContextMenuHost } from "./components/context-menu-host.tsx";
 import { DialogHost } from "./components/dialogs.tsx";
 import { preloadMarkdown } from "./components/markdown.tsx";
 import { OpeningSplash } from "./components/opening-splash.tsx";
-import { PlaceSwitch } from "./components/place-switch.tsx";
 import { Rail } from "./components/rail.tsx";
 import { RemoteProjectDialog } from "./components/remote-project-dialog.tsx";
 import { ResizeHandle, usePanelWidth } from "./components/resize-handle.tsx";
@@ -40,9 +40,11 @@ import { ShortcutSheet } from "./components/shortcut-sheet.tsx";
 import { PanelLoading } from "./components/splash.tsx";
 import {
   EDGE,
+  PlayCorner,
   RightPanelPutAway,
   RightPanelToggle,
   RightTabsList,
+  TITLE_HEIGHT,
   TitleRow,
 } from "./components/title-bar.tsx";
 import { deferred } from "./lib/deferred.ts";
@@ -560,7 +562,10 @@ const RightPanelAway = () => {
   );
 };
 
-/** The window's right column, floating over the canvas: the right panel, out or put away. */
+/**
+ * The window's right column, floating over the canvas: the right panel, out or put away, Play
+ * beside its toggle; with no panel drawn, Play alone in its place, or Close prototype (ADR 0185).
+ */
 const RightColumn = ({
   hasRight,
   onWidthChange,
@@ -581,6 +586,7 @@ const RightColumn = ({
     {hasRight ? (
       <RightPanel onWidthChange={onWidthChange} width={width} />
     ) : null}
+    {hasRight || putAway ? null : <PlayCorner />}
   </div>
 );
 
@@ -769,8 +775,8 @@ export const App = () => {
               <CanvasStatus />
               <SnapshotBanner />
             </div>
-            {/* Centred on the window, as the place switch is: the right panel comes and goes
-                with the selection, and the tools stay where they are. */}
+            {/* Centred on the window: the right panel comes and goes with the selection, and the
+                tools stay where they are. */}
             {workspace === "prototype" ? null : (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-4 px-4">
                 <Toolbar />
@@ -784,12 +790,17 @@ export const App = () => {
               style={{ height: EDGE }}
             />
           ) : null}
-          {/* Where the user is, centred on the window so it never moves from place to place. */}
+          {/* The way back from a board view, at the top left of what the cards leave of the canvas:
+              under the project's row when the left panel is put away. */}
           <div
-            className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
-            style={{ top: EDGE }}
+            className="pointer-events-none absolute z-30 flex"
+            style={
+              leftHidden
+                ? { left: EDGE, top: EDGE + TITLE_HEIGHT + EDGE }
+                : { left: leftCover, top: EDGE }
+            }
           >
-            <PlaceSwitch />
+            <BackToCanvas />
           </div>
           {/* The left column: the left card, and in the prototype its tools beside it. Only the
               cards take the pointer; between them is the canvas. */}

@@ -9,8 +9,10 @@ import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBoard } from "../state/board.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";
+import { useEditor } from "../state/editor.ts";
 import { useLookPage } from "../state/look-page.ts";
 import { useProject } from "../state/project.ts";
 import { useSync } from "../state/sync.ts";
@@ -47,6 +49,8 @@ const initialDesignSystem = useDesignSystem.getState();
 const initialSetup = useDesignSystemSetup.getState();
 const initialLook = useLookPage.getState();
 const initialSync = useSync.getState();
+const initialBoard = useBoard.getState();
+const initialEditor = useEditor.getState();
 
 let mounted: Root;
 let container: HTMLElement;
@@ -85,9 +89,11 @@ afterEach(() => {
   useDesignSystemSetup.setState(initialSetup, true);
   useLookPage.setState(initialLook, true);
   useSync.setState(initialSync, true);
+  useBoard.setState(initialBoard, true);
+  useEditor.setState(initialEditor, true);
 });
 
-describe("Foundations › a file of the design system that does not read", () => {
+describe("Design system › a file of the design system that does not read", () => {
   it("says what is wrong in design-system.json and where to fix it, in the foundations' place", async () => {
     await listOf({
       designSystem: null,
@@ -149,7 +155,7 @@ describe("Foundations › a file of the design system that does not read", () =>
   });
 });
 
-describe("Foundations › files that read", () => {
+describe("Design system › files that read", () => {
   it("shows the default look and the ways to make its own with no design system", async () => {
     await listOf({ designSystem: null, document: null });
     expect(problem()).toBeUndefined();
@@ -172,7 +178,21 @@ describe("Foundations › files that read", () => {
   });
 });
 
-describe("Foundations › the Sync asked for over the look page (ADR 0106)", () => {
+describe("Design system › on the one rail (ADR 0185)", () => {
+  it("shows a foundation's board in the page canvas's place, the panel kept open and the row lit", async () => {
+    useEditor.setState({ leftTab: "designSystem", workspace: "design" });
+    await listOf({ designSystem: own, document: null });
+    const colour = [...container.querySelectorAll("button")].find(
+      (b) => b.firstElementChild?.textContent === "Colour"
+    );
+    act(() => colour?.click());
+    expect(useBoard.getState().open).toEqual({ item: "color", view: "system" });
+    expect(useEditor.getState().leftTab).toBe("designSystem");
+    expect(colour?.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("Design system › the Sync asked for over the look page (ADR 0106)", () => {
   it("shows the Sync that Problems' Review asked for, not the look page", async () => {
     useLookPage.setState({ open: true });
     useDesignSystemSetup.setState({ shown: true });
@@ -196,7 +216,7 @@ describe("Foundations › the Sync asked for over the look page (ADR 0106)", () 
     await listOf({ designSystem: null, document: null });
     await act(() => until(useSync, (s) => s.plan !== null));
     const back = container.querySelector<HTMLButtonElement>(
-      "button[aria-label='Foundations']"
+      "button[aria-label='Design system']"
     );
     expect(back).not.toBeNull();
     act(() => back?.click());
