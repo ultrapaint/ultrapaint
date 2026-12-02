@@ -12,12 +12,12 @@ import { useDrag } from "./drag.ts";
 import { useHoverIn } from "./frame-highlights.tsx";
 
 export const useMeasureKey = create<{
-  /** Whether a click still goes to the innermost node: ⌥ held, or Ctrl on a Mac (`deep`). */
+  /** Whether a click still goes to the innermost node: ⌥ held, or ⌘ on a Mac and Ctrl elsewhere (`deep`). */
   deep: boolean;
   held: boolean;
 }>(() => ({ deep: false, held: false }));
 
-/** ⌥ held or not, and whether a click is still deep as it changes (Ctrl on a Mac, `deep`). */
+/** ⌥ held or not, and whether a click is still deep as it changes (⌘ on a Mac, Ctrl elsewhere, `deep`). */
 const setHeld = (held: boolean, otherDeep = false) => {
   if (useMeasureKey.getState().held !== held) {
     useMeasureKey.setState({ deep: held || otherDeep, held });

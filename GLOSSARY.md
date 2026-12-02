@@ -881,8 +881,8 @@ refactor and the board view left.
   while the pointer is over it, which opens **Ask an agent** (`ask-agent`): a prompt sent in a
   new chat with the selection attached. Under it, the **chat button** (`chat-button`, ADR 0184)
   adds the selection to the open chat, or takes it out once it is in. A click with the **chat
-  key** (⌘ on a Mac, Ctrl elsewhere; `click-keys`' `addsToChat`) does the same for the element
-  under the pointer, which shows its chat button lit while the key is held. Only what is added
+  key** (S held, on every platform; `click-keys`' `addsToChat`, ADR 0190) does the same for the
+  element under the pointer, which shows its chat button lit while the key is held. Only what is added
   goes with a prompt, never the selection alone. Only a page is named on the canvas, by its
   frame's header; its fields are the inspector's, but for the size and the spacing the canvas drags.
 - **Spacing band**: a space of a selected row, column or page the pointer drags on the canvas

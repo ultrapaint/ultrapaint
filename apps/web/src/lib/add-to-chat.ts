@@ -147,7 +147,7 @@ export const removeFromChat = (selection: Selection | readonly Selection[]) => {
 
 /**
  * Whether every one of `targets` is attached to the open thread's next prompt (ADR 0184): then
- * the chat button and ⌘-click take them out; else they add the rest. Nothing is in a chat while
+ * the chat button and S-click take them out; else they add the rest. Nothing is in a chat while
  * none is open.
  */
 export const useInChat = (targets: readonly Selection[]) => {
@@ -157,7 +157,7 @@ export const useInChat = (targets: readonly Selection[]) => {
 
 /**
  * Adds `targets` to the open chat, or to a new one when none is open, or takes them back out once
- * every one of them is in it: what the chat button and ⌘-click do (ADR 0184).
+ * every one of them is in it: what the chat button and S-click do (ADR 0184, 0190).
  */
 export const toggleInChat = (targets: Selection | readonly Selection[]) => {
   const list = listOf(targets);

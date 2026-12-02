@@ -16,7 +16,6 @@ import {
   useState,
 } from "react";
 import { toggleInChat } from "../lib/add-to-chat.ts";
-import { isMac } from "../lib/keys.ts";
 import { picksInside, picksWith, togglePick } from "../state/canvas-picks.ts";
 import { holdMenu, openMenuAt, showMenu } from "../state/context-menu.ts";
 import {
@@ -225,7 +224,7 @@ export const useFramePointer = ({
   };
   // ⌥ pressed or let go with the pointer at rest: what it is over is the innermost node there
   // at once, to measure to (ADR 0131), and the one a click would select again once let go,
-  // the innermost still while Ctrl is held on a Mac.
+  // the innermost still while ⌘ is held on a Mac, Ctrl elsewhere.
   /** Whether a hit-test waits for the gesture under way to end. */
   const waitsForGesture = useRef<boolean>(false);
   const rehover = (innermost: boolean) => {
@@ -276,11 +275,8 @@ export const useFramePointer = ({
     }
     clickAt(e);
   };
-  /**
-   * A click where the pointer is, with the keys it was held with; `picks` false for a Mac's
-   * Ctrl-click, which only ever selects deep.
-   */
-  const clickAt = (e: ReactMouseEvent, picks = true) => {
+  /** A click where the pointer is, with the keys it was held with. */
+  const clickAt = (e: ReactMouseEvent) => {
     // A component edited in place is left by a click outside it: in another frame, or on the
     // page dimmed around it, where nothing is hit. Its edits are saved as they are made.
     const editing = useIsolation.getState().isolated?.frame;
@@ -288,18 +284,13 @@ export const useFramePointer = ({
       leaveIsolation();
     }
     // With frames picked as wholes, Shift or ⌘/Ctrl adds this one to them, or takes it out.
-    if (
-      picks &&
-      picksWith(e) &&
-      editing === undefined &&
-      picksInside(frameId)
-    ) {
+    if (picksWith(e) && editing === undefined && picksInside(frameId)) {
       togglePick(frameId);
       return;
     }
-    // ⌘-click (Ctrl elsewhere) adds what a plain click picks to the chat, or takes it out, and
-    // selects it (ADR 0184).
-    const chat = addsToChat(e);
+    // A click with S held adds what a plain click picks to the chat, or takes it out, and selects
+    // it (ADR 0190).
+    const chat = addsToChat();
     const id = chat ? nodeUnder(toFrame(e), false) : nodeAt(e);
     if (editing === frameId && leavesComponent(e, id)) {
       return;
@@ -718,17 +709,10 @@ export const useFramePointer = ({
 
   /**
    * A right-click selects what it is on, as a click would, and opens that node's menu; on
-   * nothing but the page, the page's. What is selected stays selected when it is clicked in.
-   * A Mac's Ctrl-click, which the browser sends as a menu with the main button, is a deep click
-   * instead (ADR 0184): it selects the innermost node there and opens no menu.
+   * nothing but the page, the page's. What is selected stays selected when it is clicked in. A
+   * Mac's Ctrl-click is this menu too (ADR 0190).
    */
   const onContextMenu = (e: ReactMouseEvent) => {
-    if (isMac && e.button === 0 && e.ctrlKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      clickAt(e, false);
-      return;
-    }
     const anchor = holdMenu(e);
     const at = toFrame(e);
     const id = pickAt(at.x, at.y, e.altKey);

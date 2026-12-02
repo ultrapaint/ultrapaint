@@ -2,7 +2,9 @@
 
 Status: accepted, 2026-12-02. Amends 0018 (what goes with a prompt) and 0114 (the keys of the
 innermost select). Follows 0086 (the selection's agent button) and 0074 (nothing is sent on its
-own). Story: UP-320.
+own). Story: UP-320. Amended 2026-12-02 by
+[0190](0190-s-click-adds-to-the-chat.md): the chat key is S held, the innermost select Alt, or ⌘
+on a Mac and Ctrl elsewhere, and a Mac's Ctrl-click its menu.
 
 ## Context
 

@@ -21,11 +21,17 @@
  */
 import { fromFrame } from "../canvas/from-frame.ts";
 
-const MAC_RE = /Mac|iPhone|iPad|iPod/;
+const MAC_RE = /mac|iphone|ipad|ipod/i;
+
+/**
+ * Whether the platform a browser names is Apple's. Chromium names it `macOS` (`userAgentData`),
+ * Safari and Firefox `MacIntel` (`platform`): the case is not the platform's (ADR 0190).
+ */
+export const namesMac = (platform: string) => MAC_RE.test(platform);
 
 export const isMac =
   typeof navigator !== "undefined" &&
-  MAC_RE.test(
+  namesMac(
     (navigator as Navigator & { userAgentData?: { platform?: string } })
       .userAgentData?.platform ??
       navigator.platform ??

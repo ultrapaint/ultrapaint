@@ -23,7 +23,7 @@ vi.mock(
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
 vi.mock("../state/panels.ts", () => ({ showLeftPanel: vi.fn() }));
-// Windows and Linux: Ctrl is the chat key.
+// Windows and Linux; the chat key, S, is the same on a Mac.
 vi.mock("../lib/keys.ts", async (original) => ({
   ...(await original<typeof import("../lib/keys.ts")>()),
   isMac: false,
@@ -209,16 +209,17 @@ describe("the agent button's popover (ADR 0184)", () => {
   });
 });
 
-describe("the chat key held over the canvas (ADR 0184)", () => {
+describe("S, the chat key, held over the canvas (ADR 0184, 0190)", () => {
   const Canvas = () => {
     useWatchChatKey();
     return <HeldChatChrome frameId={HOME} />;
   };
-  const key = (type: "keydown" | "keyup", held: boolean) =>
+  const key = (
+    type: "keydown" | "keyup",
+    init: KeyboardEventInit = { code: "KeyS", key: "s" }
+  ) =>
     act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent(type, { ctrlKey: held, key: "Control" })
-      );
+      window.dispatchEvent(new KeyboardEvent(type, init));
     });
 
   beforeEach(() => {
@@ -231,19 +232,27 @@ describe("the chat key held over the canvas (ADR 0184)", () => {
   it("draws the hovered element's chat button lit, gone once the key is let go", () => {
     render(<Canvas />);
     expect(face()).toBeNull();
-    key("keydown", true);
+    key("keydown");
     expect(face()).toEqual({
       icon: "lucide-message-square-plus",
       in: "out",
       lit: true,
     });
-    key("keyup", false);
+    key("keyup");
+    expect(face()).toBeNull();
+  });
+
+  it("is not held with ⌘, Ctrl or Alt, nor by another key", () => {
+    render(<Canvas />);
+    key("keydown", { code: "KeyS", key: "s", metaKey: true });
+    key("keydown", { code: "KeyS", ctrlKey: true, key: "s" });
+    key("keydown", { ctrlKey: true, key: "Control" });
     expect(face()).toBeNull();
   });
 
   it("draws it no more once the window is left, the key's release never heard", () => {
     render(<Canvas />);
-    key("keydown", true);
+    key("keydown");
     act(() => {
       window.dispatchEvent(new Event("blur"));
     });
@@ -253,25 +262,25 @@ describe("the chat key held over the canvas (ADR 0184)", () => {
   it("draws the cross for an element already in the chat", () => {
     attach(CTA, cta);
     render(<Canvas />);
-    key("keydown", true);
+    key("keydown");
     expect(face()).toMatchObject({ icon: "lucide-message-square-x", in: "in" });
   });
 
-  it("draws none while frames are picked as wholes, where the click picks a frame", () => {
+  it("draws it while frames are picked as wholes, where the click still adds to the chat", () => {
     useCanvasPicks.setState({ ids: [HOME, "about"] });
     render(<Canvas />);
-    key("keydown", true);
-    expect(face()).toBeNull();
+    key("keydown");
+    expect(face()).toMatchObject({ in: "out", lit: true });
     useCanvasPicks.setState({ ids: [] });
   });
 
-  it("is not lit by a key let go in a field", () => {
+  it("is not lit by S typed in a field", () => {
     const field = document.createElement("input");
     document.body.append(field);
     render(<Canvas />);
     act(() => {
       field.dispatchEvent(
-        new KeyboardEvent("keyup", { bubbles: true, ctrlKey: true, key: "a" })
+        new KeyboardEvent("keydown", { bubbles: true, code: "KeyS", key: "s" })
       );
     });
     expect(face()).toBeNull();
@@ -281,7 +290,7 @@ describe("the chat key held over the canvas (ADR 0184)", () => {
   it("leaves the one element selected to its own button", () => {
     useEditor.setState({ selection: CTA });
     render(<Canvas />);
-    key("keydown", true);
+    key("keydown");
     expect(face()).toBeNull();
   });
 });

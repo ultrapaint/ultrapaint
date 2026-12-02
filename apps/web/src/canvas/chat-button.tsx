@@ -1,8 +1,8 @@
 /**
  * The selection's chat button (ADR 0184), beside the agent's on its left edge: it adds what is
  * selected to the open chat, or to a new one when none is open, and once all of it is in the chat
- * it shows so and takes it back out. ⌘-click (Ctrl elsewhere) does the same for the element under
- * the pointer, which shows this button while the key is held (`held`).
+ * it shows so and takes it back out. A click with S held does the same for the element under the
+ * pointer, which shows this button while the key is held (`held`, ADR 0190).
  */
 import {
   MessageSquareCheck,
@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/cn";
 import { toggleInChat, useInChat } from "../lib/add-to-chat.ts";
 import type { Selection } from "../state/editor.ts";
-import { chatKeyLabel } from "./click-keys.ts";
+import { CHAT_KEY_LABEL } from "./click-keys.ts";
 
 /** As the agent's button is: an icon in the selection's colour on its own, filled when lit. */
 const BUTTON =
@@ -88,13 +88,13 @@ export const ChatButton = ({
         <ChatButtonFace inChat={inChat} lit={hovered || held} />
       </TooltipTrigger>
       <TooltipContent>
-        {label} <Kbd>{chatKeyLabel()}-click</Kbd>
+        {label} <Kbd>{CHAT_KEY_LABEL}-click</Kbd>
       </TooltipContent>
     </Tooltip>
   );
 };
 
-/** The button drawn on the element under the pointer while ⌘ is held: lit, and not pressed. */
+/** The button drawn on the element under the pointer while S is held: lit, and not pressed. */
 export const HeldChatButton = ({ target }: { target: Selection }) => (
   <ChatButtonFace inChat={useInChat([target])} lit />
 );

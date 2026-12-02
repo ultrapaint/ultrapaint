@@ -2,7 +2,7 @@
  * What the selection carries on the canvas, as Figma draws it (ADR 0086): a handle on each corner
  * of an element inside a page, which sizes it; a stack's spacing bands, which drag its gap and its
  * padding (ADR 0145); its size under it; and the agent's button on its top-left edge while the
- * pointer is over it, the chat button under it (ADR 0184). While the chat key is held (⌘, Ctrl
+ * pointer is over it, the chat button under it (ADR 0184). While the chat key is held (S
  * elsewhere), the element under the pointer shows its chat button lit, as a click adds it or
  * takes it out. Drawn outside the page's clip, so an element on the page's edge keeps them, at
  * their size on screen whatever the zoom. A page's own frame draws its name and handles; this
@@ -34,7 +34,6 @@ import { askTaken, freshAsk, useAsk } from "../lib/ask-variations.ts";
 import { kindColor, selectionKindOf } from "../lib/selection-kind.ts";
 import { sidesOf } from "../lib/sides.ts";
 import { sizeLabel } from "../lib/size-label.ts";
-import { picksInside, useCanvasPicks } from "../state/canvas-picks.ts";
 import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import {
   appFileOf,
@@ -172,7 +171,7 @@ const UNZOOMED = {
 } as const;
 
 /**
- * The node of `frameId` the pointer is on while the chat key is held (⌘, Ctrl elsewhere): the one
+ * The node of `frameId` the pointer is on while the chat key is held (S, ADR 0190): the one
  * a click there adds to the chat or takes out. Null otherwise.
  */
 const useChatKeyOver = (frameId: string) => {
@@ -183,7 +182,7 @@ const useChatKeyOver = (frameId: string) => {
 
 /**
  * The agent's button, with the chat button under it (ADR 0184), against the box's left edge at
- * its top, and the way to them from the box. `held` lights the chat button: ⌘ held over the one
+ * its top, and the way to them from the box. `held` lights the chat button: S held over the one
  * element selected.
  */
 const AskSlot = ({
@@ -218,10 +217,9 @@ const AskSlot = ({
   ) : null;
 
 /**
- * The chat button of the element under the pointer while ⌘ is held (Ctrl elsewhere), lit as a
- * click there adds it to the chat or takes it out (ADR 0184); the one element selected shows its
- * own, and none shows while frames are picked as wholes, where that click picks a frame (ADR
- * 0121). Drawn only: the click is the element's.
+ * The chat button of the element under the pointer while S is held, lit as a click there adds it
+ * to the chat or takes it out (ADR 0184, 0190); the one element selected shows its own. Drawn
+ * only: the click is the element's.
  */
 export const HeldChatChrome = ({ frameId }: { frameId: string }) => {
   const hoverId = useChatKeyOver(frameId);
@@ -231,8 +229,7 @@ export const HeldChatChrome = ({ frameId }: { frameId: string }) => {
   const [selectedId = null, ...alsoIds] = useSelectedIn(frameId);
   const madeHere = useEditor((s) => s.selection?.frame === frameId);
   const ownButton = madeHere && alsoIds.length === 0 && selectedId === hoverId;
-  const picking = useCanvasPicks(() => picksInside(frameId));
-  if (hoverId === null || !rect || ownButton || picking) {
+  if (hoverId === null || !rect || ownButton) {
     return null;
   }
   return (

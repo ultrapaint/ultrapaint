@@ -30,6 +30,7 @@ import { layoutSaved } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { select, selectMany } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { useChatKey } from "./click-keys.ts";
 import { useDrag } from "./drag.ts";
 import { useWatchMeasureKey } from "./measure-key.ts";
 import { putBackGesture } from "./pointer-gesture.ts";
@@ -270,7 +271,7 @@ describe("a node dragged inside a page", () => {
   });
 });
 
-describe("⌘-click, Ctrl-click on Windows and Linux (ADR 0184)", () => {
+describe("a click with S held, the chat key (ADR 0184, 0190)", () => {
   const chat: Thread = {
     agentId: "claude-code",
     createdAt: 0,
@@ -288,60 +289,68 @@ describe("⌘-click, Ctrl-click on Windows and Linux (ADR 0184)", () => {
       c.kind === "node" ? c.nodeId : c.kind
     );
 
+  /** S held, as the canvas hears it on the window. */
+  const holdS = (held = true) => useChatKey.setState({ held });
+
   beforeEach(() => {
     useEditor.setState({ selection: null });
     useAgents.setState({ current: "c1", threads: [chat], view: "thread" });
   });
 
   afterEach(() => {
+    holdS(false);
     useAgents.setState({ current: null, threads: [], view: "list" });
     useAttachments.setState({ byThread: {} });
   });
 
-  it("on a Mac, ⌘-click adds what a click picks to the open chat and selects it, and again takes it out", async () => {
-    platform.mac = true;
-    await act(async () => current().onSelectClick(click({ metaKey: true })));
+  it("adds what a click picks to the open chat and selects it, and again takes it out", async () => {
+    holdS();
+    await act(async () => current().onSelectClick(click()));
     expect(inChat()).toEqual(["t1"]);
     expect(useEditor.getState().selection).toEqual({
       frame: HOME,
       nodeId: "t1",
     });
-    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    await act(async () => current().onSelectClick(click()));
     expect(inChat()).toEqual([]);
   });
 
   it("keeps what it added in the chat as the selection moves on", async () => {
-    platform.mac = true;
-    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    holdS();
+    await act(async () => current().onSelectClick(click()));
+    holdS(false);
     act(() => current().onSelectClick(click()));
     useEditor.setState({ selection: { frame: HOME, nodeId: "t2" } });
     expect(inChat()).toEqual(["t1"]);
   });
 
-  it("on a Mac, Ctrl-click adds nothing to the chat", async () => {
+  it("is the same key on a Mac, where ⌘-click and Ctrl-click add nothing to the chat", async () => {
     platform.mac = true;
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
+    expect(inChat()).toEqual([]);
+    holdS();
+    await act(async () => current().onSelectClick(click()));
+    expect(inChat()).toEqual(["t1"]);
+  });
+
+  it("is the same key on Windows and Linux, where Ctrl-click adds nothing to the chat", async () => {
     await act(async () => current().onSelectClick(click({ ctrlKey: true })));
     expect(inChat()).toEqual([]);
   });
 
-  it("elsewhere, Ctrl-click adds to the chat, and the Windows key does nothing of it", async () => {
-    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
-    expect(inChat()).toEqual(["t1"]);
-    await act(async () => current().onSelectClick(click({ metaKey: true })));
-    expect(inChat()).toEqual(["t1"]);
-  });
-
   it("adds the node a plain click picks, not the innermost", async () => {
     under.chain = ["home-root", "t1", "t1-inner"];
-    platform.mac = true;
-    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    holdS();
+    await act(async () => current().onSelectClick(click()));
     expect(inChat()).toEqual(["t1"]);
   });
 
   it("with no chat open starts a new chat with the element in it", async () => {
     useAgents.setState({ view: "list" });
     fakeApi.respond("threads.create", () => ({ ...chat, id: "c2" }) as never);
-    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
+    holdS();
+    await act(async () => current().onSelectClick(click()));
     await act(() => fakeApi.requested("threads.create"));
     expect(useAttachments.getState().byThread.c2).toMatchObject([
       { kind: "node", nodeId: "t1" },
@@ -351,21 +360,19 @@ describe("⌘-click, Ctrl-click on Windows and Linux (ADR 0184)", () => {
 
   it("adds nothing when the press turns into a drag, which moves as it always did", () => {
     platform.mac = true;
+    holdS();
     act(() =>
-      current().onPointerDown({
-        ...pointerAt(20, 20),
-        metaKey: true,
-      } as unknown as ReactPointerEvent)
+      current().onPointerDown(pointerAt(20, 20) as unknown as ReactPointerEvent)
     );
     windowHears("pointermove", 200, 200);
     expect(useDrag.getState().dragged).toMatchObject({ kind: "node" });
     windowHears("pointerup", 200, 200);
-    act(() => current().onSelectClick(click({ metaKey: true })));
+    act(() => current().onSelectClick(click()));
     expect(inChat()).toEqual([]);
   });
 });
 
-describe("a Mac's Ctrl-click (ADR 0184)", () => {
+describe("a Mac's Ctrl-click (ADR 0190)", () => {
   const menuEvent = (button: number) =>
     ({
       ...pointerAt(20, 20),
@@ -383,18 +390,10 @@ describe("a Mac's Ctrl-click (ADR 0184)", () => {
     under.chain = ["home-root", "t1", "t1-inner"];
   });
 
-  it("selects the innermost node and opens no menu", () => {
+  it("opens the menu, as a right-click does", () => {
     act(() => current().onContextMenu(menuEvent(0)));
-    expect(useEditor.getState().selection?.nodeId).toBe("t1-inner");
-    expect(useContextMenu.getState().request).toBeNull();
-  });
-
-  it("selects deep while frames are picked as wholes, picking none", () => {
-    useCanvasPicks.setState({ ids: [HOME, "about.page.json"] });
-    act(() => current().onContextMenu(menuEvent(0)));
-    expect(useEditor.getState().selection?.nodeId).toBe("t1-inner");
-    expect(useCanvasPicks.getState().ids).toEqual([HOME, "about.page.json"]);
-    useCanvasPicks.setState({ ids: [] });
+    expect(useContextMenu.getState().request).not.toBeNull();
+    expect(useEditor.getState().selection?.nodeId).toBe("t1");
   });
 
   it("with the secondary button still opens the menu", () => {
@@ -667,12 +666,15 @@ describe("an instance's layers on a page (ADR 0114)", () => {
     ]);
   });
 
-  it("are reached at once with Alt everywhere, and with Ctrl on a Mac (ADR 0184)", () => {
+  it("are reached at once with Alt everywhere, ⌘ on a Mac and Ctrl elsewhere (ADR 0190)", () => {
     act(() => current().onSelectClick(click(20, { altKey: true })));
     expect(selected()).toBe("shell/nav/text");
     useEditor.setState({ selection: null });
-    platform.mac = true;
     act(() => current().onSelectClick(click(20, { ctrlKey: true })));
+    expect(selected()).toBe("shell/nav/text");
+    useEditor.setState({ selection: null });
+    platform.mac = true;
+    act(() => current().onSelectClick(click(20, { metaKey: true })));
     expect(selected()).toBe("shell/nav/text");
   });
 
@@ -798,22 +800,22 @@ describe("⌥ held over a page (ADR 0131)", () => {
     expect(hovered()).toBe("card");
   });
 
-  it("keeps hovering the innermost node when it is let go with Ctrl still held on a Mac", () => {
-    platform.mac = true;
-    inACard();
-    act(() => current().onPointerMove(pointerAt(20, 20)));
-    alt("keydown");
-    alt("keyup", { ctrlKey: true });
-    // A click with Ctrl held on a Mac still goes to the innermost node.
-    expect(hovered()).toBe("t1");
-  });
-
-  it("hovers what a click picks again when it is let go with ⌘ held, the chat key (ADR 0184)", () => {
+  it("keeps hovering the innermost node when it is let go with ⌘ still held on a Mac (ADR 0190)", () => {
     platform.mac = true;
     inACard();
     act(() => current().onPointerMove(pointerAt(20, 20)));
     alt("keydown");
     alt("keyup", { metaKey: true });
+    // A click with ⌘ held on a Mac still goes to the innermost node.
+    expect(hovered()).toBe("t1");
+  });
+
+  it("hovers what a click picks again when it is let go with Ctrl held on a Mac, its menu key (ADR 0190)", () => {
+    platform.mac = true;
+    inACard();
+    act(() => current().onPointerMove(pointerAt(20, 20)));
+    alt("keydown");
+    alt("keyup", { ctrlKey: true });
     expect(hovered()).toBe("card");
   });
 

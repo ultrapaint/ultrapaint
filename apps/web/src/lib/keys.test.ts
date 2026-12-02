@@ -9,6 +9,7 @@ import {
   type KeyPress,
   keysLabel,
   matchesChord,
+  namesMac,
   parseChord,
   sameChord,
 } from "./keys.ts";
@@ -25,6 +26,20 @@ const press = (key: string, more: Partial<KeyPress> = {}): KeyPress => ({
 
 const matches = (text: string, e: KeyPress) =>
   matchesChord(parseChord(text), e);
+
+describe("namesMac (ADR 0190)", () => {
+  it("knows a Mac as Chromium names it, as Safari and Firefox do, and an iPad", () => {
+    expect(namesMac("macOS")).toBe(true);
+    expect(namesMac("MacIntel")).toBe(true);
+    expect(namesMac("iPad")).toBe(true);
+  });
+
+  it("knows Windows and Linux are not one", () => {
+    expect(namesMac("Windows")).toBe(false);
+    expect(namesMac("Win32")).toBe(false);
+    expect(namesMac("Linux x86_64")).toBe(false);
+  });
+});
 
 describe("chord labels", () => {
   it("are written the Mac way on a Mac, in Apple's order of modifiers", () => {
