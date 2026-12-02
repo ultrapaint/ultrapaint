@@ -3,10 +3,11 @@ import { DesignNode } from "./document.ts";
 import { RenderMode } from "./preview.ts";
 
 /**
- * Where the server answers with an image from the web, for a picture the editor takes
- * (`?url=`, ADR 0166): the desktop app's page connects to nothing but its own servers (ADR 0100).
+ * Where the server answers with a file from the web, an image or a web font, for a picture the
+ * editor takes (`?url=`, ADR 0166, ADR 0191): the desktop app's page connects to nothing but its
+ * own servers (ADR 0100).
  */
-export const REMOTE_IMAGE_ROUTE = "/api/remote-image";
+export const REMOTE_FILE_ROUTE = "/api/remote-file";
 
 /**
  * A picture an agent asked for. The server has no browser: it asks the editors that are open

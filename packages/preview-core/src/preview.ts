@@ -281,10 +281,11 @@ export interface PreviewSetup {
   /** The components' own stylesheet, which every frame adopts first (ADR 0040). */
   readonly css?: string | undefined;
   /**
-   * Where the server fetches an image from the web for a picture (`/api/remote-image`, ADR
-   * 0166): the editor's page may connect to its own servers only (ADR 0100).
+   * Where the server fetches a file from the web for a picture, an image or a web font
+   * (`/api/remote-file`, ADR 0166, ADR 0191): the editor's page may connect to its own servers
+   * only (ADR 0100).
    */
-  readonly remoteImages: string;
+  readonly remoteFiles: string;
   /** Written on every frame as `data-theme`. */
   readonly theme: string;
 }

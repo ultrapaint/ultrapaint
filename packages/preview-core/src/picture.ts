@@ -1,18 +1,18 @@
 /**
- * A picture of an element of a frame (ADR 0034, ADR 0166, ADR 0188), drawn by snapdom.
+ * A picture of an element of a frame (ADR 0034, ADR 0166, ADR 0188, ADR 0191), drawn by snapdom.
  *
  * snapdom copies the element with its styles into an SVG and draws that on a canvas, as
  * html-to-image did before it, in about half the time on a page of the Redesign canvas, and with
  * no wait on an animation frame, which a tab in the background never draws: a picture asked of
  * an editor the person is not looking at is drawn all the same.
  *
- * It fetches the images of the copy itself. The desktop app's page connects to its own servers
- * only (ADR 0100), so an image from the web goes through the server's route (`useProxy`), and so
- * does a font from the web, which the route does not answer: it is drawn in the face the page
- * falls back to, as html-to-image drew it. An image that cannot be had is drawn as the canvas
- * draws one it cannot load: a mask lets nothing through, a fill's image is not there, and a photo
- * is grey (`drawUntaken`). The picture names them, found by fetching each image the element draws,
- * from the same places, alongside the picture (`undrawnIn`).
+ * It fetches the images and the fonts of the copy itself. The desktop app's page connects to its
+ * own servers only (ADR 0100), so an image or a web font goes through the server's route
+ * (`useProxy`): a design system's Google Font is drawn in the picture as the canvas draws it, and
+ * in the face the page falls back to only when it cannot be had. An image that cannot be had is
+ * drawn as the canvas draws one it cannot load: a mask lets nothing through, a fill's image is not
+ * there, and a photo is grey (`drawUntaken`). The picture names them, found by fetching each image
+ * the element draws, from the same places, alongside the picture (`undrawnIn`).
  */
 
 import { snapdom } from "@zumer/snapdom";
@@ -48,12 +48,12 @@ export interface DrawnPicture {
 export interface PictureOptions {
   /** Pixels of the picture to a CSS pixel of the element. */
   readonly pixelRatio: number;
-  /** The server's route for an image from the web (`/api/remote-image`). */
+  /** The server's route for a file from the web, an image or a web font (`/api/remote-file`). */
   readonly remote: string;
 }
 
 /**
- * The server's `remote` route as snapdom's proxy: the address an image from the web is fetched at,
+ * The server's `remote` route as snapdom's proxy: the address a file from the web is fetched at,
  * its URL appended. snapdom fetches the page's own files and the server's as they are.
  */
 const proxyOf = (remote: string) =>

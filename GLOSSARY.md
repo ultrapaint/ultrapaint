@@ -778,7 +778,11 @@ refactor and the board view left.
 - **Undrawn image**: an image a picture could not have (ADR 0166, 0188, `undrawn`): a mask or a
   fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
   answer and in `get_screenshot`'s. snapdom takes a picture's images (`pictureOf`), one from the
-  web through the server's **remote image** route (`/api/remote-image`, `RemoteImages`).
+  web as a **remote file**.
+- **Remote file**: a file from the web a picture draws, which the server fetches for the editor
+  alone (ADR 0166, 0191, `RemoteFiles`, `GET /api/remote-file?url=`): an image, or a web font's
+  stylesheet or file, so that a picture draws a design system's Google Font as the canvas does, in
+  the desktop app too (ADR 0100).
 - **Export screens**: a canvas's pages, or the pages picked, as PNG files at 2× (ADR 0169,
   contracts' `screen-export`): each page at its frame's width and each of its views', in the
   canvas's **reading order** (rows top to bottom, each left to right, `readingOrder`), named

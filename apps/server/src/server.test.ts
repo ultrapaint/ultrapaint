@@ -400,13 +400,13 @@ describe("server over WebSocket RPC", () => {
   );
 
   onAServer(
-    "fetches an image from the web for the editor alone, never for another site's page (ADR 0166)",
+    "fetches a file from the web for the editor alone, never for another site's page (ADR 0166, 0191)",
     () =>
       Effect.gen(function* () {
         const { port } = yield* TestEnv;
         const host = `127.0.0.1:${port}`;
         // Not a URL it fetches: an editor let in is told it is not found, nothing asked of the web.
-        const target = `/api/remote-image?url=${encodeURIComponent("ftp://example.com/x.svg")}`;
+        const target = `/api/remote-file?url=${encodeURIComponent("ftp://example.com/x.svg")}`;
         const status = (headers: Record<string, string>) =>
           statusOf(port, target, { Host: host, ...headers });
         assert.strictEqual(yield* status({ Origin: APP_ORIGIN }), 404);
@@ -422,6 +422,15 @@ describe("server over WebSocket RPC", () => {
         assert.strictEqual(
           yield* status({ Origin: "https://elsewhere.example" }),
           403
+        );
+        // The route's old path is gone with its name: nothing there to refuse another site.
+        const old = `/api/remote-image?url=${encodeURIComponent("ftp://example.com/x.svg")}`;
+        assert.strictEqual(
+          yield* statusOf(port, old, {
+            Host: host,
+            Origin: "https://elsewhere.example",
+          }),
+          404
         );
       })
   );

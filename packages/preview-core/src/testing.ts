@@ -41,7 +41,7 @@ export const scriptedPreview = (): ScriptedPreview => {
   });
   const preview = createPreview(render, {
     assets: "/api/asset",
-    remoteImages: "/api/remote-image",
+    remoteFiles: "/api/remote-file",
     theme: "light",
   });
   made = {

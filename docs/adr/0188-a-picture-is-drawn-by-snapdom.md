@@ -1,6 +1,7 @@
 # ADR 0188: a picture is drawn by snapdom, in a tab in the background too
 
-Status: accepted, 2026-12-02. Amends 0166 (how a picture takes its images, and what draws it).
+Status: accepted, 2026-12-02; a web font, not in a picture here: amended by 0191, which draws it.
+Amends 0166 (how a picture takes its images, and what draws it).
 Follows 0034 (pictures drawn by the frames in the editor's page) and 0100 (the desktop app's
 connect policy, unchanged).
 

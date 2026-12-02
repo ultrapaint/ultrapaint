@@ -845,7 +845,7 @@ const mountFrame = (
     if (nodeIds === undefined) {
       const { canvas: drawn, undrawn } = await pictureOf(target, {
         pixelRatio: scale ?? (mode === "fit" ? 2 : 1),
-        remote: input.remoteImages,
+        remote: input.remoteFiles,
       });
       return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
     }
@@ -863,7 +863,7 @@ const mountFrame = (
       scale ?? (mode === "fit" || node.width <= SHARP_CROP_WIDTH ? 2 : 1);
     const { canvas: whole, undrawn } = await pictureOf(target, {
       pixelRatio,
-      remote: input.remoteImages,
+      remote: input.remoteFiles,
     });
     const x = Math.max(0, Math.floor((node.x - origin.x) * pixelRatio));
     const y = Math.max(0, Math.floor((node.y - origin.y) * pixelRatio));

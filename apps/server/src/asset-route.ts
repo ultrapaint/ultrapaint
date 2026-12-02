@@ -3,30 +3,31 @@
  * (`assets/hero.png`), and a canvas may keep its own `assets/`, whose files take the place of the
  * shared ones of the same name at the root of the designs directory (ADR 0019). The editor draws
  * the frames itself, so it asks here: `GET /api/asset?canvas=&src=`. The project's own images,
- * its icon among them, are at `GET /api/project-image?path=` (ADR 0107), and an image from the web
- * a picture draws at `GET /api/remote-image?url=` (ADR 0166).
+ * its icon among them, are at `GET /api/project-image?path=` (ADR 0107), and a file from the web a
+ * picture draws, an image or a web font, at `GET /api/remote-file?url=` (ADR 0166, ADR 0191).
  */
 import path from "node:path";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";
-import { REMOTE_IMAGE_ROUTE } from "@ultrapaint/contracts/screenshots";
+import { REMOTE_FILE_ROUTE } from "@ultrapaint/contracts/screenshots";
 import { Effect, FileSystem } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { ServerConfig } from "./config.ts";
 import { fromEditor, originRefused } from "./origins.ts";
 import { OpenProject } from "./project.ts";
 import { imageType, ProjectImages } from "./services/project-images.ts";
-import { RemoteImages } from "./services/remote-images.ts";
+import { RemoteFiles } from "./services/remote-files.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
 
 export const ASSET_ROUTE = "/api/asset";
 
 /**
- * What an image of the project or a canvas is answered with. Its file is the repository's to write, and an SVG
+ * What an image of the project or a canvas, or a file from the web, is answered with. Its file is
+ * the repository's to write, or anyone's on the web, and an SVG
  * opened as a document of the server's origin would run its script there: as a document it runs
  * nothing (sandboxed, no script, no request), its type is the one given, and an `<img>` draws it
  * as before.
  */
-export const IMAGE_HEADERS = {
+export const FILE_HEADERS = {
   "cache-control": "no-cache",
   "content-security-policy":
     "default-src 'none'; style-src 'unsafe-inline'; sandbox",
@@ -86,7 +87,7 @@ export const AssetRoute = HttpRouter.use(
         }
         return yield* HttpServerResponse.file(found, {
           contentType: type,
-          headers: IMAGE_HEADERS,
+          headers: FILE_HEADERS,
         }).pipe(
           // Gone or unreadable between the look and the read: not found, as it now is.
           Effect.orElseSucceed(() => notFound)
@@ -121,7 +122,7 @@ export const ProjectImageRoute = HttpRouter.use(
         }
         return HttpServerResponse.uint8Array(found, {
           contentType: type,
-          headers: IMAGE_HEADERS,
+          headers: FILE_HEADERS,
         });
       })
     );
@@ -129,18 +130,18 @@ export const ProjectImageRoute = HttpRouter.use(
 );
 
 /**
- * An image from the web, for a picture the editor takes (ADR 0166): `GET /api/remote-image?url=`.
- * The editor's page in the desktop app connects to its own servers only (ADR 0100). Answered to
- * the editor alone, since it reaches out of the machine; what is not an image, or not to be had,
- * is not found.
+ * A file from the web, for a picture the editor takes (ADR 0166, ADR 0191): an image, or a web
+ * font's stylesheet or file, at `GET /api/remote-file?url=`. The editor's page in the desktop app
+ * connects to its own servers only (ADR 0100). Answered to the editor alone, since it reaches out
+ * of the machine; what is none of those, or not to be had, is not found.
  */
-export const RemoteImageRoute = HttpRouter.use(
+export const RemoteFileRoute = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
-    const images = yield* RemoteImages;
+    const files = yield* RemoteFiles;
     const { allowedOrigins } = yield* ServerConfig;
     yield* router.add(
       "GET",
-      REMOTE_IMAGE_ROUTE,
+      REMOTE_FILE_ROUTE,
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
         if (!fromEditor(request.headers, allowedOrigins)) {
@@ -149,15 +150,15 @@ export const RemoteImageRoute = HttpRouter.use(
         const url =
           new URL(request.url, "http://localhost").searchParams.get("url") ??
           "";
-        return yield* images.get(url).pipe(
+        return yield* files.get(url).pipe(
           Effect.map(({ bytes, type }) =>
             HttpServerResponse.uint8Array(bytes, {
               contentType: type,
-              headers: IMAGE_HEADERS,
+              headers: FILE_HEADERS,
             })
           ),
           // Why it is not given is the picture's to say, by its URL: the editor knows it.
-          Effect.catchTag("RemoteImageRefused", () => Effect.succeed(notFound))
+          Effect.catchTag("RemoteFileRefused", () => Effect.succeed(notFound))
         );
       })
     );

@@ -20,7 +20,7 @@ import { AppLog } from "./app-log.ts";
 import {
   AssetRoute,
   ProjectImageRoute,
-  RemoteImageRoute,
+  RemoteFileRoute,
 } from "./asset-route.ts";
 import { ApplicationLayer, ServerAdapters } from "./composition.ts";
 import {
@@ -405,7 +405,7 @@ const Routes = Layer.mergeAll(
   FigmaImportRoute,
   AssetRoute,
   ProjectImageRoute,
-  RemoteImageRoute,
+  RemoteFileRoute,
   McpRoute,
   StaticRoute,
   Boot

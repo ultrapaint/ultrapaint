@@ -45,7 +45,7 @@ import { PageVariants } from "./services/page-variants.ts";
 import { PagesService } from "./services/pages.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
-import { RemoteImages } from "./services/remote-images.ts";
+import { RemoteFiles } from "./services/remote-files.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
@@ -177,8 +177,8 @@ export const Foundation = ProfileService.layer.pipe(
   Layer.provideMerge(SourcePages.layer),
   Layer.provideMerge(SnapshotStore.layer),
   Layer.provideMerge(Screenshots.layer),
-  // Images from the web, for the editor's pictures (ADR 0166).
-  Layer.provideMerge(RemoteImages.layer),
+  // Images and web fonts from the web, for the editor's pictures (ADR 0166, ADR 0191).
+  Layer.provideMerge(RemoteFiles.layer),
   Layer.provideMerge(SettingsService.layer),
   Layer.provideMerge(SetupService.layer),
   Layer.provideMerge(Storage.layer),

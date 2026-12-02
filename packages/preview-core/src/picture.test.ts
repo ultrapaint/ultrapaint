@@ -17,7 +17,7 @@ const { snapped } = vi.hoisted(() => ({
 }));
 vi.mock("@zumer/snapdom", () => ({ snapdom: snapped }));
 
-const REMOTE = "http://127.0.0.1:4100/api/remote-image";
+const REMOTE = "http://127.0.0.1:4100/api/remote-file";
 const ICON = "https://cdn.example/icons/heart.svg";
 const PHOTO = "https://avatars.example/u/1.png";
 const SVG_DATA = "data:image/svg+xml;base64,PHN2Zy8+";
@@ -79,11 +79,12 @@ afterEach(() => {
 });
 
 describe("pictureOf", () => {
-  it("is drawn by snapdom, keeping nothing of an earlier picture, an image from the web through the server's route", async () => {
+  it("is drawn by snapdom, keeping nothing of an earlier picture, an image and a web font from the web through the server's route", async () => {
     serving({});
     await pictureOf(mounted("<p>Hi</p>"), { pixelRatio: 2, remote: REMOTE });
     expect(asked()).toMatchObject({
       cache: "disabled",
+      embedFonts: true,
       invalidate: true,
       scale: 2,
       useProxy: `${REMOTE}?url=`,
