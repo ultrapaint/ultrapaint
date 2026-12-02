@@ -17,22 +17,21 @@ selection, a drag places it anywhere, **↗** opens its board, and the + beside 
 (**New app component**) makes an empty app component and opens its board. Colours, type and
 spacing are in **Design system** ([The design system](design-system.md)).
 
-A component's board, opened from **Components**, or **Overview** at the top of its list, is shown
-in the page canvas's place ([ADR 0185](../adr/0185-one-rail-and-the-prototype-behind-play.md));
-the rail and the panel stay as they were, and on a board a click on a component opens its board
-rather than placing it. **Back to canvas**, at the canvas's top left, or Escape with nothing
-picked, takes the pages back as you left them. **Layers** lists an app component's tree on its
-board. A board shows the item picked alone on a canvas of its own, tinted and dotted so
-that it is never taken for the pages: its **boards**, drawn by the renderer that draws the pages
-from the design system and the component files, so they cannot drift from them. The camera is
-the canvas's (wheel, pan, zoom), an item first seen fits between the panels, the URL says where
-you are (`?view=library&item=Button`) so a reload or a link lands on it, and **Canvas** or the
-browser's back returns to the page as it was. On a board the left panel is the
-list to go from item to item (Components' **Overview** shows every component), and the right
-panel is the inspector of what is open and picked there. Its title has the agent's button the
-selection's tag has on a page (**Add to chat**): what is picked (a token, a text style, a
-guideline, a component at a variant and a state) goes to the chat, and an agent is told what it
-is, what it is now and the file it is kept in.
+A component's board, opened from **Components**, or **Overview** at the top of its list, is shown in
+the page canvas's place ([ADR 0185](../adr/0185-one-rail-and-the-prototype-behind-play.md)); the
+rail and the panel stay as they were, and on a board a click on a component opens its board rather
+than placing it. **Back to canvas**, at the canvas's top left, or Escape with nothing picked or
+selected, takes the pages back as you left them. **Layers** lists an app component's tree on its
+board. A board shows the item picked alone on a canvas of its own, tinted and dotted so that it is
+never taken for the pages: its **boards**, drawn by the renderer that draws the pages from the
+design system and the component files, so they cannot drift from them. The camera is the canvas's
+(wheel, pan, zoom), an item first seen fits between the panels, the URL says where you are
+(`?view=library&item=Button`) so a reload or a link lands on it, and **Canvas** or the browser's
+back returns to the page as it was. On a board the left panel is the list to go from item to item
+(Components' **Overview** shows every component), and the right panel is the inspector of what is
+open and picked there. Its title has the agent's button the selection's tag has on a page (**Add to
+chat**): what is picked (a token, a text style, a guideline, a component at a variant and a state)
+goes to the chat, and an agent is told what it is, what it is now and the file it is kept in.
 
 Select a component and the inspector lists its props (a list prop, such as a Select's items, is
 typed as labels between commas) and its **slots** — a Dialog's trigger,

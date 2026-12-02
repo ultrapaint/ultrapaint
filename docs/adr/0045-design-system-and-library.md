@@ -15,7 +15,8 @@ are in `GLOSSARY.md`.
 > Amended by [0161](0161-a-look-adds-and-takes-out-variant-members.md), 2026-11-27: a system component's board draws the members its look adds and its own axes, and none it takes out; the look inspector edits them in a Variants section.
 
 > Amended by [0185](0185-one-rail-and-the-prototype-behind-play.md), 2026-12-02: one rail on
-> every surface, the boards shown over the page canvas until Back to canvas.
+> the page canvas and every board view (the prototype keeps its Pages), the boards shown over the
+> page canvas until Back to canvas.
 
 ## Context
 

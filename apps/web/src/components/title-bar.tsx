@@ -39,7 +39,7 @@ import { CommandKeys } from "./shortcut-sheet.tsx";
 
 /** Where the cards sit: this far from the window's edges, and this tall. */
 export const EDGE = 8;
-export const TITLE_HEIGHT = 48;
+const TITLE_HEIGHT = 48;
 
 /**
  * The open project's button, which opens its menu (ADR 0107), or the way to set one up when

@@ -44,7 +44,6 @@ import {
   RightPanelPutAway,
   RightPanelToggle,
   RightTabsList,
-  TITLE_HEIGHT,
   TitleRow,
 } from "./components/title-bar.tsx";
 import { deferred } from "./lib/deferred.ts";
@@ -790,18 +789,6 @@ export const App = () => {
               style={{ height: EDGE }}
             />
           ) : null}
-          {/* The way back from a board view, at the top left of what the cards leave of the canvas:
-              under the project's row when the left panel is put away. */}
-          <div
-            className="pointer-events-none absolute z-30 flex"
-            style={
-              leftHidden
-                ? { left: EDGE, top: EDGE + TITLE_HEIGHT + EDGE }
-                : { left: leftCover, top: EDGE }
-            }
-          >
-            <BackToCanvas />
-          </div>
           {/* The left column: the left card, and in the prototype its tools beside it. Only the
               cards take the pointer; between them is the canvas. */}
           <div
@@ -815,6 +802,13 @@ export const App = () => {
                 onWidthChange={setLeftWidth}
                 width={leftWidth}
               />
+              {/* The way back from a board view, at the top just right of the left card, out or
+                  put away: of no width here, so the canvas it leaves is measured as before. */}
+              <div className="relative -ml-2 w-0 self-start">
+                <div className="absolute top-0 left-2 w-max">
+                  <BackToCanvas />
+                </div>
+              </div>
             </div>
           </div>
           <RightColumn

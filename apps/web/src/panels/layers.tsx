@@ -62,6 +62,7 @@ import { IconButton } from "../components/icon-button.tsx";
 import { NodeIcon } from "../components/node-icon.tsx";
 import { PanelEmpty, PanelFailed } from "../components/panel.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
+import { PanelLoading } from "../components/splash.tsx";
 import { newCanvas } from "../lib/canvas-actions.ts";
 import { scopeKeyDown } from "../lib/keymap.ts";
 import { describeLink } from "../lib/links.ts";
@@ -478,24 +479,39 @@ type Line =
  */
 export const Layers = () => {
   const board = useBoard((s) => s.open);
-  // Whether a board has a tree is known once the components are: asked again when they change.
+  // Whether a component's board has a tree is known once the components are read: asked again
+  // when they change.
   const components = useComponents((s) => s.components);
-  const treeless = useMemo(
-    () => board !== null && components && boardTree(board, {}) === null,
+  const status = useComponents((s) => s.status);
+  const tree = useMemo(
+    () => (board && components ? boardTree(board, {}) : null),
     [board, components]
   );
-  if (treeless) {
-    return (
-      <div className="flex h-full flex-col">
-        <LayersHeading canAddPage={false} />
-        <PanelEmpty icon={<LayersIcon />} title="No layers on this board">
-          Only an app component’s board has layers. Go back to the canvas to see
-          your pages’ layers.
-        </PanelEmpty>
-      </div>
+  if (board === null || tree) {
+    return <LayerList />;
+  }
+  let shown = (
+    <PanelEmpty icon={<LayersIcon />} title="No layers on this board">
+      Only an app component’s board has layers. Go back to the canvas to see
+      your pages’ layers.
+    </PanelEmpty>
+  );
+  if (board.view === "library" && status === "loading") {
+    shown = <PanelLoading />;
+  } else if (board.view === "library" && status === "failed") {
+    shown = (
+      <PanelFailed
+        onRetry={() => useComponents.getState().load()}
+        title="The components didn’t load"
+      />
     );
   }
-  return <LayerList />;
+  return (
+    <div className="flex h-full flex-col">
+      <LayersHeading canAddPage={false} />
+      {shown}
+    </div>
+  );
 };
 
 const LayerList = () => {

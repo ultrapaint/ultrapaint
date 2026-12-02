@@ -54,14 +54,14 @@ the item is not there.
 
 **Design system**, on the rail, shows the design system on boards of its own, in the page canvas's
 place, on a tinted, dotted canvas so that it is never taken for the pages; **Back to canvas**, at
-the canvas's top left, or Escape with nothing picked, takes the pages back as you left them ([ADR
-0185](../adr/0185-one-rail-and-the-prototype-behind-play.md)). Its panel lists the foundations it
-has tokens for (Colour, Typography, Spacing, Radius, Elevation, Motion, Breakpoints) and the
-**Guidelines**, `DESIGN.md`'s sections, with a search over the tokens. Each opens as boards: every
-palette as its ramp, 50 to 950, the light and the dark theme side by side, with the usual pairs of
-foreground and background and their contrast; the type scale and the text styles; the other tokens
-as specimens, the easings animated. On boards other than Colour, the tools' sun and moon pick the
-theme they are drawn in.
+the canvas's top left, or Escape with nothing picked or selected, takes the pages back as you left
+them ([ADR 0185](../adr/0185-one-rail-and-the-prototype-behind-play.md)). Its panel lists the
+foundations it has tokens for (Colour, Typography, Spacing, Radius, Elevation, Motion, Breakpoints)
+and the **Guidelines**, `DESIGN.md`'s sections, with a search over the tokens. Each opens as boards:
+every palette as its ramp, 50 to 950, the light and the dark theme side by side, with the usual
+pairs of foreground and background and their contrast; the type scale and the text styles; the other
+tokens as specimens, the easings animated. On boards other than Colour, the tools' sun and moon pick
+the theme they are drawn in.
 
 Click a token and the inspector edits its **Value** in each theme, its **Description** and, for a
 colour, its **Group**, and says where it is **Used in**; its **…** deletes it. A colour offers

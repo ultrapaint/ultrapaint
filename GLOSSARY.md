@@ -915,13 +915,15 @@ refactor and the board view left.
   rename in its Layers row) that waits until the panel takes it up (`useRequest`). The open
   panel's rail item, clicked again, takes it back to where it starts (`showLeftPanelStart`,
   ADR 0086).
-- **Rail**: the column of places at the left card's edge, one list whatever the main area shows
-  (ADR 0185; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design system,
-  Comments, then Problems while there are some and Changes at its foot. Opening a place never
-  changes the main area. _Avoid_: mode, Canvas mode, Design System mode (ADR 0053's, superseded).
+- **Rail**: the column of places at the left card's edge, one list on the page canvas and every
+  board view (ADR 0185; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design
+  system, Comments, then Problems while there are some and Changes at its foot. Opening a place
+  never changes the main area. _Avoid_: mode, Canvas mode, Design System mode (ADR 0053's,
+  superseded).
 - **Back to canvas**: the floating button at the top left of the canvas while a **board view** is
-  shown, and Escape there with nothing picked (ADR 0185; `components/back-to-canvas.tsx`,
-  `showPageCanvas`): the page canvas taken back as it was left, its camera and its selection.
+  shown, and Escape there with nothing picked or selected (ADR 0185;
+  `components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it was left, its
+  camera and its selection.
 - **Play**: the button at the top right, beside the right panel's toggle, that opens the
   prototype, drawn whether the right panel is out, put away or not drawn (ADR 0185;
   `PlayButton`, `PlayCorner`); in the prototype its place holds **Close prototype**, back to the

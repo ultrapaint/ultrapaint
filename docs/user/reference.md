@@ -27,7 +27,7 @@ The agent's own slash commands are listed after these.
 | Where | What to do there |
 |---|---|
 | **Play**, at the top right | The prototype: click through the canvas; **Close prototype** in its place takes the canvas back |
-| **Back to canvas**, at the canvas's top left, or Escape | From a board, the pages as you left them |
+| **Back to canvas**, at the canvas's top left, or Escape with nothing picked or selected | From a board, the pages as you left them |
 | **Search**, in the project's card, or ⌘K | Every command of the editor, by name, and the pages, canvases and chats to go to |
 | `?` | Every keyboard shortcut |
 | The tools, at the bottom centre | **Insert** (+): a row, a column, a text or an image; the tools; **Undo** and **Redo**; the zoom |

@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoard } from "../state/board.ts";
+import { useComponents } from "../state/components.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
@@ -75,5 +76,16 @@ describe("Layers on a board view (ADR 0185)", () => {
     useBoard.setState({ open: { item: "color", view: "system" } });
     act(() => mounted.render(<Layers />));
     expect(container.textContent).toContain("No layers on this board");
+  });
+
+  it("waits for the components before saying a component's board has none", () => {
+    const initial = useComponents.getState();
+    useComponents.setState({ components: [], status: "loading" });
+    useBoard.setState({ open: { item: "Plan", view: "library" } });
+    act(() => mounted.render(<Layers />));
+    expect(container.textContent).not.toContain("No layers on this board");
+    act(() => useComponents.setState({ status: "ready" }));
+    expect(container.textContent).toContain("No layers on this board");
+    useComponents.setState(initial, true);
   });
 });
