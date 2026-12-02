@@ -105,6 +105,40 @@ describe("Changes › the history", () => {
     expect(rows[1]?.textContent).toContain("1 file changed on disk");
     expect(rows[1]?.querySelector("button")).toBeNull();
   });
+
+  it("fills under the pointer only a row that opens something", async () => {
+    fakeApi.respond("history.get", () => ({
+      pending: null,
+      points: [
+        point("hp_3", "turn", at(14), { label: "Make four variants" }),
+        point("hp_2", "imported", at(12), { label: "Before “Reorder”" }),
+        point("hp_1", "start", at(9)),
+      ],
+    }));
+    act(() => mounted.render(<Changes />));
+    await act(() => until(useHistory, (s) => s.points !== null));
+    const fills = [...container.querySelectorAll("li")].map((li) =>
+      li.className.includes("hover:bg-accent/50")
+    );
+    expect(fills).toEqual([true, false, false]);
+  });
+
+  it("opens a point’s preview from a click on its title, its tooltip's trigger letting it through", async () => {
+    fakeApi.respond("history.get", () => ({
+      pending: null,
+      points: [point("hp_2", "turn", at(14), { label: "Make four variants" })],
+    }));
+    act(() => mounted.render(<Changes />));
+    await act(() => until(useHistory, (s) => s.points !== null));
+    const title = [...container.querySelectorAll("li span")].find(
+      (s) => s.textContent === "Make four variants"
+    );
+    act(() => (title as HTMLElement | undefined)?.click());
+    const restore = [...document.body.querySelectorAll("button")].find(
+      (b) => b.textContent === "Restore"
+    );
+    expect(restore).toBeDefined();
+  });
 });
 
 describe("the history's rows", () => {

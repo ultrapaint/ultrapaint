@@ -213,7 +213,10 @@ export const PointPreview = ({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5">
-        <p className="line-clamp-2 font-body-semibold">{pointTitle(point)}</p>
+        {/* Whole, as the row cuts it short; a long prompt scrolls past six lines, so Restore stays in view. */}
+        <p className="wrap-anywhere max-h-30 overflow-y-auto font-body-semibold">
+          {pointTitle(point)}
+        </p>
         <div className="flex min-w-0 items-center gap-1 font-body-small text-muted-foreground">
           {meta}
         </div>

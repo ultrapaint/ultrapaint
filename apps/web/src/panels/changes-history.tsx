@@ -8,17 +8,17 @@
 import type { HistoryPoint } from "@ultrapaint/contracts/snapshots";
 import { plural } from "@ultrapaint/shared/text";
 import {
+  ArchiveRestore,
   Bookmark,
+  BookmarkX,
   ChevronDown,
   ChevronRight,
   Ellipsis,
   Folder,
   Frame,
-  GitCompareArrows,
   History as HistoryIcon,
   Pencil,
   Sparkles,
-  Undo2,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
+import { CutText } from "../components/cut-text.tsx";
 import {
   openPoint,
   removeVersion,
@@ -152,7 +153,7 @@ const LeadIcon = ({ point }: { point: HistoryPoint }) => {
     case "turn":
       return <Sparkles className={ICON} />;
     case "restore":
-      return <Undo2 className={ICON} />;
+      return <ArchiveRestore className={ICON} />;
     case "outside":
       return <Folder className={ICON} />;
     default:
@@ -236,7 +237,7 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
       </Tooltip>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem onClick={() => restorePoint(point)}>
-          <Undo2 />
+          <ArchiveRestore />
           Restore
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => openPoint(point)}>
@@ -264,7 +265,7 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
               Rename…
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => removeVersion(point)}>
-              <GitCompareArrows />
+              <BookmarkX />
               Remove from versions
             </DropdownMenuItem>
           </>
@@ -276,14 +277,17 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
 
 /**
  * A row: its button covers the whole row, so a click anywhere on it opens the point's preview,
- * and keyboard focus rings the whole row. The menu sits above the button.
+ * and keyboard focus rings the whole row. The menu sits above the button. Only a row that opens
+ * something fills under the pointer (`ROW_HOVER`).
  */
-const ROW =
-  "relative flex shrink-0 items-start gap-2.5 rounded-md py-1.5 pr-1 pl-2 transition-colors duration-100 hover:bg-accent/50 has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-popup-open]]:bg-accent";
+/** A row's box: its mark and words, in its padding; a loading row is drawn in the same one. */
+const ROW_BOX = "flex shrink-0 items-start gap-2.5 py-1.5 pr-1 pl-2";
+const ROW = `${ROW_BOX} relative rounded-md has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-popup-open]]:bg-accent`;
+const ROW_HOVER = "transition-colors duration-100 hover:bg-accent/50";
 const ROW_BUTTON =
   "flex min-w-0 flex-1 items-start gap-2.5 text-left outline-none after:absolute after:inset-0 after:rounded-md";
 
-/** The point's words and what is said under them. */
+/** The point's words and what is said under them; a title cut short shows whole in its tooltip. */
 const Words = ({
   muted = false,
   point,
@@ -292,14 +296,15 @@ const Words = ({
   point: HistoryPoint;
 }) => (
   <span className="flex min-w-0 flex-1 flex-col">
-    <span
+    {/* Above the row button's cover, so the pointer reaches it and asks whether it is cut. */}
+    <CutText
       className={cn(
-        "truncate",
+        "relative z-10 block truncate",
         muted ? "font-body text-muted-foreground" : "font-body-medium"
       )}
     >
       {pointTitle(point)}
-    </span>
+    </CutText>
     <span className="font-body-small text-muted-foreground">
       <Meta point={point} />
     </span>
@@ -308,7 +313,7 @@ const Words = ({
 
 /** Files changed from outside: said, muted, with nothing to do on them. */
 const OutsideRow = ({ point }: { point: HistoryPoint }) => (
-  <li className="flex items-start gap-2.5 py-1.5 pr-1 pl-2">
+  <li className={ROW_BOX}>
     <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
       <LeadIcon point={point} />
     </span>
@@ -337,7 +342,7 @@ const PointRow = ({
     </span>
   );
   return (
-    <li className={ROW}>
+    <li className={cn(ROW, comparable && ROW_HOVER)}>
       {comparable ? (
         <Popover onOpenChange={setOpen} open={open}>
           <PopoverTrigger
@@ -393,7 +398,7 @@ const EditsRow = ({ points }: { points: readonly HistoryPoint[] }) => {
   const span = `${timeFormat.format(oldest.from ?? oldest.at)}–${timeFormat.format(newest.at)}`;
   return (
     <>
-      <li className={ROW}>
+      <li className={cn(ROW, ROW_HOVER)}>
         <button
           aria-expanded={open}
           className={ROW_BUTTON}
@@ -469,24 +474,26 @@ export const HistoryTab = ({ onRetry }: { onRetry: () => void }) => {
         </Button>
       </div>
     ) : (
-      <div
-        aria-label="Loading"
-        className="flex flex-col gap-2 px-2"
-        role="status"
-      >
+      <div aria-label="Loading" className="flex flex-col gap-0.5" role="status">
+        {/* Each the size of a loaded row: its mark, its title over its line, in its padding. */}
         {["w-3/5", "w-2/5", "w-1/2"].map((w) => (
-          <span
-            className={cn(
-              "block h-3 rounded-sm bg-foreground/10 motion-safe:animate-pulse",
-              w
-            )}
-            key={w}
-          />
+          <div className={cn(ROW_BOX, "motion-safe:animate-pulse")} key={w}>
+            <span className="mt-0.5 size-4 shrink-0 rounded-full bg-foreground/10" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex h-5 items-center">
+                <span className={cn("h-3 rounded-sm bg-foreground/10", w)} />
+              </span>
+              <span className="flex h-4 items-center">
+                <span className="h-2.5 w-1/4 rounded-sm bg-foreground/10" />
+              </span>
+            </span>
+          </div>
         ))}
       </div>
     );
   } else {
-    list = rowsByDay(points).map(({ day, rows }) => (
+    // A day's heading stands 24px further from the day above than rows stand from each other.
+    const days = rowsByDay(points).map(({ day, rows }) => (
       <section aria-label={day} className="flex flex-col" key={day}>
         <h3 className="flex h-7 items-end px-2 pb-1 font-body-small-medium text-muted-foreground">
           {day}
@@ -502,6 +509,7 @@ export const HistoryTab = ({ onRetry }: { onRetry: () => void }) => {
         </ul>
       </section>
     ));
+    list = <div className="flex flex-col gap-6">{days}</div>;
   }
   return (
     <div className="flex flex-col gap-2">
