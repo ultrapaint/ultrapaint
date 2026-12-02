@@ -5,6 +5,7 @@ import type {
   DocumentState,
   InstanceNode,
 } from "@ultrapaint/contracts/document";
+import type { Thread } from "@ultrapaint/contracts/threads";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -14,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { paletteCommands } from "../lib/commands.ts";
 import { type MenuEntry, menuFor, runMenuAction } from "../lib/menu-actions.ts";
 import { openSelectionMenuByKey } from "../lib/shortcuts.ts";
+import { useAgents } from "../state/agents.ts";
+import { useAttachments } from "../state/attachments.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComments } from "../state/comments.ts";
@@ -36,6 +39,16 @@ vi.mock(
   "../state/connection.ts",
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
+
+/** The platform the editor runs on: a Mac, or Windows and Linux. */
+const platform = vi.hoisted(() => ({ mac: false }));
+
+vi.mock("../lib/keys.ts", async (original) => ({
+  ...(await original<typeof import("../lib/keys.ts")>()),
+  get isMac() {
+    return platform.mac;
+  },
+}));
 
 /**
  * What the page's preview has under every point: the text `t1` unless a test says otherwise, and
@@ -224,6 +237,7 @@ afterEach(() => {
   under.chain = ["home-root", "t1"];
   under.held = [];
   useIsolation.setState({ isolated: null });
+  platform.mac = false;
 });
 
 describe("a node dragged inside a page", () => {
@@ -253,6 +267,139 @@ describe("a node dragged inside a page", () => {
     expect(
       fakeApi.calls.filter((c) => c.method === "documents.apply")
     ).toHaveLength(1);
+  });
+});
+
+describe("⌘-click, Ctrl-click on Windows and Linux (ADR 0184)", () => {
+  const chat: Thread = {
+    agentId: "claude-code",
+    createdAt: 0,
+    id: "c1",
+    status: "idle",
+    title: "Header",
+    updatedAt: 0,
+  };
+  const click = (fields: Partial<Record<string, unknown>> = {}) =>
+    ({ ...pointerAt(20, 20), detail: 1, ...fields }) as unknown as Parameters<
+      Handlers["onSelectClick"]
+    >[0];
+  const inChat = () =>
+    (useAttachments.getState().byThread.c1 ?? []).map((c) =>
+      c.kind === "node" ? c.nodeId : c.kind
+    );
+
+  beforeEach(() => {
+    useEditor.setState({ selection: null });
+    useAgents.setState({ current: "c1", threads: [chat], view: "thread" });
+  });
+
+  afterEach(() => {
+    useAgents.setState({ current: null, threads: [], view: "list" });
+    useAttachments.setState({ byThread: {} });
+  });
+
+  it("on a Mac, ⌘-click adds what a click picks to the open chat and selects it, and again takes it out", async () => {
+    platform.mac = true;
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    expect(inChat()).toEqual(["t1"]);
+    expect(useEditor.getState().selection).toEqual({
+      frame: HOME,
+      nodeId: "t1",
+    });
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    expect(inChat()).toEqual([]);
+  });
+
+  it("keeps what it added in the chat as the selection moves on", async () => {
+    platform.mac = true;
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    act(() => current().onSelectClick(click()));
+    useEditor.setState({ selection: { frame: HOME, nodeId: "t2" } });
+    expect(inChat()).toEqual(["t1"]);
+  });
+
+  it("on a Mac, Ctrl-click adds nothing to the chat", async () => {
+    platform.mac = true;
+    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
+    expect(inChat()).toEqual([]);
+  });
+
+  it("elsewhere, Ctrl-click adds to the chat, and the Windows key does nothing of it", async () => {
+    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
+    expect(inChat()).toEqual(["t1"]);
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    expect(inChat()).toEqual(["t1"]);
+  });
+
+  it("adds the node a plain click picks, not the innermost", async () => {
+    under.chain = ["home-root", "t1", "t1-inner"];
+    platform.mac = true;
+    await act(async () => current().onSelectClick(click({ metaKey: true })));
+    expect(inChat()).toEqual(["t1"]);
+  });
+
+  it("with no chat open starts a new chat with the element in it", async () => {
+    useAgents.setState({ view: "list" });
+    fakeApi.respond("threads.create", () => ({ ...chat, id: "c2" }) as never);
+    await act(async () => current().onSelectClick(click({ ctrlKey: true })));
+    await act(() => fakeApi.requested("threads.create"));
+    expect(useAttachments.getState().byThread.c2).toMatchObject([
+      { kind: "node", nodeId: "t1" },
+    ]);
+    expect(inChat()).toEqual([]);
+  });
+
+  it("adds nothing when the press turns into a drag, which moves as it always did", () => {
+    platform.mac = true;
+    act(() =>
+      current().onPointerDown({
+        ...pointerAt(20, 20),
+        metaKey: true,
+      } as unknown as ReactPointerEvent)
+    );
+    windowHears("pointermove", 200, 200);
+    expect(useDrag.getState().dragged).toMatchObject({ kind: "node" });
+    windowHears("pointerup", 200, 200);
+    act(() => current().onSelectClick(click({ metaKey: true })));
+    expect(inChat()).toEqual([]);
+  });
+});
+
+describe("a Mac's Ctrl-click (ADR 0184)", () => {
+  const menuEvent = (button: number) =>
+    ({
+      ...pointerAt(20, 20),
+      button,
+      ctrlKey: true,
+      detail: 1,
+      preventDefault: () => undefined,
+      stopPropagation: () => undefined,
+    }) as unknown as Parameters<Handlers["onContextMenu"]>[0];
+
+  beforeEach(() => {
+    platform.mac = true;
+    useEditor.setState({ selection: null });
+    useContextMenu.setState({ open: false, request: null });
+    under.chain = ["home-root", "t1", "t1-inner"];
+  });
+
+  it("selects the innermost node and opens no menu", () => {
+    act(() => current().onContextMenu(menuEvent(0)));
+    expect(useEditor.getState().selection?.nodeId).toBe("t1-inner");
+    expect(useContextMenu.getState().request).toBeNull();
+  });
+
+  it("selects deep while frames are picked as wholes, picking none", () => {
+    useCanvasPicks.setState({ ids: [HOME, "about.page.json"] });
+    act(() => current().onContextMenu(menuEvent(0)));
+    expect(useEditor.getState().selection?.nodeId).toBe("t1-inner");
+    expect(useCanvasPicks.getState().ids).toEqual([HOME, "about.page.json"]);
+    useCanvasPicks.setState({ ids: [] });
+  });
+
+  it("with the secondary button still opens the menu", () => {
+    act(() => current().onContextMenu(menuEvent(2)));
+    expect(useContextMenu.getState().request).not.toBeNull();
   });
 });
 
@@ -400,11 +547,11 @@ describe("what a slot of a component edited in place holds (ADR 0123)", () => {
     });
   });
 
-  it("is reached at once, its innermost node, with Ctrl or ⌘", () => {
+  it("is reached at once, its innermost node, with a deep click", () => {
     isolate(HOME, instanceIn(page, "promo"));
     under.chain = ["d-root", "d-extra"];
     under.held = ["t2", "t2-inner"];
-    act(() => current().onSelectClick(click({ metaKey: true })));
+    act(() => current().onSelectClick(click({ altKey: true })));
     expect(useIsolation.getState().isolated).toBeNull();
     expect(useEditor.getState().selection?.nodeId).toBe("t2-inner");
   });
@@ -520,10 +667,11 @@ describe("an instance's layers on a page (ADR 0114)", () => {
     ]);
   });
 
-  it("are reached at once with Ctrl or ⌘, as with Alt", () => {
-    act(() => current().onSelectClick(click(20, { metaKey: true })));
+  it("are reached at once with Alt everywhere, and with Ctrl on a Mac (ADR 0184)", () => {
+    act(() => current().onSelectClick(click(20, { altKey: true })));
     expect(selected()).toBe("shell/nav/text");
     useEditor.setState({ selection: null });
+    platform.mac = true;
     act(() => current().onSelectClick(click(20, { ctrlKey: true })));
     expect(selected()).toBe("shell/nav/text");
   });
@@ -626,7 +774,10 @@ describe("⌥ held over a page (ADR 0131)", () => {
   };
   const hovered = () => useEditor.getState().hover?.nodeId;
   /** ⌥ pressed or let go on the window, with Ctrl or ⌘ held or not. */
-  const alt = (type: "keydown" | "keyup", others: { metaKey?: boolean } = {}) =>
+  const alt = (
+    type: "keydown" | "keyup",
+    others: { ctrlKey?: boolean; metaKey?: boolean } = {}
+  ) =>
     act(() => {
       window.dispatchEvent(new KeyboardEvent(type, { key: "Alt", ...others }));
     });
@@ -647,13 +798,23 @@ describe("⌥ held over a page (ADR 0131)", () => {
     expect(hovered()).toBe("card");
   });
 
-  it("keeps hovering the innermost node when it is let go with ⌘ still held", () => {
+  it("keeps hovering the innermost node when it is let go with Ctrl still held on a Mac", () => {
+    platform.mac = true;
+    inACard();
+    act(() => current().onPointerMove(pointerAt(20, 20)));
+    alt("keydown");
+    alt("keyup", { ctrlKey: true });
+    // A click with Ctrl held on a Mac still goes to the innermost node.
+    expect(hovered()).toBe("t1");
+  });
+
+  it("hovers what a click picks again when it is let go with ⌘ held, the chat key (ADR 0184)", () => {
+    platform.mac = true;
     inACard();
     act(() => current().onPointerMove(pointerAt(20, 20)));
     alt("keydown");
     alt("keyup", { metaKey: true });
-    // A click with ⌘ held still goes to the innermost node.
-    expect(hovered()).toBe("t1");
+    expect(hovered()).toBe("card");
   });
 
   it("hovers the innermost node once a press it was pressed during ends", () => {

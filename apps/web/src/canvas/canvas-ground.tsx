@@ -24,6 +24,7 @@ import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useEditor } from "../state/editor.ts";
 import { type Surface, surfaceNow } from "../state/surface.ts";
 import { useCamera, useSpacePan, wheelView } from "./camera.ts";
+import { useWatchChatKey } from "./click-keys.ts";
 import { groundIsAt } from "./drag.ts";
 import { fromFrame } from "./from-frame.ts";
 import { dotsBackground, gridBackground } from "./grid.ts";
@@ -102,6 +103,7 @@ export const CanvasGround = ({
   useCamera(ref, layer, usePattern(background));
   useSpacePan();
   useWatchMeasureKey();
+  useWatchChatKey();
 
   // Where the ground is in the window, read when it is laid out anyway: a wheel event reading it
   // would make the browser lay out again what the last zoom changed, once per event. A pointer

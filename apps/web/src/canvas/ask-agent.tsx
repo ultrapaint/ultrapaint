@@ -4,15 +4,13 @@
  * for a change, which starts a chat of its own with the selection attached; the person typed and
  * sent the prompt, so it runs (ADR 0074). Under its field, the Variations control asks for 2, 3
  * or 4 takes on one element instead of One change, the field then saying what should vary
- * (ADR 0098). The same popover adds the selection to the open chat, takes it back out, or opens
- * the chat it was started in.
+ * (ADR 0098). For one element a chat was started on, the popover opens that chat; adding the
+ * selection to the open chat is the chat button's beside it (ADR 0184).
  */
 import {
   ArrowUp,
   ChevronDown,
-  MessageSquarePlus,
   MessageSquareText,
-  MessageSquareX,
   Sparkles,
 } from "lucide-react";
 import {
@@ -47,7 +45,6 @@ import {
   composerText,
   trayTrigger,
 } from "../components/composer-style.ts";
-import { addToChat, removeFromChat } from "../lib/add-to-chat.ts";
 import {
   askForVariations,
   askTaken,
@@ -56,7 +53,7 @@ import {
   ONE_CHANGE,
   useAsk,
 } from "../lib/ask-variations.ts";
-import { chatLinkOf, isAttached } from "../lib/chat-link.ts";
+import { chatLinkOf } from "../lib/chat-link.ts";
 import { useAgents } from "../state/agents.ts";
 import {
   attachmentsOf,
@@ -92,7 +89,7 @@ export const askInNewChat = async (
   }
 };
 
-/** A row of the popover under the prompt: an action on the open chat. */
+/** A row of the popover under the prompt: an action on a chat. */
 const ChatRow = ({
   children,
   icon,
@@ -113,8 +110,8 @@ const ChatRow = ({
 );
 
 /**
- * What the popover offers on the open chat: the selection added to it or taken back out, and for
- * one element started in another chat, that chat. Nothing when no chat is open.
+ * What the popover offers on a chat: for one element a chat was started on, other than the one
+ * open, that chat (ADR 0184).
  */
 const ChatRows = ({
   close,
@@ -131,44 +128,21 @@ const ChatRows = ({
     only && targets.length === 1
       ? chatLinkOf(threads, byThread, current, only, fileOfFrame(only.frame))
       : null;
-  const open = threads.find((t) => t.id === current) ?? null;
-  const attached =
-    targets.length > 0 &&
-    targets.every((t) => isAttached(byThread, current, t));
   const started = link !== null && !link.attached ? link.thread : null;
-  const act = (run: () => unknown) => () => {
-    run();
-    close();
-  };
-  if (!(open || started)) {
+  if (!started || started.id === current) {
     return null;
   }
   return (
     <div className="-mx-1 flex flex-col gap-0.5">
-      {open && attached ? (
-        <ChatRow
-          icon={<MessageSquareX />}
-          onClick={act(() => removeFromChat([...targets]))}
-        >
-          Remove from “{open.title}”
-        </ChatRow>
-      ) : null}
-      {open && !attached ? (
-        <ChatRow
-          icon={<MessageSquarePlus />}
-          onClick={act(() => addToChat([...targets]))}
-        >
-          Add to “{open.title}”
-        </ChatRow>
-      ) : null}
-      {started && started.id !== open?.id ? (
-        <ChatRow
-          icon={<MessageSquareText />}
-          onClick={act(() => showLeftPanel({ chat: started.id }))}
-        >
-          Open “{started.title}”
-        </ChatRow>
-      ) : null}
+      <ChatRow
+        icon={<MessageSquareText />}
+        onClick={() => {
+          showLeftPanel({ chat: started.id });
+          close();
+        }}
+      >
+        Open “{started.title}”
+      </ChatRow>
     </div>
   );
 };
@@ -326,16 +300,14 @@ const AskField = ({
 
 /**
  * The button and its popover. `open` is the parent's, which keeps the button shown while the
- * popover is up; `onHover` tells it the pointer is on the button.
+ * popover is up.
  */
 export const AskAgent = ({
-  onHover,
   onOpenChange,
   open,
   subject,
   targets,
 }: {
-  onHover: (over: boolean) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   subject: string;
@@ -357,8 +329,6 @@ export const AskAgent = ({
                   )}
                   // A press here is not a press on the canvas or the frame under it.
                   onPointerDown={(e) => e.stopPropagation()}
-                  onPointerEnter={() => onHover(true)}
-                  onPointerLeave={() => onHover(false)}
                   type="button"
                 />
               }

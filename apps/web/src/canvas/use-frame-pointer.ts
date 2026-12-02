@@ -15,6 +15,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { toggleInChat } from "../lib/add-to-chat.ts";
+import { isMac } from "../lib/keys.ts";
 import { picksInside, picksWith, togglePick } from "../state/canvas-picks.ts";
 import { holdMenu, openMenuAt, showMenu } from "../state/context-menu.ts";
 import {
@@ -41,6 +43,7 @@ import {
 } from "../state/selection.ts";
 import { allFrames } from "../state/surface.ts";
 import { stepInto } from "../state/tree.ts";
+import { addsToChat, deep } from "./click-keys.ts";
 import { placeComment } from "./comments.tsx";
 import {
   beginDrag,
@@ -104,16 +107,6 @@ export const leaveHover = (frameId: string) => {
     s.setHover(null);
   }
 };
-
-/**
- * Whether a click goes straight to the innermost node under it: Alt, or Ctrl/⌘ as in Figma, an
- * instance's layers included (ADR 0114).
- */
-export const deep = (e: {
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-}) => e.altKey || e.ctrlKey || e.metaKey;
 
 /** The pointer's handlers for a frame's select and comment layers, and the marquee being drawn. */
 export const useFramePointer = ({
@@ -185,8 +178,8 @@ export const useFramePointer = ({
   /**
    * In a component edited in place, what a click goes on to past the component's innermost node
    * under it: what that node's slot holds there, the page's own or a level around's (ADR 0123).
-   * Reached once that node is selected, or at once with Ctrl/⌘ or Alt; null while the click
-   * stays in the component.
+   * Reached once that node is selected, or at once with a deep click (`deep`); null while the
+   * click stays in the component.
    */
   const heldAt = (e: ReactMouseEvent) => {
     const { x, y } = toFrame(e);
@@ -232,7 +225,7 @@ export const useFramePointer = ({
   };
   // ⌥ pressed or let go with the pointer at rest: what it is over is the innermost node there
   // at once, to measure to (ADR 0131), and the one a click would select again once let go,
-  // the innermost still while Ctrl or ⌘ is held.
+  // the innermost still while Ctrl is held on a Mac.
   /** Whether a hit-test waits for the gesture under way to end. */
   const waitsForGesture = useRef<boolean>(false);
   const rehover = (innermost: boolean) => {
@@ -281,6 +274,13 @@ export const useFramePointer = ({
       selectFrame();
       return;
     }
+    clickAt(e);
+  };
+  /**
+   * A click where the pointer is, with the keys it was held with; `picks` false for a Mac's
+   * Ctrl-click, which only ever selects deep.
+   */
+  const clickAt = (e: ReactMouseEvent, picks = true) => {
     // A component edited in place is left by a click outside it: in another frame, or on the
     // page dimmed around it, where nothing is hit. Its edits are saved as they are made.
     const editing = useIsolation.getState().isolated?.frame;
@@ -288,15 +288,26 @@ export const useFramePointer = ({
       leaveIsolation();
     }
     // With frames picked as wholes, Shift or ⌘/Ctrl adds this one to them, or takes it out.
-    if (picksWith(e) && editing === undefined && picksInside(frameId)) {
+    if (
+      picks &&
+      picksWith(e) &&
+      editing === undefined &&
+      picksInside(frameId)
+    ) {
       togglePick(frameId);
       return;
     }
-    const id = nodeAt(e);
+    // ⌘-click (Ctrl elsewhere) adds what a plain click picks to the chat, or takes it out, and
+    // selects it (ADR 0184).
+    const chat = addsToChat(e);
+    const id = chat ? nodeUnder(toFrame(e), false) : nodeAt(e);
     if (editing === frameId && leavesComponent(e, id)) {
       return;
     }
-    if (id && e.shiftKey) {
+    if (id && chat) {
+      toggleInChat({ frame: frameId, nodeId: id });
+      selectId(id);
+    } else if (id && e.shiftKey) {
       toggleSelected({ frame: frameId, nodeId: id });
     } else if (id) {
       selectId(id);
@@ -708,8 +719,16 @@ export const useFramePointer = ({
   /**
    * A right-click selects what it is on, as a click would, and opens that node's menu; on
    * nothing but the page, the page's. What is selected stays selected when it is clicked in.
+   * A Mac's Ctrl-click, which the browser sends as a menu with the main button, is a deep click
+   * instead (ADR 0184): it selects the innermost node there and opens no menu.
    */
   const onContextMenu = (e: ReactMouseEvent) => {
+    if (isMac && e.button === 0 && e.ctrlKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      clickAt(e, false);
+      return;
+    }
     const anchor = holdMenu(e);
     const at = toFrame(e);
     const id = pickAt(at.x, at.y, e.altKey);

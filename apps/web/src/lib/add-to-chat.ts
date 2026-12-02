@@ -1,7 +1,8 @@
 /**
  * Add to chat: the element, or what is picked on a board, goes to the open thread's composer as a
  * chip, or to a new thread when the chat shows the list or one is asked for. The chat opens on
- * it; nothing is sent. Taking it back out removes the chip.
+ * it; nothing is sent. Taking it back out removes the chip. Only what is added goes with a
+ * prompt: the selection alone never does (ADR 0184).
  */
 import type { BoardAttachment, Thread } from "@ultrapaint/contracts/threads";
 import { useMemo } from "react";
@@ -10,14 +11,11 @@ import {
   addChip,
   type Chip,
   canvasOfFile,
-  chipKey,
   chipOfSelection,
-  isPlace,
   nodeChip,
   nodeKey,
   removeChip,
-  useChips,
-  useDismissed,
+  useAttachments,
 } from "../state/attachments.ts";
 import { pickOf, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
@@ -28,16 +26,28 @@ import { useIsolation } from "../state/isolation.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { boardChipOf } from "./board-chip.ts";
+import { isAttached } from "./chat-link.ts";
 import { reveal } from "./reveal.ts";
 import { createThread } from "./start-thread.ts";
 
-/** The thread an element added now goes to: the one open in the chat, if one is. */
-const openThread = (): Thread | null => {
-  const { current, threads, view } = useAgents.getState();
-  return view === "thread"
-    ? (threads.find((t) => t.id === current) ?? null)
-    : null;
-};
+type AgentsState = ReturnType<typeof useAgents.getState>;
+
+/** The thread open in the chat, if one is: the one an element added now goes to. */
+const openThreadOf = ({
+  current,
+  threads,
+  view,
+}: AgentsState): Thread | null =>
+  view === "thread" ? (threads.find((t) => t.id === current) ?? null) : null;
+
+const openThread = () => openThreadOf(useAgents.getState());
+
+/** Whether every one of `targets` is attached to thread `open`'s next prompt. */
+const allIn = (
+  byThread: Record<string, readonly Chip[]>,
+  open: string | null,
+  targets: readonly Selection[]
+) => targets.length > 0 && targets.every((t) => isAttached(byThread, open, t));
 
 const listOf = (selection: Selection | readonly Selection[]) =>
   Array.isArray(selection) ? selection : [selection as Selection];
@@ -102,11 +112,10 @@ export const useBoardChip = (): BoardAttachment | null => {
 };
 
 /**
- * What goes along with a thread's next prompt without being attached, shown dashed in its
- * composer: with no place attached, the element selected, or else what is picked on a board,
- * unless the user took it out. `selected` is that element or pick, taken out or not.
+ * The chip of what is selected, as the composer's Attach offers it: the element selected on the
+ * canvas, or else what is picked on a board. Null when nothing is.
  */
-export const useImplicitChip = (threadId: string) => {
+export const useSelectedChip = (): Chip | null => {
   const selection = useEditor((s) => s.selection);
   const selectedNode = useDocuments((s) =>
     selection
@@ -119,27 +128,43 @@ export const useImplicitChip = (threadId: string) => {
       : null
   );
   const boardChip = useBoardChip();
-  const placed = useChips(threadId).some(isPlace);
-  const dismissed = useDismissed(threadId);
-  const selected =
+  return (
     (selection && selectedNode ? nodeChip(selection, selectedNode) : null) ??
-    boardChip;
-  const implicit =
-    placed || selected === null || dismissed.includes(chipKey(selected))
-      ? null
-      : selected;
-  return { implicit, selected };
+    boardChip
+  );
 };
 
 /** Takes elements back out of the open thread's composer. */
 export const removeFromChat = (selection: Selection | readonly Selection[]) => {
-  const { current } = useAgents.getState();
-  if (current === null) {
+  const thread = openThread();
+  if (!thread) {
     return;
   }
   for (const s of listOf(selection)) {
-    removeChip(current, nodeKey(s.frame, s.nodeId));
+    removeChip(thread.id, nodeKey(s.frame, s.nodeId));
   }
+};
+
+/**
+ * Whether every one of `targets` is attached to the open thread's next prompt (ADR 0184): then
+ * the chat button and ⌘-click take them out; else they add the rest. Nothing is in a chat while
+ * none is open.
+ */
+export const useInChat = (targets: readonly Selection[]) => {
+  const open = useAgents((s) => openThreadOf(s)?.id ?? null);
+  return useAttachments((s) => allIn(s.byThread, open, targets));
+};
+
+/**
+ * Adds `targets` to the open chat, or to a new one when none is open, or takes them back out once
+ * every one of them is in it: what the chat button and ⌘-click do (ADR 0184).
+ */
+export const toggleInChat = (targets: Selection | readonly Selection[]) => {
+  const list = listOf(targets);
+  const open = openThread()?.id ?? null;
+  return allIn(useAttachments.getState().byThread, open, list)
+    ? removeFromChat(list)
+    : addToChat(list);
 };
 
 /**

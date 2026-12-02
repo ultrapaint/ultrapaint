@@ -7,13 +7,7 @@ import type { Thread } from "@ultrapaint/contracts/threads";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  addChip,
-  dismissChip,
-  nodeKey,
-  pageChip,
-  useAttachments,
-} from "../state/attachments.ts";
+import { addChip, pageChip, useAttachments } from "../state/attachments.ts";
 import { useDocuments } from "../state/documents.ts";
 import { setDraft, useDrafts } from "../state/drafts.ts";
 import { useEditor } from "../state/editor.ts";
@@ -71,7 +65,7 @@ afterEach(() => {
   container.remove();
   fakeApi.reset();
   vi.mocked(showLeftPanel).mockReset();
-  useAttachments.setState({ byThread: {}, dismissed: {} });
+  useAttachments.setState({ byThread: {} });
   useDocuments.setState({ docs: {} });
   useDrafts.setState({ byThread: {} });
   useEditor.setState({ selection: null });
@@ -162,7 +156,7 @@ describe("a new chat's starters on what is attached", () => {
 });
 
 describe("a new chat's starters on what is selected", () => {
-  it("follow the selection while the composer takes it along, and leave it once taken out", () => {
+  it("work on the page shown, not on a selection that was not added (ADR 0184)", () => {
     const home = page("home", "/");
     const root = {
       children: [{ id: "cta", text: "Buy", type: "text" }],
@@ -172,15 +166,11 @@ describe("a new chat's starters on what is selected", () => {
     useProject.setState({ pages: [home] });
     useDocuments.setState({ docs: { home: { doc: "home", hash: "h", root } } });
     useEditor.setState({
-      activePage: null,
+      activePage: "home",
       selection: { frame: "home", nodeId: "cta" },
     });
     opened("saved");
-    expect(starters()).toContain("Implement it as a component");
-
-    // The composer's chip of it removed: the prompt no longer speaks of it.
-    act(() => dismissChip(thread.id, nodeKey("home", "cta")));
-    expect(starters()).toContain("Design a new page for…");
+    expect(starters()).toContain("Implement home");
     expect(starters()).not.toContain("Implement it as a component");
   });
 });

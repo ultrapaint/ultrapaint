@@ -74,6 +74,7 @@ import { stepInto } from "../state/tree.ts";
 import { asideBy, useVariations } from "../state/variations.ts";
 import { screenPx } from "./camera.ts";
 import { CanvasGround } from "./canvas-ground.tsx";
+import { deep } from "./click-keys.ts";
 import { frameOf, useFrameDrawing, useFrameEvents } from "./editor-frame.ts";
 import {
   commitText,
@@ -87,7 +88,7 @@ import {
 } from "./frame.tsx";
 import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { PreviewSurface } from "./preview-surface.tsx";
-import { deep, useFramePointer } from "./use-frame-pointer.ts";
+import { useFramePointer } from "./use-frame-pointer.ts";
 import { CHOOSING_LIFT, VariationPreviewChrome } from "./variation-preview.tsx";
 import { VariationsBeside } from "./variations-beside.tsx";
 

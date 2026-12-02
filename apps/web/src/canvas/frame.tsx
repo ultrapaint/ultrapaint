@@ -69,7 +69,7 @@ import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { MeasureOverlay } from "./measure-overlay.tsx";
 import { pageRequest } from "./page-request.ts";
 import { usePreview } from "./preview-module.ts";
-import { SelectionChrome } from "./selection-chrome.tsx";
+import { HeldChatChrome, SelectionChrome } from "./selection-chrome.tsx";
 import { type PointerAt, useFramePointer } from "./use-frame-pointer.ts";
 import { CHOOSING_LIFT, VariationPreviewChrome } from "./variation-preview.tsx";
 import { askWordsLink } from "./words-link.tsx";
@@ -371,6 +371,7 @@ export const Frame = memo(
         <FrameComments frameId={frameId} />
 
         <SelectionChrome frame={frame} frameId={frameId} isNode={isNode} />
+        <HeldChatChrome frameId={frameId} />
         <MeasureOverlay frameId={frameId} />
         <VariationPreviewChrome frame={frame} frameId={frameId} />
 

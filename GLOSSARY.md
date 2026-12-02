@@ -871,8 +871,12 @@ refactor and the board view left.
   under it ("52 Hug × 15 Hug", `sizeLabel`); a stack's **spacing bands**, which drag its gap and
   padding (ADR 0145); and the agent's ✦ button on its top-left edge
   while the pointer is over it, which opens **Ask an agent** (`ask-agent`): a prompt sent in a
-  new chat with the selection attached. Only a page is named on the canvas, by its frame's
-  header; its fields are the inspector's, but for the size and the spacing the canvas drags.
+  new chat with the selection attached. Under it, the **chat button** (`chat-button`, ADR 0184)
+  adds the selection to the open chat, or takes it out once it is in. A click with the **chat
+  key** (⌘ on a Mac, Ctrl elsewhere; `click-keys`' `addsToChat`) does the same for the element
+  under the pointer, which shows its chat button lit while the key is held. Only what is added
+  goes with a prompt, never the selection alone. Only a page is named on the canvas, by its
+  frame's header; its fields are the inspector's, but for the size and the spacing the canvas drags.
 - **Spacing band**: a space of a selected row, column or page the pointer drags on the canvas
   (the web's `spacing-bands` and `beginSpacingDrag`, ADR 0145): one for each gap between two
   children next to each other in a line, none where the alignment spreads them, and one for each

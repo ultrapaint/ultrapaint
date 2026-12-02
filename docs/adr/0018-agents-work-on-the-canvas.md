@@ -56,6 +56,8 @@ scope pinned under its header.
 **The composer's context is chips.** Elements added from the canvas (Add to chat, the toolbar, the
 right-click menu) are chips in their selection colour, removable one by one. When nothing was
 attached, the selection goes along, shown dashed; the page goes only when it is attached.
+(Amended 2026-12-02 by [0184](0184-an-element-goes-to-the-chat-only-when-added.md): nothing goes
+along unattached; the selection's chat button and ⌘-click add an element.)
 
 **A Vibe toolbar over the selection, not in Design.** It offers only what the design system has:
 a component's own `cva` variants, a text's styles, the colour, radius, spacing and shadow tokens

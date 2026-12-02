@@ -7,16 +7,17 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { isTyping } from "../lib/keys.ts";
 import { useEditor } from "../state/editor.ts";
+import { deep } from "./click-keys.ts";
 import { useDrag } from "./drag.ts";
 import { useHoverIn } from "./frame-highlights.tsx";
 
 export const useMeasureKey = create<{
-  /** Whether a click still goes to the innermost node: ⌥ held, or Ctrl or ⌘ (`deep`). */
+  /** Whether a click still goes to the innermost node: ⌥ held, or Ctrl on a Mac (`deep`). */
   deep: boolean;
   held: boolean;
 }>(() => ({ deep: false, held: false }));
 
-/** ⌥ held or not, and whether Ctrl or ⌘ are held with it as it changes. */
+/** ⌥ held or not, and whether a click is still deep as it changes (Ctrl on a Mac, `deep`). */
 const setHeld = (held: boolean, otherDeep = false) => {
   if (useMeasureKey.getState().held !== held) {
     useMeasureKey.setState({ deep: held || otherDeep, held });
@@ -36,7 +37,10 @@ export const useWatchMeasureKey = () => {
     };
     const up = (e: KeyboardEvent) => {
       if (e.key === "Alt") {
-        setHeld(false, e.ctrlKey || e.metaKey);
+        setHeld(
+          false,
+          deep({ altKey: false, ctrlKey: e.ctrlKey, metaKey: e.metaKey })
+        );
       }
     };
     // A key released while the window is in the background never reaches keyup.

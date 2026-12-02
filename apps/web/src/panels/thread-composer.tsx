@@ -61,7 +61,7 @@ import { ChipTag } from "../components/chip.tsx";
 import { composerBox, composerText } from "../components/composer-style.ts";
 import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
-import { useImplicitChip } from "../lib/add-to-chat.ts";
+import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { pastedImages, sizeLabel } from "../lib/attach-files.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
@@ -74,7 +74,6 @@ import {
   type Chip,
   chipKey,
   clearChips,
-  dismissChip,
   pageChip,
   removeChip,
   useChips,
@@ -214,20 +213,15 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const activePage = useEditor((s) => s.activePage);
   const pages = useProject((s) => s.pages);
   const page = pages.find((p) => p.id === (selection?.frame ?? activePage));
-  // Nothing attached but images: the selection goes along, shown dashed, or on a board what is
-  // picked there. The page only when attached.
-  const { implicit: offered, selected: selectedChip } = useImplicitChip(
-    thread.id
-  );
-  // A queued prompt being edited keeps the attachments it has: nothing goes along with it.
+  // Only what is attached goes with a prompt, never the selection alone (ADR 0184): Attach
+  // offers it.
+  const selectedChip = useSelectedChip();
   const edit = useQueuedEdit(thread.id);
   const editing = edit !== undefined;
-  const implicit = editing ? null : offered;
   const followUp = useSendKey((s) => s.followUp);
   // Pictures show as themselves, over the chips of the places the prompt is about and its files.
   const images = chips.filter(isImage);
   const tags = chips.filter((chip) => !isImage(chip));
-  const sentWith = implicit ? [...chips, implicit] : chips;
   const workspace = useEditor((s) => s.workspace);
   const canvas = useEditor((s) => s.canvas);
   const shotFrame = shotFrameOf(workspace, canvas, page);
@@ -266,7 +260,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     const sentChips = chips;
     try {
       const attachments = await collectAttachments(
-        sentWith,
+        chips,
         // A screenshot asked for is the draft's: an edited queued prompt keeps what it had.
         attachShot && page && editedId === undefined
           ? { frameId: shotFrame, name: page.name }
@@ -399,7 +393,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               ))}
             </div>
           ) : null}
-          {tags.length > 0 || implicit || showShot ? (
+          {tags.length > 0 || showShot ? (
             <div className="flex flex-wrap gap-1 px-2 pt-2">
               {tags.map((chip) => (
                 <AttachmentChip
@@ -408,14 +402,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
                   onRemove={() => removeChip(thread.id, chipKey(chip))}
                 />
               ))}
-              {implicit ? (
-                <AttachmentChip
-                  chip={implicit}
-                  implicit
-                  key={chipKey(implicit)}
-                  onRemove={() => dismissChip(thread.id, chipKey(implicit))}
-                />
-              ) : null}
               {showShot && page ? (
                 <ChipTag
                   icon={<Camera />}
@@ -943,16 +929,13 @@ const isImage = (chip: Chip): chip is ImageChip => chip.kind === "image";
 
 /**
  * An attachment of the next prompt: a raised tag with its icon, an element, a component, a page
- * or a board's pick, its whole name and file in its tooltip. The context sent because nothing was
- * attached (the selection) is dashed, and removing it keeps it out of this prompt.
+ * or a board's pick, its whole name and file in its tooltip.
  */
 const AttachmentChip = ({
   chip,
-  implicit = false,
   onRemove,
 }: {
   chip: Chip;
-  implicit?: boolean;
   onRemove: () => void;
 }) => {
   const component =
@@ -962,14 +945,9 @@ const AttachmentChip = ({
   return (
     <ChipTag
       icon={<ChipIcon chip={chip} component={component} />}
-      implicit={implicit}
       name={chip.kind === "board" ? boardChipLabel(chip) : chip.name}
       onRemove={onRemove}
-      tip={
-        implicit
-          ? `${chipTitle(chip)}, sent with the prompt as it is selected`
-          : chipTitle(chip)
-      }
+      tip={chipTitle(chip)}
     />
   );
 };

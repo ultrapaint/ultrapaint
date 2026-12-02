@@ -45,38 +45,24 @@ export const ChipRemove = ({
 /**
  * An attachment as a chip: its icon and name, which say in a tooltip what it is in full (`tip`),
  * then its × with a tooltip of its own, so the pointer on the × names only the removal. Raised in
- * the composer's well, or dashed when it is only implied (the selection).
+ * the composer's well.
  */
 export const ChipTag = ({
   icon,
-  implicit = false,
   name,
   onRemove,
   tip,
 }: {
   icon: ReactNode;
-  implicit?: boolean;
   name: string;
   onRemove: () => void;
   tip: ReactNode;
 }) => (
-  <span
-    className={cn(
-      chipClass,
-      implicit
-        ? "border border-foreground/15 border-dashed text-muted-foreground"
-        : "bg-background text-foreground"
-    )}
-  >
+  <span className={cn(chipClass, "bg-background text-foreground")}>
     <Tooltip>
       <TooltipTrigger
         render={
-          <span
-            className={cn(
-              "flex min-w-0 items-center gap-1",
-              !implicit && "[&>svg]:text-muted-foreground"
-            )}
-          />
+          <span className="flex min-w-0 items-center gap-1 [&>svg]:text-muted-foreground" />
         }
       >
         {icon}

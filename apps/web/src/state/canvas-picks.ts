@@ -129,7 +129,7 @@ export const picksWith = (e: {
 /**
  * Whether a click with Shift or ⌘/Ctrl inside frame `frame` adds it to the frames picked, or takes
  * it out: while frames are picked as wholes, unless it is the one frame selected, whose layers
- * that click still reaches (a Shift-click adds one, ⌘/Ctrl-click takes the innermost).
+ * that click still reaches (a Shift-click adds one, ⌘-click adds one to the chat, ADR 0184).
  */
 export const picksInside = (frame: string): boolean => {
   const now = framesPickedNow();

@@ -9,6 +9,10 @@ of 0041 stands: properties, slots, variants, nesting, Detach and implementing.
 >
 > Amended by [0123](0123-a-click-past-a-slot-goes-to-what-it-holds.md), 2026-11-24: a click past a
 > slot's node in a main component edited goes to what the slot holds, at the level it belongs to.
+>
+> Amended by [0184](0184-an-element-goes-to-the-chat-only-when-added.md), 2026-12-02: the
+> innermost layer is Alt-click everywhere and Ctrl-click on a Mac; ⌘-click (Ctrl elsewhere) adds
+> to the chat.
 
 ## Context
 

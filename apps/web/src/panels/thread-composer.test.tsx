@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import { RequestError } from "@ultrapaint/client-runtime/connection";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Skill } from "@ultrapaint/contracts/skills";
 import type {
   QueuedPrompt,
@@ -13,8 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAgents } from "../state/agents.ts";
 import { useAnswers } from "../state/answers.ts";
 import { useAttachments } from "../state/attachments.ts";
+import { useDocuments } from "../state/documents.ts";
 import { useDrafts } from "../state/drafts.ts";
+import { useEditor } from "../state/editor.ts";
 import { showLeftPanel } from "../state/panels.ts";
+import { useProject } from "../state/project.ts";
 import { useQueuedEdits } from "../state/queued-edit.ts";
 import { useSendKey } from "../state/send-key.ts";
 import { useSkills } from "../state/skills.ts";
@@ -90,6 +94,9 @@ afterEach(() => {
   useAnswers.setState({ drafts: {} });
   useSendKey.setState({ followUp: "steer", sendKey: "enter" });
   useQueuedEdits.setState({ byThread: {} });
+  useDocuments.setState({ docs: {} });
+  useEditor.setState({ selection: null });
+  useProject.setState({ pages: [] });
   localStorage.clear();
 });
 
@@ -271,6 +278,43 @@ describe("the composer's draft", () => {
     expect(field?.value).toBe("Design a new page for ");
     expect(document.activeElement).toBe(field);
     expect(field?.selectionStart).toBe("Design a new page for ".length);
+  });
+});
+
+describe("a selection that was not added (ADR 0184)", () => {
+  it("shows no chip in the composer, and goes with no prompt", async () => {
+    const root = {
+      children: [{ id: "cta", text: "Buy", type: "text" }],
+      id: "root",
+      type: "page",
+    } as unknown as DesignNode;
+    useProject.setState({
+      pages: [
+        {
+          canvas: "",
+          file: "designs/home.page.json",
+          id: "home",
+          name: "home",
+          path: "home.page.json",
+          route: "/",
+        },
+      ],
+    });
+    useDocuments.setState({ docs: { home: { doc: "home", hash: "h", root } } });
+    useEditor.setState({ selection: { frame: "home", nodeId: "cta" } });
+    show(idle);
+    expect(container.querySelector("[data-slot='chip'], .border-dashed")).toBe(
+      null
+    );
+    expect(container.textContent).not.toContain("Buy");
+    type("Make it calmer");
+    await act(async () => {
+      pressWith("Enter");
+      await fakeApi.requested("threads.prompt");
+    });
+    const sent = fakeApi.calls.findLast((c) => c.method === "threads.prompt")
+      ?.input as { attachments?: readonly unknown[] } | undefined;
+    expect(sent?.attachments ?? []).toEqual([]);
   });
 });
 

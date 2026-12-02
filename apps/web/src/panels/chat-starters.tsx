@@ -11,7 +11,6 @@ import { commandOf } from "@ultrapaint/contracts/tasks";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { Button } from "@/components/ui/button";
 import { CutText } from "../components/cut-text.tsx";
-import { useImplicitChip } from "../lib/add-to-chat.ts";
 import { type Chip, isPlace, useChips } from "../state/attachments.ts";
 import { useDraft } from "../state/drafts.ts";
 import { useEditor } from "../state/editor.ts";
@@ -135,17 +134,13 @@ const attachedStarters = (
 };
 
 const useStarters = (threadId: string): readonly Starter[] => {
-  const { implicit } = useImplicitChip(threadId);
   const places = useChips(threadId).filter(isPlace);
   const activePage = useEditor((s) => s.activePage);
   const pages = useProject((s) => s.pages);
   const page = pages.find((p) => p.id === activePage);
   const info = useProject((s) => s.info);
-  // What is attached, or else what goes along with the prompt, as the composer shows it: the
-  // selection or a board's pick, unless taken out of it.
-  const about: readonly Chip[] =
-    places.length > 0 || implicit === null ? places : [implicit];
-  const subjects = about.map(subjectOf);
+  // What is attached, or else the page shown: never a selection that was not added (ADR 0184).
+  const subjects = places.map(subjectOf);
   if (subjects.length > 0) {
     const [only] = places;
     const attachedPage =

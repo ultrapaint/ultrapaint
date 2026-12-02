@@ -2,8 +2,10 @@
  * What the selection carries on the canvas, as Figma draws it (ADR 0086): a handle on each corner
  * of an element inside a page, which sizes it; a stack's spacing bands, which drag its gap and its
  * padding (ADR 0145); its size under it; and the agent's button on its top-left edge while the
- * pointer is over it. Drawn outside the page's clip, so an element on the page's edge keeps them,
- * at their size on screen whatever the zoom. A page's own frame draws its name and handles; this
+ * pointer is over it, the chat button under it (ADR 0184). While the chat key is held (⌘, Ctrl
+ * elsewhere), the element under the pointer shows its chat button lit, as a click adds it or
+ * takes it out. Drawn outside the page's clip, so an element on the page's edge keeps them, at
+ * their size on screen whatever the zoom. A page's own frame draws its name and handles; this
  * adds its bands, its size and the button. Nothing names an element on the canvas: Layers and the
  * inspector do.
  */
@@ -32,6 +34,7 @@ import { askTaken, freshAsk, useAsk } from "../lib/ask-variations.ts";
 import { kindColor, selectionKindOf } from "../lib/selection-kind.ts";
 import { sidesOf } from "../lib/sides.ts";
 import { sizeLabel } from "../lib/size-label.ts";
+import { picksInside, useCanvasPicks } from "../state/canvas-picks.ts";
 import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import {
   appFileOf,
@@ -47,6 +50,8 @@ import { AskAgent } from "./ask-agent.tsx";
 import { unionOf } from "./boxes.ts";
 import { screenPx, UNZOOM, useExactInv } from "./camera.ts";
 import { useHand } from "./canvas-ground.tsx";
+import { ChatButton, HeldChatButton } from "./chat-button.tsx";
+import { useChatKey } from "./click-keys.ts";
 import { frameOf, useFrameEvents } from "./editor-frame.ts";
 import type { Corner } from "./frame.tsx";
 import {
@@ -159,26 +164,91 @@ const SizeTag = ({
     </div>
   );
 
-/** The agent's button, against the box's left edge at its top, and the way to it from the box. */
+/** Against the box's left edge at its top, at its size on screen whatever the zoom. */
+const EDGE_SLOT = "absolute top-0 right-full flex flex-col gap-0.5 pr-1";
+const UNZOOMED = {
+  transform: "scale(var(--inv))",
+  transformOrigin: "top right",
+} as const;
+
+/**
+ * The node of `frameId` the pointer is on while the chat key is held (⌘, Ctrl elsewhere): the one
+ * a click there adds to the chat or takes out. Null otherwise.
+ */
+const useChatKeyOver = (frameId: string) => {
+  const held = useChatKey((s) => s.held);
+  const hoverId = useHoverIn(frameId);
+  return held ? hoverId : null;
+};
+
+/**
+ * The agent's button, with the chat button under it (ADR 0184), against the box's left edge at
+ * its top, and the way to them from the box. `held` lights the chat button: ⌘ held over the one
+ * element selected.
+ */
 const AskSlot = ({
   ask,
+  held = false,
   shown,
   subject,
   targets,
 }: {
   ask: ReturnType<typeof useAskShown>["ask"];
+  held?: boolean;
   shown: boolean;
   subject: string;
   targets: readonly Selection[];
 }) =>
   shown ? (
     <div
-      className="pointer-events-auto absolute top-0 right-full flex pr-1"
-      style={{ transform: "scale(var(--inv))", transformOrigin: "top right" }}
+      className={cn("pointer-events-auto", EDGE_SLOT)}
+      // On the buttons or between them, the pointer keeps them shown.
+      onPointerEnter={() => ask.onHover(true)}
+      onPointerLeave={() => ask.onHover(false)}
+      style={UNZOOMED}
     >
-      <AskAgent {...ask} subject={subject} targets={targets} />
+      <AskAgent
+        onOpenChange={ask.onOpenChange}
+        open={ask.open}
+        subject={subject}
+        targets={targets}
+      />
+      <ChatButton held={held} targets={targets} />
     </div>
   ) : null;
+
+/**
+ * The chat button of the element under the pointer while ⌘ is held (Ctrl elsewhere), lit as a
+ * click there adds it to the chat or takes it out (ADR 0184); the one element selected shows its
+ * own, and none shows while frames are picked as wholes, where that click picks a frame (ADR
+ * 0121). Drawn only: the click is the element's.
+ */
+export const HeldChatChrome = ({ frameId }: { frameId: string }) => {
+  const hoverId = useChatKeyOver(frameId);
+  const rect = useEditor((s) =>
+    hoverId === null ? undefined : s.rects[frameId]?.[hoverId]
+  );
+  const [selectedId = null, ...alsoIds] = useSelectedIn(frameId);
+  const madeHere = useEditor((s) => s.selection?.frame === frameId);
+  const ownButton = madeHere && alsoIds.length === 0 && selectedId === hoverId;
+  const picking = useCanvasPicks(() => picksInside(frameId));
+  if (hoverId === null || !rect || ownButton || picking) {
+    return null;
+  }
+  return (
+    <Box rect={rect}>
+      <div
+        className={cn("pointer-events-none", EDGE_SLOT)}
+        data-held-chat={hoverId}
+        style={UNZOOMED}
+      >
+        {/* Where the selection's chat button sits, under the agent's. */}
+        <span className="size-6" />
+        <HeldChatButton target={{ frame: frameId, nodeId: hoverId }} />
+      </div>
+    </Box>
+  );
+};
 
 /** A corner's handle: a small white square edged in the selection's colour, on the outline. */
 const Handle = ({
@@ -451,6 +521,7 @@ const ElementChrome = ({
   rect: Rect;
 }) => {
   const { ask, shown } = useAskShown(inside);
+  const held = useChatKeyOver(frameId) === node.id;
   const color = kindColor(selectionKindOf(node, inMain));
   const onPress = (e: ReactPointerEvent, corner: Corner) =>
     beginNodeResize(e, frameId, node.id, corner, rect);
@@ -463,6 +534,7 @@ const ElementChrome = ({
       <SizeTag color={color} frameId={frameId} label={sizeLabel(rect, node)} />
       <AskSlot
         ask={ask}
+        held={held}
         shown={shown}
         subject={nodeLabel(node)}
         targets={[{ frame: frameId, nodeId: node.id }]}
@@ -491,6 +563,7 @@ const RootChrome = ({
   rect: Rect | undefined;
 }) => {
   const { ask, shown } = useAskShown(inside);
+  const held = useChatKeyOver(frameId) === node.id;
   const box = { height: frame.height, width: frame.width, x: 0, y: 0 };
   const color = kindColor(selectionKindOf(node));
   return (
@@ -513,6 +586,7 @@ const RootChrome = ({
       />
       <AskSlot
         ask={ask}
+        held={held}
         shown={shown}
         subject={nodeLabel(node)}
         targets={[{ frame: frameId, nodeId: node.id }]}

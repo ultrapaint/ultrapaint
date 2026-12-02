@@ -32,7 +32,6 @@ const show = (targets = [TITLE]) => {
   act(() =>
     r.render(
       <AskAgent
-        onHover={() => undefined}
         onOpenChange={() => undefined}
         open
         subject="Title"
