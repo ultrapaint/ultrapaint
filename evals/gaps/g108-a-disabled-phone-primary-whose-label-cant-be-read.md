@@ -18,7 +18,7 @@ weakness of the study: readers flag a white or pale label on a light-grey disabl
 handful say what unlocks it. Checked screen by screen against the rule as first proposed, reference
 screens keep it on 4% of the 85 where it applies, other screens on 13% of the 78 where it applies.
 Opus then read every break (`studies/phone-apps-dec02/book/rules-review/R6.json`): The reference set
-is worse than the rest here: 96% break it, against 84% of other screens. The contrast clause names a
+is worse than the rest here: 96% break it, against 87% of other screens. The contrast clause names a
 real convention fault, so keep it at 4.5:1 and teach against it. The 'says what unlocks it' clause
 was flagged on obvious single-field screens, so split it out and limit it to non-obvious gates. Chat
 send arrows, busy states and icon glyphs (at 3:1) now have explicit scope, so the checker stops

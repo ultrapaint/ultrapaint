@@ -35,7 +35,8 @@ reason: 'We'll text a code to confirm it's you', 'You must be 18 or older', 'Use
 available in your state'. A ? glyph, a tooltip or a 'we won't share this' promise is not a reason. A
 place typed as a search query, and details about a pet or an item, are not personal data and need no
 line. A code step says where the code went: the number masked to its last four digits (for example
-•••• 4821), with a 'Change' link.
+•••• 4821) or the email address it went to, with a 'Change'
+link.
 
 **Test.** A fresh-brief round on a phone, the candidate against the shipped skill. No fresh brief is
 a phone app yet: it needs one with a sign-up asking a phone number, then its code. It passes when

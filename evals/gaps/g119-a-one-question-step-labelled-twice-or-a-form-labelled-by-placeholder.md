@@ -41,7 +41,7 @@ ends of a date or route pair, which must say which is which (depart/return, from
 filled.
 
 One answer split into parts (country code and number, first and last name) may share one label above
-the group.
+the group, each part still named once filled (First, Last; a code beside the number).
 
 **Test.** A fresh-brief round on a phone, the candidate against the shipped skill. No fresh brief is
 a phone app yet: it needs one with a one-field step and an address form. It passes when every run

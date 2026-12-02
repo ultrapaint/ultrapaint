@@ -1,7 +1,7 @@
 ---
 id: g107
 title: A phone screen's side margin set at the 16 pt floor
-kind: missed
+kind: missing
 status: open
 found: 2026-12-02
 source: the phone app study of 2 December (studies/phone-apps-dec02), deck afs3ao9mjw

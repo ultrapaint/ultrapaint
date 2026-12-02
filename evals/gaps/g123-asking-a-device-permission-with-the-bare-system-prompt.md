@@ -28,7 +28,7 @@ December (`afs3ao9mjw`). Close-ups: `gaps/g123/study.jpg`; per-dimension finding
 
 **The skill now.** Nothing.
 
-**Proposed.** a device permission is asked first by the product's own screen or sheet, at the moment
+**Proposed.** A device permission is asked first by the product's own screen or sheet, at the moment
 the feature needs it (a sheet over the screen it serves, or one onboarding step).
 
 The primer has:
@@ -39,7 +39,9 @@ experience'
 - one neutral primary (Continue or Next) that always brings up the system prompt
 
 The system prompt's own Don't Allow is the decline. A Not now or close on the primer is optional,
-and allowed only where it doesn't skip the system prompt against platform rules.
+and allowed only where it doesn't skip the system prompt against platform rules. This is the
+first request: once the person has declined, the system will not ask again, so the primer's primary
+opens the product's page in the system settings and says so ("Turn on in Settings").
 
 Never:
 - fire the system prompt cold over a splash, a blank screen, a paywall or an unrelated step

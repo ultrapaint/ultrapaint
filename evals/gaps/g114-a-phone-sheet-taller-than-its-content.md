@@ -27,8 +27,8 @@ per-dimension findings in `studies/phone-apps-dec02/book/`.
 **The skill now.** Nothing on a sheet's height.
 
 **Proposed.** A partial sheet hugs its content: its height is the content plus its padding (and the
-bottom safe area), with no large empty area below the last element. A one-task sheet takes a third
-to a half of the screen. A single field docks the sheet on the keyboard.
+bottom safe area), with no large empty area below the last element. A one-task sheet typically comes to
+a third to a half of the screen; where the two differ, the content decides. A single field docks the sheet on the keyboard.
 
 **Test.** A fresh-brief round on a phone, the candidate against the shipped skill. No fresh brief is
 a phone app yet: it needs one with a short confirmation sheet and a one-field sheet. It passes when

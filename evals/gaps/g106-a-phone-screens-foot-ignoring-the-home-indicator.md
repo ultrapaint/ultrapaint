@@ -33,17 +33,18 @@ adds a small tolerance at the line. The person accepted the gap in the deck of 2
 **The skill now.** `SKILL.md`: "Text and controls stay `16px` or more inside the edge on a phone".
 Nothing on the bottom inset.
 
-**Proposed.** Keep the bottom 34 pt of an iOS screen (on Android, the system bar) free of anything
-fixed that can be tapped or read.
+**Proposed.** Keep the screen's bottom inset free of anything fixed that can be tapped or read: 34 pt on
+an iOS screen with a home indicator, the system bar's own height on Android. "The line" below is
+that inset's top.
 
 - **Scrolling content** may pass under the zone, but its last item must scroll clear of it.
 - **A control with no bar behind it** ends 16–24 pt above the zone. Its bottom edge sits 50–58 pt
 from the screen edge.
 - **A docked tab or action bar** runs its own fill under the home indicator to the screen edge, with
-its controls and labels above the 34 pt line. Never stop the fill at the line and leave a strip of
+its controls and labels above the line. Never stop the fill at the line and leave a strip of
 page ground beneath it.
 - **A floating bar or card** may let content show beneath it. Its labels and tap targets still stay
-above the 34 pt line.
+above the line.
 - **Consent, legal and billing lines** pinned to the bottom count as readable and must clear the
 zone too.
 

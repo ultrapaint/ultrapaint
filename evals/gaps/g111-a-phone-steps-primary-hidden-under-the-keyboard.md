@@ -27,8 +27,10 @@ per-dimension findings in `studies/phone-apps-dec02/book/`.
 **The skill now.** `references/kinds/form.md`: "fixed to the bottom only on a phone", which, with
 the keyboard up, puts it under the keyboard.
 
-**Proposed.** While the keyboard is up, the primary stays in view: right after the last field on a
-one- or two-field step, otherwise docked full width 12–20 pt above the keyboard. On a modal edit or
+**Proposed.** While the keyboard is up, the primary stays in view. A primary pinned at the bottom of a
+short step (g110) rides up with the keyboard, docked full width 12–20 pt above it; a primary at
+the end of a longer form sits right after the last field when that is in view, otherwise it docks
+above the keyboard too. On a modal edit or
 create sheet, a text-labeled Save or Done in the top bar also counts. In sign-in, sign-up and
 onboarding steps it does not. Return is a second way to submit, never the only one.
 

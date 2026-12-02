@@ -37,13 +37,14 @@ type scale:
 - At least about 24 pt at an ordinary density; typically 24–34 pt.
 - About 22 pt in a dense, technical product.
 - Larger is fine in an expressive one.
-- Clearly larger than the body text and the bar title.
+- Clearly larger than the body text, and than the bar's title when the bar has one of its own.
 - One muted line under it.
 
 Size above the range is not a break if the heading stays within about two lines and the step's field
 or action stays in view. If the bar uses a large title, that title is the heading; don't repeat it.
 
-It breaks when the ask sits at body or bar-title size (about 16–22 pt), when it is no larger than
+It breaks when the ask sits at body or bar-title size (about 16–21 pt; under 22 in a dense
+product), when it is no larger than
 the text around it, or when the step has no heading at all.
 
 A sheet or picker that edits one value inside a task and is titled by its bar is out of scope, and

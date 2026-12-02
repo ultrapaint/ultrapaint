@@ -32,7 +32,8 @@ phone flow must show it.
 **Proposed.** A run of two or more question or onboarding steps on a phone shows progress on every
 step, first to last, in the same place each time: in the top bar beside back, or just under it. Use
 one of three forms, chosen to fit the product's look:
-- a thin bar 2–4pt high, accent fill on a light tint track, spanning the content width;
+- a thin bar 2–4pt high, accent fill on a light tint track, spanning the content width, cut into
+one segment a step or with a "2 of 5" count beside it, so it shows the total;
 - a row of dots or segments, one per step, 6–8pt dots or segments with 4pt gaps, current and done
 filled, the rest tinted;
 - a caption-size "Step 2 of 5" label.

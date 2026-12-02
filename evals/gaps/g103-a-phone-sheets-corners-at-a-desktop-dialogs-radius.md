@@ -36,7 +36,8 @@ else `12px` on the pane". Nothing sets a phone sheet apart.
 (under about 8 pt). The platform's own sheet, alert or action sheet keeps the platform's radius. A
 sheet the product draws itself takes one value on both platforms, so the product looks the same on
 iOS and Android: about 24 pt on its top corners when attached to the bottom edge; inset from the
-screen's edges, it is rounded on all four corners, following the device's corner less the inset.
+screen's edges, it is rounded on all four corners, following the device's corner less the inset,
+never under about 16 pt.
 Cards inside a sheet are concentric with it (the sheet's radius less its padding).
 
 **Test.** A fresh-brief round on a phone, the candidate against the shipped skill. No fresh brief is

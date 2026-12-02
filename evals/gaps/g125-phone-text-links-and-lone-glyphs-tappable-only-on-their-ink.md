@@ -33,8 +33,9 @@ padding" (a checkbox, a chevron).
 
 **Proposed.** Standalone text links and lone glyph buttons (Skip, Not now, Log in, Forgot password,
 Resend, See all, a lone ×, i, eye) keep their small look but get a 44 × 44 pt target by padding. No
-separate control may fall inside that box, and neighbouring small targets sit at least 40 pt apart
-centre to centre (44 is better). Never stack Skip under another link at 30 pt.
+separate control may fall inside that box, and neighbouring targets never overlap: small targets sit
+44 pt apart centre to centre, or where they must sit closer (never under 40), each target is cut
+at the midpoint between them. Never stack Skip under another link at 30 pt.
 
 A glyph that sits on a tappable card, field or banner (a field's clear ×, a card's heart) counts as
 clear: it takes its own 44 × 44 pt out of the container. Only separate controls count against it.

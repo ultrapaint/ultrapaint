@@ -26,7 +26,9 @@ gap in the deck of 2 December (`afs3ao9mjw`). Close-ups: `gaps/g122/study.jpg`; 
 findings in `studies/phone-apps-dec02/book/`.
 
 **The skill now.** `references/kinds/form.md`: "one full-width outline button per provider stacked
-under it"; no height, spacing or mark placement.
+under it, or a
+row of equal logo-only buttons after an "or" set in a rule"; no height, spacing or mark placement.
+The proposal drops the logo-only row: that clause goes when it is adopted.
 
 **Proposed.** Every way in (a provider, email, phone, passkey) is its own full-width labelled
 button. Each matches the primary's width, radius and height within 2 pt, at 47–55 pt tall, with
