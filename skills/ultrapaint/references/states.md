@@ -28,8 +28,8 @@ usable.
 
 A list drawn at the count its sample happened to have looks finished and is not. Before drawing a
 list or a table, say how many items it can really hold: none, the usual, and the most it reaches.
-Take it from the code first (seed data, a schema's limit, a page size the API already has), then
-the brief, then what you know of the domain (a customer's contacts: none to a dozen; its orders:
+Take it from the code first (seed data, a total the API returns, a schema's limit; a page size
+says how many come at once, not how many there are), then the brief, then what you know of the domain (a customer's contacts: none to a dozen; its orders:
 thousands).
 
 Every list that can be none, which is nearly every list, has its empty state written beside its
@@ -38,8 +38,8 @@ and the action that adds one), never a "See all" or a pager on an empty list.
 
 Then hold the most against the list's place. A side column's card, a dashboard widget or a popover
 holds about three to five rows at rest; a main column, about a screen. A list whose most fits its
-place is drawn whole with nothing added: no pages, no "See all", no search, no filter. Most lists
-on most screens are this. Add a way past what fits only to a list that can outgrow its place, and
+place is drawn whole with nothing added for its length: no pages, no "See all", no search, no
+filter (a filter the list's job needs, such as by state, stays). Most lists on most screens are this. Add a way past what fits only to a list that can outgrow its place, and
 pick it by the place and by where the whole list lives:
 
 | Place | Past what fits |

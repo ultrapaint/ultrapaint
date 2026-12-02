@@ -51,7 +51,8 @@ the description's grey. Extraction reads each grey a product's text uses as a le
 **Test.** A fresh-brief round on dense screens (an issue list, an inbox, an audit log, a
 dashboard) and on two humanistic ones, the candidate against the shipped skill, 2 runs each, Opus
 designing: per screen, the text levels used and what each carries, every level's contrast
-computed in each theme (any text under `4.5:1` counts as a fault), and blind pairwise; then the
+computed in each theme (any text under `4.5:1` counts as a fault), whether each level stays apart
+from the one above it (muted against the foreground, which the skill now blurs past `6:1`), and blind pairwise; then the
 person's eye on the dense screens side by side, as the levels' gain is in how a screen reads.
 
 **Result.**
