@@ -29,6 +29,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
@@ -530,6 +531,31 @@ const SectionTitle = ({ children }: { children: React.ReactNode }) => (
 /** A group: its name 8px over its rows; the list sets groups 24px apart. */
 const SECTION = "flex flex-col gap-2";
 
+/**
+ * A group under its name. After the first, a rule on the titles' text edge sits in the middle of
+ * the 24px between it and the group above: the groups' titles share their noun, and the rule sets
+ * them apart (the person's call, 2 Dec).
+ */
+const Group = ({
+  busy,
+  children,
+  first,
+  title,
+}: {
+  busy?: boolean;
+  children: React.ReactNode;
+  first: boolean;
+  title: string;
+}) => (
+  <>
+    {first ? null : <Separator className="mx-4 -my-3 w-auto!" />}
+    <section aria-busy={busy} className={SECTION}>
+      <SectionTitle>{title}</SectionTitle>
+      {children}
+    </section>
+  </>
+);
+
 /** The Library's scrolling list of groups. */
 const GROUPS = "flex min-h-0 flex-1 flex-col gap-6 overflow-auto py-2";
 
@@ -550,9 +576,8 @@ const Unread = ({ failed }: { failed: boolean }) =>
       title="The components didn’t load"
     />
   ) : (
-    SKELETONS.map((group) => (
-      <section aria-busy className={SECTION} key={group.title}>
-        <SectionTitle>{group.title}</SectionTitle>
+    SKELETONS.map((group, i) => (
+      <Group busy first={i === 0} key={group.title} title={group.title}>
         <ul>
           {group.rows.map((width) => (
             <li className="mx-2 flex h-7 items-center px-2" key={width}>
@@ -562,7 +587,7 @@ const Unread = ({ failed }: { failed: boolean }) =>
             </li>
           ))}
         </ul>
-      </section>
+      </Group>
     ))
   );
 
@@ -829,28 +854,30 @@ const InsertList = () => {
         {ready && none && searching ? (
           <NoMatch onClear={() => setQuery("")} query={query} />
         ) : null}
-        {(ready ? sections : []).map((section) => {
-          const empty = section.items.length === 0;
+        {(ready ? sections : [])
           // App components keep their place, empty, until there are some to search.
-          if (empty && (searching || section.title !== "App components")) {
-            return null;
-          }
-          return (
-            <section className={SECTION} key={section.title}>
-              <SectionTitle>{section.title}</SectionTitle>
-              {empty ? (
-                <NoAppComponents />
-              ) : (
-                <InsertRows
-                  failed={failed}
-                  items={section.items}
-                  thumbnails={thumbnails}
-                  view={view}
-                />
-              )}
-            </section>
-          );
-        })}
+          .filter(
+            (section) =>
+              section.items.length > 0 ||
+              (!searching && section.title === "App components")
+          )
+          .map((section, i) => {
+            const empty = section.items.length === 0;
+            return (
+              <Group first={i === 0} key={section.title} title={section.title}>
+                {empty ? (
+                  <NoAppComponents />
+                ) : (
+                  <InsertRows
+                    failed={failed}
+                    items={section.items}
+                    thumbnails={thumbnails}
+                    view={view}
+                  />
+                )}
+              </Group>
+            );
+          })}
       </div>
       <InsertHint />
     </div>

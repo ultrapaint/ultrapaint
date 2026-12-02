@@ -204,7 +204,8 @@ names is `font-body-small` muted, quieter than the names it groups.
 A 4px scale. Controls 28px (24 small, 32 large), list rows 28px, menu rows 28px, panel headers 44px.
 Panel padding 8px around rows, 16px for text: a panel's title starts on its rows' text edge. A
 section's title stands 24px further from the group above it than rows do from each other. A divider
-in a bar is a short rule centred on the bar's line. The editor fills the window: the canvas with
+in a bar is a short rule centred on the bar's line. The Components panel's groups, whose titles
+share their noun, have a hairline on the text edge midway between them. The editor fills the window: the canvas with
 three floating cards over it, 8px from the window's edge and from each other. Dialogs are 28rem
 wide by default, 20px padding. A list's last row keeps the panel's padding under it.
 
