@@ -383,7 +383,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           {/* An agent's question is the composer's own top: answered below it, sent from its bar. */}
           <OpenQuestion answering={answering} threadId={thread.id} />
           {images.length > 0 ? (
-            <div className="flex flex-wrap gap-2 px-2 pt-2">
+            <div className="flex flex-wrap gap-2 px-3 pt-2">
               {images.map((chip) => (
                 <ImageThumb
                   chip={chip}
@@ -394,7 +394,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             </div>
           ) : null}
           {tags.length > 0 || showShot ? (
-            <div className="flex flex-wrap gap-1 px-2 pt-2">
+            <div className="flex flex-wrap gap-1 px-3 pt-2">
               {tags.map((chip) => (
                 <AttachmentChip
                   chip={chip}

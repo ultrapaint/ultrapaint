@@ -366,7 +366,7 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
         onFiles={attach}
       >
         {pictures.length > 0 ? (
-          <div className="flex flex-wrap gap-2 px-2 pt-2">
+          <div className="flex flex-wrap gap-2 px-3 pt-2">
             {pictures.map((chip) => (
               <ImageThumb
                 chip={chip}
@@ -377,7 +377,7 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
           </div>
         ) : null}
         {texts.length > 0 ? (
-          <div className="flex flex-wrap gap-1 px-2 pt-2">
+          <div className="flex flex-wrap gap-1 px-3 pt-2">
             {texts.map((chip) => (
               <TextFileChip
                 chip={chip}
