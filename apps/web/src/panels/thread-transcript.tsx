@@ -2,12 +2,17 @@
  * A thread's transcript: its messages, the agent's work grouped by turn, the tools it ran with
  * their output and diffs, and where each turn ended.
  */
-import type { ThreadItem, ToolContent } from "@ultrapaint/contracts/threads";
+import type {
+  ChatSender,
+  ThreadItem,
+  ToolContent,
+} from "@ultrapaint/contracts/threads";
 import {
   Check,
   ChevronRight,
   Circle,
   CircleDashed,
+  MessagesSquare,
   Paperclip,
   Square,
   X,
@@ -39,6 +44,7 @@ import {
   diffHunks,
   lineDiff,
 } from "../lib/line-diff.ts";
+import { openChat } from "../lib/thread-actions.ts";
 import {
   formatDuration,
   hasOpenCall,
@@ -476,6 +482,31 @@ const Plan = ({ item }: { item: PlanItem }) => (
   </div>
 );
 
+/**
+ * Which chat sent a prompt (ADR 0186), at the prompt's right: its title opens it, or, when that
+ * chat was deleted, says the title it had.
+ */
+const SentBy = ({ from }: { from: ChatSender }) => {
+  const known = useAgents((s) => s.threads.some((t) => t.id === from.threadId));
+  return (
+    <span className="flex min-w-0 items-center justify-end gap-1 self-end font-body-small text-muted-foreground">
+      <MessagesSquare aria-hidden className="size-3 shrink-0" />
+      <span className="shrink-0">From</span>
+      {known ? (
+        <button
+          className="min-w-0 truncate rounded-sm text-foreground underline decoration-muted-foreground/40 underline-offset-3 outline-none transition-colors duration-100 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => openChat(from.threadId)}
+          type="button"
+        >
+          {from.title}
+        </button>
+      ) : (
+        <CutText className="truncate">{from.title}</CutText>
+      )}
+    </span>
+  );
+};
+
 export const Item = ({
   item,
   streaming,
@@ -493,10 +524,17 @@ export const Item = ({
         return null;
       }
       // The person's own words: filled and set in from the left, the agent's run the full width.
+      // Words another chat sent (ADR 0186) are outlined, under the name of the chat they came
+      // from, so the person never takes them for their own.
       return (
         <Message align="end" className="pl-8">
           <MessageContent className="gap-1">
-            <Bubble align="end" className="max-w-full" variant="secondary">
+            {item.from ? <SentBy from={item.from} /> : null}
+            <Bubble
+              align="end"
+              className="max-w-full"
+              variant={item.from ? "outline" : "secondary"}
+            >
               <BubbleContent className="select-text whitespace-pre-wrap px-3 py-2">
                 {item.text}
               </BubbleContent>

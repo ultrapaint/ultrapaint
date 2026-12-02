@@ -272,11 +272,23 @@ export type PromptAttachment = typeof PromptAttachment.Type;
 export type BoardAttachment = Extract<PromptAttachment, { kind: "board" }>;
 
 /** A prompt waiting for the agent's turn to end, in the order the person keeps (ADR 0137). */
+/**
+ * The chat a started chat's prompt came from, or that started it (ADR 0186): its id, and its title
+ * as it was then, kept for when that chat is deleted.
+ */
+export const ChatSender = Schema.Struct({
+  threadId: Schema.String,
+  title: Schema.String,
+});
+export type ChatSender = typeof ChatSender.Type;
+
 export const QueuedPrompt = Schema.Struct({
   at: Schema.Number,
   attachments: Schema.Array(PromptAttachment),
   /** Being edited in the composer: nothing in the queue is sent until it is saved or let go. */
   editing: Schema.optional(Schema.Boolean),
+  /** Sent by another chat, which started this one (ADR 0186), not typed by the person. */
+  from: Schema.optional(ChatSender),
   id: Schema.String,
   /**
    * Sent now, into the turn under way: it goes once the agent's running step ends, and back to
@@ -423,6 +435,11 @@ export const Thread = Schema.Struct({
    * is told no design skill and works as a plain agent. Absent, the project's defaults hold.
    */
   skills: Schema.optional(Schema.Array(Schema.String)),
+  /**
+   * The chat whose agent started this one through the editor's `chats` tool (ADR 0186): only that
+   * chat drives it, and it starts no chats of its own. Absent on a chat the person started.
+   */
+  startedBy: Schema.optional(ChatSender),
   status: ThreadStatus,
   /**
    * The thread's last line, whether it waits on the user and when its last turn began (the
@@ -752,6 +769,8 @@ export const ThreadItem = Schema.Union([
   Schema.Struct({
     at: Schema.Number,
     attachments: Schema.Array(Schema.String),
+    /** Sent by another chat, which started this one (ADR 0186), not typed by the person. */
+    from: Schema.optional(ChatSender),
     id: Schema.String,
     kind: Schema.Literal("user"),
     /**

@@ -26,6 +26,7 @@ import {
   McpAccess,
 } from "./access.ts";
 import { CanvasTools, CanvasToolsLive } from "./canvas-tools.ts";
+import { ChatTools, ChatToolsLive } from "./chat-tools.ts";
 import { CommentTools, CommentToolsLive } from "./comment-tools.ts";
 import {
   DesignSystemTools,
@@ -91,7 +92,8 @@ export const EditorTools = Toolkit.merge(
   CanvasTools,
   HandoffTools,
   FigmaTools,
-  SetupTools
+  SetupTools,
+  ChatTools
 );
 
 /**
@@ -106,7 +108,8 @@ export const ToolkitHandlers = Layer.mergeAll(
   CanvasToolsLive,
   HandoffToolsLive,
   FigmaToolsLive,
-  SetupToolsLive
+  SetupToolsLive,
+  ChatToolsLive
 );
 
 /**

@@ -272,7 +272,8 @@ drafts.page.json#c_8x2k1q) is a page and a node id. Before changing
 nodes, pass their ids to ${TOOLS.focus} with a few words as action, so the user watches you work;
 after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page} reads a big page an outline
 first (depth) and a part at a time (node). A decision that is the user's goes to ${TOOLS.ask_user}: its
-result is their answers, unless it says they were shown, when you end your turn.`,
+result is their answers, unless it says they were shown, when you end your turn. Start other chats
+with ${TOOLS.chats} only when the user's prompt asks for one.`,
   drawState: DRAW_STATE,
   editPages: (
     canvas

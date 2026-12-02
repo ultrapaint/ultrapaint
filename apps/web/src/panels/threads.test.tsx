@@ -176,3 +176,104 @@ describe("a design run whose turn left a question", () => {
     expect(container.textContent).not.toContain("Waits for your answers");
   });
 });
+
+const EARLIER_ROW = /^Earlier reviewWorking.*Open$/;
+const LATER_ROW = /^Review copyWorking.*Open$/;
+
+describe("chats a chat started (ADR 0186)", () => {
+  const sender = { threadId: "t0", title: "Pricing page" };
+  const parent: Thread = { ...thread, id: "t0", title: "Pricing page" };
+  const prompt = (from?: typeof sender): ThreadItem => ({
+    at: 1,
+    attachments: [],
+    id: "u1",
+    kind: "user",
+    text: "Review the pricing page",
+    ...(from && { from }),
+  });
+  const bubble = () =>
+    [...container.querySelectorAll("[data-variant]")].find((b) =>
+      b.textContent?.includes("Review the pricing page")
+    );
+
+  it("draws a prompt another chat sent apart from the person's, under the chat it came from", async () => {
+    useAgents.setState({ threads: [thread, parent] });
+    await told([prompt(sender)]);
+    expect(container.textContent).toContain("FromPricing page");
+    expect(bubble()?.getAttribute("data-variant")).toBe("outline");
+  });
+
+  it("opens the chat a prompt came from, from its title", async () => {
+    useAgents.setState({ threads: [thread, parent] });
+    await told([prompt(sender)]);
+    await act(async () => {
+      button("Pricing page")?.click();
+      await Promise.resolve();
+    });
+    expect(useAgents.getState().current).toBe("t0");
+  });
+
+  it("draws the person's own prompt as theirs, with no sender", async () => {
+    await told([prompt()]);
+    expect(container.textContent).not.toContain("From");
+    expect(bubble()?.getAttribute("data-variant")).toBe("secondary");
+  });
+
+  it("names a sender that was deleted, with nothing to open", async () => {
+    await told([prompt(sender)]);
+    expect(container.textContent).toContain("FromPricing page");
+    expect(button("Pricing page")).toBeUndefined();
+  });
+
+  it("lists in a turn's card the chats that turn started, where each stands, and opens one", async () => {
+    const child = (id: string, title: string, at: number): Thread => ({
+      ...thread,
+      createdAt: at,
+      id,
+      startedBy: { threadId: thread.id, title: thread.title },
+      status: "running",
+      summary: { since: at, text: "", waiting: false },
+      title,
+    });
+    useAgents.setState({
+      threads: [
+        thread,
+        child("c1", "Review copy", 2),
+        // Started by an earlier turn of the same chat: that turn lists it.
+        child("c0", "Earlier review", 0.5),
+      ],
+    });
+    await told([
+      { at: 0, attachments: [], id: "u0", kind: "user", text: "Before" },
+      {
+        at: 0.8,
+        changedFiles: [],
+        id: "e0",
+        kind: "turn_end",
+        stopReason: "end_turn",
+      },
+      {
+        at: 1,
+        attachments: [],
+        id: "u1",
+        kind: "user",
+        text: "Ask another chat",
+      },
+    ]);
+    const lists = container.querySelectorAll(
+      "[aria-label='Chats this turn started']"
+    );
+    // Each row: its title, where it stands (with how long it has worked), and Open.
+    const rows = [...lists].map((l) => l.textContent ?? "");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(EARLIER_ROW);
+    expect(rows[1]).toMatch(LATER_ROW);
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>("[aria-label='Open Review copy']")
+        ?.click();
+      await Promise.resolve();
+    });
+    expect(useAgents.getState().current).toBe("c1");
+  });
+});

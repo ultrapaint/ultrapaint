@@ -7,6 +7,7 @@
 import {
   editorToolOf,
   isEditorMcpCall,
+  type Thread,
   type ThreadItem,
 } from "@ultrapaint/contracts/threads";
 import { isOpenQuestion, type QuestionItem } from "./answers.ts";
@@ -56,6 +57,7 @@ export const splitTurns = (items: readonly ThreadItem[]): readonly Turn[] => {
 const EDITOR_STEPS: Partial<Record<string, readonly [string, string]>> = {
   apply_operations: ["Editing a page", "Edited a page"],
   ask_user: ["Asking you", "Asked you"],
+  chats: ["Working with another chat", "Worked with another chat"],
   create_canvas: ["Making a canvas", "Made a canvas"],
   create_page: ["Making a page", "Made a page"],
   delete_page: ["Deleting a page", "Deleted a page"],
@@ -176,4 +178,29 @@ export const nowDoing = (turn: Turn): string => {
     return "Thinking";
   }
   return last?.kind === "agent" ? "Writing" : "Starting";
+};
+
+/**
+ * The chats a turn's agent started (ADR 0186): those `thread` started from the turn's prompt to
+ * its end, oldest first. A chat the agent starts remembers who started it (`startedBy`), so the
+ * card finds it whichever agent made the call.
+ */
+export const chatsStartedIn = (
+  turn: Turn,
+  threadId: string,
+  threads: readonly Thread[]
+): readonly Thread[] => {
+  const from = turn.prompt?.at ?? turn.items[0]?.at;
+  if (from === undefined) {
+    return [];
+  }
+  const ended = turn.items.findLast((i) => i.kind === "turn_end")?.at;
+  return threads
+    .filter(
+      (t) =>
+        t.startedBy?.threadId === threadId &&
+        t.createdAt >= from &&
+        (ended === undefined || t.createdAt <= ended)
+    )
+    .sort((a, b) => a.createdAt - b.createdAt);
 };

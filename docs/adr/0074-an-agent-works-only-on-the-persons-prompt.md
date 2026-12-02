@@ -35,6 +35,9 @@ Two things start an agent without a prompt of the person's at that moment, and b
   Added 2026-11-10: the editor's list holds each call of `threads.sendQueued` too, which sends a
   prompt the person queued.
 
+  Amended by 0186: a chat the person's prompt asked its agent to start, and the prompts that run
+  sends it, are that run's; the server's list holds every `.prompt(` and `.steer(`.
+
 ## Consequences
 
 - A feature that wants an agent's work without the person's prompt (a setup, a sync, a check on

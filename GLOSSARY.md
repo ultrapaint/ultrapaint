@@ -355,6 +355,11 @@ refactor and the board view left.
   or failed, or a queued prompt is **being edited** (`editing`, `threads.editQueued`): then the
   queue waits. **Send now** (`threads.sendQueued`, `ThreadSession.sendNow`, the web's `sendNow`)
   sends one at once.
+- **Started chat**: a chat another chat's agent started with `chats` because the person's prompt
+  asked (ADR 0186): an ordinary chat that remembers who started it (`Thread.startedBy`). The chat
+  that started it can `send` it prompts, `read` it, `wait` for its turn's end inside its own turn,
+  and `stop` it; a started chat starts none. A prompt one chat sends another carries its sender
+  (`from`, a `ChatSender`) and is drawn apart from the person's, under the sender's title.
 - **Steer**: a prompt sent into the turn the agent works on rather than starting one (ADR 0137):
   ACP's `_session/steering`, for an agent whose `initialize` says it steers
   (`Negotiated.steering`), delivered once the turn's running tool calls end (`Turn.stepEnded`).
@@ -445,7 +450,8 @@ refactor and the board view left.
 - **Agent ways**: how an agent does what a task or the briefing asks of it, with the editor's MCP
   tools or without them (`agent-ways`), decided per session: the server offers its tools and the
   agent said it takes them (`mcpHttp`). Each capability is worded both ways (ask the user, save
-  the design system, mark a design implemented), and the tools by their own names (`tools`, typed
+  the design system, mark a design implemented, start another chat only when the person's prompt
+  asks, with `chats`, ADR 0186), and the tools by their own names (`tools`, typed
   from the toolkits, none without the server). A text names a tool only through them. What an
   agent reads says each thing once, compactly (ADR 0043): the page model and the component files'
   format are paragraphs of `agent-docs` that the connect-time instructions, the briefing and the
@@ -591,8 +597,9 @@ refactor and the board view left.
   the findings log; any other decline, a check's always, is the designer's.
 - **Turn card**: how a design chat shows a turn (ADR 0095, web's `thread-turns.ts`): the prompt,
   one card (the page the turn works on, the run's steps while it goes or its review waits for
-  the answers, the review's line, the
-  questions it **asked** that no longer wait as one row, ADR 0129, the agent's **steps** folded
+  the answers, the review's line, the chats it **started**, each with its row state and Open,
+  ADR 0186, the questions it **asked** that no longer wait as one row, ADR 0129, the agent's
+  **steps** folded
   and named in words) and the agent's last message, its **answer**.
   **Show every step** (the person's `everyStep`) shows the transcript as the agent reported it.
 - **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and

@@ -43,6 +43,7 @@ import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
 import { type ChatGroup, groupChats } from "../lib/chat-groups.ts";
+import { useMinuteClock } from "../lib/minute-clock.ts";
 import { createThread, startTask } from "../lib/start-thread.ts";
 import { rowState, threadView } from "../lib/thread-view.ts";
 import { isUnread, lineOf, useAgents } from "../state/agents.ts";
@@ -101,7 +102,7 @@ const ICON = "size-3.5 shrink-0";
  * nothing to say. Only what needs the person takes a colour, on its icon: a question the warning,
  * a failure the destructive one. Working is muted, as the age is: nothing to do about it.
  */
-const RowStatus = ({
+export const RowStatus = ({
   now,
   thread,
   unread,
@@ -544,11 +545,7 @@ export const ThreadList = () => {
     )
   );
   const [filter, setFilter] = useState<Filter>("all");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), MINUTE);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useMinuteClock();
 
   const running = threads.filter((t) => threadView(t).busy).length;
   const onPage = threads.filter((t) => t.scope?.file === pageFile).length;

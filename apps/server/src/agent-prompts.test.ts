@@ -7,11 +7,16 @@ const SRC = new URL(".", import.meta.url).pathname;
 /**
  * Every place that prompts an agent, by its file, and why each prompt is the person's (ADR
  * 0074): a turn of a chat sends what they sent or queued, or the review's findings in the run
- * their prompt started; a review model looks at that run's pages. Nothing prompts an agent on
- * its own. A file has a reason for each `agent.prompt(` or `agent.steer(` in it: one more call
+ * their prompt started; a review model looks at that run's pages; a chat their prompt asked to
+ * start another sends it its prompts (ADR 0186). Nothing prompts an agent on its own. A file has
+ * a reason for each `.prompt(` or `.steer(` in it, an agent's or a chat session's: one more call
  * needs its own.
  */
 const PROMPTED_BY_THE_PERSON: Record<string, readonly string[]> = {
+  "rpc-handlers.ts": ["the prompt the person sent from a chat's composer"],
+  "services/mcp/chat-tools.ts": [
+    "a chat the person's prompt asked its agent to start: its first prompt and each follow-up that run sends it (ADR 0186)",
+  ],
   "services/review/reviewer.ts": [
     "a review model of the run the person's prompt started (ADR 0063)",
   ],
@@ -21,8 +26,9 @@ const PROMPTED_BY_THE_PERSON: Record<string, readonly string[]> = {
   ],
 };
 
-// A prompt put into the turn under way is a prompt too (ADR 0137).
-const PROMPTS = /\bagent\s*\.(?:prompt|steer)\(/g;
+// A prompt put into the turn under way is a prompt too (ADR 0137), and so is one sent to a
+// chat's session, which starts its agent's turn (ADR 0186).
+const PROMPTS = /\.(?:prompt|steer)\(/g;
 const SKIPPED = ["testing/"];
 const SOURCE = /\.ts$/;
 const TEST = /\.test\.ts$/;

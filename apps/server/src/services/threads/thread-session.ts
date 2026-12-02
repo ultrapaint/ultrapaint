@@ -28,6 +28,7 @@ import {
 } from "@ultrapaint/contracts/errors";
 import {
   type Answers,
+  type ChatSender,
   EDITOR_MCP_SERVER,
   isBusy,
   isStopping,
@@ -266,6 +267,12 @@ interface Live {
   readonly scope: Scope.Closeable;
 }
 
+/**
+ * A prompt as a session takes it: the person's, or one another chat sent, which says which
+ * (`from`, ADR 0186). The editor's request never carries `from`: only the `chats` tool sets it.
+ */
+export type SentPrompt = PromptInput & { readonly from?: ChatSender };
+
 export interface ThreadSession {
   /**
    * The user's answers to a question card: back to the agent waiting on its form, or, for a
@@ -306,7 +313,7 @@ export interface ThreadSession {
    * Sends a prompt; while the agent works, it waits in the thread's queue, or goes into the turn
    * when it says `followUp: "steer"` (ADR 0137).
    */
-  readonly prompt: (input: PromptInput) => Effect.Effect<void, ThreadFailure>;
+  readonly prompt: (input: SentPrompt) => Effect.Effect<void, ThreadFailure>;
   /**
    * Sends a queued prompt now, the first one without an id (ADR 0137): into the turn the agent
    * works on once its running step ends (an agent that cannot take it has its turn stopped, and
@@ -413,8 +420,9 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
     const taking = Semaphore.makeUnsafe(1);
     const cards = makePendingCards(threadId, { log, newItemId, store });
     /** A queued prompt, as the prompt it is sent as. */
-    const fromQueue = (queued: QueuedPrompt): PromptInput => ({
+    const fromQueue = (queued: QueuedPrompt): SentPrompt => ({
       attachments: queued.attachments,
+      ...(queued.from && { from: queued.from }),
       text: queued.text,
       threadId,
     });
@@ -920,12 +928,13 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
      */
     const enqueue = Effect.fnUntraced(function* (
       thread: Thread,
-      input: PromptInput,
+      input: SentPrompt,
       first = false
     ) {
       const queued: QueuedPrompt = {
         at: yield* Clock.currentTimeMillis,
         attachments: input.attachments,
+        ...(input.from && { from: input.from }),
         id: yield* newItemId,
         text: input.text,
       };
@@ -938,7 +947,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
 
     /** A prompt, under `prompting`; `review` when it carries a review round's findings. */
     const promptNow = Effect.fn("ThreadSession.prompt")(function* (
-      input: PromptInput,
+      input: SentPrompt,
       review?: string
     ) {
       const thread = yield* store.get(threadId);
@@ -971,6 +980,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       yield* store.push(threadId, {
         at: yield* Clock.currentTimeMillis,
         attachments: labels,
+        ...(input.from && { from: input.from }),
         id: yield* newItemId,
         kind: "user",
         ...(review !== undefined && { review }),
@@ -1126,6 +1136,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       yield* store.push(threadId, {
         at: yield* Clock.currentTimeMillis,
         attachments: labels,
+        ...(queued.from && { from: queued.from }),
         id: yield* newItemId,
         kind: "user",
         steer: true,
@@ -1559,6 +1570,8 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
 interface NewThread {
   readonly agentId?: string | undefined;
   readonly purpose?: ThreadPurpose | undefined;
+  /** The chat whose agent starts this one (ADR 0186). */
+  readonly startedBy?: ChatSender | undefined;
   readonly title?: string | undefined;
 }
 
@@ -1629,7 +1642,7 @@ export class ThreadSessions extends Context.Service<
       const create = Effect.fn("ThreadSessions.create")(function* (
         options: NewThread = {}
       ) {
-        const { agentId, purpose, title } = options;
+        const { agentId, purpose, startedBy, title } = options;
         const known = yield* agents.list;
         const defaults = yield* preferences.defaults;
         const agent =
@@ -1651,6 +1664,7 @@ export class ThreadSessions extends Context.Service<
           createdAt: now,
           id: yield* makeId("thread"),
           ...(purpose === "implement" && { purpose }),
+          ...(startedBy !== undefined && { startedBy }),
           ...(title !== undefined && { named: true }),
           status: "idle",
           title: title ?? UNTITLED,

@@ -6,15 +6,17 @@
  * instead.
  */
 import type { Thread } from "@ultrapaint/contracts/threads";
-import { Crosshair, LocateFixed, ScanEye } from "lucide-react";
+import { Crosshair, LocateFixed, MessagesSquare, ScanEye } from "lucide-react";
 import { type ReactNode, useContext, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { Markdown } from "../components/markdown.tsx";
 import { endLine, runSteps, scoreRange } from "../lib/design-run.ts";
+import { useMinuteClock } from "../lib/minute-clock.ts";
 import { reveal } from "../lib/reveal.ts";
-import { toggleFollowing } from "../lib/thread-actions.ts";
+import { openChat, toggleFollowing } from "../lib/thread-actions.ts";
 import {
+  chatsStartedIn,
   nowDoing,
   stepTitle,
   type Turn,
@@ -25,6 +27,7 @@ import { formatDuration, stopNote } from "../lib/thread-work.ts";
 import { useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
+import { RowStatus } from "./chat-list.tsx";
 import { ScopePicture } from "./scope-picture.tsx";
 import { Fold } from "./thread-fold.tsx";
 import { Asked } from "./thread-questions.tsx";
@@ -125,6 +128,47 @@ const PageRow = ({
           </Button>
         )}
       </div>
+    </Section>
+  );
+};
+
+/**
+ * The chats the turn's agent started (ADR 0186), one row each: its title, where it stands as the
+ * chat list says it, and Open, which shows it in the chat.
+ */
+const StartedChats = ({ chats }: { chats: readonly Thread[] }) => {
+  const now = useMinuteClock();
+  if (chats.length === 0) {
+    return null;
+  }
+  return (
+    <Section>
+      <ul aria-label="Chats this turn started" className="flex flex-col py-1">
+        {chats.map((chat) => (
+          <li
+            className="flex min-h-9 items-center gap-2.5 pr-2 pl-3"
+            key={chat.id}
+          >
+            <MessagesSquare
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="min-w-0 flex-1 truncate font-body-medium">
+              {chat.title}
+            </span>
+            {/* As a chat not opened yet: Done or Stopped stay said, not only its age. */}
+            <RowStatus now={now} thread={chat} unread />
+            <Button
+              aria-label={`Open ${chat.title}`}
+              onClick={() => openChat(chat.id)}
+              size="sm"
+              variant="ghost"
+            >
+              Open
+            </Button>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 };
@@ -301,6 +345,11 @@ export const TurnView = ({
   const stopped = parts.stopped ? stopNote(parts.stopped.stopReason) : null;
   const runStopped = parts.plan ? stoppedRuns.has(parts.plan.id) : false;
   const runWaiting = parts.plan !== undefined && parts.plan.id === waitingPlan;
+  const threads = useAgents((st) => st.threads);
+  const started = useMemo(
+    () => chatsStartedIn(turn, thread.id, threads),
+    [turn, thread.id, threads]
+  );
   const card = (
     <>
       <PageRow parts={parts} running={working} thread={thread} />
@@ -310,6 +359,7 @@ export const TurnView = ({
         <RunSteps parts={parts} stopped={runStopped} waiting={runWaiting} />
       ) : null}
       <ReviewSection parts={parts} />
+      <StartedChats chats={started} />
       {parts.asked.length > 0 ? (
         <Section>
           <Asked asked={parts.asked} />
@@ -323,7 +373,8 @@ export const TurnView = ({
     parts.steps.length > 0 ||
     parts.plan ||
     parts.rounds.length > 0 ||
-    parts.asked.length > 0;
+    parts.asked.length > 0 ||
+    started.length > 0;
   return (
     <div className="flex flex-col gap-3">
       {turn.prompt ? (
