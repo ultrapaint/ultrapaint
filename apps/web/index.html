@@ -107,6 +107,8 @@
     .splash .stroke {
       position: absolute;
       inset: 0;
+      color: var(--fg);
+      transition: clip-path 100ms linear;
     }
     .splash .stroke svg {
       display: block;
@@ -118,6 +120,8 @@
       top: 0;
       width: 0;
       height: 0;
+      color: var(--fg);
+      transition: left 100ms linear;
     }
     .splash .brush svg {
       position: absolute;
@@ -212,7 +216,9 @@
       border-color: color-mix(in oklch, var(--fg) 15%, transparent);
     }
     @media (prefers-reduced-motion: reduce) {
-      .splash .progress {
+      .splash .progress,
+      .splash .stroke,
+      .splash .brush {
         transition: none;
       }
       .splash .sheen {
@@ -311,6 +317,15 @@
       const shell = window.ultrapaintPlatform;
       const opening = shell?.opening?.current();
       if (opening && !opening.problem) {
+        // React's splash's own values (components/opening-splash.tsx), which this script, run
+        // before any module, cannot import: the steps and bar show after `SETTLE_MS`, a step's
+        // last line after `LINE_AFTER_MS`, and the bar stops at `BAR_MAX` until the open is done.
+        const SETTLE_MS = 500;
+        const LINE_AFTER_MS = 1000;
+        const BAR_MAX = 0.96;
+        // The editor's own steps (`EDITOR_STEPS`, @ultrapaint/contracts/opening): React's splash
+        // draws them without the line the shell's steps printed (`withEditorSteps`).
+        const EDITOR_STEPS = ["editor", "project", "canvas"];
         const SVG = "http://www.w3.org/2000/svg";
         /** An element with its attributes and children; text is set as text, never as markup. */
         const make = (ns, tag, attributes = {}, children = []) => {
@@ -358,9 +373,9 @@
                 ]
           );
 
-        const now = Date.now();
+        const drawnAt = Date.now();
         const steps = opening.steps.map((step) => {
-          const time = stepTime(step, now);
+          const time = stepTime(step, drawnAt);
           const timeText = html("span", { class: "time" }, [
             time === undefined || step.state === "next" ? "" : seconds(time),
           ]);
@@ -372,7 +387,9 @@
             ]),
           ]);
           const line =
-            step.state === "now" && step.line !== undefined
+            step.state === "now" &&
+            step.line !== undefined &&
+            !EDITOR_STEPS.includes(step.id)
               ? html("p", { hidden: "" }, [step.line])
               : null;
           if (line) {
@@ -389,53 +406,27 @@
             .querySelector(".splash header path")
             .getAttribute("d")
             .split(/(?=M)/);
-          const wet = svg(
-            "linearGradient",
-            {
-              gradientUnits: "userSpaceOnUse",
-              id: "first-frame-wet",
-              y1: 0,
-              y2: 0,
-            },
-            [
-              svg("stop", {
-                offset: 0,
-                "stop-color": "currentColor",
-                "stop-opacity": 0.6,
-              }),
-              svg("stop", {
-                offset: 1,
-                "stop-color": "currentColor",
-                "stop-opacity": 1,
-              }),
-            ]
-          );
-          const sheen = svg(
-            "linearGradient",
-            {
-              gradientUnits: "userSpaceOnUse",
-              id: "first-frame-sheen",
-              y1: 0,
-              y2: 0,
-            },
-            [
-              svg("stop", {
-                offset: 0,
-                "stop-color": "#fff",
-                "stop-opacity": 0,
-              }),
-              svg("stop", {
-                offset: 0.75,
-                "stop-color": "#fff",
-                "stop-opacity": 1,
-              }),
-              svg("stop", {
-                offset: 1,
-                "stop-color": "#fff",
-                "stop-opacity": 0,
-              }),
-            ]
-          );
+          const gradient = (id, color, stops) =>
+            svg(
+              "linearGradient",
+              { gradientUnits: "userSpaceOnUse", id, y1: 0, y2: 0 },
+              stops.map(([offset, opacity]) =>
+                svg("stop", {
+                  offset,
+                  "stop-color": color,
+                  "stop-opacity": opacity,
+                })
+              )
+            );
+          const wet = gradient("first-frame-wet", "currentColor", [
+            [0, 0.6],
+            [1, 1],
+          ]);
+          const sheen = gradient("first-frame-sheen", "#fff", [
+            [0, 0],
+            [0.75, 1],
+            [1, 0],
+          ]);
           const stroke = (d, width, rest = {}) =>
             svg("path", {
               d,
@@ -490,15 +481,15 @@
               }),
             ]),
           ]);
-          const left = html("p", { class: "bar-line" });
+          const remaining = html("p", { class: "bar-line" });
           bar = {
             brush,
             element: html("div", { "aria-hidden": "true", class: "bar" }, [
               html("div", {}, [html("div", { class: "track" }), paint, brush]),
-              left,
+              remaining,
             ]),
-            left,
             paint,
+            remaining,
             sheen,
             wet,
           };
@@ -540,33 +531,32 @@
 
         // The time now, a tick at a time, as React's splash keeps it.
         const tick = () => {
-          const at = Date.now();
-          const elapsed = Math.max(0, at - opening.since);
-          // The bar and the steps show after half a second, as React's do (`SETTLE_MS`).
-          progress.style.opacity = elapsed >= 500 ? "1" : "0";
+          const now = Date.now();
+          const elapsed = Math.max(0, now - opening.since);
+          progress.style.opacity = elapsed >= SETTLE_MS ? "1" : "0";
           for (const { line, step, timeText } of steps) {
             if (step.state === "now") {
-              const time = stepTime(step, at);
+              const time = stepTime(step, now);
               timeText.textContent = time === undefined ? "" : seconds(time);
               if (line) {
-                line.hidden = !(time !== undefined && time > 1000);
+                line.hidden = !(time !== undefined && time > LINE_AFTER_MS);
               }
             }
           }
           if (bar) {
             const fraction = Math.min(
-              0.96,
+              BAR_MAX,
               elapsed / Math.max(opening.estimate, 1)
             );
             const tip = fraction * 440;
-            const where = `${(fraction * 100).toFixed(2)}%`;
-            bar.paint.style.clipPath = `polygon(0 0, calc(${where} + 6.89px) 0, calc(${where} - 1.93px) 100%, 0 100%)`;
-            bar.brush.style.left = where;
+            const at = `${(fraction * 100).toFixed(2)}%`;
+            bar.paint.style.clipPath = `polygon(0 0, calc(${at} + 6.89px) 0, calc(${at} - 1.93px) 100%, 0 100%)`;
+            bar.brush.style.left = at;
             bar.wet.setAttribute("x1", String(tip - 150));
             bar.wet.setAttribute("x2", String(Math.max(tip, 1)));
             bar.sheen.setAttribute("x1", String(tip - 70));
             bar.sheen.setAttribute("x2", String(Math.max(tip, 1)));
-            bar.left.textContent = timeLeft(opening.estimate, elapsed);
+            bar.remaining.textContent = timeLeft(opening.estimate, elapsed);
           }
         };
         tick();

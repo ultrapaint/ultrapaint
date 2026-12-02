@@ -475,8 +475,9 @@ export const OpeningSplash = ({
       tabIndex={-1}
     >
       <PaintLayer over={area} />
-      {/* The header where the static splash of `index.html` puts it: React's takes its place
-          without a jump, whatever comes under it. */}
+      {/* Where the static splash of `index.html` draws it all, the header, and in the desktop app
+          the bar, the steps and the footer: React's takes its place without a jump. A change to
+          what this draws, or to the values above, is made there too. */}
       <main className="relative mx-auto flex w-[440px] max-w-[calc(100vw-32px)] flex-col gap-6 pt-[max(32px,calc(50vh-140px))] pb-8">
         <header className="flex flex-col items-center gap-8">
           <Lockup className="h-7.5" />

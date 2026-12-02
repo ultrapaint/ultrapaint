@@ -20,10 +20,14 @@ afterEach(() =>
 );
 
 const SPACES = /\s+/g;
-/** The step at work's time, which runs on from when it began. */
-const READING_NOW = /^Reading the project 0\.\d s$/;
 
-/** The page as its first frame draws it, with the shell's opening, if any, and what it is told. */
+/** The moment the page draws its first frame, on the page's own clock. */
+const NOW = Date.UTC(2026, 11, 2, 12);
+
+/**
+ * The page as its first frame draws it at `NOW`, with the shell's opening (none: a browser, with
+ * no shell at all), and what the shell is told.
+ */
 const firstFrame = (opening: Opening | null) => {
   const stops: string[] = [];
   const window = new Window({
@@ -38,17 +42,26 @@ const firstFrame = (opening: Opening | null) => {
     url: "http://localhost/",
   });
   windows.push(window);
-  Object.assign(window, {
-    ultrapaintPlatform: {
-      opening: { current: () => opening },
-      projects: {
-        stopOpening: () => {
-          stops.push("stop");
-          return Promise.resolve();
+  // The page's clock stands at `NOW`: the times it draws are the opening's alone.
+  const PageDate = class extends Date {
+    static override now() {
+      return NOW;
+    }
+  };
+  Object.assign(window, { Date: PageDate });
+  if (opening) {
+    Object.assign(window, {
+      ultrapaintPlatform: {
+        opening: { current: () => opening },
+        projects: {
+          stopOpening: () => {
+            stops.push("stop");
+            return Promise.resolve();
+          },
         },
       },
-    },
-  });
+    });
+  }
   window.document.write(PAGE);
   const { document } = window;
   const text = (selector: string) =>
@@ -63,10 +76,13 @@ const firstFrame = (opening: Opening | null) => {
         .filter(Boolean)
         .join(" ")
     );
-  return { document, steps, stops, text, window };
+  const pressEscape = () =>
+    document.dispatchEvent(
+      new window.KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
+    );
+  return { document, pressEscape, steps, stops, text, window };
 };
 
-const now = Date.now();
 /** A local project's opening as the shell holds it when the editor's page loads. */
 const bikeShop: Opening = reachStep(
   reachStep(
@@ -75,16 +91,40 @@ const bikeShop: Opening = reachStep(
       log: [],
       name: "bike-shop",
       remote: false,
-      since: now - 1500,
+      since: NOW - 1800,
       steps: openingSteps("local"),
       where: "~/Code/bike-shop",
     },
     "server",
-    now - 1500
+    NOW - 1800
   ),
   "project",
-  now - 300
+  NOW - 600
 );
+
+/** A project over SSH, its editor loading for a while, the server's last line on its step. */
+const overSsh: Opening = reachStep(
+  reachStep(
+    {
+      log: ["listening on 4770"],
+      name: "shop",
+      remote: true,
+      since: NOW - 4000,
+      steps: openingSteps("ssh", "naf-mini"),
+      where: "naf-mini:~/shop",
+    },
+    "remote",
+    NOW - 4000
+  ),
+  "editor",
+  NOW - 2000
+);
+const withEditorLine: Opening = {
+  ...overSsh,
+  steps: overSsh.steps.map((step) =>
+    step.id === "editor" ? { ...step, line: "listening on 4770" } : step
+  ),
+};
 
 describe("the editor page's first frame", () => {
   it("draws the shell's opening whole: the project, its steps with their times, the bar and Cancel", () => {
@@ -93,7 +133,7 @@ describe("the editor page's first frame", () => {
     expect(text(".splash header p")).toEqual(["~/Code/bike-shop"]);
     expect(steps()).toEqual([
       "Starting the server 1.2 s",
-      expect.stringMatching(READING_NOW),
+      "Reading the project 0.6 s",
       "Drawing the canvas",
     ]);
     expect(text(".splash .bar-line")).toEqual(["About 3 s left"]);
@@ -108,36 +148,42 @@ describe("the editor page's first frame", () => {
     expect(states).toEqual(["done", "now", "next"]);
   });
 
+  it("shows the bar and the steps only past half a second, as React's splash does", () => {
+    const shown = (opening: Opening) =>
+      firstFrame(opening)
+        .document.querySelector(".splash .progress")
+        ?.getAttribute("style");
+    expect(shown(bikeShop)).toContain("opacity: 1");
+    expect(shown({ ...bikeShop, since: NOW - 200 })).toContain("opacity: 0");
+  });
+
   it("stops the opening from Cancel and Escape, as React's splash does", () => {
-    const { document, stops, window } = firstFrame(bikeShop);
+    const { document, pressEscape, stops, window } = firstFrame(bikeShop);
     document
       .querySelector(".splash footer button")
       ?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-    document.dispatchEvent(
-      new window.KeyboardEvent("keydown", {
-        bubbles: true,
-        key: "Escape",
-      })
-    );
+    pressEscape();
     expect(stops).toEqual(["stop", "stop"]);
   });
 
-  it("offers the log's toggle for a project on another machine", () => {
-    const { text } = firstFrame({
-      ...reachStep(
-        {
-          log: [],
-          name: "shop",
-          remote: true,
-          since: now,
-          steps: openingSteps("ssh", "naf-mini"),
-          where: "naf-mini:~/shop",
-        },
-        "editor",
-        now
-      ),
-    });
+  it("lets go of Cancel's Escape once React's splash has taken its place", () => {
+    const { document, pressEscape, stops } = firstFrame(bikeShop);
+    // What React's first render does to the page's root.
+    document.getElementById("root")?.replaceChildren();
+    pressEscape();
+    expect(stops).toEqual([]);
+  });
+
+  it("offers the log's toggle over SSH, and leaves out the editor step's line as React's splash does", () => {
+    const { steps, text } = firstFrame(withEditorLine);
     expect(text(".splash footer button")).toEqual(["Show log", "Cancel"]);
+    expect(steps()).toEqual([
+      "Connecting to naf-mini 0.0 s",
+      "Starting ultrapaint there 2.0 s",
+      "Loading the editor 2.0 s",
+      "Reading the project",
+    ]);
+    expect(text(".splash li p")).toEqual([]);
     // No estimate on a first open: no bar.
     expect(text(".splash .bar-line")).toEqual([]);
   });
