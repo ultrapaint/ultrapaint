@@ -51,7 +51,10 @@ so locally the problem was how it looked; over SSH it is longer, with nothing to
   - **On the app's own page:** with no editor on screen (the app's start, or the start screen),
     the window loads the app's own page and draws it there (the `Opening` view).
   - **On the next project's editor:** its first frame (`index.html`) draws the same header where
-    React's splash puts it, so nothing jumps between the two.
+    React's splash puts it, so nothing jumps between the two. In the desktop app it draws the
+    shell's opening whole, the bar, the steps with their times and Cancel included, and ticks
+    them until React's splash takes its place: the steps never leave the screen while the
+    editor's code arrives.
 - **A switch keeps the open project until the next is ready** (amends 0031's one at a time):
   1. The question about agents at work is asked first, as before.
   2. Then the next project's server starts beside the open one's.
