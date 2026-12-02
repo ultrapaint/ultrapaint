@@ -18,8 +18,8 @@ const BRAND = "var(--selection)";
 export const OVER_FRAMES = { zIndex: 2 };
 
 /**
- * What a drag looks like: the element following the pointer as an outline, and where it would
- * land. Drawn in the canvas's own coordinates, so it zooms with the frames; strokes and labels
+ * What a drag looks like: the element following the pointer as an outline, a component from the
+ * Library as its picture once drawn, and where it would land. Drawn in the canvas's own coordinates, so it zooms with the frames; strokes and labels
  * keep their size on screen.
  */
 export const DragOverlay = () => {
@@ -30,6 +30,7 @@ export const DragOverlay = () => {
   const grab = useDrag((s) => s.grab);
   const copy = useDrag((s) => s.copy);
   const free = useDrag((s) => s.free);
+  const picture = useDrag((s) => s.picture);
   const grid = useCanvasGrid((s) => s.visible);
   if (!dragged) {
     return null;
@@ -83,7 +84,30 @@ export const DragOverlay = () => {
             </div>
           );
         })}
-      {dragged.kind === "new" && label && (
+      {dragged.kind === "new" && picture && drop ? (
+        // The component itself, as it would land (ADR 0189).
+        <div
+          className="absolute rounded-sm"
+          style={{
+            height: picture.height,
+            left: at.x,
+            outline: `${1.5 * inv}px dashed ${BRAND}`,
+            top: at.y,
+            width: picture.width,
+          }}
+        >
+          <img
+            alt=""
+            className="size-full opacity-80"
+            draggable={false}
+            height={picture.height}
+            src={picture.src}
+            width={picture.width}
+          />
+          {label ? <Tag inv={inv}>{label}</Tag> : null}
+        </div>
+      ) : null}
+      {dragged.kind === "new" && !(picture && drop) && label && (
         <div
           className="absolute"
           style={{ left: pointer.x, top: pointer.y + 16 * inv }}

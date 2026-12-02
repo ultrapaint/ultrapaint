@@ -134,11 +134,19 @@ export const Canvas = () => {
         moveDrag(e.clientX, e.clientY, false, holdsFree(e));
       }
     };
+    // Leaving the canvas, a drag from this editor's Library goes on, landing nowhere, and keeps
+    // its picture for when it comes back (ADR 0189); one from elsewhere ends.
     const onDragLeave = (e: DragEvent) => {
+      const { dragged } = useDrag.getState();
       if (
-        !el.contains(e.relatedTarget as Node | null) &&
-        useDrag.getState().dragged?.kind === "new"
+        el.contains(e.relatedTarget as Node | null) ||
+        dragged?.kind !== "new"
       ) {
+        return;
+      }
+      if (dragged.name) {
+        useDrag.setState({ drop: null });
+      } else {
         cancelDrag();
       }
     };

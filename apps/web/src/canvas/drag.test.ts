@@ -19,10 +19,13 @@ import { select } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import {
   beginDrag,
+  cancelDrag,
   dropAt,
   dropInside,
   endDrag,
+  landingPoint,
   moveDrag,
+  showDragPicture,
   useDrag,
 } from "./drag.ts";
 import { frameOf } from "./editor-frame.ts";
@@ -382,5 +385,39 @@ describe("a node dragged out of an app component's tree on its board (ADR 0045)"
     await endDrag();
     expect(fakeApi.calls.map((c) => c.method)).not.toContain("documents.apply");
     useBoard.setState({ open: null });
+  });
+});
+
+describe("a Library drag's picture (ADR 0189)", () => {
+  afterEach(() => cancelDrag());
+
+  const picture = { height: 40, src: "data:image/png;base64,", width: 120 };
+
+  it("is held by its middle once drawn, so it lands where it is drawn", () => {
+    beginDrag({ kind: "new", name: "Card" }, 0, 0, false);
+    expect(useDrag.getState().picture).toBeNull();
+    showDragPicture("Card", picture);
+    expect(useDrag.getState()).toMatchObject({
+      grab: { x: 60, y: 20 },
+      picture,
+    });
+    useDrag.setState({ free: true, pointer: { x: 300, y: 200 } });
+    const { free, grab, pointer } = useDrag.getState();
+    expect(landingPoint(pointer, grab, free, false)).toEqual({
+      x: 240,
+      y: 180,
+    });
+  });
+
+  it("is not given to a drag it was not drawn for, nor kept past one", () => {
+    beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
+    showDragPicture("Card", picture);
+    expect(useDrag.getState().picture).toBeNull();
+    showDragPicture("Badge", picture);
+    cancelDrag();
+    showDragPicture("Badge", picture);
+    expect(useDrag.getState().picture).toBeNull();
+    beginDrag({ kind: "new", name: "Badge" }, 0, 0, false);
+    expect(useDrag.getState().picture).toBeNull();
   });
 });

@@ -97,6 +97,16 @@ export type Drop =
     }
   | { kind: "canvas" };
 
+/**
+ * A picture of what a Library drag carries, drawn as it would land (ADR 0189): its own size on
+ * the canvas, in canvas pixels.
+ */
+export interface DragPicture {
+  readonly height: number;
+  readonly src: string;
+  readonly width: number;
+}
+
 interface DragStore {
   copy: boolean;
   dragged: Dragged | null;
@@ -105,6 +115,8 @@ interface DragStore {
   free: boolean;
   /** Where the pointer holds what it drags, from that thing's top left corner. */
   grab: { x: number; y: number };
+  /** What a Library drag looks like once drawn: until then, and for anything else, none. */
+  picture: DragPicture | null;
   /** Pointer position on the canvas. */
   pointer: { x: number; y: number };
 }
@@ -115,6 +127,7 @@ export const useDrag = create<DragStore>(() => ({
   drop: null,
   free: false,
   grab: { x: 0, y: 0 },
+  picture: null,
   pointer: { x: 0, y: 0 },
 }));
 
@@ -430,8 +443,31 @@ export const beginDrag = (
   } else if (dragged.kind === "loose") {
     grab = { x: p.x - dragged.origin.x, y: p.y - dragged.origin.y };
   }
-  useDrag.setState({ copy: alt, dragged, drop: null, free, grab, pointer: p });
+  useDrag.setState({
+    copy: alt,
+    dragged,
+    drop: null,
+    free,
+    grab,
+    picture: null,
+    pointer: p,
+  });
   useEditor.getState().setHover(null);
+};
+
+/**
+ * Gives a Library drag its picture, once drawn, while that drag goes on: the pointer then holds
+ * it by its middle, as it is drawn and as it lands on the canvas.
+ */
+export const showDragPicture = (name: string, picture: DragPicture) => {
+  const { dragged } = useDrag.getState();
+  if (dragged?.kind !== "new" || dragged.name !== name) {
+    return;
+  }
+  useDrag.setState({
+    grab: { x: picture.width / 2, y: picture.height / 2 },
+    picture,
+  });
 };
 
 /** Follows the pointer: where it would land is asked of the frame under it as it goes. */
@@ -467,7 +503,8 @@ const resolveDrop = (x: number, y: number, dragged: Dragged): Drop | null => {
   return placementIn(frameId, x, y, dragged);
 };
 
-export const cancelDrag = () => useDrag.setState({ dragged: null, drop: null });
+export const cancelDrag = () =>
+  useDrag.setState({ dragged: null, drop: null, picture: null });
 
 const round = (p: { x: number; y: number }) => ({
   x: Math.round(p.x),
@@ -508,7 +545,7 @@ export const endDrag = async (created?: DesignNode) => {
     dragged?.kind === "loose" && !copy
       ? holdUntil(dragged.frame, at, land)
       : null;
-  useDrag.setState({ dragged: null, drop: null });
+  useDrag.setState({ dragged: null, drop: null, picture: null });
   await (landing ?? land());
 };
 

@@ -14,8 +14,8 @@ unlike every row under it.
 
 The person browses the components to look at them more often than to place one, and a drag
 already places one anywhere. They asked for the click to open a component's board by default, for
-a preference that makes it insert instead, and for the other action to sit at the row's far right,
-shown on hover.
+a preference that makes it insert instead, for the other action to sit at the row's far right,
+shown on hover, and for a drag to show the component itself as it goes, as design tools do.
 
 ## Decision
 
@@ -27,9 +27,15 @@ shown on hover.
   it. The row's menu keeps both, for the keyboard.
 - **On a board view** a click still opens the component's board whatever the choice, and the row
   has no other action: there is no page to insert into.
-- **A drag** places a component under either choice, on a page or on the canvas. What the pointer
-  carries is a chip with the component's name, over its picture when the grid drew one, rather
-  than a picture of the whole row and its hover action.
+- **A drag** places a component under either choice, on a page or on the canvas, and is drawn by
+  the editor rather than the browser, whose copy of the row and its hover action is not shown.
+  As the drag starts, the component is drawn as it would land, in the canvas's theme
+  (`drawSpecimen`, given to the drag by `showDragPicture`). Over the panels the pointer carries a
+  chip with its name, and its picture once drawn. Over the canvas, where it would land, the
+  component itself follows the pointer at its own size and the canvas's zoom, faded and dashed
+  in the selection's colour, held by its middle so that it lands on the canvas where it is drawn,
+  with the line or outline saying where it lands in a page. Leaving the canvas keeps the drag and
+  its picture; a drag from outside the editor still ends there.
 - **The Overview** is a row like the components': the same text and hover, lit while its board is
   open, a click opening it.
 
@@ -38,3 +44,5 @@ shown on hover.
 - Under the default the whole list, Overview included, opens what it names; placing is the drag,
   the `+` or the menu.
 - Recent still counts only what lands, from whichever of the three placed it.
+- Until the picture is drawn, or when it cannot be, the drag looks as it did: the label of where
+  it lands under the pointer.

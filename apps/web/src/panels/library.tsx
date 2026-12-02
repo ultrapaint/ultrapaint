@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useEffectEvent, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -42,6 +43,7 @@ import {
   beginDrag,
   cancelDrag,
   LIBRARY_MIME,
+  showDragPicture,
   useDrag,
 } from "../canvas/drag.ts";
 import { drawSpecimen, hashOf } from "../canvas/specimens.ts";
@@ -92,34 +94,44 @@ const openComponent = (name: string) =>
   openBoard({ item: name, view: "library" });
 
 /**
- * What the pointer carries out of the Library: the component's name on a chip, over its picture
- * when the grid drew one, rather than a picture of the whole row and its hover action. Drawn off
- * screen for the browser to copy, and gone once it has.
+ * The browser's own drag picture, a copy of the row, is not shown: a Library drag is drawn by the
+ * editor, the chip over the panels and the component itself on the canvas (ADR 0189).
  */
-const dragImage = (e: React.DragEvent<HTMLElement>, name: string) => {
-  if (!e.dataTransfer.setDragImage) {
-    return;
+const NO_DRAG_IMAGE =
+  typeof Image === "undefined"
+    ? null
+    : Object.assign(new Image(), {
+        src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+      });
+
+/** The size a picture taken at twice the node's size draws the node at. */
+const pictureSize = (src: string) =>
+  new Promise<{ height: number; width: number } | null>((resolve) => {
+    const image = new Image();
+    image.onload = () =>
+      resolve({
+        height: image.naturalHeight / 2,
+        width: image.naturalWidth / 2,
+      });
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+
+/**
+ * Draws the dragged component as it would land, in the canvas's theme, and gives it to the drag
+ * if it still goes on. None drawn: the canvas keeps saying where it lands, without the picture.
+ */
+const drawDragPicture = async (make: () => DesignNode, name: string) => {
+  const { canvas } = useEditor.getState();
+  const src = await drawSpecimen(
+    make(),
+    useDesignSystem.getState().designSystem,
+    { ...(canvas !== null && { canvas }), scale: 2 }
+  ).catch(() => null);
+  const size = src ? await pictureSize(src) : null;
+  if (src && size) {
+    showDragPicture(name, { ...size, src });
   }
-  const chip = document.createElement("div");
-  chip.className =
-    "fixed top-0 -left-[9999px] flex max-w-48 flex-col gap-1 rounded-md bg-popover p-1 font-body-medium text-popover-foreground shadow-md ring-1 ring-border";
-  const picture = e.currentTarget.querySelector("img");
-  if (picture) {
-    const frame = document.createElement("div");
-    frame.className =
-      "flex h-16 items-center justify-center overflow-hidden rounded-sm bg-specimen p-1";
-    const copy = picture.cloneNode() as HTMLImageElement;
-    copy.className = "max-h-full max-w-full object-contain";
-    frame.append(copy);
-    chip.append(frame);
-  }
-  const label = document.createElement("span");
-  label.className = "truncate px-1.5";
-  label.textContent = name;
-  chip.append(label);
-  document.body.append(chip);
-  e.dataTransfer.setDragImage(chip, 12, chip.offsetHeight / 2);
-  setTimeout(() => chip.remove());
 };
 
 /**
@@ -156,15 +168,18 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
       cancelDrag();
     }
   },
-  onDragStart: (e: React.DragEvent<HTMLElement>) => {
+  onDragStart: (e: React.DragEvent) => {
     if (!ensureEditable()) {
       e.preventDefault();
       return;
     }
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData(LIBRARY_MIME, JSON.stringify(make()));
-    dragImage(e, name);
+    if (NO_DRAG_IMAGE && e.dataTransfer.setDragImage) {
+      e.dataTransfer.setDragImage(NO_DRAG_IMAGE, 0, 0);
+    }
     beginDrag({ kind: "new", name }, e.clientX, e.clientY, false);
+    drawDragPicture(make, name);
   },
 });
 
@@ -197,6 +212,56 @@ const EntryAction = ({
     >
       {opens ? <ChevronRight /> : <Plus />}
     </IconButton>
+  );
+};
+
+/**
+ * What a Library drag carries over the panels, under the pointer: the component's name, with its
+ * picture once drawn. Over the canvas, where it would land, the canvas draws the component
+ * instead (`DragOverlay`).
+ */
+const DragChip = () => {
+  const dragged = useDrag((s) => s.dragged);
+  const landing = useDrag((s) => s.drop !== null);
+  const picture = useDrag((s) => s.picture);
+  // Where the pointer was last heard, and in which drag.
+  const [at, setAt] = useState<{
+    readonly name: string;
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+  const name = dragged?.kind === "new" ? dragged.name : "";
+  useEffect(() => {
+    if (!name) {
+      return;
+    }
+    const follow = (e: DragEvent) =>
+      setAt({ name, x: e.clientX, y: e.clientY });
+    document.addEventListener("dragover", follow);
+    return () => document.removeEventListener("dragover", follow);
+  }, [name]);
+  if (!name || at?.name !== name || landing) {
+    return null;
+  }
+  return createPortal(
+    <div
+      className="pointer-events-none fixed z-50 flex max-w-48 flex-col gap-1 rounded-md bg-popover p-1 font-body-medium text-popover-foreground shadow-md ring-1 ring-border"
+      style={{ left: at.x + 12, top: at.y + 12 }}
+    >
+      {picture ? (
+        <span className="flex h-16 items-center justify-center overflow-hidden rounded-sm bg-specimen p-1">
+          <img
+            alt=""
+            className="max-h-full max-w-full object-contain"
+            height={picture.height}
+            src={picture.src}
+            width={picture.width}
+          />
+        </span>
+      ) : null}
+      <span className="truncate px-1.5">{name}</span>
+    </div>,
+    document.body
   );
 };
 
@@ -945,6 +1010,7 @@ const InsertList = () => {
           })}
       </div>
       <InsertHint />
+      <DragChip />
     </div>
   );
 };
