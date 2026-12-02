@@ -1,0 +1,57 @@
+---
+id: g127
+title: Two text colours for every level of emphasis
+kind: missing
+status: open
+found: 2026-12-02
+source: the person, challenging the skill's two text colours, with a reference product's four text levels as their example (gaps/g127/levels.png, floor.png)
+skill: [SKILL.md, references/color.md, references/system/foundations.md, references/system/extract.md, references/review.md]
+sections: []
+---
+
+**What happened.** The person challenged a rule they had held: the skill gives text two colours,
+the foreground and muted, and they want a third level of emphasis, "if not a fourth". The
+reference product they named has four: the title, always the foreground; base, the body text,
+slightly lighter than the title; muted, for descriptions, as the skill's muted is now; and faint,
+for "text that users should not really read unless they look for it, like timestamps", lighter
+still. "We don't need the four levels for every website, but especially for dashboard-heavy
+ones I think it's good. But at least we should go for three."
+
+**The skill now.** `SKILL.md`: "Two text colours plainly apart: the foreground for what is read
+first (titles, names, values, labels of actions); muted for what qualifies it (descriptions,
+hints, timestamps, metadata, placeholders)"; "The foreground computes to `15:1` or more on its
+background; muted to about `4.5–5.5:1` … darker than `6:1`, muted blurs into the foreground".
+`references/system/extract.md` reads a product's text greys as two: "Two text colours usually:
+the darkest is the foreground, the next muted." A third level comes from weight, size and space
+only (g03 capped muted at two roles a region rather than add a grey), so a timestamp and the
+description beside it share one grey, and a dense screen's titles and running text share the
+foreground.
+
+**The floor.** Every level is text a person may need, so each holds WCAG's `4.5:1` (1.4.3; a
+timestamp is not exempt). Faint lighter than today's muted (`4.5–5.5:1`) fails it: at `3.2:1` it
+reads in the example only by looking hard (floor.png). So the ladder moves up instead: faint takes
+the floor, and muted rises to about `7:1`.
+
+**Proposed** (`candidates/text-levels-1`):
+
+| Level | Contrast on the background | What it is for | Where |
+| --- | --- | --- | --- |
+| Foreground | `15:1` or more | Titles, names, values, labels of actions | Every product |
+| Base | about `10–12:1` | Running text under a title: a row's summary, a message's body | A technical product |
+| Muted | about `6.5–7.5:1` | Descriptions, hints, metadata read in passing | Every product |
+| Faint | `4.5–5:1`, never under `4.5:1` | Timestamps, counts beside a title, ids, placeholders | Every product |
+
+The number of levels follows the character (one value each, never a menu): technical products
+take four, humanistic and expressive ones three. Tokens: `faint-foreground`, and
+`base-foreground` on a technical product, beside shadcn's `muted-foreground` (`text-base` is
+already a size in Tailwind, so base keeps the `-foreground` suffix). In one region a level plays
+at most two roles (g03's rule, widened); a new review row catches a timestamp, a count or an id in
+the description's grey. Extraction reads each grey a product's text uses as a level.
+
+**Test.** A fresh-brief round on dense screens (an issue list, an inbox, an audit log, a
+dashboard) and on two humanistic ones, the candidate against the shipped skill, 2 runs each, Opus
+designing: per screen, the text levels used and what each carries, every level's contrast
+computed in each theme (any text under `4.5:1` counts as a fault), and blind pairwise; then the
+person's eye on the dense screens side by side, as the levels' gain is in how a screen reads.
+
+**Result.**
