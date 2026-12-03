@@ -75,6 +75,23 @@ describe("the board", () => {
     );
   });
 
+  it("declares only its own colour names, so HQ's theme cannot repaint it", () => {
+    const declared = [
+      ...renderBoard(board({}), AT).matchAll(/(--[\w-]+)\s*:/g),
+    ].map(([, name]) => name);
+    assert.isNotEmpty(declared);
+    assert.deepStrictEqual(
+      declared.filter((name) => !name?.startsWith("--board-")),
+      []
+    );
+  });
+
+  it("shades each cell by a step class that holds its own text colour", () => {
+    const html = renderBoard(board({}), AT);
+    assert.include(html, 'class="cell q2"');
+    assert.notInclude(html, 'style="background');
+  });
+
   it("shows the week's quota against the person's stop", () => {
     const html = renderBoard(
       board({ quota: { stop: 60, usage: { week: 34.4 } } }),
