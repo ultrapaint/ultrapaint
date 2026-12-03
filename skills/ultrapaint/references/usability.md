@@ -1,8 +1,8 @@
 # Usability
 
-Usability heuristics for a flow of steps or a tool used daily: people can tell where they are and
+For a flow of steps or a tool used daily: people can tell where they are and
 what happened, leave or undo what they started, find their options in view, and go faster the
-tenth time. Run them over every screen of the flow and the states between. Status, the user's
+tenth time. Check these over every screen of the flow and the states between. Status, the user's
 words, minimalism, error recovery and labels are the core's States, Words, Restraint and
 Accessibility rules; the ones below add their detail.
 
