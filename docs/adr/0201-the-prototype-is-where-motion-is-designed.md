@@ -67,7 +67,10 @@ everything else on a page.
 - **Agents.** The schema's descriptions are the format agents read
   (`get_document_format`, the page schema without the server). The agents' ways say in one
   sentence that a node's animation is set as any field. The design skill says nothing of it: it
-  speaks only the web's terms.
+  speaks only the web's terms, and the skill's terms in the editor (`skillTerms`) translate them:
+  a transition the page plays as it shows (an entrance, a reward, steps chained by delay) is the
+  moving node's animation, so a design made with the skill opens in this place ready to tune; one
+  an action triggers (a hover, a menu opening) stays a line of text beside the page.
 
 ## Consequences
 

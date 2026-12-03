@@ -181,6 +181,8 @@ describe("the design skill's terms in the editor", () => {
     assert.include(terms, '"$name"');
     // A container width is a length field's: width takes pixels, "fill" or "hug" only (UP-242).
     assert.include(terms, 'maxWidth: "$container-3xl"');
+    // A transition the page plays is drawn as the moving node's animation (ADR 0201).
+    assert.include(terms, "the moving node's animation");
     for (const tool of ["read_design_system", "get_component", "ask_user"]) {
       assert.include(terms, tool);
     }

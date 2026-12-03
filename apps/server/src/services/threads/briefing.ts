@@ -354,7 +354,7 @@ export const skillTerms = (
   const lines = [
     `- A text style is a text's textStyle, a token "$name", a container width maxWidth: "$container-3xl", a shared baseline crossAlign: "baseline"; what sizes to its content is "hug", what takes the room left "fill".`,
     `- A breakpoint is "at": the smallest width in the node's own fields, then {op: "update", id, at: "md", set: {…}} for what changes from md up; what only a wide screen has is hidden: true with at: {lg: {hidden: false}}. It changes any style field, a text, an instance's props, hidden and order; the tree is one for every width.`,
-    "- A transition is a text node beside the page on the canvas, one line each: trigger, what moves, duration, curve; the page shows its end state.",
+    "- A transition the page plays as it shows (an entrance, a reward, steps chained by delay) is the moving node's animation: its from end, its delay, the duration and the curve, or a spring's bounce; one an action triggers (hover, a menu opening) is a text node beside the page on the canvas, one line each: trigger, what moves, duration, curve. The page shows the end state.",
     ...(t
       ? [
           `- The design system's store is ${t.read_design_system}: a summary of DESIGN.md and the tokens, then a part at a time, each value in every theme. Save what changed with ${t.write_design_system}: DESIGN.md, edits to a few tokens, or the whole.`,
