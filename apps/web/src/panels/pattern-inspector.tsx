@@ -1,10 +1,10 @@
 /**
  * A pattern's inspector (ADR 0194): what it is to the agents, the file it is kept in, its example
- * pages, each opening its page, and its actions: changing it with an agent (a drafted prompt, ADR
- * 0074) and deleting it, with Undo.
+ * pages, each opening its page, and its actions: changing it with an agent, walking its examples as
+ * one journey (ADR 0198), each a drafted prompt (ADR 0074), and deleting it, with Undo.
  */
 import { patternFileOf } from "@ultrapaint/contracts/patterns";
-import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpRight, Route, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { patternOfItem } from "../boards/pattern-boards.ts";
 import { CutText } from "../components/cut-text.tsx";
@@ -12,6 +12,7 @@ import { goToPage } from "../lib/page-actions.ts";
 import {
   changePatternWithAgent,
   deletePattern,
+  walkPatternFlow,
 } from "../lib/pattern-actions.ts";
 import { usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
@@ -55,7 +56,9 @@ export const PatternInspector = ({ item }: { item: string }) => {
                 <span className="w-4 shrink-0 text-muted-foreground tabular-nums">
                   {i + 1}
                 </span>
-                <CutText className="flex-1 truncate">{example.caption}</CutText>
+                <CutText className="flex-1 truncate">
+                  {example.dont ? `Don’t: ${example.caption}` : example.caption}
+                </CutText>
                 {page ? (
                   <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
                 ) : null}
@@ -64,7 +67,7 @@ export const PatternInspector = ({ item }: { item: string }) => {
           })}
         </div>
       ) : null}
-      <div className="flex gap-2 px-3 py-3">
+      <div className="flex flex-wrap gap-2 px-3 py-3">
         <Button
           onClick={() => changePatternWithAgent(pattern.name)}
           size="sm"
@@ -73,6 +76,16 @@ export const PatternInspector = ({ item }: { item: string }) => {
           <Sparkles data-icon="inline-start" />
           Change with an agent
         </Button>
+        {examples.filter((e) => !e.dont).length > 1 ? (
+          <Button
+            onClick={() => walkPatternFlow(pattern.name)}
+            size="sm"
+            variant="secondary"
+          >
+            <Route data-icon="inline-start" />
+            Walk the flow
+          </Button>
+        ) : null}
         <Button
           onClick={() => deletePattern(pattern.name)}
           size="sm"

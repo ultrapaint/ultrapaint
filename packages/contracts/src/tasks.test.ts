@@ -196,6 +196,7 @@ describe("the slash commands", () => {
       { _tag: "Adopt", targets: [] },
       { _tag: "Adopt", targets: ["", "marketing", "orders.page.json"] },
     ],
+    Flow: [{ _tag: "Flow", extra: "the onboarding pages" }],
     Implement: [
       { _tag: "Implement", target: "/settings/billing" },
       { _tag: "Implement", canvas: "marketing", target: "/pricing" },
@@ -230,6 +231,7 @@ describe("the slash commands", () => {
       { _tag: "UpdateFromCode", targets: [] },
       { _tag: "UpdateFromCode", targets: ["", "redesign", "orders.page.json"] },
     ],
+    Usage: [{ _tag: "Usage" }, { _tag: "Usage", extra: "Dialog" }],
     Variations: [
       { _tag: "Variations", count: 3, target: "notes.page.json#c_1" },
       {
@@ -259,6 +261,8 @@ describe("the slash commands", () => {
       "setup",
       "init",
       "patterns",
+      "usage",
+      "flow",
       "implement",
       "update-from-code",
       "import-figma",

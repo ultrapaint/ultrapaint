@@ -70,6 +70,7 @@ import { changeFile, useComponents } from "../state/components.ts";
 import { boardFrameOf } from "../state/frame-ref.ts";
 import { commitStyle, draftStyle } from "../state/look.ts";
 import { Notes } from "./component-notes.tsx";
+import { UsageSection } from "./component-usage.tsx";
 import { ComponentUsedIn } from "./component-used-in.tsx";
 import { OPACITY_OPTIONS, opacityOf } from "./inspector-appearance.tsx";
 import { Row, Section } from "./inspector-fields.tsx";
@@ -842,6 +843,7 @@ export const LookInspector = ({
             Take the look over
           </Button>
         </div>
+        <UsageSection name={name} usage={undefined} />
         <ComponentUsedIn from={SYSTEM_FROM} name={name} />
       </>
     );
@@ -881,6 +883,7 @@ export const LookInspector = ({
           <LookMembers file={file} meta={builtIn} />
         </Section>
       ) : null}
+      <UsageSection name={name} usage={file.usage} />
       <ComponentUsedIn from={SYSTEM_FROM} name={name} />
       <Section title="Behaviour notes">
         <Notes component={file} key={file.name} parts={parts} />

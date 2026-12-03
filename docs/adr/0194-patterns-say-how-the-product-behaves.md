@@ -64,3 +64,11 @@ agent is told whole and cannot look up by situation.
 - Left for later: page templates (a list, a record, settings) as parts of the system; what each
   colour role is for and never for; behaviour defaults built into components; a program that
   checks pages against patterns.
+
+## Amended, 2026-12-03
+
+- **A Don't is pictured.** An example may be `dont: true`: a page drawn to show what not to do, on
+  a canvas of its own, "Pattern Don'ts", never among the product's pages. `/init` and `/patterns`
+  picture the likeliest Don't by copying the example page and changing only what the Don't says.
+  Its board is titled "✕ Don't: <caption>", and told to agents as "Don't, pictured".
+- A pattern's examples can be walked as one journey (ADR 0198).

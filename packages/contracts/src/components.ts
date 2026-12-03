@@ -4,7 +4,7 @@
  * design system; an **app component** is the project's own, a tree of nodes built from system
  * components and other app components. Each is a file of the designs directory,
  * `components/<Name>.component.json`, in one envelope (`version`, `name`, `origin`, a description,
- * a category, behaviour notes) with a body of its origin's. A system component with no file draws
+ * a category, behaviour notes, its usage) with a body of its origin's. A system component with no file draws
  * in its default look; an app component cannot take a system component's name.
  */
 import { Schema } from "effect";
@@ -96,6 +96,22 @@ export const ComponentNote = Schema.Struct({
 });
 export type ComponentNote = typeof ComponentNote.Type;
 
+/**
+ * How the product uses a component (ADR 0197): when to reach for it, when not to and what instead,
+ * and what it does unless told otherwise. The product's own, beside its description: what any
+ * product would do with it is the design skill's. An agent reads it in `get_component` before
+ * placing the component, and the person in the component's inspector.
+ */
+export const ComponentUsage = Schema.Struct({
+  /** When not to use it, each naming what to use instead. */
+  avoid: Schema.optional(Schema.Array(Schema.String)),
+  /** What it does unless an instance says otherwise: "truncates its text to one line". */
+  defaults: Schema.optional(Schema.Array(Schema.String)),
+  /** When to reach for it, a situation a line. */
+  use: Schema.optional(Schema.Array(Schema.String)),
+});
+export type ComponentUsage = typeof ComponentUsage.Type;
+
 export const ComponentOrigin = Schema.Literals(["system", "app"]);
 export type ComponentOrigin = typeof ComponentOrigin.Type;
 
@@ -109,6 +125,8 @@ const envelope = {
   name: Schema.String,
   /** Behaviour notes: what the code must do that the design cannot show. */
   notes: Schema.optional(Schema.Array(ComponentNote)),
+  /** How the product uses it (ADR 0197). */
+  usage: Schema.optional(ComponentUsage),
   version: Schema.Literal(1),
 };
 
@@ -281,7 +299,7 @@ export type ComponentFile = typeof ComponentFile.Type;
  * so a change made meanwhile (a tree edited in place, a note added, another part's style) is not
  * lost: an app component's properties or slots, one thing of a system component's look (a part's
  * style at a place, an optional part left out, a slot's content, the items' template), a
- * behaviour note added or taken out. A property or a member renamed or taken out is followed by
+ * behaviour note added or taken out, its usage set whole. A property or a member renamed or taken out is followed by
  * the variants its tree keeps (`at["size=lg"]`) and by every instance's props, in one undo step.
  */
 export const ComponentChange = Schema.Union([
@@ -368,6 +386,11 @@ export const ComponentChange = Schema.Union([
     text: Schema.String,
   }),
   Schema.Struct({ id: Schema.String, op: Schema.Literal("removeNote") }),
+  /** How the product uses it (ADR 0197), whole; taken out with null. */
+  Schema.Struct({
+    op: Schema.Literal("setUsage"),
+    usage: Schema.NullOr(ComponentUsage),
+  }),
 ]);
 export type ComponentChange = typeof ComponentChange.Type;
 

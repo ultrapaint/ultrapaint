@@ -25,6 +25,19 @@ const InitTask = Schema.TaggedStruct("Init", { extra: Extra });
 const PatternsTask = Schema.TaggedStruct("Patterns", { extra: Extra });
 
 /**
+ * `/usage`: how the product uses its components written (ADR 0197), or the one the user names:
+ * when to reach for each, when not and what instead, what it does unless told.
+ */
+const UsageTask = Schema.TaggedStruct("Usage", { extra: Extra });
+
+/**
+ * `/flow`: pages walked in order as the person would go through them (ADR 0198), what breaks the
+ * journey between them fixed on its page: the pages, or a pattern whose examples they are, named
+ * by the user.
+ */
+const FlowTask = Schema.TaggedStruct("Flow", { extra: Extra });
+
+/**
  * `/setup`: a folder opened for the first time set up to design in (ADR 0062): where its designs
  * go and the application's stylesheet, checked against the code and saved to its configuration.
  */
@@ -123,6 +136,8 @@ export const TaskRequest = Schema.Union([
   SetupTask,
   InitTask,
   PatternsTask,
+  UsageTask,
+  FlowTask,
   ImplementTask,
   AdoptTask,
   UpdateFromCodeTask,
@@ -152,6 +167,8 @@ export const toldTheDesignSkill = (request: TaskRequest): boolean => {
   switch (request._tag) {
     case "Init":
     case "Patterns":
+    case "Usage":
+    case "Flow":
     case "ImportFigma":
     case "Redraw":
     case "Variations":
@@ -276,6 +293,24 @@ const COMMANDS: readonly Command[] = [
     parse: (argument) => ({ _tag: "Patterns", ...given("extra", argument) }),
     print: (request) => [request.extra],
     requests: ["Patterns"],
+  }),
+  command({
+    argument: "[component]",
+    description:
+      "Write how the product uses its components: when to reach for each, when not and what instead, what it does unless told",
+    name: "usage",
+    parse: (argument) => ({ _tag: "Usage", ...given("extra", argument) }),
+    print: (request) => [request.extra],
+    requests: ["Usage"],
+  }),
+  command({
+    argument: "<pages | pattern>",
+    description:
+      "Walk pages in order as the person would, and fix what breaks the journey between them",
+    name: "flow",
+    parse: (argument) => ({ _tag: "Flow", ...given("extra", argument) }),
+    print: (request) => [request.extra],
+    requests: ["Flow"],
   }),
   command({
     argument: "<page | component> | --adopt [canvas | page…]",

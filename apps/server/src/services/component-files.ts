@@ -21,6 +21,7 @@ import {
   type ComponentChange,
   ComponentFile,
   type ComponentProperty,
+  type ComponentUsage,
   componentFileOf,
   isVariantKey,
   PartStyle,
@@ -692,6 +693,26 @@ const withMembers = (
   };
 };
 
+/**
+ * A component's usage set whole (ADR 0197), each line trimmed and the empty ones dropped; none
+ * left, or null, takes it out.
+ */
+const withUsage = (
+  file: ComponentFile,
+  usage: ComponentUsage | null
+): ComponentFile => {
+  const lines = (list: readonly string[] | undefined) =>
+    (list ?? []).map((line) => line.trim()).filter((line) => line !== "");
+  const kept = Object.fromEntries(
+    (["avoid", "defaults", "use"] as const).flatMap((key) => {
+      const list = lines(usage?.[key]);
+      return list.length > 0 ? [[key, list]] : [];
+    })
+  ) as ComponentUsage;
+  const { usage: _, ...rest } = file;
+  return Object.keys(kept).length > 0 ? { ...rest, usage: kept } : rest;
+};
+
 /** A property taken out, with the overrides its tree keeps for a choice's members. */
 const removeProperty = (
   file: AppComponentFile,
@@ -732,6 +753,8 @@ export const changedComponent = (
         ? { ...file, notes: notes.filter((n) => n.id !== change.id) }
         : missing(file, "note", change.id);
     }
+    case "setUsage":
+      return withUsage(file, change.usage);
     case "setStyle":
     case "setHidden":
     case "setContent":
@@ -1008,6 +1031,7 @@ const changedApp = (
       op:
         | "addNote"
         | "removeNote"
+        | "setUsage"
         | "setStyle"
         | "setHidden"
         | "setContent"

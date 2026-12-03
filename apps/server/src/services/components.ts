@@ -73,6 +73,8 @@ const labelOf = (name: string, made: ComponentChange) => {
       return `Take ${made.member} out of ${name}'s ${made.axis}`;
     case "addNote":
       return `Note how ${name} behaves`;
+    case "setUsage":
+      return `Say how ${name} is used`;
     default:
       return `Change the ${name} component`;
   }

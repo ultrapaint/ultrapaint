@@ -5,6 +5,7 @@
 import { Json } from "@ultrapaint/contracts/base";
 import { componentLine, typeText } from "@ultrapaint/contracts/catalogue";
 import {
+  ComponentUsage,
   SYSTEM_FROM,
   type SystemComponentFile,
   systemComponentsIn,
@@ -150,7 +151,7 @@ const ListComponents = Tool.make("list_components", {
 
 const GetComponent = Tool.make("get_component", {
   description:
-    "One component: what it is for, props with types, variants, slots and an instance node to start from.",
+    "One component: what it is for, its usage, props with types, variants, slots and an instance to start from.",
   failure: ToolFailure,
   parameters: Schema.Struct({ name: Schema.String }),
   success: Schema.Struct({
@@ -182,6 +183,8 @@ const GetComponent = Tool.make("get_component", {
     slots: Schema.Array(Schema.String),
     /** The states a system component's look can be given for. */
     states: Schema.optional(Schema.Array(Schema.String)),
+    /** How the product uses it (ADR 0197): when, when not and what instead, its defaults. */
+    usage: Schema.optional(ComponentUsage),
     variants: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   }),
 }).annotateMerge(doing("read"));
@@ -224,11 +227,11 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
           component.importFrom === SYSTEM_FROM
             ? systemComponentOf(component.name)
             : undefined;
+        const files = yield* components((c) => c.components);
         const file = system
-          ? systemComponentsIn(yield* components((c) => c.components)).find(
-              (c) => c.name === name
-            )
+          ? systemComponentsIn(files).find((c) => c.name === name)
           : undefined;
+        const usage = files.find((c) => c.name === name)?.usage;
         const members = system ? memberLines(system, file) : [];
         return {
           ...(component.description !== undefined && {
@@ -253,6 +256,7 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
                   `${slot.name}${slot.holds === "default" ? "*" : ""} (${slot.layout ?? "block"})`,
                 ]
           ),
+          ...(usage && { usage }),
           variants: component.variants,
         };
       }),

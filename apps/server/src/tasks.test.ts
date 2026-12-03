@@ -683,7 +683,7 @@ describe("/init's roles and looks of the system components (UP-226)", () => {
     );
 
     it.effect(
-      "ends /init on its patterns then a summary, Define on its seventh step, its word on DESIGN.md in the step that writes it",
+      "ends /init on its patterns, its components' usage, then a summary, Define on its seventh step, its word on DESIGN.md in the step that writes it",
       () =>
         Effect.gen(function* () {
           const [init, define] = yield* importing;
@@ -691,7 +691,11 @@ describe("/init's roles and looks of the system components (UP-226)", () => {
             init,
             "7. Write the product's patterns: how it handles a situation it meets on more than one screen."
           );
-          assert.include(init, "8. End with a short summary");
+          assert.include(
+            init,
+            "8. Write how the product uses its components: when to reach for each, and when not."
+          );
+          assert.include(init, "9. End with a short summary");
           assert.include(define, "7. End by calling finish_setup_step");
           assert.match(define, DEFINE_DESIGN_MD_RE);
         })
@@ -1748,6 +1752,7 @@ describe("the editor's tools in what an agent is told", () => {
     >[];
   } = {
     Adopt: [{ _tag: "Adopt", targets: [] }],
+    Flow: [{ _tag: "Flow", extra: "the onboarding" }],
     Implement: [
       { _tag: "Implement", target: "/home" },
       { _tag: "Implement", target: "component:PricingCard" },
@@ -1773,6 +1778,7 @@ describe("the editor's tools in what an agent is told", () => {
     ],
     // The root canvas named: its pages are not linked yet, which a bare update leaves out.
     UpdateFromCode: [{ _tag: "UpdateFromCode", targets: [""] }],
+    Usage: [{ _tag: "Usage" }],
     Variations: [
       { _tag: "Variations", count: 2, target: "home.page.json#heading" },
     ],
@@ -2406,6 +2412,37 @@ The user ran /redraw, but there is no canvas "nowhere"; the canvases are: Design
           text: "/init",
         });
       })
+    );
+  });
+});
+
+describe("/usage and /flow (ADR 0197, ADR 0198)", () => {
+  eachTest(ProjectTest({ mcp: true }))((it) => {
+    it.effect(
+      "has /usage write each component's use, avoid and defaults, saved through the component's change",
+      () =>
+        Effect.gen(function* () {
+          const text = yield* textOf({ _tag: "Usage", extra: "Dialog" });
+          assert.include(text, '<ultrapaint-task command="usage">');
+          assert.include(text, "write that one alone");
+          assert.include(
+            text,
+            'target component:<Name>, change {op:"setUsage"'
+          );
+          assert.include(text, "avoid, where it is not, each naming what is");
+        })
+    );
+
+    it.effect(
+      "has /flow walk the pages in order as the person would, judge the journey and fix it on its page",
+      () =>
+        Effect.gen(function* () {
+          const text = yield* textOf({ _tag: "Flow", extra: "the onboarding" });
+          assert.include(text, '<ultrapaint-task command="flow">');
+          assert.include(text, "Judge the journey, not each page");
+          assert.include(text, 'part "patterns:<its name>"');
+          assert.include(text, "DESIGN.md's Beliefs hold across it");
+        })
     );
   });
 });

@@ -19,6 +19,10 @@ refactor and the board view left.
   whoever wrote it. Its **themes** (contracts' `themes`): which is the default, what a token holds
   in a theme (the default's when it says nothing, references followed), how a frame is put in one
   and whether one is dark.
+- **Beliefs**: the trade-offs the product makes, three to five lines under `### Beliefs` in
+  DESIGN.md's Overview, each "X over Y" and why (ADR 0196); they decide wherever the rules and
+  patterns leave two good choices, and review quotes the one a page breaks.
+  _Avoid_: principles, values, manifesto.
 - **Default look**: what a project with no design system of its own is drawn in (ADR 0062), shown
   in the Design system place like any system until the person makes the project's own.
   _Avoid_: neutral look, no design system.
@@ -76,8 +80,12 @@ refactor and the board view left.
   `if` the otherwise; `uses`, `words`, `do` and `dont` say what it is made of and says; its
   **examples** are pages that show it, in order, its flow. An agent is told each by name and
   situation and reads the one its task meets (`read_design_system`, `patterns:<name>`); listed
-  under Patterns in the Design system place, each opened as its boards.
+  under Patterns in the Design system place, each opened as its boards. An example marked `dont`
+  is a **pictured Don't**, a page on the canvas "Pattern Don'ts" showing what not to do.
   _Avoid_: behaviour, recipe, flow (alone), interaction spec.
+- **Flow walk**: pages walked in order as the person would go through them, the journey judged
+  rather than each page (ADR 0198): `/flow <pages | pattern>`, or Walk the flow on a pattern.
+  _Avoid_: end-to-end review, flow review.
 - **Token**: a named value of the design system (`color-primary`, `text-xl`, `radius-md`), of a
   **kind** its name's prefix says. The **token table** (contracts' `token-table`) says which list
   of the design system holds each kind; the **spacing base** is the token named `spacing`. The
@@ -703,6 +711,10 @@ refactor and the board view left.
   editor, and from an agent through `handoff`'s "change" (ADR 0122). A system component with no
   file is changed from its default look, its file started in the same step. Every write of a
   component's file reads it inside the step.
+- **Usage**: when the product reaches for a component (ADR 0197), its file's `usage`: `use`,
+  `avoid` (each with what instead) and `defaults`, short lines `get_component` returns and a
+  `setUsage` change saves; written by `/usage` and `/init`, shown in the component's inspector.
+  _Avoid_: guidelines (DESIGN.md's sections), when-to-use, docs.
 - **Catalogue**: what a design can place, the system components then the app components that
   read (system-components' `catalogueOf`, over the component files; ADR 0042): each entry's props,
   variant axes, slots and their layout, and the example a new instance starts with. The server

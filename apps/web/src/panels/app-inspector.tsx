@@ -43,6 +43,7 @@ import { useEditor } from "../state/editor.ts";
 import { boardFrameOf } from "../state/frame-ref.ts";
 import { isolate, useIsolation } from "../state/isolation.ts";
 import { Notes } from "./component-notes.tsx";
+import { UsageSection } from "./component-usage.tsx";
 import { ComponentUsedIn } from "./component-used-in.tsx";
 import { Inspector } from "./inspector.tsx";
 import {
@@ -239,6 +240,7 @@ const AppBody = ({ file }: { file: AppComponentFile }) => {
           ))
         )}
       </Section>
+      <UsageSection name={file.name} usage={file.usage} />
       <ComponentUsedIn from={APP_FROM} name={file.name} />
       <Section title="Behaviour notes">
         <Notes

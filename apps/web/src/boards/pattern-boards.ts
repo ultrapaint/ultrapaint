@@ -3,7 +3,7 @@
  * as. The first board is the pattern: its situation, its decision drawn as a tree (each case a
  * question, Yes to what the product does, No down to the next), the components and words it
  * uses, its Do and Don't. Then each example page, drawn at its frame's size and in its canvas's
- * look, numbered in the order its flow goes. Pure: the board view and its list read them.
+ * look, numbered in the order its flow goes; one that pictures a Don't says so in its title. Pure: the board view and its list read them.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
@@ -354,7 +354,7 @@ export const patternBoards = (
   // An example not read yet is not drawn: it comes in its place once it is.
   const drawn = (pattern.examples ?? []).flatMap((example, i): Board[] => {
     const page = examples.find((e) => e.page === example.page);
-    const title = `${i + 1} · ${example.caption}`;
+    const title = `${i + 1} · ${example.dont ? "✕ Don’t: " : ""}${example.caption}`;
     if (!page) {
       return [];
     }

@@ -1,6 +1,7 @@
 /**
- * What a pattern's menu does (ADR 0194): change it with an agent, as a prompt drafted for the
- * person to send (ADR 0074), or delete its file without asking, the toast's Undo taking it back.
+ * What a pattern's menu does (ADR 0194): change it with an agent, or walk its examples as one
+ * journey (ADR 0198), each as a prompt drafted for the person to send (ADR 0074), or delete its
+ * file without asking, the toast's Undo taking it back.
  */
 
 import { toast } from "sonner";
@@ -45,3 +46,7 @@ export const deletePattern = async (name: string) => {
 /** A new chat's composer with `/patterns` naming it, for the person to say what changes. */
 export const changePatternWithAgent = (name: string) =>
   startTask({ _tag: "Patterns", extra: `change “${name}”:` });
+
+/** A new chat's composer with `/flow` naming the pattern, whose examples are the pages to walk. */
+export const walkPatternFlow = (name: string) =>
+  startTask({ _tag: "Flow", extra: `the pattern “${name}”` });

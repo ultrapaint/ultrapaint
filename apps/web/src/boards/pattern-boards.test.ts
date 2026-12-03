@@ -20,6 +20,11 @@ const REMOVE: Pattern = {
   examples: [
     { caption: "The menu", page: "chat/8-header-menu.page.json" },
     { caption: "The dialog", page: "projects/5-close.page.json" },
+    {
+      caption: "Asking before a delete Undo takes back",
+      dont: true,
+      page: "patterns/1-ask-first.page.json",
+    },
   ],
   name: "Remove something",
   uses: ["Menu", "Toast"],
@@ -41,7 +46,7 @@ const texts = (node: DesignNode): string[] => [
 describe("a pattern's place in Design system (ADR 0194)", () => {
   it("lists the patterns that read, by name, a search finding one by its words", () => {
     expect(patternsOf(ENTRIES)).toEqual([
-      { count: 2, id: "pattern-remove-something", name: "Remove something" },
+      { count: 3, id: "pattern-remove-something", name: "Remove something" },
     ]);
     expect(patternsOf(ENTRIES, "undo")).toHaveLength(1);
     expect(patternsOf(ENTRIES, "toast")).toHaveLength(1);
@@ -74,7 +79,7 @@ describe("a pattern's place in Design system (ADR 0194)", () => {
     ]);
   });
 
-  it("draws each example read at its frame's size and in its page's theme, numbered, and says which names no page", () => {
+  it("draws each example read at its frame's size and in its page's theme, numbered, a pictured Don't saying so, and says which names no page", () => {
     const root: DesignNode = { children: [], id: "root", type: "page" };
     const examples: DrawnExample[] = [
       {
@@ -91,12 +96,19 @@ describe("a pattern's place in Design system (ADR 0194)", () => {
         root: null,
         width: 1440,
       },
+      {
+        height: 900,
+        page: "patterns/1-ask-first.page.json",
+        root,
+        width: 1440,
+      },
     ];
     const { boards } = patternBoards(REMOVE, examples);
     expect(boards.map((b) => b.title)).toEqual([
       "Pattern",
       "1 · The menu",
       "2 · The dialog",
+      "3 · ✕ Don’t: Asking before a delete Undo takes back",
     ]);
     expect(boards[1]).toMatchObject({
       defaults: { theme: "dark" },

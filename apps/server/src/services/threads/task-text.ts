@@ -138,10 +138,62 @@ c. For each, the decision the product takes, read from what its screens and code
    what the design skill already decides for any product.
 d. Write each as the product does it: its components as the Library names them, its own words
    (the labels and messages it says), a few Do and Don't lines, and as examples the pages that
-   show it, in the order its flow goes. A rule that holds for any product needs no pattern of its
-   own unless the product applies it with its own parts.
+   show it, in the order its flow goes. Picture the Don't a person would most likely do instead:
+   copy the example page it differs from onto a canvas named "Pattern Don'ts" (make it once), change
+   only what the Don't says, and add it as an example marked dont. Never draw a Don't among the
+   product's pages. A rule that holds for any product needs no pattern of its own unless the
+   product applies it with its own parts.
 e. Save them ${save}. Move out of DESIGN.md what only says how the product behaves in one of
    these situations: it keeps the values and what each variant is for.`;
+
+/**
+ * How an agent writes the product's usage of its components (ADR 0197), for `/init` and `/usage`
+ * alike: lettered, so either numbers it as one step.
+ */
+export const usageSteps = ({
+  askUser,
+  save,
+}: {
+  readonly askUser: string;
+  readonly save: string;
+}) => `a. Read the components, what each is for, and how the application's screens and the pages of the
+   designs use them.
+b. For each component the product uses, write its usage from what its screens already do: use,
+   the situations it is reached for, a line each; avoid, where it is not, each naming what is
+   used instead (a Popover, not a Dialog, for a choice among a few); defaults, what it does unless
+   an instance says otherwise (truncates its text to one line; closes on a click outside). Only
+   what this product decides: what holds for any product is the design skill's, and needs no line.
+c. Where its screens disagree, or you cannot tell, ask the user ${askUser}, a few at a time,
+   which way the product takes, with your recommendation.
+d. Save each ${save}. A component the product does not use yet gets none.`;
+
+/**
+ * Walking pages as one journey (ADR 0198): what a review of each page alone does not see, judged
+ * as the person would go through them. Lettered, so a task numbers it as one step.
+ */
+export const flowSteps = ({
+  askUser,
+  drawState,
+  readPattern,
+}: {
+  readonly askUser: string;
+  readonly drawState: string;
+  readonly readPattern: string;
+}) => `a. Find the pages: those the user names, in their order; for a pattern the user names, its
+   examples, in theirs (read it ${readPattern}). With none named, ask the user ${askUser} which.
+b. Read each page and look at its picture, in order, as the person using the product: what
+   brought me here, what do I do now, and where does it take me?
+c. Judge the journey, not each page:
+   - each step follows from the last: what the person just did is said or shown, and the next
+     step is where they look for it;
+   - the same thing has one name, one component and one place on every page; the same situation
+     is handled the same way, as its pattern decides;
+   - nothing is missing between two pages: a state (loading, an error, empty, done), a
+     confirmation, a way back or out;
+   - it ends somewhere: the person knows they are done and what comes next;
+   - DESIGN.md's Beliefs hold across it.
+d. Fix each problem on the page where it is. Draw a missing step or state as a page of its own
+   beside the page it follows: ${drawState}.`;
 
 /** What the user typed after the command's argument, passed on as it is. */
 export const userAdds = (extra: string | undefined) =>
@@ -159,7 +211,9 @@ added to the format's eight); leave one out only when there is nothing to say:
    - Overview: what the product is and for whom, its voice and tone, and its look as a specific
      reference rather than adjectives ("a printed lecture handout", not "clean and modern"): its
      character, in the user's words where they gave them, and its dials in one line (temperature,
-     density, shape, accent).
+     density, shape, accent). Then its beliefs, under \`### Beliefs\`: three to five lines, each
+     a trade-off the product makes, "X over Y" and why in a few words (Undo over asking first;
+     dense over airy), which decide wherever the rules leave two good choices.
    - Colors: what each colour is for, named as its token ({colors.primary}), and how dark mode
      differs.
    - Typography: the families, which text style ({typography.heading-xl}) is for what, and the

@@ -49,7 +49,8 @@ export const TOOLS: ToolNames = new Proxy({} as ToolNames, {
 const PATTERN_SHAPE = `{ name (the situation as the person would say it), when (it in one sentence),
    decision: [{ if, answer }] in order, the first that holds taken, the last without if for
    otherwise; uses (components, a variant after a colon), words (its labels and messages), do,
-   dont, examples: [{ page (a page file as listed), caption }] in the order its flow goes }`;
+   dont, examples: [{ page (a page file as listed), caption, dont? }] in the order its flow goes,
+   dont: true for a page drawn to show a Don't, on a canvas "Pattern Don'ts" of its own }`;
 
 /** The actions of the `handoff` tool. */
 export const HANDOFF_ACTIONS = [
@@ -116,6 +117,9 @@ export const ownFiles = (designsDir: string) =>
 /** One part's style at a place of a system component's look, as `ComponentChange` writes it. */
 export const SET_STYLE = `{op:"setStyle", place:{variant:{axis, member}|null, state|null}, slot, style}`;
 
+/** How the product uses a component (ADR 0197), set whole. */
+export const SET_USAGE = `{op:"setUsage", usage:{use?:[when to reach for it], avoid?:[when not, and what instead], defaults?:[what it does unless told]}}`;
+
 /** A variant member of the product's own added to a system component's look, or one taken out (ADR 0161). */
 const ADD_MEMBER = `{op:"addMember", axis, member}`;
 const REMOVE_MEMBER = `{op:"removeMember", axis, member}`;
@@ -131,8 +135,8 @@ const LOOK_CHANGES = `${SET_STYLE}, {op:"setHidden", part, hidden},
 /** The changes it takes of an app component's properties and slots, and of either's look. */
 const COMPONENT_CHANGES = `an app component's {op:"addProperty", property}, {op:"setProperty", name, default?, members?, targets?},
    {op:"renameProperty", name, to}, {op:"removeProperty", name}, {op:"renameMember", property, member, to},
-   {op:"addSlot", slot}, {op:"removeSlot", name}, {op:"defaultSlot", name}; a system component's look
-   ${LOOK_CHANGES}`;
+   {op:"addSlot", slot}, {op:"removeSlot", name}, {op:"defaultSlot", name}; either's usage
+   ${SET_USAGE}; a system component's look ${LOOK_CHANGES}`;
 
 export interface AgentWays {
   /**
@@ -237,6 +241,8 @@ export interface AgentWays {
   readonly saveDesignSystem: (designsDir: string) => string;
   /** Saving patterns whole by name (ADR 0194): a phrase after "save it", "it" a pattern. */
   readonly savePattern: (designsDir: string) => string;
+  /** Saving a component's usage, whole (ADR 0197): a phrase after "save it". */
+  readonly saveUsage: string;
   /**
    * Looking at the running application's screen to draw a page as it shows (ADR 0115), in the
    * design skill's words for what an agent may have (a browser, a view at a width): a step's text.
@@ -341,6 +347,7 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
    matter and tells you what is wrong; fix it and call it again. Do not write the two files by hand.`,
   savePattern: () =>
     `with ${TOOLS.write_design_system}'s patterns, whole: ${PATTERN_SHAPE}`,
+  saveUsage: `with ${handoffCall("change")}, target component:<Name>, change ${SET_USAGE}`,
   seeRunningScreen: `${SEE_RUNNING_SCREEN}; ${TOOLS.get_screenshot} shows the page as you
    redraw it, at the same widths, to compare. Where you can see neither, update the page from
    the code alone.`,
@@ -416,6 +423,7 @@ page format: ${pageSchema()}`,
    last are there, and they win over the ones you write.`,
   savePattern: (designsDir) =>
     `as ${designsDir}/${PATTERNS_DIR}/<its name's slug>${PATTERN_EXTENSION}, JSON: ${PATTERN_SHAPE}`,
+  saveUsage: `in the component's file, "usage": { "use": [when to reach for it], "avoid": [when not, and what instead], "defaults": [what it does unless told] }`,
   seeRunningScreen: `${SEE_RUNNING_SCREEN}. Where you can see neither, update the page from the
    code alone.`,
   setLooks: (

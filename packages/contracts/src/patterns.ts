@@ -27,6 +27,11 @@ export type PatternCase = typeof PatternCase.Type;
 export const PatternExample = Schema.Struct({
   /** What the page shows of the pattern. */
   caption: Line,
+  /**
+   * The page shows what not to do (ADR 0194, its Don't drawn): a page made for it, on a canvas of
+   * its own, never one of the product's screens.
+   */
+  dont: Schema.optional(Schema.Boolean),
   /** Designs-relative, as the pages are listed: `chat/5-question.page.json`. */
   page: Line,
 });
@@ -105,7 +110,8 @@ export const patternText = (pattern: Pattern): string =>
     ...(pattern.do ?? []).map((l) => `- Do: ${l}`),
     ...(pattern.dont ?? []).map((l) => `- Don't: ${l}`),
     ...(pattern.examples ?? []).map(
-      (e) => `- Example: ${e.page} (${e.caption})`
+      (e) =>
+        `- ${e.dont ? "Don't, pictured" : "Example"}: ${e.page} (${e.caption})`
     ),
   ].join("\n");
 

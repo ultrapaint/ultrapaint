@@ -133,6 +133,14 @@ geometric type voice, no imagery, terse tone.
 
 The editor has two themes on one set of roles, light (warm paper) and dark (warm graphite).
 
+### Beliefs
+
+- Undo over asking first: what can be taken back happens at once, and a toast offers Undo.
+- The design over the chrome: the canvas is the loudest thing on the screen; panels recede.
+- Dense over airy: people work in it for hours, so more fits in view before anything scrolls.
+- The person's go over automation: an agent runs only on what the person sends; the editor drafts.
+- Plain words over clever ones: one name for each thing, the same on every screen.
+
 ## Colors
 
 - Neutrals are warm graphite (hue 70, chroma under 0.006). In dark a surface higher up is lighter:

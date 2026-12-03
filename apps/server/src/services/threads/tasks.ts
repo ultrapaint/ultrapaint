@@ -27,9 +27,11 @@ import { makeSetupTasks } from "./setup-tasks.ts";
 import { makeSyncTasks } from "./sync-tasks.ts";
 import {
   DESIGN_MD_GUIDE,
+  flowSteps,
   needsTools,
   patternsSteps,
   TaskFailure,
+  usageSteps,
   userAdds,
 } from "./task-text.ts";
 import { makeVariationTasks } from "./variation-tasks.ts";
@@ -165,7 +167,9 @@ export class AgentTasks extends Context.Service<
 3. Ask the user, here in the thread, what you cannot find out yourself, a few questions at a
    time, and wait for the answers: what the application is and who uses it, which colours are
    the brand and which are semantic, which text styles the product uses, what to always or never
-   do. Skip what you already know.
+   do, and what it believes where two good choices pull apart (Undo over asking first, dense over
+   airy): propose its beliefs from what you read, each with your recommendation, for the user to
+   keep, change or drop. Skip what you already know.
 4. ${rolesStep(ways, designSystem?.tokenPreset === "detailed", designSystem !== null)}
 5. ${ways.saveDesignSystem(settings.designsDir)}
    - colors: groups of tokens, the semantic colours first ("Semantic"), then one group per
@@ -208,6 +212,12 @@ export class AgentTasks extends Context.Service<
             )
           );
 
+        /** How the components' usage is written, in this agent's ways (ADR 0197). */
+        const usageOf = usageSteps({
+          askUser: ways.askUser,
+          save: ways.saveUsage,
+        });
+
         /** `/init`: the repository's design system imported, in the steps above. */
         const init = (extra: string | undefined) =>
           Effect.map(
@@ -219,8 +229,40 @@ tokens and every agent knows its conventions. Only Tailwind v4 is supported.
 ${steps}
 7. Write the product's patterns: how it handles a situation it meets on more than one screen.
 ${patternSteps}
-8. End with a short summary: what you wrote, and what you were unsure of.
+8. Write how the product uses its components: when to reach for each, and when not.
+${usageOf}
+9. End with a short summary: what you wrote, and what you were unsure of.
 ${userAdds(extra)}</ultrapaint-task>`
+          );
+
+        /** `/usage`: how the product uses its components written, or the one named (ADR 0197). */
+        const usage = (extra: string | undefined) =>
+          Effect.succeed(`<ultrapaint-task command="usage">
+Write how this product uses its components, so every screen designed from now on picks the same
+one for the same job.${extra ? " Where the user names a component, write that one alone." : ""}
+
+${usageOf}
+e. End with a short summary: the components whose usage you saved, and what you were unsure of.
+${userAdds(extra)}</ultrapaint-task>`);
+
+        /** `/flow`: pages walked in order as one journey, what breaks it fixed (ADR 0198). */
+        const flow = (extra: string | undefined) =>
+          project.use(
+            Effect.map(
+              RepoPaths,
+              ({ settings }) => `<ultrapaint-task command="flow">
+Walk these pages in order, as the person using the product would go through them, and fix what
+breaks the journey between them: each page can pass its own review and the flow still fail.
+
+${flowSteps({
+  askUser: ways.askUser,
+  drawState: ways.drawState,
+  readPattern: ways.readPattern(settings.designsDir),
+})}
+e. End with a short summary: the journey, a line a step; what you changed and where; and what you
+   left for the user to decide.
+${userAdds(extra)}</ultrapaint-task>`
+            )
           );
 
         /** `/patterns`: the product's patterns written, or the one the user names (ADR 0194). */
@@ -255,6 +297,10 @@ ${userAdds(extra)}</ultrapaint-task>`
               return yield* init(request.extra);
             case "Patterns":
               return yield* patterns(request.extra);
+            case "Usage":
+              return yield* usage(request.extra);
+            case "Flow":
+              return yield* flow(request.extra);
             case "Implement":
               return yield* pageTasks.implement(request);
             case "Adopt":

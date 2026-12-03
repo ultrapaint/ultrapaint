@@ -187,12 +187,21 @@ ${patterns.map((p) => `- ${p.name}: ${p.when}`).join("\n")}
 `;
 };
 
+/** DESIGN.md's beliefs heading (ADR 0196): the trade-offs the product makes. */
+const BELIEFS = /^### Beliefs\s*$/m;
+
 const conventionsOf = (document: DesignDocument | null) =>
   document?.body.trim()
     ? `
 Conventions of this design system (${document.path}):
 ${document.body.trim()}
+${
+  BELIEFS.test(document.body)
+    ? `
+Its Beliefs decide wherever the rules leave two good choices: take the one they put first.
 `
+    : ""
+}`
     : "";
 
 /**
