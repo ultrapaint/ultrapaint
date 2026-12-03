@@ -773,7 +773,8 @@ describe("the editor's MCP server, over the wire", () => {
         // cost about 7,900 tokens before the descriptions were cut down, and 16,000
         // characters before they were cut again with the schemas' defaults (ADR 0043);
         // raise this only for a tool that earns it. Raised from 13,600 for `chats` (ADR 0186),
-        // about 450 characters, the one way a chat starts and drives another.
+        // about 450 characters, the one way a chat starts and drives another; to 14,110 for
+        // write_design_system's `patterns` (ADR 0194), the product's behaviour saved as its look is.
         const visible = listed.result.tools.map((t) =>
           JSON.stringify({
             description: t.description,
@@ -782,7 +783,7 @@ describe("the editor's MCP server, over the wire", () => {
           })
         );
         const total = visible.join("").length;
-        assert.isBelow(total, 14_050, `the tools take ${total} characters`);
+        assert.isBelow(total, 14_110, `the tools take ${total} characters`);
         // An optional parameter is a plain property, not a union with null, and a number is a
         // number, not also the strings "NaN" and "Infinity".
         for (const t of listed.result.tools) {

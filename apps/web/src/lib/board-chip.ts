@@ -1,6 +1,6 @@
 /**
  * What is picked on a board, as a chip of the chat (ADR 0045, B11): a token, a colour group, a
- * text style, the foundation open when nothing is, a guideline, a component, a system component's
+ * text style, the foundation open when nothing is, a guideline, a pattern, a component, a system component's
  * look at the cell picked, an app component at the variant picked or edited in place. The agent is
  * told what it is, what it is now and the file it is kept in (`boardPickText` on the server), so
  * no tool has to be asked. Pure: the stores' facts are given.
@@ -18,6 +18,10 @@ import {
   type DesignSystem,
   type TextStyle,
 } from "@ultrapaint/contracts/design-system";
+import {
+  type PatternEntry,
+  patternFileOf,
+} from "@ultrapaint/contracts/patterns";
 import { defaultTheme } from "@ultrapaint/contracts/themes";
 import type { BoardAttachment } from "@ultrapaint/contracts/threads";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
@@ -26,6 +30,7 @@ import {
   appVariantOfBoard,
   OVERVIEW,
 } from "../boards/library-boards.ts";
+import { patternOfItem } from "../boards/pattern-boards.ts";
 import { designSystemPickOf, pickOfId, placeOfCell } from "../boards/pick.ts";
 import { isGuideline, systemItemName } from "../boards/system-boards.ts";
 import type { BoardPick, BoardPlace } from "../state/board.ts";
@@ -40,6 +45,8 @@ export interface BoardFacts {
   readonly ds: DesignSystem | null;
   /** The board an app component's tree is edited in place on; null when none is. */
   readonly editedOn: string | null;
+  /** The patterns' files, for a pattern's chip (ADR 0194). */
+  readonly patterns?: readonly PatternEntry[];
 }
 
 /** A token's value in each theme: `light #2563eb, dark #60a5fa`, or the one value it has. */
@@ -102,6 +109,15 @@ const systemChip = (
   facts: BoardFacts
 ): BoardAttachment => {
   const { designsDir, document, ds } = facts;
+  const pattern = patternOfItem(facts.patterns ?? [], item);
+  if (pattern) {
+    return {
+      file: `${designsDir}/${patternFileOf(pattern.name)}`,
+      kind: "board",
+      name: pattern.name,
+      pick: "pattern",
+    };
+  }
   if (isGuideline(item)) {
     return {
       file: document?.path ?? DESIGN_MD_FILE,

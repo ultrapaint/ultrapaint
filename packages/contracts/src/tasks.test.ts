@@ -207,6 +207,10 @@ describe("the slash commands", () => {
       { _tag: "ImportFigma", extra: "the icons too", file: "f1" },
     ],
     Init: [{ _tag: "Init" }, { _tag: "Init", extra: "keep the brand blue" }],
+    Patterns: [
+      { _tag: "Patterns" },
+      { _tag: "Patterns", extra: "removing something" },
+    ],
     Redraw: [
       { _tag: "Redraw", canvas: "", change: "to wireframes" },
       { _tag: "Redraw", canvas: "copy" },
@@ -254,6 +258,7 @@ describe("the slash commands", () => {
     expect(offered).toEqual([
       "setup",
       "init",
+      "patterns",
       "implement",
       "update-from-code",
       "import-figma",

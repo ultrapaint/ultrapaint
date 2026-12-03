@@ -205,6 +205,7 @@ export const BoardPickKind = Schema.Literals([
   "textStyle",
   "foundation",
   "guideline",
+  "pattern",
   "systemComponent",
   "appComponent",
 ]);

@@ -1,0 +1,27 @@
+{
+  "name": "A row's actions",
+  "when": "A row of a list (a page, a chat, a pattern, a project, a setting) has things that can be done to it.",
+  "decision": [
+    {
+      "if": "It is the row's main action, opening it",
+      "answer": "A click on the row does it."
+    },
+    {
+      "answer": "Every other action is in the row's ⋯ menu, shown on hover and focus, and on a right-click."
+    }
+  ],
+  "uses": [
+    "Menu",
+    "Button: ghost"
+  ],
+  "dont": [
+    "Put an action's icon on the row beside its ⋯.",
+    "Draw a panel action with nothing to act on disabled: it is not drawn."
+  ],
+  "examples": [
+    {
+      "caption": "A project's row and its menu",
+      "page": "projects/2b-project-menu.page.json"
+    }
+  ]
+}

@@ -62,6 +62,7 @@ import {
   PageList,
   UploadAssetInput,
 } from "./pages.ts";
+import { PatternList } from "./patterns.ts";
 import { LogLine, ProjectInfo } from "./project.ts";
 import { ReviewSettings } from "./review.ts";
 import { ScreenshotRequest, ScreenshotResult } from "./screenshots.ts";
@@ -989,6 +990,13 @@ const requestRpcs = [
     error: EditError,
     payload: { name: Schema.String },
   }),
+  /** The patterns (ADR 0194): every file of `patterns/`, the pattern when it reads. */
+  Rpc.make("patterns.list", { error: NotConfigured, success: PatternList }),
+  /** A pattern's file removed, by its name. One undo step. */
+  Rpc.make("patterns.remove", {
+    error: EditError,
+    payload: { name: Schema.String },
+  }),
   /**
    * Nodes of a page made an app component (ADR 0041): they become its tree, and an instance of it
    * takes their place. One undo step.
@@ -1094,6 +1102,8 @@ const eventSchemas = {
   implementation: ImplementationList,
   log: LogLine,
   pages: PageList,
+  /** A pattern's file changed (ADR 0194). */
+  patterns: PatternList,
   project: ProjectInfo,
   /** An agent wants a picture of a node: an editor that can draw it answers with `screenshots.deliver`. */
   screenshot: ScreenshotRequest,

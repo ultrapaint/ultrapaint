@@ -104,6 +104,45 @@ export const treeForAgent = (
     : { outlined: false, tree };
 };
 
+/**
+ * The situations most products meet on more than one screen (ADR 0194): what an agent writing a
+ * product's patterns looks for, keeping those the product meets.
+ */
+const COMMON_SITUATIONS = `removing something; making something new from a list; editing a
+   record (in place, in a panel, in a dialog, on its own page); a form that saves (on Save or as it
+   changes, when it checks what was typed, where an error shows); telling a result (a toast, a line
+   in place, a banner); something loading, or failing to load; an empty list (nothing yet, nothing
+   found); a long job; picking the surface a task opens in (a menu, a popover, a dialog, a sheet, a
+   page); a row's actions; several things selected and acted on; leaving with changes not saved.`;
+
+/**
+ * How an agent writes a product's patterns (ADR 0194), for `/patterns` and `/init`: the
+ * situations to look for, the decision read from what the product does, the forks asked.
+ */
+export const patternsSteps = ({
+  askUser,
+  read,
+  save,
+}: {
+  readonly askUser: string;
+  readonly read: string;
+  readonly save: string;
+}) => `a. Read the design system and the patterns there are already (${read}), the pages of the designs,
+   and how the application's screens behave in the code.
+b. Find the situations this product meets on more than one screen. Look for these, and keep only
+   those it meets: ${COMMON_SITUATIONS}
+c. For each, the decision the product takes, read from what its screens and code already do: the
+   cases in order, each keyed on what about the task decides (can it be undone, how much attention
+   it needs, how long it takes, how many things). Where its screens disagree, or you cannot tell,
+   ask the user ${askUser}, a few at a time: which of the two ways the product takes. Never ask
+   what the design skill already decides for any product.
+d. Write each as the product does it: its components as the Library names them, its own words
+   (the labels and messages it says), a few Do and Don't lines, and as examples the pages that
+   show it, in the order its flow goes. A rule that holds for any product needs no pattern of its
+   own unless the product applies it with its own parts.
+e. Save them ${save}. Move out of DESIGN.md what only says how the product behaves in one of
+   these situations: it keeps the values and what each variant is for.`;
+
 /** What the user typed after the command's argument, passed on as it is. */
 export const userAdds = (extra: string | undefined) =>
   extra ? `\nThe user adds:\n${extra}\n` : "";
@@ -128,7 +167,9 @@ added to the format's eight); leave one out only when there is nothing to say:
    - Layout: the grid, the spacing scale, how much room things get, the breakpoints.
    - Elevation & Depth: how layers are told apart: surfaces, shadows, borders.
    - Shapes: the radii ({rounded.md}) and where each goes.
-   - Components: which component to use for what, and what each variant is for.
+   - Components: which component to use for what, and what each variant is for. How the product
+     behaves in a situation it meets on several screens (what asks before acting, where a result
+     is said, how a form saves) is a pattern's, kept apart, not this section's.
    - Content: what the product chose for its words, taken from the copy it already has: how they
      sound beyond the tone in Overview, the one name of each thing and the words never used for
      it, its formats (dates, numbers, money).

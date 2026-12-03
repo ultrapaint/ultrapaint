@@ -26,7 +26,13 @@ interface Starter {
 const TO_THE_SYSTEM = "its spacing scale, text styles and colour tokens";
 
 /** What a prompt is about, as its starters word it. */
-type Subject = "element" | "page" | "component" | "style" | "guideline";
+type Subject =
+  | "element"
+  | "page"
+  | "component"
+  | "style"
+  | "guideline"
+  | "pattern";
 
 const subjectOf = (chip: Chip): Subject => {
   if (chip.kind === "page") {
@@ -37,6 +43,9 @@ const subjectOf = (chip: Chip): Subject => {
   }
   if (chip.pick === "systemComponent" || chip.pick === "appComponent") {
     return "component";
+  }
+  if (chip.pick === "pattern") {
+    return "pattern";
   }
   return chip.pick === "guideline" ? "guideline" : "style";
 };
@@ -49,6 +58,7 @@ const wordsOf = (subject: Subject, count: number) => {
     element: "element",
     guideline: "guideline",
     page: "page",
+    pattern: "pattern",
     style: "token",
   };
   const noun = `attached ${nouns[subject]}${one ? "" : "s"}`;
@@ -97,6 +107,17 @@ const attachedStarters = (
         {
           label: `Check the pages against ${it}`,
           prompt: `Check the pages against ${the}, and list where they break ${it}`,
+        },
+      ];
+    case "pattern":
+      return [
+        {
+          label: `Check the pages against ${it}`,
+          prompt: `Check the pages against ${the}: list the screens that meet ${its} situation and handle it another way`,
+        },
+        {
+          label: `Bring the pages in line with ${it}`,
+          prompt: `Redesign the screens that meet the situation of ${the} and handle it another way, so they do what ${it} decides`,
         },
       ];
     default:

@@ -49,6 +49,7 @@ import type { ImplementationService } from "./services/implementation.ts";
 import type { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
 import type { PagesService } from "./services/pages.ts";
+import type { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages, projectName } from "./services/project-images.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
@@ -85,6 +86,7 @@ export type ProjectServices =
   | ProjectStyleSystem
   | RepoPaths
   | PagesService
+  | PatternService
   | SkillsService
   | Thumbnails
   | PageVariants

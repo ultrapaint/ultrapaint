@@ -230,6 +230,10 @@ floating cards. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches a
 
 ## Components
 
+How the product behaves where a situation comes back (what asks first, which surface a task opens
+in, an empty or failed panel, a row's actions and errors, work that takes time) is in its patterns,
+`docs/designs/patterns/`.
+
 - Button: `default` (ultramarine) for the one action a view is for; `secondary` for a quieter filled
   action; `outline` beside a primary; `ghost` for toolbar and panel actions (the most common);
   `destructive` for delete, apart from the others.
@@ -239,17 +243,9 @@ floating cards. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches a
   edge in {colors.ring} (the border and a 1px ring), the one part held to 3:1. A composer or a
   search that sits in a panel's chrome stays borderless until hovered.
 - Tabs: a segmented control (muted track, raised chip) to switch views inside a card.
-- Menu for actions on a thing; Popover for a few fields edited in place, reusing the inspector's
-  fields; Dialog for a task that needs the whole attention; Toast for a result elsewhere or an undo.
 - Tooltips: a short name and the keys. One that has more to say than a name (why a control is
   off, where a value comes from, what a status means) says it in a sentence or two, the
   name first when there is one. No arrows.
-- An empty panel's state is centred in it, a muted icon above its text and buttons. A panel whose
-  content didn't load says so in the same form: a muted alert icon, what didn't load in the
-  panel's words, the reason muted when known, Try again as its button; no red.
-- A row's actions are all in its ⋯ menu.
-- What can be undone runs at once with Undo in its toast; no confirm. A busy button shows a
-  spinner and its verb ("Committing…").
 - List rows sit 2px apart, so their fills never touch; a row's keyboard focus is the 2px ring
   around the whole row. Checkboxes and off switches are edged in {colors.muted-foreground}; a
   checkbox's focus is a 2px ring 2px off it.
@@ -261,11 +257,6 @@ floating cards. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches a
 - A settings dialog lists its sections under small muted labels of whose they are (You, the
   project, This computer), a search over them; a setting changed from its default has a reset
   arrow after its name.
-- A panel action with nothing to act on is not drawn, rather than drawn disabled.
-- An error tied to a row sits under it in full, across the row, on a 10% red box. A notice takes
-  the same place, muted, with a warning icon. A status that blocks the action (a conflict) is in
-  the foreground with a warning dot.
-- Skeleton rows are the foreground at 10%; a retry is named Try again.
 - A group's title is `font-heading-xsmall` in the foreground, its note under the title, at most
   28rem wide.
 

@@ -25,6 +25,7 @@ import {
   type TextStyle,
 } from "@ultrapaint/contracts/design-system";
 import type { PageList } from "@ultrapaint/contracts/pages";
+import { type Pattern, patternText } from "@ultrapaint/contracts/patterns";
 import { toldProductChoices } from "@ultrapaint/contracts/review";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
 import { listedTokens } from "@ultrapaint/contracts/token-table";
@@ -40,6 +41,7 @@ import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { GitService } from "../git.ts";
 import { PagesService } from "../pages.ts";
+import { PatternService } from "../patterns.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
@@ -158,6 +160,33 @@ ${listed.join("\n")}
 `;
 };
 
+/**
+ * The product's patterns as a designing agent is told them (ADR 0194): each by name and
+ * situation, read whole when its situation comes; and that a situation the product will meet
+ * again, which none covers, becomes one once designed. Nothing for a project in the default look.
+ */
+export const patternsBrief = (
+  patterns: readonly Pattern[],
+  ways: AgentWays,
+  designsDir: string
+) => {
+  const save = `A situation this product will meet on other screens, which no pattern covers: once you have
+designed it, save it as a pattern ${ways.savePattern(designsDir)}, the page you drew among its
+examples, and say in your reply that you did.`;
+  if (patterns.length === 0) {
+    return `
+This product has no patterns yet: how it handles a situation it meets on more than one screen
+(removing something, a long job, a form that saves). ${save}
+`;
+  }
+  return `
+Patterns of this product: how it handles a situation it meets on more than one screen. Before
+designing a situation one of them names, read it ${ways.readPattern(designsDir)}, and do what its
+decision says, with its components and words: it comes first, as the conventions do. ${save}
+${patterns.map((p) => `- ${p.name}: ${p.when}`).join("\n")}
+`;
+};
+
 const conventionsOf = (document: DesignDocument | null) =>
   document?.body.trim()
     ? `
@@ -182,9 +211,14 @@ export const forReviewOf = Effect.gen(function* () {
     ComponentService,
     (service) => service.components
   );
+  const patterns = yield* Effect.orElseSucceed(
+    Effect.flatMap(PatternService, (service) => service.patterns),
+    (): readonly Pattern[] => []
+  );
   return toldProductChoices(
     { path: document.path, sections: proseOf(parse(document.text)) },
-    catalogueOf(files).map((component) => componentLine(component))
+    catalogueOf(files).map((component) => componentLine(component)),
+    patterns.map(patternText)
   );
 }).pipe(Effect.withSpan("ProjectBriefing.forReview"));
 
@@ -498,6 +532,16 @@ export class ProjectBriefing extends Context.Service<
           Effect.flatMap(ComponentService, (service) => service.components),
           (): readonly ComponentFile[] => []
         );
+        const patterns = ds
+          ? patternsBrief(
+              yield* Effect.orElseSucceed(
+                Effect.flatMap(PatternService, (service) => service.patterns),
+                (): readonly Pattern[] => []
+              ),
+              ways,
+              settings.designsDir
+            )
+          : "";
         const catalogue = catalogueOf(files);
         const components = catalogue.slice(0, COMPONENT_LIMIT);
         const more = catalogue.length - components.length;
@@ -550,7 +594,7 @@ ${ds.tokenPreset === "detailed" ? `${DETAILED_NOTE}\n` : ""}${textStylesOf(ds)}`
     : `${DEFAULT_LOOK_NOTE}
 Design tokens of the default look: ${tokensOf(DEFAULT_LOOK)}
 `
-}${craft}${termsOf(skills, ways, settings.designsDir)}${conventions}
+}${craft}${termsOf(skills, ways, settings.designsDir)}${conventions}${patterns}
 ${
   components.length > 0
     ? `Components you can place, the project's own marked (app), a default slot *${more > 0 ? ` (${more} more: list them with the tools)` : ""}:

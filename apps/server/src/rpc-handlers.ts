@@ -27,6 +27,7 @@ import { ImplementationService } from "./services/implementation.ts";
 import { McpAccess } from "./services/mcp/access.ts";
 import { OutsideAgents } from "./services/outside-agents.ts";
 import { PagesService } from "./services/pages.ts";
+import { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
@@ -97,6 +98,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
     const skills = open.service(SkillsService);
     const figma = open.service(FigmaImportService);
     const components = open.service(ComponentService);
+    const patterns = open.service(PatternService);
     const implementation = open.service(ImplementationService);
     const variations = open.service(VariationsService);
     const rounds = open.service(VariationRounds);
@@ -276,6 +278,8 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "pages.list": () => pages((s) => s.list),
       "pages.rename": ({ id, name }) => pages((s) => s.rename(id, name)),
       "pages.setRoute": ({ id, route }) => pages((s) => s.setRoute(id, route)),
+      "patterns.list": () => patterns((p) => p.list),
+      "patterns.remove": ({ name }) => patterns((p) => p.remove(name)),
       "profile.get": () => profile.get,
       "profile.set": (input) => profile.set(input),
 

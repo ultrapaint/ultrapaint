@@ -1,6 +1,8 @@
 /**
  * Design system's panel (ADR 0045, 0185): the navigation of its board view, from the page canvas
- * or a board view alike. The Foundations the design system has data for, then the Guidelines, DESIGN.md's sections, with a search over the tokens;
+ * or a board view alike. The Foundations the design system has data for, then the Patterns (ADR
+ * 0194), how the product behaves, then the Guidelines, DESIGN.md's sections, with a search over
+ * the tokens;
  * the item open is lit, a click opens another. The Sync and `/init` are in its title, and the
  * Sync's view takes its place while the set-up is shown. A project with no design system of its
  * own sees the default look's foundations, and the ways to make its own (ADR 0062). A file of the
@@ -9,8 +11,18 @@
  * step the sync waits on) is Problems', on the rail (ADR 0106).
  */
 import { DESIGN_SYSTEM_FILE } from "@ultrapaint/contracts/design-system";
-import { ChevronDown, RefreshCw, Search, Wand2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import type { PatternEntry } from "@ultrapaint/contracts/patterns";
+import {
+  ChevronDown,
+  Ellipsis,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +35,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { patternsOf } from "../boards/pattern-boards.ts";
 import {
   foundationsOf,
   guidelinesOf,
@@ -35,12 +48,21 @@ import { NoFolder } from "../components/no-folder.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
 import { pickFigmaFile } from "../lib/import-figma.ts";
 import { openLookPage } from "../lib/look-page.ts";
+import {
+  changePatternWithAgent,
+  deletePattern,
+} from "../lib/pattern-actions.ts";
 import { reasonOf } from "../lib/problems.ts";
-import { makeSystemFromCode, startInit } from "../lib/start-thread.ts";
+import {
+  makeSystemFromCode,
+  startInit,
+  startTask,
+} from "../lib/start-thread.ts";
 import { openBoard, useBoard } from "../state/board.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";
 import { useLookPage } from "../state/look-page.ts";
+import { usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
 import { LookPanel } from "./look-panel.tsx";
 import { problemParts } from "./page-problem.ts";
@@ -106,6 +128,150 @@ const ItemRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
     ) : null}
   </button>
 );
+
+/** Opens a new chat with `/patterns` in its composer, for the person to send. */
+const writePatterns = () => startTask({ _tag: "Patterns" });
+
+/** A group's name with an action at its right: the Patterns' heading, with its +. */
+const HeadingWithAction = ({
+  children,
+  action,
+}: {
+  children: string;
+  action: ReactNode;
+}) => (
+  <div className="flex h-9 items-end pr-2 pl-4">
+    <h3 className="flex-1 pb-1.5 font-body-small text-muted-foreground">
+      {children}
+    </h3>
+    {action}
+  </div>
+);
+
+/**
+ * A pattern's row: an item row whose ⋯, shown on hover and while open, holds its actions
+ * (changing it with an agent, deleting it), as a row's actions are all in its menu.
+ */
+const PatternRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
+  <div className="group/pattern relative">
+    <ItemRow item={item} open={open} />
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={`${item.name}: more`}
+            className="absolute top-0.5 right-3 size-6 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover/pattern:opacity-100 data-[popup-open]:opacity-100"
+            size="icon"
+            variant="ghost"
+          >
+            <Ellipsis />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={() => changePatternWithAgent(item.name)}>
+          <Sparkles />
+          Change with an agent…
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => deletePattern(item.name)}
+          variant="destructive"
+        >
+          <Trash2 />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+);
+
+/** A pattern's file that does not read: listed with why, in its place among the patterns. */
+const PatternProblem = ({
+  file,
+  problem,
+}: {
+  file: string;
+  problem: string;
+}) => {
+  const designsDir = useProject((s) => s.settings?.designsDir);
+  const where = designsDir ? `${designsDir}/${file}` : file;
+  return (
+    <FileProblem
+      className="mx-2 my-1"
+      parts={problemParts(reasonOf(problem))}
+      role="alert"
+      title="Not a valid pattern."
+    >
+      Fix it in <span className="text-foreground">{where}</span>: agents are not
+      told it until then.
+    </FileProblem>
+  );
+};
+
+/** No patterns yet: what they are, and the way to have an agent write them. */
+const NoPatterns = () => (
+  <div className="mx-2 flex flex-col items-start gap-2 rounded-md px-2 py-1.5">
+    <p className="font-body-small text-muted-foreground">
+      How the product behaves in a situation it meets on many screens: removing
+      something, a form that saves, a long job.
+    </p>
+    <Button onClick={writePatterns} size="sm" variant="secondary">
+      Write them with an agent
+    </Button>
+  </div>
+);
+
+/**
+ * The Patterns (ADR 0194), between the Foundations and the Guidelines: those that read, then
+ * those that do not with why; with none yet, what they are and the way to have them written. A
+ * search keeps those whose words have it, and the group's name only while one does.
+ */
+const PatternsGroup = ({
+  entries,
+  loaded,
+  openItem,
+  query,
+}: {
+  entries: readonly PatternEntry[];
+  loaded: boolean;
+  openItem: string | null;
+  query: string;
+}) => {
+  const searching = query.trim() !== "";
+  const items = patternsOf(entries, query);
+  if (!loaded || (searching && items.length === 0)) {
+    return null;
+  }
+  const unread = searching
+    ? []
+    : entries.flatMap((e) =>
+        e.problem === undefined ? [] : [{ file: e.file, problem: e.problem }]
+      );
+  return (
+    <>
+      <HeadingWithAction
+        action={
+          <IconButton
+            className="mb-0.5 size-6 text-muted-foreground"
+            onClick={writePatterns}
+            tooltip="Write patterns with an agent"
+          >
+            <Plus />
+          </IconButton>
+        }
+      >
+        Patterns
+      </HeadingWithAction>
+      {entries.length === 0 ? <NoPatterns /> : null}
+      {items.map((item) => (
+        <PatternRow item={item} key={item.id} open={item.id === openItem} />
+      ))}
+      {unread.map((e) => (
+        <PatternProblem file={e.file} key={e.file} problem={e.problem} />
+      ))}
+    </>
+  );
+};
 
 /** While the list is read: rows in its shape. */
 const LoadingRows = () => (
@@ -177,6 +343,8 @@ export const DesignSystemList = () => {
   const openItem = useBoard((s) =>
     s.open?.view === "system" ? s.open.item : null
   );
+  const patternEntries = usePatterns((s) => s.entries);
+  const patternsLoaded = usePatterns((s) => s.loaded);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -184,6 +352,11 @@ export const DesignSystemList = () => {
       useDesignSystem.getState().load();
     }
   }, [configured, loaded]);
+  useEffect(() => {
+    if (configured && !patternsLoaded) {
+      usePatterns.getState().load();
+    }
+  }, [configured, patternsLoaded]);
 
   if (!configured) {
     return <NoFolder />;
@@ -206,6 +379,7 @@ export const DesignSystemList = () => {
   const foundations =
     loaded && !unread ? foundationsOf(designSystem, query) : [];
   const guidelines = loaded ? guidelinesOf(document, query) : [];
+  const patterns = patternsOf(patternEntries, query);
   const searching = query.trim() !== "";
 
   return (
@@ -236,7 +410,7 @@ export const DesignSystemList = () => {
             <Search />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label="Search tokens and guidelines"
+            aria-label="Search tokens, patterns and guidelines"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape" && query) {
@@ -257,11 +431,21 @@ export const DesignSystemList = () => {
         {foundations.map((item) => (
           <ItemRow item={item} key={item.id} open={item.id === openItem} />
         ))}
+        {loaded ? (
+          <PatternsGroup
+            entries={patternEntries}
+            loaded={patternsLoaded}
+            openItem={openItem}
+            query={query}
+          />
+        ) : null}
         {guidelines.length > 0 ? <Heading>Guidelines</Heading> : null}
         {guidelines.map((item) => (
           <ItemRow item={item} key={item.id} open={item.id === openItem} />
         ))}
-        {loaded && searching && foundations.length + guidelines.length === 0 ? (
+        {loaded &&
+        searching &&
+        foundations.length + patterns.length + guidelines.length === 0 ? (
           <PanelEmpty
             action={
               <Button
@@ -275,7 +459,8 @@ export const DesignSystemList = () => {
             icon={<Search />}
             title={`Nothing matches “${query.trim()}”`}
           >
-            Search by a token’s name or value, or a guideline’s words.
+            Search by a token’s name or value, or a pattern’s or guideline’s
+            words.
           </PanelEmpty>
         ) : null}
       </div>

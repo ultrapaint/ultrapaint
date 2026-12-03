@@ -24,6 +24,7 @@ import { nodeIn, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { useIsolation } from "../state/isolation.ts";
 import { showLeftPanel } from "../state/panels.ts";
+import { usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
 import { boardChipOf } from "./board-chip.ts";
 import { isAttached } from "./chat-link.ts";
@@ -95,6 +96,7 @@ export const useBoardChip = (): BoardAttachment | null => {
   const components = useComponents((s) => s.components);
   const designsDir = useProject((s) => s.settings?.designsDir);
   const editedOn = useIsolation((s) => s.isolated?.frame ?? null);
+  const patterns = usePatterns((s) => s.entries);
   return useMemo(
     () =>
       open && designsDir !== undefined
@@ -105,9 +107,20 @@ export const useBoardChip = (): BoardAttachment | null => {
             document,
             ds,
             editedOn,
+            patterns,
           })
         : null,
-    [open, pick, ds, document, catalogue, components, designsDir, editedOn]
+    [
+      open,
+      pick,
+      ds,
+      document,
+      catalogue,
+      components,
+      designsDir,
+      editedOn,
+      patterns,
+    ]
   );
 };
 

@@ -11,6 +11,7 @@ import {
 } from "@ultrapaint/contracts/components";
 import type { DesignFinding } from "@ultrapaint/contracts/design-system";
 import { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
+import { Pattern } from "@ultrapaint/contracts/patterns";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
@@ -20,6 +21,7 @@ import { Tool, Toolkit } from "effect/ai";
 import { CodeSide } from "../code-side.ts";
 import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
+import { PatternService } from "../patterns.ts";
 import { lookParts, memberLines } from "../threads/agent-docs.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { partNamed, summaryOf } from "./design-system-parts.ts";
@@ -53,6 +55,9 @@ const drawnLook = (look: SystemComponentFile | undefined) =>
 
 /** An agent's `edits`, typed loosely in the tool's schema, which the budget counts. */
 const decodeEdits = Schema.decodeUnknownEffect(Schema.Array(DesignSystemEdit));
+
+/** An agent's `patterns`, typed loosely in the tool's schema as `edits` are (ADR 0194). */
+const decodePatterns = Schema.decodeUnknownEffect(Schema.Array(Pattern));
 
 /** A finding of the DESIGN.md linter as one line an agent reads. */
 const findingLine = (f: DesignFinding) =>
@@ -93,6 +98,8 @@ const ReadDesignSystem = Tool.make("read_design_system", {
      * too big for one answer, to ask for instead.
      */
     parts: Schema.optional(Schema.Array(Schema.String)),
+    /** The patterns asked for (ADR 0194): every one, or the one named. */
+    patterns: Schema.optional(Json),
     problem: Schema.optional(Schema.String),
     /** The themes each token's values are given in, the default first. */
     themes: Schema.optional(Schema.Array(Schema.String)),
@@ -101,7 +108,7 @@ const ReadDesignSystem = Tool.make("read_design_system", {
 
 const WriteDesignSystem = Tool.make("write_design_system", {
   description:
-    'Save designSystem whole or edits to tokens (get_document_format "design-system"), and/or DESIGN.md whole as designMd. A token is color-primary, referenced $color-primary.',
+    'Save designSystem whole or token edits (get_document_format "design-system"), designMd (DESIGN.md) and patterns, each whole. $color-primary references token color-primary.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** The whole of DESIGN.md; the front-matter keys it leaves out are kept. */
@@ -110,10 +117,14 @@ const WriteDesignSystem = Tool.make("write_design_system", {
     designSystem: opt(AnyJson),
     /** The editor's operations on the tokens (`DesignSystemEdit`), made as one undo step. */
     edits: opt(Schema.Array(AnyObject)),
+    /** Patterns (`Pattern`, ADR 0194), each saved whole over the one of its name. */
+    patterns: opt(Schema.Array(AnyObject)),
   }),
   success: Schema.Struct({
     /** What the format's linter says, and values put back to the design system's. */
     findings: Schema.Array(Schema.String),
+    /** What a pattern's examples name that is not a page. */
+    notes: Schema.optional(Schema.Array(Schema.String)),
     saved: Schema.Boolean,
   }),
 }).annotateMerge(doing("destructive", { idempotent: true }));
@@ -194,6 +205,9 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
     const designSystem = <A, E extends { readonly message: string }>(
       f: (service: DesignSystemService["Service"]) => Effect.Effect<A, E>
     ) => reported(project.use(Effect.flatMap(DesignSystemService, f)));
+    const patternsDo = <A, E extends { readonly message: string }>(
+      f: (service: PatternService["Service"]) => Effect.Effect<A, E>
+    ) => reported(project.use(Effect.flatMap(PatternService, f)));
 
     return DesignSystemTools.of({
       get_component: Effect.fn("EditorTools.get_component")(function* ({
@@ -264,6 +278,7 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
       read_design_system: Effect.fn("EditorTools.read_design_system")(
         function* ({ part }) {
           const state = yield* designSystem((d) => d.get);
+          const patterns = yield* patternsDo((p) => p.patterns);
           // The sync's baselines are the tool's, and a write keeps them: an agent needs none.
           const read = {
             designMd: state.document?.text ?? null,
@@ -271,6 +286,7 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
             findings: (state.document?.findings ?? [])
               .filter((f) => f.severity !== "info")
               .map(findingLine),
+            patterns,
           };
           const problem = state.problem !== undefined && {
             problem: state.problem,
@@ -282,10 +298,11 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
           if ("refused" in answer) {
             return yield* missing(answer.refused);
           }
-          const { designSystem: given, ...rest } = answer;
+          const { designSystem: given, patterns: found, ...rest } = answer;
           return {
             ...rest,
             ...(given !== undefined && { designSystem: asJson(given) }),
+            ...(found !== undefined && { patterns: asJson(found) }),
             ...(!rest.problem && problem),
           };
         }
@@ -305,17 +322,38 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
       ),
 
       write_design_system: Effect.fn("EditorTools.write_design_system")(
-        function* ({ designMd, designSystem: input, edits: given }) {
+        function* ({
+          designMd,
+          designSystem: input,
+          edits: given,
+          patterns: patternsGiven,
+        }) {
           if (input !== undefined && given !== undefined) {
             return yield* missing(
               "give the whole design system or edits to it, not both"
             );
           }
-          if (input === undefined && given === undefined && !designMd) {
+          if (
+            input === undefined &&
+            given === undefined &&
+            !designMd &&
+            !patternsGiven?.length
+          ) {
             return yield* missing(
-              "nothing to save: give designSystem whole, edits to its tokens, or designMd"
+              "nothing to save: give designSystem whole, edits to its tokens, designMd or patterns"
             );
           }
+          const patterns =
+            patternsGiven === undefined
+              ? []
+              : yield* decodePatterns(patternsGiven).pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new ToolFailure({
+                        message: `a pattern is { name, when, decision: [{ if?, answer }], uses?, words?, do?, dont?, examples?: [{ page, caption }] }: ${error.message}`,
+                      })
+                  )
+                );
           const edits =
             given === undefined
               ? undefined
@@ -327,12 +365,23 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
                       })
                   )
                 );
-          const { findings } = yield* designSystem((d) =>
-            input === undefined
-              ? d.change({ document: designMd, edits })
-              : d.write(input, designMd)
-          );
-          return { findings: findings.map(findingLine), saved: true };
+          const { findings } =
+            input === undefined && edits === undefined && !designMd
+              ? { findings: [] }
+              : yield* designSystem((d) =>
+                  input === undefined
+                    ? d.change({ document: designMd, edits })
+                    : d.write(input, designMd)
+                );
+          const { notes } =
+            patterns.length === 0
+              ? { notes: [] }
+              : yield* patternsDo((p) => p.save(patterns));
+          return {
+            findings: findings.map(findingLine),
+            ...(notes.length > 0 && { notes }),
+            saved: true,
+          };
         }
       ),
     });

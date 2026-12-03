@@ -11,6 +11,10 @@ import {
   DESIGN_MD_FILE,
   DESIGN_SYSTEM_FILE,
 } from "@ultrapaint/contracts/design-system";
+import {
+  PATTERN_EXTENSION,
+  PATTERNS_DIR,
+} from "@ultrapaint/contracts/patterns";
 import type { Toolkit } from "effect/ai";
 import { DESIGN_TOKENS_FILE } from "../dtcg.ts";
 import type { AskUser } from "../mcp/ask-user.ts";
@@ -38,6 +42,14 @@ export type ToolNames = { readonly [N in ToolName]: N };
 export const TOOLS: ToolNames = new Proxy({} as ToolNames, {
   get: (_, name) => (typeof name === "string" ? name : undefined),
 });
+
+/**
+ * A pattern's shape as an agent writes one (ADR 0194): the same with the tools and without.
+ */
+const PATTERN_SHAPE = `{ name (the situation as the person would say it), when (it in one sentence),
+   decision: [{ if, answer }] in order, the first that holds taken, the last without if for
+   otherwise; uses (components, a variant after a colon), words (its labels and messages), do,
+   dont, examples: [{ page (a page file as listed), caption }] in the order its flow goes }`;
 
 /** The actions of the `handoff` tool. */
 export const HANDOFF_ACTIONS = [
@@ -209,6 +221,8 @@ export interface AgentWays {
   readonly questionTool: string;
   /** Where the design system is read, with DESIGN.md: a clause, "it" the design system. */
   readonly readDesignSystem: (designsDir: string) => string;
+  /** Reading one pattern whole (ADR 0194): a phrase after "read it", "it" the pattern. */
+  readonly readPattern: (designsDir: string) => string;
   /**
    * Reading what the stylesheets' theme declares: a step's text. `before` is what the tools say
    * of earlier work.
@@ -221,6 +235,8 @@ export interface AgentWays {
   readonly replyToComment: (canvas: string) => string;
   /** Saving the design system with DESIGN.md, and the formats it is written in: a step's text. */
   readonly saveDesignSystem: (designsDir: string) => string;
+  /** Saving patterns whole by name (ADR 0194): a phrase after "save it", "it" a pattern. */
+  readonly savePattern: (designsDir: string) => string;
   /**
    * Looking at the running application's screen to draw a page as it shows (ADR 0115), in the
    * design skill's words for what an agent may have (a browser, a view at a width): a step's text.
@@ -306,6 +322,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
   questionTool: TOOLS.ask_user,
   readDesignSystem: () =>
     `${TOOLS.read_design_system} gives a summary of it and DESIGN.md naming their parts, then each part you ask for`,
+  readPattern: () =>
+    `with ${TOOLS.read_design_system}, part "patterns:<its name>"`,
   readTheme: (
     stylesheets,
     before
@@ -321,6 +339,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
    taken out. ${TOOLS.get_document_format} with kind "design-system" has the JSON Schema of both
    shapes. The tool validates what it is given, puts the design system's values in DESIGN.md's front
    matter and tells you what is wrong; fix it and call it again. Do not write the two files by hand.`,
+  savePattern: () =>
+    `with ${TOOLS.write_design_system}'s patterns, whole: ${PATTERN_SHAPE}`,
   seeRunningScreen: `${SEE_RUNNING_SCREEN}; ${TOOLS.get_screenshot} shows the page as you
    redraw it, at the same widths, to compare. Where you can see neither, update the page from
    the code alone.`,
@@ -379,6 +399,8 @@ page format: ${pageSchema()}`,
   questionTool: "your own question tool",
   readDesignSystem: (designsDir) =>
     `it is ${designsDir}/${DESIGN_SYSTEM_FILE}, every token's value in ${designsDir}/${DESIGN_TOKENS_FILE}, and ${DESIGN_MD_FILE} at the root of the repository`,
+  readPattern: (designsDir) =>
+    `in ${designsDir}/${PATTERNS_DIR}/, its name's slug${PATTERN_EXTENSION}`,
   readTheme: (stylesheets, before) =>
     `Read the stylesheets the code's tokens are in (${stylesheets})
    and their @theme blocks.${before}`,
@@ -392,6 +414,8 @@ page format: ${pageSchema()}`,
    its tokens. Put every token's value in ${DESIGN_SYSTEM_FILE}, and delete
    ${designsDir}/${DESIGN_TOKENS_FILE} if there is one: the values the editor saved
    last are there, and they win over the ones you write.`,
+  savePattern: (designsDir) =>
+    `as ${designsDir}/${PATTERNS_DIR}/<its name's slug>${PATTERN_EXTENSION}, JSON: ${PATTERN_SHAPE}`,
   seeRunningScreen: `${SEE_RUNNING_SCREEN}. Where you can see neither, update the page from the
    code alone.`,
   setLooks: (

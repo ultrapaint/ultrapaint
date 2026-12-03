@@ -3,10 +3,11 @@
  * names every part as it is asked for, then the part an agent asks for. A part is a key of
  * `design-system.json` (`colors`, `color` too), one of its groups (`colors:Brand`,
  * `typography:sizes`), `textStyles`, `designMd` or one of its sections (`designMd:Colors`), or
- * `findings`. A part past `WHOLE_LIMIT` is answered with its groups to ask for instead, never
+ * `findings`, or `patterns` and one of them (`patterns:Remove something`, ADR 0194). A part past `WHOLE_LIMIT` is answered with its groups to ask for instead, never
  * cut; one without groups is given whole.
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { type Pattern, samePattern } from "@ultrapaint/contracts/patterns";
 import { parse } from "@ultrapaint/design-md/parse";
 import { WHOLE_LIMIT } from "../threads/task-text.ts";
 
@@ -141,6 +142,8 @@ export interface DesignSystemRead {
   readonly designMd: string | null;
   readonly designSystem: DesignSystem | null;
   readonly findings: readonly string[];
+  /** The patterns that read (ADR 0194). */
+  readonly patterns?: readonly Pattern[];
 }
 
 /** How many findings the summary gives; `findings` gives every one. */
@@ -154,6 +157,7 @@ export const summaryOf = ({
   designMd,
   designSystem,
   findings,
+  patterns = [],
 }: DesignSystemRead) => {
   const sections = designMd === null ? [] : parse(designMd).sections;
   const linesWith = (line: (part: Part) => string) => [
@@ -164,6 +168,11 @@ export const summaryOf = ({
       ? ["no DESIGN.md yet"]
       : [
           `designMd${sections.length > 0 ? `: ${sections.map((s) => `designMd:${s.heading}`).join("; ")}` : ""}`,
+        ]),
+    ...(patterns.length === 0
+      ? ["no patterns yet"]
+      : [
+          `patterns (${patterns.length}), each read before designing its situation: ${patterns.map((p) => `patterns:${p.name} (${p.when})`).join("; ")}`,
         ]),
     ...(findings.length > SUMMARY_FINDINGS
       ? [
@@ -191,6 +200,32 @@ export const summaryOf = ({
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** Every pattern (`patterns`), or the one named (`patterns:<name>`), or why there is none. */
+const patternsNamed = (
+  patterns: readonly Pattern[],
+  name: string
+): { readonly patterns: readonly Pattern[] } | { readonly refused: string } => {
+  if (name === "") {
+    return { patterns };
+  }
+  const pattern = patterns.find((p) => samePattern(p.name, name));
+  return pattern
+    ? { patterns: [pattern] }
+    : {
+        refused: `no pattern ${name}; the patterns are ${patterns.map((p) => p.name).join(", ") || "none yet"}`,
+      };
+};
+
+/** The parts that are no tokens' nor DESIGN.md's: the linter's findings, the patterns. */
+const besideTokens = (read: DesignSystemRead, key: string, inner: string) => {
+  if (sameName(key, "findings")) {
+    return { findings: read.findings };
+  }
+  return sameName(key, "patterns")
+    ? patternsNamed(read.patterns ?? [], inner)
+    : null;
+};
+
 /**
  * The part named `name` (in any case), or why there is none: the parts there are. A part past
  * `WHOLE_LIMIT` with groups is answered with them.
@@ -204,6 +239,7 @@ export const partNamed = (
       readonly designSystem?: Readonly<Record<string, unknown>>;
       readonly findings?: readonly string[];
       readonly parts?: readonly string[];
+      readonly patterns?: readonly Pattern[];
       readonly problem?: string;
     }
   | { readonly refused: string } => {
@@ -212,8 +248,9 @@ export const partNamed = (
   // A token kind as the story first named it: `color`, `color:Brand`.
   const key = sameName(given, "color") ? "colors" : given;
   const asked = inner === "" ? key : `${key}:${inner}`;
-  if (sameName(key, "findings")) {
-    return { findings: read.findings };
+  const beside = besideTokens(read, key, inner);
+  if (beside) {
+    return beside;
   }
   if (sameName(key, "designMd") && read.designMd !== null) {
     if (inner === "") {
@@ -252,6 +289,7 @@ export const partNamed = (
         p.groups.length > 0 ? `${p.name} (or ${p.name}:<group>)` : p.name
       ),
       ...(read.designMd === null ? [] : ["designMd (or designMd:<heading>)"]),
+      "patterns (or patterns:<name>)",
       "findings",
     ];
     return {

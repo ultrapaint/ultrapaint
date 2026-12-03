@@ -38,6 +38,11 @@ import {
   type PageSize,
 } from "../boards/library-boards.ts";
 import { lookBoards } from "../boards/look-boards.ts";
+import {
+  isPatternItem,
+  patternBoards,
+  patternOfItem,
+} from "../boards/pattern-boards.ts";
 import { pickOfId } from "../boards/pick.ts";
 import {
   type Board,
@@ -68,6 +73,7 @@ import {
   useIsolation,
 } from "../state/isolation.ts";
 import { LOOK_ITEM, useLookPage } from "../state/look-page.ts";
+import { useExamples, usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
 import { select, useSelectedIn } from "../state/selection.ts";
 import { stepInto } from "../state/tree.ts";
@@ -109,9 +115,16 @@ const useBoards = (open: BoardPlace): Boards => {
   const dials = useLookPage((s) => s.dials);
   const drawn = useOverviewWidths(open, catalogue);
   const page = usePlacingPage(open);
+  const patterns = usePatterns((s) => s.entries);
+  const pattern =
+    open.view === "system" ? patternOfItem(patterns, open.item) : undefined;
+  const examples = useExamples(pattern);
   return useMemo(() => {
     if (open.view === "system" && open.item === LOOK_ITEM) {
       return lookBoards(dials);
+    }
+    if (open.view === "system" && isPatternItem(open.item)) {
+      return patternBoards(pattern, examples);
     }
     return open.view === "system"
       ? systemBoards(open.item, ds, withGuideDraft(document, guideDraft))
@@ -132,6 +145,8 @@ const useBoards = (open: BoardPlace): Boards => {
     drawn,
     dials,
     page,
+    pattern,
+    examples,
   ]);
 };
 
@@ -241,11 +256,12 @@ const withGuideDraft = (
 /** What the item open is called: over its boards, in its inspector. */
 export const useItemName = (open: BoardPlace) => {
   const document = useDesignSystem((s) => s.document);
+  const patterns = usePatterns((s) => s.entries);
   if (open.view === "system" && open.item === LOOK_ITEM) {
     return "Samples";
   }
   if (open.view === "system") {
-    return systemItemName(open.item, document);
+    return systemItemName(open.item, document, patterns);
   }
   return open.item === OVERVIEW ? "Overview" : open.item;
 };
@@ -303,14 +319,20 @@ export const BoardCanvas = ({ open }: { open: BoardPlace }) => {
 };
 
 /**
- * What a board is drawn in: its theme (Color's own, a board a theme, else the switch's), and the
- * design's text colour, taken in that theme as a page's is.
+ * What a board is drawn in: its theme (Color's own, a board a theme, a pattern's example its
+ * page's, else the switch's), and the design's text colour, taken in that theme as a page's is;
+ * a page a board draws, in what its canvas draws its pages in.
  */
 const useBoardDefaults = (board: Board) => {
   const theme = useBoard((s) => board.theme ?? s.theme);
+  const page = board.defaults;
   return useMemo(
-    () => ({ color: "$color-foreground", ...(theme && { theme }) }),
-    [theme]
+    () => ({
+      color: "$color-foreground",
+      ...page,
+      ...(theme && { theme }),
+    }),
+    [theme, page]
   );
 };
 

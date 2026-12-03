@@ -69,6 +69,15 @@ refactor and the board view left.
   a description, a token added, taken out or moved, a group added or renamed, a text style set
   or taken out) applied by design-document's `applyEdits` in one undo step. This is the one
   operation language for values: Sync gives what it takes as operations too (`editsOf`).
+- **Pattern**: how the product handles a situation it meets on more than one screen (removing
+  something, a long job, a form that saves), a part of the design system of its own (ADR 0194):
+  `<designs>/patterns/<slug>.pattern.json` (contracts' `Pattern`). Its **situation** is `when`;
+  its **decision** is ordered **cases** (`if`, `answer`), the first that holds taken, one without
+  `if` the otherwise; `uses`, `words`, `do` and `dont` say what it is made of and says; its
+  **examples** are pages that show it, in order, its flow. An agent is told each by name and
+  situation and reads the one its task meets (`read_design_system`, `patterns:<name>`); listed
+  under Patterns in the Design system place, each opened as its boards.
+  _Avoid_: behaviour, recipe, flow (alone), interaction spec.
 - **Token**: a named value of the design system (`color-primary`, `text-xl`, `radius-md`), of a
   **kind** its name's prefix says. The **token table** (contracts' `token-table`) says which list
   of the design system holds each kind; the **spacing base** is the token named `spacing`. The

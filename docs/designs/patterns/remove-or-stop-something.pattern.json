@@ -1,0 +1,46 @@
+{
+  "name": "Remove or stop something",
+  "when": "The person deletes, removes or stops something: a page, a token, a component, a chat, an agent's run, a project with work under way.",
+  "decision": [
+    {
+      "if": "It can be undone: a design file (a page, a component, a token, a pattern)",
+      "answer": "It goes at once, and a toast says what went, with Undo. No dialog."
+    },
+    {
+      "if": "It cannot be undone, or it stops work under way (a chat, an agent's run, a project an agent works in)",
+      "answer": "A dialog asks first: its title the question with the thing's name, its text what is lost, then Cancel and the verb. The menu item that opens it ends in an ellipsis (Delete chat…)."
+    }
+  ],
+  "uses": [
+    "Menu",
+    "Toast",
+    "Dialog",
+    "Button: outline",
+    "Button: destructive"
+  ],
+  "words": [
+    "Deleted “Checkout”",
+    "Undo",
+    "Delete chat…",
+    "Close docs-site?",
+    "Closing the project stops it."
+  ],
+  "do": [
+    "Name the thing in the toast and the dialog's title.",
+    "Say in the dialog what stops or is lost, in one sentence."
+  ],
+  "dont": [
+    "Ask before something one Undo takes back.",
+    "Label the buttons Yes and No, or OK."
+  ],
+  "examples": [
+    {
+      "caption": "Delete chat… ends in an ellipsis: it asks first",
+      "page": "chat/8-header-menu.page.json"
+    },
+    {
+      "caption": "Closing a project an agent works in names what stops",
+      "page": "projects/5-close.page.json"
+    }
+  ]
+}

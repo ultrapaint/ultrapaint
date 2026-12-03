@@ -22,6 +22,10 @@ import {
   DESIGN_SYSTEM_FILE,
 } from "@ultrapaint/contracts/design-system";
 import { IMPLEMENTATION_FILE } from "@ultrapaint/contracts/implementation";
+import {
+  PATTERN_EXTENSION,
+  PATTERNS_DIR,
+} from "@ultrapaint/contracts/patterns";
 import { VARIATIONS_EXTENSION } from "@ultrapaint/contracts/variations";
 import { isPageFile } from "@ultrapaint/design-document/tree";
 import { CANVAS_FILE, CANVASES_FILE } from "@ultrapaint/shared/canvas";
@@ -55,6 +59,7 @@ export const DESIGN_KINDS = [
   "implementation",
   "notes",
   "page",
+  "pattern",
   "tokens",
   "variations",
 ] as const;
@@ -118,6 +123,9 @@ export const kindOf = (rel: string): DesignKind | null => {
   }
   if (inDir(COMPONENTS_DIR) && name.endsWith(COMPONENT_EXTENSION)) {
     return "component";
+  }
+  if (inDir(PATTERNS_DIR) && name.endsWith(PATTERN_EXTENSION)) {
+    return "pattern";
   }
   const atTheRoot: Readonly<Record<string, DesignKind>> = {
     [CANVASES_FILE]: "canvases",

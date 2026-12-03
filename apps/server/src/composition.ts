@@ -43,6 +43,7 @@ import { OutsideAgents } from "./services/outside-agents.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
 import { PagesService } from "./services/pages.ts";
+import { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
@@ -127,7 +128,12 @@ export const projectLayer = (
     Layer.provideMerge(ImplementationService.layer),
     // The Code tab writes a node with the design system's classes and the components' slots.
     Layer.provideMerge(
-      Layer.mergeAll(DesignSystemService.layer, SkillsService.layer)
+      Layer.mergeAll(
+        DesignSystemService.layer,
+        SkillsService.layer,
+        // The patterns: how the product behaves, one file each (ADR 0194).
+        PatternService.layer
+      )
     ),
     // The components: a system component's look as the design says it, an app component's tree
     // (ADR 0041).

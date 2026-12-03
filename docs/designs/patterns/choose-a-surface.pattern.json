@@ -1,0 +1,52 @@
+{
+  "name": "Choose a surface",
+  "when": "Something the person starts opens somewhere: actions on a thing, a few fields, a whole task, a result to tell.",
+  "decision": [
+    {
+      "if": "It is a list of actions on a thing",
+      "answer": "A menu, from the thing's ⋯ or a right-click on it."
+    },
+    {
+      "if": "It edits a few fields of what is selected",
+      "answer": "A popover under the control that opened it, made of the inspector's own fields."
+    },
+    {
+      "if": "It needs the whole attention, or cannot be undone",
+      "answer": "A dialog."
+    },
+    {
+      "if": "It tells the result of an action, or offers Undo",
+      "answer": "A toast."
+    },
+    {
+      "answer": "In the panel or the page where the person already is."
+    }
+  ],
+  "uses": [
+    "Menu",
+    "Popover",
+    "Dialog",
+    "Toast"
+  ],
+  "do": [
+    "Reuse the inspector's fields in a plain popover."
+  ],
+  "dont": [
+    "Open a dialog from a dialog.",
+    "Draw a bespoke diagram where the fields would do."
+  ],
+  "examples": [
+    {
+      "caption": "A project's actions in its menu",
+      "page": "projects/2b-project-menu.page.json"
+    },
+    {
+      "caption": "Padding and margin in a popover of the sidebar's fields",
+      "page": "redesign/spacing-popover.page.json"
+    },
+    {
+      "caption": "Quitting with agents at work takes a dialog",
+      "page": "projects/6-quit.page.json"
+    }
+  ]
+}

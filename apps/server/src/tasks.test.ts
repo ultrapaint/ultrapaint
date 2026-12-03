@@ -683,11 +683,15 @@ describe("/init's roles and looks of the system components (UP-226)", () => {
     );
 
     it.effect(
-      "ends on the seventh step, Define's word on DESIGN.md in the step that writes it",
+      "ends /init on its patterns then a summary, Define on its seventh step, its word on DESIGN.md in the step that writes it",
       () =>
         Effect.gen(function* () {
           const [init, define] = yield* importing;
-          assert.include(init, "7. End with a short summary");
+          assert.include(
+            init,
+            "7. Write the product's patterns: how it handles a situation it meets on more than one screen."
+          );
+          assert.include(init, "8. End with a short summary");
           assert.include(define, "7. End by calling finish_setup_step");
           assert.match(define, DEFINE_DESIGN_MD_RE);
         })
@@ -1750,6 +1754,7 @@ describe("the editor's tools in what an agent is told", () => {
     ],
     ImportFigma: [{ _tag: "ImportFigma" }],
     Init: [{ _tag: "Init" }],
+    Patterns: [{ _tag: "Patterns" }],
     Redraw: [{ _tag: "Redraw", canvas: "" }],
     Setup: [{ _tag: "Setup" }],
     SetupStep: [

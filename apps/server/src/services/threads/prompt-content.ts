@@ -131,6 +131,8 @@ const PICK_TEXT: Record<
     `The user has picked the colour group ${a.name} of the design system${now}, kept in ${a.file}. Changes should target this group's tokens unless told otherwise.`,
   guideline: (a, now) =>
     `The user is looking at the section "${a.name}" of ${a.file}, the design system's guidelines${now}. Changes should target this section unless told otherwise.`,
+  pattern: (a, now) =>
+    `The user is looking at the pattern "${a.name}"${now}, kept in ${a.file}: how the product handles that situation on every screen. Changes should target this pattern, saved whole, unless told otherwise.`,
   systemComponent: systemComponentText,
   textStyle: (a, now) =>
     `The user has picked the text style ${a.name} of the design system${now}, kept in ${a.file}. Changes should target this text style unless told otherwise.`,

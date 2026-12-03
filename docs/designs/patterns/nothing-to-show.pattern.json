@@ -1,0 +1,43 @@
+{
+  "name": "Nothing to show",
+  "when": "A panel or a list is still loading, has nothing yet, finds nothing for a search, or failed to load.",
+  "decision": [
+    {
+      "if": "It is still loading",
+      "answer": "Skeleton rows in the list's shape, the foreground at 10%."
+    },
+    {
+      "if": "Its content didn't load",
+      "answer": "Centred: a muted alert icon, what didn't load in the panel's words, the reason muted when known, and Try again. No red."
+    },
+    {
+      "if": "A search or a filter found nothing",
+      "answer": "Say that nothing matches the words typed, with the way to clear them."
+    },
+    {
+      "answer": "Centred: a muted icon, what will be here, and the one button that makes the first."
+    }
+  ],
+  "uses": [
+    "Button: secondary"
+  ],
+  "words": [
+    "Try again",
+    "Nothing matches “zoom out of”",
+    "No shortcut"
+  ],
+  "dont": [
+    "Offer to make the first one while a search hides what there is.",
+    "Colour a failure red when nothing is at risk."
+  ],
+  "examples": [
+    {
+      "caption": "A search of the shortcuts that finds nothing",
+      "page": "settings/states.page.json"
+    },
+    {
+      "caption": "A project that didn't open: what failed, why, Try again",
+      "page": "loading/3c-ssh-failed.page.json"
+    }
+  ]
+}

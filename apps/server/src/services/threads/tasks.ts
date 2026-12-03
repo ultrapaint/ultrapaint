@@ -28,6 +28,7 @@ import { makeSyncTasks } from "./sync-tasks.ts";
 import {
   DESIGN_MD_GUIDE,
   needsTools,
+  patternsSteps,
   TaskFailure,
   userAdds,
 } from "./task-text.ts";
@@ -195,16 +196,43 @@ export class AgentTasks extends Context.Service<
             })
           );
 
+        /** How the patterns are written, in this agent's ways (ADR 0194). */
+        const patternsOf = () =>
+          project.use(
+            Effect.map(RepoPaths, ({ settings }) =>
+              patternsSteps({
+                askUser: ways.askUser,
+                read: ways.readPattern(settings.designsDir),
+                save: ways.savePattern(settings.designsDir),
+              })
+            )
+          );
+
         /** `/init`: the repository's design system imported, in the steps above. */
         const init = (extra: string | undefined) =>
           Effect.map(
-            importSteps(),
-            (steps) => `<ultrapaint-task command="init">
+            Effect.all([importSteps(), patternsOf()]),
+            ([steps, patternSteps]) => `<ultrapaint-task command="init">
 Import this repository's design system into Ultrapaint, so that designs are drawn with its
 tokens and every agent knows its conventions. Only Tailwind v4 is supported.
 
 ${steps}
-7. End with a short summary: what you wrote, and what you were unsure of.
+7. Write the product's patterns: how it handles a situation it meets on more than one screen.
+${patternSteps}
+8. End with a short summary: what you wrote, and what you were unsure of.
+${userAdds(extra)}</ultrapaint-task>`
+          );
+
+        /** `/patterns`: the product's patterns written, or the one the user names (ADR 0194). */
+        const patterns = (extra: string | undefined) =>
+          Effect.map(
+            patternsOf(),
+            (steps) => `<ultrapaint-task command="patterns">
+Write this product's patterns: how it handles a situation it meets on more than one screen, so
+every screen designed from now on handles it the same way.${extra ? " Where the user names one situation, write that one alone." : ""}
+
+${steps}
+f. End with a short summary: the patterns you saved, and what you were unsure of.
 ${userAdds(extra)}</ultrapaint-task>`
           );
 
@@ -225,6 +253,8 @@ ${userAdds(extra)}</ultrapaint-task>`
                 : yield* folderSetup(request.extra);
             case "Init":
               return yield* init(request.extra);
+            case "Patterns":
+              return yield* patterns(request.extra);
             case "Implement":
               return yield* pageTasks.implement(request);
             case "Adopt":

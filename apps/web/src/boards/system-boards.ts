@@ -1,7 +1,8 @@
 /**
  * Design system's places and their boards (ADR 0045): the Foundations the design system has data
- * for and the Guidelines, DESIGN.md's sections, each an item of the board view, and the boards it
- * opens as, generated documents the canvas's renderer draws. Pure: the board view and its list
+ * for, the Patterns (`pattern-boards.ts`, ADR 0194) and the Guidelines, DESIGN.md's sections,
+ * each an item of the board view, and the boards it opens as, generated documents the canvas's
+ * renderer draws. Pure: the board view and its list
  * read them, the tests too.
  *
  * Color's boards are `color-boards.ts`'s, the other foundations' `foundation-boards.ts`'s; a
@@ -14,16 +15,21 @@ import type {
   DesignSystem,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
+import type { PageDefaults } from "@ultrapaint/contracts/pages";
+import type { PatternEntry } from "@ultrapaint/contracts/patterns";
 import type { TokenKind } from "@ultrapaint/contracts/tokens";
 import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { sheet, tokensFound, UI_FONT } from "./board-nodes.ts";
 import { colorBoards } from "./color-boards.ts";
 import { foundationBoards } from "./foundation-boards.ts";
+import { patternOfItem } from "./pattern-boards.ts";
 
 /** A board of an item: a generated document drawn as a frame, named within the item. */
 export interface Board {
   /** A stylesheet of its own, for what a document cannot say: an easing's animation (B12). */
   readonly css?: string;
+  /** What a page it draws is drawn in, as its canvas draws it: a pattern's example (ADR 0194). */
+  readonly defaults?: PageDefaults;
   /**
    * An app component's instance it draws, whose tree a click edits in place there, the
    * edits landing on the member it is drawn with (its own fields for none).
@@ -142,10 +148,12 @@ export const guidelinesOf = (
 /** What an item of Design system is called, for the board's title and Back; its id if unknown. */
 export const systemItemName = (
   item: string,
-  document: DesignDocument | null
+  document: DesignDocument | null,
+  patterns: readonly PatternEntry[] = []
 ): string =>
   FOUNDATIONS.find((f) => f.id === item)?.name ??
   document?.sections.find((s) => guidelineId(s.heading) === item)?.heading ??
+  patternOfItem(patterns, item)?.name ??
   item;
 
 // ---- Boards ----

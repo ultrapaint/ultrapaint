@@ -789,6 +789,7 @@ describe("the editor's requests on a project", () => {
           [
             "setup",
             "init",
+            "patterns",
             "implement",
             "update-from-code",
             "import-figma",

@@ -19,6 +19,12 @@ const Extra = Schema.optional(Schema.String);
 const InitTask = Schema.TaggedStruct("Init", { extra: Extra });
 
 /**
+ * `/patterns`: the product's patterns written (ADR 0194), how it handles a situation it meets on
+ * more than one screen, from what its screens and code already do; the extra names one.
+ */
+const PatternsTask = Schema.TaggedStruct("Patterns", { extra: Extra });
+
+/**
  * `/setup`: a folder opened for the first time set up to design in (ADR 0062): where its designs
  * go and the application's stylesheet, checked against the code and saved to its configuration.
  */
@@ -116,6 +122,7 @@ export type SyncTask = typeof SyncTask.Type;
 export const TaskRequest = Schema.Union([
   SetupTask,
   InitTask,
+  PatternsTask,
   ImplementTask,
   AdoptTask,
   UpdateFromCodeTask,
@@ -144,6 +151,7 @@ export const taskPurpose = (request: TaskRequest): ThreadPurpose =>
 export const toldTheDesignSkill = (request: TaskRequest): boolean => {
   switch (request._tag) {
     case "Init":
+    case "Patterns":
     case "ImportFigma":
     case "Redraw":
     case "Variations":
@@ -259,6 +267,15 @@ const COMMANDS: readonly Command[] = [
     parse: (argument) => ({ _tag: "Init", ...given("extra", argument) }),
     print: (request) => [request.extra],
     requests: ["Init"],
+  }),
+  command({
+    argument: "[situation]",
+    description:
+      "Write the product's patterns: how it handles a situation it meets on more than one screen, such as removing something or a form that saves",
+    name: "patterns",
+    parse: (argument) => ({ _tag: "Patterns", ...given("extra", argument) }),
+    print: (request) => [request.extra],
+    requests: ["Patterns"],
   }),
   command({
     argument: "<page | component> | --adopt [canvas | page…]",

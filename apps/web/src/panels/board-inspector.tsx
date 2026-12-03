@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { OVERVIEW } from "../boards/library-boards.ts";
+import { isPatternItem } from "../boards/pattern-boards.ts";
 import { type DesignSystemPick, designSystemPickOf } from "../boards/pick.ts";
 import { isGuideline } from "../boards/system-boards.ts";
 import { useItemName } from "../canvas/board-canvas.tsx";
@@ -46,6 +47,7 @@ import { ComponentImplementation } from "./code-implementation.tsx";
 import { GuidelineEditor } from "./guideline-editor.tsx";
 import { InspectedKey } from "./inspector-fields.tsx";
 import { LookInspector } from "./look-inspector.tsx";
+import { PatternInspector } from "./pattern-inspector.tsx";
 import {
   FoundationActions,
   GroupInspector,
@@ -60,6 +62,9 @@ const useKind = (open: BoardPlace) => {
     s.catalogue.some((c) => c.name === open.item && c.importFrom === APP_FROM)
   );
   if (open.view === "system") {
+    if (isPatternItem(open.item)) {
+      return "Pattern";
+    }
     return isGuideline(open.item) ? "Guideline" : "Foundation";
   }
   if (open.item === OVERVIEW) {
@@ -153,6 +158,9 @@ const SystemBody = ({
   const document = useDesignSystem((s) => s.document);
   if (isGuideline(open.item)) {
     return <GuidelineEditor document={document} item={open.item} />;
+  }
+  if (isPatternItem(open.item)) {
+    return <PatternInspector item={open.item} />;
   }
   if (!ds) {
     return (

@@ -744,7 +744,8 @@ const cutTo = (text: string, length: number) => {
  * section in its order as the designer is told it (design-md's `proseOf`: no front matter, no
  * token blocks), past `DESIGN_MD_LIMIT` each long section cut evenly from its end and saying so;
  * and the design system's components, one line each as the designer is given them
- * (`componentLine`), the first `COMPONENT_LIMIT` and a count of the rest. Nothing without a
+ * (`componentLine`), the first `COMPONENT_LIMIT` and a count of the rest; and its patterns (ADR
+ * 0194), each as plain text (`patternText`), up to `PATTERNS_LIMIT`. Nothing without a
  * DESIGN.md that says something: the review reads as it did. The lab tells its reviewers the same
  * once it adopts it.
  */
@@ -753,7 +754,8 @@ export const toldProductChoices = (
     readonly path: string;
     readonly sections: readonly ProseSection[];
   } | null,
-  components: readonly string[]
+  components: readonly string[],
+  patterns: readonly string[] = []
 ): string => {
   const sections = (designMd?.sections ?? []).filter((s) => s.text !== "");
   if (designMd === null || sections.length === 0) {
@@ -791,6 +793,36 @@ export const toldProductChoices = (
           ...shown.map((line) => `- ${line}`),
           "</components>",
         ]),
+    ...patternsTold(patterns),
     "",
   ].join("\n");
+};
+
+/** How much of the patterns a review model is told: past it, the rest by their first line. */
+const PATTERNS_LIMIT = 6000;
+
+/**
+ * The patterns as a review model is told them (ADR 0194): each whole while they fit, the rest by
+ * their name and situation; a page that handles a pattern's situation another way is a finding.
+ */
+const patternsTold = (patterns: readonly string[]): string[] => {
+  if (patterns.length === 0) {
+    return [];
+  }
+  let room = PATTERNS_LIMIT;
+  const told = patterns.map((text) => {
+    if (text.length <= room) {
+      room -= text.length;
+      return text;
+    }
+    return text.split("\n")[0] ?? text;
+  });
+  return [
+    "",
+    "Its patterns: how the product handles a situation it meets on more than one screen. A page that handles one of these situations another way than its pattern decides is a finding, citing the pattern.",
+    "",
+    "<patterns>",
+    told.join("\n\n"),
+    "</patterns>",
+  ];
 };

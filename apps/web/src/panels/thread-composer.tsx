@@ -26,6 +26,7 @@ import {
   Paperclip,
   SquareDashedMousePointer,
   Type,
+  Workflow,
 } from "lucide-react";
 import {
   type ChangeEvent,
@@ -903,6 +904,8 @@ const BoardIcon = ({ chip }: { chip: Chip & { kind: "board" } }) => {
       return <Type />;
     case "guideline":
       return <BookText />;
+    case "pattern":
+      return <Workflow />;
     case "systemComponent":
     case "appComponent":
       return <Component />;
