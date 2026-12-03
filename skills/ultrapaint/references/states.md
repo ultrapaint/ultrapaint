@@ -56,8 +56,10 @@ it reaches hundreds. A short one opens in a dialog or expands in place. The way 
 link or a quiet text button in the product's voice, never a pager in a side card. The count beside
 a title is the total, not the rows drawn.
 
-A list that can outgrow its place is checked at its most: draw the region crowded beside the usual
-one ("Contacts, crowded") or cap it in the code, so the cap is seen.
+Before you finish, look at the page with each list at its most, then with each empty: swap its
+data for the look, find every list that runs its place long (a side column scrolling twice, a feed
+pushing the rest below the fold), give it a way past what fits, and put the data back. The look is
+yours; the page you hand over stays at its usual count.
 
 ## Controls show their states
 
