@@ -8,8 +8,9 @@ public page.
 Use the names the design system has for its semantic tokens. Two forms are common:
 
 - **Roles**, as shadcn names them: `background`, `foreground`, `card`, `popover`, `muted` and
-  `muted-foreground`, `border`, `input`, `ring`, `primary`, `secondary`, `destructive`, each with
-  its `-foreground` pair, and the chart colours.
+  `muted-foreground`, with `faint-foreground` (and `base-foreground` on a technical product) for
+  the text levels shadcn does not name, `border`, `input`, `ring`, `primary`, `secondary`,
+  `destructive`, each with its `-foreground` pair, and the chart colours.
 - **By property and meaning**, grouped text, background and border (`text-color-subtle`,
   `background-color-danger-subtle`, `border-color-focus`), each meaning with its subtle and bold
   steps where screens need them. A property takes only its own group: a background token never

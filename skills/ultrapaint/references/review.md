@@ -159,7 +159,8 @@ each gap. A row that matches is a finding: report where it is, the row's id and 
 | T13 | A light weight at `14px` | `400` or heavier |
 | T14 | Uppercase display of `40px` and up tracked wide | `0` or tighter |
 | T15 | A description under a heading in the foreground colour | Muted |
-| T16 | Group labels in the same small muted style as the counts or descriptions under them | Weight or space above the label; muted plays at most two roles in a region |
+| T16 | Group labels in the same small muted style as the counts or descriptions under them | Weight or space above the label; a text level plays at most two roles in a region |
+| T21 | A timestamp, a count or an id in the same grey as the description beside it | Faint for what is found only when looked for; muted for what is read in passing |
 | T17 | `...` or straight quotes in prose | `…` and curly quotes |
 | T18 | Capitals typed into the text | Sentence case, uppercase from the style |
 | T19 | Names in a list in the body weight, as light as their metadata | The label style |

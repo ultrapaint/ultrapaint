@@ -26,7 +26,8 @@ Measure, then round to a scale:
 - **Theme and accent**: dark stays dark, a purple brand stays purple. The accent is the colour of
   the primary button, not the most frequent colour.
 - **Neutrals and text**: sample the page, the card and the sunken surfaces, then the text from
-  darkest to lightest. Two text colours usually: the darkest is the foreground, the next muted.
+  darkest to lightest. Each text colour is a level, the darkest the foreground: two are
+  foreground and muted; three add faint; four put base between the foreground and muted.
 - **The selected state**, as the product draws it: a neutral fill, or a solid brand fill.
 - **The face**: name it from its letterforms (the `a`, `g`, `R`, `1`) and check it against what
   the page loads; when unsure, name the nearest free face of the same geometry and say so.

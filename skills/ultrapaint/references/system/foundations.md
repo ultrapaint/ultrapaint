@@ -15,7 +15,8 @@ text styles use.
 ## Colour by role
 
 The roles to define, each with its pair, in the naming the system uses (`references/color.md`):
-`background` and `foreground`, `card`, `popover`, `muted` and `muted-foreground`, `border`,
+`background` and `foreground`, `card`, `popover`, `muted` and `muted-foreground`,
+`faint-foreground`, `base-foreground` on a technical product, `border`,
 `input`, `ring`, `primary` and `primary-foreground`, `secondary`, `destructive` and
 `destructive-foreground`, the status colours, the chart colours. Beneath them
 sit the colour scales (`stone-50` to `stone-950`): each role points at a step, and the step holds
@@ -27,6 +28,9 @@ the value.
   for a humanistic one, the brand's own for an expressive page.
 - **States**: hover and pressed are the hover tokens or the fill at `90%`; focus is the ring
   colour; disabled is `50%` opacity.
+- **Text levels**: the foreground, base (a technical product only), muted and faint, steps of the
+  neutral scale at `15:1`, `10–12:1`, `6.5–7.5:1` and about `3.5:1` (never under `3:1`) on the
+  background, in every theme.
 - **Status**: success, warning and destructive, each with its foreground pair.
 - **Charts**: an ordered set of series colours (`chart-1` to `chart-5`) that stay apart in every
   theme.

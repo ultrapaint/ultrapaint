@@ -2,7 +2,7 @@
 id: g127
 title: Two text colours for every level of emphasis
 kind: missing
-status: open
+status: done
 found: 2026-12-02
 source: the person, challenging the skill's two text colours, with a reference product's four text levels as their example (gaps/g127/levels.png, floor.png)
 skill: [SKILL.md, references/color.md, references/system/foundations.md, references/system/extract.md, references/review.md]
@@ -62,3 +62,4 @@ person's eye on the dense screens side by side, as the levels' gain is in how a 
 - `g127`, decided in part (the person, 2026-12-03, `decisions/g127-dec02`): three levels on every product and four on technical ones, as the agent called it; the round after g126's. The floor is open: "most of the times you recommend contrasts you are too harsh … I want that you look at the references and show me actual colors. From the image you showed me the faint colors are closer to the 3.2:1 rather than the 4.5:1 since they must really [be] faint texts." The faint level's contrast is measured in the reference product's and the corpus's screens and put to the person before the round.
 - `g127`, the floor decided (the person, 2026-12-03, `decisions/g127-dec03`): muted at about `6.5:1`, as the agent called it; faint "as the reference product", the reference product's: about `3.5:1`, under AA by choice and limited to text found when looked for, against the agent's call of `4.5:1`. `candidates/text-levels-1` takes it before the round.
 - `fr-opus-tl1` against `fr-opus-tl0` (2026-12-03, Opus designing; candidate 2 runs and shipped 1 on the audit log, the support inbox and the recipe; every text node measured on the rendered page, `gaps/g127/round/`, light only, as no design drew a dark theme; blind pairwise skipped for the week's quota): shipped, two greys in every design, times in the description's grey at about `5:1`. Candidate: the inbox in four levels both runs (times, ticket number, file size, placeholder faint at `3.6:1`; previews in base); the audit log in three or four, its times kept muted (`6–7:1`) as what the log is read for, faint only on a keyboard hint and the placeholder; the recipe in two, faint defined and nothing needing it. No muted or darker text under `4.5:1`; faint on no value, error or action; faint under `3:1` once, a time on the inbox's selected row (`2.95`), set against white only. Put to the person (`decisions/g127-dec03b`): faint computed on tinted surfaces too, and shipping.
+- `g127`, shipped (the person, 2026-12-03, `decisions/g127-dec03b`): faint computed on tinted surfaces too, and the candidate shipped with it, both as the agent called them.

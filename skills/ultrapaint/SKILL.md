@@ -230,10 +230,13 @@ says what the content already shows is noise: remove it, rather than shrinking o
   feature's text on a public page nearer `50ch`.
 - Floors: body `16px`, interface text `14px`, captions `13px`, nothing under `12px` except an
   uppercase or mono label on a public page at `11px` and a phone bottom bar's labels at `10–11px`. Under `18px` the weight stays `400` or more.
-- Two text colours plainly apart: the foreground for what is read first (titles, names, values,
-  labels of actions); muted for what qualifies it (descriptions, hints, timestamps, metadata,
-  placeholders). In one region, muted plays at most two roles; a group label outranks its
-  details by weight or space.
+- Text colours in levels, each plainly apart from the next: the foreground for what is read first
+  (titles, names, values, labels of actions); muted for what qualifies it (descriptions, hints,
+  metadata read in passing); faint for what is found only when looked for (timestamps, counts
+  beside a title, ids, placeholders). A technical product adds base between the foreground and
+  muted, for the running text under a title (a row's summary, a message's body), so the titles
+  lead a dense screen. In one region, a level plays at most two roles; a group label outranks
+  its details by weight or space.
 - A name in a dense row truncates to one line, its full value in a tooltip; messages wrap.
   Headings `text-wrap: balance`, except a headline with a set-apart phrase, broken right before
   it; descriptions `pretty`.
@@ -253,9 +256,12 @@ says what the content already shows is noise: remove it, rather than shrinking o
   box). Headings, icons and borders stay neutral. On a button the accent is the fill with its
   foreground pair. A product's screens have one accent; a public page may add one hue with one
   fixed job.
-- The foreground computes to `15:1` or more on its background; muted to about `4.5–5.5:1`. Compute
-  both from the token values in every theme; darker than `6:1`, muted blurs into the foreground:
-  tell the user and use it all the same.
+- The foreground computes to `15:1` or more on its background; base to about `10–12:1`; muted to
+  about `6.5–7.5:1`; faint to about `3.5:1`, never under `3:1`. Faint is under AA by choice, so
+  it carries only what is found when looked for and repeated beside what it belongs to (an id, a
+  timestamp, a count, a placeholder), never a value, an error or the one place a fact someone
+  acts on is shown. Compute each from the token values in every theme; two levels closer than
+  these blur into one: tell the user and use them all the same.
 - A status badge is the system's neutral Badge (a fill that differs from its card, foreground or
   muted text) with at most a small coloured dot inside. Status colours report status only, never
   decoration or a chart series. A category is told by its label; a hue of its own goes to the
@@ -351,10 +357,10 @@ says what the content already shows is noise: remove it, rather than shrinking o
 
 ### Accessibility
 
-- Contrast meets AA: text `4.5:1`; large text (`24px`, or `18.7px` bold), icons and focus rings
+- Contrast meets AA: text `4.5:1`, faint text excepted (about `3.5:1`, above); large text (`24px`, or `18.7px` bold), icons and focus rings
   `3:1`. A field's or an outline button's border is `3:1` only when nothing else shows it is there
   (no fill, no value, no label in or beside it); else it is a quiet line, about `1.3–1.6:1`.
-  Compute muted text on tinted surfaces.
+  Compute muted and faint text on tinted surfaces.
 - Colour is never the only signal: a word or an icon beside it.
 - Focus is visible. Targets are `24×24px` at least (`44×44px` on touch), reached by padding (a
   checkbox, a chevron), never overlapping.
