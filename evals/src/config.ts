@@ -13,10 +13,12 @@ export const EVALS = path.resolve(import.meta.dirname, "..");
 
 /** The data directory, and where each thing is in it. */
 export interface DataDir {
+  /** The books, one directory each (ADR 0193). */
+  readonly books: string;
   readonly briefFile: (reference: string) => string;
   readonly captureDir: (reference: string) => string;
-  /** The library of well-made sites the studies look at, one directory per source. */
-  readonly corpus: string;
+  /** The catalog of what the lab holds and what read it (ADR 0193): `catalog.sqlite`. */
+  readonly catalog: string;
   /** A family's directory: a product's screens and component crops, for track A. */
   readonly familyDir: (family: string) => string;
   /** A path as the reports show it: from the data directory. */
@@ -33,6 +35,8 @@ export interface DataDir {
   readonly runDir: (round: string, reference: string, run: number) => string;
   /** One directory per round: what was generated, how it was judged, the report. */
   readonly runs: string;
+  /** The screens the studies look at (sites, app and phone screens), one directory per source. */
+  readonly screens: string;
   /**
    * The sections `recall` reviews, one directory each: `section.json`, its pictures and its code as
    * it was when they were taken.
@@ -40,6 +44,8 @@ export interface DataDir {
   readonly sections: string;
   /** What the studies wrote, one directory per model. */
   readonly studies: string;
+  /** The free texts kept as Markdown, one directory per source kept as text. */
+  readonly texts: string;
   /** Scratch: the servers' configurations, designs directories and logs. */
   readonly work: string;
 }
@@ -50,9 +56,10 @@ export const dataDirAt = (root: string): DataDir => {
   const hosts = path.join(root, "hosts");
   const families = path.join(root, "families");
   return {
+    books: path.join(root, "books"),
     briefFile: (reference) => path.join(references, reference, "brief.md"),
     captureDir: (reference) => path.join(references, reference, "capture"),
-    corpus: path.join(root, "corpus"),
+    catalog: path.join(root, "catalog.sqlite"),
     familyDir: (family) => path.join(families, family),
     fromData: (file) => path.relative(root, file),
     gallery: path.join(root, "gallery"),
@@ -64,8 +71,10 @@ export const dataDirAt = (root: string): DataDir => {
     runDir: (round, reference, run) =>
       path.join(runs, round, reference, `run-${run}`),
     runs,
+    screens: path.join(root, "screens"),
     sections: path.join(root, "gaps", "sections"),
     studies: path.join(root, "studies"),
+    texts: path.join(root, "texts"),
     work: path.join(root, ".work"),
   };
 };

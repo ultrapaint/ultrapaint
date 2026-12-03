@@ -39,23 +39,23 @@ const cutting = (tiles: number) =>
   );
 
 const sources = {
-  "corpus/landing/index.json": [
+  "screens/landing/index.json": [
     { key: "shop", status: "ok" },
     { key: "bare", status: "ok" },
     { key: "gone", status: "failed" },
   ],
-  "corpus/landing/shop/desktop.jpg": "jpg",
-  "corpus/landing/shop/mobile.jpg": "jpg",
-  "corpus/landing/shop/motion.json": { animations: [] },
-  "corpus/gallery-a/README.md": "# packs",
-  "corpus/gallery-a/tool/catalog.json": {
+  "screens/landing/shop/desktop.jpg": "jpg",
+  "screens/landing/shop/mobile.jpg": "jpg",
+  "screens/landing/shop/motion.json": { animations: [] },
+  "screens/gallery-a/README.md": "# packs",
+  "screens/gallery-a/tool/catalog.json": {
     marketing: [{ image: "tool-home.jpg", width: 2880 }],
     product: [{ image: "tool-issues.jpg", width: 2560 }],
   },
-  "corpus/kit-a/0042.jpg": "jpg",
-  "corpus/kit-a/index.json": [
-    { file: "corpus/kit-a/0042.jpg" },
-    { file: "corpus/kit-a/0099.jpg" },
+  "screens/kit-a/0042.jpg": "jpg",
+  "screens/kit-a/index.json": [
+    { file: "screens/kit-a/0042.jpg" },
+    { file: "screens/kit-a/0099.jpg" },
   ],
 };
 

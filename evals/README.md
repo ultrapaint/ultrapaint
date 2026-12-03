@@ -16,7 +16,7 @@ with or without a design system. It reaches Ultrapaint through its command and i
 
 The code, its prompts and the pages its viewers serve (`viewers/`: `review`, `gallery`, `decide`)
 are here; what they read and write is not in git: the references and their captures, the hosts,
-the rounds, the studies' corpus. It is `ULTRAPAINT_EVALS_DATA`, else
+the rounds, what the studies read. It is `ULTRAPAINT_EVALS_DATA`, else
 `~/Code/ultrapaint-data`:
 
 ```
@@ -29,7 +29,11 @@ runs/           one directory per round, and <a>-vs-<b>/ for pairwise
 decisions/      the decks an agent asks the person, and their answers
 research/       outside sources read for a gap or a change to the skill (docs/agents/research.md)
 triage/         one directory per triage of the findings log
-corpus/, studies/, patterns/, patterns-landing/, gallery/   the studies' sources and notes
+screens/        the screens the studies read, one directory per source (`corpus/` links here)
+texts/          the texts kept as Markdown, one directory per source
+books/          the books, one directory each; never leave the machine
+catalog.sqlite  every source, item, use and claim (below, "The catalog"; ADR 0193)
+studies/, patterns/, patterns-landing/, gallery/   the studies' notes and books
 .work/          the servers' configurations, scratch designs directories and logs
 ```
 
@@ -642,9 +646,9 @@ pnpm evals study book --dimension <dimension> --skills-from <round> [--character
 
 - `patterns`: how one product builds its interface, per kind of piece (dialogs, settings pages,
   tables, menus…): Kit A's shots (`gallery/kit-a.json`) or a set of SaaS landing
-  pages (`corpus/landing/`). The notes, the counts and the book are in `patterns/` and
+  pages (`screens/landing/`). The notes, the counts and the book are in `patterns/` and
   `patterns-landing/`.
-- `study`: what the library of well-made sites (`corpus/<source>/`) does, per dimension of
+- `study`: what the library of well-made sites (`screens/<source>/`) does, per dimension of
   design (layout, typography, color, spacing, imagery, icons, components, content) and per
   character (technical, humanistic, expressive). A model's notes are in
   `studies/<model>/notes/`, and `book` writes `studies/<model>/<dimension>.md` from the notes of
@@ -659,9 +663,9 @@ source added later is read the same way and joins the counts:
 pnpm evals study read [--sources gallery-g,gallery-e,gallery-f,landing,gallery-a,kit-a] [--sample <n>] [--limit <n>] [--model opus]
 ```
 
-It reads captured sites (`corpus/<source>/<key>/desktop.jpg`, with `mobile.jpg` and
-`motion.json`), Gallery A packs (`corpus/gallery-a/<pack>/catalog.json`: product screens as app
-screens, marketing pages as public pages) and gallery samples (`corpus/kit-a/index.json`).
+It reads captured sites (`screens/<source>/<key>/desktop.jpg`, with `mobile.jpg` and
+`motion.json`), Gallery A packs (`screens/gallery-a/<pack>/catalog.json`: product screens as app
+screens, marketing pages as public pages) and gallery samples (`screens/kit-a/index.json`).
 A page's pictures are cut once into `studies/<model>-questions-5/pictures/<source>__<key>/` (up
 to four tiles spread down the page, the phone's first screen), and its note, in `notes/` beside
 them, records the questions' version, the model and the pictures. `--sample <n>` takes at most
@@ -679,6 +683,27 @@ beside every page. It leaves out face names, hexes and free text, and writes `gr
 them.
 
 What a book says the skill should change is evidence for a gap, never a change to the skill.
+
+### The catalog
+
+`catalog.sqlite` in the data directory (ADR 0193) says what the lab holds and what read it:
+every source of `screens/`, `texts/` and `books/`, every item of them (a site, a screen, a page,
+a chapter, named `<source>__<key>` as the studies name their notes), every use of an item by a
+study or a round, and the claims a text study extracts with the items they came from.
+
+```sh
+pnpm evals catalog scan          # every source and item of screens/, texts/, books/
+pnpm evals catalog backfill      # every study's notes/ as reads of the items they name
+pnpm evals catalog stats         # items, read and fresh, per source and kind
+pnpm evals catalog fresh [--source <s>] [--kind site|screen|page|chapter] [--purpose read] [--limit 100]
+pnpm evals catalog check-skill   # fails when skills/ultrapaint names a source the catalog lists
+```
+
+A source's folder may hold `source.json`: its `title`, `url`, `class` (`keep`,
+`notes`, `out`), its `priority` and the `names` (authors, other titles) the skill must never hold. Only `keep` sources have pages in `texts/`; a `notes`
+source has its `source.json` alone, and its items carry a URL and no path. `books/inbox/` holds a book before it is cut into
+`books/<id>/chapters/`. The catalog is rebuilt from the folders and the notes, so only claims and
+their status live in it alone.
 
 ## Decisions
 

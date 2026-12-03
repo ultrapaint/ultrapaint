@@ -161,7 +161,7 @@ const sitePages = Effect.fnUntraced(function* (dir: string, source: string) {
 });
 
 /**
- * The pages of each source, in a fixed mixed order. A captured site (`corpus/<source>/<key>/`,
+ * The pages of each source, in a fixed mixed order. A captured site (`screens/<source>/<key>/`,
  * with `desktop.jpg`) is a public page; a Gallery A pack gives its product screens as app
  * screens and its marketing pages as public pages; `kit-a` gives its shots as app screens.
  */
@@ -171,7 +171,7 @@ export const pagesOf = Effect.fn("pagesOf")(function* (
   const { data } = yield* EvalsConfig;
   const pages: Page[] = [];
   for (const source of sources) {
-    const dir = path.join(data.corpus, source);
+    const dir = path.join(data.screens, source);
     if (source === "gallery-a") {
       pages.push(...(yield* packPages(dir)));
     } else if (source === "kit-a") {

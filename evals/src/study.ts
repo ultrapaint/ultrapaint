@@ -1,5 +1,5 @@
 /**
- * `study`: what the library of well-made sites (`corpus/<source>/`, pictured by the collectors)
+ * `study`: what the library of well-made sites (`screens/<source>/`, pictured by the collectors)
  * says about each dimension of design, counted. Every site is looked at once by a model that
  * answers for every dimension at once (character, layout, typography, colour, spacing, imagery,
  * icons, components, content); the answers are counted per dimension and per character, and a
@@ -186,8 +186,8 @@ export const sitesOf = Effect.fn("sitesOf")(function* (
   const { data } = yield* EvalsConfig;
   const fs = yield* FileSystem.FileSystem;
   const sites: Site[] = [];
-  for (const corpus of sources) {
-    const file = path.join(data.corpus, corpus, "index.json");
+  for (const source of sources) {
+    const file = path.join(data.screens, source, "index.json");
     if (!(yield* fs.exists(file))) {
       continue;
     }
@@ -196,9 +196,14 @@ export const sitesOf = Effect.fn("sitesOf")(function* (
       if (
         e.status === "ok" &&
         key !== undefined &&
-        (yield* fs.exists(path.join(data.corpus, corpus, key, "slice-2.jpg")))
+        (yield* fs.exists(path.join(data.screens, source, key, "slice-2.jpg")))
       ) {
-        sites.push({ corpus, key, tags: e.tags ?? [], title: e.title ?? key });
+        sites.push({
+          corpus: source,
+          key,
+          tags: e.tags ?? [],
+          title: e.title ?? key,
+        });
       }
     }
   }
@@ -263,7 +268,7 @@ export const studyAnnotate = Effect.fn("studyAnnotate")(function* (options: {
           .join("\n");
         const text = yield* prompt("study-annotate", { sites: listing });
         const answer = yield* models.ask({
-          cwd: data.corpus,
+          cwd: data.screens,
           ...(runsIn !== "claude" && { effort: options.effort }),
           images,
           model: options.model,

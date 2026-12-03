@@ -20,6 +20,7 @@
  *   pnpm evals pairwise <a> <b>                    two rounds judged blind, run by run
  *   pnpm evals variety <round>                     how alike a round's runs of one brief are
  *   pnpm evals gaps                                the design gaps, with kind and status
+ *   pnpm evals catalog scan | backfill | fresh | stats | check-skill   what the lab holds and what read it
  *   pnpm evals decide <deck>                       answer the decisions an agent asks of you
  *   pnpm evals measure <url>                       measure a rendered page's group gaps and dividers
  *   pnpm evals catchable <name> [--decks …] [--panels …] sort the findings: code, outline or eye
@@ -46,6 +47,16 @@ import { Argument, Command, Flag } from "effect/cli";
 import { writeBrief } from "./brief.ts";
 import { Browser } from "./browser.ts";
 import { captureReference } from "./capture.ts";
+import {
+  backfill,
+  Catalog,
+  checkSkill,
+  ITEM_KINDS,
+  listFresh,
+  PURPOSES,
+  printStats,
+  scan,
+} from "./catalog.ts";
 import { catchable } from "./catchable.ts";
 import { compare } from "./compare.ts";
 import { judgeComponents } from "./component-judge.ts";
@@ -1168,6 +1179,65 @@ const tidyCommand = Command.make(
   )
 );
 
+const catalogCommand = Command.make("catalog").pipe(
+  Command.withDescription(
+    "What the lab holds (screens, texts, books) and what read it: catalog.sqlite (ADR 0193)"
+  ),
+  Command.withSubcommands([
+    Command.make("scan", {}, scan).pipe(
+      Command.withDescription(
+        "Every source and item in screens/, texts/ and books/, into the catalog"
+      )
+    ),
+    Command.make("backfill", {}, backfill).pipe(
+      Command.withDescription(
+        "Every study's notes as uses of the items they are named for"
+      )
+    ),
+    Command.make(
+      "fresh",
+      {
+        kind: Flag.Literals("kind", ITEM_KINDS).pipe(
+          Flag.withDescription("Only items of one kind"),
+          Flag.optional
+        ),
+        limit: Flag.Int("limit").pipe(
+          Flag.withDescription("How many to list"),
+          Flag.withDefault(100)
+        ),
+        purpose: Flag.Literals("purpose", PURPOSES).pipe(
+          Flag.withDescription("Fresh for what: no use for it yet"),
+          Flag.withDefault("read" as const)
+        ),
+        source: Flag.String("source").pipe(
+          Flag.withDescription("One source, by its folder's name"),
+          Flag.optional
+        ),
+      },
+      (input) =>
+        listFresh({
+          kind: Option.getOrUndefined(input.kind),
+          limit: input.limit,
+          purpose: input.purpose,
+          source: Option.getOrUndefined(input.source),
+        })
+    ).pipe(
+      Command.withDescription(
+        "The items no study has used for the purpose yet: id and path or URL"
+      )
+    ),
+    Command.make("stats", {}, printStats).pipe(
+      Command.withDescription("Items, read and fresh, per source and kind")
+    ),
+    Command.make("check-skill", {}, checkSkill).pipe(
+      Command.withDescription(
+        "Fail when skills/ultrapaint names a source the catalog lists"
+      )
+    ),
+  ]),
+  Command.provide(Catalog.layer)
+);
+
 const gapsCommand = Command.make("gaps", {}, listGaps).pipe(
   Command.withDescription(
     "The design gaps of evals/gaps/: id, kind, status, title and the sections recall reviews"
@@ -1578,6 +1648,7 @@ Command.make("design-evals").pipe(
     pairwiseCommand,
     varietyCommand,
     gapsCommand,
+    catalogCommand,
     tidyCommand,
     recallCommand,
     verifyCommand,

@@ -499,6 +499,14 @@ refactor and the board view left.
   section, which this tool adds to the format's eight (design-md's `SECTIONS`); a rule for any
   product stays in the skill (ADR 0065).
   _Avoid_: copy skill, voice file.
+- **Lab catalog**: what the design lab holds and what read it (ADR 0193): `catalog.sqlite` in the
+  evals' data directory, through evals' `catalog.ts`. A **source** is a folder of `screens/`,
+  `texts/` or `books/` with its class (keep, notes, out) and the names the skill must never
+  hold; an **item** is a site, a screen, a page or a chapter, named `<source>__<key>` as the
+  studies name their notes; a **use** is an item read, referenced, briefed or held out by a study
+  or a round, and an item with no `read` use is **fresh**; a **claim** is a rule a text study
+  extracts, with the items it came from and the gap it became.
+  _Avoid_: corpus (now `screens/`), index, ledger.
 - **Design gap**: what a person found wrong in a design made with the design skill, kept until
   the lab shows a change to the skill catches it (ADR 0059): one file each in `evals/gaps/`, read
   by evals' `gap.ts`, its kind (missing, missed, process) and status (open, testing, done,

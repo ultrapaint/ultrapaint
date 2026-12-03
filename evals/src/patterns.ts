@@ -42,7 +42,7 @@ const CORPORA: Record<
     dir: "patterns-landing",
     product:
       "a set of well-made SaaS landing pages, each cut into slices of its height",
-    shots: path.join("corpus", "landing", "tiles.json"),
+    shots: path.join("screens", "landing", "tiles.json"),
   },
   "kit-a": {
     dir: "patterns",
