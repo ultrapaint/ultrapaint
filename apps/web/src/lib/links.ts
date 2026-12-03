@@ -1,5 +1,5 @@
 /**
- * Links as the editor uses them: followed when pressed in the prototype, and named in the fields
+ * Links as the editor uses them: followed when pressed in the presentation, and named in the fields
  * that set them. The forms a link takes are in `@ultrapaint/shared/link`.
  */
 import type { Page } from "@ultrapaint/contracts/pages";
@@ -22,9 +22,9 @@ import {
 import { reveal } from "./reveal.ts";
 
 /**
- * Goes where a link pressed in the prototype leads: a page of the canvas, at its URL or as its
- * state, in the variant the prototype is in; a URL; back; or another site, beside it. A draft has
- * no route, and the prototype never shows it (ADR 0075): the link says so, and offers to give it
+ * Goes where a link pressed in the presentation leads: a page of the canvas, at its URL or as its
+ * state, in the variant the presentation is in; a URL; back; or another site, beside it. A draft has
+ * no route, and the presentation never shows it (ADR 0075): the link says so, and offers to give it
  * one.
  */
 export const followLink = (link: string, options?: { push?: boolean }) => {
@@ -46,7 +46,7 @@ export const followLink = (link: string, options?: { push?: boolean }) => {
   const page = pageOfLink(pages, link);
   if (!page) {
     toast.error("This link leads nowhere", {
-      description: `${link} is not a page of this canvas. Choose where it goes in the Prototype tab.`,
+      description: `${link} is not a page of this canvas. Choose where it goes in the Presentation tab.`,
     });
     return;
   }
@@ -89,7 +89,7 @@ export const focusLink = (link: string) => {
 
 /**
  * How the editor names where a link goes, whether it goes anywhere, and the draft it leads to,
- * which the prototype does not show until it has a route (ADR 0075).
+ * which the presentation does not show until it has a route (ADR 0075).
  */
 export const describeLink = (
   pages: readonly Page[],
@@ -118,7 +118,7 @@ export const describeLink = (
 /** The link a field writes for a page: its file, which no change of URL breaks. */
 export const linkToPage = (page: Page) => page.path;
 
-/** Every linked node of a document, for the prototype's hotspots. */
+/** Every linked node of a document, for the presentation's hotspots. */
 export const linkedNodesOf = (doc: string | null): string[] => {
   if (doc === null) {
     return [];

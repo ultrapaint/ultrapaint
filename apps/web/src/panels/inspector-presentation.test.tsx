@@ -11,7 +11,7 @@ import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
 import { select, toggleSelected } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
-import { PrototypeInspector } from "./inspector-prototype.tsx";
+import { PresentationInspector } from "./inspector-presentation.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -82,7 +82,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   mounted = createRoot(container);
-  act(() => mounted.render(<PrototypeInspector />));
+  act(() => mounted.render(<PresentationInspector />));
 });
 
 afterEach(() => {
@@ -101,7 +101,7 @@ const rowOf = (label: string) =>
     .find((el) => el.children.length === 0 && el.textContent === label)
     ?.closest(".grid");
 
-describe("the Prototype tab (ADR 0185)", () => {
+describe("the Presentation tab (ADR 0185)", () => {
   it("shows where an element goes when pressed, mixed for a mixed selection", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
     expect(rowOf("Goes to")?.textContent).toContain("Draft");
@@ -123,9 +123,13 @@ describe("the Prototype tab (ADR 0185)", () => {
   });
 
   it("says what it is for and what to select with nothing it follows selected", () => {
-    expect(container.textContent).toContain("Nothing here for the prototype");
+    expect(container.textContent).toContain(
+      "Nothing here for the presentation"
+    );
     act(() => select({ frame: "node:free", nodeId: "free" }));
-    expect(container.textContent).toContain("Nothing here for the prototype");
+    expect(container.textContent).toContain(
+      "Nothing here for the presentation"
+    );
   });
 
   it("says a text whose words link leads nowhere as a whole, rather than offer it a link (ADR 0163)", () => {

@@ -33,9 +33,9 @@ import { IconButton } from "../components/icon-button.tsx";
 import { followLink } from "../lib/links.ts";
 import { basePageOf, editPageUrl, isDraft } from "../lib/page-actions.ts";
 import {
-  type PrototypeDevice,
+  type PresentationDevice,
   parseDevice,
-  prototypeDevices,
+  presentationDevices,
 } from "../lib/presets.ts";
 import { toggleCommenting, useComments } from "../state/comments.ts";
 import { useDesignSystem } from "../state/design-system.ts";
@@ -44,30 +44,42 @@ import { useEditor } from "../state/editor.ts";
 import { goTo } from "../state/location.ts";
 import { useFrameDefaults } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
-import { commentCursor, PrototypeComments, placeComment } from "./comments.tsx";
+import {
+  commentCursor,
+  PresentationComments,
+  placeComment,
+} from "./comments.tsx";
 import { useFrameDrawing, useFrameError } from "./editor-frame.ts";
-import { HotspotLayer, HotspotsToggle, onPrototypePress } from "./hotspots.tsx";
+import {
+  HotspotLayer,
+  HotspotsToggle,
+  onPresentationPress,
+} from "./hotspots.tsx";
 import { pageRequest } from "./page-request.ts";
 import { PreviewSurface } from "./preview-surface.tsx";
 
-/** Room kept free around the page for Close prototype at the top and the bar at the bottom. */
+/** Room kept free around the page for Close presentation at the top and the bar at the bottom. */
 const inset = { bottom: 72, side: 32, top: 64 };
 
-/** Asks the prototype to draw its page anew, which restarts the canvas from its current route. */
-const RELOAD_EVENT = "ultrapaint:reload-prototype";
+/** Asks the presentation to draw its page anew, which restarts the canvas from its current route. */
+const RELOAD_EVENT = "ultrapaint:reload-presentation";
 
-const DEVICE_KEY = "ultrapaint:prototype-device";
+const DEVICE_KEY = "ultrapaint:presentation-device";
+/** Where the device was kept before the presentation was named so. */
+const OLD_DEVICE_KEY = "ultrapaint:prototype-device";
 
 /**
- * The device the prototype is tried on. It sizes the preview alone, never the page's frame: a
+ * The device the presentation is tried on. It sizes the preview alone, never the page's frame: a
  * design drawn for the desktop can be clicked through on a phone without being redrawn. A
  * preference of this browser, kept across reloads.
  */
 const useDevice = create<{
-  device: PrototypeDevice;
-  setDevice: (device: PrototypeDevice) => void;
+  device: PresentationDevice;
+  setDevice: (device: PresentationDevice) => void;
 }>((set) => ({
-  device: parseDevice(localStorage.getItem(DEVICE_KEY)),
+  device: parseDevice(
+    localStorage.getItem(DEVICE_KEY) ?? localStorage.getItem(OLD_DEVICE_KEY)
+  ),
   setDevice: (device) => {
     localStorage.setItem(DEVICE_KEY, device);
     set({ device });
@@ -81,23 +93,23 @@ const pickDevice = (next: readonly unknown[]) => {
   }
 };
 
-/** The one frame of a prototype. Navigating swaps the page inside it, it is never drawn anew. */
-export const frameIdOf = (canvas: string) => `prototype:${canvas}`;
+/** The one frame of a presentation. Navigating swaps the page inside it, it is never drawn anew. */
+export const frameIdOf = (canvas: string) => `presentation:${canvas}`;
 
-/** What the prototype says when no page serves the route the editor holds. */
+/** What the presentation says when no page serves the route the editor holds. */
 const noPage = (route: string | null) =>
   route === null ? "No page" : `No page serves ${route}`;
 
-/** The route the prototype was last on, by canvas: where it opens when entered from a draft. */
+/** The route the presentation was last on, by canvas: where it opens when entered from a draft. */
 const lastRoutes = new Map<string, string>();
 
-/** The draft the prototype was entered from, said once over its bar until put away. */
+/** The draft the presentation was entered from, said once over its bar until put away. */
 const useLeftDraft = create<{ left: Page | null }>(() => ({ left: null }));
 
 const dismissDraft = () => useLeftDraft.setState({ left: null });
 
 /**
- * The prototype shows only routes (ADR 0075). Entered on a draft, it opens on the route it was
+ * The presentation shows only routes (ADR 0075). Entered on a draft, it opens on the route it was
  * last on, or the canvas's home, and says once that the draft has none.
  */
 const useDraftLanding = () => {
@@ -127,7 +139,7 @@ const useDraftLanding = () => {
   return useLeftDraft((s) => s.left);
 };
 
-/** Said once over the bar when the prototype was entered from a draft, with a way to give it a route. */
+/** Said once over the bar when the presentation was entered from a draft, with a way to give it a route. */
 const DraftNotice = ({ draft }: { draft: Page }) => {
   const giveRoute = async () => {
     if (await editPageUrl(draft)) {
@@ -142,7 +154,7 @@ const DraftNotice = ({ draft }: { draft: Page }) => {
     >
       <TriangleAlert className="size-4 shrink-0 text-warning" />
       <span className="min-w-0 truncate">
-        {draft.name} is a draft, not in the prototype
+        {draft.name} is a draft, not in the presentation
       </span>
       <Button onClick={giveRoute} size="sm" variant="secondary">
         Give it a route
@@ -168,7 +180,7 @@ const closeComments = (e: ReactPointerEvent) => {
 };
 
 /**
- * The comments of the page the prototype shows, pinned where they were placed, and in comment
+ * The comments of the page the presentation shows, pinned where they were placed, and in comment
  * mode the sheet a click drops a new one on. Laid over the frame in the page's own pixels and
  * scaled as it is; the pins and cards are scaled back to keep their size, and are not clipped
  * by the page's edge, so a card near it can still be read.
@@ -215,7 +227,7 @@ const PageComments = ({
           type="button"
         />
       ) : null}
-      <PrototypeComments frameId={frame} inv={1 / scale} page={page} />
+      <PresentationComments frameId={frame} inv={1 / scale} page={page} />
     </div>
   );
 };
@@ -226,8 +238,8 @@ const NoPages = () => (
     <PanelsTopLeft className="mb-2 size-5 text-muted-foreground" />
     <span className="font-body-medium">No routes to try</span>
     <span className="text-balance font-body-small text-muted-foreground">
-      The prototype clicks through the pages that serve a route. Give a page one
-      from its name on the canvas.
+      The presentation clicks through the pages that serve a route. Give a page
+      one from its name on the canvas.
     </span>
     <Button
       className="mt-3"
@@ -246,18 +258,18 @@ const NoPages = () => (
  * route: what a link inside asks for comes back out as a navigation, and the frame is told what
  * to show.
  */
-export const Prototype = () => {
+export const Presentation = () => {
   const ref = useRef<HTMLDivElement>(null);
   const canvas = useEditor((s) => s.canvas);
   const route = useEditor((s) => s.route);
   const activePage = useEditor((s) => s.activePage);
   const pages = useProject((s) => s.pages);
   const title =
-    route ?? pages.find((p) => p.id === activePage)?.name ?? "Prototype";
+    route ?? pages.find((p) => p.id === activePage)?.name ?? "Presentation";
   const device = useDevice((s) => s.device);
   const [area, setArea] = useState({ height: 0, width: 0 });
   const [reloads, setReloads] = useState(0);
-  // Only the pages that serve a route are in the prototype (ADR 0075).
+  // Only the pages that serve a route are in the presentation (ADR 0075).
   const hasPages =
     canvas !== null &&
     pages.some((p) => p.canvas === canvas && p.route !== undefined);
@@ -342,7 +354,10 @@ export const Prototype = () => {
                   navigateTo: (to, replace) =>
                     followLink(to, { push: !replace }),
                   pressed: (nodeIds) =>
-                    onPrototypePress(nodeIds, useEditor.getState().activePage),
+                    onPresentationPress(
+                      nodeIds,
+                      useEditor.getState().activePage
+                    ),
                 }}
                 style={{
                   height: size.height,
@@ -388,7 +403,7 @@ export const Prototype = () => {
       {hasPages ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-2">
           {leftDraft ? <DraftNotice draft={leftDraft} /> : null}
-          <PrototypeControls />
+          <PresentationControls />
         </div>
       ) : (
         <NoPages />
@@ -398,12 +413,12 @@ export const Prototype = () => {
 };
 
 const reload = () => window.dispatchEvent(new CustomEvent(RELOAD_EVENT));
-// The editor's own history is the prototype's: every navigation put an entry in it.
+// The editor's own history is the presentation's: every navigation put an entry in it.
 const back = () => window.history.back();
 const forward = () => window.history.forward();
 
 /**
- * The prototype's address, as a browser's: the URL the editor holds, which can be typed over
+ * The presentation's address, as a browser's: the URL the editor holds, which can be typed over
  * and followed with Enter, Escape putting it back.
  */
 const AddressField = () => {
@@ -443,7 +458,7 @@ const AddressField = () => {
   );
 };
 
-const DEVICE_ICON: Record<PrototypeDevice, LucideIcon> = {
+const DEVICE_ICON: Record<PresentationDevice, LucideIcon> = {
   desktop: Monitor,
   mobile: Smartphone,
   tablet: Tablet,
@@ -459,7 +474,7 @@ const DeviceSwitch = () => {
       spacing={0.5}
       value={[device]}
     >
-      {prototypeDevices.map((d) => {
+      {presentationDevices.map((d) => {
         const Icon = DEVICE_ICON[d.value];
         return (
           <Tooltip key={d.value}>
@@ -490,18 +505,18 @@ const BarDivider = () => (
 );
 
 /**
- * The prototype's bar, at the bottom of it where the canvas has its tools: the history and a
+ * The presentation's bar, at the bottom of it where the canvas has its tools: the history and a
  * restart, the address, the device it is tried on (each page drawn as its variations in use
  * draw it, ADR 0098), then what can be pressed and commenting. The page it is on is picked in the left
  * panel too.
  */
-const PrototypeControls = () => {
+const PresentationControls = () => {
   const canvas = useEditor((s) => s.canvas);
   const commenting = useEditor((s) => s.mode === "comment");
 
   return (
     <div
-      aria-label="Prototype"
+      aria-label="Presentation"
       className="floating pointer-events-auto flex min-w-0 items-center gap-0.5 p-1"
       role="toolbar"
     >

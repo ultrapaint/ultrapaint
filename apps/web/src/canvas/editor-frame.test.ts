@@ -185,7 +185,7 @@ describe("the host, drawn by the preview core", () => {
     expect(host.hasAttribute("data-ed-still")).toBe(true);
   });
 
-  it("moves while it is a picture off the page canvas: the prototype's, a board's", () => {
+  it("moves while it is a picture off the page canvas: the presentation's, a board's", () => {
     opened.push("p4");
     const frame = m.frameOf("p4");
     const { host } = frame.open({
@@ -202,7 +202,7 @@ describe("the host, drawn by the preview core", () => {
     const { isTyping } = await import("../lib/keys.ts");
     previewLoaded(core.preview);
     const { frame, open } = openReal("p4");
-    // The prototype: its page takes input.
+    // The presentation: its page takes input.
     frame.setInteractive(true);
     const host = open()?.host as HTMLElement;
     const inside = host.shadowRoot?.querySelector("#root") as HTMLElement;

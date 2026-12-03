@@ -269,7 +269,7 @@ const CanvasRow = ({
 
 /**
  * Under the project, in its card: the canvas shown, on the page canvas, a board view (picking a
- * canvas takes the page canvas back, ADR 0185) and the prototype; its list opens over the left
+ * canvas takes the page canvas back, ADR 0185) and the presentation; its list opens over the left
  * panel rather than growing the card.
  */
 export const CanvasPicker = () => {

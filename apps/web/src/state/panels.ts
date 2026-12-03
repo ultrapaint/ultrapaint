@@ -257,7 +257,7 @@ const showThread = async (chat: string | Thread, draft: string | undefined) => {
 
 /**
  * Shows a left panel with what it is asked to show, bringing the panel back when it was put
- * away. The left panels are the canvas's: one asked for from the prototype brings the canvas
+ * away. The left panels are the canvas's: one asked for from the presentation brings the canvas
  * back. A thread asked for opens in the chat, unless it is the one open; done once its transcript
  * is read.
  */
@@ -302,8 +302,8 @@ export const showLeftPanelStart = (tab: LeftTab) => {
 };
 
 /**
- * The page canvas as it was left, its camera, its selection, from the prototype or a board view
- * shown in its place (ADR 0185): what Close prototype, Back to canvas and the canvas's command do.
+ * The page canvas as it was left, its camera, its selection, from the presentation or a board view
+ * shown in its place (ADR 0185): what Close presentation, Back to canvas and the canvas's command do.
  */
 export const showPageCanvas = () => {
   useEditor.getState().setWorkspace("design");

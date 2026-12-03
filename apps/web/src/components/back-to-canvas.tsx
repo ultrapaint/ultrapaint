@@ -12,8 +12,8 @@ import { WayOut } from "./title-bar.tsx";
 
 export const BackToCanvas = () => {
   const shown = useBoard((s) => s.open !== null);
-  const prototype = useEditor((s) => s.workspace === "prototype");
-  if (!shown || prototype) {
+  const presentation = useEditor((s) => s.workspace === "presentation");
+  if (!shown || presentation) {
     return null;
   }
   return (

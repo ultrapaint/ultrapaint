@@ -4,7 +4,7 @@ import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { useDocuments } from "./documents.ts";
-import { useEditor } from "./editor.ts";
+import { useEditor, workspaceNamed } from "./editor.ts";
 import { useProject } from "./project.ts";
 import { select, toggleSelected } from "./selection.ts";
 
@@ -73,8 +73,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("workspaceNamed", () => {
+  it("opens the presentation from a link made when it was the prototype", () => {
+    expect(workspaceNamed("presentation")).toBe("presentation");
+    expect(workspaceNamed("prototype")).toBe("presentation");
+  });
+
+  it("opens the canvas for any other mode", () => {
+    expect(workspaceNamed("vibe")).toBe("design");
+    expect(workspaceNamed(undefined)).toBe("design");
+  });
+});
+
 describe("setWorkspace", () => {
-  it("puts the selection aside in the prototype and finds it again without what was deleted", () => {
+  it("puts the selection aside in the presentation and finds it again without what was deleted", () => {
     useDocuments.setState({
       canvas: "main",
       docs: { [home.id]: doc(home.id, ["a", "b"]) },
@@ -83,15 +95,15 @@ describe("setWorkspace", () => {
     select({ frame: home.id, nodeId: "a" });
     toggleSelected({ frame: home.id, nodeId: "b" });
 
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     expect(useEditor.getState()).toMatchObject({
-      // The prototype shows its pages, not the rail's panels: the layers wait for the canvas.
+      // The presentation shows its pages, not the rail's panels: the layers wait for the canvas.
       leftTab: "layers",
       mode: "interact",
       selection: null,
     });
 
-    // "a" is deleted while the prototype is shown.
+    // "a" is deleted while the presentation is shown.
     useDocuments.setState({
       docs: { [home.id]: doc(home.id, ["b"]) },
     });
@@ -105,7 +117,7 @@ describe("setWorkspace", () => {
 
   it("keeps the canvas's left panel for its return", () => {
     useEditor.setState({ leftTab: "changes", workspace: "design" });
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     expect(useEditor.getState().leftTab).toBe("changes");
   });
 });

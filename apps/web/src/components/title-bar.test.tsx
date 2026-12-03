@@ -125,8 +125,8 @@ describe("the right panel put away (ADR 0127, 0185)", () => {
     expect(buttons()).toEqual([
       "Design",
       "Code",
-      "Prototype",
-      "Play prototype",
+      "Presentation",
+      "Play presentation",
       "Show the right panel",
     ]);
     expect(
@@ -154,7 +154,7 @@ describe("the right panel put away (ADR 0127, 0185)", () => {
 
   it("is Play and the toggle alone where the panel has no tabs", () => {
     putAway(false);
-    expect(buttons()).toEqual(["Play prototype", "Show the right panel"]);
+    expect(buttons()).toEqual(["Play presentation", "Show the right panel"]);
   });
 });
 
@@ -173,26 +173,26 @@ describe("Play (ADR 0185)", () => {
   it("sits before the right panel's toggle, out or put away", () => {
     usePanels.setState({ right: false });
     act(() => mounted.render(<RightPanelToggle />));
-    expect(buttons()).toEqual(["Play prototype", "Hide the right panel"]);
+    expect(buttons()).toEqual(["Play presentation", "Hide the right panel"]);
   });
 
-  it("is alone in the corner with no right panel, and opens the prototype", () => {
+  it("is alone in the corner with no right panel, and opens the presentation", () => {
     useEditor.setState({ workspace: "design" });
     act(() => mounted.render(<PlayCorner />));
-    expect(buttons()).toEqual(["Play prototype"]);
-    press("Play prototype");
-    expect(useEditor.getState().workspace).toBe("prototype");
+    expect(buttons()).toEqual(["Play presentation"]);
+    press("Play presentation");
+    expect(useEditor.getState().workspace).toBe("presentation");
   });
 
-  it("is Close prototype in the prototype, back to the page canvas as it was left", () => {
+  it("is Close presentation in the presentation, back to the page canvas as it was left", () => {
     const view = { x: 5, y: 6, zoom: 1.5 };
     useEditor.setState({ view, workspace: "design" });
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     act(() => mounted.render(<PlayCorner />));
-    expect(buttons()).toEqual(["Close prototype"]);
-    press("Close prototype");
+    expect(buttons()).toEqual(["Close presentation"]);
+    press("Close presentation");
     expect(useEditor.getState()).toMatchObject({ view, workspace: "design" });
-    expect(buttons()).toEqual(["Play prototype"]);
+    expect(buttons()).toEqual(["Play presentation"]);
   });
 });
 

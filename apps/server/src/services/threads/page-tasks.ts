@@ -433,7 +433,7 @@ const themesDrawnOf = (
   ),
 ];
 
-/** The nodes of a page that lead somewhere in the prototype, and where. */
+/** The nodes of a page that lead somewhere in the presentation, and where. */
 const linksOf = (root: DesignNode | null | undefined) =>
   root
     ? [...walk(root)].flatMap((node) =>
@@ -510,7 +510,7 @@ const whereOf = (page: Page) => {
   }
   return page.route === undefined
     ? "It has no URL in the design: ask the user where it belongs before writing anything."
-    : `It serves ${page.route} in the design's prototype.`;
+    : `It serves ${page.route} in the design's presentation.`;
 };
 
 /** Where a note or a comment is pinned, as a task's list starts its line: `on Hello (heading): `. */

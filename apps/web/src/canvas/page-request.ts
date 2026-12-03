@@ -1,5 +1,5 @@
 /**
- * What a page's frame draws, for the canvas and the prototype: the page as it is at the frame's
+ * What a page's frame draws, for the canvas and the presentation: the page as it is at the frame's
  * width (its breakpoints' values, ADR 0036), in the design system and the canvas's defaults, or why there is nothing to draw. Pure: what it gives for the same parts has the
  * same parts, so a frame told it again draws nothing (`useFrameDrawing`).
  */
@@ -17,7 +17,7 @@ import { type HeldSize, withHeldSize } from "../state/node-sizing.ts";
 import type { RenderRequest } from "./editor-frame.ts";
 
 interface PageDrawing {
-  /** Said in place of a page there is none of: the prototype's route that no page serves. */
+  /** Said in place of a page there is none of: the presentation's route that no page serves. */
   readonly absent?: string | undefined;
   /** What the canvas draws every page in (`CanvasLayout.defaults`). */
   readonly defaults: PageDefaults | undefined;
@@ -35,7 +35,7 @@ interface PageDrawing {
   /** The page's tree, or the node on the canvas; null while there is none. */
   readonly root: DesignNode | null;
   /**
-   * The width it is drawn at: a page's frame's, the prototype's device's. A node on the canvas
+   * The width it is drawn at: a page's frame's, the presentation's device's. A node on the canvas
    * is as wide as it is held, or as its own fixed width; otherwise the smallest screen's.
    */
   readonly width?: number | undefined;

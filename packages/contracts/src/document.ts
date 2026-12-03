@@ -5,6 +5,7 @@
  * and every change to it is one of the operations at the end of this file (ADR 0015).
  */
 import { Schema } from "effect";
+import { Animation } from "./animation.ts";
 import { Json, type JsonValue } from "./base.ts";
 import { APP_FROM, SYSTEM_FROM } from "./component-names.ts";
 
@@ -172,7 +173,7 @@ export type TextLines = typeof TextLines.Type;
  * neither is plain words.
  */
 export interface TextRun {
-  /** Where its words lead when pressed in the prototype, as a node's `link` does. */
+  /** Where its words lead when pressed in the presentation, as a node's `link` does. */
   readonly link?: string | undefined;
   readonly text: string;
   readonly underline?: boolean | undefined;
@@ -187,8 +188,10 @@ export const TextRun: Schema.Codec<TextRun> = Schema.Struct({
 export const ImageFit = Schema.Literals(["cover", "contain", "fill"]);
 export type ImageFit = typeof ImageFit.Type;
 
-/** What every node has: identity, its box, and where it goes when pressed in the prototype. */
+/** What every node has: identity, its box, and where it goes when pressed in the presentation. */
 interface BoxFields {
+  /** How it moves when its page plays (ADR 0201). */
+  readonly animation?: Animation | undefined;
   /**
    * How much what is behind the box is blurred, seen through its fill where that lets it through
    * (CSS `backdrop-filter: blur()`): a blur token (`"$blur-md"`) or a length.
@@ -200,7 +203,7 @@ interface BoxFields {
   readonly height?: Size | undefined;
   readonly hidden?: boolean | undefined;
   readonly id: string;
-  /** Route the prototype goes to when the node is pressed. */
+  /** Route the presentation goes to when the node is pressed. */
   readonly link?: string | undefined;
   /**
    * Locked in the editor: a click, a drag or a marquee on the canvas passes it by, and whatever
@@ -253,6 +256,7 @@ interface AtBreakpoints<Fields> {
 
 /** Fields that are the node itself, the same at every width. */
 type Fixed =
+  | "animation"
   | "at"
   | "children"
   | "component"
@@ -400,6 +404,7 @@ export type DesignNode =
   | InstanceNode;
 
 const boxFields = {
+  animation: Schema.optional(Animation),
   backdropBlur: Schema.optional(
     Length.annotate({
       description:
@@ -414,7 +419,7 @@ const boxFields = {
   link: Schema.optional(
     Schema.String.annotate({
       description:
-        'Where the node leads when pressed in the prototype: a page file of the canvas ("pricing.page.json", which keeps working when its URL changes and reaches a page without one), a URL ("/invoices/42"), "back", or another site ("https://…").',
+        'Where the node leads when pressed in the presentation: a page file of the canvas ("pricing.page.json", which keeps working when its URL changes and reaches a page without one), a URL ("/invoices/42"), "back", or another site ("https://…").',
     })
   ),
   locked: Schema.optional(
@@ -461,6 +466,7 @@ const stackFields = {
 
 /** The box fields a breakpoint can set: all but the node's identity and its place on the canvas. */
 const {
+  animation: _animation,
   id: _id,
   link: _link,
   locked: _locked,

@@ -21,7 +21,7 @@ export const canvasesIn = (
   designsDir: string
 ) => `Designs live in ${designsDir}, in canvases: a directory with a canvas.json is a canvas
 (the designs directory itself when there is only one), and each has its own pages, the URLs they
-serve in its prototype and nodes placed beside them — wireframes in one, components in another, a
+serve in its presentation and nodes placed beside them — wireframes in one, components in another, a
 second version of the application in a third. A link never leaves its canvas, and tools take
 \`canvas\` to say which (the designs directory's own is "").`;
 
@@ -30,9 +30,9 @@ second version of the application in a third. A link never leaves its canvas, an
  * it (UP-233), and one tree for every width.
  */
 export const PAGES = `A page is a design document, not code: a <name>.page.json file inside its canvas. It may serve a
-URL, its route, in the canvas's prototype (/settings/billing, /invoices/:id), which canvas.json
+URL, its route, in the canvas's presentation (/settings/billing, /invoices/:id), which canvas.json
 keeps: a screen of the application has one, a sketch or a sheet of components needs none. A page
-without one is a draft: the prototype shows only routes, and a link to a draft leads nowhere
+without one is a draft: the presentation shows only routes, and a link to a draft leads nowhere
 until it has one. A page, or a node of it, may have variations: other ways to draw it, kept in
 <name>.variations.json beside it, the one in use being what the page draws. Its states (empty,
 loading, an error) are pages of their own, beside it. A page is one tree for every width, mobile-first: a node's fields are the smallest screen's, and its \`at\` says what

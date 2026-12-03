@@ -235,7 +235,7 @@ export const editVariant = (variant: VariantEdited | null) => {
 };
 
 /**
- * Starts following what an edit in place depends on: another canvas, or the prototype, leaves the
+ * Starts following what an edit in place depends on: another canvas, or the presentation, leaves the
  * component; its file gone leaves it too; a canvas read again puts its tree back. The app starts
  * it, as a test that needs it does; the answer stops it.
  */

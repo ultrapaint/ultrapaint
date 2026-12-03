@@ -19,8 +19,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { Canvas } from "./canvas/canvas.tsx";
 import { placedFramesDrawn } from "./canvas/editor-frame.ts";
+import { Presentation } from "./canvas/presentation.tsx";
 import { thePreview } from "./canvas/preview-module.ts";
-import { Prototype } from "./canvas/prototype.tsx";
 import { SnapshotBanner } from "./canvas/snapshot-banner.tsx";
 import { provideCanvasDefaults } from "./canvas/specimens.ts";
 import { CanvasStatus } from "./canvas/status.tsx";
@@ -57,7 +57,7 @@ import { followProjectNotices } from "./lib/project-notices.ts";
 import { CanvasPicker } from "./panels/canvases.tsx";
 import { CodePanel } from "./panels/code.tsx";
 import { Inspector } from "./panels/inspector.tsx";
-import { PrototypeInspector } from "./panels/inspector-prototype.tsx";
+import { PresentationInspector } from "./panels/inspector-presentation.tsx";
 import { SaveConfigDialog } from "./panels/save-config.tsx";
 import { Threads } from "./panels/threads.tsx";
 import { platform } from "./platform.ts";
@@ -136,6 +136,12 @@ const libraryPanel = deferred(() =>
 const problemsPanel = deferred(() =>
   import("./panels/problems.tsx").then((m) => m.Problems)
 );
+const prototypePanel = deferred(() =>
+  import("./prototype/panel.tsx").then((m) => m.PrototypePanel)
+);
+const timelinePanel = deferred(() =>
+  import("./prototype/timeline.tsx").then((m) => m.Timeline)
+);
 const routesPanel = deferred(() =>
   import("./panels/routes.tsx").then((m) => m.Routes)
 );
@@ -155,6 +161,7 @@ const preloadPanels = () =>
       layersPanel,
       libraryPanel,
       problemsPanel,
+      prototypePanel,
       routesPanel,
       settingsPanel,
     ].map((panel) => panel.preload()),
@@ -169,6 +176,8 @@ const DesignSystemList = designSystemListPanel.Component;
 const Layers = layersPanel.Component;
 const Library = libraryPanel.Component;
 const Problems = problemsPanel.Component;
+const PrototypePanel = prototypePanel.Component;
+const Timeline = timelinePanel.Component;
 const Routes = routesPanel.Component;
 const SettingsPage = settingsPanel.Component;
 
@@ -192,14 +201,14 @@ const designsIn = () => {
 
 /**
  * Whether the frames on screen have drawn their designs. Only the page canvas has frames to wait
- * for: the prototype, a board view and the settings draw their own.
+ * for: the presentation, a board view and the settings draw their own.
  */
 const framesIn = () => {
   const { pages, settingsOpen } = useProject.getState();
   const { canvas, workspace } = useEditor.getState();
   if (
     settingsOpen ||
-    workspace === "prototype" ||
+    workspace === "presentation" ||
     useBoard.getState().open !== null ||
     !pages.some((page) => page.canvas === canvas)
   ) {
@@ -376,6 +385,7 @@ const leftPanels: Record<LeftTab, ComponentType> = {
   layers: Layers,
   library: Library,
   problems: Problems,
+  prototype: PrototypePanel,
 };
 
 const leftBounds = { defaultWidth: 288, max: 480, min: 200 };
@@ -401,11 +411,11 @@ const LeftPanel = ({
   onWidthChange: (width: number) => void;
 }) => {
   const leftTab = useEditor((s) => s.leftTab);
-  const prototype = useEditor((s) => s.workspace === "prototype");
+  const presentation = useEditor((s) => s.workspace === "presentation");
   const hidden = usePanels((s) => s.left);
   // Only the active panel is mounted: panels subscribe to server events while visible. The
-  // prototype has no rail and one panel, its routes (ADR 0075).
-  const Active = prototype ? Routes : leftPanels[leftTab];
+  // presentation has no rail and one panel, its routes (ADR 0075).
+  const Active = presentation ? Routes : leftPanels[leftTab];
   return (
     <aside
       className={cn("relative min-w-0 shrink-0", hidden ? "hidden" : "flex")}
@@ -416,7 +426,7 @@ const LeftPanel = ({
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t bg-sidebar",
-          prototype ? null : "rounded-tl-lg border-l"
+          presentation ? null : "rounded-tl-lg border-l"
         )}
       >
         {/* The chat heads itself, its list and each thread; the pages, the layers, Design system
@@ -450,7 +460,7 @@ const leftCoverOf = (card: number) => (card > 0 ? EDGE + card + EDGE : EDGE);
 /**
  * The left card: the project at its top, the canvas shown, then the rail and the left panel side
  * by side. Put away, the panel takes the rail and the canvas with it, and the card is the project's
- * row alone. The prototype has no rail.
+ * row alone. The presentation has no rail.
  */
 const LeftCard = (props: {
   defaultWidth: number;
@@ -545,8 +555,8 @@ const RightPanel = ({
         <TabsContent className="min-h-0 overflow-auto" value="code">
           <CodePanel />
         </TabsContent>
-        <TabsContent className="min-h-0 overflow-auto" value="prototype">
-          <PrototypeInspector />
+        <TabsContent className="min-h-0 overflow-auto" value="presentation">
+          <PresentationInspector />
         </TabsContent>
       </Tabs>
       {handle}
@@ -568,7 +578,7 @@ const RightPanelAway = () => {
 
 /**
  * The window's right column, floating over the canvas: the right panel, out or put away, Play
- * beside its toggle; with no panel drawn, Play alone in its place, or Close prototype (ADR 0185).
+ * beside its toggle; with no panel drawn, Play alone in its place, or Close presentation (ADR 0185).
  */
 const RightColumn = ({
   hasRight,
@@ -643,6 +653,12 @@ export const App = () => {
   const surface = useSurface();
   const leftPanel =
     workspace === "design" && leftTab === "chat" ? chatBounds : leftBounds;
+  // The Prototype place plays the page it is open on: its timeline is drawn while it is open.
+  const prototypeOpen =
+    workspace === "design" &&
+    leftTab === "prototype" &&
+    surface.kind === "page" &&
+    board === null;
   const [leftWidth, setLeftWidth] = usePanelWidth("left", leftPanel);
   const [rightWidth, setRightWidth] = usePanelWidth("right", rightBounds);
   const leftHidden = usePanels((s) => s.left);
@@ -720,10 +736,10 @@ export const App = () => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list and the canvas are the news.
   useEffect(() => pagesChanged(), [pages, canvases, canvas]);
 
-  // The browser's back and forward buttons are the prototype's, and the board views'.
+  // The browser's back and forward buttons are the presentation's, and the board views'.
   useEffect(() => followHistory(), []);
   useEffect(() => followBoardHistory(), []);
-  // What follows the editor's other stores: a board view gives way to the prototype, an app
+  // What follows the editor's other stores: a board view gives way to the presentation, an app
   // component edited in place to another canvas, the look page's trial to another board.
   useEffect(() => startBoardView(), []);
   useEffect(() => startCanvasPicks(), []);
@@ -760,8 +776,10 @@ export const App = () => {
               } as CSSProperties
             }
           >
-            {workspace !== "prototype" && surface.kind === "page" && <Canvas />}
-            {workspace !== "prototype" && board !== null && (
+            {workspace !== "presentation" && surface.kind === "page" && (
+              <Canvas />
+            )}
+            {workspace !== "presentation" && board !== null && (
               <Suspense
                 fallback={<div className="absolute inset-0 bg-board" />}
               >
@@ -769,21 +787,36 @@ export const App = () => {
               </Suspense>
             )}
             {/* What floats over the canvas belongs in the part the panels leave to be seen, and
-                so does the prototype, which is centred rather than panned. */}
+                so does the presentation, which is centred rather than panned. */}
             <div
               className="pointer-events-none absolute inset-y-0"
               style={{ left: leftCover, right: rightCover }}
             >
-              {workspace === "prototype" && <Prototype />}
+              {workspace === "presentation" && <Presentation />}
               <ShellNotices />
               <CanvasStatus />
               <SnapshotBanner />
             </div>
             {/* Centred on the window: the right panel comes and goes with the selection, and the
                 tools stay where they are. */}
-            {workspace === "prototype" ? null : (
-              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-4 px-4">
+            {workspace === "presentation" ? null : (
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-4">
                 <Toolbar />
+                {/* The Prototype place's timeline, under the tools, over the part of the canvas
+                    the cards leave (ADR 0201). */}
+                {prototypeOpen ? (
+                  <div
+                    className="w-full"
+                    style={{
+                      paddingLeft: leftCover - 16,
+                      paddingRight: Math.max(rightCover - 16, 0),
+                    }}
+                  >
+                    <Suspense fallback={null}>
+                      <Timeline />
+                    </Suspense>
+                  </div>
+                ) : null}
               </div>
             )}
           </main>
@@ -794,7 +827,7 @@ export const App = () => {
               style={{ height: EDGE }}
             />
           ) : null}
-          {/* The left column: the left card, and in the prototype its tools beside it. Only the
+          {/* The left column: the left card, and in the presentation its tools beside it. Only the
               cards take the pointer; between them is the canvas. */}
           <div
             className="pointer-events-none absolute z-30 flex flex-col"

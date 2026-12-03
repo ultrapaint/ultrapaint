@@ -68,6 +68,7 @@ import {
   variationFrameOf,
 } from "../state/variations.ts";
 import { ComponentProps } from "./component-props.tsx";
+import { AnimationSection } from "./inspector-animation.tsx";
 import { AppearanceSection } from "./inspector-appearance.tsx";
 import { BreakpointSection } from "./inspector-breakpoints.tsx";
 import {
@@ -180,6 +181,13 @@ export const Inspector = () => {
           <SizeSection frame={frame} nodes={nodes} />
           <SpacingSection nodes={nodes} write={writeSides} />
           <AppearanceSection nodes={nodes} />
+          {nodes.length === 1 && node.type !== "page" && !layer && (
+            <AnimationSection
+              frame={frame}
+              node={node}
+              onShowCode={() => useEditor.getState().setRightTab("code")}
+            />
+          )}
           {showsColoursUsed(nodes) && <ColoursUsedSection frame={frame} />}
         </div>
       </InstanceOverrideMarks>

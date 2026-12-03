@@ -1,6 +1,6 @@
 /**
  * Bringing something into view on the canvas, the canvas's counterpart of showing a panel: a
- * page's frame or a node, wherever it is. The canvas it is on is opened, the prototype or a
+ * page's frame or a node, wherever it is. The canvas it is on is opened, the presentation or a
  * board view left for the page canvas, it is selected, and the camera glides to it once its frame
  * is laid out (`zoomToSelectionOnceLaidOut`), so a caller neither measures the canvas nor waits
  * a frame.

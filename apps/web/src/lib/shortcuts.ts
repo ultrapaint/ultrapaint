@@ -52,12 +52,12 @@ export const editSelectedText = () => {
 /**
  * Walks the selection's tree by an arrow: up and down through siblings, left to the parent, right
  * into the children; Escape goes to the parent, or lets go at the top. On the canvas only: the
- * prototype shows no selection. False when nothing selected is in a tree.
+ * presentation shows no selection. False when nothing selected is in a tree.
  */
 export const walkSelection = (key: string) => {
   const s = useEditor.getState();
   const { selection } = s;
-  if (s.workspace === "prototype" || !selection) {
+  if (s.workspace === "presentation" || !selection) {
     return false;
   }
   const path = pathIn(
@@ -96,7 +96,7 @@ export const walkSelection = (key: string) => {
 
 /**
  * What Escape lets go of before the selection: an open comment, or one being written; the
- * prototype's commenting, which has no other tool to pick in its place; a selected page. False
+ * presentation's commenting, which has no other tool to pick in its place; a selected page. False
  * when there was none of them.
  */
 export const dismiss = () => {
@@ -107,7 +107,7 @@ export const dismiss = () => {
     comments.setOpen(null);
     return true;
   }
-  if (s.workspace === "prototype" && s.mode === "comment") {
+  if (s.workspace === "presentation" && s.mode === "comment") {
     s.setMode("interact");
     return true;
   }
@@ -119,7 +119,7 @@ export const dismiss = () => {
  * away. What the pointer is doing (a frame moved or sized, a drag, a marquee, a group being drawn:
  * put back, nothing saved, the tool kept), a thing's variations open (closed, ADR 0098), an app
  * component edited in place (left), an open
- * comment or the prototype's commenting (`dismiss`), what the main area holds besides (a board's
+ * comment or the presentation's commenting (`dismiss`), what the main area holds besides (a board's
  * pick), then the selection (its parent, or let go at the top: a page's root, the page). False when
  * none had anything, and the key is the browser's.
  */
@@ -189,7 +189,7 @@ const clipboardIsOurs = (e: ClipboardEvent) =>
     isTyping(e) ||
     overlayOpen() ||
     useProject.getState().settingsOpen ||
-    useEditor.getState().workspace === "prototype" ||
+    useEditor.getState().workspace === "presentation" ||
     !(window.getSelection()?.isCollapsed ?? true)
   );
 

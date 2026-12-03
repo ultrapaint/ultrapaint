@@ -20,12 +20,12 @@ export type Mode = "select" | "group" | "text" | "interact" | "pan" | "comment";
 
 /**
  * What the app is for right now: working on the canvas, with an agent and the inspector, or
- * clicking through the design as a prototype.
+ * clicking through the design as a presentation.
  */
-export type Workspace = "design" | "prototype";
+export type Workspace = "design" | "presentation";
 
 /** The order Ctrl+1..2 follow. */
-export const workspaceOrder: readonly Workspace[] = ["design", "prototype"];
+export const workspaceOrder: readonly Workspace[] = ["design", "presentation"];
 
 export type LeftTab =
   | "chat"
@@ -33,21 +33,27 @@ export type LeftTab =
   | "designSystem"
   | "library"
   | "comments"
+  | "prototype"
   | "problems"
   | "changes";
 
 /**
  * The workspace a reload or a shared link asks for, or the canvas. A link from before Vibe and
- * Design were one (`?mode=vibe`) opens the canvas.
+ * Design were one (`?mode=vibe`) opens the canvas; one from before the presentation was named so
+ * (`?mode=prototype`) opens the presentation.
  */
-const workspaceInUrl = (): Workspace =>
-  workspaceOrder.find((w) => w === readUrl().mode) ?? "design";
+export const workspaceNamed = (mode: string | null | undefined): Workspace =>
+  mode === "prototype"
+    ? "presentation"
+    : (workspaceOrder.find((w) => w === mode) ?? "design");
+
+const workspaceInUrl = (): Workspace => workspaceNamed(readUrl().mode);
 
 /**
  * The rail (ADR 0185), one list on the page canvas and on a board view: the agents first, the
  * pages' layers, the components to place and open, the design system's foundations and
  * guidelines, the pages' comments (ADR 0058), the design system's problems (ADR 0106), the
- * changes. The command palette lists the panels in this order. The prototype has no rail: its
+ * changes. The command palette lists the panels in this order. The presentation has no rail: its
  * left panel is its pages and the URLs they serve.
  */
 export const railTabs: readonly LeftTab[] = [
@@ -55,6 +61,7 @@ export const railTabs: readonly LeftTab[] = [
   "layers",
   "library",
   "designSystem",
+  "prototype",
   "comments",
   "problems",
   "changes",
@@ -62,9 +69,9 @@ export const railTabs: readonly LeftTab[] = [
 
 /**
  * What the right panel shows: the selection's fields, the code it stands for, or what the
- * prototype follows (ADR 0185).
+ * presentation follows (ADR 0185).
  */
-export type RightTab = "design" | "code" | "prototype";
+export type RightTab = "design" | "code" | "presentation";
 
 /**
  * A node of a design. `frame` is where it is shown: a page's id, or `node:<id>` for a node
@@ -78,7 +85,7 @@ export interface Selection {
 interface EditorStore {
   /**
    * The page serving the current route, or the page without a URL the editor is on: what the
-   * prototype shows and agents are about. Where the editor is (`activePage`, `canvas`, `route`)
+   * presentation shows and agents are about. Where the editor is (`activePage`, `canvas`, `route`)
    * is written by `location.ts` alone.
    */
   activePage: string | null;
@@ -211,7 +218,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
       return;
     }
     const { docs } = useDocuments.getState();
-    // Nothing shows the selection in the prototype, so no key may act on it there: it is put
+    // Nothing shows the selection in the presentation, so no key may act on it there: it is put
     // aside, and found again on the canvas, less what was deleted meanwhile.
     const next = switchWorkspace(
       {

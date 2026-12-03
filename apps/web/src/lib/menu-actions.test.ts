@@ -480,7 +480,7 @@ describe("a node's menu", () => {
   });
 
   it("shows the node's code in the right panel, on the canvas", async () => {
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     await choose(nodeAt(HOME, "lede"), { kind: "viewCode" });
     expect(useEditor.getState()).toMatchObject({
       rightTab: "code",

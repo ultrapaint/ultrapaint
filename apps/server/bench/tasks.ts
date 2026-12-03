@@ -177,6 +177,6 @@ export const tasks: readonly BenchTask[] = [
     given: { "index.page.json": HOME_PAGE },
     id: "router-link",
     prompt:
-      "On the home page, add a link under the heading that goes to the /pricing page, so that clicking it in the prototype navigates there.",
+      "On the home page, add a link under the heading that goes to the /pricing page, so that clicking it in the presentation navigates there.",
   },
 ];

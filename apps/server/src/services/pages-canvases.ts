@@ -462,7 +462,7 @@ export const makeCanvasOperations = (
         const all = yield* list;
         const canvas = yield* canvasById(id, all);
         yield* tx.name(`Open ${canvas.name} on ${home}`);
-        // A home no page serves would open the prototype on nothing.
+        // A home no page serves would open the presentation on nothing.
         const served = all.pages.filter((p) => p.canvas === id);
         if (!matchRoute(served, home)) {
           return yield* new BadRequest({

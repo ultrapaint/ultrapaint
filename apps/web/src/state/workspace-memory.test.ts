@@ -20,13 +20,13 @@ const everything = { node: () => true };
 describe("modeFor", () => {
   it("gives a workspace never left its first tool", () => {
     expect(modeFor("design", undefined)).toBe("select");
-    expect(modeFor("prototype", undefined)).toBe("interact");
+    expect(modeFor("presentation", undefined)).toBe("interact");
   });
 
-  it("gives the prototype none of the canvas's tools", () => {
-    expect(modeFor("prototype", "comment")).toBe("comment");
-    expect(modeFor("prototype", "group")).toBe("interact");
-    expect(modeFor("prototype", "pan")).toBe("interact");
+  it("gives the presentation none of the canvas's tools", () => {
+    expect(modeFor("presentation", "comment")).toBe("comment");
+    expect(modeFor("presentation", "group")).toBe("interact");
+    expect(modeFor("presentation", "pan")).toBe("interact");
   });
 
   it("gives a canvas workspace the tool it was left with", () => {
@@ -63,10 +63,10 @@ describe("stillThere", () => {
 });
 
 describe("switchWorkspace", () => {
-  it("selects nothing in the prototype, and finds the selection again after it", () => {
+  it("selects nothing in the presentation, and finds the selection again after it", () => {
     const away = switchWorkspace(
       { mode: "pan", picked, workspace: "design" },
-      "prototype",
+      "presentation",
       emptyMemory,
       everything
     );
@@ -74,7 +74,7 @@ describe("switchWorkspace", () => {
     expect(away.mode).toBe("interact");
 
     const back = switchWorkspace(
-      { mode: "comment", picked: away.picked, workspace: "prototype" },
+      { mode: "comment", picked: away.picked, workspace: "presentation" },
       "design",
       away.memory,
       everything
@@ -82,18 +82,18 @@ describe("switchWorkspace", () => {
     expect(back.picked).toEqual(picked);
     expect(back.mode).toBe("pan");
     expect(back.memory.putAside).toBeNull();
-    expect(back.memory.modes.prototype).toBe("comment");
+    expect(back.memory.modes.presentation).toBe("comment");
   });
 
-  it("finds again only what was not deleted while the prototype was shown", () => {
+  it("finds again only what was not deleted while the presentation was shown", () => {
     const away = switchWorkspace(
       { mode: "select", picked, workspace: "design" },
-      "prototype",
+      "presentation",
       emptyMemory,
       everything
     );
     const back = switchWorkspace(
-      { mode: "interact", picked: nothingPicked, workspace: "prototype" },
+      { mode: "interact", picked: nothingPicked, workspace: "presentation" },
       "design",
       away.memory,
       { node: () => false }
@@ -104,9 +104,9 @@ describe("switchWorkspace", () => {
   it("restores each workspace's own tool", () => {
     let memory = emptyMemory;
     const go = (
-      from: "design" | "prototype",
+      from: "design" | "presentation",
       mode: "select" | "text" | "comment" | "pan" | "interact",
-      to: "design" | "prototype"
+      to: "design" | "presentation"
     ) => {
       const next = switchWorkspace(
         { mode, picked: nothingPicked, workspace: from },
@@ -117,9 +117,9 @@ describe("switchWorkspace", () => {
       ({ memory } = next);
       return next.mode;
     };
-    expect(go("design", "text", "prototype")).toBe("interact");
-    expect(go("prototype", "comment", "design")).toBe("text");
-    expect(go("design", "pan", "prototype")).toBe("comment");
-    expect(go("prototype", "interact", "design")).toBe("pan");
+    expect(go("design", "text", "presentation")).toBe("interact");
+    expect(go("presentation", "comment", "design")).toBe("text");
+    expect(go("design", "pan", "presentation")).toBe("comment");
+    expect(go("presentation", "interact", "design")).toBe("pan");
   });
 });

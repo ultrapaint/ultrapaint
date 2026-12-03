@@ -111,11 +111,11 @@ export const editedFrameOf = (
 // ---- Changing it ----
 
 /**
- * Nothing shows a selection in the prototype, and the main area takes one only in frames of its
+ * Nothing shows a selection in the presentation, and the main area takes one only in frames of its
  * own that can hold one: a board view only in an app component's tree, on its board (ADR 0045).
  */
 const hidesSelection = (frame: string) =>
-  useEditor.getState().workspace === "prototype" ||
+  useEditor.getState().workspace === "presentation" ||
   !surfaceNow().takesSelection(frame);
 
 /**

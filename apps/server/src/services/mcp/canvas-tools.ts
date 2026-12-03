@@ -1,6 +1,6 @@
 /**
  * The tools that work on canvases as a whole: making one, copying or moving pages into one, the
- * page its prototype opens on, and the links between its pages, with the ones that lead nowhere.
+ * page its presentation opens on, and the links between its pages, with the ones that lead nowhere.
  */
 import type { Page } from "@ultrapaint/contracts/pages";
 import { linksOfNode } from "@ultrapaint/design-document/text-runs";
@@ -50,7 +50,7 @@ const CreateCanvas = Tool.make("create_canvas", {
 
 const SetHome = Tool.make("set_home", {
   description:
-    "Choose the page, one with a URL, the canvas's prototype opens on.",
+    "Choose the page, one with a URL, the canvas's presentation opens on.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
@@ -93,7 +93,7 @@ const ListLinks = Tool.make("list_links", {
 /**
  * Where a link leads in a canvas whose pages are these, read as the editor reads it
  * (`@ultrapaint/shared/link`): a URL one of them serves, one of their files, back to where the
- * prototype was, or an address outside, which is not followed here. Anything else, and a URL or
+ * presentation was, or an address outside, which is not followed here. Anything else, and a URL or
  * a file no page answers to, leads nowhere, and says why.
  */
 export const linkTargetOf = (
@@ -227,7 +227,7 @@ export const CanvasToolsLive = CanvasTools.toLayer(
         const page = yield* pageAt(route, canvas);
         if (page.route === undefined) {
           return yield* missing(
-            `${page.file} serves no URL, and a prototype opens on one; give it one with ${TOOLS.set_page_url} first`
+            `${page.file} serves no URL, and a presentation opens on one; give it one with ${TOOLS.set_page_url} first`
           );
         }
         const home = page.route;

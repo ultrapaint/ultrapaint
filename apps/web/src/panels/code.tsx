@@ -7,6 +7,10 @@
  */
 
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import {
+  motionCode,
+  reanimatedCode,
+} from "@ultrapaint/design-document/animation";
 import { pageComponentName } from "@ultrapaint/design-document/code";
 import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
@@ -14,8 +18,10 @@ import { parentLayoutOf } from "@ultrapaint/design-document/slots";
 import { nodeKind, nodeLabel } from "@ultrapaint/design-document/tree";
 import { routeOf } from "@ultrapaint/shared/route";
 import { Check, Code as CodeIcon, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IconButton } from "../components/icon-button.tsx";
+import { Segmented } from "../components/segmented.tsx";
+import { endsOf } from "../prototype/player.ts";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
 import { useDesignSystem } from "../state/design-system.ts";
@@ -173,7 +179,7 @@ const useSubject = () => {
     return null;
   }
   const parent = path?.at(-2);
-  return { canvas, node, page, parent, route } as const;
+  return { canvas, frame, node, page, parent, route } as const;
 };
 
 /**
@@ -280,7 +286,61 @@ export const CodePanel = () => {
           <CodeLines code={code} />
         )}
       </div>
+      {node.animation && subject?.frame ? (
+        <AnimationCode frame={subject.frame} node={node} />
+      ) : null}
     </div>
+  );
+};
+
+type AnimationTarget = "reanimated" | "motion";
+
+/**
+ * The node's animation as code (ADR 0201): React Native Reanimated's or Motion's, with the same
+ * physics and curve the Prototype place plays, its anchors measured on the frame.
+ */
+const AnimationCode = ({
+  frame,
+  node,
+}: {
+  frame: string;
+  node: DesignNode;
+}) => {
+  const [target, setTarget] = useState<AnimationTarget>("reanimated");
+  const { animation } = node;
+  const code = useMemo(() => {
+    if (!animation) {
+      return null;
+    }
+    const { from, to } = endsOf(frame, node.id, animation, node.opacity ?? 1);
+    const write = target === "reanimated" ? reanimatedCode : motionCode;
+    return write(nodeLabel(node), animation, from, to);
+  }, [animation, frame, node, target]);
+  if (code === null) {
+    return null;
+  }
+  return (
+    <>
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <span className="min-w-0 flex-1 truncate font-heading-xsmall">
+          Animation
+        </span>
+        <Segmented<AnimationTarget>
+          aria-label="Code for"
+          className="w-auto shrink-0"
+          onChange={setTarget}
+          options={[
+            { label: "Reanimated", value: "reanimated" },
+            { label: "Motion", value: "motion" },
+          ]}
+          value={target}
+        />
+        <CopyCode code={code} />
+      </div>
+      <div className="mx-2 rounded-lg bg-muted px-3 py-2.5">
+        <CodeLines code={code} />
+      </div>
+    </>
   );
 };
 

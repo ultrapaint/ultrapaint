@@ -6,7 +6,7 @@
  * compiler finds rather than a "not a node, so a page" somewhere.
  *
  * Pure: the questions callers ask of a frame (does it take comments, can its nodes lead somewhere
- * in the prototype, how wide is it drawn, which document does it show) are answered from the ref
+ * in the presentation, how wide is it drawn, which document does it show) are answered from the ref
  * and what is passed in.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -103,10 +103,10 @@ export const pageOfRef = (ref: FrameRef): string | null =>
 export const takesComments = (ref: FrameRef): boolean => ref.kind !== "board";
 
 /**
- * Whether a frame's nodes can lead somewhere in the prototype: only a page is in it. A node
+ * Whether a frame's nodes can lead somewhere in the presentation: only a page is in it. A node
  * beside the pages and a board's generated document never are.
  */
-export const hasPrototypeLinks = (ref: FrameRef): boolean =>
+export const hasPresentationLinks = (ref: FrameRef): boolean =>
   pageOfRef(ref) !== null;
 
 /**

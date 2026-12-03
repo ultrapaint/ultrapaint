@@ -9,6 +9,11 @@ import { type Keys, parseChord } from "../lib/keys.ts";
 
 const KEY = "ultrapaint:keybindings";
 
+/** Commands kept under an older id: the presentation's was the prototype's. */
+const RENAMED: Readonly<Record<string, string>> = {
+  "workspace:prototype": "workspace:presentation",
+};
+
 /** A command's id and the chords that are its keys now; an empty list for none. */
 export type Overrides = Readonly<Record<string, readonly Keys[]>>;
 
@@ -40,10 +45,12 @@ export const overridesOf = (value: unknown): Overrides => {
     return {};
   }
   return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, Keys[]] =>
-        Array.isArray(entry[1]) && entry[1].every(isKeys)
-    )
+    Object.entries(value)
+      .map(([id, keys]): [string, unknown] => [RENAMED[id] ?? id, keys])
+      .filter(
+        (entry): entry is [string, Keys[]] =>
+          Array.isArray(entry[1]) && entry[1].every(isKeys)
+      )
   );
 };
 

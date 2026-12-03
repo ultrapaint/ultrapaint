@@ -254,7 +254,7 @@ const requestRpcs = [
     payload: { id: Schema.String, name: Schema.String },
     success: Page,
   }),
-  /** The URL the page serves in the prototype from now on; null takes it off. */
+  /** The URL the page serves in the presentation from now on; null takes it off. */
   Rpc.make("pages.setRoute", {
     error: PagesError,
     payload: { id: Schema.String, route: Schema.NullOr(Schema.String) },

@@ -199,7 +199,7 @@ describe("a pan by Space ends", () => {
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    // biome-ignore lint/performance/noDelete: the document's own `hidden` goes, the prototype's is read again.
+    // biome-ignore lint/performance/noDelete: the document's own `hidden` goes, the presentation's is read again.
     delete (document as { hidden?: boolean }).hidden;
     expect(useEditor.getState().spacePan).toBe(false);
   });

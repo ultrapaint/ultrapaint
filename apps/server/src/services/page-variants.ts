@@ -4,7 +4,7 @@
  * the variation Bold of the page's root, in the page's `.variations.json`. One whose page is
  * missing becomes the page itself, its drawing as Original named after the variant.
  *
- * Read, a page's variants are its variations at once (`of`), so the editor, the prototype and the
+ * Read, a page's variants are its variations at once (`of`), so the editor, the presentation and the
  * agents never see them as pages. Written, they are folded once, as one undo step and history
  * point (`fold`): when a project whose settings are saved opens, or with the first change that
  * saves an unsaved session's settings (ADR 0092). A session that never saves folds nothing.

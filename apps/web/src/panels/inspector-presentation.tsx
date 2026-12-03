@@ -1,9 +1,9 @@
 /**
- * The right panel's Prototype tab (ADR 0185): what the prototype follows for the selection, beside
- * Design (its look) and Code. A page's frame selected: its route, the URL the prototype serves it
+ * The right panel's Presentation tab (ADR 0185): what the presentation follows for the selection, beside
+ * Design (its look) and Code. A page's frame selected: its route, the URL the presentation serves it
  * at, or none while it is a draft. Elements of a page: where pressing them goes, mixed for a
  * mixed selection. Anything else, a node beside the pages or a part of a variation, is not in the
- * prototype, and the tab says what to select.
+ * presentation, and the tab says what to select.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { Route } from "lucide-react";
@@ -21,7 +21,7 @@ import {
 } from "../components/link-field.tsx";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";
-import { frameRefOf, hasPrototypeLinks } from "../state/frame-ref.ts";
+import { frameRefOf, hasPresentationLinks } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
 import { useInspected } from "../state/selection.ts";
 import { useVariations } from "../state/variations.ts";
@@ -35,11 +35,11 @@ import {
 } from "./inspector-fields.tsx";
 import { InstanceOverrideMarks } from "./inspector-instance.tsx";
 
-/** A page's route: the URL the prototype serves it at, changed in a dialog. */
+/** A page's route: the URL the presentation serves it at, changed in a dialog. */
 const RouteSection = ({ frame }: { frame: string }) => {
   const page = useProject((s) => s.pages.find((p) => p.id === frame));
   if (!page) {
-    return <NothingInPrototype />;
+    return <NothingInPresentation />;
   }
   return (
     <Section title="Page">
@@ -69,7 +69,7 @@ const RouteSection = ({ frame }: { frame: string }) => {
   );
 };
 
-/** Where the nodes lead when pressed in the prototype. */
+/** Where the nodes lead when pressed in the presentation. */
 const LinkSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const shared = sharedOf(nodes, (n) => n.link);
   return (
@@ -89,9 +89,9 @@ const LinkSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   );
 };
 
-/** Nothing selected the prototype follows: what the tab is for, and what to select. */
-const NothingInPrototype = () => (
-  <EmptyState icon={<Route />} title="Nothing here for the prototype">
+/** Nothing selected the presentation follows: what the tab is for, and what to select. */
+const NothingInPresentation = () => (
+  <EmptyState icon={<Route />} title="Nothing here for the presentation">
     Select a page to set its route, or an element on a page to set where it goes
     when pressed.
   </EmptyState>
@@ -104,19 +104,19 @@ const SeveralPages = () => (
   </EmptyState>
 );
 
-export const PrototypeInspector = () => {
+export const PresentationInspector = () => {
   const inspected = useInspected();
   const part = useVariations((s) => s.open?.part ?? null);
   if (!inspected || part) {
-    return <NothingInPrototype />;
+    return <NothingInPresentation />;
   }
   const { frame, node, nodes } = inspected;
-  let shown: ReactNode = <NothingInPrototype />;
+  let shown: ReactNode = <NothingInPresentation />;
   if (node.type === "page") {
     shown =
       nodes.length === 1 ? <RouteSection frame={frame} /> : <SeveralPages />;
-  } else if (hasPrototypeLinks(frameRefOf(frame))) {
-    // Only a page's node is in the prototype: nothing would follow a link anywhere else.
+  } else if (hasPresentationLinks(frameRefOf(frame))) {
+    // Only a page's node is in the presentation: nothing would follow a link anywhere else.
     shown = <LinkSection nodes={nodes} />;
   }
   return (

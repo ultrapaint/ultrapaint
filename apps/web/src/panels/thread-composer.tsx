@@ -57,7 +57,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { frameOf } from "../canvas/editor-frame.ts";
-import { frameIdOf } from "../canvas/prototype.tsx";
+import { frameIdOf } from "../canvas/presentation.tsx";
 import { ChipTag } from "../components/chip.tsx";
 import { composerBox, composerText } from "../components/composer-style.ts";
 import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
@@ -147,13 +147,13 @@ const opensSync = (text: string) => {
   );
 };
 
-/** In the prototype the whole canvas is one frame; on the canvas every page has its own. */
+/** In the presentation the whole canvas is one frame; on the canvas every page has its own. */
 const shotFrameOf = (
   workspace: Workspace,
   canvas: string | null,
   page: Page | undefined
 ) =>
-  workspace === "prototype" && canvas !== null
+  workspace === "presentation" && canvas !== null
     ? frameIdOf(canvas)
     : (page?.id ?? "");
 

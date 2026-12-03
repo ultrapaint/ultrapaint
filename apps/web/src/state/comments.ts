@@ -25,7 +25,7 @@ export interface CommentDraft {
   element: string | null;
   /**
    * The frame it was placed in, which alone draws it, in whose pixels `x`/`y` are: a page's own,
-   * one of its views, a node's beside the pages, the prototype's; null on the canvas itself.
+   * one of its views, a node's beside the pages, the presentation's; null on the canvas itself.
    */
   frame: string | null;
   nodeId: string | null;
@@ -318,7 +318,7 @@ export const openComment = (id: string) => {
  * of its elements; with `frame` null, at a point of the canvas itself (ADR 0097). The frame is a
  * page's own, a view of it (ADR 0036), whose comment is the page's but drawn in that view alone,
  * or a node's beside the pages, whose comment is the canvas's and moves with the node. `pageId`
- * names the page of a frame that does not say it, the prototype's. Returns the draft, which a
+ * names the page of a frame that does not say it, the presentation's. Returns the draft, which a
  * later call replaces.
  */
 export const startComment = (
@@ -342,7 +342,7 @@ export const startComment = (
 };
 
 /**
- * The prototype's comment mode, on or off: on, a click on the page drops a comment instead of
+ * The presentation's comment mode, on or off: on, a click on the page drops a comment instead of
  * reaching the page.
  */
 export const toggleCommenting = () => {
@@ -357,13 +357,13 @@ export const toggleCommenting = () => {
 
 /**
  * Brings a comment into view and opens it: in the middle of what can be seen of the canvas, or,
- * in the prototype, on its page, which the prototype goes to. One on the canvas itself is shown
- * on the canvas, which the prototype gives way to.
+ * in the presentation, on its page, which the presentation goes to. One on the canvas itself is shown
+ * on the canvas, which the presentation gives way to.
  */
 export const revealComment = (comment: Comment) => {
   const page = pageOfComment(comment);
   const editor = useEditor.getState();
-  if (page && editor.workspace === "prototype") {
+  if (page && editor.workspace === "presentation") {
     goTo({ page: page.id });
     showComments();
     useComments.getState().setOpen(comment.id);

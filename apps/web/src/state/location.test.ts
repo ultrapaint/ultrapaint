@@ -583,9 +583,9 @@ describe("back and forward", () => {
 
   it("keep the workspace", () => {
     goTo({ route: "/pricing" });
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     window.history.back();
-    expect(readUrl().mode).toBe("prototype");
+    expect(readUrl().mode).toBe("presentation");
     expect(outOfStep()).toEqual([]);
   });
 });

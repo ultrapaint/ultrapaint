@@ -69,7 +69,7 @@ const windowScopes = (e: Event): readonly WindowScope[] => {
   if (isTyping(e)) {
     return ["always"];
   }
-  return useEditor.getState().workspace === "prototype"
+  return useEditor.getState().workspace === "presentation"
     ? ["always", "editor"]
     : ["always", "editor", "canvas"];
 };

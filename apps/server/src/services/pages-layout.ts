@@ -50,7 +50,7 @@ const routeEntries = (routes: Readonly<Record<string, string>>) =>
   Object.entries(routes).map(([path, route]) => ({ path, route }));
 
 /**
- * The URL a canvas's prototype opens on: the one its `canvas.json` names while a page serves
+ * The URL a canvas's presentation opens on: the one its `canvas.json` names while a page serves
  * it, `/` while one does, or else the first URL a page serves. A canvas that serves none opens
  * on `/`, which is where it would open whatever it said.
  */

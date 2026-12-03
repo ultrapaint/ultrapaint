@@ -233,7 +233,7 @@ type History = "push" | "replace" | "none";
 
 /**
  * Opens a board view on `place`, the page canvas put aside the first time; from one item to
- * another, the camera each was left at is kept. The prototype gives way to it, and an app
+ * another, the camera each was left at is kept. The presentation gives way to it, and an app
  * component edited in place is left.
  */
 export const openBoard = (place: BoardPlace, history: History = "push") => {
@@ -526,10 +526,10 @@ export const followBoardHistory = (): (() => void) =>
   });
 
 /**
- * The prototype shows the page: a board view open gives way to it, and what the page was left
- * with is what the canvas is found with when the prototype is left.
+ * The presentation shows the page: a board view open gives way to it, and what the page was left
+ * with is what the canvas is found with when the presentation is left.
  */
-const giveWayToPrototype = () => {
+const giveWayToPresentation = () => {
   const closed = close();
   if (!closed) {
     return;
@@ -548,12 +548,15 @@ const giveWayToPrototype = () => {
 };
 
 /**
- * Starts the board view following the editor: the prototype opened closes it. The app starts it,
+ * Starts the board view following the editor: the presentation opened closes it. The app starts it,
  * as a test that needs it does; the answer stops it.
  */
 export const startBoardView = (): (() => void) =>
   useEditor.subscribe((now, before) => {
-    if (now.workspace === "prototype" && before.workspace !== "prototype") {
-      giveWayToPrototype();
+    if (
+      now.workspace === "presentation" &&
+      before.workspace !== "presentation"
+    ) {
+      giveWayToPresentation();
     }
   });

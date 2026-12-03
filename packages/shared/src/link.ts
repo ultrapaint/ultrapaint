@@ -1,5 +1,5 @@
 /**
- * Where a node leads when it is pressed in the prototype. A link is one string, so a document
+ * Where a node leads when it is pressed in the presentation. A link is one string, so a document
  * stays plain JSON and an agent writes it by hand:
  *
  * | link                        | leads to                                                 |
@@ -7,7 +7,7 @@
  * | `pricing.page.json`         | that page of the canvas, whatever URL it serves, or none |
  * | `/pricing`, `/invoices/42`  | the page serving that URL, with its parameters           |
  * | `back`                      | the previous step of the click-through                   |
- * | `https://example.com`       | another site, opened beside the prototype                |
+ * | `https://example.com`       | another site, opened beside the presentation                |
  *
  * A page named by its file is the link the editor writes: it outlives a change of URL, and it
  * reaches a page that has none. A URL is still the way to pass parameters.

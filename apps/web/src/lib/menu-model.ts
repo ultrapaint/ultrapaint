@@ -20,7 +20,7 @@ import {
 } from "@ultrapaint/design-document/tree";
 import {
   type FrameRef,
-  hasPrototypeLinks,
+  hasPresentationLinks,
   pageOfRef,
   takesComments,
 } from "../state/frame-ref.ts";
@@ -226,13 +226,13 @@ export interface NodeFacts {
 }
 
 /**
- * Where a node can lead in the prototype: a page, back, a URL or another site, or nowhere. Only
- * a node in a page has one: one beside the pages is never in the prototype, and a text whose
+ * Where a node can lead in the presentation: a page, back, a URL or another site, or nowhere. Only
+ * a node in a page has one: one beside the pages is never in the presentation, and a text whose
  * words link (ADR 0163) leads nowhere as a whole.
  */
 const linkEntries = (f: NodeFacts): Entry<NodeAction> | false => {
   if (
-    !hasPrototypeLinks(f.frame) ||
+    !hasPresentationLinks(f.frame) ||
     f.node.type === "page" ||
     runLinks(f.node).length > 0
   ) {
@@ -563,7 +563,7 @@ interface PageFacts {
   /** Where it stands with its code (ADR 0030). */
   implementation: ImplementationItem["status"];
   name: string;
-  /** The canvas is on screen: the prototype has no frames to zoom to. */
+  /** The canvas is on screen: the presentation has no frames to zoom to. */
   onCanvas: boolean;
   /**
    * The menu was opened by a right-click in the page's frame on the canvas, which Copy as › PNG
@@ -571,7 +571,7 @@ interface PageFacts {
    */
   onFrame?: boolean;
   preset: ViewportPreset | null;
-  /** The URL it serves in the prototype; absent when it has none. */
+  /** The URL it serves in the presentation; absent when it has none. */
   route?: string;
   /** The page's own state (ADR 0030); absent for a base page. */
   state?: string;

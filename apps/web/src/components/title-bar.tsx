@@ -138,7 +138,7 @@ const TopButton = ({
 
 /**
  * A labelled button floating over the canvas, alone in its card: a way out of a place (Back to
- * canvas, Close prototype), its keys in its tooltip.
+ * canvas, Close presentation), its keys in its tooltip.
  */
 export const WayOut = ({
   children,
@@ -173,16 +173,16 @@ export const WayOut = ({
   </div>
 );
 
-const play = () => useEditor.getState().setWorkspace("prototype");
+const play = () => useEditor.getState().setWorkspace("presentation");
 
 /**
- * Play (ADR 0185): the prototype, from beside the right panel's toggle, where it is drawn whether
+ * Play (ADR 0185): the presentation, from beside the right panel's toggle, where it is drawn whether
  * the panel is out, put away, or not drawn with nothing selected.
  */
 export const PlayButton = () => (
   <TopButton
-    command="workspace:prototype"
-    label="Play prototype"
+    command="workspace:presentation"
+    label="Play presentation"
     onClick={play}
   >
     <Play />
@@ -190,16 +190,16 @@ export const PlayButton = () => (
 );
 
 /**
- * The top right corner with no right panel drawn: Play alone, or in the prototype, × Close
- * prototype, back to the page canvas as it was left (ADR 0185).
+ * The top right corner with no right panel drawn: Play alone, or in the presentation, × Close
+ * presentation, back to the page canvas as it was left (ADR 0185).
  */
 export const PlayCorner = () => {
-  const prototype = useEditor((s) => s.workspace === "prototype");
-  if (prototype) {
+  const presentation = useEditor((s) => s.workspace === "presentation");
+  if (presentation) {
     return (
       <WayOut command="workspace:design" onClick={showPageCanvas}>
         <X />
-        Close prototype
+        Close presentation
       </WayOut>
     );
   }
@@ -304,7 +304,7 @@ export const RightPanelToggle = () => {
 };
 
 /**
- * The right panel's tabs, Design, Code and Prototype (ADR 0185), in a `Tabs` that says which one
+ * The right panel's tabs, Design, Code and Presentation (ADR 0185), in a `Tabs` that says which one
  * is open.
  */
 export const RightTabsList = () => (
@@ -315,8 +315,8 @@ export const RightTabsList = () => (
     <TabsTrigger className="px-2.5" value="code">
       Code
     </TabsTrigger>
-    <TabsTrigger className="px-2.5" value="prototype">
-      Prototype
+    <TabsTrigger className="px-2.5" value="presentation">
+      Presentation
     </TabsTrigger>
   </TabsList>
 );

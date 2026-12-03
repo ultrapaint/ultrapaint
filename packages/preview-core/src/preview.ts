@@ -37,7 +37,7 @@ export interface RenderSetup {
   readonly assetUrl: (src: string) => string;
   /**
    * The frame the render draws in (ADR 0040): its body, where the system components' popups go, its
-   * host, and whether it runs (the prototype, interact mode) or is designed.
+   * host, and whether it runs (the presentation, interact mode) or is designed.
    */
   readonly frame: RenderFrame;
   /** A node with a link was pressed. */
@@ -54,7 +54,7 @@ export interface RenderFrame {
   readonly container: HTMLElement;
   /** The frame's host: an event from inside the frame has it on its path. */
   readonly host: HTMLElement;
-  /** Whether the frame runs, taking input: the prototype, interact mode. */
+  /** Whether the frame runs, taking input: the presentation, interact mode. */
   readonly interactive: () => boolean;
   /** Hears when it starts or stops running. */
   readonly onInteractive: (listener: () => void) => () => void;
@@ -242,7 +242,7 @@ export interface FrameShown {
   readonly away: boolean;
   /** The host's classes. */
   readonly className: string;
-  /** The page responds to input: the prototype, interact mode. Otherwise the pointer goes past. */
+  /** The page responds to input: the presentation, interact mode. Otherwise the pointer goes past. */
   readonly interactive: boolean;
   /**
    * Its animations finish at once and its transitions are cut, as in what pictures are taken of:
@@ -261,7 +261,7 @@ export interface MountFrameOptions {
   readonly canvas: string;
   readonly events: FrameEvents;
   /**
-   * Identifies the frame: a frame on the canvas, the prototype, a specimen. Its host is marked
+   * Identifies the frame: a frame on the canvas, the presentation, a specimen. Its host is marked
    * with it (`data-ed-frame-host`), and marked `data-ed-drawn` once its page has drawn.
    */
   readonly frame: string;
@@ -293,7 +293,7 @@ export interface PreviewSetup {
 /** The editor's frames: what draws a page in a shadow root of the editor's page. */
 export interface Preview {
   /**
-   * Whether `event` comes from inside one of its frames: a page in the prototype, a text being
+   * Whether `event` comes from inside one of its frames: a page in the presentation, a text being
    * edited in place. It is the page's, as an event inside an iframe never reached the editor.
    */
   readonly fromFrame: (event: Event) => boolean;

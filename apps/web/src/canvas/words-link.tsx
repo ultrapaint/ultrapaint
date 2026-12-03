@@ -1,6 +1,6 @@
 /**
  * Where some words of a text lead (ADR 0163): ⌘K with words selected in a text edited in place
- * asks for it, and the Prototype tab's own "Goes to" field opens in a popover by them, as the Vibe
+ * asks for it, and the Presentation tab's own "Goes to" field opens in a popover by them, as the Vibe
  * toolbar's link button opens it for an element. What is picked becomes a run of the text that
  * links; Nowhere takes the words' link off.
  */
@@ -70,7 +70,7 @@ export const WordsLinkPopover = () => {
       open
     >
       <PopoverContent anchor={virtual} className="w-72 gap-0 p-0" side="bottom">
-        <Section title="Prototype">
+        <Section title="Presentation">
           <Row label="Goes to">
             {node.link ? (
               <p className="font-body-small text-muted-foreground">

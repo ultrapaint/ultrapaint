@@ -1,6 +1,6 @@
 /**
  * Where the editor is: the canvas open, the URL its router is at or the page without one it
- * shows, and the page that is (`activePage`, what the prototype shows and agents are about).
+ * shows, and the page that is (`activePage`, what the presentation shows and agents are about).
  * They are one fact: `activePage` is the page serving the route, and the editor's URL says the
  * same (ADR 0012, 0020). This module alone writes them, through `arrive`,
  * and with them the URL and the canvas remembered for the next start, which are its persistence.
@@ -148,7 +148,7 @@ const atRoute = (pages: readonly Page[], route: string): Place => {
 /**
  * Where a canvas opens: the page without a URL it was asked for, as it is, or the page serving
  * the route. A canvas whose route has no page opens on whatever page it does have: one with a
- * URL first, as the prototype can go on from it.
+ * URL first, as the presentation can go on from it.
  */
 export const landingOf = (
   all: readonly Page[],
@@ -321,7 +321,7 @@ export const goTo = (
 
 /**
  * Working inside a frame is being on its route: the editor is only ever at one
- * place at a time, and the layers, the inspector and the prototype all read it. It is not a
+ * place at a time, and the layers, the inspector and the presentation all read it. It is not a
  * navigation the user asked for, so it replaces the history entry instead of adding one, and
  * keeps the selection being made. A node on the canvas beside the pages is at no page.
  */
@@ -463,7 +463,7 @@ const wentTo = (url: UrlRead) => {
 };
 
 /**
- * Follows the browser's back and forward buttons, which are the prototype's, until the answer
+ * Follows the browser's back and forward buttons, which are the presentation's, until the answer
  * is called. The URL is tidied first: what an older or hand-written link carries at its default.
  */
 export const followHistory = (): (() => void) => {

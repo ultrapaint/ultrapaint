@@ -41,7 +41,7 @@ right, with two buttons, is a standard footer.
 
 Each frame is a page of its own: a select opens inside it, a dialog's backdrop covers it alone,
 and a dialog is a sheet at the bottom of a narrow frame. While you design, an overlay is drawn
-open where its `open` prop says, and nothing in the frame takes the pointer; in the prototype and
+open where its `open` prop says, and nothing in the frame takes the pointer; in the presentation and
 with the interact tool the system components behave (a menu opens, items take the hover, Escape
 and a click outside close it, a RadioGroup's option is chosen by a click or the arrow keys), each
 in its own frame.

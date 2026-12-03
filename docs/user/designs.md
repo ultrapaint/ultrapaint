@@ -46,8 +46,8 @@ The editor is cards floating over the canvas. At the top left, one card holds th
 name over its branch, **Search** and the left panel's toggle), the canvas shown, and the rail of
 panels beside the left panel: **Agents**, **Layers**, **Components**, **Design system**,
 **Comments** and **Changes**, the same whatever the canvas shows, with **Settings** and who you are
-at its foot. At the top right, **Play** opens the prototype, beside the right panel's toggle; in
-the prototype it is **Close prototype**. At the bottom centre are the
+at its foot. At the top right, **Play** opens the presentation, beside the right panel's toggle; in
+the presentation it is **Close presentation**. At the bottom centre are the
 tools in one row: **Insert** (+, a row, a column, a text or an image), the tools, **Undo** and
 **Redo**, and the zoom. While something is selected, its bar sits above the tools: what your
 design system offers for it, a link, and its menu (**More**). On the canvas the selection keeps
@@ -56,7 +56,7 @@ only its tag: its name, and the agent's ✦ button.
 At the top right, the right card holds **Design** (the inspector) and **Code**. It is there only
 while something is selected; put away, it is its row of tabs alone: click **Design** or **Code**
 to bring it back on that tab, or the button at its end. Each side panel is put away on its own: with the right one away the canvas is the
-agent's, with the chat beside it. ⌃1 is the canvas and ⌃2 the prototype on a Mac, Alt+1 and Alt+2
+agent's, with the chat beside it. ⌃1 is the canvas and ⌃2 the presentation on a Mac, Alt+1 and Alt+2
 elsewhere. In the desktop app on a Mac the window's buttons sit in the project's card, and
 dragging the top of the window between the cards moves it.
 

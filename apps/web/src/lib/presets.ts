@@ -1,6 +1,6 @@
 /**
  * The viewports a page is drawn at, as the frame's header, the inspector and the page's context
- * menu all offer them, and the devices the prototype can be tried on.
+ * menu all offer them, and the devices the presentation can be tried on.
  */
 import { presetSize, type ViewportPreset } from "@ultrapaint/contracts/pages";
 
@@ -34,15 +34,15 @@ export const sizeForPreset = (preset: ViewportPreset, current: Size): Size =>
     : presetSize[preset];
 
 /**
- * What the prototype is shown on: one of the devices, which sizes the preview alone and never the
+ * What the presentation is shown on: one of the devices, which sizes the preview alone and never the
  * design. A page taller than the device scrolls in it.
  */
-export type PrototypeDevice = Exclude<ViewportPreset, "custom">;
+export type PresentationDevice = Exclude<ViewportPreset, "custom">;
 
-export const prototypeDevices: readonly {
+export const presentationDevices: readonly {
   description: string;
   label: string;
-  value: PrototypeDevice;
+  value: PresentationDevice;
 }[] = viewportPresets.flatMap((p) =>
   p.value === "custom"
     ? []
@@ -56,5 +56,5 @@ export const prototypeDevices: readonly {
 );
 
 /** A device read back from storage, or the desktop for anything it does not know. */
-export const parseDevice = (raw: string | null): PrototypeDevice =>
-  prototypeDevices.find((d) => d.value === raw)?.value ?? "desktop";
+export const parseDevice = (raw: string | null): PresentationDevice =>
+  presentationDevices.find((d) => d.value === raw)?.value ?? "desktop";

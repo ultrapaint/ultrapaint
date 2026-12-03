@@ -4,7 +4,7 @@
  * (`designTargetNamed`): a page or a component; and what a miss of a page says
  * (`pageMissed`). Pure.
  *
- * - A URL names the page that serves it in its canvas's prototype: not a state's page, which
+ * - A URL names the page that serves it in its canvas's presentation: not a state's page, which
  *   serves none (`orders@empty.page.json`, ADR 0030).
  * - Anything else is a page's id, its file (repository-relative) or its path inside its canvas,
  *   whatever the page: a state's included. The file of a page variant from before ADR 0098

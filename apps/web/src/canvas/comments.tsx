@@ -146,7 +146,7 @@ export const relativeTime = (at: number, now = Date.now()) => {
 
 /**
  * Starts a comment where a frame was clicked: on a page's frame, one of its views or the
- * prototype's (which `pageId` says the page of), pinned on the innermost element there; on a node's
+ * presentation's (which `pageId` says the page of), pinned on the innermost element there; on a node's
  * beside the pages, pinned on that node, which it moves with as long as the node is there
  * (ADR 0097).
  */
@@ -161,7 +161,7 @@ export const placeComment = (
     startComment(frame, at, drawnRootOf(docs, canvas, frame));
     return;
   }
-  // The prototype's frame is no frame of the canvas: the nodes it draws are the page's.
+  // The presentation's frame is no frame of the canvas: the nodes it draws are the page's.
   const pageFrame = pageId ?? frame;
   const id = frameOf(frame).hitTest(Math.round(at.x), Math.round(at.y)).at(-1);
   const node = id ? nodeIn(docs, canvas, pageFrame, id) : null;
@@ -236,8 +236,8 @@ export const CanvasComments = () => {
   );
 };
 
-/** The comments of the page the prototype shows, from whichever of its frames they were left in. */
-export const PrototypeComments = ({
+/** The comments of the page the presentation shows, from whichever of its frames they were left in. */
+export const PresentationComments = ({
   frameId,
   inv,
   page,
@@ -247,7 +247,7 @@ export const PrototypeComments = ({
   page: Page;
 }) => {
   const all = useComments((s) => s.comments);
-  // The prototype's one frame shows every page in turn: a draft is drawn on the page it was begun on.
+  // The presentation's one frame shows every page in turn: a draft is drawn on the page it was begun on.
   const draft = useComments((s) =>
     s.draft?.frame === frameId && s.draft.pageId === page.id ? s.draft : null
   );
@@ -273,7 +273,7 @@ const CommentPins = ({
   draft: CommentDraft | null;
   /** The frame drawn in, whose elements' places a note without a spot is drawn at. */
   frameId?: string;
-  /** The prototype's own scale; on the canvas, the canvas's zoom (`--inv`). */
+  /** The presentation's own scale; on the canvas, the canvas's zoom (`--inv`). */
   inv?: number;
 }) => {
   const visible = useComments((s) => s.visible);

@@ -93,7 +93,7 @@ export const Canvas = () => {
         images.length === 0 ||
         isTyping(e) ||
         useProject.getState().settingsOpen ||
-        useEditor.getState().workspace === "prototype"
+        useEditor.getState().workspace === "presentation"
       ) {
         return;
       }

@@ -45,7 +45,7 @@ import { nodeIn, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, type Selection, useEditor } from "../state/editor.ts";
 import {
   frameRefOf,
-  hasPrototypeLinks,
+  hasPresentationLinks,
   ownFrameOf,
   pageOfRef,
   takesComments,
@@ -199,7 +199,7 @@ const canPaste = () => useClipboard.getState().nodes.length > 0;
 
 const canPasteStyle = () => useCopiedStyle.getState().style !== null;
 
-const onCanvas = () => useEditor.getState().workspace !== "prototype";
+const onCanvas = () => useEditor.getState().workspace !== "presentation";
 
 const commentById = (id: string) =>
   useComments.getState().comments.find((c) => c.id === id);
@@ -267,7 +267,7 @@ const nodeMenu = (target: Selection & { at?: Point }) => {
       current.node.id
     ),
     layersUnder: layerFactsAt(target.frame, target.at),
-    linkTargets: hasPrototypeLinks(frame) ? linkTargets() : [],
+    linkTargets: hasPresentationLinks(frame) ? linkTargets() : [],
     node: current.node,
     parentSelectable: !!place?.parent && place.parent.type !== "page",
     siblings: place?.siblings.length ?? 1,
@@ -449,13 +449,13 @@ const commentedFrame = (comment: Comment) =>
   commentFrame(comment, commentLayoutNow()) ?? null;
 
 /**
- * Selects the element a comment is pinned on, in the frame it was left in. The prototype shows no
+ * Selects the element a comment is pinned on, in the frame it was left in. The presentation shows no
  * selection, so from there it is selected on the canvas, in the design workspace, and brought
  * into view.
  */
 const selectCommented = (frame: string, nodeId: string) => {
   const target = { frame, nodeId };
-  if (useEditor.getState().workspace === "prototype") {
+  if (useEditor.getState().workspace === "presentation") {
     return reveal(target);
   }
   return select(target);

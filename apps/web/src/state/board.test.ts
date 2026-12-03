@@ -224,10 +224,10 @@ describe("leaveBoard", () => {
     expect(readUrl().canvas).toBe("main");
   });
 
-  it("gives way to the prototype, the page's selection put aside for the canvas", () => {
+  it("gives way to the presentation, the page's selection put aside for the canvas", () => {
     const stop = startBoardView();
     openBoard({ item: "color", view: "system" });
-    useEditor.getState().setWorkspace("prototype");
+    useEditor.getState().setWorkspace("presentation");
     stop();
     expect(useBoard.getState().open).toBeNull();
     expect(useEditor.getState().view).toEqual(PAGE_VIEW);

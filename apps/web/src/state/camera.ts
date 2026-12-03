@@ -35,7 +35,7 @@ const shownListeners = new Set<() => void>();
 
 /**
  * The canvas on screen says how what of it is seen is measured (its element, less the panels
- * floating over its edges), until the answer is called: it left the screen, for the prototype.
+ * floating over its edges), until the answer is called: it left the screen, for the presentation.
  * A test measures with a stub.
  */
 export const measureViewportWith = (measured: () => Viewport) => {
@@ -316,11 +316,11 @@ export const zoomToSelection = () => {
 };
 
 /**
- * Glides to the selection once `frame` is laid out: the canvas on screen (the prototype left, the
+ * Glides to the selection once `frame` is laid out: the canvas on screen (the presentation left, the
  * panels beside it placed) and the frame's box known, a node beside the pages once its document
  * is read. The frame need not be drawn: one off screen is drawn once the camera is there. Gives
  * way to any move of the camera meanwhile, this one asked again included, and gives up when the
- * canvas changes or the prototype opens.
+ * canvas changes or the presentation opens.
  */
 export const zoomToSelectionOnceLaidOut = (frame: string) => {
   land();

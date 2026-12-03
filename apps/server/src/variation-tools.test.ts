@@ -206,7 +206,7 @@ inProject(
           ...heading("hush"),
         });
       }
-      // What the page, the prototype and the code show is the variation in use, unchanged.
+      // What the page, the presentation and the code show is the variation in use, unchanged.
       assert.strictEqual(yield* pageHeading, "Hello");
       assert.strictEqual((yield* homeSets).heading?.inUse, "original");
 

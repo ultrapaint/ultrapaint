@@ -1,5 +1,5 @@
 /**
- * A frame drawn outside the page canvas (ADR 0034): the prototype, the boards of Design system and
+ * A frame drawn outside the page canvas (ADR 0034): the presentation, the boards of Design system and
  * the Library. A frame of the editor's page (`editor-frame.ts`), opened while this is shown and
  * put away after; what it draws its caller says with `useFrameDrawing`.
  */
@@ -29,7 +29,7 @@ export const PreviewSurface = ({
   className?: string;
   frameId: string;
   hostClassName?: string;
-  /** The page takes input: the prototype. Otherwise it is a picture. */
+  /** The page takes input: the presentation. Otherwise it is a picture. */
   interactive?: boolean;
   /**
    * What the page says; `ready` once it is drawn in and listened to. What it draws its caller

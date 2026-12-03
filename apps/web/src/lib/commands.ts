@@ -100,7 +100,7 @@ export type CommandGroup = (typeof commandGroups)[number];
 /**
  * Where the window's keys work: `always` in a text field too, for what nothing is typed with;
  * `editor` outside text fields, in either workspace; `canvas` outside text fields on the canvas,
- * as the prototype shows no selection and leaves the browser its zoom keys. No key works while a
+ * as the presentation shows no selection and leaves the browser its zoom keys. No key works while a
  * dialog, a menu or the settings are open.
  */
 export type WindowScope = "always" | "editor" | "canvas";
@@ -248,12 +248,12 @@ const onCanvas = () => editor().workspace === "design";
 const keyOnly = () => false;
 
 /**
- * Picks a tool of the canvas; commenting shows the comments too. The prototype is clicked through
+ * Picks a tool of the canvas; commenting shows the comments too. The presentation is clicked through
  * or commented on: C goes in and out of commenting there, as its button in the bar does. The tool
  * keys and the palette both come here.
  */
 const pickTool = (tool: Mode) => {
-  if (editor().workspace === "prototype") {
+  if (editor().workspace === "presentation") {
     if (tool === "comment") {
       toggleCommenting();
     }
@@ -295,6 +295,11 @@ const leftPanels: readonly {
     tab: "library",
     title: "Components",
   },
+  {
+    keywords: "motion animation timeline spring ease",
+    tab: "prototype",
+    title: "Prototype",
+  },
   { keywords: "feedback notes pins", tab: "comments", title: "Comments" },
   {
     keywords: "warnings errors lint design.md tokens fix",
@@ -304,7 +309,7 @@ const leftPanels: readonly {
   { keywords: "history diff git", tab: "changes", title: "Changes" },
 ];
 
-/** The canvas's tools; commenting is the prototype's too. */
+/** The canvas's tools; commenting is the presentation's too. */
 const tools: readonly { keys: string; title: string; tool: Mode }[] = [
   { keys: "v", title: "Select", tool: "select" },
   { keys: "g", title: "Group: draw a container", tool: "group" },
@@ -320,7 +325,7 @@ const tools: readonly { keys: string; title: string; tool: Mode }[] = [
 
 const workspaceTitles: Record<Workspace, string> = {
   design: "Canvas",
-  prototype: "Play prototype: click through the design",
+  presentation: "Play presentation: click through the design",
 };
 
 const toolCommand = (t: (typeof tools)[number]): CommandSpec => {
@@ -342,10 +347,10 @@ const workspaceCommand = (w: Workspace, i: number): CommandSpec => ({
   // ⌃1–2 on a Mac, Alt+1–2 elsewhere: the browser keeps ⌘ on a Mac and Ctrl elsewhere for its
   // tabs.
   keys: [{ mac: `ctrl+${i + 1}`, other: `alt+${i + 1}` }],
-  keywords: w === "prototype" ? "play preview" : "design edit",
+  keywords: w === "presentation" ? "play preview" : "design edit",
   // The canvas is the page canvas, from a board view too (ADR 0185).
   run: () =>
-    w === "design" ? showPageCanvas() : editor().setWorkspace("prototype"),
+    w === "design" ? showPageCanvas() : editor().setWorkspace("presentation"),
   scope: "always",
   title: workspaceTitles[w],
 });
@@ -700,7 +705,7 @@ const keyOnlyCommands = (): CommandSpec[] => [
     title: "Edit the text",
   },
   {
-    // What the pointer is doing, a component edited in place, an open comment, the prototype's
+    // What the pointer is doing, a component edited in place, an open comment, the presentation's
     // commenting, a selected page and a board's pick are put away first (`stepBack`).
     group: "Selection",
     id: "escape",
@@ -995,7 +1000,7 @@ const flatten = (entries: readonly MenuEntry[], path = ""): Command[] =>
     return [];
   });
 
-/** What is selected, as its context menu would act on it; nothing in the prototype. */
+/** What is selected, as its context menu would act on it; nothing in the presentation. */
 const selectionTarget = (): MenuTarget | null => {
   const s = editor();
   if (s.workspace !== "design") {
@@ -1024,7 +1029,7 @@ const goToPageCommand = (page: Page): Command => ({
   id: `page:${page.id}`,
   keywords: "page",
   run: () =>
-    editor().workspace === "prototype" ? goToPage(page) : zoomToPage(page),
+    editor().workspace === "presentation" ? goToPage(page) : zoomToPage(page),
   title: page.name,
 });
 

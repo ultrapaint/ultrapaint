@@ -245,8 +245,8 @@ describe("changing the selection", () => {
     expect(useEditor.getState()).toMatchObject({ also: [], selection: null });
   });
 
-  it("selects nothing in the prototype", () => {
-    useEditor.setState({ workspace: "prototype" });
+  it("selects nothing in the presentation", () => {
+    useEditor.setState({ workspace: "presentation" });
     select(a);
     selectMany([a, b]);
     expect(useEditor.getState().selection).toBeNull();

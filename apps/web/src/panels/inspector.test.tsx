@@ -115,7 +115,7 @@ afterEach(() => {
 });
 
 describe("the inspector's sections", () => {
-  it("leave where a node leads, and a page's route, to the Prototype tab (ADR 0185)", () => {
+  it("leave where a node leads, and a page's route, to the Presentation tab (ADR 0185)", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
     expect(container.textContent).not.toContain("Goes to");
     act(() => select({ frame: HOME, nodeId: "home" }));

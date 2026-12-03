@@ -1,0 +1,482 @@
+/**
+ * The selected element's animation (ADR 0201), in the Design tab: how it moves when its page plays.
+ * Shown while the Prototype place is open, or when the element has one. Every value is typed,
+ * stepped or scrubbed (`NumberField`); an ease's curve is dragged or typed, from its presets; a
+ * spring is its duration and bounce. Where it starts and ends are offsets from its designed state,
+ * or another element's place.
+ */
+import type {
+  Animation,
+  AnimationPose,
+  Bezier,
+  Transition,
+  TransitionType,
+} from "@ultrapaint/contracts/animation";
+import type { JsonValue } from "@ultrapaint/contracts/base";
+import type { DesignNode } from "@ultrapaint/contracts/document";
+import {
+  bounceOf,
+  curveName,
+  curveNames,
+  curveOf,
+  curves,
+  durationOf,
+  newAnimation,
+} from "@ultrapaint/design-document/animation";
+import { childrenOf, nodeLabel } from "@ultrapaint/design-document/tree";
+import { Code2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { IconButton } from "../components/icon-button.tsx";
+import { NumberField, settle } from "../components/number-field.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
+import { Segmented } from "../components/segmented.tsx";
+import { updateSelection } from "../lib/node-actions.ts";
+import { rootOfFrame, useDocuments } from "../state/documents.ts";
+import { useEditor } from "../state/editor.ts";
+import { AddOrRemove, Row, Section, useReveal } from "./inspector-fields.tsx";
+
+const write = (animation: Animation | null, label: string) =>
+  updateSelection({ animation: animation as unknown as JsonValue }, label);
+
+/** The fields an end can leave out, written so: a pose with nothing set is no pose. */
+const tidyPose = (pose: AnimationPose): AnimationPose | undefined => {
+  const kept = Object.fromEntries(
+    Object.entries(pose).filter(([, v]) => v !== undefined)
+  );
+  return Object.keys(kept).length > 0 ? kept : undefined;
+};
+
+const withPose = (
+  animation: Animation,
+  end: "from" | "to",
+  field: keyof AnimationPose,
+  value: number | string | undefined
+): Animation => {
+  const pose = tidyPose({ ...animation[end], [field]: value });
+  const { [end]: _old, ...rest } = animation;
+  return pose ? { ...rest, [end]: pose } : rest;
+};
+
+const TYPES: { label: string; value: TransitionType }[] = [
+  { label: "Spring", value: "spring" },
+  { label: "Ease", value: "ease" },
+  { label: "Instant", value: "instant" },
+];
+
+const SIZE = 120;
+const PAD = 12;
+
+/**
+ * An ease's curve, its two handles dragged in a square from (0, 0) to (1, 1), the y free to pass
+ * either edge for an anticipation or an overshoot.
+ */
+const CurveEditor = ({
+  curve,
+  onChange,
+}: {
+  curve: Bezier;
+  onChange: (curve: Bezier, done: boolean) => void;
+}) => {
+  const box = useRef<SVGSVGElement>(null);
+  const [dragging, setDragging] = useState<0 | 1 | null>(null);
+  const [x1, y1, x2, y2] = curve;
+  const span = SIZE - PAD * 2;
+  const px = (x: number) => PAD + x * span;
+  const py = (y: number) => SIZE - PAD - y * span;
+  const toCurve = (handle: 0 | 1, clientX: number, clientY: number) => {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) {
+      return curve;
+    }
+    const scale = rect.width / SIZE;
+    const x = settle((clientX - rect.left - PAD * scale) / (span * scale), {
+      fine: 0.01,
+      max: 1,
+      min: 0,
+    });
+    const y = settle((SIZE - PAD - (clientY - rect.top) / scale) / span, {
+      fine: 0.01,
+      max: 2,
+      min: -1,
+    });
+    return (handle === 0
+      ? [x, y, x2, y2]
+      : [x1, y1, x, y]) as unknown as Bezier;
+  };
+  return (
+    <svg
+      aria-label="Curve"
+      className="w-full touch-none rounded-md border bg-muted"
+      onPointerMove={(e) => {
+        if (dragging !== null) {
+          onChange(toCurve(dragging, e.clientX, e.clientY), false);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (dragging !== null) {
+          onChange(toCurve(dragging, e.clientX, e.clientY), true);
+          setDragging(null);
+        }
+      }}
+      ref={box}
+      role="img"
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+    >
+      <rect
+        className="fill-none stroke-border"
+        height={span}
+        width={span}
+        x={PAD}
+        y={PAD}
+      />
+      <line
+        className="stroke-muted-foreground/50"
+        x1={px(0)}
+        x2={px(x1)}
+        y1={py(0)}
+        y2={py(y1)}
+      />
+      <line
+        className="stroke-muted-foreground/50"
+        x1={px(1)}
+        x2={px(x2)}
+        y1={py(1)}
+        y2={py(y2)}
+      />
+      <path
+        className="fill-none stroke-foreground"
+        d={`M ${px(0)} ${py(0)} C ${px(x1)} ${py(y1)}, ${px(x2)} ${py(y2)}, ${px(1)} ${py(1)}`}
+        strokeWidth={2}
+      />
+      {([0, 1] as const).map((h) => (
+        <circle
+          className="cursor-grab fill-background stroke-primary"
+          cx={px(h === 0 ? x1 : x2)}
+          cy={py(h === 0 ? y1 : y2)}
+          key={h}
+          onPointerDown={(e) => {
+            e.currentTarget.ownerSVGElement?.setPointerCapture?.(e.pointerId);
+            setDragging(h);
+          }}
+          r={5}
+          strokeWidth={2}
+        />
+      ))}
+    </svg>
+  );
+};
+
+const PoseRows = ({
+  animation,
+  end,
+  others,
+}: {
+  animation: Animation;
+  end: "from" | "to";
+  others: readonly DesignNode[];
+}) => {
+  const pose = animation[end] ?? {};
+  const set = (
+    field: keyof AnimationPose,
+    value: number | string | undefined
+  ) =>
+    write(
+      withPose(animation, end, field, value),
+      `Change ${end === "from" ? "start" : "end"}`
+    );
+  return (
+    <>
+      <Row label={end === "from" ? "From" : "To"}>
+        <OptionSelect
+          aria-label={`${end === "from" ? "Starts" : "Ends"} at`}
+          onChange={(v) => set("at", v === "" ? undefined : v)}
+          options={[
+            { label: "Its own place", value: "" },
+            ...others.map((n) => ({
+              group: "Another element's place",
+              label: nodeLabel(n),
+              value: n.id,
+            })),
+          ]}
+          size="sm"
+          value={pose.at ?? ""}
+        />
+      </Row>
+      <Row>
+        <NumberField
+          label="X"
+          onCommit={(v) => set("x", v)}
+          optional
+          placeholder="0"
+          title={`${end === "from" ? "Start" : "End"}: pixels right`}
+          value={pose.x}
+        />
+        <NumberField
+          label="Y"
+          onCommit={(v) => set("y", v)}
+          optional
+          placeholder="0"
+          title={`${end === "from" ? "Start" : "End"}: pixels down`}
+          value={pose.y}
+        />
+      </Row>
+      <Row>
+        <NumberField
+          fine={0.01}
+          label="S"
+          min={0}
+          onCommit={(v) => set("scale", v)}
+          optional
+          placeholder="1"
+          step={0.1}
+          title={`${end === "from" ? "Start" : "End"}: scale, 1 as designed`}
+          value={pose.scale}
+        />
+        <NumberField
+          label="R"
+          onCommit={(v) => set("rotate", v)}
+          optional
+          placeholder="0"
+          suffix="°"
+          title={`${end === "from" ? "Start" : "End"}: rotation in degrees`}
+          value={pose.rotate}
+        />
+      </Row>
+      <Row>
+        <NumberField
+          fine={0.01}
+          label="O"
+          max={1}
+          min={0}
+          onCommit={(v) => set("opacity", v)}
+          optional
+          placeholder="as designed"
+          step={0.1}
+          title={`${end === "from" ? "Start" : "End"}: opacity, 0 to 1`}
+          value={pose.opacity}
+        />
+      </Row>
+    </>
+  );
+};
+
+/** One handle of an ease's curve as its two numbers: x held between 0 and 1, y free. */
+const CurveHandle = ({
+  curve,
+  handle,
+  onCommit,
+}: {
+  curve: Bezier;
+  handle: 0 | 1;
+  onCommit: (curve: Bezier) => void;
+}) => {
+  const which = handle === 0 ? "first" : "second";
+  const field = (axis: "x" | "y") => {
+    const i = handle * 2 + (axis === "x" ? 0 : 1);
+    return (
+      <NumberField
+        fine={0.01}
+        label={`${axis.toUpperCase()}${handle + 1}`}
+        {...(axis === "x" && { max: 1, min: 0 })}
+        onCommit={(v) => {
+          const next: [number, number, number, number] = [...curve];
+          next[i] = v ?? 0;
+          onCommit(next);
+        }}
+        step={0.05}
+        title={`Curve ${which} handle ${axis}`}
+        value={curve[i]}
+      />
+    );
+  };
+  return (
+    <Row>
+      {field("x")}
+      {field("y")}
+    </Row>
+  );
+};
+
+/** The other elements of the page, for an end at another's place. */
+const useOthers = (frame: string, node: DesignNode): readonly DesignNode[] => {
+  const root = useDocuments((d) =>
+    rootOfFrame(d.docs, useEditor.getState().canvas, frame)
+  );
+  const out: DesignNode[] = [];
+  const walk = (n: DesignNode) => {
+    if (n.id !== node.id && n.type !== "page") {
+      out.push(n);
+    }
+    childrenOf(n).forEach(walk);
+  };
+  if (root) {
+    walk(root);
+  }
+  return out;
+};
+
+export const AnimationSection = ({
+  frame,
+  node,
+  onShowCode,
+}: {
+  frame: string;
+  node: DesignNode;
+  /** Opens the code that moves the same way, when the inspector offers it. */
+  onShowCode?: () => void;
+}) => {
+  const open = useEditor((s) => s.leftTab === "prototype");
+  const [revealed, reveal] = useReveal();
+  const others = useOthers(frame, node);
+  const [curveDraft, setCurveDraft] = useState<Bezier | null>(null);
+  const { animation } = node;
+  if (!(animation || open || revealed)) {
+    return null;
+  }
+  const action = (
+    <>
+      {animation && onShowCode ? (
+        <IconButton
+          className="text-muted-foreground"
+          onClick={onShowCode}
+          size="icon-sm"
+          tooltip="Code"
+        >
+          <Code2 />
+        </IconButton>
+      ) : null}
+      <AddOrRemove
+        name="animation"
+        onAdd={() => {
+          reveal(true);
+          write(newAnimation(), "Add animation");
+        }}
+        onRemove={() => {
+          reveal(false);
+          write(null, "Remove animation");
+        }}
+        present={animation !== undefined}
+      />
+    </>
+  );
+  if (!animation) {
+    return <Section action={action} title="Animation" />;
+  }
+  const t = animation.transition;
+  const setTransition = (next: Partial<Transition>, label: string) =>
+    write({ ...animation, transition: { ...t, ...next } }, label);
+  const curve = curveDraft ?? curveOf(t);
+  const named = curveName(curve);
+  return (
+    <Section action={action} title="Animation">
+      <Row label="Type">
+        <Segmented<TransitionType>
+          aria-label="How it moves"
+          className="w-full"
+          onChange={(type) => setTransition({ type }, "Change motion")}
+          options={TYPES}
+          value={t.type}
+        />
+      </Row>
+      {t.type === "instant" ? null : (
+        <Row label="Duration">
+          <NumberField
+            fine={1}
+            label="T"
+            min={0}
+            onCommit={(v) =>
+              setTransition({ duration: v ?? durationOf(t) }, "Change duration")
+            }
+            step={1}
+            suffix="ms"
+            title={
+              t.type === "spring"
+                ? "Duration: the time the spring takes to visibly arrive"
+                : "Duration"
+            }
+            value={durationOf(t)}
+          />
+        </Row>
+      )}
+      {t.type === "spring" ? (
+        <Row label="Bounce">
+          <NumberField
+            fine={0.01}
+            label="B"
+            max={1}
+            min={0}
+            onCommit={(v) =>
+              setTransition({ bounce: v ?? bounceOf(t) }, "Change bounce")
+            }
+            step={0.05}
+            title="Bounce: 0 arrives without passing its end, 0.3 is lively"
+            value={bounceOf(t)}
+          />
+        </Row>
+      ) : null}
+      {t.type === "ease" ? (
+        <>
+          <Row label="Curve">
+            <OptionSelect
+              aria-label="Curve preset"
+              onChange={(v) =>
+                setTransition(
+                  { curve: curves[v as keyof typeof curves] },
+                  "Change curve"
+                )
+              }
+              options={[
+                ...curveNames.map((n) => ({
+                  label: n[0]?.toUpperCase() + n.slice(1),
+                  value: n,
+                })),
+                ...(named ? [] : [{ label: "Custom", value: "custom" }]),
+              ]}
+              size="sm"
+              value={named ?? "custom"}
+            />
+          </Row>
+          <Row>
+            <CurveEditor
+              curve={curve}
+              onChange={(next, done) => {
+                if (done) {
+                  setCurveDraft(null);
+                  setTransition({ curve: next }, "Change curve");
+                } else {
+                  setCurveDraft(next);
+                }
+              }}
+            />
+          </Row>
+          {([0, 1] as const).map((handle) => (
+            <CurveHandle
+              curve={curve}
+              handle={handle}
+              key={handle}
+              onCommit={(next) =>
+                setTransition({ curve: next }, "Change curve")
+              }
+            />
+          ))}
+        </>
+      ) : null}
+      <Row label="Delay">
+        <NumberField
+          fine={1}
+          label="D"
+          min={0}
+          onCommit={(v) =>
+            write({ ...animation, delay: v ?? 0 }, "Change delay")
+          }
+          step={1}
+          suffix="ms"
+          title="Delay: milliseconds after the page starts playing"
+          value={animation.delay ?? 0}
+        />
+      </Row>
+      <PoseRows animation={animation} end="from" others={others} />
+      <PoseRows animation={animation} end="to" others={others} />
+    </Section>
+  );
+};

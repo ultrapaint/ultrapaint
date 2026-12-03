@@ -5,7 +5,7 @@ import {
   documentShown,
   type FrameRef,
   frameRefOf,
-  hasPrototypeLinks,
+  hasPresentationLinks,
   nodeFrameOf,
   ownFrameOf,
   pageOfRef,
@@ -58,14 +58,14 @@ describe("a frame's id", () => {
 });
 
 describe("what a frame takes", () => {
-  it("comments anywhere on the page canvas, prototype links on a page and its views only", () => {
+  it("comments anywhere on the page canvas, presentation links on a page and its views only", () => {
     expect([PAGE, VIEW, NODE, BOARD].map(takesComments)).toEqual([
       true,
       true,
       true,
       false,
     ]);
-    expect([PAGE, VIEW, NODE, BOARD].map(hasPrototypeLinks)).toEqual([
+    expect([PAGE, VIEW, NODE, BOARD].map(hasPresentationLinks)).toEqual([
       true,
       true,
       false,

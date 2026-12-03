@@ -19,11 +19,11 @@ import { describeLink } from "../lib/links.ts";
 import { updateSelection } from "../lib/node-actions.ts";
 import { Row, Section } from "../panels/inspector-fields.tsx";
 import { useEditor } from "../state/editor.ts";
-import { frameRefOf, hasPrototypeLinks } from "../state/frame-ref.ts";
+import { frameRefOf, hasPresentationLinks } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
 
 /**
- * Where the element leads in the prototype, from the Vibe toolbar: the inspector's own field in a
+ * Where the element leads in the presentation, from the Vibe toolbar: the inspector's own field in a
  * popover. Only an icon, lit when the element leads somewhere, as the toolbar has to fit inside
  * the frame. Only a page's nodes lead somewhere: its root, a node beside the pages and a board's
  * have no link to set.
@@ -36,7 +36,7 @@ export const LinkControl = ({ node }: { node: DesignNode }) => {
   if (
     node.type === "page" ||
     frame === null ||
-    !hasPrototypeLinks(frameRefOf(frame))
+    !hasPresentationLinks(frameRefOf(frame))
   ) {
     return null;
   }
@@ -72,7 +72,7 @@ export const LinkControl = ({ node }: { node: DesignNode }) => {
         </TooltipContent>
       </Tooltip>
       <PopoverContent className="w-72 gap-0 p-0">
-        <Section title="Prototype">
+        <Section title="Presentation">
           <Row label="Goes to">
             {wordsLinkIn([node]) ? (
               <WordsLinkNote />

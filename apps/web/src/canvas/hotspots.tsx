@@ -13,7 +13,7 @@ const SHOWN_KEY = "ultrapaint:hotspots";
 const FLASH_MS = 700;
 
 interface HotspotsStore {
-  /** Up for a moment after a press that led nowhere, as Figma's prototype does. */
+  /** Up for a moment after a press that led nowhere, as Figma's presentation does. */
   flashing: boolean;
   /** Always shown, by choice. */
   shown: boolean;
@@ -44,10 +44,10 @@ const flash = () => {
 };
 
 /**
- * A press in the prototype's page, on these nodes outermost first: one that landed on no linked
+ * A press in the presentation's page, on these nodes outermost first: one that landed on no linked
  * node shows what can be pressed.
  */
-export const onPrototypePress = (
+export const onPresentationPress = (
   nodeIds: readonly string[],
   page: string | null
 ) => {
@@ -58,7 +58,7 @@ export const onPrototypePress = (
 };
 
 /**
- * The parts of the page on screen that lead somewhere, drawn over the prototype at its scale:
+ * The parts of the page on screen that lead somewhere, drawn over the presentation at its scale:
  * always when they are asked for, for a moment after a press that led nowhere. The preview
  * measures them, and measures again as the page scrolls.
  */
@@ -111,7 +111,7 @@ export const HotspotLayer = ({
   );
 };
 
-/** The prototype's switch that keeps the hotspots up. */
+/** The presentation's switch that keeps the hotspots up. */
 export const HotspotsToggle = () => {
   const shown = useHotspots((s) => s.shown);
   return (

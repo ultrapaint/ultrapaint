@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { pageEntries } from "./menu-model.ts";
 import {
   parseDevice,
+  presentationDevices,
   presetOf,
-  prototypeDevices,
   sizeForPreset,
   viewportPresets,
 } from "./presets.ts";
@@ -60,9 +60,9 @@ describe("the viewport presets", () => {
   });
 });
 
-describe("the prototype's devices", () => {
+describe("the presentation's devices", () => {
   it("are the presets without Custom", () => {
-    expect(prototypeDevices.map((d) => d.value)).toEqual([
+    expect(presentationDevices.map((d) => d.value)).toEqual([
       "mobile",
       "tablet",
       "desktop",

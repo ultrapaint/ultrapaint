@@ -3,9 +3,9 @@
  * `?canvas=marketing&route=/settings`, or `?page=marketing/draft.page.json` for a page that
  * serves no URL. A link copied before ADR 0098 may say a page variant (`&variant=bold`), read as
  * the page's variation to show and dropped once the editor is there.
- * A prototype can be reloaded, bookmarked and handed to someone else, and the browser's back
- * and forward buttons are the prototype's, because every navigation is a history entry.
- * The workspace rides along as `?mode=prototype`, so a reload comes back to the same one, and a
+ * A presentation can be reloaded, bookmarked and handed to someone else, and the browser's back
+ * and forward buttons are the presentation's, because every navigation is a history entry.
+ * The workspace rides along as `?mode=presentation`, so a reload comes back to the same one, and a
  * board view (ADR 0045) as `?view=system&item=color`, beside the canvas and the page it left.
  */
 import { normaliseRoute } from "@ultrapaint/shared/route";

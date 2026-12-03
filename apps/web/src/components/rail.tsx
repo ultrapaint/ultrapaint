@@ -1,4 +1,5 @@
 import {
+  Clapperboard,
   GitCompareArrows,
   Layers as LayersIcon,
   LibraryBig,
@@ -39,6 +40,7 @@ export const railItems: Record<LeftTab, { label: string; icon: LucideIcon }> = {
   layers: { icon: LayersIcon, label: "Layers" },
   library: { icon: LibraryBig, label: "Components" },
   problems: { icon: TriangleAlert, label: "Problems" },
+  prototype: { icon: Clapperboard, label: "Prototype" },
 };
 
 const openSettings = () => useProject.getState().openSettings(true);

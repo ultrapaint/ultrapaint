@@ -9,6 +9,10 @@ rail, no switch to carry its sign) and 0127 (what the right panel's top row hold
 > on a component on the page canvas opens its board by default, or inserts it as the person
 > chooses; the Overview is a row like the components'.
 
+> Amended by [0200](0200-the-prototype-is-named-the-presentation.md), 2026-12-03: the prototype
+> is named the presentation. Amended by [0201](0201-the-prototype-is-where-motion-is-designed.md),
+> 2026-12-03: the rail's Prototype place docks a timeline at the canvas's foot.
+
 ## Context
 
 A switch at the top of the canvas held three places: **Canvas**, **Design system** and

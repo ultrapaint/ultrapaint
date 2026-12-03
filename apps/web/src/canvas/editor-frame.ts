@@ -1,6 +1,6 @@
 /**
  * The frames the editor draws pages in, shadow roots of its own page (ADR 0034): a frame of the
- * canvas, the prototype, the boards, the pictures. `frameOf(id)` is
+ * canvas, the presentation, the boards, the pictures. `frameOf(id)` is
  * the one handle on frame `id`; it opens the frame (`open`: its host, placed in a holder and drawn
  * by the preview), says what it says (`listen`, one listener per kind), tells it what to draw
  * (`render`, which skips what it shows already) and asks it what is where, answered at once
@@ -24,7 +24,7 @@
  * parked, until the frame draws again; a frame thrown away has none.
  *
  * A frame opened with `keep` (the canvas's) is parked when it is closed rather than thrown away
- * (ADR 0033, 0034): a frame that leaves the screen, a canvas switched away from or the prototype
+ * (ADR 0033, 0034): a frame that leaves the screen, a canvas switched away from or the presentation
  * opened takes its frames off the canvas, and a frame that comes back takes its own again, as it
  * was: nothing to draw again, nothing blank. Parked, a host is skipped by the browser
  * (`content-visibility: hidden`) and keeps the size it had, so nothing inside is laid out again.
@@ -661,7 +661,7 @@ export class EditorFrame {
   }
 
   /**
-   * Whether the page responds to input: in the prototype and in interact mode. Otherwise it is a
+   * Whether the page responds to input: in the presentation and in interact mode. Otherwise it is a
    * picture, which the pointer goes past, and a frame of the canvas is still.
    */
   setInteractive(interactive: boolean) {

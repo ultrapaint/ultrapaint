@@ -167,9 +167,9 @@ describe("reveal", () => {
     expect(editor.view).toEqual(ABOUT_IN_VIEW);
   });
 
-  it("leaves the prototype, and moves once the canvas is on screen", async () => {
-    useEditor.getState().setWorkspace("prototype");
-    // The prototype has no canvas on screen.
+  it("leaves the presentation, and moves once the canvas is on screen", async () => {
+    useEditor.getState().setWorkspace("presentation");
+    // The presentation has no canvas on screen.
     hideCanvas();
     await reveal({ page: home.id });
     expect(useEditor.getState().workspace).toBe("design");

@@ -1438,7 +1438,7 @@ const LayerRow = ({
 };
 
 /**
- * Where a layer leads in the prototype, after its name: an arrow and the page it leads to, or a
+ * Where a layer leads in the presentation, after its name: an arrow and the page it leads to, or a
  * broken link's icon and "No page" when it leads to none, told apart by more than their colour.
  * The tooltip says the link itself.
  */

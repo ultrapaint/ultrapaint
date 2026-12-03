@@ -799,7 +799,7 @@ export const FrameHeader = ({
 
 /**
  * The name above the frame, with the breakpoint while the page has views, and the frame's
- * selection outline. The route is the Prototype tab's and the size the inspector's (ADR 0185), and a page's notes its
+ * selection outline. The route is the Presentation tab's and the size the inspector's (ADR 0185), and a page's notes its
  * toolbar's (ADR 0085): nothing else on the header can be caught by a drag meant for the frame.
  */
 export const FrameChrome = ({

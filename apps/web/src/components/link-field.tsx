@@ -36,7 +36,7 @@ export const askLinkUrl = async (current?: string) => {
     defaultValue:
       target?.kind === "url" || target?.kind === "external" ? current : "",
     description:
-      "A URL of this canvas with its parameters (/invoices/42), or another site (https://…), opened beside the prototype.",
+      "A URL of this canvas with its parameters (/invoices/42), or another site (https://…), opened beside the presentation.",
     placeholder: "/invoices/42",
     title: "Link to a URL",
   });
@@ -45,7 +45,7 @@ export const askLinkUrl = async (current?: string) => {
 };
 
 /**
- * Where a node leads when pressed in the prototype: a route of the canvas (named by its page's
+ * Where a node leads when pressed in the presentation: a route of the canvas (named by its page's
  * file, so a change of URL leaves the link alone), back, a URL with its parameters, or another
  * site. A draft, a page without a route (ADR 0075), is listed after the routes: picked, it is
  * given its route first. A link to a page that is not there, or to a draft, says so.
@@ -118,7 +118,7 @@ export const LinkField = ({
       }
       return;
     }
-    // A draft is given its route first: the prototype shows only routes.
+    // A draft is given its route first: the presentation shows only routes.
     const draft = drafts.find((p) => linkToPage(p) === value);
     if (draft && !(await editPageUrl(draft))) {
       return;
@@ -145,7 +145,7 @@ export const LinkField = ({
       {draft && !described?.broken ? (
         <span className="flex flex-wrap items-center gap-x-1.5 font-body-small text-muted-foreground">
           <TriangleAlert className="size-3.5 shrink-0 text-warning" />
-          {draft.name} is a draft, not in the prototype.
+          {draft.name} is a draft, not in the presentation.
           <button
             className="text-foreground underline-offset-2 outline-none hover:underline focus-visible:underline"
             onClick={() => editPageUrl(draft)}

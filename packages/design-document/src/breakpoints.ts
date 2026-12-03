@@ -231,6 +231,7 @@ export const breakpointBelow = (
 
 /** Fields that are the node itself, the same at every breakpoint. */
 export const FIXED_FIELDS: ReadonlySet<string> = new Set([
+  "animation",
   "at",
   "children",
   "component",

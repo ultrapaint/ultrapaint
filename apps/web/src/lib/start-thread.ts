@@ -39,7 +39,7 @@ export const createThread = async (
 
 /**
  * Opens the chat on a new thread with `text` in its composer, a thread for `purpose` (one that
- * designs when not given). The chat is the canvas's: from the prototype, the canvas comes back.
+ * designs when not given). The chat is the canvas's: from the presentation, the canvas comes back.
  */
 export const startPrompt = async (text: string, purpose?: ThreadPurpose) => {
   showLeftPanel("chat");

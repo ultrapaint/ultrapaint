@@ -144,7 +144,7 @@ export class PagesService extends Context.Service<
       id: string,
       name: string
     ) => Effect.Effect<Page, PagesFailure>;
-    /** The URL the canvas's prototype opens on, which a page of it must serve. */
+    /** The URL the canvas's presentation opens on, which a page of it must serve. */
     readonly setHome: (
       id: string,
       route: string

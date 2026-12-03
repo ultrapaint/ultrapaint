@@ -1,7 +1,7 @@
 /**
  * The frame a system component is drawn in, as the system components see it: where their popups go (the frame's
  * body, inside its shadow root, so a dialog's backdrop covers this page only), the frame's host
- * (what an event from inside it carries on its path) and whether the frame runs (the prototype,
+ * (what an event from inside it carries on its path) and whether the frame runs (the presentation,
  * interact mode) or is designed.
  *
  * Designing, what is open is the design's (an overlay's `open` prop) and nothing the user does
@@ -24,7 +24,7 @@ export interface ComponentFrame {
   readonly container: HTMLElement | null;
   /** The frame's host: an event from inside the frame has it on its path. */
   readonly host: HTMLElement | null;
-  /** The frame runs: the prototype, interact mode. */
+  /** The frame runs: the presentation, interact mode. */
   readonly interactive: boolean;
 }
 

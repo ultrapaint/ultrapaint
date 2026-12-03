@@ -50,14 +50,14 @@ const PageSummary = Schema.Struct({
   /** Its frame where the editor draws it; absent when its canvas cannot be read. */
   frame: Schema.optional(CanvasBox),
   name: Schema.String,
-  /** The URL the prototype serves it at; absent when it has none. */
+  /** The URL the presentation serves it at; absent when it has none. */
   route: Schema.optional(Schema.String),
   /** Its variations (ADR 0098), the one in use marked; absent when it has none. */
   variations: Schema.optional(Schema.Array(Schema.String)),
 });
 
 const CanvasSummary = Schema.Struct({
-  /** The URL its prototype opens on; set it with set_home. */
+  /** The URL its presentation opens on; set it with set_home. */
   home: Schema.String,
   /** What `canvas` takes: the designs directory's own is `""`. */
   id: Schema.String,
@@ -151,7 +151,7 @@ const CreatePage = Tool.make("create_page", {
     canvas: opt(Schema.String),
     /** What the page is called: "Billing settings". */
     name: Schema.String,
-    /** The URL it serves in the prototype, `/settings/billing`; none when left out. */
+    /** The URL it serves in the presentation, `/settings/billing`; none when left out. */
     route: opt(Schema.String),
     /** One of the ids list_templates gives; the blank one when left out. */
     template: opt(Schema.String),
@@ -177,7 +177,7 @@ const RenamePage = Tool.make("rename_page", {
 
 const SetPageUrl = Tool.make("set_page_url", {
   description:
-    "Set the URL a page serves in its prototype, null for none; links to the old one break.",
+    "Set the URL a page serves at, null for none; links to the old one break.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */

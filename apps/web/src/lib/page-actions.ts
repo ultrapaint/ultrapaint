@@ -23,7 +23,7 @@ import { startTask } from "./start-thread.ts";
 
 /** What is said of a draft, a page without a route, wherever it is said (ADR 0075). */
 export const DRAFT_HINT =
-  "A draft: it has no route, so the prototype does not show it. Give it a route to put it in the click-through.";
+  "A draft: it has no route, so the presentation does not show it. Give it a route to put it in the click-through.";
 
 /**
  * The page a state is drawn for, or the page itself: what serves the route, or none.
@@ -36,7 +36,7 @@ export const basePageOf = (page: Page, pages: readonly Page[]): Page =>
       p.path === basePathOf(page.path)
   ) ?? page;
 
-/** A draft: a page whose base page serves no route, which the prototype never shows (ADR 0075). */
+/** A draft: a page whose base page serves no route, which the presentation never shows (ADR 0075). */
 export const isDraft = (page: Page, pages: readonly Page[]): boolean =>
   basePageOf(page, pages).route === undefined;
 
@@ -97,7 +97,7 @@ export const setPageUrl = async (
 };
 
 /**
- * Asks for the URL the page serves in the prototype, a draft's filled in from its name; left
+ * Asks for the URL the page serves in the presentation, a draft's filled in from its name; left
  * empty, it serves none. Whether it serves one afterwards.
  */
 export const editPageUrl = async (page: Page): Promise<boolean> => {
@@ -109,7 +109,7 @@ export const editPageUrl = async (page: Page): Promise<boolean> => {
     defaultValue: page.route ?? `/${slugOf(page.name)}`,
     description:
       page.route === undefined
-        ? "Its route in the prototype, and where a link leads to reach it. A page without one is a draft, which the prototype does not show."
+        ? "Its route in the presentation, and where a link leads to reach it. A page without one is a draft, which the presentation does not show."
         : "Links to the page keep leading to it: those that named the old URL name the page itself afterwards. Leave it empty for no URL.",
     placeholder: "/settings/billing",
     title:
@@ -214,7 +214,7 @@ const DEFAULT_TEMPLATE = "centered";
 
 /**
  * Makes a page in the open canvas and goes to it. Without a route it is a draft: a page is drawn
- * first, and given one when the prototype should reach it.
+ * first, and given one when the presentation should reach it.
  */
 const createPage = async (name: string, route?: string) => {
   if (!ensureEditable()) {
@@ -241,7 +241,7 @@ export const newPage = async () => {
   if (!ensureEditable()) {
     return;
   }
-  // A page is drawn first; a URL is the prototype's business, given when a link needs one.
+  // A page is drawn first; a URL is the presentation's business, given when a link needs one.
   const name = await promptDialog({
     confirmLabel: "Create",
     placeholder: "Billing settings",
@@ -252,7 +252,7 @@ export const newPage = async () => {
   }
 };
 
-/** Asks for a name and a route, and makes a page that serves it: a screen of the prototype. */
+/** Asks for a name and a route, and makes a page that serves it: a screen of the presentation. */
 export const newRoutedPage = async () => {
   if (!ensureEditable()) {
     return;
@@ -269,7 +269,7 @@ export const newRoutedPage = async () => {
     confirmLabel: "Create",
     defaultValue: `/${slugOf(name)}`,
     description:
-      "Where the prototype serves it, and where a link leads to reach it.",
+      "Where the presentation serves it, and where a link leads to reach it.",
     placeholder: "/settings/billing",
     title: `The route of ${name.trim()}`,
   });

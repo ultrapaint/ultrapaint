@@ -164,14 +164,14 @@ describe("showLeftPanel", () => {
     expect(useBoard.getState().open).toBeNull();
   });
 
-  it("takes the page canvas back from the prototype", () => {
-    useEditor.setState({ workspace: "prototype" });
+  it("takes the page canvas back from the presentation", () => {
+    useEditor.setState({ workspace: "presentation" });
     showPageCanvas();
     expect(useEditor.getState().workspace).toBe("design");
   });
 
-  it("brings the canvas back from the prototype", async () => {
-    useEditor.setState({ workspace: "prototype" });
+  it("brings the canvas back from the presentation", async () => {
+    useEditor.setState({ workspace: "presentation" });
     await showLeftPanel("designSystem");
     expect(useEditor.getState()).toMatchObject({
       leftTab: "designSystem",
@@ -276,10 +276,10 @@ describe("the right panel (ADR 0058)", () => {
     expect(rightHasSubject()).toBe(true);
   });
 
-  it("has nothing in the prototype, a selection kept or not", () => {
+  it("has nothing in the presentation, a selection kept or not", () => {
     useEditor.setState({
       selection: { frame: HOME, nodeId: "home" },
-      workspace: "prototype",
+      workspace: "presentation",
     });
     expect(rightHasSubject()).toBe(false);
   });

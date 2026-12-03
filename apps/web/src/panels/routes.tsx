@@ -40,7 +40,7 @@ const isBase = (p: Page) => p.state === undefined;
 
 /**
  * The canvas's routes, one row each in the order of their URLs, with the page's states under
- * it. A draft, a page without a route, is not in the prototype (ADR 0075). A route serves one
+ * it. A draft, a page without a route, is not in the presentation (ADR 0075). A route serves one
  * page, drawn as its variations in use draw it (ADR 0098).
  */
 const entriesOf = (pages: readonly Page[], states: readonly string[]) => {
@@ -101,8 +101,8 @@ const NewRoute = ({ drafts }: { drafts: readonly Page[] }) => (
 );
 
 /**
- * The routes of the open canvas, which are what the prototype shows (ADR 0075): each with the
- * page that serves it. The prototype is for clicking through: a row opens its route, and the +
+ * The routes of the open canvas, which are what the presentation shows (ADR 0075): each with the
+ * page that serves it. The presentation is for clicking through: a row opens its route, and the +
  * gives the canvas another.
  */
 export const Routes = () => {
@@ -130,8 +130,8 @@ export const Routes = () => {
       </div>
       {entries.length === 0 ? (
         <PanelEmpty icon={<Route />} title="No routes yet">
-          The prototype clicks through the pages that serve a route. Give one a
-          route with +, or from its name on the canvas.
+          The presentation clicks through the pages that serve a route. Give one
+          a route with +, or from its name on the canvas.
         </PanelEmpty>
       ) : (
         <div className="flex flex-col gap-0.5 px-2 pb-2">
@@ -148,7 +148,7 @@ export const Routes = () => {
   );
 };
 
-/** A row, filled while the prototype is on its page. */
+/** A row, filled while the presentation is on its page. */
 const rowClass = (active: boolean) =>
   cn(
     "flex h-7 w-full items-center gap-2 rounded-md pr-2 text-left font-body outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring",

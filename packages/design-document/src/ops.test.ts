@@ -14,6 +14,7 @@ import { runsDropped } from "./text-runs.ts";
 
 const BOTH_LINKS_RE = /links as a whole|its words link/;
 const FIXED_RUNS_RE = /runs is the same at every breakpoint/;
+const FIXED_ANIMATION_RE = /animation is the same at every breakpoint/;
 const NAMES_RUNS_RE = /runs/;
 
 import { canvasRoot, findNode, findPath } from "./tree.ts";
@@ -124,6 +125,26 @@ describe("applyOps", () => {
     expect(() =>
       applyOps(page(), [{ id: "a", op: "update", set: { id: "z" } }], options())
     ).toThrow(DocumentOpError);
+  });
+
+  it("sets an animation on the node, never at a breakpoint (ADR 0201)", () => {
+    const animation = {
+      from: { opacity: 0, y: 24 },
+      transition: { bounce: 0.2, duration: 500, type: "spring" },
+    };
+    const { root } = applyOps(
+      page(),
+      [{ id: "row", op: "update", set: { animation } }],
+      options()
+    );
+    expect(findNode(root, "row")?.animation).toEqual(animation);
+    expect(() =>
+      applyOps(
+        page(),
+        [{ at: "md", id: "row", op: "update", set: { animation } }],
+        options()
+      )
+    ).toThrow(FIXED_ANIMATION_RE);
   });
 
   it("wraps siblings in place and unwraps them back", () => {

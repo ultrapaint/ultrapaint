@@ -217,7 +217,7 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "tool:text": Type,
   undo: Undo2,
   "workspace:design": Frame,
-  "workspace:prototype": Play,
+  "workspace:presentation": Play,
   zoom100: Scan,
   zoomFit: Maximize,
   zoomIn: ZoomIn,

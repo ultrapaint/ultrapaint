@@ -1,5 +1,5 @@
 /**
- * What a workspace keeps while another is shown. The prototype shows no selection, so it puts
+ * What a workspace keeps while another is shown. The presentation shows no selection, so it puts
  * the canvas's aside, and hands it back when the canvas is shown again. The tool in hand is each
  * workspace's own. Pure, so it can be tested without an editor.
  */
@@ -14,7 +14,7 @@ export interface Picked {
 export interface WorkspaceMemory {
   /** The tool each workspace was left with. */
   modes: Partial<Record<Workspace, Mode>>;
-  /** The canvas's selection, kept while the prototype is shown. */
+  /** The canvas's selection, kept while the presentation is shown. */
   putAside: Picked | null;
 }
 
@@ -26,15 +26,15 @@ export const nothingPicked: Picked = {
 export const emptyMemory: WorkspaceMemory = { modes: {}, putAside: null };
 
 /** Whether a workspace shows the canvas, and so the selection on it. */
-const showsCanvas = (workspace: Workspace) => workspace !== "prototype";
+const showsCanvas = (workspace: Workspace) => workspace !== "presentation";
 
-/** The prototype is clicked through, or commented on: no other tool means anything there. */
-const prototypeModes: readonly Mode[] = ["interact", "comment"];
+/** The presentation is clicked through, or commented on: no other tool means anything there. */
+const presentationModes: readonly Mode[] = ["interact", "comment"];
 
 /** The tool a workspace is found with: the one it was left with, or its first. */
 export const modeFor = (workspace: Workspace, left: Mode | undefined): Mode => {
-  if (workspace === "prototype") {
-    return left && prototypeModes.includes(left) ? left : "interact";
+  if (workspace === "presentation") {
+    return left && presentationModes.includes(left) ? left : "interact";
   }
   return left ?? "select";
 };

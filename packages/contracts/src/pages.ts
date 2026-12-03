@@ -10,7 +10,7 @@ import { DesignNode } from "./document.ts";
  */
 export const Canvas = Schema.Struct({
   /**
-   * URL the canvas's prototype opens on: the one `canvas.json` names while a page serves it,
+   * URL the canvas's presentation opens on: the one `canvas.json` names while a page serves it,
    * otherwise `/` while a page serves that, or the first URL a page serves.
    */
   home: Schema.String,
@@ -25,7 +25,7 @@ export type Canvas = typeof Canvas.Type;
 /**
  * A page is a file inside a canvas, named by its file. `id` is its path relative to the designs
  * directory. Its URL is optional: a page without one is drawn and edited like any other, but
- * the prototype has no way to reach it and a link cannot lead to it.
+ * the presentation has no way to reach it and a link cannot lead to it.
  */
 export const Page = Schema.Struct({
   canvas: Schema.String,
@@ -35,7 +35,7 @@ export const Page = Schema.Struct({
   name: Schema.String,
   /** Path inside the canvas, which is what the canvas layout is keyed by. */
   path: Schema.String,
-  /** The URL the page serves in its canvas's prototype, from the canvas's `routes`; absent for none. */
+  /** The URL the page serves in its canvas's presentation, from the canvas's `routes`; absent for none. */
   route: Schema.optional(Schema.String),
   /**
    * The state the page is its base page in (`orders@empty.page.json`, with `empty` in the
@@ -142,7 +142,7 @@ export const CanvasLayout = Schema.Struct({
   /** Nodes on the canvas outside any page. Absent from layouts written before there were any. */
   nodes: Schema.optional(Schema.Array(DesignNode)),
   /**
-   * The URL each base page serves in the prototype, keyed by its path inside the canvas; a page
+   * The URL each base page serves in the presentation, keyed by its path inside the canvas; a page
    * it does not name has none. Absent from layouts written before pages had optional URLs: each
    * page then serves the route its path names (`settings/billing.page.json` is
    * `/settings/billing`), until the first change writes them out.

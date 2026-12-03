@@ -134,6 +134,12 @@ refactor and the board view left.
   system. The **target tokens** a side is matched to are the design's, else the code's own. The
   **sync plan** (`sync-plan`) is the steps that bring the design system and the code together;
   its **drift** is the tokens the code's comparison finds new in the code.
+- **Animation**: how an element moves into or out of its designed state when its page plays, its
+  node's `animation` field (ADR 0201; `contracts/animation.ts`, design-document's `animation`):
+  two ends, `from` and `to` (offsets, scale, rotation, opacity, or `at` another element's
+  place), a `delay` and a **transition**, a spring (duration and bounce, one physics for Motion
+  and Reanimated: `springPhysics`), an ease (duration and cubic-bezier curve) or instant. Each
+  animated node of a page is a **track** of its timeline (`tracksOf`), chained by delays.
 - **Node style**: what a node's fields mean, as CSS declarations at the base and at each
   breakpoint, tokens kept by name (design-document's `declarationsOf`). The canvas draws them,
   over what it draws besides (`baseStyle`); a style system's **class writer** writes them as its
@@ -244,12 +250,12 @@ refactor and the board view left.
   (`pricing@bold.page.json`, ADR 0019) is one from before ADR 0098, read as a variation and folded
   into its page's variations (the server's `page-variants.ts`). _Avoid_ "variant" or "state" alone where a component's could
   be meant: a component has **variants** and **interaction states** of its own.
-- **Route**: the URL a page serves in its canvas's **prototype** (`canvas.json`'s `routes`, ADRs
+- **Route**: the URL a page serves in its canvas's **presentation** (`canvas.json`'s `routes`, ADRs
   0020, 0075), its states serving none. A route serves one page, drawn as its variations in use
-  draw it (ADR 0098). The prototype shows the routes
+  draw it (ADR 0098). The presentation shows the routes
   alone, listed in its Routes panel (the web's `panels/routes.tsx`), and a route is shown over its
   page's frame. A page without one is a **draft** (the web's `isDraft`): drawn and edited on the
-  canvas, never in the prototype; a link to it is given a route when it is picked. _Avoid_ "URL"
+  canvas, never in the presentation; a link to it is given a route when it is picked. _Avoid_ "URL"
   for it in the editor's words; the URL is what a route is written as.
 - **Variation**: another way to draw something on the canvas (a page, a container, a component's
   main tree, a text, an image), kept with it (ADR 0098). Of a thing's variations one is **in use**
@@ -450,7 +456,7 @@ refactor and the board view left.
   plain comment (`handoff`'s `note` with `plain`, UP-235), never a behaviour note, which the next
   implementation would take for a requirement. A design not marked ready and not
   implemented is a **draft** of the link (ADR 0030), which `handoff`'s list gives after the
-  others: not a page without a route, the **draft** of the prototype. A page an agent judged no
+  others: not a page without a route, the **draft** of the presentation. A page an agent judged no
   code draws, a board of specs, sketches or options, is an **exploration** of the link (ADR
   0183, `ImplementationEntry.exploration`), recorded by `handoff`'s `mark` with `files: []` and
   listed after the drafts; a canvas's Update from code leaves it out until it is named, marked
@@ -846,12 +852,12 @@ refactor and the board view left.
 - **A frame's request**: what a view tells a frame to draw (`RenderRequest`): the tree, the mode,
   the design system, the canvas's defaults, a board's `css` when it has one, and what is said
   in place of a page; the renderer is told it as a **drawing**, with the look's components. `useFrameDrawing` draws it once the frame is open, whenever it changes and in a frame
-  opened anew; a page's, for the canvas and the prototype, is `pageRequest`'s: the page at the
+  opened anew; a page's, for the canvas and the presentation, is `pageRequest`'s: the page at the
   frame's width, a node on the canvas at the size it is held at.
 - **A frame's host**: the element a frame's shadow root is on, the page's `<html>`; the editor
   places it, the core writes it (`frame-host`), its one writer. The editor says how the frame is
   **shown** (class, style, title, input, away, still). An event is **from a frame** when a host the core drew is on its
-  path. A frame **runs** while it takes input (the prototype, interact mode): its system components
+  path. A frame **runs** while it takes input (the presentation, interact mode): its system components
   behave, kept to the frame; designed, it is inert and its overlays are open where the design says.
 - **Still frame**: a frame whose animations finish at once and whose transitions are cut
   (`FrameShown.still`, the host's `data-ed-still`, ADR 0179): what a picture is taken of, and a
@@ -866,7 +872,7 @@ refactor and the board view left.
 - **Location**: where the editor is: canvas, page, route, board view, with the URL. A navigation from a board view leaves it as part of arriving (`goTo`, `toPageCanvas`), one
   entry of the history.
 - **Frame ref**: what a frame's id names, a page, a view of one, a node on the canvas or a board
-  (the web's `frame-ref`), and what each allows: comments, prototype links, the document shown,
+  (the web's `frame-ref`), and what each allows: comments, presentation links, the document shown,
   the width its breakpoint is read at.
 - **Comment**: a note left on the page canvas, kept in the canvas's `comments.json`: on a page, in
   the frame it was left in, the page's own or one of its views (`view`); or on the canvas itself
@@ -973,28 +979,46 @@ refactor and the board view left.
   lands, as a node-actions `Place`; what it lists, an isolated tree, a board's or the pages
   (`layerScope`). The panel draws it and forwards its events.
 - **Showing a panel**: one verb a side, which brings a panel put away back and leaves the
-  prototype (ADR 0032): `showRightPanel(tab)`, and `showLeftPanel` a tab of the rail's with what
+  presentation (ADR 0032): `showRightPanel(tab)`, and `showLeftPanel` a tab of the rail's with what
   it is asked to show there, a **request** (a thread and its draft, a file's changes, a node to
   rename in its Layers row) that waits until the panel takes it up (`useRequest`). The open
   panel's rail item, clicked again, takes it back to where it starts (`showLeftPanelStart`,
   ADR 0086).
 - **Rail**: the column of places at the left card's edge, one list on the page canvas and every
   board view (ADR 0185; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design
-  system, Comments, then Problems while there are some and Changes at its foot. Opening a place
-  never changes the main area. _Avoid_: mode, Canvas mode, Design System mode (ADR 0053's,
+  system, Prototype, Comments, then Problems while there are some and Changes at its foot.
+  Opening a place never changes the main area, but Prototype docks its **timeline** at the
+  canvas's foot (ADR 0201). _Avoid_: mode, Canvas mode, Design System mode (ADR 0053's,
   superseded).
 - **Back to canvas**: the floating button at the top left of the canvas while a **board view** is
   shown, and Escape there with nothing picked or selected (ADR 0185;
   `components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it was left, its
   camera and its selection.
 - **Play**: the button at the top right, beside the right panel's toggle, that opens the
-  prototype, drawn whether the right panel is out, put away or not drawn (ADR 0185;
-  `PlayButton`, `PlayCorner`); in the prototype its place holds **Close prototype**, back to the
+  presentation, drawn whether the right panel is out, put away or not drawn (ADR 0185;
+  `PlayButton`, `PlayCorner`); in the presentation its place holds **Close presentation**, back to the
   page canvas as it was left.
-- **Prototype tab**: the right panel's third tab, beside Design and Code (ADR 0185;
-  `panels/inspector-prototype.tsx`): what the prototype follows for the selection, a page's
+- **Presentation**: the workspace where a canvas's routes are clicked through, one page at a time
+  in one frame, entered by **Play** and left by **Close presentation** (ADR 0075, 0185, 0200;
+  `canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). _Avoid_:
+  prototype, its name before ADR 0200, now the rail's place where motion is designed.
+- **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0185;
+  `panels/inspector-presentation.tsx`): what the presentation follows for the selection, a page's
   **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
   select. Not on a board view, whose right panel is its inspector.
+- **Prototype**: the rail's place where motion is designed (ADR 0201; `leftTab` `"prototype"`,
+  `prototype/`): its panel lists the page's **tracks**, and its **timeline** is docked at the
+  canvas's foot while it is open. _Avoid_: the presentation, which it was named before ADR 0200.
+- **Timeline**: the Prototype place's player under the canvas's toolbar (`prototype/timeline.tsx`):
+  play, steps of a frame or 100 ms, speed, loop, and a row per **track** whose bar is dragged for
+  its delay (body) or its duration (end), a spring's settling a faint tail after it. Its one
+  **clock** (`state/prototype.ts`) is a time in ms that a paused Motion sequence on the frame's
+  own elements is drawn at (`prototype/player.ts`).
+- **Solo**: a track played alone and looped, from its row of the timeline (`usePrototype`'s
+  `setSolo`).
+- **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with
+  ↑/↓ (Shift ten steps, Alt the fine step), never a range slider (`components/number-field.tsx`,
+  ADR 0201).
 - **Problems**: what needs fixing in the design system's files, the sync and the components, the
   rail's place for it, shown while there are some (ADR 0106; `lib/problems.ts`,
   `panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the tokens file
@@ -1049,7 +1073,7 @@ refactor and the board view left.
   `setBoardSize`), and it is started explicitly (`startBoardView`): nothing subscribes at
   import.
 - **Revealing**: bringing a page's frame or a node into view, the canvas's counterpart of showing
-  a panel (the web's `reveal`): the canvas it is on is opened, the prototype left, it is
+  a panel (the web's `reveal`): the canvas it is on is opened, the presentation left, it is
   selected, and the camera glides to it once its frame is **laid out**, the canvas on screen and
   the frame's box known (a node beside the pages once its document is read), drawn or not. A move
   of the camera meanwhile, another reveal's included, gives it up.

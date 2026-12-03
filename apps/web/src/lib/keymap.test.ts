@@ -288,8 +288,8 @@ describe("the scopes", () => {
     expect(pressOn("?").ran).toBe(false);
   });
 
-  it("keep the canvas's keys off the prototype, and give the browser its zoom keys there", () => {
-    useEditor.setState({ workspace: "prototype" });
+  it("keep the canvas's keys off the presentation, and give the browser its zoom keys there", () => {
+    useEditor.setState({ workspace: "presentation" });
     expect(pressOn("v")).toEqual({ prevented: false, ran: false });
     expect(pressOn("mod+=")).toEqual({ prevented: false, ran: false });
     expect(useEditor.getState().mode).toBe("select");
@@ -399,8 +399,8 @@ describe("C, through the one path the palette takes too", () => {
     expect(useComments.getState().visible).toBe(true);
   });
 
-  it("goes in and out of commenting in the prototype", () => {
-    useEditor.setState({ mode: "interact", workspace: "prototype" });
+  it("goes in and out of commenting in the presentation", () => {
+    useEditor.setState({ mode: "interact", workspace: "presentation" });
     pressOn("c");
     expect(useEditor.getState().mode).toBe("comment");
     expect(useComments.getState().visible).toBe(true);
@@ -408,7 +408,7 @@ describe("C, through the one path the palette takes too", () => {
     expect(useEditor.getState().mode).toBe("interact");
     paletteRun("tool:comment");
     expect(useEditor.getState().mode).toBe("comment");
-    // Escape puts it down: the prototype has no other tool to pick in its place.
+    // Escape puts it down: the presentation has no other tool to pick in its place.
     pressOn("escape");
     expect(useEditor.getState().mode).toBe("interact");
   });
@@ -439,7 +439,7 @@ describe("the shortcut sheet", () => {
   });
 
   it("lists every key, whatever the workspace offers, once", () => {
-    useEditor.setState({ workspace: "prototype" });
+    useEditor.setState({ workspace: "presentation" });
     const rows = shortcuts();
     const keys = rows.map((s) => s.keys);
     expect(keys).toContain("V");

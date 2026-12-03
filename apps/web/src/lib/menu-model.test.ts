@@ -419,7 +419,7 @@ describe("the page menu", () => {
     });
   });
 
-  it("keeps to what the prototype can show", () => {
+  it("keeps to what the presentation can show", () => {
     const got = kinds(pageEntries({ ...base, onCanvas: false }));
     expect(got).not.toContain("zoomTo");
     expect(got).not.toContain("preset");
