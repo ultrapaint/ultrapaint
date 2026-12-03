@@ -53,7 +53,7 @@ gap said which of its rules were such ways. So every gap read as a change to the
 
 ## Consequences
 
-- The 41 rules the designs broke became gaps g128–g158: 22 the skill's, 9 the product's, all
+- The 41 rules the designs broke became gaps g128–g158: 18 the skill's, 13 the product's, all
   open. g141 is g120's rule found on web forms, and the two are measured together. The skill
   and DESIGN.md do not change until the lab has measured a gap and the person has decided.
 - The pilot's deck that asked add or leave is superseded.

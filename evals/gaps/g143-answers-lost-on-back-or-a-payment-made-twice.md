@@ -18,6 +18,6 @@ sections: []
 
 **Proposed.** In `form.md`, A long form: "Each step has its own address, so the browser's Back is the flow's Back and keeps every answer. Once a payment, booking or submission is made, its earlier steps say so and offer nothing to do again. A flow longer than a sitting keeps its answers across a reload."
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

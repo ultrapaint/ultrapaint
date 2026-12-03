@@ -170,8 +170,11 @@ export const groupsFrom = (
 
 export const GapKind = Schema.Literals(["missing", "missed", "process"]);
 
-const Checked = Schema.Struct({
-  decides: Schema.Literals(GAP_DECIDERS),
+export const Checked = Schema.Struct({
+  /** Required of a fresh answer by its JSON schema; a check cached before ADR 0195 reads as the skill's. */
+  decides: Schema.Literals(GAP_DECIDERS).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("skill" as const))
+  ),
   gap: Schema.String,
   general: Schema.Boolean,
   happened: Schema.String,

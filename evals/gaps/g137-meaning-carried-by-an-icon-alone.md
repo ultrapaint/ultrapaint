@@ -18,6 +18,6 @@ sections: []
 
 **Proposed.** To weigh, not settled: "An icon carries a state alone only where it is read the same everywhere (a check for done) and sits beside the thing's name; a status, tag or banner says it in words." The agent's call on the deck was to leave the skill's line; the lab's count decides.
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

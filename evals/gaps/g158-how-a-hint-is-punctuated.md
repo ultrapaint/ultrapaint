@@ -16,13 +16,13 @@ sections: []
 
 **The skill now.** `SKILL.md`: "A line under a label stays only when the user would miss it: a consequence, a scope, …". g04 removes hints that say nothing. Nothing on length or punctuation.
 
-**Proposed.** **Every way**: one short sentence, only what most people need, read in full by a screen reader every time the field is reached; more goes in the page.
+**Proposed.** **Every way**: one short sentence or fragment, only what most people need, read in full by a screen reader every time the field is reached; more goes in the page.
 
 **The ways**: (a) no full stop; (b) a full stop.
 
 **The default**: (a) for a fragment ('For your receipt and the tracking link'), (b) for a whole sentence. DESIGN.md's voice picks.
 
-**Test.** A fresh-brief round on briefs that give it a case, 2 runs each, Opus designing: once with the design system naming each way (DESIGN.md for a value, a pattern for behaviour, ADR 0194), once silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**
 

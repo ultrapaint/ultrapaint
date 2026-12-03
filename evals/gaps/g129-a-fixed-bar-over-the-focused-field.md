@@ -16,8 +16,8 @@ sections: []
 
 **The skill now.** Nothing on focus. g109 keeps content from being cut under a pinned action; it says nothing of Tab.
 
-**Proposed.** In `accessibility.md`, Keyboard: "A bar fixed to the top or bottom pads the scroll area by its height (`scroll-padding-top`, `scroll-padding-bottom`), so a focused field never sits under it."
+**Proposed.** In `accessibility.md`, Keyboard: "A bar fixed to the top or bottom pads the scroll area by its height (`scroll-padding-top`, `scroll-padding-bottom`), and a bottom bar pads the content's end by its height too, so the last field can scroll above it; a focused field never sits under it."
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

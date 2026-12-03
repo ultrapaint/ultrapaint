@@ -2,7 +2,7 @@
 id: g146
 title: A select for a handful of options
 kind: missing
-decides: skill
+decides: product
 status: open
 found: 2026-12-03
 source: the text study texts-forms-dec03 (rules t-components-15; 5 claims, catalog claims.gap = g146), checked on the five designs the shipped skill made from new briefs
@@ -16,8 +16,12 @@ sections: []
 
 **The skill now.** Nothing on the count.
 
-**Proposed.** In `components.md`: "One choice of up to about six, with the room: radios, or a segmented control for two or three short ones; a select from about seven, a combobox past what fits a menu."
+**Proposed.** **Every way**: from about seven options a select, past what fits a menu a combobox; options a person must compare stay in view.
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**The ways**: for one choice of up to about six with the room, (a) radios, or a segmented control for two or three short ones; (b) a select.
+
+**The default**: (a), as the sources' research found people pick faster from options in view.
+
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**

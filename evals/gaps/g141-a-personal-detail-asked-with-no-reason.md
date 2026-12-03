@@ -18,6 +18,6 @@ sections: []
 
 **Proposed.** As g120, narrowed to the details whose use isn't plain from the task: "A detail whose use the task doesn't make plain (a date of birth on a booking, a phone number on a checkout) says it in its hint: 'We'll text you a reminder the day before'."
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

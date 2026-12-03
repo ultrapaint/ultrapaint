@@ -2,7 +2,7 @@
 id: g138
 title: Finished items as loud as the ones still to do
 kind: missing
-decides: skill
+decides: product
 status: open
 found: 2026-12-03
 source: the text study texts-forms-dec03 (rules t-visual-30; 2 claims, catalog claims.gap = g138), checked on the five designs the shipped skill made from new briefs
@@ -16,8 +16,12 @@ sections: []
 
 **The skill now.** Nothing.
 
-**Proposed.** In `components.md`, Badge: "In a list of tasks, a finished one's status is plain muted text; a fill is for the states that need someone."
+**Proposed.** **Every way**: in a list of tasks, a finished one's status is quieter than any that needs someone; the fills and colours are for the states that need action.
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**The ways**: (a) plain muted text; (b) a muted badge with no colour.
+
+**The default**: (a), as the source's research found the finished items bury the open ones once there are several.
+
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**

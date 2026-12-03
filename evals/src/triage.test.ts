@@ -1,14 +1,14 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import type { LoggedFinding } from "@ultrapaint/contracts/review";
-import { Effect, FileSystem, Layer } from "effect";
+import { Effect, FileSystem, Layer, Schema } from "effect";
 import { EvalsConfig } from "./config.ts";
 import { writeText } from "./layout.ts";
 import { type Asked, Models } from "./models.ts";
 import { readData, TestData, writeData } from "./test-data.ts";
 import {
   applyTriage,
-  type Checked,
+  Checked,
   evidenceOf,
   gapFile,
   groupsFrom,
@@ -528,5 +528,15 @@ describe("a triage run", () => {
           "g01-groups-as-close-as-their-rows.md",
         ]);
       }).pipe(Effect.provide(Layer.merge(TestData, Models.layerTest(scripted))))
+  );
+});
+
+describe("a check cached before who decides a gap was asked", () => {
+  it.effect("reads as the skill's", () =>
+    Effect.gen(function* () {
+      const { decides: _, ...cached } = check({ decides: "product" });
+      const read = yield* Schema.decodeUnknownEffect(Checked)(cached);
+      assert.strictEqual(read.decides, "skill");
+    })
   );
 });

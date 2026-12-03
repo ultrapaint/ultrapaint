@@ -16,12 +16,12 @@ sections: []
 
 **The skill now.** `form.md`, A long form: "in steps, one or two sections each", the person's call in g91. Familiar details (a name, an address) read faster together, and a checkout of one question a page is longer than its people expect.
 
-**Proposed.** **Every way**: a question that needs explaining, or whose answer changes what comes next, has its step alone; familiar details that belong together (a name, an address, a card) stay together.
+**Proposed.** **Every way**: a question that needs explaining, or whose answer changes what comes next, has its step alone; familiar details that belong together (a name, an address, a card) stay together. A familiar detail that changes what comes next (an address that sets the delivery options) stays with its group, and what it changes comes on the next step.
 
 **The ways**: (a) sections a step (g91), for apps, checkouts and people who come back; (b) one question a page, for a public service used once a year or less, with people of every skill.
 
 **The default**: (a). The product's pattern for its forms (ADR 0194) names (b) for a service of that kind.
 
-**Test.** A fresh-brief round on briefs that give it a case, 2 runs each, Opus designing: once with the design system naming each way (DESIGN.md for a value, a pattern for behaviour, ADR 0194), once silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**

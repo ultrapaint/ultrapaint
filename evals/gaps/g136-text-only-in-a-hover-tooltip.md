@@ -16,8 +16,8 @@ sections: []
 
 **The skill now.** Nothing. g19 keeps actions from being found only under the pointer; g43 keeps names from failing to truncate.
 
-**Proposed.** In `accessibility.md`'s table: "Text a person needs (a cut name, why a button is disabled) only in a tooltip → on the page, or the tooltip on a focusable element."
+**Proposed.** In `accessibility.md`'s table: "Text a person needs (a cut name, why a button is disabled) only in a tooltip → on the page: wrapped, or whole where it is opened; a tooltip only repeats or adds, and sits on a focusable element."
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

@@ -22,6 +22,6 @@ sections: []
 
 **The default**: (a).
 
-**Test.** A fresh-brief round on briefs that give it a case, 2 runs each, Opus designing: once with the design system naming each way (DESIGN.md for a value, a pattern for behaviour, ADR 0194), once silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**

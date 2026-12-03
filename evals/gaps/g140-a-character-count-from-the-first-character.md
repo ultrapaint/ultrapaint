@@ -2,7 +2,7 @@
 id: g140
 title: A character count from the first character
 kind: missing
-decides: skill
+decides: product
 status: open
 found: 2026-12-03
 source: the text study texts-forms-dec03 (rules t-errors-05; 4 claims, catalog claims.gap = g140), checked on the five designs the shipped skill made from new briefs
@@ -16,8 +16,12 @@ sections: []
 
 **The skill now.** Nothing.
 
-**Proposed.** In `form.md`, Fields: "A limit far above what people write shows 'N characters left' from about three quarters of it; a tight limit shows it from the start."
+**Proposed.** **Every way**: a field with a limit says how many characters are left before the limit is reached; over it on submit, the error sits above the field and the count stays.
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**The ways**: (a) the count from the start; (b) the count from about three quarters of the limit.
+
+**The default**: (b) for a limit far above what people write, (a) for a tight one ('N characters left', not '0 / 200').
+
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**

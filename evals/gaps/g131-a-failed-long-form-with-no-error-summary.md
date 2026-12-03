@@ -18,6 +18,6 @@ sections: []
 
 **Proposed.** In `states.md`, Errors: "A form that fails with errors in more than one field, or below the first screen, opens with a summary at its top: what failed ('2 answers need fixing') and each error as a link to its field, worded as under the field; focus moves to it. One error on a short form is the field's alone." The condition keeps S3 as it is.
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

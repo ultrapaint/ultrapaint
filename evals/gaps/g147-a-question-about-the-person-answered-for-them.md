@@ -16,8 +16,8 @@ sections: []
 
 **The skill now.** `form.md`, Choice cards: "One option likely: it leads and is preselected"; `usability.md`: "Fill in the default most people want." Both are right for a setting and wrong for a question about the person.
 
-**Proposed.** In `usability.md`: "… the default most people want, for a setting. A question about the person (who they are, what they need) starts unanswered; the likely option may lead."
+**Proposed.** In `usability.md`: "… the default most people want, for a setting. A question about the person (who they are, what they need) starts unanswered; the likely option may lead." And in `form.md`, Choice cards: "One option likely: it leads, and is preselected only when it is a setting, not an answer about the person."
 
-**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked against the rule from its source and screenshots as `tx-opus` was (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
+**Test.** A fresh-brief round on briefs other than these five that give the rule a case, the candidate against the shipped skill, 2 runs each, Opus designing; each design checked from its source and screenshots against the **Proposed** rule, its exceptions included, as `tx-opus` was against the sources' rule (`studies/texts-forms-dec03/scripts/check.py`). It passes when the candidate's designs break it less and the tells (g53–g60) don't rise.
 
 **Result.**

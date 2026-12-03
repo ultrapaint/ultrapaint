@@ -16,12 +16,12 @@ sections: []
 
 **The skill now.** `SKILL.md`, Accessibility (g75, the person's call of 12 November): "a field's border `3:1` only when nothing else shows the field is there … else a quiet line about `1.3–1.6:1`". The person found 3:1 borders awful (g75) and too dark (g71).
 
-**Proposed.** **Every way**: a field is findable at a glance: a border, a fill or both mark its edge, and a focused field has the `3:1` ring.
+**Proposed.** **Every way**: a field is findable at a glance: a border, a fill or both mark its edge, and a focused field has the `3:1` ring. A product bound to conform (public services, education, health, anyone audited) takes (b) whatever its design system names; the test leaves (a) unnamed for such a brief.
 
 **The ways**: (a) the quiet line, `1.3–1.6:1`, beside a fill or a value (g75); (b) the standard's reading: whatever alone marks the field, border or fill, is `3:1` against the page, as a product that must conform needs (public services, education, health, anyone audited).
 
-**The default**: (a), as the person chose in g75. Both ways are right for the same users of a product free to choose; a product bound to conform has only (b), so the skill takes (b) when the brief says it must conform, and DESIGN.md may name (b) for any product.
+**The default**: (a), as the person chose in g75, and (b) when the brief says the product must conform. Both ways are right for the same users of a product free to choose; DESIGN.md may name (b) for any product.
 
-**Test.** A fresh-brief round on briefs that give it a case, 2 runs each, Opus designing: once with the design system naming each way (DESIGN.md for a value, a pattern for behaviour, ADR 0194), once silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
+**Test.** A fresh-brief round on briefs that give it a case, Opus designing, 2 runs of each setting: one setting for each way the design system names (DESIGN.md for a value, a pattern for behaviour, ADR 0194), and one silent. It passes when every design keeps **Every way**, follows the way named, and takes the default when none is.
 
 **Result.**
