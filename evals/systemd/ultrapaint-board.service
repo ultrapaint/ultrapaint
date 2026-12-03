@@ -1,0 +1,11 @@
+# The lab's board (ADR 0199): follows the queue's jobs and shows the page in HQ when it changed.
+# Runs from the clone that stays on main; see evals/README.md, "The queue and the board".
+[Unit]
+Description=Ultrapaint lab board: follow the queue and show it in HQ
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Code/ultrapaint/ultrapaint
+# node from fnm's default, mcp-hub from cargo: a user unit has neither on its PATH.
+Environment=PATH=%h/.local/share/fnm/aliases/default/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=node evals/src/cli.ts board --publish

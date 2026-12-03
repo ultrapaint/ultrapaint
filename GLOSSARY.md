@@ -522,8 +522,21 @@ refactor and the board view left.
   hold; an **item** is a site, a screen, a page or a chapter, named `<source>__<key>` as the
   studies name their notes; a **use** is an item read, referenced, briefed or held out by a study
   or a round, and an item with no `read` use is **fresh**; a **claim** is a rule a text study
-  extracts, with the items it came from and the gap it became.
-  _Avoid_: corpus (now `screens/`), index, ledger.
+  extracts, with the items it came from and the gap it became. An **aspect** is what a study
+  read of an item (`color`, `surfaces`), a **field** a part of one (`color.mutedText`), and a
+  **tag** what a note says the item is (`screenKind:settings`, a source's own `category:clean`);
+  a capture's own files (`motion.json`, an app's `catalog.json`) say both as well, as `capture`
+  uses. The board's **coverage** is, per source and aspect, how many items were read for it
+  (ADR 0199).
+  _Avoid_: corpus (now `screens/`), index, ledger; dimension or label for an aspect or a tag.
+- **Lab queue**: the design lab's jobs (ADR 0199), in the catalog's file through evals'
+  `job-queue.ts`: a **job** is a `read` (a study reading items for aspects), a `round` or `other`,
+  with its priority, its quota points expected and spent, and its status (queued, running,
+  stopped, done, failed, dropped), followed through the systemd unit it names and counted in its
+  folder. The queue keeps the person's **stop**, the share of the week's quota the lab may use. The
+  **lab board** (`board.ts`) shows the quota against the stop, the queue, each source's unread
+  backlog, what was read of it and the open gaps on one page, in the person's HQ.
+  _Avoid_: backlog for the queue (the backlog is what no study has read), task, ticket.
 - **Design gap**: what a person found wrong in a design made with the design skill, kept until
   the lab shows a change to the skill catches it (ADR 0059): one file each in `evals/gaps/`, read
   by evals' `gap.ts`, its kind (missing, missed, process), who **decides** it (the skill, one

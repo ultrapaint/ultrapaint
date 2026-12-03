@@ -20,7 +20,9 @@
  *   pnpm evals pairwise <a> <b>                    two rounds judged blind, run by run
  *   pnpm evals variety <round>                     how alike a round's runs of one brief are
  *   pnpm evals gaps                                the design gaps, with kind and status
- *   pnpm evals catalog scan | backfill | fresh | stats | check-skill   what the lab holds and what read it
+ *   pnpm evals catalog scan | backfill | fresh | stats | aspects | tags | item | check-skill   what the lab holds and what read it
+ *   pnpm evals queue add | set | list              the lab's jobs: what runs, what is next
+ *   pnpm evals board [--publish]                   the queue, the backlog and the gaps on one page
  *   pnpm evals decide <deck>                       answer the decisions an agent asks of you
  *   pnpm evals measure <url>                       measure a rendered page's group gaps and dividers
  *   pnpm evals catchable <name> [--decks …] [--panels …] sort the findings: code, outline or eye
@@ -44,6 +46,7 @@ import {
 } from "@ultrapaint/contracts/review";
 import { Console, Effect, Layer, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
+import { writeBoard } from "./board.ts";
 import { writeBrief } from "./brief.ts";
 import { Browser } from "./browser.ts";
 import { captureReference } from "./capture.ts";
@@ -54,7 +57,10 @@ import {
   ITEM_KINDS,
   listFresh,
   PURPOSES,
+  printAspects,
+  printItem,
   printStats,
+  printTags,
   scan,
 } from "./catalog.ts";
 import { catchable } from "./catchable.ts";
@@ -69,6 +75,14 @@ import { GALLERY_SETS, gallery } from "./gallery.ts";
 import { listGaps } from "./gap.ts";
 import { editorReviewOf, generate } from "./generate.ts";
 import { setupHost } from "./host.ts";
+import { Hq } from "./hq.ts";
+import {
+  JOB_KINDS,
+  JOB_STATUSES,
+  JobQueue,
+  printQueue,
+  refreshJobs,
+} from "./job-queue.ts";
 import { judge } from "./judge.ts";
 import { learn } from "./learn.ts";
 import { measure } from "./measure.ts";
@@ -79,6 +93,7 @@ import { pairwise } from "./pairwise.ts";
 import { panel } from "./panel.ts";
 import { annotate, book, CORPUS_NAMES } from "./patterns.ts";
 import { propose, proposeOnGaps } from "./propose.ts";
+import { Quota } from "./quota.ts";
 import {
   RECALL_INPUTS,
   type RecallInput,
@@ -93,6 +108,7 @@ import { sections } from "./sections.ts";
 import { DIMENSIONS, studyAnnotate, studyBook } from "./study.ts";
 import { studyGround } from "./study-ground.ts";
 import { studyRead } from "./study-read.ts";
+import { SystemdUnits } from "./systemd-units.ts";
 import { tells } from "./tells.ts";
 import { findScratch, removeScratch, runningLabJobs } from "./tidy.ts";
 import { applyTriage, triage } from "./triage.ts";
@@ -1189,14 +1205,31 @@ const catalogCommand = Command.make("catalog").pipe(
         "Every source and item in screens/, texts/ and books/, into the catalog"
       )
     ),
-    Command.make("backfill", {}, backfill).pipe(
+    Command.make(
+      "backfill",
+      {
+        study: Flag.String("study").pipe(
+          Flag.withDescription(
+            "Only one study's notes: studies/<name>, from the data directory"
+          ),
+          Flag.optional
+        ),
+      },
+      (input) => backfill(Option.getOrUndefined(input.study))
+    ).pipe(
       Command.withDescription(
-        "Every study's notes as uses of the items they are named for"
+        "Every study's notes as uses of the items they are named for, with the aspects each study read and the tags it gave"
       )
     ),
     Command.make(
       "fresh",
       {
+        aspect: Flag.String("aspect").pipe(
+          Flag.withDescription(
+            "Fresh for one aspect (surfaces) or field (color.mutedText): no study read it of them"
+          ),
+          Flag.optional
+        ),
         kind: Flag.Literals("kind", ITEM_KINDS).pipe(
           Flag.withDescription("Only items of one kind"),
           Flag.optional
@@ -1213,13 +1246,21 @@ const catalogCommand = Command.make("catalog").pipe(
           Flag.withDescription("One source, by its folder's name"),
           Flag.optional
         ),
+        tag: Flag.String("tag").pipe(
+          Flag.withDescription(
+            "Only items with this tag (screenKind:settings, theme:dark)"
+          ),
+          Flag.optional
+        ),
       },
       (input) =>
         listFresh({
+          aspect: Option.getOrUndefined(input.aspect),
           kind: Option.getOrUndefined(input.kind),
           limit: input.limit,
           purpose: input.purpose,
           source: Option.getOrUndefined(input.source),
+          tag: Option.getOrUndefined(input.tag),
         })
     ).pipe(
       Command.withDescription(
@@ -1229,12 +1270,245 @@ const catalogCommand = Command.make("catalog").pipe(
     Command.make("stats", {}, printStats).pipe(
       Command.withDescription("Items, read and fresh, per source and kind")
     ),
+    Command.make(
+      "aspects",
+      {
+        aspect: Flag.String("aspect").pipe(
+          Flag.withDescription("Only one aspect"),
+          Flag.optional
+        ),
+      },
+      (input) => printAspects(Option.getOrUndefined(input.aspect))
+    ).pipe(
+      Command.withDescription(
+        "Per source, how many items some study read each aspect of (color, surfaces, type…)"
+      )
+    ),
+    Command.make(
+      "tags",
+      {
+        limit: Flag.Int("limit").pipe(
+          Flag.withDescription("How many to list"),
+          Flag.withDefault(50)
+        ),
+        source: Flag.String("source").pipe(
+          Flag.withDescription("One source, by its folder's name"),
+          Flag.optional
+        ),
+      },
+      (input) =>
+        printTags({
+          limit: input.limit,
+          source: Option.getOrUndefined(input.source),
+        })
+    ).pipe(
+      Command.withDescription(
+        "The tags the studies gave items, and how many items have each"
+      )
+    ),
+    Command.make("item", { id: Argument.String("id") }, (input) =>
+      printItem(input.id)
+    ).pipe(
+      Command.withDescription(
+        "One item: each study that read it, what it read, and its tags"
+      )
+    ),
     Command.make("check-skill", {}, checkSkill).pipe(
       Command.withDescription(
         "Fail when skills/ultrapaint names a source the catalog lists"
       )
     ),
   ]),
+  Command.provide(Catalog.layer)
+);
+
+const jobFlags = {
+  aspects: Flag.String("aspects").pipe(
+    Flag.withDescription(
+      "What a read job reads of each item, comma-separated: surfaces,type"
+    ),
+    Flag.optional
+  ),
+  dir: Flag.String("dir").pipe(
+    Flag.withDescription(
+      "Its folder, from the data directory, where its progress is counted (runs/<id> for a round, studies/<id> for a read)"
+    ),
+    Flag.optional
+  ),
+  estimate: Flag.Finite("estimate").pipe(
+    Flag.withDescription("Points of the week's quota it is expected to take"),
+    Flag.optional
+  ),
+  kind: Flag.Literals("kind", JOB_KINDS).pipe(
+    Flag.withDescription(
+      "read (a study reads items), round, or other; decides what its progress counts"
+    ),
+    Flag.optional
+  ),
+  note: Flag.String("note").pipe(
+    Flag.withDescription("A line on it: why it stopped, what it found"),
+    Flag.optional
+  ),
+  priority: Flag.Int("priority").pipe(
+    Flag.withDescription(
+      "1 first; a lower number runs before a higher one (3)"
+    ),
+    Flag.optional
+  ),
+  source: Flag.String("source").pipe(
+    Flag.withDescription("The source a read job reads, by its folder's name"),
+    Flag.optional
+  ),
+  spent: Flag.Finite("spent").pipe(
+    Flag.withDescription("Points of the week's quota it took"),
+    Flag.optional
+  ),
+  status: Flag.Literals("status", JOB_STATUSES).pipe(
+    Flag.withDescription(
+      "Set by hand: running, done, failed, dropped… (a job with a unit follows it by itself)"
+    ),
+    Flag.optional
+  ),
+  title: Flag.String("title").pipe(
+    Flag.withDescription("What it does, in words"),
+    Flag.optional
+  ),
+  total: Flag.Int("total").pipe(
+    Flag.withDescription(
+      "How many it has to do: a round's runs, a study's items"
+    ),
+    Flag.optional
+  ),
+  unit: Flag.String("unit").pipe(
+    Flag.withDescription("The systemd unit it runs as (lab-<id>)"),
+    Flag.optional
+  ),
+};
+
+type JobInput = {
+  readonly [K in keyof typeof jobFlags]: Option.Option<
+    (typeof jobFlags)[K] extends Flag.Flag<Option.Option<infer A>> ? A : never
+  >;
+};
+
+const jobFieldsOf = (input: JobInput) => ({
+  aspects: Option.getOrUndefined(input.aspects)
+    ?.split(",")
+    .map((a) => a.trim())
+    .filter((a) => a !== ""),
+  dir: Option.getOrUndefined(input.dir),
+  estimate: Option.getOrUndefined(input.estimate),
+  kind: Option.getOrUndefined(input.kind),
+  note: Option.getOrUndefined(input.note),
+  priority: Option.getOrUndefined(input.priority),
+  source: Option.getOrUndefined(input.source),
+  spent: Option.getOrUndefined(input.spent),
+  status: Option.getOrUndefined(input.status),
+  title: Option.getOrUndefined(input.title),
+  total: Option.getOrUndefined(input.total),
+  unit: Option.getOrUndefined(input.unit),
+});
+
+const jobId = Argument.String("id").pipe(
+  Argument.withDescription(
+    "The job's name: a round's or a study's, as its unit is lab-<id>"
+  )
+);
+
+const queueCommand = Command.make("queue").pipe(
+  Command.withDescription(
+    "The lab's jobs: what runs, what is queued next, what ended (ADR 0199)"
+  ),
+  Command.withSubcommands([
+    Command.make("add", { id: jobId, ...jobFlags }, (input) =>
+      Effect.gen(function* () {
+        const fields = jobFieldsOf(input);
+        if (fields.title === undefined) {
+          return yield* new EvalsError({
+            message: "queue add: --title says what the job does",
+          });
+        }
+        const queue = yield* JobQueue;
+        const job = yield* queue.add(input.id, {
+          ...fields,
+          title: fields.title,
+        });
+        yield* Console.log(`${job.status} ${job.id}: ${job.title}`);
+      })
+    ).pipe(Command.withDescription("Queue a job, or change one queued before")),
+    Command.make("set", { id: jobId, ...jobFlags }, (input) =>
+      Effect.gen(function* () {
+        const queue = yield* JobQueue;
+        const job = yield* queue.set(input.id, jobFieldsOf(input));
+        yield* Console.log(`${job.status} ${job.id}: ${job.title}`);
+      })
+    ).pipe(
+      Command.withDescription("Change a job: its status, what it spent, a note")
+    ),
+    Command.make("list", {}, () =>
+      Effect.gen(function* () {
+        yield* refreshJobs();
+        yield* printQueue();
+      })
+    ).pipe(
+      Command.withDescription(
+        "The jobs, after following their units: running, queued by priority, then what ended"
+      )
+    ),
+    Command.make(
+      "stop",
+      {
+        percent: Argument.Finite("percent").pipe(
+          Argument.withDescription(
+            "How much of the week's quota the lab may use, in percent: 60 leaves 40% for the person"
+          )
+        ),
+      },
+      ({ percent }) =>
+        Effect.gen(function* () {
+          if (percent <= 0 || percent > 100) {
+            return yield* new EvalsError({
+              message:
+                "queue stop: a percent of the week, above 0 and at most 100",
+            });
+          }
+          const queue = yield* JobQueue;
+          yield* queue.setStop(percent);
+          yield* Console.log(
+            `The lab stops at ${percent}% of the week's quota; the board measures against it.`
+          );
+        })
+    ).pipe(
+      Command.withDescription(
+        "Set the person's stop: the share of the week's quota the lab may use, shown on the board"
+      )
+    ),
+  ]),
+  Command.provide(JobQueue.layer),
+  Command.provide(SystemdUnits.layer),
+  Command.provide(Catalog.layer)
+);
+
+const boardCommand = Command.make(
+  "board",
+  {
+    publish: Flag.Boolean("publish").pipe(
+      Flag.withDescription(
+        "Also show it in HQ, through the MCP hub, when anything on it changed or half an hour passed"
+      ),
+      Flag.withDefault(false)
+    ),
+  },
+  (input) =>
+    writeBoard(input.publish).pipe(Effect.flatMap((file) => Console.log(file)))
+).pipe(
+  Command.withDescription(
+    "The quota, the queue, the backlog and what was read of each source on one page: reports/board.html (ADR 0199)"
+  ),
+  Command.provide(Hq.layer),
+  Command.provide(Quota.layer),
+  Command.provide(JobQueue.layer),
+  Command.provide(SystemdUnits.layer),
   Command.provide(Catalog.layer)
 );
 
@@ -1649,6 +1923,8 @@ Command.make("design-evals").pipe(
     varietyCommand,
     gapsCommand,
     catalogCommand,
+    queueCommand,
+    boardCommand,
     tidyCommand,
     recallCommand,
     verifyCommand,

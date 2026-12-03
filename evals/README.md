@@ -32,7 +32,8 @@ triage/         one directory per triage of the findings log
 screens/        the screens the studies read, one directory per source (`corpus/` links here)
 texts/          the texts kept as Markdown, one directory per source
 books/          the books, one directory each; never leave the machine
-catalog.sqlite  every source, item, use and claim (below, "The catalog"; ADR 0193)
+catalog.sqlite  every source, item, use and claim, and the lab's queue (below, "The catalog"; ADR 0193, 0199)
+reports/        board.html, the queue and the backlog on one page, and board.json, its page in HQ
 studies/, patterns/, patterns-landing/, gallery/   the studies' notes and books
 .work/          the servers' configurations, scratch designs directories and logs
 ```
@@ -199,6 +200,10 @@ systemd-run --user --collect --unit=lab-<name> \
   -p "ExecStopPost=$(command -v t3) thread send ${T3CODE_THREAD_ID:?not in a T3 thread} 'lab-<name> ended: journalctl --user -u lab-<name> -n 5 says how (status=75: the guard stopped it at a quota). Logs: .work/<name>.log, .work/<name>-guard.log'" \
   node .work/probe/lab-guard.mjs <name> .work/probe/<name>.sh
 ```
+
+Queue the job first (`pnpm evals queue add <name> --kind round --total <runs> --estimate
+<points> --title "…"`, below, "The queue and the board"): the board then shows it running and
+how far it is, and when it ended.
 
 The shell fills in the thread and the path to `t3` when it starts the job, so the end hook holds no
 `$` and no `%`: systemd expands both, and a `$$` in a job's command comes back from a
@@ -694,16 +699,84 @@ study or a round, and the claims a text study extracts with the items they came 
 ```sh
 pnpm evals catalog scan          # every source and item of screens/, texts/, books/
 pnpm evals catalog backfill      # every study's notes/ as reads of the items they name
+pnpm evals catalog backfill --study studies/<name>   # one study's notes only
 pnpm evals catalog stats         # items, read and fresh, per source and kind
 pnpm evals catalog fresh [--source <s>] [--kind site|screen|page|chapter] [--purpose read] [--limit 100]
+pnpm evals catalog fresh --aspect surfaces --tag screenKind:settings   # read for no aspect yet, of a kind
+pnpm evals catalog aspects [--aspect <a>]   # per source, the items some study read each aspect of
+pnpm evals catalog tags [--source <s>]      # the tags the studies gave, most common first
+pnpm evals catalog item <source>__<key>     # each study that read it, what it read, its tags
 pnpm evals catalog check-skill   # fails when skills/ultrapaint names a source the catalog lists
 ```
+
+`backfill` also keeps what each study read (ADR 0199). An **aspect** is a top-level key of its
+notes (`color`, `surfaces`, `type`, the phone study's `tabBar`) and a **field** a key of one
+(`color.mutedText`), named the same across studies (`typography` is `type`, `content` is
+`words`); keys that say how the note was made (`model`, `capture`, `pictures`, `observations`)
+are neither. A **tag** is what a note says the item is: the source's own `tags`, and
+`screenKind`, `pageKind`, `domain`, `character`, `expression`, `platformLook`, `productClass`,
+`color.theme` (as `theme:`) and the phone study's `meta.platform` (as `platform:`), as
+`<name>:<value>`. A new study gets all of it by naming its notes `<source>__<key>.json` and
+putting what it read at the top of each note, one key per aspect. An item's aspects are those its
+own note held; a field is kept per study, so `--aspect color.mutedText` takes an item as read when
+its study read its `color` and some note of that study held `mutedText`. A study read again
+replaces what it held before, tags included.
+
+`backfill` reads the captures' own files too, as uses of purpose `capture` (they leave the backlog
+of what no study read as it was): a site's `motion.json` as `motion` (study `captures/motion`,
+tagged `motion:animated` or `motion:still`, `motionLibrary:<name>`, `reducedMotion:respected`), and
+an app's `catalog.json` as each screen's `description` and `flow`, with `type` when the app's
+`tokens.json` is beside it (study `captures/apps`, tagged with the app's own tags and
+`category:<label>`).
 
 A source's folder may hold `source.json`: its `title`, `url`, `class` (`keep`,
 `notes`, `out`), its `priority` and the `names` (authors, other titles) the skill must never hold. Only `keep` sources have pages in `texts/`; a `notes`
 source has its `source.json` alone, and its items carry a URL and no path. `books/inbox/` holds a book before it is cut into
 `books/<id>/chapters/`. The catalog is rebuilt from the folders and the notes, so only claims and
-their status live in it alone.
+their status, and the queue, live in it alone.
+
+### The queue and the board
+
+What the lab spends quota on is queued as a **job** (ADR 0199): a `read` (a study reading a
+source's items for some aspects), a `round`, or `other`. The queue starts nothing; a person, or
+the agent they asked, starts a job as a long job does (`Long jobs`, above), as the unit
+`lab-<id>`, and the queue follows it:
+
+```sh
+pnpm evals queue add <id> --title "…" --kind read|round|other [--priority 1..5] \
+  [--source <s>] [--aspects surfaces,color] [--total <n>] [--estimate <points>] [--note "…"]
+pnpm evals queue set <id> [--status running|done|failed|dropped|queued] [--spent <points>] [--note "…"]
+pnpm evals queue list            # after following the units: running, queued by priority, ended
+pnpm evals queue stop <percent>  # the share of the week's quota the lab may use; the board's line
+pnpm evals board [--publish]     # reports/board.html; --publish shows it in HQ when it changed
+```
+
+A job's unit is `lab-<id>` (`--unit` to name another) and its folder `runs/<id>` for a round,
+`studies/<id>` for a read (`--dir` for another): name the round or the study for the job, and its
+progress counts itself, judged runs or notes against `--total`. While its unit runs the job is
+running; when the unit ends it is done at its total and stopped before it (the guard stopped it
+at a quota, or it failed), and a stopped round started again runs again. A `read` job that ends is
+read into the catalog (`backfill --study`) at once. A queued or stopped job whose count grew while
+its unit was never seen running (it ran between two looks) ends the same way. A job with no unit
+is moved by `queue set` alone; so is any other job whose unit was never seen running. `--spent` is set by hand, from the quota
+the guard reads before and after.
+
+The board puts on one page the week's Claude quota against the stop (read as the guard reads it,
+from `~/.claude/.credentials.json`), what runs and how far, what is queued next, what ended, each
+source's unread items, what was read of each source per aspect, and the gaps in a round and
+waiting for one. `--publish` shows it in the
+person's HQ through their MCP hub (`ULTRAPAINT_HUB`, else `http://127.0.0.1:3050/mcp`, its token
+asked of `mcp-hub token`), as one page changed in place when anything on it changed and at least
+every half hour; `reports/board.json` keeps its id and when it was shown. A user
+timer runs it every two minutes from `~/Code/ultrapaint/ultrapaint`, the clone that stays on
+`main`:
+
+```sh
+systemctl --user link ~/Code/ultrapaint/ultrapaint/evals/systemd/ultrapaint-board.service \
+  ~/Code/ultrapaint/ultrapaint/evals/systemd/ultrapaint-board.timer
+systemctl --user enable --now ultrapaint-board.timer
+journalctl --user -u ultrapaint-board -n 20   # what the last refresh said
+```
 
 ## Decisions
 

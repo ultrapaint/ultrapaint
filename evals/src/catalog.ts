@@ -3,12 +3,17 @@
  * of them (a site, a screen, a page, a chapter), every use of an item by a study or a round, and
  * the claims a text study extracts with the items they came from. One SQLite file in the data
  * directory, `catalog.sqlite`, through Node's own SQLite: rebuilt from the folders (`scan`) and the
- * studies' notes (`backfill`), so only claims live in it alone.
+ * studies' notes (`backfill`), so only claims (and the queue's jobs, `job-queue.ts`) live in it
+ * alone.
  *
- *   pnpm evals catalog scan | backfill | fresh | stats | check-skill
+ * A study's notes also say what it read of each item, its aspects (`color`, `surfaces`), with the
+ * fields its notes held (`color.mutedText`), and what each item is, its tags (`screenKind:settings`,
+ * a source's own `category:clean`); so do the files a capture wrote beside its pictures (ADR 0199,
+ * `study-notes.ts`).
+ *
+ *   pnpm evals catalog scan | backfill | fresh | stats | aspects | tags | item | check-skill
  */
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import {
   Console,
   Context,
@@ -22,6 +27,16 @@ import {
 import { EvalsConfig } from "./config.ts";
 import { EvalsError } from "./errors.ts";
 import { readJson } from "./layout.ts";
+import { openSqlite, sqlStep } from "./sqlite.ts";
+import {
+  type Read,
+  type Reading,
+  readCaptures,
+  readStudy,
+  type Tag,
+} from "./study-notes.ts";
+
+export type { Reading, Tag } from "./study-notes.ts";
 
 export const KINDS = ["screens", "text", "book"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -29,7 +44,14 @@ export const ITEM_KINDS = ["site", "screen", "page", "chapter"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 /** A source's class: copies kept, notes only, or never read (ADR 0193). */
 export const CLASSES = ["keep", "notes", "out"] as const;
-export const PURPOSES = ["read", "reference", "brief", "held-out"] as const;
+/** `capture`: a capture's own files say what it read of the item; a study has not read it. */
+export const PURPOSES = [
+  "read",
+  "reference",
+  "brief",
+  "held-out",
+  "capture",
+] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** What a source's folder says of it in `source.json`: its class and the names it goes by. */
@@ -70,12 +92,33 @@ export interface Use {
   readonly study: string;
 }
 
-/** Items with no use for the purpose yet, of one source or kind or any. */
+/**
+ * Items with no use for the purpose yet, of one source or kind or any. With an aspect, items no
+ * study or capture read that aspect of (`surfaces`), or that field of (`color.mutedText`: read
+ * of it by a study whose notes held the field), whatever the purpose; with a tag, only items that
+ * have it.
+ */
 export interface FreshQuery {
+  readonly aspect?: string | undefined;
   readonly kind?: ItemKind | undefined;
   readonly limit: number;
   readonly purpose: Purpose;
   readonly source?: string | undefined;
+  readonly tag?: string | undefined;
+}
+
+/** How many of a source's items some study or capture read for an aspect: the board's coverage. */
+export interface Coverage {
+  readonly aspect: string;
+  readonly items: number;
+  readonly source: string;
+}
+
+/** One item, with each study that read it and what it read, and its tags. */
+export interface ItemReport {
+  readonly item: Item;
+  readonly tags: readonly Tag[];
+  readonly uses: readonly (Use & { readonly aspects: readonly string[] })[];
 }
 
 export interface Count {
@@ -106,7 +149,23 @@ create table if not exists claim_items (
   claim text not null references claims(id), item text not null references items(id),
   primary key (claim, item)
 );
+create table if not exists study_fields (
+  study text not null, field text not null, primary key (study, field)
+);
+create table if not exists item_aspects (
+  item text not null references items(id), study text not null, aspect text not null,
+  primary key (item, study, aspect)
+);
+create index if not exists item_aspects_aspect on item_aspects (aspect);
+create table if not exists item_tags (
+  item text not null references items(id), tag text not null, study text not null,
+  primary key (item, tag, study)
+);
+create index if not exists item_tags_tag on item_tags (tag);
 `;
+
+/** The aspect of the field `?5`: what comes before its first dot. */
+const ASPECT_OF_QUERY = "substr(?5, 1, instr(?5 || '.', '.') - 1)";
 
 const optionalText = Schema.NullOr(Schema.String);
 const ItemRow = Schema.Struct({
@@ -131,13 +190,35 @@ const CountRow = Schema.Struct({
   read: Schema.Number,
   source: Schema.String,
 });
+const UseRow = Schema.Struct({
+  at: optionalText,
+  item: Schema.String,
+  purpose: Schema.Literals(PURPOSES),
+  study: Schema.String,
+});
+const TagRow = Schema.Struct({
+  item: Schema.String,
+  study: Schema.String,
+  tag: Schema.String,
+});
+const CoverageRow = Schema.Struct({
+  aspect: Schema.String,
+  items: Schema.Number,
+  source: Schema.String,
+});
+const TagCountRow = Schema.Struct({ items: Schema.Number, tag: Schema.String });
 const decodeItem = Schema.decodeUnknownSync(ItemRow);
+const decodeUse = Schema.decodeUnknownSync(UseRow);
+const decodeTag = Schema.decodeUnknownSync(TagRow);
+const decodeCoverage = Schema.decodeUnknownSync(CoverageRow);
+const decodeTagCount = Schema.decodeUnknownSync(TagCountRow);
 const decodeSource = Schema.decodeUnknownSync(SourceRow);
 const decodeCount = Schema.decodeUnknownSync(CountRow);
 const orUndefined = (value: string | null) => value ?? undefined;
 
 const failure = (what: string) => (cause: unknown) =>
   new EvalsError({ message: `catalog: ${what}: ${String(cause)}` });
+const step = sqlStep(failure);
 
 /** The catalog's file, open for the scope of the layer. */
 export class Catalog extends Context.Service<
@@ -154,7 +235,29 @@ export class Catalog extends Context.Service<
     readonly addUses: (
       uses: readonly Use[]
     ) => Effect.Effect<number, EvalsError>;
+    /**
+     * What a study or a capture read, in place of what the catalog held of it: each item's aspects
+     * and tags, and the fields its notes held.
+     */
+    readonly setReading: (
+      study: string,
+      reading: Reading
+    ) => Effect.Effect<void, EvalsError>;
+    /** Per source and aspect, the items some study or capture read it of. */
+    readonly coverage: Effect.Effect<readonly Coverage[], EvalsError>;
+    /** An item, the studies that used it with what they read, and its tags. */
+    readonly item: (
+      id: string
+    ) => Effect.Effect<Option.Option<ItemReport>, EvalsError>;
     readonly itemIds: Effect.Effect<ReadonlySet<string>, EvalsError>;
+    /** Each tag and how many items have it, most first; of one source or all. */
+    readonly tagCounts: (query: {
+      readonly limit: number;
+      readonly source?: string | undefined;
+    }) => Effect.Effect<
+      readonly { readonly items: number; readonly tag: string }[],
+      EvalsError
+    >;
     /** Items with no use for the purpose yet; a source classed `out` has none. */
     readonly fresh: (
       query: FreshQuery
@@ -167,25 +270,13 @@ export class Catalog extends Context.Service<
     Layer.effect(
       Catalog,
       Effect.gen(function* () {
-        const db = yield* Effect.acquireRelease(
-          Effect.try({
-            catch: failure(`cannot open ${file}`),
-            try: () => {
-              const opened = new DatabaseSync(file);
-              opened.exec(SCHEMA);
-              return opened;
-            },
-          }),
-          (opened) => Effect.sync(() => opened.close())
-        );
-        const run = <A>(what: string, body: () => A) =>
-          Effect.try({ catch: failure(what), try: body });
+        const db = yield* openSqlite(file, SCHEMA, failure);
         /** A write in one transaction: committed when it succeeds, rolled back when it fails. */
         const inTransaction = <A>(what: string, body: () => A) =>
           Effect.acquireUseRelease(
-            run(`${what}: begin`, () => db.exec("begin")),
+            step(`${what}: begin`, () => db.exec("begin")),
             () =>
-              run(what, () => {
+              step(what, () => {
                 const result = body();
                 db.exec("commit");
                 return result;
@@ -195,7 +286,7 @@ export class Catalog extends Context.Service<
                 ? Effect.void
                 : // The write's own failure is the one reported; a failed rollback adds nothing.
                   Effect.ignore(
-                    run(`${what}: rollback`, () => db.exec("rollback"))
+                    step(`${what}: rollback`, () => db.exec("rollback"))
                   )
           );
 
@@ -225,7 +316,7 @@ export class Catalog extends Context.Service<
             }
           });
 
-        const itemIds = run(
+        const itemIds = step(
           "listing items",
           () =>
             new Set(
@@ -261,7 +352,7 @@ export class Catalog extends Context.Service<
           });
         });
 
-        const addUses = (uses: readonly Use[]) =>
+        const addUses = Effect.fn("Catalog.addUses")((uses: readonly Use[]) =>
           inTransaction("adding uses", () => {
             const insert = db.prepare(
               "insert or ignore into uses (item, study, purpose, at) values (?, ?, ?, ?)"
@@ -273,24 +364,33 @@ export class Catalog extends Context.Service<
               );
             }
             return added;
-          });
+          })
+        );
 
-        const fresh = (query: FreshQuery) =>
-          run("listing fresh items", () =>
+        const fresh = Effect.fn("Catalog.fresh")((query: FreshQuery) =>
+          step("listing fresh items", () =>
             db
               .prepare(
                 `select i.id, i.source, i.key, i.kind, i.path, i.url, i.title
                  from items i join sources s on s.id = i.source
                  where (?1 is null or i.source = ?1) and (?2 is null or i.kind = ?2)
                    and s.class is not 'out'
-                   and not exists (select 1 from uses u where u.item = i.id and u.purpose = ?3)
+                   and (?6 is null or exists (select 1 from item_tags t where t.item = i.id and t.tag = ?6))
+                   and (?5 is not null or not exists (
+                     select 1 from uses u where u.item = i.id and u.purpose = ?3))
+                   and (?5 is null or not exists (
+                     select 1 from item_aspects a where a.item = i.id and a.aspect = ${ASPECT_OF_QUERY}
+                       and (instr(?5, '.') = 0 or exists (
+                         select 1 from study_fields f where f.study = a.study and f.field = ?5))))
                  order by i.id limit ?4`
               )
               .all(
                 query.source ?? null,
                 query.kind ?? null,
                 query.purpose,
-                query.limit
+                query.limit,
+                query.aspect ?? null,
+                query.tag ?? null
               )
               .map((row): Item => {
                 const item = decodeItem(row);
@@ -301,9 +401,10 @@ export class Catalog extends Context.Service<
                   url: orUndefined(item.url),
                 };
               })
-          );
+          )
+        );
 
-        const counts = run("counting", () =>
+        const counts = step("counting", () =>
           db
             .prepare(
               `select i.source as source, i.kind as kind, count(*) as items,
@@ -314,7 +415,7 @@ export class Catalog extends Context.Service<
             .map((row): Count => decodeCount(row))
         );
 
-        const sources = run("listing sources", () =>
+        const sources = step("listing sources", () =>
           db
             .prepare(
               "select id, kind, names, title, url from sources order by id"
@@ -330,14 +431,128 @@ export class Catalog extends Context.Service<
             })
         );
 
+        const setReading = Effect.fn("Catalog.setReading")(
+          (study: string, reading: Reading) =>
+            inTransaction(`replacing what ${study} read`, () => {
+              for (const table of [
+                "study_fields",
+                "item_aspects",
+                "item_tags",
+              ]) {
+                db.prepare(`delete from ${table} where study = ?`).run(study);
+              }
+              const field = db.prepare(
+                "insert or ignore into study_fields (study, field) values (?, ?)"
+              );
+              for (const f of reading.fields) {
+                field.run(study, f);
+              }
+              const aspect = db.prepare(
+                "insert or ignore into item_aspects (item, study, aspect) values (?, ?, ?)"
+              );
+              for (const a of reading.aspects) {
+                aspect.run(a.item, study, a.aspect);
+              }
+              const tag = db.prepare(
+                "insert or ignore into item_tags (item, tag, study) values (?, ?, ?)"
+              );
+              for (const t of reading.tags) {
+                tag.run(t.item, t.tag, study);
+              }
+            })
+        );
+
+        const coverage = step("counting what was read of each source", () =>
+          db
+            .prepare(
+              `select i.source as source, a.aspect as aspect, count(distinct i.id) as items
+               from item_aspects a join items i on i.id = a.item
+               group by i.source, a.aspect order by i.source, a.aspect`
+            )
+            .all()
+            .map((row): Coverage => decodeCoverage(row))
+        );
+
+        const item = Effect.fn("Catalog.item")((id: string) =>
+          step(`reading ${id}`, () => {
+            const row = db
+              .prepare(
+                "select id, source, key, kind, path, url, title from items where id = ?"
+              )
+              .get(id);
+            if (row === undefined) {
+              return Option.none<ItemReport>();
+            }
+            const found = decodeItem(row);
+            const aspectsOf = db.prepare(
+              "select aspect from item_aspects where item = ? and study = ? order by aspect"
+            );
+            const uses = db
+              .prepare(
+                "select item, study, purpose, at from uses where item = ? order by at, study"
+              )
+              .all(id)
+              .map((u) => {
+                const use = decodeUse(u);
+                return {
+                  aspects: aspectsOf
+                    .all(id, use.study)
+                    .map((a) => String(a.aspect)),
+                  at: orUndefined(use.at),
+                  item: use.item,
+                  purpose: use.purpose,
+                  study: use.study,
+                };
+              });
+            const tags = db
+              .prepare(
+                "select item, tag, study from item_tags where item = ? order by tag, study"
+              )
+              .all(id)
+              .map((t): Tag => decodeTag(t));
+            return Option.some<ItemReport>({
+              item: {
+                ...found,
+                path: orUndefined(found.path),
+                title: orUndefined(found.title),
+                url: orUndefined(found.url),
+              },
+              tags,
+              uses,
+            });
+          })
+        );
+
+        const tagCounts = Effect.fn("Catalog.tagCounts")(
+          (query: {
+            readonly limit: number;
+            readonly source?: string | undefined;
+          }) =>
+            step("counting tags", () =>
+              db
+                .prepare(
+                  `select t.tag as tag, count(distinct t.item) as items
+                 from item_tags t join items i on i.id = t.item
+                 where (?1 is null or i.source = ?1)
+                 group by t.tag order by items desc, t.tag limit ?2`
+                )
+                .all(query.source ?? null, query.limit)
+                .map((row) => decodeTagCount(row))
+            )
+        );
+
         return Catalog.of({
           addItems,
           addSources,
           addUses,
           counts,
+          coverage,
           fresh,
+          item,
           itemIds,
+          setReading,
           sources,
+          tagCounts,
         });
       })
     );
@@ -476,35 +691,60 @@ const noteFolders = Effect.fn("noteFolders")(function* () {
     .sort();
 });
 
+/** A study's or a capture's reads, as uses of the purpose, and what it read, into the catalog. */
+const keepReading = Effect.fnUntraced(function* (
+  study: string,
+  purpose: Purpose,
+  reads: readonly Read[],
+  reading: Reading
+) {
+  const catalog = yield* Catalog;
+  const added = yield* catalog.addUses(reads.map((r) => ({ ...r, purpose })));
+  yield* catalog.setReading(study, reading);
+  const aspects = new Set(reading.aspects.map((a) => a.aspect)).size;
+  return `${study.padEnd(44)} ${String(reads.length).padStart(6)} ${purpose}, ${added} new, ${aspects} aspects, ${reading.tags.length} tags`;
+});
+
 /**
- * Every note a study wrote as a `read` use of the item it is named for. A note named for no item
- * the catalog holds (a source not in `screens/`, a picture named by its hash) is counted, not kept.
+ * Every note a study wrote, as a `read` use of the item it is named for, with what the study read
+ * of it (its aspects; the fields the study's notes held) and the tags it gave the item; and what
+ * the captures wrote beside their pictures, as `capture` uses. A note named for no item the
+ * catalog holds (a source not in `screens/`, a picture named by its hash) is counted, not kept.
+ * With `study` (`studies/<name>`, from the data directory), only that study's notes.
  */
-export const backfill = Effect.fn("backfill")(function* () {
+export const backfill = Effect.fn("backfill")(function* (study?: string) {
   const { data } = yield* EvalsConfig;
-  const fs = yield* FileSystem.FileSystem;
   const catalog = yield* Catalog;
   const known = yield* catalog.itemIds;
-  for (const folder of yield* noteFolders()) {
-    const study = data.fromData(path.dirname(folder));
-    const uses: Use[] = [];
-    let unknown = 0;
-    for (const file of yield* fs.readDirectory(folder)) {
-      if (!file.endsWith(".json")) {
-        continue;
-      }
-      const item = file.slice(0, -".json".length);
-      if (!known.has(item)) {
-        unknown += 1;
-        continue;
-      }
-      const stat = yield* fs.stat(path.join(folder, file));
-      const at = Option.getOrUndefined(stat.mtime)?.toISOString();
-      uses.push({ at, item, purpose: "read", study });
-    }
-    const added = yield* catalog.addUses(uses);
+  const folders = (yield* noteFolders()).filter(
+    (folder) =>
+      study === undefined || data.fromData(path.dirname(folder)) === study
+  );
+  for (const folder of folders) {
+    const name = data.fromData(path.dirname(folder));
+    const read = yield* readStudy(folder, name, known);
+    const line = yield* keepReading(name, "read", read.reads, read.reading);
     yield* Console.log(
-      `${study.padEnd(44)} ${String(uses.length).padStart(6)} read, ${added} new${unknown > 0 ? `, ${unknown} not in the catalog` : ""}`
+      `${line}${read.unknown > 0 ? `, ${read.unknown} not in the catalog` : ""}${read.unreadable > 0 ? `, ${read.unreadable} unreadable` : ""}`
+    );
+  }
+  if (study !== undefined) {
+    return;
+  }
+  const captured = yield* readCaptures(data.screens, known);
+  for (const capture of captured.captures) {
+    yield* Console.log(
+      yield* keepReading(
+        capture.study,
+        "capture",
+        capture.reads,
+        capture.reading
+      )
+    );
+  }
+  if (captured.unknown + captured.unreadable > 0) {
+    yield* Console.log(
+      `captures: ${captured.unknown} not in the catalog, ${captured.unreadable} unreadable`
     );
   }
 });
@@ -523,6 +763,60 @@ export const printStats = Effect.fn("printStats")(function* () {
   for (const c of yield* catalog.counts) {
     yield* Console.log(
       `${c.source.padEnd(24)} ${c.kind.padEnd(8)} ${String(c.items).padStart(6)} items ${String(c.read).padStart(6)} read ${String(c.items - c.read).padStart(6)} fresh`
+    );
+  }
+});
+
+/** Prints, per source, how many of its items some study read for each aspect. */
+export const printAspects = Effect.fn("printAspects")(function* (
+  aspect?: string
+) {
+  const catalog = yield* Catalog;
+  const totals = new Map<string, number>();
+  for (const c of yield* catalog.counts) {
+    totals.set(c.source, (totals.get(c.source) ?? 0) + c.items);
+  }
+  for (const c of yield* catalog.coverage) {
+    if (aspect === undefined || c.aspect === aspect) {
+      yield* Console.log(
+        `${c.source.padEnd(24)} ${c.aspect.padEnd(16)} ${String(c.items).padStart(6)} of ${totals.get(c.source) ?? 0} read`
+      );
+    }
+  }
+});
+
+/** Prints the tags and how many items have each. */
+export const printTags = Effect.fn("printTags")(function* (query: {
+  readonly limit: number;
+  readonly source?: string | undefined;
+}) {
+  const catalog = yield* Catalog;
+  for (const t of yield* catalog.tagCounts(query)) {
+    yield* Console.log(`${String(t.items).padStart(6)}  ${t.tag}`);
+  }
+});
+
+/** Prints one item: where it is, each study that read it and what it read, and its tags. */
+export const printItem = Effect.fn("printItem")(function* (id: string) {
+  const catalog = yield* Catalog;
+  const found = yield* catalog.item(id);
+  if (Option.isNone(found)) {
+    return yield* new EvalsError({
+      message: `catalog: no item ${id}; items are named <source>__<key>, as \`catalog fresh\` lists them`,
+    });
+  }
+  const { item, tags, uses } = found.value;
+  yield* Console.log(
+    `${item.id} (${item.kind})  ${item.path ?? item.url ?? ""}`
+  );
+  for (const use of uses) {
+    yield* Console.log(
+      `  ${use.purpose.padEnd(9)} ${use.study}  ${use.at?.slice(0, 10) ?? ""}  ${use.aspects.join(" ")}`
+    );
+  }
+  if (tags.length > 0) {
+    yield* Console.log(
+      `  tags  ${[...new Set(tags.map((t) => t.tag))].join("  ")}`
     );
   }
 });

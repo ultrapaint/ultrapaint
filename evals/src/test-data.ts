@@ -17,10 +17,12 @@ export const TestData = Layer.effect(
     return EvalsConfig.of({
       browser: undefined,
       checkout: path.resolve(import.meta.dirname, "..", ".."),
+      claudeCredentials: path.join(root, "claude-credentials.json"),
       data: dataDirAt(root),
       editorLog: false,
       findings: path.join(root, "findings"),
       gaps: path.join(root, "evals-gaps"),
+      hub: "http://127.0.0.1:1/mcp",
       skillsBriefing: undefined,
     });
   })

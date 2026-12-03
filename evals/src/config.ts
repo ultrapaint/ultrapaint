@@ -101,6 +101,18 @@ export class EvalsConfig extends Context.Service<
     /** The design gaps, one file each: `evals/gaps/`, in git beside the code. */
     readonly gaps: string;
     /**
+     * The person's MCP hub, through which the board is shown in their HQ (ADR 0199):
+     * `ULTRAPAINT_HUB`, else `http://127.0.0.1:3050/mcp`. Its token is asked of `mcp-hub token`
+     * at the moment of use and never kept.
+     */
+    readonly hub: string;
+    /**
+     * Where Claude keeps the person's sign-in (`~/.claude/.credentials.json`): how the board reads
+     * the week's quota, as the lab's guard does. The token is read at the moment of use and never
+     * kept or printed.
+     */
+    readonly claudeCredentials: string;
+    /**
      * The findings log (opt-in, `--log-findings`): reviewers' findings from every project, for
      * triage. `ULTRAPAINT_FINDINGS`, else `~/.ultrapaint/findings`.
      */
@@ -118,6 +130,11 @@ export class EvalsConfig extends Context.Service<
     EvalsConfig.of({
       browser: env.LAB_BROWSER,
       checkout: path.resolve(env.ULTRAPAINT_CHECKOUT ?? path.join(EVALS, "..")),
+      claudeCredentials: path.join(
+        os.homedir(),
+        ".claude",
+        ".credentials.json"
+      ),
       data: dataDirAt(
         path.resolve(
           env.ULTRAPAINT_EVALS_DATA ??
@@ -130,6 +147,7 @@ export class EvalsConfig extends Context.Service<
           path.join(os.homedir(), ".ultrapaint", "findings")
       ),
       gaps: path.join(EVALS, "gaps"),
+      hub: env.ULTRAPAINT_HUB ?? "http://127.0.0.1:3050/mcp",
       skillsBriefing: env.EVAL_SKILLS_BRIEFING,
     });
 
