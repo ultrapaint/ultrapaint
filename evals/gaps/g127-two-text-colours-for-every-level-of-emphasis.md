@@ -27,10 +27,12 @@ only (g03 capped muted at two roles a region rather than add a grey), so a times
 description beside it share one grey, and a dense screen's titles and running text share the
 foreground.
 
-**The floor.** Every level is text a person may need, so each holds WCAG's `4.5:1` (1.4.3; a
-timestamp is not exempt). Faint lighter than today's muted (`4.5–5.5:1`) fails it: at `3.2:1` it
-reads in the example only by looking hard (floor.png). So the ladder moves up instead: faint takes
-the floor, and muted rises to about `7:1`.
+**The floor.** The reference product's greys, measured from its screens
+(`gaps/g127/measured/`): in its light theme, IDs, dates and labels at `6.1–6.9:1`, and a fainter
+grey at `2.8–3.2:1` for placeholders only; in its dark theme, IDs, dates and section labels at
+`3.5–3.8:1`. Faint sits under WCAG's `4.5:1` (1.4.3) by choice, so it takes only text found when
+looked for and repeated beside what it belongs to (an id, a timestamp, a count, a placeholder),
+never a value, an error or the one place a fact someone acts on is shown; muted holds AA.
 
 **Proposed** (`candidates/text-levels-1`):
 
@@ -39,7 +41,7 @@ the floor, and muted rises to about `7:1`.
 | Foreground | `15:1` or more | Titles, names, values, labels of actions | Every product |
 | Base | about `10–12:1` | Running text under a title: a row's summary, a message's body | A technical product |
 | Muted | about `6.5–7.5:1` | Descriptions, hints, metadata read in passing | Every product |
-| Faint | `4.5–5:1`, never under `4.5:1` | Timestamps, counts beside a title, ids, placeholders | Every product |
+| Faint | about `3.5:1` (`3–4:1`) | Timestamps, counts beside a title, ids, placeholders | Every product |
 
 The number of levels follows the character (one value each, never a menu): technical products
 take four, humanistic and expressive ones three. Tokens: `faint-foreground`, and
@@ -51,10 +53,11 @@ the description's grey. Extraction reads each grey a product's text uses as a le
 **Test.** A fresh-brief round on dense screens (an issue list, an inbox, an audit log, a
 dashboard) and on two humanistic ones, the candidate against the shipped skill, 2 runs each, Opus
 designing: per screen, the text levels used and what each carries, every level's contrast
-computed in each theme (any text under `4.5:1` counts as a fault), whether each level stays apart
+computed in each theme (muted or above under `4.5:1`, or faint under `3:1` or carrying a fact acted on, counts as a fault), whether each level stays apart
 from the one above it (muted against the foreground, which the skill now blurs past `6:1`), and blind pairwise; then the
 person's eye on the dense screens side by side, as the levels' gain is in how a screen reads.
 
 **Result.**
 
 - `g127`, decided in part (the person, 2026-12-03, `decisions/g127-dec02`): three levels on every product and four on technical ones, as the agent called it; the round after g126's. The floor is open: "most of the times you recommend contrasts you are too harsh … I want that you look at the references and show me actual colors. From the image you showed me the faint colors are closer to the 3.2:1 rather than the 4.5:1 since they must really [be] faint texts." The faint level's contrast is measured in the reference product's and the corpus's screens and put to the person before the round.
+- `g127`, the floor decided (the person, 2026-12-03, `decisions/g127-dec03`): muted at about `6.5:1`, as the agent called it; faint "as the reference product", the reference product's: about `3.5:1`, under AA by choice and limited to text found when looked for, against the agent's call of `4.5:1`. `candidates/text-levels-1` takes it before the round.
