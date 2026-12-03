@@ -769,7 +769,8 @@ person's HQ through their MCP hub (`ULTRAPAINT_HUB`, else `http://127.0.0.1:3050
 asked of `mcp-hub token`), as one page changed in place when anything on it changed and at least
 every half hour; `reports/board.json` keeps its id and when it was shown. A user
 timer runs it every two minutes from `~/Code/ultrapaint/ultrapaint`, the clone that stays on
-`main`:
+`main`, with the node of fnm's default alias (`~/.local/share/fnm/aliases/default/bin/node`; a
+machine without it edits the unit's `ExecStart`) and `mcp-hub` from `~/.cargo/bin`:
 
 ```sh
 systemctl --user link ~/Code/ultrapaint/ultrapaint/evals/systemd/ultrapaint-board.service \
