@@ -2,7 +2,8 @@
 
 A gap is a place where a design made with the design skill (`skills/ultrapaint/`) went wrong, as
 a person found it when they corrected the design, with how the skill could have prevented it.
-Each gap is one file here. `pnpm evals gaps` lists them with their kind and status.
+Each gap is one file here. `pnpm evals gaps` lists them with their kind, who decides them and
+their status.
 
 Gaps are kept so that the skill changes only on evidence. A rule written from one correction may
 not hold for the next design, and every rule costs every agent attention. So a gap waits here
@@ -23,6 +24,31 @@ until the lab has shown that a change to the skill makes agents catch it, and th
 | `done` | Closed: by a change to the skill, which names the gap, or by a check (the lab's `measure`, the editor's review). |
 | `wontfix` | Kept as a record, with the reason in its text. |
 
+## Who decides
+
+Every gap says whether the skill decides it or the product does (ADR 0195):
+
+| Decides | Means |
+| --- | --- |
+| `skill` | One answer holds for every product, maybe with a condition the brief settles: who the users are, how often they come, what is at stake. The skill states it with its condition. A gap without the field is the skill's. |
+| `product` | Two or more ways are right for the same users, and the product picks one in its design system: DESIGN.md for a value or a variant (ADR 0065), a pattern for behaviour (ADR 0194). |
+
+Ask: given the same brief, could two good designers pick differently and both be right? If yes,
+the product decides, even when a fact of the brief makes one way likelier. A product gap's
+**Proposed** has three parts:
+
+- **Every way**: what holds whichever way is picked, which the skill states as a rule.
+- **The ways**: each way, and where it fits.
+- **The default**: what the skill draws when the design system is silent: one value for a given
+  brief, following the character or a fact of the brief, never a menu. A default the person
+  already chose in an earlier gap stays.
+
+Its **Test** checks three things:
+
+- every design keeps **Every way**;
+- a design follows the way the design system names;
+- with none named, a design takes the default.
+
 ## A gap's file
 
 `g` + a number for something seen in a design (`g10-actions-that-cant-act.md`); `p` + a number for
@@ -33,6 +59,7 @@ how the skill was run (`p03-…`). The title in kebab case follows the number.
 id: g10
 title: Actions offered where they can't act
 kind: missing
+decides: skill
 status: open
 found: 2026-11-03
 source: the new chat's starters, editor redesign (branch redesign)
@@ -41,6 +68,9 @@ sections: [chat-starters]
 ---
 
 **What happened.** What the person found, and where.
+
+**The sources.** For a gap from a text study only: what the texts say, in the gap's words, and
+where they disagree.
 
 **The skill now.** What the skill already says, quoted from its file.
 
@@ -55,6 +85,8 @@ sections: [chat-starters]
 - `sections`: the sections `pnpm evals recall` reviews for it. A `g` gap is the judge's ground
   truth for those sections; a `p` gap is measured by what is caught of the `g` gaps in its
   sections. Leave it empty when recall can't measure the gap.
+- A gap from a text study (ADR 0193) cites the study's merged rules (ADR 0195) (`t-errors-02`), which name
+  no source, and the catalog's claims point back at the gap (`claims.gap`).
 - Outside sources read for a gap (a guideline, a study) are a note in the data directory's
   `research/` (`docs/agents/research.md`); the gap gives the conclusion in a line and cites the
   note by its path.

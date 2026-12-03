@@ -12,8 +12,14 @@ import { listDir } from "./layout.ts";
 
 export const GAP_KINDS = ["missing", "missed", "process"] as const;
 export const GAP_STATUSES = ["open", "testing", "done", "wontfix"] as const;
+/** Who decides it (ADR 0195): the skill, for every product, or the product, among ways the skill allows. */
+export const GAP_DECIDERS = ["skill", "product"] as const;
 
 export const Gap = Schema.Struct({
+  /** Absent in the gaps before ADR 0195: the skill's. */
+  decides: Schema.Literals(GAP_DECIDERS).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("skill" as const))
+  ),
   /** The day a person found it. */
   found: Schema.String,
   id: Schema.String,
@@ -111,7 +117,7 @@ export const withResult = (text: string, run: string, line: string) => {
     : `${head}\n\n${entry}\n`;
 };
 
-const decodeGap = Schema.decodeUnknownEffect(Gap);
+export const decodeGap = Schema.decodeUnknownEffect(Gap);
 
 /** Every gap, by its id. */
 export const loadGaps = Effect.fn("loadGaps")(function* () {
@@ -150,14 +156,14 @@ export const recordResult = Effect.fn("recordResult")(function* (
   yield* fs.writeFileString(gap.file, withResult(text, run, line));
 });
 
-/** `pnpm evals gaps`: every gap, its kind and status, and the sections recall reviews for it. */
+/** `pnpm evals gaps`: every gap, its kind, who decides it and its status, and the sections recall reviews for it. */
 export const listGaps = Effect.fn("listGaps")(function* () {
   const gaps = yield* loadGaps();
   const width = Math.max(...gaps.map((g) => g.title.length));
   for (const gap of gaps) {
     const sections = gap.sections.length > 0 ? gap.sections.join(", ") : "-";
     yield* Console.log(
-      `${gap.id}  ${gap.kind.padEnd(7)}  ${gap.status.padEnd(7)}  ${gap.title.padEnd(width)}  ${sections}`
+      `${gap.id}  ${gap.kind.padEnd(7)}  ${gap.decides.padEnd(7)}  ${gap.status.padEnd(7)}  ${gap.title.padEnd(width)}  ${sections}`
     );
   }
 });

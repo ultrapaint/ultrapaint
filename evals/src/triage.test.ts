@@ -48,6 +48,7 @@ const finding = (
 });
 
 const check = (over: Partial<Checked> = {}): Checked => ({
+  decides: "skill",
   gap: "",
   general: true,
   happened: "Groups sat as close as their rows.",
@@ -183,7 +184,7 @@ describe("what becomes of a checked problem", () => {
     });
     assert.include(
       text,
-      "id: g52\ntitle: Groups as close as their rows\nkind: missing\nstatus: open"
+      "id: g52\ntitle: Groups as close as their rows\nkind: missing\ndecides: skill\nstatus: open"
     );
     assert.include(text, "skill: [references/spacing.md]");
     assert.include(text, "**Proposed.** The gap between groups");

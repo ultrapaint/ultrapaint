@@ -15,6 +15,10 @@ Answer:
 - `kind`: `missed` when the skill already has a rule that prevents it (it was not applied),
   `missing` when it has none, `process` when it is about how the skill is run (reviewing,
   checking, briefing) rather than what it says.
+- `decides`: `skill` when one answer holds for every product, maybe with a condition the brief
+  settles; `product` when two or more ways are right for the same users and each product picks
+  one (`README.md`, "Who decides"). For `product`, `proposed` has three parts: every way, the
+  ways, the default.
 - `rule`: for `missed`, the rule as `<file> › <heading or table row>` (`SKILL.md › Spacing`,
   `references/kinds/dialog.md › The footer`), quoted briefly; empty otherwise.
 - `gap`: the id of a gap in `evals/gaps/` that already covers this problem (`g12`), or empty.

@@ -24,7 +24,7 @@ import { Console, Effect, FileSystem, Option, Schema } from "effect";
 import { EvalsConfig } from "./config.ts";
 import { type Card, type Deck, OWN_ANSWER, writeDeck } from "./decide.ts";
 import { EvalsError } from "./errors.ts";
-import { type LoadedGap, loadGaps } from "./gap.ts";
+import { GAP_DECIDERS, type LoadedGap, loadGaps } from "./gap.ts";
 import { listDir, prompt, readJson, writeJson } from "./layout.ts";
 import { Models } from "./models.ts";
 
@@ -171,6 +171,7 @@ export const groupsFrom = (
 export const GapKind = Schema.Literals(["missing", "missed", "process"]);
 
 const Checked = Schema.Struct({
+  decides: Schema.Literals(GAP_DECIDERS),
   gap: Schema.String,
   general: Schema.Boolean,
   happened: Schema.String,
@@ -189,6 +190,7 @@ const checkAnswer = {
   schema: {
     additionalProperties: false,
     properties: {
+      decides: { enum: [...GAP_DECIDERS], type: "string" },
       gap: str,
       general: { type: "boolean" },
       happened: str,
@@ -204,6 +206,7 @@ const checkAnswer = {
       "real",
       "general",
       "kind",
+      "decides",
       "rule",
       "gap",
       "title",
@@ -309,6 +312,7 @@ export const gapFile = (options: {
 id: ${id}
 title: ${check.title}
 kind: ${check.kind}
+decides: ${check.decides}
 status: open
 found: ${found}
 source: findings log, triage ${run}: ${evidenceLine(evidence, findings.length)}

@@ -518,8 +518,9 @@ refactor and the board view left.
   _Avoid_: corpus (now `screens/`), index, ledger.
 - **Design gap**: what a person found wrong in a design made with the design skill, kept until
   the lab shows a change to the skill catches it (ADR 0059): one file each in `evals/gaps/`, read
-  by evals' `gap.ts`, its kind (missing, missed, process) and status (open, testing, done,
-  wontfix). `pnpm evals recall` measures a candidate against the shipped skill on the gaps'
+  by evals' `gap.ts`, its kind (missing, missed, process), who **decides** it (the skill, one
+  answer for every product with its condition, or the product, which picks one of the ways the
+  skill allows in its design system; ADR 0195) and its status (open, testing, done, wontfix). `pnpm evals recall` measures a candidate against the shipped skill on the gaps'
   sections and writes its result into each gap. Its report gives each count the interval a
   resampling of the gaps leaves it (`recall-stats.ts`); the gaps not `done` are the **held-out
   split**, since a `done` gap's rule was written from its own section, and what no gap matched is

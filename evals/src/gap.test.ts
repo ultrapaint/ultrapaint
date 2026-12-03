@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { partOf, splitFrontMatter, withResult } from "./gap.ts";
+import { Effect } from "effect";
+import { decodeGap, partOf, splitFrontMatter, withResult } from "./gap.ts";
 
 const FILE = `---
 id: g01
@@ -72,4 +73,23 @@ describe("gap", () => {
       `${written}- \`recall-2\`: shipped 2/2\n`
     );
   });
+
+  const before = {
+    ...splitFrontMatter(FILE)?.fields,
+    found: "2026-11-03",
+    source: "a redesign",
+  };
+
+  it.effect("reads a gap that doesn't say who decides it as the skill's", () =>
+    Effect.gen(function* () {
+      assert.strictEqual((yield* decodeGap(before)).decides, "skill");
+    })
+  );
+
+  it.effect("reads who decides a gap as its file says", () =>
+    Effect.gen(function* () {
+      const gap = yield* decodeGap({ ...before, decides: "product" });
+      assert.strictEqual(gap.decides, "product");
+    })
+  );
 });
