@@ -233,4 +233,27 @@ describe("patterns", () => {
         })
       )
   );
+
+  it.effect(
+    "tells the patterns saved even with no design system or DESIGN.md, and invites none then",
+    () =>
+      withProject({ mcp: true })(
+        Effect.gen(function* () {
+          const briefing = yield* ProjectBriefing;
+          const none = (yield* briefing.text("design", { tools: true })) ?? "";
+          assert.notInclude(none, "This product has no patterns yet");
+          yield* tool("write_design_system", { patterns: [REMOVE] });
+          const told = (yield* briefing.text("design", { tools: true })) ?? "";
+          assert.include(
+            told,
+            "- Remove something: The person deletes something."
+          );
+          const review = yield* Effect.flatMap(OpenProject, (p) =>
+            p.use(forReviewOf)
+          );
+          assert.include(review, "<patterns>");
+          assert.notInclude(review, "<design-md>");
+        })
+      )
+  );
 });

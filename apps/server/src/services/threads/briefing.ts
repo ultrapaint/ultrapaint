@@ -197,23 +197,24 @@ ${document.body.trim()}
 
 /**
  * What the product chose, as a review model is told it (ADR 0168): DESIGN.md's sections and the
- * components, as the designer is told them (`toldProductChoices`); nothing without DESIGN.md.
+ * components, as the designer is told them, and the patterns (`toldProductChoices`); without
+ * DESIGN.md, the patterns only.
  */
 export const forReviewOf = Effect.gen(function* () {
   const { document } = yield* Effect.flatMap(
     DesignSystemService,
     (service) => service.get
   );
+  const patterns = yield* Effect.orElseSucceed(
+    Effect.flatMap(PatternService, (service) => service.patterns),
+    (): readonly Pattern[] => []
+  );
   if (document === null) {
-    return "";
+    return toldProductChoices(null, [], patterns.map(patternText));
   }
   const files = yield* Effect.flatMap(
     ComponentService,
     (service) => service.components
-  );
-  const patterns = yield* Effect.orElseSucceed(
-    Effect.flatMap(PatternService, (service) => service.patterns),
-    (): readonly Pattern[] => []
   );
   return toldProductChoices(
     { path: document.path, sections: proseOf(parse(document.text)) },
@@ -532,16 +533,16 @@ export class ProjectBriefing extends Context.Service<
           Effect.flatMap(ComponentService, (service) => service.components),
           (): readonly ComponentFile[] => []
         );
-        const patterns = ds
-          ? patternsBrief(
-              yield* Effect.orElseSucceed(
-                Effect.flatMap(PatternService, (service) => service.patterns),
-                (): readonly Pattern[] => []
-              ),
-              ways,
-              settings.designsDir
-            )
-          : "";
+        const saved = yield* Effect.orElseSucceed(
+          Effect.flatMap(PatternService, (service) => service.patterns),
+          (): readonly Pattern[] => []
+        );
+        // Saved patterns are told even while the design system does not read; the invitation
+        // to write the first waits for one.
+        const patterns =
+          ds || saved.length > 0
+            ? patternsBrief(saved, ways, settings.designsDir)
+            : "";
         const catalogue = catalogueOf(files);
         const components = catalogue.slice(0, COMPONENT_LIMIT);
         const more = catalogue.length - components.length;

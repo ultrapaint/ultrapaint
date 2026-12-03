@@ -745,8 +745,8 @@ const cutTo = (text: string, length: number) => {
  * token blocks), past `DESIGN_MD_LIMIT` each long section cut evenly from its end and saying so;
  * and the design system's components, one line each as the designer is given them
  * (`componentLine`), the first `COMPONENT_LIMIT` and a count of the rest; and its patterns (ADR
- * 0194), each as plain text (`patternText`), up to `PATTERNS_LIMIT`. Nothing without a
- * DESIGN.md that says something: the review reads as it did. The lab tells its reviewers the same
+ * 0194), each as plain text (`patternText`), up to `PATTERNS_LIMIT`. Without a DESIGN.md that
+ * says something, only the patterns, and nothing without them either: the review reads as it did. The lab tells its reviewers the same
  * once it adopts it.
  */
 export const toldProductChoices = (
@@ -759,7 +759,9 @@ export const toldProductChoices = (
 ): string => {
   const sections = (designMd?.sections ?? []).filter((s) => s.text !== "");
   if (designMd === null || sections.length === 0) {
-    return "";
+    return patterns.length === 0
+      ? ""
+      : [...patternsTold(patterns), ""].join("\n");
   }
   const share = evenShare(
     sections.map((s) => s.text.length),
@@ -798,7 +800,7 @@ export const toldProductChoices = (
   ].join("\n");
 };
 
-/** How much of the patterns a review model is told: past it, the rest by their first line. */
+/** How much of the patterns a review model is told: past it, the rest by their first line, then a count. */
 const PATTERNS_LIMIT = 6000;
 
 /**
@@ -810,13 +812,21 @@ const patternsTold = (patterns: readonly string[]): string[] => {
     return [];
   }
   let room = PATTERNS_LIMIT;
-  const told = patterns.map((text) => {
-    if (text.length <= room) {
-      room -= text.length;
-      return text;
+  const told: string[] = [];
+  for (const text of patterns) {
+    // Each told pattern and its blank line come out of the room, whole or by its first line.
+    const shown =
+      text.length + 2 <= room ? text : (text.split("\n")[0] ?? text);
+    if (shown.length + 2 > room) {
+      break;
     }
-    return text.split("\n")[0] ?? text;
-  });
+    room -= shown.length + 2;
+    told.push(shown);
+  }
+  const left = patterns.length - told.length;
+  if (left > 0) {
+    told.push(`${left} more patterns are not told here.`);
+  }
   return [
     "",
     "Its patterns: how the product handles a situation it meets on more than one screen. A page that handles one of these situations another way than its pattern decides is a finding, citing the pattern.",

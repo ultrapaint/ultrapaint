@@ -160,7 +160,7 @@ export const summaryOf = ({
   patterns = [],
 }: DesignSystemRead) => {
   const sections = designMd === null ? [] : parse(designMd).sections;
-  const linesWith = (line: (part: Part) => string) => [
+  const linesWith = (line: (part: Part) => string, short = false) => [
     "Each part as part takes it, with how many it holds:",
     ...(designSystem ? [] : ["no design-system.json yet"]),
     ...partsOf(designSystem).map(line),
@@ -172,7 +172,7 @@ export const summaryOf = ({
     ...(patterns.length === 0
       ? ["no patterns yet"]
       : [
-          `patterns (${patterns.length}), each read before designing its situation: ${patterns.map((p) => `patterns:${p.name} (${p.when})`).join("; ")}`,
+          `patterns (${patterns.length}), each read before designing its situation: ${patterns.map((p) => (short ? `patterns:${p.name}` : `patterns:${p.name} (${p.when})`)).join("; ")}`,
         ]),
     ...(findings.length > SUMMARY_FINDINGS
       ? [
@@ -186,14 +186,17 @@ export const summaryOf = ({
     ...(designSystem?.themes && { themes: designSystem.themes }),
   });
   const full = summary(linesWith(lineOf));
-  // A design system of very many groups: each part by itself, asked for its groups.
+  // A design system of very many groups or patterns: each part by itself, asked for its groups,
+  // and each pattern by its name, its situation in its part.
   return JSON.stringify(full).length <= SUMMARY_LIMIT
     ? full
     : summary(
-        linesWith((part) =>
-          part.groups.length === 0
-            ? headOf(part)
-            : `${headOf(part)}: ${part.groups.length} groups, which ${part.name} names`
+        linesWith(
+          (part) =>
+            part.groups.length === 0
+              ? headOf(part)
+              : `${headOf(part)}: ${part.groups.length} groups, which ${part.name} names`,
+          true
         )
       );
 };

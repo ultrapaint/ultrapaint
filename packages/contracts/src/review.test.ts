@@ -317,6 +317,9 @@ describe("a review model's lab name", () => {
   });
 });
 
+const BY_FIRST_LINE = /\n\nPattern \d+: when \d+\n\n/;
+const MORE_UNTOLD = /\d+ more patterns are not told here\.$/;
+
 describe("toldProductChoices", () => {
   const COMPONENTS = [
     "Button — variant: default|ghost",
@@ -392,5 +395,28 @@ describe("toldProductChoices", () => {
       "15 more are not listed: a fix that needs a component not listed here says the design system may lack it."
     );
     expect(told).not.toContain(LACKS);
+  });
+
+  it("tells the patterns without a DESIGN.md, whole while they fit, then by their first line, then a count (ADR 0194)", () => {
+    const pattern = (i: number, size: number) =>
+      `Pattern ${i}: when ${i}\n${"x".repeat(size)}`;
+    const alone = toldProductChoices(null, COMPONENTS, [pattern(0, 10)]);
+    expect(alone).toContain(
+      "<patterns>\nPattern 0: when 0\nxxxxxxxxxx\n</patterns>"
+    );
+    expect(alone).not.toContain("<components>");
+    const many = toldProductChoices(
+      null,
+      [],
+      Array.from({ length: 2000 }, (_, i) => pattern(i, 100))
+    );
+    const told = many.slice(
+      many.indexOf("<patterns>\n") + 11,
+      many.indexOf("\n</patterns>")
+    );
+    expect(told.length).toBeLessThan(6100);
+    expect(told).toContain("Pattern 0: when 0\nxxx");
+    expect(told).toMatch(BY_FIRST_LINE);
+    expect(told).toMatch(MORE_UNTOLD);
   });
 });

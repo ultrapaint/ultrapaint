@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { patternItemId } from "../boards/pattern-boards.ts";
 import { openBoard, useBoard } from "../state/board.ts";
 import { api } from "../state/connection.ts";
-import { reportError } from "../state/project.ts";
+import { reportError, useProject } from "../state/project.ts";
 import { undoOrRedo } from "./shortcuts.ts";
 import { startTask } from "./start-thread.ts";
 
@@ -19,8 +19,21 @@ export const deletePattern = async (name: string) => {
     reportError(error);
     return false;
   }
+  const step = `Delete the pattern “${name}”`;
   toast.success(`Deleted “${name}”`, {
-    action: { label: "Undo", onClick: () => undoOrRedo(false) },
+    action: {
+      label: "Undo",
+      // Only while the delete is the step Undo takes: never an edit made after it.
+      onClick: () => {
+        if (useProject.getState().undo.undoLabel === step) {
+          undoOrRedo(false);
+        } else {
+          toast.info(
+            `Not undone: deleting “${name}” is no longer the last step`
+          );
+        }
+      },
+    },
   });
   const { open } = useBoard.getState();
   if (open?.view === "system" && open.item === patternItemId(name)) {

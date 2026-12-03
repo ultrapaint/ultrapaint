@@ -17,7 +17,16 @@ import {
   patternsIn,
   readPatternText,
 } from "@ultrapaint/contracts/patterns";
-import { Context, Effect, FileSystem, Layer, Path, Stream } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Result,
+  Semaphore,
+  Stream,
+} from "effect";
 import { EventBus } from "../events.ts";
 import { DesignFiles } from "./design-files.ts";
 import { type EditFailure, EditService } from "./edit.ts";
@@ -30,12 +39,20 @@ export const readPatterns = (designsDir: string) =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const dir = path.join(designsDir, PATTERNS_DIR);
-    const names = yield* fs.readDirectory(dir).pipe(
-      // No patterns yet: the directory comes with the first.
-      Effect.orElseSucceed((): string[] => [])
-    );
+    // No patterns yet: the directory comes with the first. One that is there and cannot be read
+    // is said, as a file that cannot be is.
+    const names = (yield* fs
+      .exists(dir)
+      .pipe(Effect.orElseSucceed(() => false)))
+      ? yield* fs.readDirectory(dir).pipe(Effect.result)
+      : Result.succeed<string[]>([]);
+    if (Result.isFailure(names)) {
+      return {
+        patterns: [{ file: PATTERNS_DIR, problem: names.failure.message }],
+      } satisfies PatternList;
+    }
     const entries = yield* Effect.forEach(
-      names.filter((n) => n.endsWith(PATTERN_EXTENSION)).sort(),
+      names.success.filter((n) => n.endsWith(PATTERN_EXTENSION)).sort(),
       (name) => {
         const file = `${PATTERNS_DIR}/${name}`;
         return fs.readFileString(path.join(dir, name)).pipe(
@@ -96,9 +113,11 @@ export class PatternService extends Context.Service<
         Effect.withSpan("PatternService.list")
       );
 
+      // One list read and told at a time: a watcher's read can never be told after a newer save's.
+      const telling = yield* Semaphore.make(1);
       const publish = Effect.flatMap(list, (l) =>
         events.publish("patterns", l)
-      );
+      ).pipe(telling.withPermit);
 
       /** An example's page as the designs name it: a repository-relative one made so. */
       const designsPage = (page: string) =>

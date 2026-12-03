@@ -7,6 +7,10 @@
       "answer": "A click on the row does it."
     },
     {
+      "if": "It is a component's row in Components, whose click opens or inserts as the person chose",
+      "answer": "The other of the two sits at the row's right, shown on hover and focus: Insert (+) under Opens it, Open (the chevron) under Inserts it. Its ⋯ menu keeps both."
+    },
+    {
       "answer": "Every other action is in the row's ⋯ menu, shown on hover and focus, and on a right-click."
     }
   ],
@@ -15,7 +19,7 @@
     "Button: ghost"
   ],
   "dont": [
-    "Put an action's icon on the row beside its ⋯.",
+    "Put an action's icon on the row beside its ⋯, but a component row's other action.",
     "Draw a panel action with nothing to act on disabled: it is not drawn."
   ],
   "examples": [

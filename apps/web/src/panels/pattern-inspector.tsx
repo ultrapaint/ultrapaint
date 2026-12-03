@@ -8,7 +8,7 @@ import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { patternOfItem } from "../boards/pattern-boards.ts";
 import { CutText } from "../components/cut-text.tsx";
-import { goToPage, pageById } from "../lib/page-actions.ts";
+import { goToPage } from "../lib/page-actions.ts";
 import {
   changePatternWithAgent,
   deletePattern,
@@ -19,6 +19,7 @@ import { useProject } from "../state/project.ts";
 export const PatternInspector = ({ item }: { item: string }) => {
   const pattern = usePatterns((s) => patternOfItem(s.entries, item));
   const designsDir = useProject((s) => s.settings?.designsDir);
+  const pages = useProject((s) => s.pages);
   if (!pattern) {
     return null;
   }
@@ -42,7 +43,7 @@ export const PatternInspector = ({ item }: { item: string }) => {
             Examples
           </h3>
           {examples.map((example, i) => {
-            const page = pageById(example.page);
+            const page = pages.find((p) => p.id === example.page);
             return (
               <button
                 className="mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left font-body-medium outline-none hover:bg-accent focus-visible:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"

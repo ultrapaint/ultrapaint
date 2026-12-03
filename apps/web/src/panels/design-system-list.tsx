@@ -228,17 +228,38 @@ const NoPatterns = () => (
  */
 const PatternsGroup = ({
   entries,
+  failed,
   loaded,
   openItem,
   query,
 }: {
   entries: readonly PatternEntry[];
+  failed: boolean;
   loaded: boolean;
   openItem: string | null;
   query: string;
 }) => {
   const searching = query.trim() !== "";
   const items = patternsOf(entries, query);
+  if (failed && !loaded && !searching) {
+    return (
+      <>
+        <Heading>Patterns</Heading>
+        <div className="mx-2 flex flex-col items-start gap-2 rounded-md px-2 py-1.5">
+          <p className="font-body-small text-muted-foreground">
+            The patterns could not be read.
+          </p>
+          <Button
+            onClick={() => usePatterns.getState().load()}
+            size="sm"
+            variant="secondary"
+          >
+            Try again
+          </Button>
+        </div>
+      </>
+    );
+  }
   if (!loaded || (searching && items.length === 0)) {
     return null;
   }
@@ -345,6 +366,7 @@ export const DesignSystemList = () => {
   );
   const patternEntries = usePatterns((s) => s.entries);
   const patternsLoaded = usePatterns((s) => s.loaded);
+  const patternsFailed = usePatterns((s) => s.failed);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -353,10 +375,10 @@ export const DesignSystemList = () => {
     }
   }, [configured, loaded]);
   useEffect(() => {
-    if (configured && !patternsLoaded) {
+    if (configured && !patternsLoaded && !patternsFailed) {
       usePatterns.getState().load();
     }
-  }, [configured, patternsLoaded]);
+  }, [configured, patternsLoaded, patternsFailed]);
 
   if (!configured) {
     return <NoFolder />;
@@ -434,6 +456,7 @@ export const DesignSystemList = () => {
         {loaded ? (
           <PatternsGroup
             entries={patternEntries}
+            failed={patternsFailed}
             loaded={patternsLoaded}
             openItem={openItem}
             query={query}
