@@ -70,8 +70,8 @@ const cssWidth = (width: number | undefined) => {
   return width >= 2000 ? width / 2 : width;
 };
 
-/** A Gallery A pack's product screens as app screens, its marketing pages as public pages. */
-const packPages = Effect.fnUntraced(function* (dir: string) {
+/** A source of packs: each pack's product screens as app screens, its marketing pages as public pages. */
+const packPages = Effect.fnUntraced(function* (dir: string, source: string) {
   const fs = yield* FileSystem.FileSystem;
   const pages: Page[] = [];
   for (const pack of yield* listDir(dir)) {
@@ -90,13 +90,13 @@ const packPages = Effect.fnUntraced(function* (dir: string) {
       const width = cssWidth(screen.width);
       pages.push({
         desktop: path.join(dir, pack, "captures", screen.image),
-        id: `gallery-a__${path.parse(screen.image).name}`,
+        id: `${source}__${path.parse(screen.image).name}`,
         kind,
         scale:
           kind === "app-screen"
             ? `Sizes are CSS px: the screen is a desktop browser window ${width}px wide, drawn at 1×.`
             : PUBLIC_SCALE,
-        source: "gallery-a",
+        source,
         width,
       });
     }
@@ -161,9 +161,56 @@ const sitePages = Effect.fnUntraced(function* (dir: string, source: string) {
 });
 
 /**
+ * How a source's directory holds its screens: packs (folders with a `catalog.json`), shots (an
+ * `index.json` of picture files) or captured sites (an `index.json` of sites, each a folder).
+ */
+const formOf = Effect.fnUntraced(function* (dir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  for (const entry of (yield* fs.exists(dir)) ? yield* listDir(dir) : []) {
+    const at = path.join(dir, entry);
+    if (
+      (yield* fs.stat(at)).type === "Directory" &&
+      (yield* fs.exists(path.join(at, "catalog.json")))
+    ) {
+      return "packs" as const;
+    }
+  }
+  const index = path.join(dir, "index.json");
+  if (yield* fs.exists(index)) {
+    const entries = yield* readJson(Schema.Array(Schema.Unknown), index);
+    const [first] = entries;
+    if (
+      typeof first === "object" &&
+      first !== null &&
+      "file" in first &&
+      !("key" in first) &&
+      !("slug" in first)
+    ) {
+      return "shots" as const;
+    }
+  }
+  return "sites" as const;
+});
+
+/** The sources a study reads when none are named: `screens/sources.json` in the data directory. */
+const DefaultSources = Schema.Struct({
+  annotate: Schema.Array(Schema.String),
+  read: Schema.Array(Schema.String),
+});
+
+/** The sources `study annotate` or `study read` takes when none are named. */
+export const defaultSources = Effect.fn("defaultSources")(function* (
+  study: "annotate" | "read"
+) {
+  const { data } = yield* EvalsConfig;
+  const file = path.join(data.screens, "sources.json");
+  return (yield* readJson(DefaultSources, file))[study];
+});
+
+/**
  * The pages of each source, in a fixed mixed order. A captured site (`screens/<source>/<key>/`,
- * with `desktop.jpg`) is a public page; a Gallery A pack gives its product screens as app
- * screens and its marketing pages as public pages; `kit-a` gives its shots as app screens.
+ * with `desktop.jpg`) is a public page; a pack gives its product screens as app screens and its
+ * marketing pages as public pages; a source of shots gives them as app screens.
  */
 export const pagesOf = Effect.fn("pagesOf")(function* (
   sources: readonly string[]
@@ -172,9 +219,10 @@ export const pagesOf = Effect.fn("pagesOf")(function* (
   const pages: Page[] = [];
   for (const source of sources) {
     const dir = path.join(data.screens, source);
-    if (source === "gallery-a") {
-      pages.push(...(yield* packPages(dir)));
-    } else if (source === "kit-a") {
+    const form = yield* formOf(dir);
+    if (form === "packs") {
+      pages.push(...(yield* packPages(dir, source)));
+    } else if (form === "shots") {
       pages.push(...(yield* shotPages(dir, source)));
     } else {
       pages.push(...(yield* sitePages(dir, source)));

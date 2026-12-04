@@ -107,7 +107,7 @@ import { goalFrom, REVIEW_MODES, type ReviewMode } from "./review-loop.ts";
 import { sections } from "./sections.ts";
 import { DIMENSIONS, studyAnnotate, studyBook } from "./study.ts";
 import { studyGround } from "./study-ground.ts";
-import { studyRead } from "./study-read.ts";
+import { defaultSources, studyRead } from "./study-read.ts";
 import { SystemdUnits } from "./systemd-units.ts";
 import { tells } from "./tells.ts";
 import { findScratch, removeScratch, runningLabJobs } from "./tidy.ts";
@@ -705,9 +705,9 @@ const studyCommand = Command.make("study").pipe(
         ),
         sources: Flag.String("sources").pipe(
           Flag.withDescription(
-            "The library's sources, comma-separated: gallery-g,gallery-e,gallery-f,landing"
+            "The library's sources, comma-separated folders of screens/ (default: `annotate` in screens/sources.json)"
           ),
-          Flag.withDefault("gallery-g,gallery-e,gallery-f,landing")
+          Flag.optional
         ),
       },
       Effect.fn(function* (input) {
@@ -717,7 +717,9 @@ const studyCommand = Command.make("study").pipe(
           effort: input.effort,
           limit: input.limit,
           model: input.model,
-          sources: input.sources.split(","),
+          sources: Option.isSome(input.sources)
+            ? input.sources.value.split(",")
+            : yield* defaultSources("annotate"),
         });
       })
     ).pipe(
@@ -748,11 +750,9 @@ const studyCommand = Command.make("study").pipe(
         ),
         sources: Flag.String("sources").pipe(
           Flag.withDescription(
-            "Sources, comma-separated: gallery-g,gallery-e,gallery-f,landing (captured sites), gallery-a (packs), kit-a (shots)"
+            "Sources, comma-separated folders of screens/, each read as captured sites, packs or shots by what it holds (default: `read` in screens/sources.json)"
           ),
-          Flag.withDefault(
-            "gallery-g,gallery-e,gallery-f,landing,gallery-a,kit-a"
-          )
+          Flag.optional
         ),
       },
       Effect.fn(function* (input) {
@@ -762,7 +762,9 @@ const studyCommand = Command.make("study").pipe(
           limit: Option.getOrUndefined(input.limit),
           model: input.model,
           sample: Option.getOrUndefined(input.sample),
-          sources: input.sources.split(","),
+          sources: Option.isSome(input.sources)
+            ? input.sources.value.split(",")
+            : yield* defaultSources("read"),
         });
       })
     ).pipe(
@@ -830,9 +832,9 @@ const corpusFlag = Flag.ChoiceWithValue(
   CORPUS_NAMES.map((c) => [c, c] as const)
 ).pipe(
   Flag.withDescription(
-    "The corpus studied: kit-a, or landing (SaaS landing pages)"
+    "The corpus studied: kit (a UI kit's shots), or landing (SaaS landing pages)"
   ),
-  Flag.withDefault("kit-a")
+  Flag.withDefault("kit")
 );
 
 const patternsCommand = Command.make("patterns").pipe(

@@ -43,8 +43,8 @@ const job = (fields: Partial<Job>): Job => ({
 });
 
 const board = (fields: Partial<BoardData>): BoardData => ({
-  counts: [{ items: 10, kind: "screen", read: 4, source: "gallery-b" }],
-  coverage: [{ aspect: "surfaces", items: 4, source: "gallery-b" }],
+  counts: [{ items: 10, kind: "screen", read: 4, source: "phone-a" }],
+  coverage: [{ aspect: "surfaces", items: 4, source: "phone-a" }],
   gaps: { byStatus: {}, open: [], testing: [] },
   jobs: [],
   quota: {},
@@ -71,7 +71,7 @@ describe("the board", () => {
   it("says, in each cell of what was read, how many of the source's items", () => {
     assert.include(
       renderBoard(board({}), AT),
-      'title="gallery-b · surfaces: 4 of 10 read"'
+      'title="phone-a · surfaces: 4 of 10 read"'
     );
   });
 

@@ -1,6 +1,6 @@
 /**
- * `patterns`: how a product designed very well builds its interface, counted. Every picture of
- * Kit A on Gallery H (`gallery/kit-a.json`) is looked at once by a model that answers
+ * `patterns`: how a product designed very well builds its interface, counted. Every published shot
+ * of a UI kit (`gallery/kit.json`) is looked at once by a model that answers
  * the same questions of each (how groups are told apart, how much descriptive text and where, the
  * spacing, the actions, the type, the icons), and the answers are counted per kind of piece
  * (dialogs, settings pages, tables, menus…). A model then writes the counts up as a pattern book,
@@ -27,7 +27,7 @@ import {
 } from "./layout.ts";
 import { Models } from "./models.ts";
 
-export const CORPUS_NAMES = ["landing", "kit-a"] as const;
+export const CORPUS_NAMES = ["landing", "kit"] as const;
 export type CorpusName = (typeof CORPUS_NAMES)[number];
 
 /**
@@ -38,16 +38,16 @@ const CORPORA: Record<
   CorpusName,
   { readonly dir: string; readonly product: string; readonly shots: string }
 > = {
+  kit: {
+    dir: "patterns",
+    product: "a UI kit",
+    shots: path.join("gallery", "kit.json"),
+  },
   landing: {
     dir: "patterns-landing",
     product:
       "a set of well-made SaaS landing pages, each cut into slices of its height",
     shots: path.join("screens", "landing", "tiles.json"),
-  },
-  "kit-a": {
-    dir: "patterns",
-    product: "Kit A",
-    shots: path.join("gallery", "kit-a.json"),
   },
 };
 

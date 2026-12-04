@@ -3,7 +3,7 @@
  * content alone. `reference.json` says where it is and why it is worth learning from; `capture/`
  * holds its pictures and its text, and `brief.md` what the agent is told.
  *
- * A reference is a site (`url`), a picture (`image`: a shot from a gallery such as Gallery H), or
+ * A reference is a site (`url`), a picture (`image`: a shot from a gallery), or
  * neither (a prototype, a logged-in dashboard), captured by hand: its pictures go in `capture/`
  * under the names `capture` would give them.
  */

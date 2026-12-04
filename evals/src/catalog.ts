@@ -569,7 +569,7 @@ export class Catalog extends Context.Service<
 const IMAGE = /\.(jpe?g|png|webp)$/i;
 /** A site's pictures, kept together as one item (`collect-*`, ADR 0082). */
 const SITE_PICTURE = /^([^/]+)\/(desktop|mobile|phone-\d+|slice-\d+)\.jpg$/;
-/** A phone screen of an app's states (`gallery-d`). */
+/** A phone screen of an app's states (`apps/<app>/states/`). */
 const APP_STATE = /^apps\/([^/]+)\/states\/screen_(\d+)\.\w+$/;
 const MARKDOWN = /\.md$/;
 const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;

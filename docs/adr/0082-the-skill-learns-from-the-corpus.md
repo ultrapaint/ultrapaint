@@ -6,7 +6,7 @@ Changes how the lab works, not the editor.
 ## Context
 
 From 28 October to 11 November the lab improved the design skill by remaking a few reference
-pages (Kit A's screens, a waitlist, a hospital landing page, a pricing page), judging each
+pages (a UI kit's screens, a waitlist, a hospital landing page, a pricing page), judging each
 page against its reference and writing the differences into rules. On 11 November a candidate
 built that way beat the shipped skill 5–1 on the three pages its lines came from, and lost 4–6 on
 six pages it had not seen (`reports/skill-plan-2026-11-11.md` §7). The rules were one page's
@@ -60,7 +60,7 @@ annotations count what is common; what makes a page stand out sits unused in the
 ## Since 12 November (decks `moves-strong` and `study-questions`)
 
 - **The questions are asked once.** Tried in five versions on 59 pages and screens, every
-  version's answers checked against the pictures and, for app screens, against Gallery A's
+  version's answers checked against the pictures and, for app screens, against a gallery's
   measured tokens. The fifth (`evals/prompts/study-read.md`, `pnpm evals study read`) asks what a
   page is for (the brief, kind, domain and expression apart, mood, the skill's own seven dials),
   how it is seen (its sections in order, each boxed on its picture), its system as values, its
@@ -75,7 +75,7 @@ annotations count what is common; what makes a page stand out sits unused in the
   marquee, text lit by scrolling, an eyebrow over every section), devices that cost reading or
   finding, and those that need what an agent rarely has. 74 of the 105 strongest were accepted
   (`candidates/moves`); the rest of the catalogue is rebuilt from the re-read's notes.
-- **App screens:** Gallery A's packs and a sample of Kit A's shots, studied together;
+- **App screens:** a gallery's packs and a sample of a UI kit's shots, studied together;
   public pages from the four captured corpora. Each pack's measured tokens are also the ground
   truth for the extraction track (§5).
 - **Fresh briefs:** 20 invented products' facts (`references/fresh-*`), public pages and app

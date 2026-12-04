@@ -643,14 +643,14 @@ answers and has a model write them up, set against the skill a round recorded
 (`--skills-from <round>`, required: the round whose skill the write-up is compared with).
 
 ```sh
-pnpm evals patterns annotate [--corpus kit-a|landing]
-pnpm evals patterns book --skills-from <round> [--corpus kit-a|landing]
-pnpm evals study annotate [--sources gallery-g,gallery-e,gallery-f,landing] [--model gpt-6.1-sol]
+pnpm evals patterns annotate [--corpus kit|landing]
+pnpm evals patterns book --skills-from <round> [--corpus kit|landing]
+pnpm evals study annotate [--sources <source>,…] [--model gpt-6.1-sol]
 pnpm evals study book --dimension <dimension> --skills-from <round> [--character technical]
 ```
 
 - `patterns`: how one product builds its interface, per kind of piece (dialogs, settings pages,
-  tables, menus…): Kit A's shots (`gallery/kit-a.json`) or a set of SaaS landing
+  tables, menus…): a UI kit's shots (`gallery/kit.json`) or a set of SaaS landing
   pages (`screens/landing/`). The notes, the counts and the book are in `patterns/` and
   `patterns-landing/`.
 - `study`: what the library of well-made sites (`screens/<source>/`) does, per dimension of
@@ -661,16 +661,18 @@ pnpm evals study book --dimension <dimension> --skills-from <round> [--character
 
 `study read` replaces `annotate` for every source from 12 November (ADR 0082): one call a page,
 the questions of `prompts/study-read.md` (their fifth version, tried on 59 pages and checked
-against Gallery A's measured tokens before the corpus was read), asked once and kept, so a
+against a gallery's measured tokens before the corpus was read), asked once and kept, so a
 source added later is read the same way and joins the counts:
 
 ```sh
-pnpm evals study read [--sources gallery-g,gallery-e,gallery-f,landing,gallery-a,kit-a] [--sample <n>] [--limit <n>] [--model opus]
+pnpm evals study read [--sources <source>,…] [--sample <n>] [--limit <n>] [--model opus]
 ```
 
-It reads captured sites (`screens/<source>/<key>/desktop.jpg`, with `mobile.jpg` and
-`motion.json`), Gallery A packs (`screens/gallery-a/<pack>/catalog.json`: product screens as app
-screens, marketing pages as public pages) and gallery samples (`screens/kit-a/index.json`).
+A source is a folder of `screens/`, read by what it holds: captured sites
+(`<key>/desktop.jpg`, with `mobile.jpg` and `motion.json`), packs (`<pack>/catalog.json`: product
+screens as app screens, marketing pages as public pages) or shots (an `index.json` of picture
+files, as app screens). With no `--sources`, `study annotate` and `study read` take the lists in
+`screens/sources.json` of the data directory.
 A page's pictures are cut once into `studies/<model>-questions-5/pictures/<source>__<key>/` (up
 to four tiles spread down the page, the phone's first screen), and its note, in `notes/` beside
 them, records the questions' version, the model and the pictures. `--sample <n>` takes at most
@@ -823,8 +825,7 @@ its id may name another question: the answers file is first copied whole to
 
 ## A reference
 
-A shot from a gallery (Gallery H…) is a reference too: `image` is the picture's URL, `capture`
-downloads it as the desktop first window and cuts its parts, enlarged, into `zoom-*.jpg` so its
+A screenshot is a reference too: `image` is the picture's URL, `capture` takes it as the desktop first window and cuts its parts, enlarged, into `zoom-*.jpg` so its
 small text can be read. A shot shows one viewport, so `viewports` says which, and the agent
 designs for that one only. The brief's writer and the judge are told to look past the shot's
 backdrop, window or device, and not to complete what it cuts off.
@@ -833,7 +834,7 @@ backdrop, window or device, and not to complete what it cuts off.
 {
   "image": "https://images.example/shot.jpg",
   "kind": "app",
-  "name": "Kit A: notification settings",
+  "name": "A UI kit: notification settings",
   "source": "https://images.example/",
   "viewports": ["desktop"],
   "why": "What makes it good: what the judge should look at first."

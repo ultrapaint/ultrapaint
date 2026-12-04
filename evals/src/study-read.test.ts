@@ -47,15 +47,15 @@ const sources = {
   "screens/landing/shop/desktop.jpg": "jpg",
   "screens/landing/shop/mobile.jpg": "jpg",
   "screens/landing/shop/motion.json": { animations: [] },
-  "screens/gallery-a/README.md": "# packs",
-  "screens/gallery-a/tool/catalog.json": {
+  "screens/packs-a/README.md": "# packs",
+  "screens/packs-a/tool/catalog.json": {
     marketing: [{ image: "tool-home.jpg", width: 2880 }],
     product: [{ image: "tool-issues.jpg", width: 2560 }],
   },
-  "screens/kit-a/0042.jpg": "jpg",
-  "screens/kit-a/index.json": [
-    { file: "screens/kit-a/0042.jpg" },
-    { file: "screens/kit-a/0099.jpg" },
+  "screens/shots-a/0042.jpg": "jpg",
+  "screens/shots-a/index.json": [
+    { file: "screens/shots-a/0042.jpg" },
+    { file: "screens/shots-a/0099.jpg" },
   ],
 };
 
@@ -65,21 +65,21 @@ describe("study read", () => {
     () =>
       Effect.gen(function* () {
         yield* writeData(sources);
-        const pages = yield* pagesOf(["landing", "gallery-a", "kit-a"]);
+        const pages = yield* pagesOf(["landing", "packs-a", "shots-a"]);
         const by = Object.fromEntries(pages.map((p) => [p.id, p]));
         assert.sameMembers(Object.keys(by), [
           "landing__shop",
-          "gallery-a__tool-home",
-          "gallery-a__tool-issues",
-          "kit-a__0042",
+          "packs-a__tool-home",
+          "packs-a__tool-issues",
+          "shots-a__0042",
         ]);
         assert.strictEqual(by.landing__shop?.kind, "public-page");
         assert.isDefined(by.landing__shop?.mobile);
         assert.isDefined(by.landing__shop?.motion);
-        assert.strictEqual(by["gallery-a__tool-issues"]?.kind, "app-screen");
-        assert.strictEqual(by["gallery-a__tool-issues"]?.width, 1280);
-        assert.strictEqual(by["gallery-a__tool-home"]?.kind, "public-page");
-        assert.strictEqual(by["kit-a__0042"]?.kind, "app-screen");
+        assert.strictEqual(by["packs-a__tool-issues"]?.kind, "app-screen");
+        assert.strictEqual(by["packs-a__tool-issues"]?.width, 1280);
+        assert.strictEqual(by["packs-a__tool-home"]?.kind, "public-page");
+        assert.strictEqual(by["shots-a__0042"]?.kind, "app-screen");
       }).pipe(Effect.provide(TestData))
   );
 

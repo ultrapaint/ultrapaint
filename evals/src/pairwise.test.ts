@@ -37,18 +37,17 @@ describe("pairwise", () => {
     );
   });
 
-  it("shows a run's two designs in the order its name gives, as the rounds judged so far were", () => {
-    // From runs/r2-main-blank-vs-r2-ch-blank/pairwise.json: each run's `shownFirst`.
+  it("shows a run's two designs in the order its name gives, either round first", () => {
     assert.deepStrictEqual(
-      shownAs("r2-main-blank", "r2-ch-blank", "kit-b-waitlist/run-1"),
+      shownAs("r2-main-blank", "r2-ch-blank", "ref-waitlist/run-1"),
       ["r2-main-blank", "r2-ch-blank"]
     );
     assert.deepStrictEqual(
-      shownAs("r2-main-blank", "r2-ch-blank", "ref-contact-site-contact/run-1"),
+      shownAs("r2-main-blank", "r2-ch-blank", "ref-pricing/run-1"),
       ["r2-ch-blank", "r2-main-blank"]
     );
     assert.deepStrictEqual(
-      shownAs("r2-main-blank", "r2-ch-blank", "ref-grid-site-grid/run-1"),
+      shownAs("r2-main-blank", "r2-ch-blank", "ref-signup/run-1"),
       ["r2-main-blank", "r2-ch-blank"]
     );
   });

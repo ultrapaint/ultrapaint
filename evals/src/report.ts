@@ -258,7 +258,7 @@ export const report = Effect.fn("report")(function* (
   const runsOf = (reference: string) =>
     judged.filter((j) => j.reference === reference).length;
 
-  // Every finding gets an id the synthesis groups by: `ref-home/run-2#3`. One the person
+  // Every finding gets an id the synthesis groups by: `fresh-hotel/run-2#3`. One the person
   // said is no problem is left out; one they confirmed says so.
   const reviewed = judged.flatMap((j) =>
     j.judgement.findings.map((f, index) => {

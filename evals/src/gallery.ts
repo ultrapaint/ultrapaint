@@ -1,6 +1,6 @@
 /**
  * `gallery`: the shots a person may take references from, on one page, to choose from. Every shot
- * of the sources (`gallery/shots.json`, from Gallery H) is shown with the ones already references
+ * of the sources (`gallery/shots.json`, from a gallery of shots) is shown with the ones already references
  * marked, one at a time to swipe (right to take, left to skip) or all in a grid; each decision is
  * saved as it is made (`gallery/selection.json`), for references to be made from those taken.
  *
@@ -50,7 +50,7 @@ const SETS: Record<
   },
   shots: {
     heading: "Choose references",
-    link: "on Gallery H",
+    link: "at its source",
     selection: "selection.json",
     shots: "shots.json",
     skip: "Skip",

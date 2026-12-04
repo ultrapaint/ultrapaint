@@ -147,8 +147,8 @@ describe("the queue", () => {
   it.effect("reads a study's notes into the catalog when its unit ends", () =>
     Effect.gen(function* () {
       yield* writeData({
-        "screens/gallery-b/images/s1.png": "",
-        "screens/gallery-b/images/s2.png": "",
+        "screens/phone-a/images/s1.png": "",
+        "screens/phone-a/images/s2.png": "",
       });
       yield* scan();
       const queue = yield* JobQueue;
@@ -161,8 +161,8 @@ describe("the queue", () => {
       });
       yield* queue.set("surfaces", { unitSeen: true });
       yield* writeData({
-        "studies/surfaces/notes/gallery-b__s1.json": { surfaces: { count: 3 } },
-        "studies/surfaces/notes/gallery-b__s2.json": { surfaces: { count: 2 } },
+        "studies/surfaces/notes/phone-a__s1.json": { surfaces: { count: 3 } },
+        "studies/surfaces/notes/phone-a__s2.json": { surfaces: { count: 2 } },
       });
       yield* refreshJobs();
       const catalog = yield* Catalog;
