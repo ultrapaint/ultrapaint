@@ -8,7 +8,7 @@
         {"type": "text", "id": "t_fd8omx", "color": "$color-muted-foreground", "role": "paragraph", "size": 11.5, "text": "The spacing select of the element toolbar"}
       ]},
       {"type": "text", "id": "t_azl1lw", "color": "$color-foreground", "role": "paragraph", "size": 26, "text": "Padding and margin", "weight": 700},
-      {"type": "text", "id": "t_sef72z", "color": "$color-muted-foreground", "lineHeight": 1.6, "maxWidth": 760, "role": "paragraph", "size": 13, "text": "A small popover, made of the design sidebar's own fields: the same combobox, so a value is typed or picked from the spacing scale the same way everywhere. Two fields per row, horizontal and vertical; the button at the end opens the row out to four sides."}
+      {"type": "text", "id": "t_sef72z", "color": "$color-muted-foreground", "lineHeight": 1.6, "maxWidth": 760, "role": "paragraph", "size": 13, "text": "A small popover made of the design sidebar's own fields: the same combobox, so a value is typed or picked from the spacing scale the same way everywhere. Two fields per row, horizontal and vertical; the button at the end opens the row out to four sides."}
     ]},
     {"type": "row", "id": "r_7raogk", "name": "Spec · In the toolbar", "border": {"color": "$color-border", "style": "solid", "width": "0 0 1px 0"}, "crossAlign": "start", "gap": 40, "padding": {"bottom": 28, "top": 28}, "width": "fill", "children": [
       {"type": "column", "id": "c_x7km6e", "gap": 6, "width": 280, "children": [

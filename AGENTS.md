@@ -20,6 +20,10 @@
   corrects a design made with the skill, add a gap there and leave `skills/ultrapaint/` as it is
   (`evals/gaps/README.md` says how). `DESIGN.md` takes only what this product chose (a value, a
   variant, one of two allowed ways); a correction that holds for any product is a gap (ADR 0065).
+- The repository, its history, and its issues and pull requests name no outside source the lab
+  read: no gallery, UI kit, reference product, site, book or author, and no detail of how material
+  was collected (ADR 0068, 0193). Run `python3 -I ~/Code/ultrapaint-data/leakcheck.py` before each
+  commit; the pre-push hook runs it on every push.
 - A link the editor copies (`…?canvas=redesign&route=/vibe&node=c_1`, `page=` for a page without
   a URL, `variant=bold` for the page's file `vibe@bold.page.json`) names node `c_1` of that page,
   in `docs/designs/<canvas>/`; the editor's MCP tools take it as they take `/vibe#c_1`.
