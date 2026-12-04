@@ -9,7 +9,7 @@ A screen of the accounts behind the revenue.
 
 ### Revenue
 
-The accounts behind the revenue, the largest first.
+The customers list by revenue, the largest first.
 
 - Revenue: $12,400
 - Export the customers list as a CSV file
@@ -74,7 +74,7 @@ describe("added text", () => {
           text("b", "Who pays the most"),
           // The brief's words nearly all there: a sentence shortened is still the brief's.
           text("c", "Export customers list as CSV"),
-          text("c2", "The accounts behind the revenue"),
+          text("c2", "The customers list by revenue"),
           text("d", "Add customer"),
           text("e", "Made with care"),
           text("f", "made with care!"),

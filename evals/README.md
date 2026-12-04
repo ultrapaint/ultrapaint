@@ -731,11 +731,12 @@ an app's `catalog.json` as each screen's `description` and `flow`, with `type` w
 `tokens.json` is beside it (study `captures/apps`, tagged with the app's own tags and
 `category:<label>`).
 
-A source's folder may hold `source.json`: its `title`, `url`, `class` (`keep`,
-`notes`, `out`), its `priority` and the `names` (authors, other titles) the skill must never hold. Only `keep` sources have pages in `texts/`; a `notes`
-source has its `source.json` alone, and its items carry a URL and no path. `books/inbox/` holds a book before it is cut into
-`books/<id>/chapters/`. The catalog is rebuilt from the folders and the notes, so only claims and
-their status, and the queue, live in it alone.
+A source's folder may hold `source.json`: its `title`, `url`, `class` (`keep`, `notes`, `out`),
+its `priority` and the `names` (authors, other titles) the skill must never hold. Only `keep`
+sources have pages in `texts/`; a `notes` source has its `source.json` alone, and its items carry
+a URL and no path. `books/inbox/` holds a book before it is cut into `books/<id>/chapters/`. The
+catalog is rebuilt from the folders and the notes, so only claims and their status, and the queue,
+live in it alone.
 
 ### The queue and the board
 

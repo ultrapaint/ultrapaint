@@ -101,7 +101,7 @@ const ITEM = /^\s*([-*|>]|\d+\.)/;
 
 /**
  * The part of a brief that is the screen's content: the list items, the table rows and the
- * quoted copy of its `## Content` section. A group's purpose sentence ("The accounts behind the
+ * quoted copy of its `## Content` section. A group's purpose sentence ("The customers list by
  * revenue") and the headings are the brief writer's words: shown on the page as a description,
  * they are exactly the noise this counts, so they must not count as the brief's.
  */
