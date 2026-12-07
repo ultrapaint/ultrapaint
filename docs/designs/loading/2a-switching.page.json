@@ -1,0 +1,45 @@
+{
+  "root": {"type": "page", "id": "root", "align": "start", "crossAlign": "center", "direction": "column", "fill": "$color-canvas", "padding": {"bottom": 32, "top": 310}, "children": [
+    {"type": "column", "id": "c_7nucn1", "name": "Splash", "gap": 24, "width": 440, "children": [
+      {"type": "column", "id": "c_qsulx6", "name": "Header", "crossAlign": "center", "gap": 32, "width": "fill", "children": [
+        {"type": "image", "id": "img_shtx4g", "name": "Ultrapaint", "alt": "Ultrapaint", "height": 30, "src": "assets/icons/ultrapaint-lockup.svg", "tint": "$color-foreground", "width": 166},
+        {"type": "column", "id": "c_bt95lg", "crossAlign": "center", "gap": 4, "width": "fill", "children": [
+          {"type": "text", "id": "t_h7g84a", "align": "center", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "level": 1, "lineHeight": 1.2, "role": "heading", "size": 20, "text": "Opening shop-admin", "tracking": "0.01em", "weight": 400},
+          {"type": "text", "id": "t_ke86x4", "align": "center", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "~/Code/shop-admin"}
+        ]}
+      ]},
+      {"type": "column", "id": "c_cb31qbpl", "name": "Progress", "gap": 24, "width": "fill", "children": [
+        {"type": "column", "id": "c_663hxy", "gap": 8, "width": "fill", "children": [
+          {"type": "column", "id": "c_cb31b7sg", "name": "Bar", "height": 14, "width": "fill", "children": [
+            {"type": "row", "id": "r_cb317yg8", "name": "Track", "fill": "$color-border", "height": 6, "margin": {"top": 4}, "radius": 999, "width": "fill", "children": []},
+            {"type": "row", "id": "r_cb31atiz", "name": "Paint", "crossAlign": "start", "height": 6, "margin": {"top": -6}, "width": "fill", "children": [
+              {"type": "row", "id": "r_cb3186f8", "name": "Stroke", "fill": "$color-foreground", "height": 6, "radius": 999, "width": 31, "children": []},
+              {"type": "image", "id": "img_cb319ftg", "name": "Brush", "alt": "", "height": 34, "margin": {"left": -13, "top": -22}, "src": "assets/icons/splash-brush.svg", "tint": "$color-foreground", "width": 27}
+            ]}
+          ]},
+          {"type": "text", "id": "t_rd3cxa", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "About 1 s left"}
+        ]},
+        {"type": "column", "id": "c_pkddh6", "name": "Steps", "width": "fill", "children": [
+          {"type": "row", "id": "r_cb31fvo0", "name": "Step, now", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb31c7e6", "name": "loader-circle", "alt": "", "height": 14, "src": "assets/icons/loader-circle.svg", "tint": "$color-foreground", "width": 14},
+            {"type": "text", "id": "t_cb31davx", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Starting the server", "weight": 500, "width": "fill"},
+            {"type": "text", "id": "t_cb31elr4", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "0.1 s"}
+          ]},
+          {"type": "row", "id": "r_cb31iz76", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb31grx5", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb31hfks", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reading the project", "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_cb31l5gj", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb31j69t", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb31knv2", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Drawing the canvas", "width": "fill"}
+          ]}
+        ]},
+        {"type": "row", "id": "r_cb31pcfn", "name": "Footer", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "row", "id": "r_cb31m4r0", "width": "fill", "children": []},
+          {"type": "instance", "id": "i_cb31n9e3", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

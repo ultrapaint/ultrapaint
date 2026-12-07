@@ -1,0 +1,216 @@
+# Run by hand, from the Actions tab on main, once a PR has raised the root package.json's version
+# (`chore: release v<version>`): main takes commits only through a PR (ADR 0026), so this tags the
+# version main already holds. It makes a draft GitHub release with the command's package
+# (`pnpm pack:local`), which it publishes to npm as `ultrapaint` (ADR 0006). The desktop app
+# is then built from the tag on Linux and macOS (`pnpm desktop:build`, Apple silicon only on macOS,
+# where it is signed with the Developer ID and notarized, ADR 0006) and its installers and update feeds attached to the draft (ADR 0006). Once both are
+# there, the release is published: AppImages update to it, and the cask in ultrapaint/homebrew-tap
+# follows within minutes, by a workflow of the tap's own that this one starts (ADR 0006).
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tags and the commits since the previous release, for its notes.
+          fetch-depth: 0
+      # pnpm at the version package.json names, Node.js, the store's cache and `pnpm install`.
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          require-lockfile: true
+
+      # The same checks as CI, so a release never packs a commit that fails them.
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if git rev-parse --verify --quiet "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is already released; raise package.json's version in a PR first"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Pack
+        run: pnpm pack:local
+
+      - name: Try the package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        # Installed the way the release notes say, into a pnpm home of its own.
+        run: |
+          export PNPM_HOME="$RUNNER_TEMP/pnpm-global"
+          export PATH="$PNPM_HOME/bin:$PATH"
+          pnpm add -g "./dist/ultrapaint-$VERSION.tgz"
+          test "$(ultrapaint --version)" = "ultrapaint v$VERSION"
+
+      # The tag alone: the commit is main's own, so nothing is pushed to main.
+      - name: Tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        # A draft until the desktop app is attached: nothing updates to a release without it.
+        # The package twice: by its version, and as `ultrapaint.tgz`, which `releases/latest/download/`
+        # always finds. The notes: what the release brings, from the commits since the previous
+        # one, which the desktop app shows (ADR 0006); after the install mark, how to install it.
+        run: |
+          cp "dist/ultrapaint-$VERSION.tgz" dist/ultrapaint.tgz
+          previous=$(git describe --tags --abbrev=0 "v$VERSION^" 2>/dev/null || true)
+          node scripts/release-notes.ts "$previous" "v$VERSION" > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<NOTES
+
+          **The command** needs Node.js 24 or newer. Run it in any repository with \`npx ultrapaint\`, or install it:
+
+          \`\`\`bash
+          npm install -g ultrapaint
+          \`\`\`
+
+          **The desktop app**. It updates itself from the next release on: a restart from the item at the foot of its rail.
+
+          - macOS (Apple silicon), signed and notarized: \`brew install --cask ultrapaint/tap/ultrapaint\`, or the \`.dmg\` below.
+          - Linux: the AppImage, or the \`.deb\`, which is updated by hand.
+          NOTES
+          gh release create "v$VERSION" "dist/ultrapaint-$VERSION.tgz" dist/ultrapaint.tgz \
+            --draft \
+            --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes
+
+  desktop:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        # An AppImage and a deb on Linux, a dmg and a zip on macOS (Apple silicon).
+        os: [ubuntu-26.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          require-lockfile: true
+
+      # On macOS the app is signed with the Developer ID and notarized (ADR 0006): the certificate
+      # and its password, and the App Store Connect key that notarizes, are the repository's secrets.
+      - name: Build the desktop app
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE_P12 || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_KEY_P8: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_P8 || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            if [ -z "$CSC_LINK" ] || [ -z "$APPLE_API_KEY_P8" ]; then
+              echo "::error::The macOS app is signed and notarized: set MAC_CERTIFICATE_P12, MAC_CERTIFICATE_PASSWORD, APPLE_API_KEY_P8, APPLE_API_KEY_ID and APPLE_API_ISSUER"
+              exit 1
+            fi
+            printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
+          fi
+          pnpm desktop:build
+
+      - name: Check the macOS app is signed and notarized
+        if: runner.os == 'macOS'
+        run: |
+          app=$(find apps/desktop/release -maxdepth 2 -name '*.app' -type d | head -n 1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          xcrun stapler validate "$app"
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        # The installers, their block maps and the update feed (latest-linux.yml, latest-mac.yml).
+        run: |
+          shopt -s nullglob
+          cd apps/desktop/release
+          gh release upload "v$VERSION" --repo "$GITHUB_REPOSITORY" *.AppImage *.deb *.dmg *.zip *.blockmap latest*.yml --clobber
+
+  publish:
+    needs: [release, desktop]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      # npm's trusted publishing: the publish proves it comes from this workflow (ADR 0006).
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # The package the release carries, published before the release is, so a release is never
+      # out without it. npm takes the workflow's identity once the package names it as its trusted
+      # publisher, and NPM_TOKEN until then; a version already on npm (a re-run) is left as it is.
+      - name: Publish the command to npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if [ "$(npm view "ultrapaint@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "ultrapaint@$VERSION is already on npm"
+            exit 0
+          fi
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "ultrapaint-$VERSION.tgz" --dir "$RUNNER_TEMP"
+          npm publish "$RUNNER_TEMP/ultrapaint-$VERSION.tgz" --access public --provenance
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+      # The tap's follow.yml now, not at its hourly run, which GitHub delays by hours (ADR 0006).
+      # A failure only warns: the release is already out and that hourly run still follows it, so
+      # a red run would report a release that worked.
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No HOMEBREW_TAP_TOKEN secret; the cask follows at the tap's next scheduled run"
+            exit 0
+          fi
+          if ! gh workflow run follow.yml --repo ultrapaint/homebrew-tap; then
+            echo "::warning::Could not start the tap's workflow; the cask follows at its next scheduled run"
+          fi

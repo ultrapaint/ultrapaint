@@ -1,0 +1,527 @@
+/**
+ * An element's animations as code that moves the same way in an app (ADR 0012): React Native
+ * Reanimated's, or Motion for React's. Each animation is a progress along its stops (0 at `from`,
+ * 1 at `to`) driven by its transition, its repeat and its delay, and each field it moves is
+ * interpolated from it over that field's stops: the pose the editor draws (`poseAt`) in code.
+ */
+import type { Animation } from "@ultrapaint/contracts/animation";
+import { curveOf, durationOf, repeatOf, springPhysics } from "./animation.ts";
+import {
+  COLOR_FIELDS,
+  type Field,
+  type FieldStops,
+  perspectiveOf,
+  type Resolved,
+  type Rgba,
+  rgbaCss,
+  stopTimes,
+} from "./animation-pose.ts";
+import { type NumberFormat, numberFormatOf } from "./number-format.ts";
+
+const round = (n: number, places = 2) => Number(n.toFixed(places));
+
+const seconds = (ms: number) => round(ms / 1000, 3);
+
+const NOT_WORD_RE = /[^A-Za-z0-9]+/g;
+const SPACES_RE = /\s+/;
+const LETTER_FIRST_RE = /^[A-Za-z]/;
+
+const camel = (name: string) => {
+  const words = name
+    .replace(NOT_WORD_RE, " ")
+    .trim()
+    .split(SPACES_RE)
+    .filter(Boolean);
+  const joined = words
+    .map((w, i) =>
+      i === 0 ? w.toLowerCase() : w[0]?.toUpperCase() + w.slice(1).toLowerCase()
+    )
+    .join("");
+  return LETTER_FIRST_RE.test(joined) ? joined : `element${joined}`;
+};
+
+const capital = (word: string) => word[0]?.toUpperCase() + word.slice(1);
+
+const ESCAPED_RE = /[`\\$]/g;
+
+/** Words put in a template literal as they read. */
+const inTemplate = (text: string) => text.replace(ESCAPED_RE, (c) => `\\${c}`);
+
+const literal = (field: Field, value: unknown) => {
+  if (Array.isArray(value)) {
+    return JSON.stringify(rgbaCss(value as unknown as Rgba));
+  }
+  if (typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  return String(round(value as number, field === "opacity" ? 3 : 2));
+};
+
+const list = (values: readonly unknown[], field: Field) =>
+  `[${values.map((v) => literal(field, v)).join(", ")}]`;
+
+const times = (stops: FieldStops<unknown>) =>
+  `[${stops.times.map((t) => round(t, 3)).join(", ")}]`;
+
+/** The animated element's variables: its progress, one per animation, and its own name. */
+interface Names {
+  readonly base: string;
+  readonly progress: (index: number) => string;
+}
+
+const namesOf = (name: string, count: number): Names => {
+  const base = camel(name);
+  return {
+    base,
+    progress: (i) => (count > 1 ? `${base}${i + 1}` : base),
+  };
+};
+
+/**
+ * Which animation holds each field: the code reads the field from the one that started last, as
+ * the editor draws it. Several on one field are chosen between in order of their starts.
+ */
+const holdersOf = (resolved: readonly Resolved[], field: Field) =>
+  resolved
+    .filter((r) => r.fields[field])
+    .sort((a, b) => a.start - b.start || a.index - b.index);
+
+// ── Reanimated ───────────────────────────────────────────────────────────────────────────────
+
+/** One play of a transition towards `target` (0 or 1) through the animation's stops. */
+const reanimatedPlay = (animation: Animation, target: 0 | 1) => {
+  const t = animation.transition;
+  if (t.type === "spring") {
+    const { damping, mass, stiffness } = springPhysics(t);
+    return `withSpring(${target}, { damping: ${round(damping)}, mass: ${mass}, stiffness: ${round(stiffness)} })`;
+  }
+  if (t.type === "instant") {
+    return `withTiming(${target}, { duration: 0 })`;
+  }
+  const easing = `Easing.bezier(${curveOf(t).join(", ")})`;
+  const length = durationOf(t);
+  const stops = stopTimes(animation.via);
+  const way = target === 1 ? stops.slice(1) : [...stops].reverse().slice(1);
+  let from = target === 1 ? 0 : 1;
+  const steps = way.map((to) => {
+    const step = `withTiming(${round(to, 3)}, { duration: ${round(Math.abs(to - from) * length, 0)}, easing: ${easing} })`;
+    from = to;
+    return step;
+  });
+  return steps.length === 1
+    ? (steps[0] as string)
+    : `withSequence(${steps.join(", ")})`;
+};
+
+const hold = (target: 0 | 1, gap: number) =>
+  `withDelay(${round(gap, 0)}, withTiming(${target}, { duration: 0 }))`;
+
+/** The Reanimated call that drives an animation's progress: its plays, repeats and delay. */
+export const reanimatedDrive = (animation: Animation) => {
+  const { count, gap, mirror } = repeatOf(animation);
+  const forward = reanimatedPlay(animation, 1);
+  const plays = count === Number.POSITIVE_INFINITY ? -1 : count;
+  let call = forward;
+  if (count > 1 && mirror) {
+    const back = reanimatedPlay(animation, 0);
+    const cycle = [
+      forward,
+      ...(gap > 0 ? [hold(1, gap)] : []),
+      back,
+      ...(gap > 0 ? [hold(0, gap)] : []),
+    ];
+    const pairs = plays === -1 ? -1 : Math.floor(plays / 2);
+    call = `withRepeat(withSequence(${cycle.join(", ")}), ${pairs})`;
+    if (plays !== -1 && plays % 2 === 1) {
+      call = `withSequence(${call}, ${forward})`;
+    }
+  } else if (count > 1) {
+    const cycle = [
+      "withTiming(0, { duration: 0 })",
+      forward,
+      ...(gap > 0 ? [hold(1, gap)] : []),
+    ];
+    call = `withRepeat(withSequence(${cycle.join(", ")}), ${plays})`;
+  }
+  const delay = animation.delay ?? 0;
+  return delay > 0 ? `withDelay(${round(delay, 0)}, ${call})` : call;
+};
+
+/** One field interpolated from its animation's progress, in Reanimated. */
+const reanimatedValue = (
+  progress: string,
+  field: Field,
+  stops: FieldStops<unknown>
+) => {
+  if (COLOR_FIELDS.includes(field as (typeof COLOR_FIELDS)[number])) {
+    return `interpolateColor(${progress}.value, ${times(stops)}, ${list(stops.values, field)})`;
+  }
+  const clamp = field === "opacity" ? ", Extrapolation.CLAMP" : "";
+  return `interpolate(${progress}.value, ${times(stops)}, ${list(stops.values, field)}${clamp})`;
+};
+
+/**
+ * A field read from whichever of its animations started last: a later one holds it once its
+ * progress has left 0, in the order they start.
+ */
+const heldValue = (
+  holders: readonly Resolved[],
+  field: Field,
+  names: Names,
+  value: (progress: string, stops: FieldStops<unknown>) => string,
+  started: (progress: string) => string
+) => {
+  const parts = holders.map((r) => ({
+    progress: names.progress(r.index),
+    stops: r.fields[field] as FieldStops<unknown>,
+  }));
+  const [first, ...later] = parts;
+  if (!first) {
+    return "";
+  }
+  return later.reduceRight(
+    (rest, p) =>
+      `${started(p.progress)} ? ${value(p.progress, p.stops)} : ${rest}`,
+    value(first.progress, first.stops)
+  );
+};
+
+const RN_TRANSFORM: Partial<Record<Field, string>> = {
+  rotate: "rotate",
+  rotateX: "rotateX",
+  rotateY: "rotateY",
+  scale: "scale",
+  scaleX: "scaleX",
+  scaleY: "scaleY",
+  x: "translateX",
+  y: "translateY",
+};
+
+const RN_STYLE: Partial<Record<Field, string>> = {
+  borderColor: "borderColor",
+  color: "color",
+  fill: "backgroundColor",
+  height: "height",
+  opacity: "opacity",
+  radius: "borderRadius",
+  width: "width",
+};
+
+/** In the order a transform list turns them: moved, turned, then scaled. */
+const TRANSFORM_ORDER: readonly Field[] = [
+  "x",
+  "y",
+  "rotate",
+  "rotateX",
+  "rotateY",
+  "scale",
+  "scaleX",
+  "scaleY",
+];
+
+const DEGREES = new Set<Field>(["rotate", "rotateX", "rotateY"]);
+
+/** A text's words from its stops: the stop reached holds until the next. */
+const switchedText = (
+  progress: string,
+  stops: FieldStops<unknown>,
+  read: (p: string) => string,
+  write: (words: string) => string = (words) => JSON.stringify(words)
+) => {
+  const pairs = stops.times.map((t, i) => ({ t, v: String(stops.values[i]) }));
+  const [first, ...rest] = pairs;
+  // The latest stop reached is tested first, so the words held are the last ones passed.
+  return rest.reduce(
+    (earlier, { t, v }) =>
+      `${read(progress)} >= ${round(t, 3)} ? ${write(v)} : ${earlier}`,
+    write(first?.v ?? "")
+  );
+};
+
+const countWords = (number: string, format: NumberFormat) => {
+  const group = format.group
+    ? `.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ${JSON.stringify(format.group)})`
+    : "";
+  const fraction =
+    format.decimals > 0
+      ? `\${${JSON.stringify(format.decimal)}}\${fraction}`
+      : "";
+  return {
+    lines: [
+      `const [whole, fraction] = Math.abs(${number}).toFixed(${format.decimals}).split(".");`,
+      `return \`${inTemplate(format.prefix)}\${${number} < 0 ? "-" : ""}\${whole${group}}${fraction}${inTemplate(format.suffix)}\`;`,
+    ],
+  };
+};
+
+/** A function, in the code, writing the count `n` with a text's decimals and separators. */
+const NUMBER_IN_WORDS = [
+  "const written = (decimals: number, group: string, decimal: string) => {",
+  '  const [whole, fraction] = Math.abs(n).toFixed(decimals).split(".");',
+  `  return \`\${n < 0 ? "-" : ""}\${whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, group)}\${fraction ? decimal + fraction : ""}\`;`,
+  "};",
+];
+
+/** Words with the count written where their number is, or the words as they are without one. */
+const countIn = (words: string) => {
+  const format = numberFormatOf(words);
+  if (!format) {
+    return JSON.stringify(words);
+  }
+  const call = `written(${format.decimals}, ${JSON.stringify(format.group)}, ${JSON.stringify(format.decimal)})`;
+  return `\`${inTemplate(format.prefix)}\${${call}}${inTemplate(format.suffix)}\``;
+};
+
+/** What a count or a text change needs besides the fields: the text it counts in. */
+export interface CodeContext {
+  /** How the text writes its number, for a count. */
+  readonly count?: NumberFormat;
+}
+
+/** The element's animations as React Native Reanimated code. */
+export const reanimatedCode = (
+  name: string,
+  resolved: readonly Resolved[],
+  context: CodeContext = {}
+) => {
+  const names = namesOf(name, resolved.length);
+  const v = names.base;
+  const started = (p: string) => `${p}.value !== 0`;
+  const fieldValue = (field: Field) =>
+    heldValue(
+      holdersOf(resolved, field),
+      field,
+      names,
+      (p, stops) => reanimatedValue(p, field, stops),
+      started
+    );
+  const moved = (field: Field) => holdersOf(resolved, field).length > 0;
+  const style = Object.entries(RN_STYLE)
+    .filter(([field]) => moved(field as Field))
+    .map(([field, key]) => `${key}: ${fieldValue(field as Field)}`);
+  const transform = TRANSFORM_ORDER.filter(moved).map((field) =>
+    DEGREES.has(field)
+      ? `{ ${RN_TRANSFORM[field]}: \`\${${fieldValue(field)}}deg\` }`
+      : `{ ${RN_TRANSFORM[field]}: ${fieldValue(field)} }`
+  );
+  if (moved("rotateX") || moved("rotateY")) {
+    transform.unshift(`{ perspective: ${perspectiveOf(resolved)} }`);
+  }
+  if (transform.length > 0) {
+    style.push(`transform: [\n      ${transform.join(",\n      ")},\n    ]`);
+  }
+  const lines = [
+    `// ${name}`,
+    ...resolved.map(
+      (r) => `const ${names.progress(r.index)} = useSharedValue(0);`
+    ),
+  ];
+  if (style.length > 0) {
+    lines.push(
+      `const ${v}Style = useAnimatedStyle(() => ({`,
+      ...style.map((line) => `    ${line},`),
+      "}));"
+    );
+  }
+  const words = textCode(resolved, names, context, (p) => `${p}.value`);
+  if (words) {
+    lines.push(
+      `const ${v}Text = useDerivedValue(() => {`,
+      ...words.map((line) => `  ${line}`),
+      "});",
+      "// Shown on the UI thread by an Animated.createAnimatedComponent(TextInput), editable={false}:",
+      `const ${v}TextProps = useAnimatedProps(() => ({ text: ${v}Text.value, defaultValue: ${v}Text.value }));`
+    );
+  }
+  lines.push(
+    "// When the screen plays:",
+    ...resolved.map(
+      (r) =>
+        `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`
+    )
+  );
+  return lines.join("\n");
+};
+
+/** The body of the function that gives a text's words, or none when its words stay. */
+const textCode = (
+  resolved: readonly Resolved[],
+  names: Names,
+  context: CodeContext,
+  read: (progress: string) => string
+): string[] | undefined => {
+  const text = holdersOf(resolved, "text").at(-1);
+  const count = holdersOf(resolved, "count").at(-1);
+  const counted = count?.fields.count as FieldStops<unknown> | undefined;
+  const number =
+    count && counted
+      ? `interpolate(${read(names.progress(count.index))}, ${times(counted)}, ${list(counted.values, "count")})`
+      : undefined;
+  if (text?.fields.text) {
+    const stops = text.fields.text as FieldStops<unknown>;
+    const progress = names.progress(text.index);
+    if (number === undefined) {
+      return [`return ${switchedText(progress, stops, read)};`];
+    }
+    // Words holding a number show the count in it, written as those words write it.
+    return [
+      `const n = ${number};`,
+      ...NUMBER_IN_WORDS,
+      `return ${switchedText(progress, stops, read, countIn)};`,
+    ];
+  }
+  if (number !== undefined && context.count) {
+    return [`const n = ${number};`, ...countWords("n", context.count).lines];
+  }
+};
+// ── Motion ───────────────────────────────────────────────────────────────────────────────────
+
+/** An animation's transition as Motion's options for its progress: its repeat and delay with it. */
+export const motionOptions = (animation: Animation) => {
+  const t = animation.transition;
+  const parts: string[] = [];
+  if (t.type === "spring") {
+    const { damping, mass, stiffness } = springPhysics(t);
+    parts.push(
+      `type: "spring"`,
+      `stiffness: ${round(stiffness)}`,
+      `damping: ${round(damping)}`,
+      `mass: ${mass}`
+    );
+  } else if (t.type === "ease") {
+    parts.push(
+      `duration: ${seconds(durationOf(t))}`,
+      `ease: [${curveOf(t).join(", ")}]`
+    );
+    if (animation.via?.length) {
+      parts.push(
+        `times: [${stopTimes(animation.via)
+          .map((x) => round(x, 3))
+          .join(", ")}]`
+      );
+    }
+  } else {
+    parts.push("duration: 0");
+  }
+  const { count, gap, mirror } = repeatOf(animation);
+  if (count > 1) {
+    parts.push(
+      `repeat: ${count === Number.POSITIVE_INFINITY ? "Infinity" : count - 1}`
+    );
+    if (mirror) {
+      parts.push(`repeatType: "mirror"`);
+    }
+    if (gap > 0) {
+      parts.push(`repeatDelay: ${seconds(gap)}`);
+    }
+  }
+  const delay = animation.delay ?? 0;
+  if (delay > 0) {
+    parts.push(`delay: ${seconds(delay)}`);
+  }
+  return `{ ${parts.join(", ")} }`;
+};
+
+const MOTION_STYLE: Partial<Record<Field, string>> = {
+  borderColor: "borderColor",
+  color: "color",
+  fill: "backgroundColor",
+  height: "height",
+  opacity: "opacity",
+  radius: "borderRadius",
+  rotate: "rotate",
+  rotateX: "rotateX",
+  rotateY: "rotateY",
+  scale: "scale",
+  scaleX: "scaleX",
+  scaleY: "scaleY",
+  width: "width",
+  x: "x",
+  y: "y",
+};
+
+/** What an ease's progress is animated through: its stops, or straight to 1. */
+const motionTarget = (animation: Animation) =>
+  animation.transition.type === "ease" && animation.via?.length
+    ? `[${stopTimes(animation.via)
+        .map((t) => round(t, 3))
+        .join(", ")}]`
+    : "1";
+
+/** The element's animations as Motion for React (`motion/react`). */
+export const motionCode = (
+  name: string,
+  resolved: readonly Resolved[],
+  context: CodeContext = {}
+) => {
+  const names = namesOf(name, resolved.length);
+  const v = names.base;
+  const started = (p: string) => `${p}.get() !== 0`;
+  const lines = [
+    `// ${name}`,
+    ...resolved.map(
+      (r) => `const ${names.progress(r.index)} = useMotionValue(0);`
+    ),
+  ];
+  const style: string[] = [];
+  for (const [field, key] of Object.entries(MOTION_STYLE) as [
+    Field,
+    string,
+  ][]) {
+    const holders = holdersOf(resolved, field);
+    if (holders.length === 0) {
+      continue;
+    }
+    const own = `${v}${capital(key)}`;
+    if (holders.length === 1) {
+      const r = holders[0] as Resolved;
+      const stops = r.fields[field] as FieldStops<unknown>;
+      const clamp = field === "opacity" ? "" : ", { clamp: false }";
+      lines.push(
+        `const ${own} = useTransform(${names.progress(r.index)}, ${times(stops)}, ${list(stops.values, field)}${clamp});`
+      );
+    } else {
+      const value = heldValue(
+        holders,
+        field,
+        names,
+        (p, stops) =>
+          `transform(${p}.get(), ${times(stops)}, ${list(stops.values, field)})`,
+        started
+      );
+      lines.push(`const ${own} = useTransform(() => ${value});`);
+    }
+    style.push(`${key}: ${own}`);
+  }
+  if (
+    holdersOf(resolved, "rotateX").length +
+      holdersOf(resolved, "rotateY").length >
+    0
+  ) {
+    style.push(`transformPerspective: ${perspectiveOf(resolved)}`);
+  }
+  const words = textCode(resolved, names, context, (p) => `${p}.get()`);
+  if (words) {
+    lines.push(
+      `const ${v}Text = useTransform(() => {`,
+      ...words
+        .map((line) => line.replace(/\binterpolate\(/g, "transform("))
+        .map((line) => `  ${line}`),
+      "});"
+    );
+  }
+  lines.push(
+    "useEffect(() => {",
+    "  const controls = [",
+    ...resolved.map(
+      (r) =>
+        `    animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)}),`
+    ),
+    "  ];",
+    "  return () => controls.forEach((c) => c.stop());",
+    "}, []);",
+    "",
+    `<motion.div style={{ ${style.join(", ")} }}>${words ? `{${v}Text}` : ""}</motion.div>`
+  );
+  return lines.join("\n");
+};

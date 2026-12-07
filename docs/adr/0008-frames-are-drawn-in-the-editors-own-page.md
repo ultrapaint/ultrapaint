@@ -1,0 +1,126 @@
+# Frames are drawn in the editor's own page
+
+Every frame the editor shows (a page on the canvas, its views, the presentation, a board, a
+component's matrix, a picture) is a shadow root of the editor's own page, drawn by the editor's
+React from a design document. There is no iframe, no preview server and no code of the
+repository's in the editor, and pictures, exports and the canvas's speed all follow from that.
+
+## A frame is a shadow root, and one stylesheet serves them all
+
+A frame holds a body element and a root element as an iframe's document would, and is
+`contain: strict` and a query container of its size (`@container ed-frame`). The design's
+stylesheet (the design system's tokens, the looks of the system components) is set once on the
+preview and adopted by every shadow root, rewritten for a frame: the document's root and body
+become the host and the body element, media queries on the window's width become container
+queries, the window's units the frame's. Font faces and registered properties go to the editor's
+document, the only place they work.
+
+Nothing of the repository's runs in a frame (ADR 0015): the frames draw the system components,
+so a project with no code designs, and a design opens without its toolchain. The cost: the
+frames share the editor's main thread and module realm, so a store made at module level is the
+same in every frame; only an iframe would keep them apart, and iframes cost a cold load per frame
+and a process of messages for every hover, hit test and measure.
+
+## The preview core knows the DOM, and the renderer draws through one seam
+
+`packages/preview-core` owns a frame's host (`frame-host`, its one writer), hit tests,
+rectangles, measures, text edits and pictures, answered directly and in the page's own pixels
+whatever the canvas's zoom. Drawing a design document is the renderer's, mounted through one
+seam, `RenderToCanvas`: `packages/renderer-react` in the editor, a scripted renderer in the tests.
+The core knows nothing of React. The editor says how a frame is shown (class, style, title,
+whether it takes input, whether it is away, whether it is still); the core writes it, and keeps
+what a page writes to its `<html>` and `<body>` apart from the editor's.
+
+The framework packages no longer build or serve anything for the frames: `framework-react-vite`
+only detects a repository and scaffolds one for the setup (ADR 0001).
+
+## The canvas is inert while designing
+
+A frame takes no focus and no events while designing: the editor selects through the core's hit
+test, and its shortcuts, paste and wheel ignore what comes from inside a frame. Interact mode and
+the presentation lift `inert`, and the system components behave as in an application, each kept
+to its frame: a press, a focus or an Escape elsewhere closes nothing of it. A popup's viewport is
+its frame (`frame-viewport.ts`), so it sits where its page puts it whatever the camera does.
+
+## A frame drawn once keeps its page, and the camera stays out of React
+
+A frame that leaves the screen is parked, not unmounted (`editor-frame.ts`): its host is skipped
+by the browser (`content-visibility: hidden`) at the size it had, so it comes back without being
+laid out or drawn again; a canvas switched away from or the presentation opened parks its frames
+too. `PARKED_MAX` (32) are kept, the one not seen longest going first. New frames draw
+`LOADING_MAX` (3) at a time, nearest the middle of the screen first. A frame is never told to
+draw again what it already shows.
+
+The camera is kept out of React (`canvas/camera.ts`): a pan or zoom writes the layer's style once
+a frame and promotes it with `will-change` only while it moves. What keeps its size on screen
+reads the zoom from `--inv`, pinned above each host so a zoom does not restyle the hosts, whose
+`:host` rules carry every token; what computes with the zoom subscribes to it alone (`useInv`).
+The canvas renders again only when the set of frames near the screen changes. The cost: a parked
+frame holds its memory. `pnpm bench:canvas` measures all of it against a running `pnpm dev`.
+
+## The canvas's ground is a layer of its own, and its frames are still while they are pictures
+
+The canvas's ground (`canvas-ground.tsx`) is a compositor layer of its own at rest, so a change
+outside it (a streamed chat line, a key in the composer) repaints a layer without the frames. The
+ground itself never moves, so its pictures stay sharp. Containment and a layer per frame were
+measured and gained nothing or cost more.
+
+A frame of the page canvas (a page's, a variation's beside it) is still while it is a picture
+(`FrameShown.still`, the host's `data-ed-still`, opened with `stillAsPicture`): out of interact
+mode its animations finish at once and its transitions are cut. A running animation makes the
+browser composite apart everything that may overlap it, a cost paid at every change anywhere in
+the editor. The cost accepted: a design's animation moves only in interact mode, the presentation
+and the boards, and one without a forwards fill shows as if it had none; switching interact mode
+restyles every frame once. The shimmer of a node an agent is rewriting moves everywhere.
+
+## A picture is drawn in the editor, by snapdom, in a background tab too
+
+The server has no browser: `get_screenshot`, the review's pictures, page PNGs, Export screens and
+the Library ask an open editor to draw a picture, in a frame nobody sees (ADR 0009). `pictureOf`
+(preview-core's `picture.ts`) draws it with snapdom (`@zumer/snapdom`, pinned), which waits on no
+animation frame, so a picture comes from a tab in the background as from one in front. Nothing is
+cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet change
+under the same URL. A release of snapdom is taken on purpose, its pictures compared again.
+
+## Considered options
+
+Patching html-to-image's wait on an animation frame (slower, and further from the page); keeping
+the renderer awake in the background (`backgroundThrottling`, the desktop app only); a renderer
+without a browser, which cannot draw the editor's React components; the desktop app's
+`capturePage`, which a browser lacks.
+
+## A picture's files from the web come through the server
+
+The desktop app's page connects only to its own servers (ADR 0005), and a picture embeds every
+image and web font it draws. So snapdom fetches a file of another origin through the server's
+`GET /api/remote-file?url=` (`REMOTE_FILE_ROUTE`, `RemoteFiles`, `useProxy`): an image, a font,
+or a stylesheet (a font at its path served as `application/octet-stream` too), nothing else. It
+takes `http` and `https` only, waits 10 seconds, answers at most 20 MB, keeps up to 256 files of
+at most 1 MB each for the server's life, asks with a browser's `User-Agent` (so a font host sends
+small subset files), and answers the editor alone (`fromEditor`). The canvas keeps loading its
+images directly; only pictures go through the route. One route serves every fetch because
+snapdom takes one proxy; widening the desktop app's `connect-src` would undo ADR 0005.
+
+An image a picture cannot have is drawn as the canvas draws one it cannot load: a mask or a
+fill's image clear, a photo grey (`drawUntaken`, `fallbackURL`), never a square of an icon's
+tint. The picture names them (`undrawn`, found by fetching each image alongside, `undrawnIn`),
+and `get_screenshot` adds one line saying so. A font that cannot be had falls back silently.
+
+## A canvas exports its screens as PNG files at 2×
+
+A picture request has a scale (`ScreenshotRequest.scale`); an export always draws at
+`EXPORT_SCALE` (2), since its files are for people, and the pictures an agent looks at stay at 1×
+to keep their cost. One shared rule (contracts' `screen-export`, `screensOf`) says what an
+export takes: every width a page is drawn at, its frame's then each view's, in the canvas's
+reading order (`readingOrder`: rows top to bottom, each left to right), named
+`<nn>-<page>@<width>.png`, a page that cannot be drawn keeping its number so the gap shows. No
+dialog picks widths or scale: the canvas already says which widths the designer draws.
+
+The person's Export screens… draws in the browser and downloads one uncompressed zip (`zipOf`),
+reading layouts and documents from the server, so a canvas not on screen exports too. An agent's
+export is `get_screenshot`'s `saveTo`, a folder inside the repository, since a new tool would not
+fit the MCP tool budget (ADR 0003). Each file is marked (a PNG text chunk, `ultrapaint-export`),
+and a file of the same name without the mark is never written over. `get_screenshot` stays a
+read, so a client that asks before every non-read tool does not ask before every picture; the
+cost is that a read-only client lets an agent write export PNGs into the repository.
+`pagePngs` is apart: a picture kept beside each page file, the repository's history, at 1×.

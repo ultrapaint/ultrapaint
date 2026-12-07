@@ -1,0 +1,16 @@
+node_modules
+dist
+.vite
+.cache
+.ultrapaint
+.env
+*.log
+.DS_Store
+coverage
+# The desktop app staged for Electron, and its installers.
+apps/desktop/build
+apps/desktop/release
+# Ultrapaint Dev's Mac app and the run it opens with, made by pnpm desktop:dev (ADR 0005).
+apps/desktop/.dev-app
+# Claude Code's worktrees: checkouts of this repository, each with a root biome.json.
+.claude/worktrees/

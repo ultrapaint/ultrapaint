@@ -1,0 +1,54 @@
+# A release ships the desktop app, the Homebrew cask and the npm command together
+
+One workflow (`release.yml`) cuts a release: the command's package, the desktop app for macOS and
+Linux with their update feeds, the package on npm and the cask in the tap. Nothing is published
+that a person could update to before all of it is there.
+
+## A release carries every build before it is published
+
+The workflow drafts the GitHub release, attaches the command's package (by version, and as
+`ultrapaint.tgz` so `releases/latest/download/ultrapaint.tgz` always finds it), an AppImage and a
+deb for Linux x64, a dmg and a zip for macOS on Apple silicon, and `latest-*.yml`, then publishes
+it. Windows, Intel Macs and Linux on arm64 get no build: agents would run unscoped on Windows, and
+there is no runner for the others.
+
+## The macOS app is signed and notarized, and a release fails without its secrets
+
+electron-builder signs every executable with the Developer ID and the hardened runtime, notarizes
+and staples, from five repository secrets (`MAC_CERTIFICATE_P12`, `MAC_CERTIFICATE_PASSWORD`,
+`APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`). The macOS job fails when they are
+missing and verifies the result before attaching it. The entitlements
+(`apps/desktop/resources/entitlements.mac.plist`) allow JIT, unsigned executable memory and native
+modules of any signer, which V8 and Node need; the server and adapters inherit them, running on
+the app's binary. A build without `CSC_LINK` (a fork, a local `pnpm desktop:build`) stays
+unsigned.
+
+## The app updates itself from GitHub, and swaps its own bundle on macOS
+
+`Updater` asks GitHub at start, every hour and as About opens (`checkNow`) for the releases since
+the one running, with their notes. The macOS app downloads the zip, checks it against
+`latest-mac.yml`, unpacks it with `ditto`, and on restart a script puts the new bundle where the
+running one is. It keeps this swap rather than Squirrel, though signed, because it already works,
+is one way for every copy, and lets an unsigned copy update to a signed release. An AppImage
+updates through electron-updater; a deb, or a copy that cannot replace itself, is downloaded by
+hand, saying why. About says only what its own check found (`UpdateCheck`): "Up to date" never
+stands for a check that failed or never ran.
+
+A release's notes end at `<!-- install -->`: what comes before is what the app shows, written by
+`scripts/release-notes.ts` from the `feat:` and `fix:` commits since the last release.
+
+## The command is published to npm as `ultrapaint`
+
+The workflow's last job publishes the same tarball to npm with provenance, before the GitHub
+release is published, so a release is never out without its package; a version already on npm is
+left alone. Trusted publishing authenticates it (`NPM_TOKEN` only for the first publish). A
+version cannot be published twice, so a release failing after the npm step is finished by
+re-running the last job, never by re-releasing the version.
+
+## The release starts the tap's workflow
+
+The cask lives in `ultrapaint/homebrew-tap`, whose `follow.yml` rewrites its version and checksum,
+hourly and on dispatch. After publishing, the release starts it with `HOMEBREW_TAP_TOKEN`, a
+fine-grained token that can run the tap's workflows but not write the cask. A failed start only
+warns: the release has worked and the tap's schedule catches up. The token expires yearly. The cask says `auto_updates true`, so
+`brew upgrade` leaves an app that updated itself alone; it links the command (ADR 0005).

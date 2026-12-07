@@ -1,0 +1,47 @@
+{
+  "name": "@ultrapaint/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "ultrapaint": "./src/bin.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "dev": "tsx watch --clear-screen=false src/bin.ts",
+    "skills": "node scripts/skills.ts",
+    "start": "tsx src/bin.ts",
+    "test": "vitest run --maxWorkers=50% --reporter=default --reporter=./src/testing/skips-reporter.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@google/design.md": "0.4.0",
+    "@ultrapaint/acp": "workspace:*",
+    "@ultrapaint/contracts": "workspace:*",
+    "@ultrapaint/design-document": "workspace:*",
+    "@ultrapaint/design-md": "workspace:*",
+    "@ultrapaint/figma-import": "workspace:*",
+    "@ultrapaint/framework-api": "workspace:*",
+    "@ultrapaint/framework-react-vite": "workspace:*",
+    "@ultrapaint/shared": "workspace:*",
+    "@ultrapaint/style-tailwind-v4": "workspace:*",
+    "@ultrapaint/system-components": "workspace:*",
+    "effect": "catalog:",
+    "ignore": "^7.0.14",
+    "launch-editor": "2.14.2",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@ultrapaint/client-runtime": "workspace:*",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.13",
+    "typescript": "7.0.2",
+    "vitest": "^5.0.1"
+  }
+}

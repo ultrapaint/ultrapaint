@@ -1,0 +1,101 @@
+import { Schema } from "effect";
+import { DesignNode } from "./document.ts";
+import { RenderMode } from "./preview.ts";
+
+/**
+ * Where the server answers with a file from the web, an image or a web font, for a picture the
+ * editor takes (`?url=`, ADR 0008, ADR 0008): the desktop app's page connects to nothing but its
+ * own servers (ADR 0005).
+ */
+export const REMOTE_FILE_ROUTE = "/api/remote-file";
+
+/**
+ * A picture an agent asked for. The server has no browser: it asks the editors that are open
+ * to draw the node with the preview, and the first that manages answers.
+ */
+export const ScreenshotRequest = Schema.Struct({
+  /** Canvas whose own assets relative image paths are looked for in first. */
+  canvas: Schema.String,
+  /**
+   * Whether the editor also measures the page it draws, for the review's picture (ADR 0020): the
+   * rendered checks' findings come back with the picture.
+   */
+  checks: Schema.optional(Schema.Boolean),
+  /** The viewport, in CSS pixels: a page is drawn at its frame's size. */
+  height: Schema.Number,
+  /** `page` draws a page as a window shows it; `fit` a node on the canvas at its own size. */
+  mode: RenderMode,
+  /** The node the picture is cropped to, drawn in place inside `root`; all of it when absent. */
+  nodeId: Schema.optional(Schema.String),
+  requestId: Schema.String,
+  root: DesignNode,
+  /**
+   * Image pixels to a CSS pixel: 2 for the screens a person exports (ADR 0008). Absent for the
+   * frame's own, 1 for a whole page, as an agent's picture, the review's and `pagePngs` take.
+   */
+  scale: Schema.optional(Schema.Number),
+  /**
+   * The theme it is drawn in, over the canvas's (ADR 0011): a page's own, or a view's. One the
+   * design system does not have is drawn in its default; the canvas's when absent.
+   */
+  theme: Schema.optional(Schema.String),
+  width: Schema.Number,
+});
+export type ScreenshotRequest = typeof ScreenshotRequest.Type;
+
+/** Where a finding is: CSS pixels from the drawn page's top left corner. */
+export const FindingBox = Schema.Struct({
+  height: Schema.Number,
+  width: Schema.Number,
+  x: Schema.Number,
+  y: Schema.Number,
+});
+export type FindingBox = typeof FindingBox.Type;
+
+/**
+ * What a check measured on the page the editor drew (ADR 0020), `@ultrapaint/design-checks` on
+ * its frame: two groups stacked closer than `ratio` times the gap between the lines of the one
+ * below, named by their first words; or a list whose rounded or filled rows of `rowHeight` touch.
+ */
+export const RenderedFinding = Schema.Union([
+  Schema.Struct({
+    above: Schema.String,
+    below: Schema.String,
+    /** From the last line of the group above to the first of the group below. */
+    between: Schema.Number,
+    /** Both groups. */
+    box: FindingBox,
+    kind: Schema.Literal("groups-apart"),
+    /** How many times `within` the gap should be at least: 3 for groups of rows, else 2. */
+    ratio: Schema.Number,
+    /** The median gap between the lines of the group below. */
+    within: Schema.Number,
+  }),
+  Schema.Struct({
+    box: FindingBox,
+    kind: Schema.Literal("touching-rows"),
+    /** The list, by its first words. */
+    list: Schema.String,
+    rowHeight: Schema.Number,
+  }),
+]);
+export type RenderedFinding = typeof RenderedFinding.Type;
+
+/** An editor's answer: the picture, or why it could not draw one. */
+export const ScreenshotResult = Schema.Struct({
+  /** PNG data URL. */
+  dataUrl: Schema.optional(Schema.String),
+  /**
+   * With a picture asked with `checks`, what the checks measured on it; absent from an editor
+   * that does not measure, or when its measuring failed: the picture stands alone.
+   */
+  findings: Schema.optional(Schema.Array(RenderedFinding)),
+  problem: Schema.optional(Schema.String),
+  requestId: Schema.String,
+  /**
+   * The images the picture could not draw, by the design's `src` or `url()` (ADR 0008): a mask
+   * drawn clear, anything else grey. Absent when it drew them all.
+   */
+  undrawn: Schema.optional(Schema.Array(Schema.String)),
+});
+export type ScreenshotResult = typeof ScreenshotResult.Type;

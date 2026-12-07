@@ -1,0 +1,899 @@
+{
+  "items": {
+    "chat/1-running.page.json": {
+      "implemented": {
+        "at": 1795453973314,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "2eded2eda05c9cf4",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/2-done.page.json": {
+      "implemented": {
+        "at": 1795453974313,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "b409d415f65baf38",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/3-review-open.page.json": {
+      "implemented": {
+        "at": 1795453974903,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-review.tsx": "ae7a9d2c2cb563ad",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "92add5060c8d894e",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-review.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/4-activity-open.page.json": {
+      "implemented": {
+        "at": 1795453975591,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "0112a95ad00b4781",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/5-question.page.json": {
+      "implemented": {
+        "at": 1795456191184,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-questions.tsx": "77ca5d4d5aa18330",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "ebe09feedeefe26e",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-questions.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/6-skill-menu.page.json": {
+      "implemented": {
+        "at": 1795456177015,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "29fcce8396f86789",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/7-review-menu.page.json": {
+      "implemented": {
+        "at": 1795457163975,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/review-level.tsx": "362aa55540e6414a",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "5369bae6563d02f8",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/review-level.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/8-header-menu.page.json": {
+      "implemented": {
+        "at": 1795456149953,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "878d33477358f01e",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "chat/9-no-skill.page.json": {
+      "implemented": {
+        "at": 1795453977099,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "57be40604a4688ee",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "loading/1a-opening.page.json": {
+      "implemented": {
+        "at": 1795452815993,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "0975147c72fb8519",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/1b-taking-longer.page.json": {
+      "implemented": {
+        "at": 1795452816326,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "f0f6da5592f36694",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/2a-switching.page.json": {
+      "implemented": {
+        "at": 1795452816653,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "111d9cc808956699",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/3a-ssh.page.json": {
+      "implemented": {
+        "at": 1795452817055,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "3c4bd4c5221a44a3",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/3b-ssh-log.page.json": {
+      "implemented": {
+        "at": 1795452817373,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "6a64a0b31a0cb1aa",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/3c-ssh-failed.page.json": {
+      "implemented": {
+        "at": 1795456147927,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "97f2486c36777858",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "loading/4a-in-the-browser.page.json": {
+      "implemented": {
+        "at": 1795452818017,
+        "code": {
+          "apps/web/src/components/opening-splash.tsx": "7a6380444df8299f",
+          "apps/web/src/state/editor-opening.ts": "5a34099e4500a98f",
+          "packages/contracts/src/opening.ts": "e507fe4294d19c7e"
+        },
+        "design": "5554dc3c407023ba",
+        "files": [
+          "apps/web/src/components/opening-splash.tsx",
+          "apps/web/src/state/editor-opening.ts",
+          "packages/contracts/src/opening.ts"
+        ]
+      }
+    },
+    "onboarding/1a-start.page.json": {
+      "implemented": {
+        "at": 1795456148167,
+        "code": {
+          "apps/web/src/welcome.tsx": "ae556ba6097d22cc"
+        },
+        "design": "ba0486cceb97d088",
+        "files": [
+          "apps/web/src/welcome.tsx"
+        ]
+      }
+    },
+    "onboarding/1b-first-screen.page.json": {
+      "implemented": {
+        "at": 1795456149049,
+        "code": {
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "8c0c366c6f6ca205",
+        "files": [
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/1c-a-folder-that-is-already-a-project.page.json": {
+      "implemented": {
+        "at": 1795456148391,
+        "code": {
+          "apps/web/src/welcome.tsx": "ae556ba6097d22cc"
+        },
+        "design": "d243528b4be59b3d",
+        "files": [
+          "apps/web/src/welcome.tsx"
+        ]
+      }
+    },
+    "onboarding/2a-start-pick-the-look.page.json": {
+      "implemented": {
+        "at": 1795456150396,
+        "code": {
+          "apps/web/src/welcome.tsx": "ae556ba6097d22cc"
+        },
+        "design": "42ac5102415446dd",
+        "files": [
+          "apps/web/src/welcome.tsx"
+        ]
+      }
+    },
+    "onboarding/2b-choose-a-look.page.json": {
+      "implemented": {
+        "at": 1795457165239,
+        "code": {
+          "apps/web/src/boards/look-boards.ts": "c0cc9d6390159aee",
+          "apps/web/src/panels/look-panel.tsx": "9761f089f98a3ce3"
+        },
+        "design": "98f989c42af1b0c2",
+        "files": [
+          "apps/web/src/boards/look-boards.ts",
+          "apps/web/src/panels/look-panel.tsx"
+        ]
+      }
+    },
+    "onboarding/2c-look-from-a-site.page.json": {
+      "implemented": {
+        "at": 1795456157369,
+        "code": {
+          "apps/web/src/boards/look-boards.ts": "c0cc9d6390159aee",
+          "apps/web/src/panels/look-panel.tsx": "9761f089f98a3ce3"
+        },
+        "design": "411092591dd3e616",
+        "files": [
+          "apps/web/src/boards/look-boards.ts",
+          "apps/web/src/panels/look-panel.tsx"
+        ]
+      }
+    },
+    "onboarding/2d-first-screen-in-the-chosen-look.page.json": {
+      "implemented": {
+        "at": 1795456156253,
+        "code": {
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "c6bba78ff2262773",
+        "files": [
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/3a-start-open-a-project.page.json": {
+      "implemented": {
+        "at": 1795456150827,
+        "code": {
+          "apps/web/src/welcome.tsx": "ae556ba6097d22cc"
+        },
+        "design": "8cfbbd4773b42553",
+        "files": [
+          "apps/web/src/welcome.tsx"
+        ]
+      }
+    },
+    "onboarding/3b-setting-up-the-project.page.json": {
+      "implemented": {
+        "at": 1795456157631,
+        "code": {
+          "apps/web/src/canvas/empty-state.tsx": "3d52814118d917f2",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "ef3a563c78e629ea",
+        "files": [
+          "apps/web/src/canvas/empty-state.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/3c-the-app-in-the-editor.page.json": {
+      "implemented": {
+        "at": 1795456148611,
+        "code": {
+          "apps/web/src/canvas/empty-state.tsx": "3d52814118d917f2",
+          "apps/web/src/panels/chat-list.tsx": "00cb13c5a58b0824"
+        },
+        "design": "93c40e726f98d31c",
+        "files": [
+          "apps/web/src/canvas/empty-state.tsx",
+          "apps/web/src/panels/chat-list.tsx"
+        ]
+      }
+    },
+    "onboarding/3d-design-system-not-made-yet.page.json": {
+      "implemented": {
+        "at": 1795456148823,
+        "code": {
+          "apps/web/src/panels/design-system-list.tsx": "fccea3da7745a1aa"
+        },
+        "design": "75e3fb861051346d",
+        "files": [
+          "apps/web/src/panels/design-system-list.tsx"
+        ]
+      }
+    },
+    "onboarding/3e-setting-up-in-the-background.page.json": {
+      "implemented": {
+        "at": 1795456151532,
+        "code": {
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "dbb60cbe1e43e7c0",
+        "files": [
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/3f-design-system-ready.page.json": {
+      "implemented": {
+        "at": 1795456149288,
+        "code": {
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "551c809ced0aaf2f",
+        "files": [
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/4a-a-request-in-the-opened-project.page.json": {
+      "implemented": {
+        "at": 1795456149731,
+        "code": {
+          "apps/web/src/canvas/empty-state.tsx": "3d52814118d917f2",
+          "apps/web/src/panels/chat-starters.tsx": "201c9b7cb5b9bcff",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "cb70690f02043e4d",
+        "files": [
+          "apps/web/src/canvas/empty-state.tsx",
+          "apps/web/src/panels/chat-starters.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "onboarding/4b-redesigning-a-page.page.json": {
+      "implemented": {
+        "at": 1795456149506,
+        "code": {
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "94ff1abedc952d53",
+        "files": [
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "projects/1-tabs.page.json": {
+      "implemented": {
+        "at": 1795453417066,
+        "code": {
+          "apps/web/src/components/project-icon.tsx": "13a3cf19bbe26bd4",
+          "apps/web/src/components/tab-strip.tsx": "38fe9930b84cfd4a"
+        },
+        "design": "1512c359456ad662",
+        "files": [
+          "apps/web/src/components/project-icon.tsx",
+          "apps/web/src/components/tab-strip.tsx"
+        ]
+      }
+    },
+    "projects/2a-new-tab.page.json": {
+      "implemented": {
+        "at": 1795453417621,
+        "code": {
+          "apps/web/src/components/project-icon.tsx": "13a3cf19bbe26bd4",
+          "apps/web/src/components/tab-strip.tsx": "38fe9930b84cfd4a"
+        },
+        "design": "0e302b31f637ec59",
+        "files": [
+          "apps/web/src/components/project-icon.tsx",
+          "apps/web/src/components/tab-strip.tsx"
+        ]
+      }
+    },
+    "projects/2b-project-menu.page.json": {
+      "implemented": {
+        "at": 1795453417924,
+        "code": {
+          "apps/web/src/components/project-menu.tsx": "47fb6855072863d0"
+        },
+        "design": "1ac086e3d9b7cef4",
+        "files": [
+          "apps/web/src/components/project-menu.tsx"
+        ]
+      }
+    },
+    "projects/3a-choose-icon.page.json": {
+      "implemented": {
+        "at": 1795453418182,
+        "code": {
+          "apps/web/src/panels/project-icon-dialogs.tsx": "a80ccb83191c5118"
+        },
+        "design": "2efe5e87bbf65295",
+        "files": [
+          "apps/web/src/panels/project-icon-dialogs.tsx"
+        ]
+      }
+    },
+    "projects/3b-choose-file.page.json": {
+      "implemented": {
+        "at": 1795453418451,
+        "code": {
+          "apps/web/src/panels/project-icon-dialogs.tsx": "a80ccb83191c5118"
+        },
+        "design": "f49365c79ebc86fe",
+        "files": [
+          "apps/web/src/panels/project-icon-dialogs.tsx"
+        ]
+      }
+    },
+    "projects/4-notice.page.json": {
+      "implemented": {
+        "at": 1795456157140,
+        "code": {
+          "apps/web/src/lib/project-notices.ts": "a3fcaae1c25dcf84"
+        },
+        "design": "2e144d25212bbe92",
+        "files": [
+          "apps/web/src/lib/project-notices.ts"
+        ]
+      }
+    },
+    "redesign/design-system-color.page.json": {
+      "implemented": {
+        "at": 1795456153833,
+        "code": {
+          "apps/web/src/boards/color-boards.ts": "cb65bf44e32d7b8b",
+          "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
+          "apps/web/src/panels/design-system-list.tsx": "fccea3da7745a1aa"
+        },
+        "design": "eed9f07e15ff4041",
+        "files": [
+          "apps/web/src/boards/color-boards.ts",
+          "apps/web/src/panels/board-inspector.tsx",
+          "apps/web/src/panels/design-system-list.tsx"
+        ]
+      }
+    },
+    "redesign/design.page.json": {
+      "implemented": {
+        "at": 1795456150613,
+        "code": {
+          "apps/web/src/panels/inspector.tsx": "6361228930cfcc22",
+          "apps/web/src/panels/layers.tsx": "9c45b3e9fd80f115"
+        },
+        "design": "05a375d5de761591",
+        "files": [
+          "apps/web/src/panels/inspector.tsx",
+          "apps/web/src/panels/layers.tsx"
+        ]
+      }
+    },
+    "redesign/library-app-component.page.json": {
+      "implemented": {
+        "at": 1795456152641,
+        "code": {
+          "apps/web/src/boards/library-boards.ts": "04f67b6c7c8bf03d",
+          "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
+          "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
+        },
+        "design": "a6f834917afbec17",
+        "files": [
+          "apps/web/src/boards/library-boards.ts",
+          "apps/web/src/panels/board-inspector.tsx",
+          "apps/web/src/panels/library.tsx"
+        ]
+      }
+    },
+    "redesign/library-button.page.json": {
+      "implemented": {
+        "at": 1795456157866,
+        "code": {
+          "apps/web/src/boards/library-boards.ts": "04f67b6c7c8bf03d",
+          "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
+          "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
+        },
+        "design": "f066c9745f77baba",
+        "files": [
+          "apps/web/src/boards/library-boards.ts",
+          "apps/web/src/panels/board-inspector.tsx",
+          "apps/web/src/panels/library.tsx"
+        ]
+      }
+    },
+    "redesign/library-insert.page.json": {
+      "implemented": {
+        "at": 1795456150176,
+        "code": {
+          "apps/web/src/panels/inspector.tsx": "6361228930cfcc22",
+          "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
+        },
+        "design": "cc655efd37784c3c",
+        "files": [
+          "apps/web/src/panels/inspector.tsx",
+          "apps/web/src/panels/library.tsx"
+        ]
+      }
+    },
+    "redesign/vibe-new-chat.page.json": {
+      "implemented": {
+        "at": 1795456155575,
+        "code": {
+          "apps/web/src/panels/chat-starters.tsx": "201c9b7cb5b9bcff",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "66cdf303dcdde197",
+        "files": [
+          "apps/web/src/panels/chat-starters.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "redesign/vibe-thread.page.json": {
+      "implemented": {
+        "at": 1795456151042,
+        "code": {
+          "apps/web/src/panels/composer-tray.tsx": "e6f003bb25d961d9",
+          "apps/web/src/panels/thread-composer.tsx": "ddfd00f067b11965",
+          "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "c927d6fb4a3f3aea",
+        "files": [
+          "apps/web/src/panels/composer-tray.tsx",
+          "apps/web/src/panels/thread-composer.tsx",
+          "apps/web/src/panels/thread-turn.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "redesign/vibe.page.json": {
+      "implemented": {
+        "at": 1795456151758,
+        "code": {
+          "apps/web/src/panels/chat-list.tsx": "00cb13c5a58b0824",
+          "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
+        },
+        "design": "03c9def9904bddfe",
+        "files": [
+          "apps/web/src/panels/chat-list.tsx",
+          "apps/web/src/panels/threads.tsx"
+        ]
+      }
+    },
+    "settings/about.page.json": {
+      "implemented": {
+        "at": 1795457677512,
+        "code": {
+          "apps/web/src/panels/settings-about.tsx": "21ba728e86ab4d41",
+          "apps/web/src/panels/settings-folders.tsx": "4a06948a5bfd5193",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "57332c2fd2d6ffd8",
+        "files": [
+          "apps/web/src/panels/settings-about.tsx",
+          "apps/web/src/panels/settings-folders.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/agents.page.json": {
+      "implemented": {
+        "at": 1795456158116,
+        "code": {
+          "apps/web/src/panels/settings-agents.tsx": "1f4823adf8911f0b",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "3651436e4cadd8b1",
+        "files": [
+          "apps/web/src/panels/settings-agents.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/appearance.page.json": {
+      "implemented": {
+        "at": 1795456151302,
+        "code": {
+          "apps/web/src/panels/settings-appearance.tsx": "e333360862e35c74",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "503025fa11fa5208",
+        "files": [
+          "apps/web/src/panels/settings-appearance.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/chats.page.json": {
+      "implemented": {
+        "at": 1795456154886,
+        "code": {
+          "apps/web/src/panels/settings-agents.tsx": "1f4823adf8911f0b",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "ed3a38e1646f9558",
+        "files": [
+          "apps/web/src/panels/settings-agents.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/connections.page.json": {
+      "implemented": {
+        "at": 1795456156032,
+        "code": {
+          "apps/web/src/panels/settings-agents.tsx": "1f4823adf8911f0b",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "2abebe16d8cd1e70",
+        "files": [
+          "apps/web/src/panels/settings-agents.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/design-system.page.json": {
+      "implemented": {
+        "at": 1795456155810,
+        "code": {
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "56c93d46ef598a81",
+        "files": [
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/general-narrow.page.json": {
+      "implemented": {
+        "at": 1795456154445,
+        "code": {
+          "apps/web/src/panels/settings-general.tsx": "703d389e807433d1",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings-profile.tsx": "35c7d613fdbf0ad8",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "0ecb5fcbffc26239",
+        "files": [
+          "apps/web/src/panels/settings-general.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings-profile.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/general.page.json": {
+      "implemented": {
+        "at": 1795457159332,
+        "code": {
+          "apps/web/src/panels/settings-general.tsx": "703d389e807433d1",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings-profile.tsx": "35c7d613fdbf0ad8",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "807f084fa823f577",
+        "files": [
+          "apps/web/src/panels/settings-general.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings-profile.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/name-and-icon.page.json": {
+      "implemented": {
+        "at": 1795457160822,
+        "code": {
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings-name-and-icon.tsx": "15c5e2c2741a11f2",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "2964640b2da87894",
+        "files": [
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings-name-and-icon.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/repository.page.json": {
+      "implemented": {
+        "at": 1795456156921,
+        "code": {
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "1c5d12fe84be9b27",
+        "files": [
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/review.page.json": {
+      "implemented": {
+        "at": 1795457162264,
+        "code": {
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings-review.tsx": "045e1739492187fa",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "c4752a9738e7bd39",
+        "files": [
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings-review.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/shortcuts.page.json": {
+      "implemented": {
+        "at": 1795456156471,
+        "code": {
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings-shortcuts.tsx": "ca1f28a2e4679053",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "7c8fa4d67919c169",
+        "files": [
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings-shortcuts.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    },
+    "settings/skills.page.json": {
+      "implemented": {
+        "at": 1795457157791,
+        "code": {
+          "apps/web/src/panels/settings-agents.tsx": "1f4823adf8911f0b",
+          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
+          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+        },
+        "design": "a27440295e2f2e4d",
+        "files": [
+          "apps/web/src/panels/settings-agents.tsx",
+          "apps/web/src/panels/settings-group.tsx",
+          "apps/web/src/panels/settings.tsx"
+        ]
+      }
+    }
+  },
+  "version": 1
+}

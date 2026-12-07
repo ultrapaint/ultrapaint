@@ -1,0 +1,158 @@
+// @vitest-environment happy-dom
+import type { DesignNode } from "@ultrapaint/contracts/document";
+import { tracksOf } from "@ultrapaint/design-document/animation";
+import { afterEach, describe, expect, it } from "vitest";
+import { measuredOf, playOn } from "./player.ts";
+
+const FRAME = "main/home.page.json";
+
+const page: DesignNode = {
+  children: [
+    {
+      animation: {
+        from: { opacity: 0, y: 40 },
+        transition: { duration: 400, type: "ease" },
+      },
+      children: [],
+      id: "card",
+      type: "group",
+    },
+  ],
+  id: "root",
+  type: "page",
+};
+
+/** A page whose text counts up to its number. */
+const scorePage: DesignNode = {
+  children: [
+    {
+      animation: {
+        from: { count: 0 },
+        transition: { curve: [0, 0, 1, 1], duration: 1000, type: "ease" },
+      },
+      id: "score",
+      role: "paragraph",
+      text: "1,280 pts",
+      type: "text",
+    },
+  ],
+  id: "root",
+  type: "page",
+};
+
+/** A frame's host on the editor's page, its page not drawn yet. */
+const frameHost = () => {
+  const host = document.createElement("div");
+  host.setAttribute("data-ed-frame-host", FRAME);
+  document.body.append(host);
+  return host.attachShadow({ mode: "open" });
+};
+
+/** The page's card, as the renderer draws it in the frame. */
+const drawCard = (root: ShadowRoot) => {
+  const el = document.createElement("div");
+  el.setAttribute("data-ed-node", "card");
+  root.append(el);
+  return el;
+};
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("a page played on a frame", () => {
+  it("is stale once the frame draws the moving elements after it started", () => {
+    const root = frameHost();
+    const playing = playOn(FRAME, page, tracksOf(page));
+    expect(playing?.stale()).toBe(false);
+
+    drawCard(root);
+
+    expect(playing?.stale()).toBe(true);
+    playing?.stop();
+  });
+
+  it("is not stale while the frame draws the elements it holds", () => {
+    const root = frameHost();
+    drawCard(root);
+    const playing = playOn(FRAME, page, tracksOf(page));
+
+    expect(playing?.stale()).toBe(false);
+    playing?.stop();
+  });
+
+  it("is stale once the frame draws its elements anew", () => {
+    const root = frameHost();
+    const first = drawCard(root);
+    const playing = playOn(FRAME, page, tracksOf(page));
+    first.remove();
+    drawCard(root);
+
+    expect(playing?.stale()).toBe(true);
+    playing?.stop();
+  });
+
+  it("draws its elements at the clock's time as inline styles", () => {
+    const root = frameHost();
+    const card = drawCard(root);
+    const playing = playOn(FRAME, page, tracksOf(page));
+
+    playing?.draw(0);
+    expect(card.style.translate).toBe("0px 40px");
+    expect(card.style.opacity).toBe("0");
+    playing?.draw(400);
+    expect(card.style.translate).toBe("0px 0px");
+    playing?.stop();
+  });
+
+  it("puts its elements' styles back when it stops", () => {
+    const root = frameHost();
+    const card = drawCard(root);
+    card.style.opacity = "0.9";
+    const playing = playOn(FRAME, page, tracksOf(page));
+    playing?.draw(0);
+
+    playing?.stop();
+    expect(card.style.translate).toBe("");
+    expect(card.style.opacity).toBe("0.9");
+  });
+
+  it("leaves a style the canvas wrote while it played", () => {
+    const root = frameHost();
+    const card = drawCard(root);
+    const playing = playOn(FRAME, page, tracksOf(page));
+    playing?.draw(200);
+    card.style.opacity = "0.5";
+
+    playing?.stop();
+    expect(card.style.opacity).toBe("0.5");
+  });
+
+  it("counts a text's number in the format it is written in", () => {
+    const root = frameHost();
+    const el = document.createElement("p");
+    el.setAttribute("data-ed-node", "score");
+    el.textContent = "1,280 pts";
+    root.append(el);
+    const playing = playOn(FRAME, scorePage, tracksOf(scorePage));
+
+    playing?.draw(500);
+    expect(el.textContent).toBe("640 pts");
+    playing?.draw(1000);
+    expect(el.textContent).toBe("1,280 pts");
+    playing?.draw(0);
+    playing?.stop();
+    expect(el.textContent).toBe("1,280 pts");
+  });
+
+  it("writes a count's code in the document's words while its frame is not drawn", () => {
+    const [score] = (scorePage.children ?? []) as DesignNode[];
+    const { count, resolved } = measuredOf(
+      "main/away.page.json",
+      "score",
+      score as DesignNode
+    );
+    expect(count).toMatchObject({ group: ",", suffix: " pts", value: 1280 });
+    expect(resolved[0]?.fields.count?.values).toEqual([0, 1280]);
+  });
+});

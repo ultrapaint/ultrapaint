@@ -1,0 +1,129 @@
+# A chat is a thread of turn cards
+
+A chat is the editor's view of a thread with an agent (ADR 0002): a list of chats, a transcript
+drawn as one card per turn, a composer with its queue and attachments, and the marks an agent's work
+leaves on the canvas. The editor draws the chat from its own components, not from the agent's
+output, with every step one click away.
+
+## The agents' pink is the canvas's alone
+
+The canvas has one colour per meaning: blue (`--selection`) for a plain element, purple
+(`--component`) for a component, pink (`--agent`) for an agent, and an orange-red (`--measure`) for
+measuring (ADR 0024). Pink marks an agent's work on the elements, its name tag and the board's
+button to ask one, and nothing else: the chat list's and transcript's spinners, the rail's dot and
+every other sign that an agent works are neutral. An agent's brand colour is never used; every
+agent's mark is drawn in the colour of the text beside it, and the tag names it.
+
+## An agent's work shows on the elements it changes
+
+`apply_operations` called from a thread publishes `agent.edited` with the nodes it touched
+(`touchedBy`), and `focus` takes `nodes` and `action` to say what the agent is about to change. The
+canvas outlines those nodes in pink with the agent's name and action on the first one's edge, draws
+text and images announced but not yet changed as skeletons, and says "Changed" for a moment when the
+turn ends.
+
+Whether light passes through that outline is the person's **Agents at work** (`agentsAtWork` in
+`Preferences`, Appearance › Motion): **Animated** (the default) or **Calm**. The sweep runs only
+under Animated with motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise the outline is
+drawn alone, never a gradient stopped in place. The overlays decide in code, not in the stylesheet,
+so Calm removes the gradient and not only its animation.
+
+## A chat shows a turn as its prompt, one card and the agent's last message
+
+A turn is a prompt of the person's and all that came of it up to their next. Its card
+(`thread-turns.ts`) holds only what the turn has: the page it works on with Follow or Show, the
+run's progress, the review's line, the chats it started, the questions it asked that no longer wait,
+and the steps folded into "Worked 5m · 9 steps", opening to one line per tool call in words.
+Permissions, notices and an open question stay in the transcript; the open question sits over the
+composer. **Show every step** (`everyStep`, a preference kept in the browser) draws the transcript
+as the agent reported it.
+
+A turn's questions that no longer wait are one row (`TurnParts.asked`): the person's answers joined
+in a line, or how the cards ended, opening to each question and its answer. Answers that may not
+have reached the agent (`undelivered`) say so and ask the person to repeat them. When the questions
+lapse unanswered, `ask_user` tells the agent to carry on with its own choices, say each in a line,
+and not write the questions out.
+
+## A chat chooses its own design skills
+
+A tray under a design chat's composer holds **Skills** and **Review**. A chat's skills are
+`Thread.skills` (`threads.setSkills`): `ultrapaint` and project skills by their files; null, or a
+choice equal to the project's defaults, is the defaults. The briefing tells exactly the chosen
+skills, and a change after it went out leads the next prompt with a note (`Thread.toldSkills` is
+what was told). **No design skill** is briefed as a chat told no design method, and sets the chat's
+review to Off; picking a skill again gives the review back to the project. A chat that writes code
+has no tray.
+
+## A chat's row is its title, its state and where it works
+
+A row is the title (a pen before it while the composer holds an unsent draft), the row's state at
+its right, and below, muted, the node and page it works on. The state is one word, the most urgent
+first (`rowState`): Your turn, Not responding (ADR 0002), Working or Reviewing with the time since
+the person's last prompt (`summary.since`), Stopped until opened, Done until opened, else the age.
+The scope's picture is drawn for the turn's card alone (`ScopePicture`); search still finds a chat
+by the agent's last line.
+
+**A settled chat is put aside and comes back when it needs the person.** `Thread.settledAt` is set
+by `threads.settle` and cleared by a prompt sent to the chat, a question or permission card, or a
+failed turn; nothing settles a chat on its own. Settling and renaming (`threads.rename`, which sets
+`named` so the agent's suggested titles leave it) keep `updatedAt` (`ThreadStore.update` with `news:
+false`), so the row neither moves nor reads Done; every change moves `changedAt`, which is what
+tells the later of two copies of a thread. How the list groups is the person's **Group chats**
+(`chatGrouping`, in `profile.json`, ADR 0004): By state (the default), By day, By page or None,
+Settled last in each.
+
+## A chat follows its thread by sequence, and a request sent again acts once
+
+`ThreadStore` numbers every change to a thread (its `sequence`, kept in its file) and tells a change
+in the same step it numbers it. The editor follows only the thread open in the chat
+(`threads.follow`): given `afterSequence`, the stream sends the changes after it while the store
+still holds them all (the last 128 since the server started, up to 1 MB), else a `snapshot`; then
+`synchronized` and each change live. It subscribes before it reads, so nothing falls between. The
+editor drops a change at or below the last it `applied`. Other threads take the `agent` events for
+their list rows and are put right by a snapshot when opened. A list read keeps a row whose
+`updatedAt` is newer, so a reconnect never takes a status back.
+
+Numbers belong to a server's run (`run`): a server killed outright loses up to a quarter second of
+changes and reuses their numbers, so a resume from another run always gets a snapshot. A request
+that changes a thread (`commandRequests`) carries a command id the editor made, is resent with it
+after a dropped socket, and `ThreadSessions.command` answers a repeat with the first result, keeping
+the last 256 in memory: after a restart a resent request acts again. An event log in SQLite was
+considered; the per-thread JSON files stay.
+
+## A queued prompt is sent now, edited or reordered
+
+A prompt sent while the agent works waits in the thread's `queued` list, shown as dashed bubbles
+with Send now, Edit and Remove, in the order the person drags them (`threads.moveQueued`). The
+turn's end sends the first, unless the turn was stopped or failed, or a prompt is being edited.
+
+**Send now** (`threads.sendQueued`, `ThreadSession.sendNow`) steers when a turn runs: the prompt
+goes into it through ACP's `_session/steering`, for an agent whose `initialize` says it steers,
+delivered only once no tool call of the turn is running (`Turn.stepEnded`), so nothing in flight is
+cut off. Until delivered it heads the queue marked `steering`, then joins its turn as a user item
+marked `steer`. An agent that does not steer has its turn stopped and the prompt starts the next; a
+running review round stops and the prompt goes to the designer instead; with no turn running it
+starts one. While the agent works, Enter sends now and ⌘Enter queues (`followUp: "steer" |
+"queue"`), swappable in settings.
+
+Editing happens in the composer (`threads.editQueued`: `start`, `save`, `cancel`), and a prompt
+being edited holds the whole queue, one edit per thread; a restart lets every edit and waiting steer
+go (`queueAtRest`), and a stop read off the transcript still holds it (`heldAtStart`). A steer is a
+prompt the person sent: `agent.steer` is listed beside `agent.prompt` in the guard of ADR 0002.
+
+## Files from disk reach the agent as pictures or as text
+
+A file from disk is a picture (any `image/*`) or text (UTF-8 without a NUL, whatever its name says),
+read in the editor (`attach-files`) and sent in the prompt: text as a block naming the file, which
+every agent over ACP takes. Nothing is written to disk. Anything else (a PDF, a document) is refused
+with what to do instead: put it in the project's folder and name it, where the agent reads it with
+its own tools. Limits: 100 KB a text file (`TEXT_ATTACHMENT_LIMIT`, checked again on the wire), 200
+KB of text and 10 pictures a prompt, 50 MB a picture read.
+
+## An element goes to the chat only when it is added
+
+The selection no longer goes along with a prompt unattached: a designer selects for reasons
+unrelated to the chat. An element is added by the chat button on the selection's edge, by the
+composer's Attach, or by a click with **S** held (`addsToChat`, `useChatKey`; S alone, outside a
+field, matched by `KeyS`), which adds it to the open chat or a new one; a second one takes it out.
+The innermost select is Alt everywhere and ⌘ on a Mac or Ctrl elsewhere (`deep`). A Mac's Ctrl-click
+is the system's secondary click, so it opens the menu and nothing else.

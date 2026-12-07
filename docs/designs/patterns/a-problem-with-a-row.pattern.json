@@ -1,0 +1,34 @@
+{
+  "name": "A problem with a row",
+  "when": "Something the person did on a row was refused, or the row needs their attention.",
+  "decision": [
+    {
+      "if": "It is an error (a save refused)",
+      "answer": "Under the row, in full and across it, on a 10% red box, with the way to fix it."
+    },
+    {
+      "if": "It is a notice",
+      "answer": "In the same place, muted, with a warning icon."
+    },
+    {
+      "if": "It blocks the row's action (a conflict)",
+      "answer": "A status in the foreground with a warning dot."
+    }
+  ],
+  "uses": [
+    "Button: outline"
+  ],
+  "words": [
+    "There is no folder design in the repository.",
+    "Create design"
+  ],
+  "dont": [
+    "Tell an error tied to a row in a toast."
+  ],
+  "examples": [
+    {
+      "caption": "A refused save under the row it is about",
+      "page": "settings/states.page.json"
+    }
+  ]
+}

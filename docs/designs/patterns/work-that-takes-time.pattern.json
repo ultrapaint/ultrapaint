@@ -1,0 +1,43 @@
+{
+  "name": "Work that takes time",
+  "when": "An action takes longer than a moment: a save, a commit, an install, an agent's run.",
+  "decision": [
+    {
+      "if": "It takes a second or two and the person waits on it (Commit, Save)",
+      "answer": "Its button shows a spinner and its verb ending in … (\"Committing…\"), and takes no second click."
+    },
+    {
+      "if": "Its progress is known (a download)",
+      "answer": "Its row says the progress in words and numbers."
+    },
+    {
+      "answer": "It runs in the background: where it belongs shows it running, the person keeps working, and a notice calls them back when it needs them."
+    }
+  ],
+  "uses": [
+    "Button",
+    "Spinner"
+  ],
+  "words": [
+    "Committing…",
+    "Downloading · 0.98.0 · 42%",
+    "Go to it"
+  ],
+  "dont": [
+    "Block the editor while an agent works."
+  ],
+  "examples": [
+    {
+      "caption": "A download's progress on its row",
+      "page": "settings/states.page.json"
+    },
+    {
+      "caption": "An agent at work, the chat still usable",
+      "page": "chat/1-running.page.json"
+    },
+    {
+      "caption": "An agent that needs the person calls them back",
+      "page": "projects/4-notice.page.json"
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+# Every component is a system component or an app component, and an instance is changed where it is placed
+
+This area covers what an instance places: the editor's own system components, a project's app
+components built from them, their files, and how an instance, its layers and its main component
+are changed. The canvas draws only components the editor ships or the design describes, so a
+design never needs the repository's code to be drawn.
+
+## The canvas draws the editor's own system components, never the repository's
+
+The system components (`packages/system-components`: Button, Badge, Input, Select, Menu, Dialog,
+Toast and the rest) are built on Base UI and run by the editor's own React in every frame. Their
+catalogue (`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`,
+slots and the states a look can be given for. An instance names one with
+`from: "@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other
+origin does not read. "Primitive" means only Base UI's own primitives, in code.
+
+Nothing of the repository runs on the canvas: no preview server, no generated entry, no sandbox.
+A project designs with no code at all and a design opens without its toolchain. The cost: the
+canvas shows the design, not the running application; a component the application has and the
+editor lacks is redrawn from system components as an app component; a system component behaves
+as Base UI does, which the application's library may not match. Drift between the two is the
+implementation link's to report (ADR 0017).
+
+Each frame is a viewport of its own: a popup is portalled into its frame's body and Floating UI
+measures against the frame (`frame-viewport.ts`), so a dialog's backdrop covers its page only.
+While designing, an overlay is open where the design's `open` says and the frame is inert.
+
+## A component is one file in `components/`, of one of two origins
+
+Every component is `components/<Name>.component.json` in the designs directory, in one envelope:
+`version`, `name`, `origin` (`system` or `app`), `description`, `category`, behaviour `notes`,
+`usage`, and a body of its origin's. A system component with no file draws its default look
+(`defaults.ts`, a file of the same format). An app component cannot take a system component's
+name. The server validates every file, whoever wrote it, and lists what is wrong beside it. A
+layout, text or image node is an element, not a component.
+
+## A system component's file is its look; its behavioural parts are fixed
+
+A system component's file styles its parts (`root` or a `data-slot`) at its base, per variant
+member and per state, with layout per part, `content` drawn in a slot an instance leaves empty,
+optional parts left out (`hidden`, only parts the catalogue marks optional), and an `item`
+template for Select and Menu. `lookCss` writes it unlayered over the default layer, so it wins
+over the defaults without `!important`; a portalled part is found through `data-ed-p`. What a
+look cannot say (positioning, animations, a focus outline) stays written by hand in `look.ts`.
+
+**The structure rule**: a system component's behavioural parts (a trigger, a popup, the items, a
+tab list) are fixed. A project may add or take out appearance-only variant members; anything that
+adds behaviour, props, slots or text, or removes a behavioural part, is an app component built on
+the system component. This keeps every look implementable on any React library, at the price of
+a wrapper component where a product's component really does behave differently.
+
+## A state can be set in one variant member
+
+`variantStates` (per axis, member, state, part: `variantStates.variant.outline.hover.root.fill`)
+sits beside the look's `states`, so a filled button's hover can differ from a ghost one's. The
+more specific wins: a member's state over the state, the state over the member, the member over
+the base; disabled wins over every other state, and hover and pressed show only on a component
+that can be used. It sits beside `states` rather than inside a member's parts because a part
+named `states` and a state's record would share one record that neither the schema nor its type
+can tell apart. A field's value may be any CSS over the tokens' variables (a `color-mix()`).
+
+## A look adds and takes out the product's own variant members
+
+A system component's file has `members`, per axis `{ add, remove }`. Added members come after the
+catalogue's; an axis the component lacks is the product's own (`shape: { add: ["default",
+"pill"] }`), its first member its default. `systemMetaIn` (`catalogue.ts`) merges them into the
+entry, and everything reads the merged entry: the catalogue, the drawn defaults, the file check,
+the inspector, the Library, `get_component`, `list_components` and the code writer, which writes
+`<Badge shape="pill">` as any prop. This exists so a product's `<Badge variant="warning">` is one
+component on the canvas and in the code, not a wrapper app component nobody has.
+
+The file check refuses what cannot mean anything (a member added twice or already there, a
+removal the axis lacks, an axis left empty, an axis named like a prop, a bad name), and an added
+member whose styles set anything but style fields (`notAStyle`), since decoding would drop the
+field silently. A removed member is hidden from choice, never from the page: its instances keep
+drawing, and Problems lists them (`removedMembersOf`) with **Move to…**. An instance that sets no
+member is in the one the look starts it in (`lookPropsOf`, `restingDeclarations`). `handoff`'s
+change takes `addMember` and `removeMember`; `apply_operations` warns of a member the look does
+not offer.
+
+## Members the editor adds later draw as the default look draws them
+
+Badge has seven members: `default`, `secondary`, `outline`, `destructive`, `warning`, `success`
+and `info`, the statuses filled with status roles (`STATUS_COLORS`, part of `SYSTEM_ROLES`;
+ADR 0013). `destructive` keeps its name rather than gaining "danger" as a second one. A look
+written before a member existed styles its base, and the base would otherwise draw the new member
+in the base's colours; so members added to the built-in set are listed (`LATER_MEMBERS` in
+`defaults.ts`) and `lookOf` gives a look the default's style for each one it does not style.
+Problems names a status role a placed member needs that the design system lacks.
+
+## A named slot is filled by children that name it, and is a part in code
+
+An instance's child names the slot it fills (`slot`, a field of every node); the rest fill the
+default slot. In the application a named slot is a part of the component (`applicationNameOf`),
+as a Dialog's footer is. The Input's icon is its slot `input-icon`: the `input` part stays the
+`<input>` so every look's border, height and states stay on the element with focus, and the icon
+sits over its start in a box of the editor's (`data-system="input-box"`, not a part), written as
+`InputIcon` in code. The cost: the icon's offset and the text's start are fixed, not the look's.
+
+## An app component is a tree with properties, variants and slots
+
+An app component's file holds a `tree` (its root is the instance on the page), `properties`
+(`text`, `boolean`, `image` or `choice`, each with a `default` and the `targets` it sets, a nested
+instance's prop through `prop`) and `slots`. A variant is a choice's member: the nodes keep its
+overrides in their `at` under `<property>=<member>`, as they keep a breakpoint's, so an edit to
+the component itself lands in every variant. App components nest; one that places itself is
+refused when saved and drawn as a stand-in. The renderer draws an instance with
+`expandAppInstance`, laying slots out at the breakpoint and member that hold (`slotLayoutOf`). An
+app component draws; it does not behave beyond its system components.
+
+## An instance's layers are changed on the page, for that instance alone
+
+A click steps into an instance as into a group; a double-click goes one level deeper and never
+opens the main component; Layers lists the instance's layers. A change there is an **instance
+override**, kept in the instance's `overrides` keyed by the layer's id in the component: any field
+of a layer, never its structure. Delete hides a layer there; a field a property targets is set as
+that property's value. The main component wins wherever the instance did not change it; a layer
+the main deletes takes its overrides with it. The inspector marks, resets, applies to the main or
+turns into a property any override. The cost: a page holds values for layers that live in another
+file, so a renamed or re-made layer in the main loses them.
+
+## The main component is edited only when asked
+
+"Edit main component" (the instance's component section or its menu) or the component's board
+edits the main, which every instance follows. Levels stack: Escape or a click outside goes up
+one, and the top of the inspector's Design tab names each level, the instance count, Done and,
+for a component with choices, "Edits land on". There is no banner over the canvas. Every node of
+a main component edited in place is outlined in the component colour. A click past a slot's node
+goes on to what the slot holds, at the level it belongs to (`pageAt`), since it is the page's,
+not the component's.
+
+## An instance is swapped for another component in its place
+
+`swapInstance` (`lib/swap.ts`) starts from a Components drag released with Alt over an instance
+(⌘ or Ctrl too for an instance layer) or **Swap component…** in an instance's menu. The new
+instance keeps the old one's id (so links and comment pins hold), its placement (`placementOf`),
+the props the new component accepts by name and kind, and its children when the new component
+has a default slot; a child naming a slot the new component lacks is dropped rather than poured
+into the default slot. Overrides of the old component's layers go. A page's instance is one
+`replace`; a nested instance is swapped as an instance override setting `component` and `from`,
+since a nested instance's component is a field, not structure (`layOverride`).
+
+## Components change on the server, and documents are told as the nodes that changed
+
+Every change the editor makes to a component's file (properties, slots, a look, a note, `usage`)
+is made by `ComponentService.change` on the file as it is, under the journal, so the inspector,
+the Library and an agent never lose each other's changes. `DocumentService.apply`'s `alongside`
+reads the documents as they are in the step (`ApplyStep`), so a rename's instance edits are made
+inside its undo step.
+
+A change to any document reaches editors as a `DocumentPatch` against the state the server last
+published (`from`): the nodes new or changed (`changedNodes`), a node no one names gone. The
+whole `DocumentState` goes the first time, on an id repeated, or when the change is about as big
+as the tree. An editor applies a patch only at `from` (`withChangedNodes`) and reads the document
+again otherwise. The server holds each document's last published tree to diff once.
+
+## Agents read a component compactly and learn how the product uses it
+
+`list_components` and the briefing give a line per component (`componentLine`), `get_component`
+the detail, and every schema an agent reads is compacted (`compactSchema`). A component's `usage`
+(`ComponentUsage`: `use`, `avoid` naming what instead, `defaults`) says when the product reaches
+for it; `get_component` returns it so an agent reads it before placing. Agents write it with a
+`setUsage` change, through `/init` or `/usage`; the inspector offers it as a prompt to send
+(ADR 0002). It is as good as the agent that wrote it.
+
+## Implementing writes the design onto the application's own components
+
+`/implement` on a system component applies its look to the application's component in whatever
+library it uses, created on Base UI where there is none, giving variant props the members the file
+adds and keeping a removed member while code uses it. On an app component it writes an
+application component with a prop per property and children or a named prop per slot; each field
+some instance overrides becomes a prop too, so a component can gain props in code its file never
+declared (ADR 0017).

@@ -1,0 +1,50 @@
+{
+  "root": {"type": "page", "id": "root", "align": "start", "crossAlign": "center", "direction": "column", "fill": "$color-canvas", "padding": {"bottom": 32, "top": 310}, "children": [
+    {"type": "column", "id": "c_7nucn1", "name": "Splash", "gap": 24, "width": 440, "children": [
+      {"type": "column", "id": "c_qsulx6", "name": "Header", "crossAlign": "center", "gap": 32, "width": "fill", "children": [
+        {"type": "image", "id": "img_shtx4g", "name": "Ultrapaint", "alt": "Ultrapaint", "height": 30, "src": "assets/icons/ultrapaint-lockup.svg", "tint": "$color-foreground", "width": 166},
+        {"type": "column", "id": "c_bt95lg", "crossAlign": "center", "gap": 4, "width": "fill", "children": [
+          {"type": "text", "id": "t_h7g84a", "align": "center", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "level": 1, "lineHeight": 1.2, "role": "heading", "size": 20, "text": "Opening bike-shop", "tracking": "0.01em", "weight": 400},
+          {"type": "text", "id": "t_ke86x4", "align": "center", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "studio-mac:~/Code/bike-shop"}
+        ]}
+      ]},
+      {"type": "column", "id": "c_cb434yfh", "name": "Progress", "gap": 24, "width": "fill", "children": [
+        {"type": "column", "id": "c_pkddh6", "name": "Steps", "width": "fill", "children": [
+          {"type": "row", "id": "r_cb42huvz", "name": "Step, done", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb42ew0f", "name": "circle-check", "alt": "", "height": 14, "src": "assets/icons/circle-check.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb42fh4n", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Connecting to studio-mac", "width": "fill"},
+            {"type": "text", "id": "t_cb42g5al", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "1.1 s"}
+          ]},
+          {"type": "column", "id": "c_cb42nz8d", "name": "Step, now", "width": "fill", "children": [
+            {"type": "row", "id": "r_cb42lmem", "name": "Row", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+              {"type": "image", "id": "img_cb42iqbr", "name": "loader-circle", "alt": "", "height": 14, "src": "assets/icons/loader-circle.svg", "tint": "$color-foreground", "width": 14},
+              {"type": "text", "id": "t_cb42jesg", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Starting ultrapaint there", "weight": 500, "width": "fill"},
+              {"type": "text", "id": "t_cb42knx9", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "3.2 s"}
+            ]},
+            {"type": "text", "id": "t_cb42mj02", "color": "$color-muted-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.667, "padding": {"left": 22}, "role": "paragraph", "size": 12, "text": "ultrapaint 0.1.5 · reading the settings"}
+          ]},
+          {"type": "row", "id": "r_cb42qmrh", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb42ordp", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb42p785", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Loading the editor", "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_cb42tzlu", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb42r9qa", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb42skn2", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reading the project", "width": "fill"}
+          ]}
+        ]},
+        {"type": "row", "id": "r_cb42x871", "name": "Log", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "start", "fill": "$color-card", "gap": 8, "padding": {"bottom": 8, "left": 12, "right": 4, "top": 8}, "radius": "$radius-lg", "width": "fill", "children": [
+          {"type": "text", "id": "t_cb42ux2p", "color": "$color-muted-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.667, "role": "paragraph", "size": 12, "text": "$ ssh studio-mac (ControlMaster)\nAuthenticated to studio-mac with key ~/.ssh/id_ed25519\n$ cd ~/Code/bike-shop && ultrapaint --port 0 --ready-json\nultrapaint 0.1.5 · Node 24.21.0\nconfiguration: ~/Code/bike-shop/ultrapaint.config.json\nreading the settings…", "width": "fill"},
+          {"type": "instance", "id": "i_cb42vuyk", "name": "Copy log", "component": "Button", "from": "@ultrapaint/system", "height": 24, "margin": {"top": -4}, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 24, "children": [
+            {"type": "image", "id": "img_cb42wdlm", "name": "copy", "alt": "", "height": 14, "src": "assets/icons/copy.svg", "tint": "$color-muted-foreground", "width": 14}
+          ]}
+        ]},
+        {"type": "row", "id": "r_cb433mi2", "name": "Footer", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "instance", "id": "i_cb42ysog", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Hide log"},
+          {"type": "row", "id": "r_cb430w3w", "width": "fill", "children": []},
+          {"type": "instance", "id": "i_cb431ry2", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

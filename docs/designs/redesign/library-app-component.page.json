@@ -1,0 +1,293 @@
+{
+  "root": {"type": "page", "id": "root", "direction": "row", "fill": "$color-board", "gap": 8, "padding": 8, "children": [
+    {"type": "column", "id": "c_xwtkkvz0", "name": "Left card", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-rail", "height": "fill", "padding": {"top": 4}, "radius": "$radius-xl", "width": 384, "children": [
+      {"type": "row", "id": "r_xwtk25qz", "name": "Title row", "crossAlign": "center", "gap": 6, "height": 40, "padding": {"left": 8, "right": 4}, "width": "fill", "children": [
+        {"type": "image", "id": "img_xwtjqkg9", "name": "Mark", "alt": "", "height": 24, "src": "assets/icons/ultrapaint-mark.svg", "tint": "$color-foreground", "width": 24},
+        {"type": "text", "id": "t_xwtjrhj4", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "padding": {"left": 4, "right": 4}, "role": "paragraph", "size": 16, "text": "/"},
+        {"type": "row", "id": "r_xwtjwy07", "name": "Project menu", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "children": [
+          {"type": "row", "id": "r_xwtjt9bl", "align": "center", "crossAlign": "center", "fill": "#000000", "height": 16, "radius": 4, "width": 16, "children": [
+            {"type": "image", "id": "img_xwtjsx4v", "name": "ultrapaint-mark", "alt": "", "height": 11, "src": "assets/icons/ultrapaint-mark.svg", "tint": "#ffffff", "width": 11}
+          ]},
+          {"type": "text", "id": "t_xwtju2fp", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint", "weight": 500},
+          {"type": "image", "id": "img_xwtjvaxe", "name": "chevron-down", "alt": "", "height": 16, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 16}
+        ]},
+        {"type": "row", "id": "r_xwtjxr2n", "width": "fill", "children": []},
+        {"type": "instance", "id": "i_xwtjy7s8", "name": "Search", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+          {"type": "image", "id": "img_xwtjz0rh", "name": "search", "alt": "", "height": 16, "src": "assets/icons/search.svg", "tint": "$color-muted-foreground", "width": 16}
+        ]},
+        {"type": "instance", "id": "i_xwtk0v3r", "name": "Hide the panel", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+          {"type": "image", "id": "img_xwtk1p43", "name": "panel-left-close", "alt": "", "height": 16, "src": "assets/icons/panel-left-close.svg", "tint": "$color-muted-foreground", "width": 16}
+        ]}
+      ]},
+      {"type": "row", "id": "r_xwtkjw1h", "name": "Body", "height": "fill", "padding": {"top": 4}, "width": "fill", "children": [
+        {"type": "column", "id": "c_xwtkiddc", "name": "Rail", "crossAlign": "center", "gap": 4, "height": "fill", "padding": {"bottom": 8, "top": 0}, "width": 46, "children": [
+          {"type": "row", "id": "r_xwtk4amn", "name": "Rail · sparkles", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtk3omw", "name": "sparkles", "alt": "", "height": 18, "src": "assets/icons/sparkles.svg", "tint": "$color-muted-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xwtk6qwb", "name": "Rail · palette", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtk5ckk", "name": "palette", "alt": "", "height": 18, "src": "assets/icons/palette.svg", "tint": "$color-muted-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xwtk8vyz", "name": "Rail · library-big", "align": "center", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-background", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtk7few", "name": "library-big", "alt": "", "height": 18, "src": "assets/icons/library-big.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "column", "id": "c_xwtk9vfy", "height": "fill", "children": []},
+          {"type": "row", "id": "r_xwtkbejw", "name": "Rail · triangle-alert", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtkaqnb", "name": "triangle-alert", "alt": "", "height": 18, "src": "assets/icons/triangle-alert.svg", "tint": "$color-muted-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xwtkdj4h", "name": "Rail · git-compare-arrows", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtkceir", "name": "git-compare-arrows", "alt": "", "height": 18, "src": "assets/icons/git-compare-arrows.svg", "tint": "$color-muted-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xwtkf7tx", "name": "Rail · settings", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xwtkeiph", "name": "settings", "alt": "", "height": 18, "src": "assets/icons/settings.svg", "tint": "$color-muted-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xwtkh9m1", "align": "center", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-accent", "height": 30, "radius": 999, "width": 30, "children": [
+            {"type": "text", "id": "t_xwtkgue7", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "SR", "weight": 500}
+          ]}
+        ]},
+        {"type": "column", "id": "c_xwtjpqc6", "name": "Panel", "border": {"color": "$color-border", "style": "solid", "width": "1px 0 0 1px"}, "fill": "$color-sidebar", "height": "fill", "radius": "12px 0 0 0", "width": "fill", "children": [
+          {"type": "row", "id": "r_xwtjorgp", "name": "Panel header", "crossAlign": "center", "gap": 8, "height": 44, "padding": {"left": 16, "right": 8}, "width": "fill", "children": [
+            {"type": "text", "id": "t_xwtjncu8", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.25, "role": "paragraph", "size": 16, "text": "Components", "tracking": "0.02em", "weight": 400, "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_xwtihtim", "crossAlign": "center", "gap": 6, "padding": {"bottom": 4, "left": 8, "right": 8}, "width": "fill", "children": [
+            {"type": "row", "id": "r_xwtied9d", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "image", "id": "img_xwticte2", "name": "search", "alt": "", "height": 14, "src": "assets/icons/search.svg", "tint": "$color-muted-foreground", "width": 14},
+              {"type": "text", "id": "t_xwtidpbl", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Search by name or category"}
+            ]},
+            {"type": "image", "id": "img_xwtiftkx", "name": "list", "alt": "", "height": 16, "src": "assets/icons/list.svg", "tint": "$color-foreground", "width": 16},
+            {"type": "image", "id": "img_xwtiglio", "name": "layout-grid", "alt": "", "height": 16, "src": "assets/icons/layout-grid.svg", "tint": "$color-muted-foreground", "width": 16}
+          ]},
+          {"type": "column", "id": "c_xwtjkmwa", "gap": 2, "padding": {"left": 8, "right": 8}, "width": "fill", "children": [
+            {"type": "text", "id": "t_xwtii1x1", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "padding": {"bottom": 4, "left": 8, "top": 12}, "role": "paragraph", "size": 12, "text": "App components"},
+            {"type": "row", "id": "r_xwtik5hi", "crossAlign": "center", "fill": "$color-accent", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtij5u3", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "PricingCard"}
+            ]},
+            {"type": "row", "id": "r_xwtimji8", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtildvh", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "PageHeader"}
+            ]},
+            {"type": "row", "id": "r_xwtioqks", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtinlkj", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "NavBar"}
+            ]},
+            {"type": "row", "id": "r_xwtiqfit", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtip4r1", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "FeatureRow"}
+            ]},
+            {"type": "text", "id": "t_xwtirch9", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "padding": {"bottom": 4, "left": 8, "top": 12}, "role": "paragraph", "size": 12, "text": "System components"},
+            {"type": "row", "id": "r_xwtit44x", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtisqiz", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Avatar"}
+            ]},
+            {"type": "row", "id": "r_xwtivkfu", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtiuphv", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Badge"}
+            ]},
+            {"type": "row", "id": "r_xwtixwee", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtiwlhw", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Button"}
+            ]},
+            {"type": "row", "id": "r_xwtizvql", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtiyvsh", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Card"}
+            ]},
+            {"type": "row", "id": "r_xwtj1bc0", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtj0bkl", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Checkbox"}
+            ]},
+            {"type": "row", "id": "r_xwtj3o3d", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtj2m1m", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Dialog"}
+            ]},
+            {"type": "row", "id": "r_xwtj5nr0", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtj4076", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Input"}
+            ]},
+            {"type": "row", "id": "r_xwtj7rh4", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtj6uy6", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Menu"}
+            ]},
+            {"type": "row", "id": "r_xwtj9xbb", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtj8q6w", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Popover"}
+            ]},
+            {"type": "row", "id": "r_xwtjbtck", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtja3wm", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Select"}
+            ]},
+            {"type": "row", "id": "r_xwtjd39k", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtjcoe1", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Separator"}
+            ]},
+            {"type": "row", "id": "r_xwtjfito", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtjeyuw", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Spinner"}
+            ]},
+            {"type": "row", "id": "r_xwtjh9jy", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtjg4jx", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Switch"}
+            ]},
+            {"type": "row", "id": "r_xwtjj7wu", "crossAlign": "center", "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "text", "id": "t_xwtji9oy", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Tabs"}
+            ]}
+          ]},
+          {"type": "column", "id": "c_xwtjl79m", "height": "fill", "children": []},
+          {"type": "text", "id": "t_xwtjmpmd", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "padding": {"bottom": 12, "left": 16}, "role": "paragraph", "size": 12, "text": ""}
+        ]}
+      ]}
+    ]},
+    {"type": "column", "id": "c_xx1lgkwn", "name": "Canvas", "crossAlign": "center", "height": "fill", "width": "fill", "children": [
+      {"type": "row", "id": "r_xx1kspep", "name": "Top", "align": "center", "width": "fill", "children": [
+        {"type": "row", "id": "r_xx1kr20r", "name": "Mode tabs", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-background", "gap": 2, "padding": 4, "radius": "$radius-lg", "shadow": "$shadow-md", "children": [
+          {"type": "row", "id": "r_xx1kmgog", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_xx1klc50", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Canvas"}
+          ]},
+          {"type": "row", "id": "r_xx1kozzq", "crossAlign": "center", "fill": "$color-accent", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_xx1kngfn", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Design system", "weight": 500}
+          ]},
+          {"type": "row", "id": "r_xx1kqs4a", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_xx1kpg6b", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Prototype"}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_xx1ktd2k", "name": "Content", "align": "center", "crossAlign": "center", "height": "fill", "padding": {"bottom": 16, "top": 16}, "width": "fill", "children": [
+        {"type": "column", "id": "c_al1rve", "height": "fill", "padding": {"left": 18, "right": 10, "top": 40}, "width": "fill", "children": [
+          {"type": "row", "id": "r_s7tkw7", "crossAlign": "start", "gap": 20, "width": "fill", "children": [
+            {"type": "column", "id": "c_vpc6cw", "name": "Variant · tone=default", "width": "fill", "children": [
+              {"type": "row", "id": "r_jq7ubn", "crossAlign": "center", "gap": 6, "padding": {"bottom": 6}, "width": "fill", "children": [
+                {"type": "text", "id": "t_oiikza", "color": "$color-foreground", "font": "'Geist Mono Variable', monospace", "role": "paragraph", "size": 12, "text": "tone=default", "weight": 500}
+              ]},
+              {"type": "column", "id": "c_aqakso", "fill": "#09090b", "padding": 18, "radius": 2, "shadow": "0 8px 24px rgba(0,0,0,0.45)", "width": "fill", "children": [
+                {"type": "column", "id": "c_096aeu", "name": "PricingCard", "border": {"color": "#27272a", "style": "solid", "width": 1}, "fill": "#09090b", "gap": 14, "padding": 20, "radius": 12, "width": "fill", "children": [
+                  {"type": "row", "id": "r_pzpf4b", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                    {"type": "text", "id": "t_ntnf41", "color": "$color-foreground", "role": "paragraph", "size": 14, "text": "Pro", "weight": 600, "width": "fill"}
+                  ]},
+                  {"type": "row", "id": "r_wzizsk", "crossAlign": "end", "gap": 4, "children": [
+                    {"type": "text", "id": "t_5jdk3n", "color": "$color-foreground", "role": "paragraph", "size": 30, "text": "$24", "weight": 700},
+                    {"type": "text", "id": "t_1dexck", "color": "$color-muted-foreground", "margin": {"bottom": 6}, "role": "paragraph", "size": 12, "text": "/month"}
+                  ]},
+                  {"type": "text", "id": "t_pbnbab", "color": "$color-muted-foreground", "lineHeight": 1.5, "role": "paragraph", "size": 12.5, "text": "For a team shipping every week."},
+                  {"type": "column", "id": "c_5mbrg1", "gap": 8, "width": "fill", "children": [
+                    {"type": "row", "id": "r_duy6i7", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_qqge6g", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#a1a1aa", "width": 14},
+                      {"type": "text", "id": "t_j5adym", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Unlimited pages"}
+                    ]},
+                    {"type": "row", "id": "r_zvfaqt", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_2dlq0z", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#a1a1aa", "width": 14},
+                      {"type": "text", "id": "t_zr9d9j", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Five agents at once"}
+                    ]},
+                    {"type": "row", "id": "r_kug4kr", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_6lslgf", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#a1a1aa", "width": 14},
+                      {"type": "text", "id": "t_142ttm", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Comments and reviews"}
+                    ]}
+                  ]},
+                  {"type": "instance", "id": "i_b2y357", "component": "Button", "from": "@ultrapaint/system", "props": {"variant": "outline"}, "text": "Choose Pro", "width": "fill"}
+                ]}
+              ]}
+            ]},
+            {"type": "column", "id": "c_89dms4", "name": "Variant · tone=featured", "width": "fill", "children": [
+              {"type": "row", "id": "r_dcfgj5", "crossAlign": "center", "gap": 6, "padding": {"bottom": 6}, "width": "fill", "children": [
+                {"type": "text", "id": "t_55ikmj", "color": "#c4b5fd", "font": "'Geist Mono Variable', monospace", "role": "paragraph", "size": 12, "text": "tone=featured", "weight": 500}
+              ]},
+              {"type": "column", "id": "c_3h3c77", "border": {"color": "#8b5cf6", "style": "solid", "width": 1.5}, "fill": "#09090b", "padding": 18, "radius": 2, "shadow": "0 8px 24px rgba(0,0,0,0.45)", "width": "fill", "children": [
+                {"type": "column", "id": "c_12aqua", "name": "PricingCard", "border": {"color": "#fafafa", "style": "solid", "width": 1.5}, "fill": "#18181b", "gap": 14, "padding": 20, "radius": 12, "width": "fill", "children": [
+                  {"type": "row", "id": "r_tzpt5p", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                    {"type": "text", "id": "t_2wzoru", "color": "$color-foreground", "role": "paragraph", "size": 14, "text": "Pro", "weight": 600, "width": "fill"},
+                    {"type": "instance", "id": "i_inblxw", "component": "Badge", "from": "@ultrapaint/system", "props": {"variant": "secondary"}, "text": "Most popular"}
+                  ]},
+                  {"type": "row", "id": "r_bxfajv", "crossAlign": "end", "gap": 4, "children": [
+                    {"type": "text", "id": "t_cf34bi", "color": "$color-foreground", "role": "paragraph", "size": 30, "text": "$24", "weight": 700},
+                    {"type": "text", "id": "t_g92oc4", "color": "$color-muted-foreground", "margin": {"bottom": 6}, "role": "paragraph", "size": 12, "text": "/month"}
+                  ]},
+                  {"type": "text", "id": "t_wyce05", "color": "$color-muted-foreground", "lineHeight": 1.5, "role": "paragraph", "size": 12.5, "text": "For a team shipping every week."},
+                  {"type": "column", "id": "c_fj0xt9", "gap": 8, "width": "fill", "children": [
+                    {"type": "row", "id": "r_jqid8k", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_v1m1kw", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#fafafa", "width": 14},
+                      {"type": "text", "id": "t_rxwoae", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Unlimited pages"}
+                    ]},
+                    {"type": "row", "id": "r_g4nqd0", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_qvygx3", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#fafafa", "width": 14},
+                      {"type": "text", "id": "t_3zzbbu", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Five agents at once"}
+                    ]},
+                    {"type": "row", "id": "r_pjeqg0", "crossAlign": "center", "gap": 8, "children": [
+                      {"type": "image", "id": "m_9exfzr", "name": "check", "height": 14, "src": "assets/icons/check.svg", "tint": "#fafafa", "width": 14},
+                      {"type": "text", "id": "t_74rjgi", "color": "$color-foreground", "role": "paragraph", "size": 12.5, "text": "Comments and reviews"}
+                    ]}
+                  ]},
+                  {"type": "instance", "id": "i_d5pp9y", "component": "Button", "from": "@ultrapaint/system", "props": {"variant": "primary"}, "text": "Choose Pro", "width": "fill"}
+                ]}
+              ]}
+            ]}
+          ]},
+          {"type": "column", "id": "c_6zwsh4", "name": "Spacer", "height": "fill", "width": "fill", "children": []}
+        ]}
+      ]},
+      {"type": "row", "id": "r_xx1lfe49", "name": "Bottom", "padding": {"bottom": 0}, "children": [
+        {"type": "row", "id": "r_xx1leg4j", "name": "Toolbar", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-background", "gap": 2, "padding": 6, "radius": "$radius-lg", "shadow": "$shadow-md", "children": [
+          {"type": "row", "id": "r_xx1kvoiv", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1ku49y", "name": "mouse-pointer-2", "alt": "", "height": 18, "src": "assets/icons/mouse-pointer-2.svg", "tint": "$color-primary-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1kx4wd", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1kwg8x", "name": "pointer", "alt": "", "height": 18, "src": "assets/icons/pointer.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1kzfqr", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1ky6aw", "name": "hand", "alt": "", "height": 18, "src": "assets/icons/hand.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1l0ynx", "fill": "$color-border", "height": 20, "margin": {"left": 4, "right": 4}, "width": 1, "children": []},
+          {"type": "row", "id": "r_xx1l23up", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1l1kto", "name": "sun", "alt": "", "height": 18, "src": "assets/icons/sun.svg", "tint": "$color-primary-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1l4ggq", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1l34cp", "name": "moon", "alt": "", "height": 18, "src": "assets/icons/moon.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1l5mp3", "fill": "$color-border", "height": 20, "margin": {"left": 4, "right": 4}, "width": 1, "children": []},
+          {"type": "row", "id": "r_xx1l7i50", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1l63qk", "name": "undo-2", "alt": "", "height": 18, "src": "assets/icons/undo-2.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1l9wee", "align": "center", "crossAlign": "center", "height": 32, "radius": "$radius-md", "width": 32, "children": [
+            {"type": "image", "id": "img_xx1l8zfp", "name": "redo-2", "alt": "", "height": 18, "src": "assets/icons/redo-2.svg", "tint": "$color-foreground", "width": 18}
+          ]},
+          {"type": "row", "id": "r_xx1lavym", "fill": "$color-border", "height": 20, "margin": {"left": 4, "right": 4}, "width": 1, "children": []},
+          {"type": "row", "id": "r_xx1ld2pw", "crossAlign": "center", "gap": 6, "height": 32, "padding": {"left": 8, "right": 6}, "children": [
+            {"type": "text", "id": "t_xx1lbfgh", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "99%", "weight": 500},
+            {"type": "image", "id": "img_xx1lcr7q", "name": "chevron-down", "alt": "", "height": 14, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 14}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"type": "column", "id": "c_xxiy3kxn", "name": "Right panel", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "height": "fill", "radius": "$radius-xl", "width": 320, "children": [
+      {"type": "row", "id": "r_xxhx9717", "border": {"color": "$color-border", "style": "solid", "width": "0 0 1px 0"}, "crossAlign": "center", "gap": 6, "height": 44, "padding": {"left": 12, "right": 8}, "width": "fill", "children": [
+        {"type": "text", "id": "t_xxhx3wt1", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "PricingCard", "tracking": "0.02em", "weight": 400},
+        {"type": "text", "id": "t_xxhx4kn7", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "App component", "width": "fill"},
+        {"type": "row", "id": "r_xxhx6tw2", "align": "center", "crossAlign": "center", "fill": "$color-agent", "height": 24, "radius": "$radius-md", "width": 24, "children": [
+          {"type": "image", "id": "img_xxhx5xtv", "name": "sparkles", "alt": "", "height": 14, "src": "assets/icons/sparkles.svg", "tint": "#ffffff", "width": 14}
+        ]},
+        {"type": "image", "id": "img_xxhx7r4z", "name": "ellipsis", "alt": "", "height": 14, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 14},
+        {"type": "image", "id": "img_xxhx80cp", "name": "panel-right-close", "alt": "", "height": 16, "src": "assets/icons/panel-right-close.svg", "tint": "$color-muted-foreground", "width": 16}
+      ]},
+      {"type": "column", "id": "c_xxhxmwv2", "name": "Section · Place", "border": {"color": "$color-border", "style": "solid", "width": "0 0 1px 0"}, "gap": 8, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+        {"type": "row", "id": "r_xxhxl9qu", "crossAlign": "center", "width": "fill", "children": [
+          {"type": "text", "id": "t_xxhxkzbx", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Place", "tracking": "0.02em", "weight": 400, "width": "fill"}
+        ]},
+        {"type": "row", "id": "r_xxhxeovi", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "text", "id": "t_xxhxalsl", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Variant", "width": 80},
+          {"type": "row", "id": "r_xxhxdtzk", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 26, "padding": {"left": 8, "right": 6}, "radius": "$radius-md", "width": "fill", "children": [
+            {"type": "text", "id": "t_xxhxb2vv", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Every variant", "width": "fill"},
+            {"type": "image", "id": "img_xxhxcaz9", "name": "chevron-down", "alt": "", "height": 12, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 12}
+          ]}
+        ]},
+        {"type": "row", "id": "r_xxhxjark", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "text", "id": "t_xxhxfoqv", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "State", "width": 80},
+          {"type": "row", "id": "r_xxhxifhg", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 26, "padding": {"left": 8, "right": 6}, "radius": "$radius-md", "width": "fill", "children": [
+            {"type": "text", "id": "t_xxhxgru1", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Default", "width": "fill"},
+            {"type": "image", "id": "img_xxhxho6i", "name": "chevron-down", "alt": "", "height": 12, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 12}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_xxixqzex", "border": {"color": "$color-border", "style": "solid", "width": "0 0 1px 0"}, "gap": 8, "padding": 12, "width": "fill", "children": [
+        {"type": "text", "id": "t_xxhxnmbw", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "PricingCard is drawn in its default look, over your tokens. Take the look over to change any part of it."},
+        {"type": "instance", "id": "i_xxhxo6ki", "component": "Button", "from": "@ultrapaint/system", "height": 24, "padding": {"left": 8, "right": 8}, "props": {"variant": "primary", "size": "sm"}, "radius": "$radius-md", "text": "Take the look over"}
+      ]},
+      {"type": "column", "id": "c_xxiy2znv", "gap": 4, "padding": 12, "width": "fill", "children": [
+        {"type": "row", "id": "r_xxixtdbt", "width": "fill", "children": [
+          {"type": "text", "id": "t_xxixromo", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Used in", "tracking": "0.02em", "weight": 400, "width": "fill"},
+          {"type": "text", "id": "t_xxixs9lw", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "2"}
+        ]},
+        {"type": "row", "id": "r_xxixxgwg", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+          {"type": "image", "id": "img_xxixuyld", "name": "file", "alt": "", "height": 14, "src": "assets/icons/file.svg", "tint": "$color-muted-foreground", "width": 14},
+          {"type": "text", "id": "t_xxixvpux", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Pricing", "width": "fill"},
+          {"type": "text", "id": "t_xxixwkj7", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "6"}
+        ]},
+        {"type": "row", "id": "r_xxiy1e1q", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+          {"type": "image", "id": "img_xxixy3y3", "name": "file", "alt": "", "height": 14, "src": "assets/icons/file.svg", "tint": "$color-muted-foreground", "width": 14},
+          {"type": "text", "id": "t_xxixzbfq", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Library insert", "width": "fill"},
+          {"type": "text", "id": "t_xxiy0asq", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "3"}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

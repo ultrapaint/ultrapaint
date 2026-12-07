@@ -1,0 +1,132 @@
+# A design is a document of nodes that Ultrapaint owns, not the application's code
+
+A page is a JSON tree of boxes, text, images and component instances that the editor and agents
+change through one set of operations. This area covers that format: what a node holds, how a file
+is written, and how its fills, words, borders, positions and transforms are said.
+
+## A page is a tree of nodes, not source code
+
+What a person designs is boxes in rows and columns, text, images and instances of the design
+system's components; a coding agent turns that into the application's own code. So a page is a
+document the tool owns, `.page.json`, whose nodes are `page`, `group` (a plain container), `row`
+and `column` (flex containers), `text`, `image` (a file in the canvas's `assets/`) and `instance`
+(a component of the design system, named by `component` and `from`, configured by `props`, drawn
+with the repository's real component). Every node has a stable `id` and the same box fields
+(`width` and `height` as pixels, `fill` or `hug`, bounds, `padding`, `fill`, `border`, `radius`,
+`shadow`, `opacity`, `hidden`, `link`). A value is a number of pixels, plain CSS, or a token
+(`"$color-primary"`, ADR 0013).
+
+Every file carries `version`, and the schema is published to agents (`get_document_format`): the
+format is Ultrapaint's to keep compatible.
+
+Rejected: pages as the application's TSX, edited in place by stamping source locations into
+every element, walking React's fibers and editing the syntax tree. It was the least reliable part
+of the tool: a computed `className` refused an edit, a component forwarding its props moved the
+stamp, positions shifted after formatting, and a move between files had to carry imports. Nothing
+converts a TSX page to a document.
+
+## Every change is an operation on documents
+
+A change is an operation (`insert`, `remove`, `move`, `update`, `setProps`, `wrap`, `unwrap`,
+`duplicate`, …) applied by one pure implementation in `@ultrapaint/design-document`. An action
+spanning several documents is one request and one undo step. Agents use the same operations over
+MCP (`apply_operations`), or write the file, which the server validates and reports on. A history
+dropped by a change outside the editor says so (`invalidated: { history, reason }`), and the editor
+shows why on Undo's tooltip.
+
+The application's code is written by an agent from the document, the design system and the
+style system's rules (`/implement`); there is no code generator to keep in step with every
+repository's conventions. The Code tab is the reference translation (ADR 0010).
+
+## A page file is JSON written a node per line
+
+`serialiseDocument` writes a node's own fields on its line in a fixed order (`type`, `id`, `name`,
+the rest by name, `children` last), each child one level deeper on its own line. A colour changed in
+the inspector is a one-line diff, and the tree can be read from the file. It is still JSON: every
+reader, the schema and a file written by hand are unchanged, writing twice gives the same bytes,
+and the server rewrites a file in this form the next time it changes it. The cost: a
+repository-wide JSON formatter reformats page files unless the designs directory is excluded from
+it; this repository excludes `docs/designs/**/*.json`.
+
+Rejected: SVG as the saved format, which freezes `fill`, `hug` and gaps into positions and an
+instance into how the component looked that day, so it cannot be read back as the design; and a
+markup of Ultrapaint's own, about 20% smaller but needing a codec, a parser and a specification
+agents learn.
+
+## A PNG of every page, drawn by an open editor, only when it changed
+
+With `pagePngs: true` the server keeps `<name>.page.png` beside each page file, so a pull request
+shows a screen. The server has no browser: an open editor's frame draws it, as `get_screenshot`
+does. Each PNG carries a key of what it was drawn from (the page's file, the design system, the
+frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
+unchanged page never shows as a change in git. A PNG carrying no key of Ultrapaint's is never
+removed. The costs: a page changed with no editor open keeps its old picture until one opens; a
+component restyled in the code is not part of the key; PNGs are binary files in git history.
+
+## A fill is one CSS background, read as layers
+
+`fill` stays one CSS background string, so an agent may write any CSS. A pure codec
+(design-document's `fill`) reads it as layers, the top one first: colours, linear, radial and
+conic gradients (shape, stops, angle, `geometry`, colour space as `interpolation`), and images (a
+file in `assets/` or a URL, and a fit: cover, contain or fill, drawn once and centred). It writes
+them back as CSS paints them. Anything it cannot read (a tiled or placed picture, a fill that is one
+`var()`, unknown CSS) is one layer written back as it was, so no page changes until a layer is
+edited.
+
+Tokens are read anywhere inside a fill, never inside a comment, `url(…)` or string
+(`TokenResolver.fill`, `tokensIn`, `TOKENS_INSIDE`); every other field names a token only at its
+start, so "Save $20" names none. A fill is on the system when each colour in it is a token or
+`transparent`; an image is no colour. The editor writes a new gradient `in oklab`, which mixes
+without the grey of sRGB and is Tailwind's plain utilities; a gradient written otherwise keeps its
+space. A stop placed in a length cannot be moved on the bar, since a percentage needs the box. A
+system component's look and a canvas's page defaults keep colour fields: their fields are written
+as the component's classes, and layers there would be a second writer.
+
+## A text holds runs of its words that link or are underlined
+
+A text may have `runs`, `[{ text, link?, underline? }]` (`TextRun`), its words in order. A list of
+strings rather than ranges over `text`, because a hand edit or an agent setting `text` would leave
+ranges over the wrong words. `text` is always the runs' words joined, so a reader that knows no runs
+(an older Ultrapaint, `read_page`'s match, the checks) still reads the words; when the two differ,
+`runs` win. The operations settle runs (`settleRuns`), and setting `text` alone to other words
+drops them, which `apply_operations` warns of (`runsDropped`).
+
+A text links as a whole or by its runs, never both, since an anchor holds no other. Runs are the
+same at every breakpoint. A run's link is a link as any other (ADR 0011). Editing in place maps each
+edit onto the runs from what changed and where the caret is (`spliceRuns`), never from the elements
+the browser left; typing on after a link writes plain words.
+
+Rejected: a text node per run in a row, which wraps as boxes rather than as a line of words; and
+every inline style, each of which the code writer, editing in place and the paste must keep. Runs
+take a link and an underline only, and can take a field later without a format change.
+
+## A border is the same on every side, or side by side
+
+`border` is one form, `{ color?, width?, style? }`, or a sides form, `{ style?, top?, right?,
+bottom?, left? }` with each side's colour and width (`BoxBorder`, `BorderSides`), as padding is a
+length or its sides. A side left out draws nothing. One style per box, because Tailwind has no
+class for a style per side. The operations write sides that all agree as one border
+(`settleBorder`). At a breakpoint, sides lay over the sides below, as padding's do. A component
+look's part keeps the one form.
+
+## A group places its children at their own positions
+
+A group places a child that has an `x` and a `y` at that point from its top left, inside its
+border, and keeps the size it is given: placed children do not size it. A child without a position
+stacks. Only a group places (`isPlaced`); under a row, a column or a page a node has no position,
+and on the canvas's top level every node keeps its place. The operations keep or clear a position
+by where a node lands (`place` in `ops`). As CSS the group is `position: relative` and the child
+`absolute`. A position is the same at every width, and is from the top left only: no constraints.
+
+In the editor whatever lands in a group is placed where it is let go, the group keeping the height
+it was drawn at (`placingIn`, `keepsDrawnHeight`). Rejected: reordering with a drop line unless
+the group already holds a placed child, which makes one gesture do two things.
+
+## A box can be turned, scaled and clipped
+
+Every box takes `rotate` (degrees clockwise), `scale`, `origin` (`center`, a side or a corner) and
+`clip` (`overflow: hidden`), at a breakpoint as any style field. They change how the box is drawn,
+never its place in the layout. The canvas draws an origin as Tailwind's `origin-*` writes it
+(`ORIGIN_CSS`), so canvas and code agree. An animation's `rotate` and `scale` are the same
+properties (ADR 0012), turning about `origin`. A clip is part of a box's look and is pasted with it;
+a turn is not.

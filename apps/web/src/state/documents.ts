@@ -1,0 +1,349 @@
+/**
+ * The design documents of the open canvas, as the server last saved them: every page and the
+ * canvas's loose nodes. The layers, the inspector and the preview all read them from here; every change goes
+ * to the server as operations and comes back as the documents it produced, so there is one
+ * truth, and an undo or an agent's edit reaches the editor the same way.
+ */
+import {
+  type DesignNode,
+  type DocumentChange,
+  type DocumentEdit,
+  type DocumentState,
+  isWholeDocument,
+} from "@ultrapaint/contracts/document";
+import {
+  type AppFileOf,
+  findLayer,
+  layerPath,
+} from "@ultrapaint/design-document/instance-layers";
+import { withChangedNodes } from "@ultrapaint/design-document/patch";
+import {
+  canvasDocOf,
+  canvasOfDoc,
+  childrenOf,
+  findNode,
+  shareUnchanged,
+} from "@ultrapaint/design-document/tree";
+import { canvasIdOf } from "@ultrapaint/shared/canvas";
+import { create } from "zustand";
+import { appComponentOf, useComponents } from "./components.ts";
+import { api } from "./connection.ts";
+import { commitTokenWith, takeTokenMade } from "./design-system.ts";
+import { documentShown, frameRefOf, nodeFrameOf } from "./frame-ref.ts";
+import { reportError, useProject } from "./project.ts";
+import { follow } from "./server-data.ts";
+import { ensureEditable } from "./setup.ts";
+import { viewedSnapshot } from "./snapshot-view.ts";
+
+interface DocumentsStore {
+  canvas: string | null;
+  docs: Record<string, DocumentState>;
+  /** The frame whose edits go to an app component's tree, while one does (`editFrameAs`). */
+  edited: EditedAs | null;
+  /** The canvas's documents couldn't be read: the Layers panel says so, with Try again. */
+  failed: boolean;
+  /** Opens a canvas's documents: every one of them, read. */
+  load: (canvas: string) => Promise<void>;
+  loaded: boolean;
+  put: (state: DocumentState) => void;
+  /**
+   * Takes a change the server reports (ADR 0015): the whole document, or its changed nodes put
+   * into the copy they were made over; a copy at another state reads the document again.
+   */
+  take: (change: DocumentChange) => void;
+}
+
+export const useDocuments = create<DocumentsStore>((set) => ({
+  canvas: null,
+  docs: {},
+  edited: null,
+  failed: false,
+  load: async (canvas) => {
+    set({ canvas, docs: {}, failed: false, loaded: false });
+    await documentsData.read().catch((error: unknown) => {
+      // Only the canvas still open: one left meanwhile is not the panel's to say.
+      if (useDocuments.getState().canvas === canvas) {
+        set({ failed: true });
+      }
+      reportError(error);
+    });
+  },
+  loaded: false,
+  put: (state) =>
+    set((s) => {
+      if (state.root === null && state.problem === undefined) {
+        const { [state.doc]: _gone, ...docs } = s.docs;
+        return { docs };
+      }
+      return { docs: { ...s.docs, [state.doc]: sharedWith(s.docs, state) } };
+    }),
+  take: (change) => {
+    const { docs, put } = useDocuments.getState();
+    const known = docs[change.doc];
+    if (known?.hash === change.hash) {
+      return;
+    }
+    if (isWholeDocument(change)) {
+      put(change);
+      return;
+    }
+    const waiting = reading.get(change.doc);
+    if (waiting) {
+      waiting.push(change);
+      return;
+    }
+    const root =
+      known?.hash === change.from && known.root && known.problem === undefined
+        ? withChangedNodes(known.root, change.rootId, change.nodes)
+        : null;
+    if (root) {
+      useDocuments.setState((s) => ({
+        docs: {
+          ...s.docs,
+          [change.doc]: { doc: change.doc, hash: change.hash, root },
+        },
+      }));
+      return;
+    }
+    readAgain(change.doc);
+  },
+}));
+
+/** The documents being read again, with the changes reported while they are. */
+const reading = new Map<string, DocumentChange[]>();
+
+/**
+ * A document read again, its copy having missed a change: what was reported while it was read is
+ * taken after it, so nothing reported meanwhile is lost. A snapshot on screen reads every
+ * document again when the editor goes back to now.
+ */
+const readAgain = (doc: string) => {
+  if (reading.has(doc) || viewedSnapshot()) {
+    return;
+  }
+  reading.set(doc, []);
+  api()
+    .request("documents.get", { doc })
+    .then(
+      (state) => {
+        const waiting = reading.get(doc) ?? [];
+        reading.delete(doc);
+        useDocuments.getState().put(state);
+        for (const change of waiting) {
+          useDocuments.getState().take(change);
+        }
+      },
+      (error: unknown) => {
+        reading.delete(doc);
+        reportError(error);
+      }
+    );
+};
+
+/**
+ * A document as the server sent it, the nodes that did not change kept as they were
+ * (`shareUnchanged`): what is drawn of them, and read from them, stays as it is.
+ */
+const sharedWith = (
+  docs: Record<string, DocumentState>,
+  state: DocumentState
+): DocumentState => {
+  const root = shareUnchanged(docs[state.doc]?.root ?? null, state.root);
+  return root === state.root ? state : { ...state, root };
+};
+
+/**
+ * The documents of the canvas open, and every change the server reports, whoever made it; a
+ * snapshot on screen shows the ones it kept.
+ */
+const documentsData = follow({
+  apply: (states: readonly DocumentState[]) =>
+    useDocuments.setState(({ docs }) => ({
+      docs: Object.fromEntries(states.map((s) => [s.doc, sharedWith(docs, s)])),
+      failed: false,
+      loaded: true,
+    })),
+  key: () => useDocuments.getState().canvas,
+  // A change told while the list is read is taken after it: the list may be older.
+  news: ["document"],
+  on: {
+    document: (change) => {
+      const { docs, canvas } = useDocuments.getState();
+      // A page of another canvas is not ours to show; one we already have is.
+      if (docs[change.doc] || belongsTo(change.doc, canvas)) {
+        useDocuments.getState().take(change);
+      }
+    },
+  },
+  read: (canvas) => api().request("documents.list", { canvas }),
+  snapshot: (view, canvas) =>
+    view.documents.filter((s) => belongsTo(s.doc, canvas)),
+});
+
+/** Whether a document is the open canvas's: one of its pages, or its loose nodes. */
+export const belongsTo = (doc: string, canvas: string | null) => {
+  if (canvas === null) {
+    return false;
+  }
+  if (doc === canvasDocOf(canvas)) {
+    return true;
+  }
+  // A canvas nested in another holds its own pages: the longest canvas path that holds the file.
+  const ids = useProject.getState().canvases.map((c) => c.id);
+  return canvasOfDoc(doc) === null && canvasIdOf(ids, doc) === canvas;
+};
+
+/**
+ * Applies operations as one undo step; the documents come back and replace the old ones. The
+ * editor's edits to nodes are `lib/node-actions.ts`'s, which knows where each lands.
+ */
+export const applyEdits = async (
+  edits: readonly DocumentEdit[],
+  label?: string
+) => {
+  if (!ensureEditable()) {
+    return null;
+  }
+  // A field set to a token made from its value goes in the token's step (ADR 0013).
+  const token = takeTokenMade();
+  try {
+    const result = token
+      ? {
+          changes:
+            (await commitTokenWith(token, { edits }, label)).changes ?? [],
+          created: [],
+        }
+      : await api().request("documents.apply", {
+          edits,
+          ...(label !== undefined && { label }),
+        });
+    for (const change of result.changes) {
+      useDocuments.getState().take(change);
+    }
+    return result;
+  } catch (error) {
+    reportError(error);
+    return null;
+  }
+};
+
+// ---- Frames ----
+
+/**
+ * A frame whose edits go to another document: an app component's tree edited in place in it
+ * (ADR 0015, `isolation.ts`), at one of its variants (`size=lg`) or at its own fields.
+ */
+interface EditedAs {
+  /** The variant the edits land on, as a node's `at` keeps it; null for the node's own fields. */
+  readonly at: string | null;
+  readonly doc: string;
+  readonly frame: string;
+}
+
+let editedAs: EditedAs | null = null;
+
+/** Edits made in a frame go to another document from now on; null puts every frame back to its own. */
+export const editFrameAs = (edited: EditedAs | null) => {
+  editedAs = edited;
+  useDocuments.setState({ edited });
+};
+
+/** The variant a frame's edits land on, while a component is edited in place in it at one. */
+export const editedAtOf = (frame: string): string | null =>
+  editedAs?.frame === frame ? editedAs.at : null;
+
+/**
+ * The document a frame's selection and edits belong to: the one it shows, or the app component
+ * edited in place in it. A board's own frame shows none of the documents: its id is answered,
+ * which no document has.
+ */
+export const docOfFrame = (frame: string, canvas: string | null): string =>
+  editedAs?.frame === frame
+    ? editedAs.doc
+    : (documentShown(frameRefOf(frame), canvas) ?? frame);
+
+const NO_NODES: readonly DesignNode[] = [];
+
+/** The nodes on the canvas beside the pages; the same empty list when there are none. */
+export const canvasNodes = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null
+): readonly DesignNode[] => {
+  const root = canvas === null ? null : docs[canvasDocOf(canvas)]?.root;
+  return root ? childrenOf(root) : NO_NODES;
+};
+
+/**
+ * What a frame's selection and edits are in: what it draws, or the tree of the app component
+ * edited in place in it.
+ */
+export const rootOfFrame = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null,
+  frame: string
+): DesignNode | null =>
+  editedAs?.frame === frame
+    ? (docs[editedAs.doc]?.root ?? null)
+    : drawnRootOf(docs, canvas, frame);
+
+/**
+ * What a frame draws: a page's root, or the node on the canvas it stands for. A board's frame
+ * draws what its board generates, none of the documents.
+ */
+export const drawnRootOf = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null,
+  frame: string
+): DesignNode | null => {
+  const ref = frameRefOf(frame);
+  switch (ref.kind) {
+    case "node":
+      return canvasNodes(docs, canvas).find((n) => n.id === ref.node) ?? null;
+    case "board":
+      return null;
+    default:
+      return docs[ref.page]?.root ?? null;
+  }
+};
+
+/** An app component's file by its name, as the editor holds the components now. */
+export const appFileOf: AppFileOf = (name) =>
+  appComponentOf(useComponents.getState().components, name);
+
+/**
+ * A node of a frame, by id: one of its document's, or a layer of an instance as the instance draws
+ * it (`shell/side`, ADR 0015).
+ */
+export const nodeIn = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null,
+  frame: string,
+  id: string,
+  fileOf: AppFileOf = appFileOf
+): DesignNode | null => findLayer(rootOfFrame(docs, canvas, frame), id, fileOf);
+
+/**
+ * The way down to a node inside the frame's document, the frame's root first; to a layer of an
+ * instance, through the instances that draw it.
+ */
+export const pathIn = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null,
+  frame: string,
+  id: string
+): DesignNode[] | null =>
+  layerPath(rootOfFrame(docs, canvas, frame), id, appFileOf);
+
+/** The frame a node of the canvas's document is shown in: its top-level ancestor's. */
+export const frameOfCanvasNode = (
+  docs: Record<string, DocumentState>,
+  canvas: string | null,
+  id: string
+): string | null => {
+  for (const top of canvasNodes(docs, canvas)) {
+    if (findNode(top, id)) {
+      return nodeFrameOf(top.id);
+    }
+  }
+  return null;
+};

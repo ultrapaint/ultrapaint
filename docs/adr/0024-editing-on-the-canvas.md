@@ -1,0 +1,129 @@
+# The canvas shows the selection, and the inspector edits it
+
+Editing on the page canvas covers how the selection is drawn, how a press, a drag and a key are
+read, and what the canvas measures. The inspector is the one place a selection's fields are
+edited; the canvas draws the selection, measures it, and drags the few values a pointer sets
+better than a field.
+
+## The inspector is the one place a selection's fields are edited
+
+There is no element toolbar: every field of a selection, a page's views and its behaviour notes
+included, is the inspector's, so no value is said and edited twice. With the right panel put away
+nothing edits a value; the panel comes back with the selection or by its toggle. The canvas edits
+only by direct manipulation: an element's corner gives it a fixed width and height at the view's
+breakpoint (its **held size**, `node-sizing`, saved as one "Resize" edit; Fill and Hug are set
+back in the inspector, and edges do not resize), and a stack's spacing bands drag its gap and
+padding (below).
+
+## The chrome names nothing on the canvas but a page
+
+`selection-chrome` draws the outline, the corner handles and the size under it ("52 Hug × 15
+Hug", as the inspector names each axis), outside the page's clip and at its size on screen at any
+zoom, through a zoom gesture too (`useExactInv`). No element is named on the canvas: Layers and
+the inspector do that. A page's frame header is its name, the breakpoint at its right edge while
+the page has views (ADR 0011), and an agent's label while one works on it; the route and the size
+are the inspector's, so a drag meant for the frame never catches a route button.
+
+The agent's ✦ sits against the selection's left edge, shown only while the pointer is over what is
+selected. It opens a popover with the composer's field ("Ask for a change to Hero") and a
+Variations control; Enter sends it in a new chat with the selection attached, so the person sent
+the prompt (ADR 0002).
+
+## A comment is drawn in exactly one place, anywhere on the canvas
+
+A comment can be left on a page's frame, a view of it, a node placed beside the pages (pinned on
+that node, in its frame's pixels, so it moves with it) or the bare canvas. A canvas comment has
+`page` null and is never a behaviour note, since the canvas is implemented as no page; the server
+keeps it a comment whatever it is asked. Each comment is drawn in one frame (`commentFrame`): a
+page's in the view it was left in (`view`), else the page's own frame; a canvas comment in its
+node's frame, else on the canvas. Only the frame holding the open card is lifted over the others
+(`CARD_LIFT`). The cost: a comment left in a view is not seen in the page's own frame.
+
+A comment at 0 0 was written through a tool and never placed (`hasSpot`): it is the page's own,
+not pinned, and drawn only while its card is open. Behaviour notes are listed in the inspector's
+Behaviour section for the page or element selected.
+
+## A pointer gesture is followed on the window, from press to release
+
+Every gesture a press begins on the canvas (a marquee, a node drag, a frame moved or sized, a node
+sized, a group or text drawn, a pan) is followed by `pointer-gesture.ts` (`followPointer`): on
+the window, in the capture phase, for the `pointerId` that pressed. It ends on that pointer's
+release, or at its first move with no button held. It is put back (`putBackGesture`) when the
+browser cancels the pointer, the window loses the focus, by Escape and by the next press: what it
+moved or picked is as it was, and a pan keeps its view. One gesture is followed at a time. An
+element may still take pointer capture, only to suppress hover; nothing ends on it.
+
+### Considered options
+
+- **Each element's capture, ending on `lostpointercapture`, or keeping the select layer while a
+  press lasts.** An element taken away mid-drag (Space removes the select layer) ends or orphans
+  the gesture, and a release outside the window is never heard.
+
+## A drag on what is selected moves the selection
+
+A press inside something selected, once it travels, moves the selection; a press on anything not
+selected selects, drags what is under it, or draws a marquee. Frames picked together move
+together, pressed inside any of them (`movesFrames`, one gesture with a move by a page's name). A
+page selected as a whole moves its frame, snapped and saved as a move by its name; a press that
+does not travel still steps into the page (ADR 0011). Several nodes selected in a frame travel
+together and land in one edit (`moveNodes`), in their tree order. The cost: to drag inside a
+selected page, click into it first.
+
+## Frames picked together are inspected as their roots, once let go
+
+A marquee over the canvas's ground (`canvas-picks`) only outlines the frames while it is drawn.
+Let go, several frames are inspected as their roots, as several nodes are: "N frames", shared
+fields, `MIXED` where they differ, an edit changing each root in its own document (`actedOn`), one
+undo step. Shift or ⌘/Ctrl on a frame's name, or inside a frame while frames are picked as
+wholes, adds or removes it; inside the one frame selected, those keys keep their meaning there
+(ADR 0015).
+
+## Space held pans, and while it pans the key is the pan's alone
+
+`useSpacePan` takes Space on the window before what has the focus: the press, its repeats and the
+release are prevented, so a focused Base UI toggle, which acts on Space keydown, never clicks
+itself. Space is not the pan's while typing (`isTyping`, a frame's page included) or while a
+dialog, menu or the settings are open (`windowScopes`). The pan ends on release wherever the
+focus went, and when the window loses the focus or the page is hidden. H picks the Pan tool for
+good; Space pans with any tool, the Comment tool included.
+
+## ⌥ measures, and measurements have a colour of their own
+
+With something selected, ⌥ held over another element in the same frame draws the distances from
+the selection's edges to it (the pure `measure`); pointing at the parent or the selection itself
+gives the insets in the parent, read through `frameOf(id).measure`. It is chrome
+(`measure-overlay`), drawn only in the frame the selection was made in. Holding ⌥ is a modifier,
+not a command, so Settings › Shortcuts does not list it. A page's frame moved by its name snaps to
+the nearest edge of the frames around it (`snapToEdges`) and draws the line it lined up with and
+the space to the nearest frame on it (`SnapGuide`, `snap-overlay`).
+
+Both are drawn in `--measure`, a fourth canvas colour beside `--selection`, `--component` and
+`--agent`: an orange-red the same in both themes, its hue away from `--destructive`'s so a
+measurement never reads as a failure. Nothing else is drawn in it.
+
+## A right-click lists the layers under the pointer
+
+The element's menu has Select layer beside Select parent: the hit test's chain at the point
+through `hitUnlocked` (`layersUnder`), the deepest first, locked and hidden layers left out. A
+pick selects that layer alone in the frame right-clicked in (`selectLayerUnder`), so a view's
+breakpoint stays. Siblings drawn over each other are not both listed: that would be a change of
+hit testing.
+
+## A stack's gap and padding are dragged on the canvas
+
+With one row, column or page selected, as its view draws it, the chrome carries a spacing band
+per gap and per padding side (`spacing-bands`, pure, from the frame's measured boxes); no gap band
+where the alignment spreads the children. A drag (`beginSpacingDrag`) snaps to the spacing scale's
+steps and the design system's named spacings (`spacing-gutter`), ⌘/Ctrl to the pixel, Shift for
+both sides of an axis. It draws live and saves one edit through the inspector's node actions, at
+the view's breakpoint, a step written as pixels and a named spacing as its token. The cost: a
+press on a padding band drags the spacing rather than the selection.
+
+## A colour field draws its palettes as swatches
+
+A group is a palette when `isRamp` finds it (three or more shades, each at a distinct step), in
+design-document's `ramp`; groups carry no type of their own. `tokenOptions(…, "color")` marks a
+palette's option with its `shade`, so every colour field gets the grid with no caller change.
+With nothing typed the combobox draws the other colours first, then a row per palette, each shade
+at its place among the eleven `RAMP_STEPS` so a column is one step (`splitPalettes`, Base UI's
+`grid`). The cost: a role group named like a ramp is drawn as a palette.

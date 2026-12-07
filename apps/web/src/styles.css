@@ -1,0 +1,706 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "streamdown/styles.css";
+@import "@fontsource/cal-sans";
+@import "@fontsource-variable/geist-mono";
+
+/* Streamdown's renderers carry Tailwind classes Tailwind cannot see from here. */
+@source "../node_modules/streamdown/dist/*.js";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Motion follows the person's Motion preference (state/preferences.ts) before the system's:
+   Reduced stops it, Full keeps it, System asks the system. */
+@custom-variant motion-reduce {
+  &:where([data-motion="reduced"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion="full"]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant motion-safe {
+  &:where([data-motion="full"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion="reduced"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* The faces: Cal Sans for the page-size headings, Allo for everything else, Geist Mono for blocks
+   of code alone (ADR 0023, ADR 0023). All are loaded, so the editor looks the same on every
+   machine, and kept out of the theme, so no `font-sans` or `font-mono` utility sets a face of its
+   own. */
+:root {
+  --face-display:
+    "Cal Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+  --face-text:
+    "Allo Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+  --face-code:
+    "Geist Mono Variable", ui-monospace, "SF Mono", "SFMono-Regular", Menlo,
+    Consolas, monospace;
+}
+
+/* Allo (SIL Open Font License 1.1), its roundness pinned at 20 of 0–100 in the file itself, so it
+   holds in every browser and reaches no other text (ADR 0023, `fonts/README.md`). Its optical size
+   follows the font size by itself. */
+@font-face {
+  font-family: "Allo Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/AlloVariable-ROND20.woff2") format("woff2");
+}
+
+@theme {
+  --animate-ray: ray 1s ease-in-out infinite;
+  --animate-agent-sweep: agent-sweep 1.8s linear infinite;
+  /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
+     right once the editor is ready, or fades under reduced motion (ADR 0005). */
+  --animate-splash-wet: splash-wet 700ms ease-in-out infinite alternate;
+  --animate-splash-wipe: splash-wipe 700ms cubic-bezier(0.23, 1, 0.32, 1)
+    forwards;
+  --animate-splash-fade: splash-fade 200ms linear forwards;
+  /* Motion: entering and leaving, moving on screen, sheets. */
+  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Type is set by the type tokens below and nothing else (ADR 0023): Tailwind's sizes, weights,
+     line heights, letter spacing and faces are cleared, so `text-sm`, `font-medium`,
+     `leading-tight`, `tracking-wide` and `font-mono` draw nothing. What the theme cannot clear
+     (`leading-5`, arbitrary values) is kept out by `typography.test.ts`. */
+  --text-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --leading-*: initial;
+  --tracking-*: initial;
+
+  @keyframes agent-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -150% 0;
+    }
+  }
+
+  @keyframes ray {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes splash-wet {
+    from {
+      opacity: 0.12;
+    }
+    to {
+      opacity: 0.42;
+    }
+  }
+  @keyframes splash-wipe {
+    from {
+      clip-path: inset(0 0 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 100%);
+    }
+  }
+  @keyframes splash-fade {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+}
+
+/* Typography: Atlassian's semantic type tokens (ADR 0023), one `font-<token>` utility each,
+   carrying the face, size, line height, weight and tracking together, in rem so they follow the
+   browser's zoom, and the only way the editor sets type (ADR 0023). The page-size headings, 20px
+   and up, are Cal Sans; the small headings and the bodies Allo; a block of code Geist Mono
+   (ADR 0023). Emphasis is a token of its own, a body at Atlassian's `font.weight.medium` or
+   `semibold` (`font-body-medium`), never a weight added to a token. `text-` is colour only.
+   Tailwind's own scale is cleared above; Streamdown's renderers and the designs drawn on the
+   canvas, in their own shadow roots, keep theirs.
+
+   Cal Sans has the one weight, 400, and nothing fakes a bold of it. Allo's optical size spaces
+   it for its size, so its tokens are tracked 0; a small heading is set apart by weight, 600. */
+
+@utility font-heading-xxlarge {
+  font-family: var(--face-display);
+  font-size: calc(2rem * var(--text-scale, 1));
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: calc(2.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+@utility font-heading-xlarge {
+  font-family: var(--face-display);
+  font-size: calc(1.75rem * var(--text-scale, 1));
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: calc(2rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+@utility font-heading-large {
+  font-family: var(--face-display);
+  font-size: calc(1.5rem * var(--text-scale, 1));
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: calc(1.75rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* The opening splash's title. */
+@utility font-heading-medium {
+  font-family: var(--face-display);
+  font-size: calc(1.25rem * var(--text-scale, 1));
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: calc(1.5rem * var(--text-scale, 1));
+  letter-spacing: 0.01em;
+}
+
+/* A dialog's or a page's title. */
+@utility font-heading-small {
+  font-family: var(--face-text);
+  font-size: calc(1rem * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* A panel's, a section's or a card's title, a field's label. */
+@utility font-heading-xsmall {
+  font-family: var(--face-text);
+  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+@utility font-heading-xxsmall {
+  font-family: var(--face-text);
+  font-size: calc(0.75rem * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: calc(1rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* A page's lead. */
+@utility font-body-large {
+  font-family: var(--face-text);
+  font-size: calc(1rem * var(--text-scale, 1));
+  font-weight: 400;
+  line-height: calc(1.5rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* Everything read. */
+@utility font-body {
+  font-family: var(--face-text);
+  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-weight: 400;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* Control text (buttons, tabs, menu items) and names in a list. */
+@utility font-body-medium {
+  font-family: var(--face-text);
+  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-weight: 500;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* Bold in running text, a table's header. */
+@utility font-body-semibold {
+  font-family: var(--face-text);
+  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* What qualifies its neighbour: a size, a route, a time, a hint, an inspector row's label. */
+@utility font-body-small {
+  font-family: var(--face-text);
+  font-size: calc(0.75rem * var(--text-scale, 1));
+  font-weight: 400;
+  line-height: calc(1rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* Keys, counts, badges and avatars' initials. */
+@utility font-body-small-medium {
+  font-family: var(--face-text);
+  font-size: calc(0.75rem * var(--text-scale, 1));
+  font-weight: 500;
+  line-height: calc(1rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* A block of code's lines, and nothing else (ADR 0023): a file's code, a diff, a terminal's or a
+   log's output, a code block in a message, a command in its box to copy, a tool's input. A value,
+   a token, a name, a tag, a version or a command in a row, a field, a menu or a sentence is set
+   in the body tokens. */
+@utility font-code {
+  font-family: var(--face-code);
+  font-size: calc(0.75rem * var(--text-scale, 1));
+  font-weight: 400;
+  line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* What floats over the canvas: the left and right cards and the tools. */
+@utility floating {
+  color: var(--sidebar-foreground);
+  background-color: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-floating);
+}
+
+/* The parts of a desktop window that move it when dragged, as its title bar would, and the
+   controls on them that do not. Nothing in a browser. */
+@utility window-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+@utility window-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Text with a light passing through it: something is in progress. */
+@utility text-shimmer {
+  color: transparent;
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-muted-foreground) 40%,
+      var(--color-foreground) 50%,
+      var(--color-muted-foreground) 60%
+    )
+    0 0 / 300% 100%;
+  background-clip: text;
+  animation: shimmer 2.4s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    color: var(--color-muted-foreground);
+    background: none;
+    animation: none;
+  }
+}
+
+/*
+ * The tab strip's page (`tabs.html`, ADR 0005): see-through under the strip, so that, covering
+ * the window for a menu or a dialog of its own, it shows the project's page under them.
+ */
+body.tabs-page {
+  background: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 15%, transparent);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-selection: var(--selection);
+  --color-component: var(--component);
+  --color-agent: var(--agent);
+  --color-agent-foreground: var(--agent-foreground);
+  --color-measure: var(--measure);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-rail: var(--rail);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-canvas: var(--canvas);
+  --color-canvas-grid: var(--canvas-grid);
+  --color-board: var(--board);
+  --color-blueprint: var(--blueprint);
+  --color-blueprint-ink: var(--blueprint-ink);
+  --color-blueprint-line: var(--blueprint-line);
+  --color-specimen: var(--specimen);
+  /* One family by size: keys and checkboxes, controls, menus and inner cards, the floating
+     cards, dialogs. */
+  --radius-xs: 0.1875rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
+  --shadow-floating: var(--shadow-floating);
+  --shadow-overlay: var(--shadow-overlay);
+}
+
+/*
+ * Two themes on one set of roles. The neutrals are warm graphite (hue 70, barely tinted), the
+ * accent is ultramarine, the one colour of the chrome: the primary action, a checked control, the
+ * focus ring and what is current. Text is two colours plainly apart: the foreground at 15:1 or
+ * more on a panel, muted at about 5:1.
+ */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.99 0.001 80);
+  --foreground: oklch(0.21 0.006 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 60);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 60);
+  --primary: oklch(0.53 0.21 263);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.945 0.003 80);
+  --secondary-foreground: oklch(0.21 0.006 60);
+  /* A field's fill, a well, the track of a segmented control. */
+  --muted: oklch(0.955 0.003 80);
+  --muted-foreground: oklch(0.53 0.01 65);
+  /* A hovered or selected row: a neutral fill, never a wash of the accent. */
+  --accent: oklch(0.935 0.004 80);
+  --accent-foreground: oklch(0.21 0.006 60);
+  --destructive: oklch(0.55 0.21 27);
+  --border: oklch(0.21 0.006 60 / 10%);
+  /*
+   * A field's edge: about 1.4:1 on a card (1.44:1), a quiet line under what it holds. The fill,
+   * the value and the chevron say it is a field; only the focus ring is held to 3:1.
+   */
+  --input: oklch(0.88 0.005 70);
+  /* The edge under the pointer: a step darker, about 2:1 (1.97:1), quieter than the focus ring. */
+  --input-hover: oklch(0.78 0.005 70);
+  --ring: oklch(0.53 0.21 263);
+  --chart-1: oklch(0.53 0.21 263);
+  --chart-2: oklch(0.7 0.13 200);
+  --chart-3: oklch(0.65 0.15 330);
+  --chart-4: oklch(0.75 0.13 85);
+  --chart-5: oklch(0.6 0.02 70);
+  --brand: oklch(0.53 0.21 263);
+  --brand-foreground: oklch(0.99 0 0);
+  /* What a selection on the canvas is: a plain element, a component of the library, or the work
+     of an agent, whichever agent it is. The canvas's language, never the panels'. */
+  --selection: #3d7bff;
+  --component: #8b5cf6;
+  --agent: #ec4899;
+  --agent-foreground: #ffffff;
+  /* A distance measured on the canvas (ADR 0024), never an error: its hue (40) is away from
+     --destructive's, and white 12px text on it reaches 4.6:1, so the dark theme keeps it. */
+  --measure: oklch(0.58 0.18 40);
+  --success: oklch(0.6 0.15 155);
+  --warning: oklch(0.7 0.15 70);
+  /* The canvas: a warm paper grey a step off the pages, most of them white, and off the panels. */
+  --canvas: oklch(0.945 0.004 80);
+  --canvas-grid: oklch(0.21 0.006 60 / 7%);
+  /* A board view (ADR 0016): a blue-tinted canvas, never taken for the page canvas. */
+  --board: oklch(0.95 0.012 262);
+  --board-grid: oklch(0.3 0.03 262 / 20%);
+  /* Ultrapaint Dev's look (ADR 0005): blueprint paper past the tab strip's +, its grid and its
+     drawn lines, in the brand's blue. Never anywhere else, nor in the release. */
+  --blueprint: oklch(0.95 0.025 250);
+  --blueprint-ink: oklch(0.5 0.13 255 / 14%);
+  --blueprint-line: oklch(0.47 0.15 258 / 85%);
+  /* The paper a component's picture lies on, a step under the panel: the pictures are drawn in the
+     design's light look, and a white card in one still shows its edge. */
+  --specimen: oklch(0.965 0.003 80);
+  --sidebar: oklch(0.995 0.001 80);
+  /* The left card's frame, a step under the panel raised inside it. */
+  --rail: oklch(0.955 0.004 80);
+  --sidebar-foreground: oklch(0.21 0.006 60);
+  --sidebar-primary: oklch(0.53 0.21 263);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.935 0.004 80);
+  --sidebar-accent-foreground: oklch(0.21 0.006 60);
+  --sidebar-border: oklch(0.21 0.006 60 / 10%);
+  --sidebar-ring: oklch(0.53 0.21 263);
+  --shadow-floating:
+    0 1px 2px oklch(0.3 0.02 60 / 6%), 0 8px 24px -8px oklch(0.3 0.02 60 / 16%);
+  --shadow-overlay:
+    0 2px 4px oklch(0.3 0.02 60 / 8%), 0 12px 32px -6px oklch(0.3 0.02 60 / 22%);
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.175 0.004 70);
+  --foreground: oklch(0.965 0.003 80);
+  --card: oklch(0.235 0.004 70);
+  --card-foreground: oklch(0.965 0.003 80);
+  --popover: oklch(0.245 0.005 70);
+  --popover-foreground: oklch(0.965 0.003 80);
+  --primary: oklch(0.56 0.2 263);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.28 0.004 70);
+  --secondary-foreground: oklch(0.965 0.003 80);
+  /* A field's fill and a track: a full step (0.045) over the page ({sidebar}), in dark as in light. */
+  --muted: oklch(0.267 0.004 70);
+  --muted-foreground: oklch(0.67 0.008 75);
+  --accent: oklch(0.285 0.004 70);
+  --accent-foreground: oklch(0.965 0.003 80);
+  --destructive: oklch(0.68 0.18 25);
+  --border: oklch(1 0 0 / 8%);
+  /* About 1.4:1 on a card (1.42:1), as in light. */
+  --input: oklch(0.34 0.005 70);
+  /* About 2:1 under the pointer (2.04:1), as in light. */
+  --input-hover: oklch(0.42 0.005 70);
+  --ring: oklch(0.66 0.17 263);
+  --chart-1: oklch(0.66 0.17 263);
+  --chart-2: oklch(0.75 0.12 200);
+  --chart-3: oklch(0.72 0.15 330);
+  --chart-4: oklch(0.8 0.13 85);
+  --chart-5: oklch(0.6 0.02 70);
+  --brand: oklch(0.56 0.2 263);
+  --brand-foreground: oklch(0.99 0 0);
+  --selection: #4f8cff;
+  --success: oklch(0.74 0.15 155);
+  --warning: oklch(0.82 0.14 78);
+  --canvas: oklch(0.165 0.004 70);
+  --canvas-grid: oklch(1 0 0 / 7%);
+  --board: oklch(0.185 0.018 262);
+  --board-grid: oklch(0.85 0.04 262 / 14%);
+  --blueprint: oklch(0.22 0.06 257);
+  --blueprint-ink: oklch(0.85 0.06 245 / 12%);
+  --blueprint-line: oklch(0.88 0.07 245 / 80%);
+  /* Dimmed, so a tile is never the brightest thing in the chrome. */
+  --specimen: oklch(0.9 0.003 80);
+  --sidebar: oklch(0.222 0.004 70);
+  --rail: oklch(0.176 0.004 70);
+  --sidebar-foreground: oklch(0.965 0.003 80);
+  --sidebar-primary: oklch(0.56 0.2 263);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.285 0.004 70);
+  --sidebar-accent-foreground: oklch(0.965 0.003 80);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.66 0.17 263);
+  --shadow-floating:
+    0 1px 2px oklch(0 0 0 / 30%), 0 12px 32px -8px oklch(0 0 0 / 55%);
+  --shadow-overlay:
+    0 2px 6px oklch(0 0 0 / 35%), 0 16px 40px -8px oklch(0 0 0 / 60%);
+  color-scheme: dark;
+}
+
+/* The person's preferences (state/preferences.ts), drawn on the root as data attributes: the
+   editor's chrome only, never the designs, which keep their own look in their shadow roots. */
+
+/* Text size: every type token scales by it; spacing and controls keep their size. */
+:root[data-text-size="small"] {
+  --text-scale: 0.9286;
+}
+:root[data-text-size="large"] {
+  --text-scale: 1.0714;
+}
+
+/* The accent: what is acted on, a checked control, the focus ring, in each theme. */
+:root[data-accent="teal"] {
+  --primary: oklch(0.5 0.1 195);
+  --ring: oklch(0.5 0.1 195);
+  --brand: oklch(0.5 0.1 195);
+  --sidebar-primary: oklch(0.5 0.1 195);
+  --sidebar-ring: oklch(0.5 0.1 195);
+}
+:root.dark[data-accent="teal"] {
+  --primary: oklch(0.52 0.1 195);
+  --ring: oklch(0.68 0.1 195);
+  --brand: oklch(0.52 0.1 195);
+  --sidebar-primary: oklch(0.52 0.1 195);
+  --sidebar-ring: oklch(0.68 0.1 195);
+}
+:root[data-accent="green"] {
+  --primary: oklch(0.5 0.13 150);
+  --ring: oklch(0.5 0.13 150);
+  --brand: oklch(0.5 0.13 150);
+  --sidebar-primary: oklch(0.5 0.13 150);
+  --sidebar-ring: oklch(0.5 0.13 150);
+}
+:root.dark[data-accent="green"] {
+  --primary: oklch(0.52 0.13 150);
+  --ring: oklch(0.68 0.14 150);
+  --brand: oklch(0.52 0.13 150);
+  --sidebar-primary: oklch(0.52 0.13 150);
+  --sidebar-ring: oklch(0.68 0.14 150);
+}
+:root[data-accent="orange"] {
+  --primary: oklch(0.54 0.16 45);
+  --ring: oklch(0.54 0.16 45);
+  --brand: oklch(0.54 0.16 45);
+  --sidebar-primary: oklch(0.54 0.16 45);
+  --sidebar-ring: oklch(0.54 0.16 45);
+}
+:root.dark[data-accent="orange"] {
+  --primary: oklch(0.56 0.16 45);
+  --ring: oklch(0.7 0.15 50);
+  --brand: oklch(0.56 0.16 45);
+  --sidebar-primary: oklch(0.56 0.16 45);
+  --sidebar-ring: oklch(0.7 0.15 50);
+}
+:root[data-accent="graphite"] {
+  --primary: oklch(0.21 0.006 60);
+  --primary-foreground: oklch(0.99 0.001 80);
+  --ring: oklch(0.45 0.006 60);
+  --brand: oklch(0.21 0.006 60);
+  --sidebar-primary: oklch(0.21 0.006 60);
+  --sidebar-primary-foreground: oklch(0.99 0.001 80);
+  --sidebar-ring: oklch(0.45 0.006 60);
+}
+:root.dark[data-accent="graphite"] {
+  --primary: oklch(0.93 0.003 80);
+  --primary-foreground: oklch(0.2 0.004 70);
+  --ring: oklch(0.75 0.004 70);
+  --brand: oklch(0.93 0.003 80);
+  --sidebar-primary: oklch(0.93 0.003 80);
+  --sidebar-primary-foreground: oklch(0.2 0.004 70);
+  --sidebar-ring: oklch(0.75 0.004 70);
+}
+
+/* Increase contrast: darker muted text and firmer edges, in each theme. */
+:root[data-contrast="more"] {
+  --muted-foreground: oklch(0.43 0.01 65);
+  --border: oklch(0.21 0.006 60 / 20%);
+  --sidebar-border: oklch(0.21 0.006 60 / 20%);
+  --input: oklch(0.72 0.005 70);
+  --input-hover: oklch(0.6 0.005 70);
+}
+:root.dark[data-contrast="more"] {
+  --muted-foreground: oklch(0.8 0.006 75);
+  --border: oklch(1 0 0 / 18%);
+  --sidebar-border: oklch(1 0 0 / 18%);
+  --input: oklch(0.5 0.005 70);
+  --input-hover: oklch(0.6 0.005 70);
+}
+
+/* A setting the settings' search found: outlined a moment, where it is (settings.tsx). */
+@keyframes settings-found {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+  15%,
+  70% {
+    box-shadow: inset 0 0 0 2px var(--color-ring);
+  }
+}
+.settings-found {
+  animation: settings-found 1.4s ease-in-out;
+}
+
+/* Motion: Reduced stops it whatever the system says; Full keeps it whatever the system says. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-body text-foreground;
+  }
+  html {
+    font-family: var(--face-text);
+  }
+  ::selection {
+    background: oklch(0.56 0.2 263 / 35%);
+  }
+  /* A `code` or a `pre` is in the face around it, not the system's mono: only `font-code` sets
+     the mono, on a block of code (ADR 0023). */
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: inherit;
+    font-size: inherit;
+  }
+  /*
+   * Tailwind v4 gives buttons the default cursor; the pointer back, as shadcn's docs have it.
+   * The rows of menus, selects and the palette take it too, in their own classes.
+   */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

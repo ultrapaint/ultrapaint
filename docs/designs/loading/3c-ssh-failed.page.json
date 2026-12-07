@@ -1,0 +1,47 @@
+{
+  "root": {"type": "page", "id": "root", "align": "start", "crossAlign": "center", "direction": "column", "fill": "$color-canvas", "padding": {"bottom": 32, "top": 310}, "children": [
+    {"type": "column", "id": "c_7nucn1", "name": "Splash", "gap": 24, "width": 440, "children": [
+      {"type": "column", "id": "c_qsulx6", "name": "Header", "crossAlign": "center", "gap": 32, "width": "fill", "children": [
+        {"type": "image", "id": "img_shtx4g", "name": "Ultrapaint", "alt": "Ultrapaint", "height": 30, "src": "assets/icons/ultrapaint-lockup.svg", "tint": "$color-foreground", "width": 166},
+        {"type": "column", "id": "c_bt95lg", "crossAlign": "center", "gap": 4, "width": "fill", "children": [
+          {"type": "text", "id": "t_h7g84a", "align": "center", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "level": 1, "lineHeight": 1.2, "role": "heading", "size": 20, "text": "bike-shop didn’t open", "tracking": "0.01em", "weight": 400},
+          {"type": "text", "id": "t_ke86x4", "align": "center", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "studio-mac:~/Code/bike-shop"}
+        ]}
+      ]},
+      {"type": "column", "id": "c_cb43u0sz", "name": "Progress", "gap": 24, "width": "fill", "children": [
+        {"type": "column", "id": "c_pkddh6", "name": "Steps", "width": "fill", "children": [
+          {"type": "column", "id": "c_cb43csno", "name": "Step, failed", "width": "fill", "children": [
+            {"type": "row", "id": "r_cb4386zd", "name": "Row", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+              {"type": "image", "id": "img_cb435h97", "name": "circle-alert", "alt": "", "height": 14, "src": "assets/icons/circle-alert.svg", "tint": "$color-destructive", "width": 14},
+              {"type": "text", "id": "t_cb436vkn", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Connecting to studio-mac", "weight": 500, "width": "fill"},
+              {"type": "text", "id": "t_cb437n0u", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "1.4 s"}
+            ]},
+            {"type": "column", "id": "c_cb43bdnu", "name": "Why it failed", "fill": "oklch(0.55 0.21 27 / 10%)", "gap": 2, "margin": {"bottom": 8, "top": 4}, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+              {"type": "text", "id": "t_cb439pc0", "color": "$color-destructive", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "studio-mac accepted none of your keys.", "weight": 500},
+              {"type": "text", "id": "t_cb43aadu", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Add your key with ssh-add, then try again."}
+            ]}
+          ]},
+          {"type": "row", "id": "r_cb43f2is", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb43dl1u", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb43eoel", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Starting ultrapaint there", "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_cb43i20q", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb43g7vz", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb43h8hp", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Loading the editor", "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_cb43lc8g", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb43j4ln", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb43kkwz", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reading the project", "width": "fill"}
+          ]}
+        ]},
+        {"type": "row", "id": "r_cb43tlyv", "name": "Footer", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "instance", "id": "i_cb43miqm", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Show log"},
+          {"type": "row", "id": "r_cb43omk2", "width": "fill", "children": []},
+          {"type": "instance", "id": "i_cb43pxue", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"},
+          {"type": "instance", "id": "i_cb43rrrt", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "primary", "size": "sm"}, "radius": "$radius-md", "text": "Try again"}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

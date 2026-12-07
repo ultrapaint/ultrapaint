@@ -1,0 +1,69 @@
+{
+  "defaults": {
+    "color": "$color-foreground",
+    "fill": "$color-background",
+    "font": "'Figtree Variable', system-ui, sans-serif",
+    "theme": "dark"
+  },
+  "name": "Projects",
+  "routes": {},
+  "frames": {
+    "1-tabs.page.json": {
+      "height": 320,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "2a-new-tab.page.json": {
+      "height": 440,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 480
+    },
+    "2b-project-menu.page.json": {
+      "height": 420,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 1080
+    },
+    "3a-choose-icon.page.json": {
+      "height": 560,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 1660
+    },
+    "3b-choose-file.page.json": {
+      "height": 480,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 2380
+    },
+    "4-notice.page.json": {
+      "height": 200,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 3020
+    },
+    "5-close.page.json": {
+      "height": 300,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 3380
+    },
+    "6-quit.page.json": {
+      "height": 300,
+      "preset": "custom",
+      "width": 1440,
+      "x": 0,
+      "y": 3840
+    }
+  },
+  "version": 1
+}

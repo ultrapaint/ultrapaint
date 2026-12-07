@@ -1,0 +1,68 @@
+# HTML comes in and code goes out by fixed rules
+
+Markup pasted on the canvas becomes layers, and an element goes out as JSX, HTML or a PNG, by fixed
+rules rather than by an agent. The application's own code is still an agent's (ADR 0009).
+
+## Pasted HTML becomes layers in a package of its own
+
+`html-import`'s `convertHtml(document, { classes, designSystem, next })` turns any DOM `Document`
+into design nodes and counted warnings. It is not `design-document`, which has no DOM and never
+reads classes, nor `figma-import`, whose rules are Figma's. An element's style is its inline style
+over its classes, field by field; the classes are read by a `ClassReader` (ADR 0013), Tailwind's
+whatever the project's style system, since markup on the web is written with it. A `<style>` block
+or a linked stylesheet is not read: that needs a cascade the rules do not run.
+
+A flex becomes a row or a column, a grid a column (warned), other blocks a column, and a box whose
+children are all positioned absolutely a group placing each at its `left` and `top` in pixels. Words
+become a text, links and underlines its runs; other inline styles are flattened and warned. Media,
+form controls and `data:` images are left out and warned. A
+value is written as the design system's token where one holds it (`tokensByValue`, a spacing as its
+step first), else as it is, and shows as off the system. Classes with a variant (`md:`, `hover:`) are
+warned, not carried.
+
+JSX makes no layers (`isJsx`): its expressions and components would need rules of their own. A
+`button` never becomes the system component Button: pasted markup has no component mapping.
+
+## The paste reads the clipboard in a fixed order
+
+The editor's own copied nodes come first, then image files, which the canvas places; then
+`text/plain` that parses as markup, since a code editor's HTML beside it is only its highlighting;
+else `text/html`, where a browser's copy of words alone pastes as a text layer. The layers land as
+pasted nodes do, one undo step, and a toast says what was not carried.
+
+## One code writer, two printers
+
+design-document's code module walks a node once, with the style system's `ClassWriter`, and prints
+it as JSX (`toCode`) or as HTML (`toHtml`), so a node's classes are the same in both. HTML stands
+on its own, needing nothing of the application. An app component's instance is written as its
+layers with its properties and overrides applied (`instanceLayers`), as Detach leaves it. A system
+component's instance is the markup its own view renders at rest: the server renders it with
+`react-dom/server` (`restingMarkupOf`) and puts each part's resting look on it
+(`restingDeclarations`). `code.write` is the one place code is written for any client, and takes
+`format: "tsx" | "html"`. The Code tab shows the selected node through it as JSX: the reference
+translation of the rules agents are told (`codeRules`), for reading a design as code, never written
+to the repository; the rules and the translation change together.
+
+The costs: the server depends on `react` and `react-dom` and its bundle carries Base UI. At rest
+means what the canvas shows before anything happens, so an overlay is its trigger alone and hover,
+focus and open are left to the JSX component. Layout the default look's stylesheet gives the parts
+is CSS, not data, and is not written.
+
+Rejected: a hand-written HTML template per system component, which drifts from the views the canvas
+draws; and rendering in the editor, which would need the server's style system anyway.
+
+## An element is copied from its menu, as code or as the PNG the canvas drew
+
+The element's menu holds **Copy as**, with a **Code** submenu (JSX or HTML with Tailwind classes)
+and **PNG**. Code is not on a board's generated node or an instance's layer; PNG is on everything
+drawn. The picture is the
+frame's own on the canvas (`FrameRuntime.screenshot`) at `EXPORT_SCALE`, 2×, never redrawn in the
+frame nobody sees, which would rebuild what the canvas drew and could differ. Several elements are one crop of the smallest box holding them.
+
+The clipboard's write opens with the click, its content a promise (`putOnClipboard`), so a browser
+that asks for the gesture keeps it. A PNG's bytes are decoded in the editor (`pngBytesOf`), never
+with `fetch(dataUrl)`, which the desktop app's connect policy refuses. Agents get nothing new:
+`get_screenshot` already pictures a node, and the tool budget is full.
+
+Rejected: one picture per selected element, since the clipboard holds one image and a group picked
+means its area; and an SVG wrapping the picture, which pastes as an image, not vectors.

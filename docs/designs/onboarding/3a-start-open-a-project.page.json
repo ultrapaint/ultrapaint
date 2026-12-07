@@ -1,0 +1,80 @@
+{
+  "root": {"type": "page", "id": "root", "align": "start", "crossAlign": "center", "direction": "column", "fill": "$color-background", "gap": 0, "padding": {"top": 232}, "children": [
+    {"type": "column", "id": "c_eze5ujdm", "name": "Start", "gap": 24, "height": 436, "width": 624, "children": [
+      {"type": "column", "id": "c_eze4kygc", "name": "Header", "gap": 16, "width": "fill", "children": [
+        {"type": "image", "id": "img_eze4gder", "name": "Ultrapaint", "alt": "Ultrapaint", "height": 28, "src": "assets/icons/ultrapaint-lockup.svg", "tint": "$color-foreground", "width": 155},
+        {"type": "column", "id": "c_eze4j15q", "gap": 4, "width": "fill", "children": [
+          {"type": "text", "id": "t_eze4hiey", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "level": 1, "lineHeight": 1.25, "role": "heading", "size": 16, "text": "Start a new project", "tracking": "0.02em", "weight": 400},
+          {"type": "text", "id": "t_eze4ioc1", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Say what you want to make, and an agent draws its first screens."}
+        ]}
+      ]},
+      {"type": "column", "id": "c_eze53egd", "name": "Prompt", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-muted", "radius": "$radius-xl", "width": "fill", "children": [
+        {"type": "text", "id": "t_eze4l374", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "height": 88, "lineHeight": 1.429, "padding": {"left": 12, "right": 12, "top": 12}, "role": "paragraph", "size": 14, "text": "A booking app for a climbing gym…", "width": "fill"},
+        {"type": "row", "id": "r_eze520a8", "crossAlign": "center", "gap": 2, "padding": {"bottom": 6, "left": 6, "right": 6}, "width": "fill", "children": [
+          {"type": "instance", "id": "i_eze4m385", "name": "Add pictures or files", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+            {"type": "image", "id": "img_eze4ngux", "name": "plus", "alt": "", "height": 16, "src": "assets/icons/plus.svg", "tint": "$color-muted-foreground", "width": 16}
+          ]},
+          {"type": "row", "id": "r_eze4rkhq", "name": "Chip · New folder in Ultrapaint", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "children": [
+            {"type": "image", "id": "img_eze4o4cg", "name": "folder", "alt": "", "height": 14, "src": "assets/icons/folder.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_eze4p5ts", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "New folder in Ultrapaint"},
+            {"type": "image", "id": "img_eze4q28r", "name": "chevron-down", "alt": "", "height": 14, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 14}
+          ]},
+          {"type": "row", "id": "r_eze4unpm", "name": "Chip · Agent picks the look", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_eze4sl9s", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Agent picks the look"},
+            {"type": "image", "id": "img_eze4tgwk", "name": "chevron-down", "alt": "", "height": 14, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 14}
+          ]},
+          {"type": "row", "id": "r_eze4vdxk", "width": "fill", "children": []},
+          {"type": "row", "id": "r_eze4zffy", "name": "Chip · Opus 5.5", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_eze4wa5f", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Opus 5.5"},
+            {"type": "text", "id": "t_eze4x6co", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "opacity": 0.7, "role": "paragraph", "size": 14, "text": "High"},
+            {"type": "image", "id": "img_eze4y6al", "name": "chevron-down", "alt": "", "height": 14, "src": "assets/icons/chevron-down.svg", "tint": "$color-muted-foreground", "width": 14}
+          ]},
+          {"type": "row", "id": "r_eze51fdq", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 26, "radius": 999, "width": 26, "children": [
+            {"type": "image", "id": "img_eze50nv4", "name": "arrow-up", "alt": "", "height": 16, "src": "assets/icons/arrow-up.svg", "tint": "$color-primary-foreground", "width": 16}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_eze5nemz", "name": "Recent projects", "gap": 8, "margin": {"top": 24}, "width": "fill", "children": [
+        {"type": "row", "id": "r_eze58a1j", "crossAlign": "center", "width": "fill", "children": [
+          {"type": "text", "id": "t_eze545mh", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Recent projects", "tracking": "0.02em", "weight": 400, "width": "fill"},
+          {"type": "row", "id": "r_eze57r00", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-accent", "gap": 4, "height": 24, "padding": {"left": 8, "right": 6}, "radius": "$radius-md", "children": [
+            {"type": "text", "id": "t_eze55eic", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Open project", "weight": 500},
+            {"type": "image", "id": "img_eze56en5", "name": "chevron-down", "alt": "", "height": 14, "src": "assets/icons/chevron-down.svg", "tint": "$color-foreground", "width": 14}
+          ]}
+        ]},
+        {"type": "column", "id": "c_eze5msp8", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-card", "radius": "$radius-lg", "width": "fill", "children": [
+          {"type": "row", "id": "r_eze5e8nk", "name": "Project · saloon-booking", "crossAlign": "center", "gap": 12, "padding": {"bottom": 8, "left": 12, "right": 12, "top": 8}, "width": "fill", "children": [
+            {"type": "column", "id": "c_eze5bs3u", "width": "fill", "children": [
+              {"type": "text", "id": "t_eze591be", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "saloon-booking", "weight": 500},
+              {"type": "text", "id": "t_eze5axpf", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "~/Ultrapaint/saloon-booking"}
+            ]},
+            {"type": "instance", "id": "i_eze5c1ql", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 24, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 24, "children": [
+              {"type": "image", "id": "img_eze5d6zq", "name": "ellipsis", "alt": "", "height": 14, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 14}
+            ]}
+          ]},
+          {"type": "row", "id": "r_eze5fkd7", "fill": "$color-border", "height": 1, "width": "fill", "children": []},
+          {"type": "row", "id": "r_eze5lzc6", "name": "Project · bike-shop", "crossAlign": "center", "gap": 12, "padding": {"bottom": 8, "left": 12, "right": 12, "top": 8}, "width": "fill", "children": [
+            {"type": "column", "id": "c_eze5iskp", "width": "fill", "children": [
+              {"type": "text", "id": "t_eze5g9zg", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "bike-shop", "weight": 500},
+              {"type": "text", "id": "t_eze5hspy", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "~/Code/bike-shop"}
+            ]},
+            {"type": "instance", "id": "i_eze5jpwc", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 24, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 24, "children": [
+              {"type": "image", "id": "img_eze5kw4l", "name": "ellipsis", "alt": "", "height": 14, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 14}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"type": "row", "id": "r_eze5tcv1", "name": "Overlay", "height": 68, "margin": {"bottom": 52, "top": -120}, "padding": {"left": 400}, "width": "fill", "children": [
+        {"type": "column", "id": "c_eze5s32k", "name": "Menu", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-popover", "padding": 4, "radius": "$radius-lg", "shadow": "$shadow-lg", "width": 224, "children": [
+          {"type": "row", "id": "r_eze5pt03", "crossAlign": "center", "fill": "$color-accent", "gap": 8, "height": 30, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+            {"type": "text", "id": "t_eze5olg7", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "A folder on this computer…", "width": "fill"}
+          ]},
+          {"type": "row", "id": "r_eze5rcns", "crossAlign": "center", "gap": 8, "height": 30, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+            {"type": "text", "id": "t_eze5q8ke", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "A folder over SSH…", "width": "fill"}
+          ]}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

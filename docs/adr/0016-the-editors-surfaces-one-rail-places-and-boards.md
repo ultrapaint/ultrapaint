@@ -1,0 +1,120 @@
+# The editor is one canvas under floating cards, with one rail and boards shown in its place
+
+The editor's shell is the page canvas filling the window, with the panels, the tools and the
+actions floating over it in cards. One rail lists every place in one order on every surface;
+the design system and the components are shown on boards in the page canvas's place, never in a
+mode of their own.
+
+## The canvas fills the window and everything else floats over it
+
+There is one workspace for designing: the page canvas, with a left and a right panel each put
+away on its own, plus the presentation (ADR 0012). Around the canvas the editor draws cards: the
+left card (the project's name over its branch, search, the canvas shown, the rail and the left
+panel), the right card (the right panel with Play beside its toggle), and the tools in one row at
+the bottom centre with the zoom at their end. The tools are centred on the window rather than on
+the space between the cards, so they stay put as a panel comes and goes. What fits or centres
+itself on the canvas keeps to the part the cards leave.
+
+On a Mac the desktop window draws no title bar: its buttons sit inside the left card, which with
+the other cards and the strip above the canvas drags the window; full screen gives the room back.
+The editor learns where the buttons are through `Platform.windowControls`, which a shell that
+draws its own frame elsewhere fills in. Linux keeps the system's frame.
+
+The theme follows the system's unless the person picks Light or Dark; it colours the chrome only,
+since designs keep their own themes. The editor's look is its `DESIGN.md` (ADR 0014), its type
+ADR 0023's.
+
+## One rail, the same on every surface
+
+The rail is `railTabs`: Agents, Layers, Components, Design system, Prototype, Comments, then
+Problems while there is something to fix and Changes at its foot, with Settings and who the user
+is below. It is the same on the page canvas and on every board view; the presentation has no
+rail, its left panel being its pages. Opening a place never changes the main area: a board stays
+shown whichever panel opens next. Comments are a rail place, not a right-panel tab, because they
+are the canvas's, not the selection's.
+
+There are no modes and no place switch. A rail of its own per surface is ruled out: the same item
+would mean two things, and looking at the design system would swap the whole left side under the
+person.
+
+A click on the open panel's rail item takes it back to where it starts (`showLeftPanelStart`):
+the chat's list from a thread, Changes' lists from a diff, the foundations from the Sync. It never
+puts the panel away, which is the left panel's own command. A view in place of a panel's lists
+that the rail should lead back from is added to `showLeftPanelStart` as it is made.
+
+## A board view shows one item on its own canvas, in the page canvas's place
+
+Opening a foundation or guideline from Design system, or a component from Components, shows its
+**board view**: the canvas's pan and zoom over the item's boards on a blue-tinted dark ground with
+a dot grid, so it is never taken for the page canvas, with a camera of its own. A board is a
+**generated document drawn as a frame** by the renderer that draws pages, so nothing has a second
+renderer and a board cannot drift from the data it is generated from. A board's nodes are named
+for what they stand for (a swatch for its token, a cell for its variant and state), so a click
+picks it. The main area is a `Surface` with two adapters, the page canvas and a board view (ADR
+0001).
+
+**Back to canvas**, floating at the top left of the canvas while a board is shown, takes the page
+canvas back as it was left, camera and selection (`showPageCanvas`, `toPageCanvas`); so do Escape
+on a board with nothing picked, picking a canvas, and the browser's back. Leaving a board keeps the
+panel that was open. The URL names the board (`?view=…&item=…`), so a reload or a link lands on
+it again.
+
+What is picked on a board reaches agents as a prompt attachment of its own, `board` (what it is,
+its value, its file, said in a sentence by the server), so no MCP tool is added. On a board the
+right panel is the item's inspector; edits there are live, one undo step each, with no draft and
+no Save (ADR 0013, ADR 0015).
+
+## The right panel is drawn only while it has something to show
+
+The right panel is the selection's: **Design**, **Code** and **Presentation** tabs (`RightTab`),
+the last holding what the presentation follows for the selection, its route included (ADR 0012).
+On a board view it is the item's inspector, with no tabs. It is drawn only while a layer or a page
+is selected, frames are picked, or a board is shown; with nothing selected the canvas has the
+whole width.
+
+A panel put away is its top row alone: the left card its project's row, the right card its tabs,
+none open, with Play and the toggle at the row's end (on a board, the toggle alone). Each tab
+brings the panel back on itself, the toggle on the tab it had, and the focus moves to the control
+now in that place. With no right panel drawn, Play sits alone at the same corner (`PlayCorner`).
+The cost: the closed card is as wide as its tabs.
+
+## Every command is in one list, with its key
+
+`lib/commands.ts` declares every command with its chord (`mod+shift+z`) and the scope it works in
+(anywhere, outside text fields, on the canvas, a focused Layers row). The one key handler, the
+command palette (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key shown is a
+key that works. The palette also offers what depends on the moment: the selection's context menu
+item by item, the canvas's pages, the other canvases and the chats; an item added to a menu is in
+the palette too. The palette offers every panel from every surface.
+
+## Problems lists everything that needs fixing, each with its fix
+
+Problems (`problems`, `panels/problems.tsx`) gathers the sync's waiting steps, design system
+files that do not read, what `design.tokens.json` left out, and DESIGN.md's linter warnings and
+errors (`@google/design.md`; information is not listed). The linter is said again in Ultrapaint's
+words (`lib/problems.ts`, `findingWords`); a message it does not know is kept as written. A sync
+step's fix is **Review**; every other one's is **Fix with agent**, a chat drafted for the person to
+send (ADR 0002), with **Fix all with agent** for several.
+
+**Show in file** opens the file at the line in the person's code editor on the server's machine
+(`files.open`, `CodeEditor`, through `launch-editor`); an editor that runs in a terminal is
+refused, as the server has none to give it. A warning can be ignored **for me**
+(`ignoredProblems:<repository>` in the profile) or **for the project** (`ignoredProblems` in
+`ultrapaint.config.json`); errors and sync steps cannot. A problem is ignored by an id that holds
+its words, so one whose words change is listed again. Settings › Design system lists what is
+ignored, and Show again.
+
+## Components is found, opened or placed, and a click is the person's choice
+
+Components is one panel on every surface: the components under an Overview row, which opens the
+Library's board like any row. The elements (Row, Column, Text, Image) are offered by the tools'
+**Insert** menu, not the panel. What a click on a component does is a preference
+(`componentClick`, Settings › Appearance › Canvas): **Opens it**, its board, by default, or
+**Inserts it** into the selection or the page. The other action sits at the row's right, shown on
+hover and keyboard focus, never a Tab stop; the row's menu keeps both. On a board view a click
+always opens, as there is no page to insert into.
+
+A drag places a component under either choice and is drawn by the editor, not the browser: the
+component is drawn as it would land (`drawSpecimen`, given to the drag by `showDragPicture`) and
+follows the pointer over the canvas at its own size and the canvas's zoom. Until that picture is
+drawn, the drag shows only where it lands.

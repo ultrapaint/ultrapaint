@@ -1,0 +1,294 @@
+/**
+ * The tools of a Figma import, offered to agents over MCP.
+ *
+ * Importing a Figma file is a conversation: the file is read by rules, but which component of
+ * the design stands in for a Figma one is a judgement, and sometimes the user's. These
+ * tools let an agent see what the file holds, decide component by component, put a question
+ * to the user (with ask_user) where it cannot decide, and write frames as pages once the mapping is settled.
+ */
+import { Json } from "@ultrapaint/contracts/base";
+import {
+  ComponentCandidate,
+  ComponentMapping,
+  FigmaComponent,
+  FigmaFrame,
+  FigmaPage,
+} from "@ultrapaint/contracts/figma";
+import { Effect, Schema } from "effect";
+import { Tool, Toolkit } from "effect/ai";
+import { FigmaImportService } from "../figma-import.ts";
+import { makeLookup } from "./lookup.ts";
+import {
+  AnyJson,
+  asJson,
+  doing,
+  missing,
+  opt,
+  reported,
+  ToolFailure,
+} from "./tool-helpers.ts";
+
+const decodeMapping = Schema.decodeUnknownEffect(ComponentMapping);
+
+/** Which import a tool works on; the latest when left out, which is nearly always the one. */
+const importRef = {
+  import: opt(Schema.String),
+};
+
+const ListFigmaImports = Tool.make("list_figma_imports", {
+  description:
+    "The Figma files brought in, newest first; the figma tools take the newest without import.",
+  failure: ToolFailure,
+  success: Schema.Struct({
+    imports: Schema.Array(
+      Schema.Struct({
+        components: Schema.Number,
+        createdAt: Schema.Number,
+        frames: Schema.Number,
+        id: Schema.String,
+        mapped: Schema.Number,
+        name: Schema.String,
+      })
+    ),
+  }),
+}).annotateMerge(doing("read"));
+
+const ReadFigmaImport = Tool.make("read_figma_import", {
+  description:
+    "A Figma file: its frames (the screens), components with variants, properties, uses and candidates, and the mapping so far. Start here.",
+  failure: ToolFailure,
+  parameters: Schema.Struct(importRef),
+  success: Schema.Struct({
+    components: Schema.Array(FigmaComponent),
+    id: Schema.String,
+    mapping: Schema.Record(Schema.String, ComponentMapping),
+    name: Schema.String,
+    pages: Schema.Array(FigmaPage),
+    warnings: Schema.Array(Schema.String),
+  }),
+}).annotateMerge(doing("read"));
+
+const ReadFigmaFrame = Tool.make("read_figma_frame", {
+  description:
+    "One frame, by id (12:345) or name: its layers, its instances, mapped or not, and the page it makes now.",
+  failure: ToolFailure,
+  parameters: Schema.Struct({
+    ...importRef,
+    /** The frame's id (12:345) or its name. */
+    frame: Schema.String,
+  }),
+  success: Schema.Struct({
+    document: Json,
+    frame: FigmaFrame,
+    outline: Schema.String,
+    /** Component key → instances expanded because nothing was decided for them yet. */
+    unmapped: Schema.Record(Schema.String, Schema.Number),
+    warnings: Schema.Array(Schema.String),
+  }),
+}).annotateMerge(doing("read"));
+
+const ReadFigmaComponent = Tool.make("read_figma_component", {
+  description:
+    "One Figma component, by key: variants, properties, candidates, the frames using it, its layers and what expanding makes.",
+  failure: ToolFailure,
+  parameters: Schema.Struct({
+    ...importRef,
+    /** The component's key, as read_figma_import lists it. */
+    component: Schema.String,
+  }),
+  success: Schema.Struct({
+    candidates: Schema.Array(ComponentCandidate),
+    component: FigmaComponent,
+    document: Json,
+    outline: Schema.String,
+    usedIn: Schema.Array(Schema.String),
+  }),
+}).annotateMerge(doing("read"));
+
+const MapFigmaComponent = Tool.make("map_figma_component", {
+  description: `What every instance of a Figma component becomes; mapping, or null to forget it:
+{kind:"component", component, from?, props?, propMap?, text?}: a component by name, props on every instance; propMap maps Figma properties ({"Size":{prop:"size",values:{"Large":"lg"}}}, {"Label":{text:true}}); text is "children" or a text property's name
+{kind:"expand"}: built from rows, columns, text and images
+{kind:"skip"}: left out`,
+  failure: ToolFailure,
+  parameters: Schema.Struct({
+    ...importRef,
+    component: Schema.String,
+    mapping: AnyJson,
+  }),
+  success: Schema.Struct({
+    mapping: Schema.NullOr(ComponentMapping),
+    /** Props named in the mapping that the catalogue does not know; they still pass through. */
+    notes: Schema.Array(Schema.String),
+    /** Components still without a decision, by key. */
+    undecided: Schema.Array(Schema.String),
+  }),
+}).annotateMerge(doing("edit", { idempotent: true }));
+
+const WriteFigmaFrame = Tool.make("write_figma_frame", {
+  description:
+    "Write a frame as a page named after it, with the mapping so far and its images; route for a screen. Unmapped components are expanded and reported.",
+  failure: ToolFailure,
+  parameters: Schema.Struct({
+    ...importRef,
+    canvas: opt(Schema.String),
+    frame: Schema.String,
+    /** The URL the page serves, `/settings/billing`; none when left out. */
+    route: opt(Schema.String),
+  }),
+  success: Schema.Struct({
+    file: Schema.String,
+    route: Schema.optional(Schema.String),
+    unmapped: Schema.Record(Schema.String, Schema.Number),
+    warnings: Schema.Array(Schema.String),
+  }),
+}).annotateMerge(doing("edit"));
+
+export const FigmaTools = Toolkit.make(
+  ListFigmaImports,
+  ReadFigmaImport,
+  ReadFigmaFrame,
+  ReadFigmaComponent,
+  MapFigmaComponent,
+  WriteFigmaFrame
+);
+
+export const FigmaToolsLive = FigmaTools.toLayer(
+  Effect.gen(function* () {
+    const { project, canvasOf } = yield* makeLookup;
+
+    const imports = <A, E extends { readonly message: string }>(
+      f: (service: FigmaImportService["Service"]) => Effect.Effect<A, E>
+    ) => reported(project.use(Effect.flatMap(FigmaImportService, f)));
+
+    /** The import named, or the newest one; a project with none is told to import first. */
+    const importOf = Effect.fnUntraced(function* (id: string | undefined) {
+      if (id !== undefined) {
+        return yield* imports((s) => s.get(id));
+      }
+      const latest = yield* imports((s) => s.latest);
+      return (
+        latest ??
+        (yield* missing(
+          'no Figma file has been imported; the user imports one with "Import a Figma file…" under the canvases'
+        ))
+      );
+    });
+
+    return {
+      list_figma_imports: Effect.fn("FigmaTools.list_figma_imports")(
+        function* () {
+          const all = yield* imports((s) => s.list);
+          return {
+            imports: all.map((entry) => ({
+              components: entry.components.length,
+              createdAt: entry.createdAt,
+              frames: entry.pages.reduce(
+                (sum, page) => sum + page.frames.length,
+                0
+              ),
+              id: entry.id,
+              mapped: Object.keys(entry.mapping).length,
+              name: entry.name,
+            })),
+          };
+        }
+      ),
+
+      map_figma_component: Effect.fn("FigmaTools.map_figma_component")(
+        function* ({ component, import: id, mapping }) {
+          const entry = yield* importOf(id);
+          const given =
+            mapping === null
+              ? null
+              : yield* decodeMapping(mapping).pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new ToolFailure({
+                        message: `the mapping is not valid: ${error.message}`,
+                      })
+                  )
+                );
+          const {
+            file,
+            mapping: decided,
+            notes,
+          } = yield* imports((s) => s.map(entry.id, component, given));
+          return {
+            mapping: decided,
+            notes,
+            undecided: file.components
+              .filter((c) => !(c.key in file.mapping))
+              .map((c) => c.key),
+          };
+        }
+      ),
+
+      read_figma_component: Effect.fn("FigmaTools.read_figma_component")(
+        function* ({ component, import: id }) {
+          const entry = yield* importOf(id);
+          const preview = yield* imports((s) =>
+            s.component(entry.id, component)
+          );
+          return {
+            candidates: preview.component.candidates,
+            component: preview.component,
+            document: asJson(preview.document),
+            outline: preview.outline,
+            usedIn: preview.usedIn,
+          };
+        }
+      ),
+
+      read_figma_frame: Effect.fn("FigmaTools.read_figma_frame")(function* ({
+        frame,
+        import: id,
+      }) {
+        const entry = yield* importOf(id);
+        const preview = yield* imports((s) => s.frame(entry.id, frame));
+        return {
+          document: asJson(preview.document),
+          frame: preview.frame,
+          outline: preview.outline,
+          unmapped: preview.unmapped,
+          warnings: preview.warnings,
+        };
+      }),
+
+      read_figma_import: Effect.fn("FigmaTools.read_figma_import")(function* ({
+        import: id,
+      }) {
+        const entry = yield* importOf(id);
+        return {
+          components: entry.components,
+          id: entry.id,
+          mapping: entry.mapping,
+          name: entry.name,
+          pages: entry.pages,
+          warnings: entry.warnings,
+        };
+      }),
+
+      write_figma_frame: Effect.fn("FigmaTools.write_figma_frame")(function* ({
+        frame,
+        import: id,
+        route,
+        canvas,
+      }) {
+        const entry = yield* importOf(id);
+        const inCanvas = yield* canvasOf(canvas);
+        const written = yield* imports((s) =>
+          s.writeFrame(entry.id, frame, inCanvas, route)
+        );
+        return {
+          file: written.page.file,
+          ...(written.page.route !== undefined && {
+            route: written.page.route,
+          }),
+          unmapped: written.unmapped,
+          warnings: written.warnings,
+        };
+      }),
+    };
+  })
+);

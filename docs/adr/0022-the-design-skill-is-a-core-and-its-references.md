@@ -1,0 +1,99 @@
+# The design skill is a core and its references, written for any agent
+
+The design skill, `skills/ultrapaint/`, is what the tool teaches agents about designing interfaces
+and their design systems. It is one skill: a core that holds every rule and is told whole, and
+references opened by the kind of screen and the concerns it has, written so that an agent outside
+the editor can follow every step.
+
+## One skill, the tool's own, on by default
+
+The skill is built into the server from `skills/ultrapaint/` and told from there whether or not a
+copy is in the repository; `skills.disabled: ["ultrapaint"]` turns it off as one. No project file
+replaces or extends a part of it: a product's own choices are DESIGN.md's (ADR 0014). The tool's
+procedures (which tools, in which order) stay task prompts in the server; the skill holds the
+judgement they share with an agent outside the editor.
+
+## Every rule is in the core, and depth is opened by kind
+
+`SKILL.md` holds the steps of the four jobs (a screen or page, reviewing one, the design system,
+only the words) and every rule that bears on most screens, one line with its value. Text always in
+front of the agent is followed; a rule behind a pointer it does not take as its cue is lost, and
+agents read either a third of the parts or all of them.
+
+So step 2 names the screen's job, its primary action and its **kind**, and opens that kind's file
+every time (`references/kinds/` for a product's screens, `references/pages/` for public pages),
+which names the two to four topic files it is opened with. Before the check, the agent opens the
+topic file of every concern the screen has (words, icons, states, surfaces…) and runs its check
+table. Every file is named by the core, one level deep, and never repeats a core line. The cost:
+the core is told whole, about 23K characters, before the first prompt.
+
+`skills.briefing` says how a design thread is told it: `router`, the default, the core whole and
+the references read as it sends the agent to them; `full`, everything whole; `summaries`. The
+references are written once to `~/.cache/ultrapaint/skills/<hash>/`, which the sandbox lets the
+agent read, each mention rewritten to that folder.
+
+## The skill names capabilities, never the editor
+
+The skill speaks of any web interface: a text style, a token by role, a step of the spacing scale,
+a breakpoint. Past its `name: ultrapaint` and title it names nothing of the editor, a review loop
+or a token preset. What an agent may have beyond files and a reply (a question tool, another
+agent, a reviewer that sends findings, a view at a width, the design system's store, a component's
+documentation) is a **capability**, listed once in the core's "Where you work" and used by steps
+in those words, each saying what to do without it.
+
+The briefing maps them to the editor's tools (`skillTerms`), the reviewer to the review loop only
+where it runs, and says which token naming a project uses. `apps/server/src/skills/skills.test.ts`
+holds all of it. A new thing the editor gives an agent is a capability line and a `skillTerms`
+line, never the editor's name in a step.
+
+## The rules describe the device, and recipes use free faces
+
+An agent follows what it reads, so an example line can ship as it is. A recipe is written for a
+kind of page ("a boutique hotel"), not a product; sample copy is plain enough that no page ships it
+as its own, and a rating is written only from one the product has. A recipe names free faces
+(SIL Open Font License); a paid face is used only where the product already loads it or the user
+holds its licence, otherwise the nearest free face of its character, and the user is told.
+
+## The character is read first, asked once, and written into DESIGN.md
+
+The character sets the dials every reference leaves open (temperature, density, shape, accent,
+type voice, imagery, tone); technical, humanistic and expressive are presets for those the user
+left open. It is read before it is asked: DESIGN.md's Overview, else the design system, the code,
+pictures, a Figma file, or the request. When nothing says it, the agent asks once, before the first
+element: decide from my request, or I'll describe it, in that order, so an unattended agent takes
+the first. The answer goes into DESIGN.md's Overview.
+
+What the user said of the feel wins over the skill's taste defaults (a clinical product gets
+blue-grey neutrals); a picture to remake is the character. Quality does not bend: contrast, type
+floors, targets, restraint. A project with no system is drawn in the default look (ADR 0007).
+
+## The words are a job of their own, and a product's choices for them are DESIGN.md's
+
+A task that writes or reviews only a screen's or page's words enters through the core's "Writing
+only the words", recognised from the request with no command, and reads `references/words/`
+(`voice.md`, `interface.md`, `pages.md`). How a product's words sound, the one name of each thing
+and its formats are DESIGN.md's Content section (ADR 0014), which wins over the skill's defaults as
+its tokens do. No program checks the words.
+
+## Usability is judged across a flow, walked when the person asks
+
+Whether a person can get a task done is the skill's `usability.md`, which points to the file that
+owns each related rule. A journey can fail while each page passes, so `/flow <pages | pattern>`
+walks pages in order as their user would: each step follows from the last, one name and place for
+each thing, a state or a way back for every turn, DESIGN.md's Beliefs held across it. It fixes
+what breaks on the page where it breaks. A pattern with two examples or more has **Walk the flow**,
+which drafts the prompt for the person to send (ADR 0002); review models judge pages of one journey
+as a journey too (ADR 0020).
+
+## A project's own skills are turned on one by one; the designs hold no skills
+
+A project's own skills are the folders with a `SKILL.md` under `SKILL_FOLDERS` (`.claude/skills/`,
+`.agents/skills/`, `skills/`), listed in Settings › Skills and told to its chats only once turned
+on: `skills.enabled` in `ultrapaint.config.json`, by the `SKILL.md`'s repo-relative path. A folder
+named `ultrapaint` is a copy of the design skill and left out; folders that are one on disk are
+listed once, the others its `aliases`. The designs directory holds designs only: files in
+`<designsDir>/skills/` are no skills.
+
+For agents outside the tool, Settings offers the design skill through `SKILL_INSTALL_COMMAND`, or
+saved into `.claude/skills/ultrapaint/` or `.agents/skills/ultrapaint/` (`skills.install`), replacing
+a copy there whole. How it reaches them over MCP is ADR 0003.

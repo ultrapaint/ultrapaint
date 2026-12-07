@@ -1,0 +1,69 @@
+import { hostname } from "node:os";
+import { fileURLToPath } from "node:url";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+const serverPort = Number(process.env.ULTRAPAINT_PORT ?? 4770);
+const webPort = Number(process.env.ULTRAPAINT_WEB_PORT ?? 4771);
+// The same address as the server, so the editor is reached from another machine with it.
+const host = process.env.ULTRAPAINT_HOST ?? "127.0.0.1";
+const wildcard = host === "0.0.0.0" || host === "::";
+const serverHost = wildcard ? "127.0.0.1" : host;
+// The names the server answers to beyond the addresses, which Vite allows by itself: the
+// machine's own on every interface, and those given with `--allowed-host`.
+const allowedHosts = [
+  ...(wildcard ? [hostname(), `${hostname()}.local`] : []),
+  ...(process.env.ULTRAPAINT_ALLOWED_HOSTS ?? "").split(",").filter(Boolean),
+];
+
+export default defineConfig({
+  build: {
+    outDir: "dist",
+    rolldownOptions: {
+      // The editor, the desktop app's start page and its tabs over the window.
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        tabs: fileURLToPath(new URL("./tabs.html", import.meta.url)),
+        welcome: fileURLToPath(new URL("./welcome.html", import.meta.url)),
+      },
+    },
+    sourcemap: true,
+  },
+  plugins: [
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+    tailwindcss(),
+  ],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  server: {
+    allowedHosts,
+    host,
+    port: webPort,
+    proxy: {
+      "/api": { target: `http://${serverHost}:${serverPort}` },
+      // The editor's MCP server, for `ultrapaint mcp` reaching a --dev session (ADR 0003).
+      "/mcp": { target: `http://${serverHost}:${serverPort}` },
+      "/ws": { target: `ws://${serverHost}:${serverPort}`, ws: true },
+    },
+    strictPort: true,
+    // Compiled as the server starts rather than when first asked for: the editor fetches every
+    // panel's code behind its splash, and each file's first compile is what kept it waiting.
+    warmup: {
+      clientFiles: [
+        "./src/main.tsx",
+        "./src/canvas/board-canvas.tsx",
+        "./src/components/markdown-render.tsx",
+        "./src/panels/board-inspector.tsx",
+        "./src/panels/changes.tsx",
+        "./src/panels/comments.tsx",
+        "./src/panels/design-system-list.tsx",
+        "./src/panels/layers.tsx",
+        "./src/panels/library.tsx",
+        "./src/panels/pages.tsx",
+        "./src/panels/settings.tsx",
+      ],
+    },
+  },
+});

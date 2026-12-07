@@ -1,0 +1,46 @@
+{
+  "root": {"type": "page", "id": "root", "align": "start", "crossAlign": "center", "direction": "column", "fill": "$color-canvas", "padding": {"bottom": 32, "top": 310}, "children": [
+    {"type": "column", "id": "c_7nucn1", "name": "Splash", "gap": 24, "width": 440, "children": [
+      {"type": "column", "id": "c_qsulx6", "name": "Header", "crossAlign": "center", "gap": 32, "width": "fill", "children": [
+        {"type": "image", "id": "img_shtx4g", "name": "Ultrapaint", "alt": "Ultrapaint", "height": 30, "src": "assets/icons/ultrapaint-lockup.svg", "tint": "$color-foreground", "width": 166},
+        {"type": "column", "id": "c_bt95lg", "crossAlign": "center", "gap": 4, "width": "fill", "children": [
+          {"type": "text", "id": "t_h7g84a", "align": "center", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "level": 1, "lineHeight": 1.2, "role": "heading", "size": 20, "text": "Opening bike-shop", "tracking": "0.01em", "weight": 400},
+          {"type": "text", "id": "t_ke86x4", "align": "center", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "~/Code/bike-shop"}
+        ]}
+      ]},
+      {"type": "column", "id": "c_cb3kd7j", "name": "Progress", "gap": 24, "width": "fill", "children": [
+        {"type": "column", "id": "c_663hxy", "gap": 8, "width": "fill", "children": [
+          {"type": "column", "id": "c_cb24kvz", "name": "Bar", "height": 14, "width": "fill", "children": [
+            {"type": "row", "id": "r_cb20zdw", "name": "Track", "fill": "$color-border", "height": 6, "margin": {"top": 4}, "radius": 999, "width": "fill", "children": []},
+            {"type": "row", "id": "r_cb23xze", "name": "Paint", "crossAlign": "start", "height": 6, "margin": {"top": -6}, "width": "fill", "children": [
+              {"type": "row", "id": "r_cb21u5w", "name": "Stroke", "fill": "$color-foreground", "height": 6, "radius": 999, "width": 114, "children": []},
+              {"type": "image", "id": "img_cb224xm", "name": "Brush", "alt": "", "height": 34, "margin": {"left": -13, "top": -22}, "src": "assets/icons/splash-brush.svg", "tint": "$color-foreground", "width": 27}
+            ]}
+          ]},
+          {"type": "text", "id": "t_rd3cxa", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "About 2 s left"}
+        ]},
+        {"type": "column", "id": "c_pkddh6", "name": "Steps", "width": "fill", "children": [
+          {"type": "row", "id": "r_cb28bql", "name": "Step, done", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb257ps", "name": "circle-check", "alt": "", "height": 14, "src": "assets/icons/circle-check.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb26joe", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Starting the server", "width": "fill"},
+            {"type": "text", "id": "t_cb274pf", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "0.5 s"}
+          ]},
+          {"type": "row", "id": "r_cb2c7xb", "name": "Step, now", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb296x3", "name": "loader-circle", "alt": "", "height": 14, "src": "assets/icons/loader-circle.svg", "tint": "$color-foreground", "width": 14},
+            {"type": "text", "id": "t_cb2a31z", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reading the project", "weight": 500, "width": "fill"},
+            {"type": "text", "id": "t_cb2bs2h", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "0.2 s"}
+          ]},
+          {"type": "row", "id": "r_cb2fhrm", "name": "Step, next", "crossAlign": "center", "gap": 8, "height": 28, "width": "fill", "children": [
+            {"type": "image", "id": "img_cb2dli3", "name": "circle", "alt": "", "height": 14, "src": "assets/icons/circle.svg", "tint": "$color-muted-foreground", "width": 14},
+            {"type": "text", "id": "t_cb2eltv", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Drawing the canvas", "width": "fill"}
+          ]}
+        ]},
+        {"type": "row", "id": "r_cb3jxc5", "name": "Footer", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+          {"type": "row", "id": "r_cb3gaxs", "width": "fill", "children": []},
+          {"type": "instance", "id": "i_cb3hv1g", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}

@@ -1,0 +1,220 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { assert, describe, it } from "@effect/vitest";
+import { AskUser } from "../services/mcp/ask-user.ts";
+import { EditorTools } from "../services/mcp/route.ts";
+import { GetScreenshot } from "../services/mcp/screenshot.ts";
+import { agentWays } from "../services/threads/agent-ways.ts";
+import { reviewAnswered, skillTerms } from "../services/threads/briefing.ts";
+import {
+  CORE_FILE,
+  coreText,
+  naming,
+  REFERENCES_MENTION,
+  referenceFiles,
+  servedSkillFiles,
+  skillFiles,
+  skillFilesAt,
+} from "./index.ts";
+import { readSkillSource, renderSkills, SKILLS_SOURCE } from "./render.ts";
+
+/** A file of the references a text names: `` `references/kinds/dialog.md` ``. */
+const MENTION_RE = /`(references\/[^`\s]+)`/g;
+/** `references/…` written anywhere, named or not. */
+const ANY_MENTION_RE = /references\/[\w./-]+\.md/g;
+const CORE_HEADING_RE = /^# Ultrapaint\n/;
+const REFERENCE_PATH_RE = /^references\/[\w/-]+\.md$/;
+const FIGMA_RE = /`([^`]+\/system\/figma\.md)`/;
+/** A word written the way the editor's tools are named. */
+const TOOL_NAME_RE = /\b[a-z]+(?:_[a-z]+)+\b/g;
+
+const TOOLS = new Set([
+  ...Object.keys(EditorTools.tools),
+  AskUser.name,
+  GetScreenshot.name,
+]);
+
+/**
+ * The editor's words, which the skill leaves to the briefing (`skillTerms`): the page model's
+ * fields, a token as the page format writes it, an operation, and the old markers.
+ */
+const EDITOR_TERMS = [
+  "textStyle",
+  "crossAlign",
+  '"$',
+  "{op:",
+  "[with the editor's tools",
+  "| without:",
+];
+
+/** The editor, named: the skill names nothing of it but its own name, in its title. */
+const EDITOR_NAMED_RE =
+  /\bUltrapaint\b|\bthe editor\b|\breview loop\b|\btoken presets?\b/gi;
+
+/** The capabilities the core's "Where you work" names, each in bold at the head of its line. */
+const capabilities = () => {
+  const from = coreText.indexOf("## Where you work");
+  const part = coreText.slice(from, coreText.indexOf("\n## ", from + 1));
+  return [...part.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1] ?? "");
+};
+
+/**
+ * What `skillTerms` leaves out: the agent's own, wherever it works, and the reviewer, which is
+ * the review loop where it runs (`reviewAnswered`), not in every chat.
+ */
+const THE_AGENTS_OWN = "another agent";
+const THE_REVIEWER = "a reviewer that sends you findings";
+
+describe("the design skill", () => {
+  it("the generated module is skills/ultrapaint/ as it is: run `pnpm -F @ultrapaint/server skills` after an edit", () => {
+    const generated = readFileSync(
+      path.join(import.meta.dirname, "design.generated.ts"),
+      "utf8"
+    );
+    assert.strictEqual(generated, renderSkills(readSkillSource(SKILLS_SOURCE)));
+  });
+
+  it("is a core and its references, the core headed as the skill", () => {
+    assert.strictEqual(skillFiles[CORE_FILE], coreText);
+    assert.match(coreText, CORE_HEADING_RE);
+    const others = Object.keys(skillFiles).filter((f) => f !== CORE_FILE);
+    assert.isNotEmpty(others);
+    for (const file of others) {
+      assert.match(file, REFERENCE_PATH_RE);
+    }
+  });
+
+  it("names none of the editor's tools, fields or markers anywhere", () => {
+    const found = Object.entries(skillFiles).flatMap(([file, text]) => [
+      ...EDITOR_TERMS.filter((term) => text.includes(term)).map(
+        (term) => `${file} says ${term}`
+      ),
+      ...(text.match(TOOL_NAME_RE) ?? [])
+        .filter((word) => TOOLS.has(word))
+        .map((tool) => `${file} names ${tool}`),
+    ]);
+    assert.deepStrictEqual(found, []);
+  });
+
+  it("names nothing of the editor but its own name, in its title", () => {
+    const found = Object.entries(skillFiles).flatMap(([file, text]) =>
+      (text.replace(CORE_HEADING_RE, "").match(EDITOR_NAMED_RE) ?? []).map(
+        (word) => `${file} says ${word}`
+      )
+    );
+    assert.deepStrictEqual(found, []);
+  });
+
+  it("names what an agent may have once, in its Where you work, and uses it in those words", () => {
+    const named = capabilities();
+    assert.includeMembers(named, [
+      "a question tool",
+      "a reviewer that sends you findings",
+      "a view at a width",
+      "the design system's store",
+      "a component's documentation",
+    ]);
+    const used = [
+      coreText.slice(coreText.indexOf("## Designing a screen")),
+      ...referenceFiles.map((file) => skillFiles[file] ?? ""),
+    ].join("\n");
+    for (const capability of named) {
+      assert.include(
+        used,
+        capability,
+        `"${capability}" is named and no step uses it`
+      );
+    }
+  });
+
+  it("names every file of its references in backticks, and each is there", () => {
+    const missing = Object.entries(skillFiles).flatMap(([file, text]) => {
+      const named = [...text.matchAll(MENTION_RE)].map((m) => m[1] ?? "");
+      const written = text.match(ANY_MENTION_RE) ?? [];
+      return [
+        ...named
+          .filter((ref) => skillFiles[ref] === undefined)
+          .map((ref) => `${file} names ${ref}, which is not there`),
+        ...written
+          .filter((ref) => !named.includes(ref))
+          .map((ref) => `${file} writes ${ref} outside backticks`),
+      ];
+    });
+    assert.deepStrictEqual(missing, []);
+  });
+
+  it("names its references where they are read", () => {
+    assert.strictEqual(
+      naming("Open `references/kinds/dialog.md` now.", "skill://ultrapaint"),
+      "Open `skill://ultrapaint/references/kinds/dialog.md` now."
+    );
+    for (const [, text] of skillFilesAt("/cache/abc")) {
+      assert.notInclude(text, REFERENCES_MENTION);
+    }
+  });
+});
+
+describe("the design skill over MCP (ADR 0003)", () => {
+  /** Claude Code's limits for a skill from an MCP server: it drops one that passes either. */
+  const FILE_LIMIT = 100 * 1024;
+  const SKILL_LIMIT = 400 * 1024;
+
+  it("stays within what Claude Code loads, each file and the whole skill", () => {
+    const sizes = Object.entries(servedSkillFiles).map(
+      ([file, text]) =>
+        [file, new TextEncoder().encode(text).byteLength] as const
+    );
+    for (const [file, size] of sizes) {
+      assert.isBelow(size, FILE_LIMIT, file);
+    }
+    assert.isBelow(
+      sizes.reduce((sum, [, size]) => sum + size, 0),
+      SKILL_LIMIT
+    );
+  });
+});
+
+describe("the design skill's terms in the editor", () => {
+  it("map the skill's words onto the page model and the tools", () => {
+    const terms = skillTerms(agentWays(true), "designs", "/cache/abc");
+    assert.include(terms, "textStyle");
+    assert.include(terms, '"$name"');
+    // A container width is a length field's: width takes pixels, "fill" or "hug" only (UP-242).
+    assert.include(terms, 'maxWidth: "$container-3xl"');
+    // A transition the page plays is drawn as the moving node's animation (ADR 0012).
+    assert.include(terms, "the moving node's animation");
+    for (const tool of ["read_design_system", "get_component", "ask_user"]) {
+      assert.include(terms, tool);
+    }
+    // Typed by hand: the linter otherwise takes the match for non-null.
+    const figma: RegExpExecArray | null = FIGMA_RE.exec(terms);
+    assert.strictEqual(figma?.[1], "/cache/abc/references/system/figma.md");
+    assert.isDefined(skillFiles["references/system/figma.md"]);
+  });
+
+  it("say what the editor gives for each capability the skill names", () => {
+    const terms = skillTerms(agentWays(true), "designs", "/cache/abc");
+    const missing = capabilities()
+      .filter((c) => c !== THE_AGENTS_OWN && c !== THE_REVIEWER)
+      .filter((capability) => !terms.toLowerCase().includes(capability));
+    assert.deepStrictEqual(missing, []);
+    assert.include(capabilities(), THE_REVIEWER);
+    assert.include(reviewAnswered(agentWays(true)), THE_REVIEWER);
+  });
+
+  it("without the tools, still say where the design system's store and each component's documentation are", () => {
+    const terms = skillTerms(agentWays(false), "designs", "/cache/abc");
+    assert.include(terms.toLowerCase(), "the design system's store");
+    assert.include(terms.toLowerCase(), "a component's documentation");
+  });
+
+  it("without the tools, name none and say where the tokens' values are", () => {
+    const terms = skillTerms(agentWays(false), "designs", "/cache/abc");
+    assert.include(terms, "textStyle");
+    assert.include(terms, "designs/design.tokens.json");
+    assert.deepStrictEqual(
+      (terms.match(TOOL_NAME_RE) ?? []).filter((word) => TOOLS.has(word)),
+      []
+    );
+  });
+});

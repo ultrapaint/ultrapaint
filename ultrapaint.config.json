@@ -1,0 +1,6 @@
+{
+  "designsDir": "docs/designs",
+  "resolveFrom": "apps/web",
+  "libraryDirs": ["apps/web/src/components"],
+  "stylesheets": ["apps/web/src/styles.css"]
+}

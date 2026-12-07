@@ -1,0 +1,153 @@
+# The design system holds the values as tokens, and the code follows on export
+
+A project's colours, sizes and type are tokens of its design system, which the editor owns. The
+code, Figma and `DESIGN.md` are sides compared with it; a style system adapter reads and writes
+the code's side, so nothing else in the tool knows how a stylesheet is written.
+
+## The design leads, and the code is a side compared against a baseline
+
+Ultrapaint owns what the interface looks like; the code owns what it does. A token's value is the
+design system's, not the stylesheet's, so a palette can be tried without changing the application,
+and a project can have a design before it has code. The application being behind the design is a
+normal state: Sync counts the tokens that wait for the code.
+
+The code is compared with the design system against `codeSync` in `design-system.json`, the
+values the two last agreed on (keyed `name` and `name@theme`). Changed only in the design, a token
+waits for the code; changed only in the code, Sync offers to take it; changed on both, the person
+picks. Tokens the design system leaves out on purpose (`omitted`) are not compared. A token edit
+is one undoable step in the designs directory; with `codeTokens: "auto"` the stylesheet is written
+too and the baseline moves with it, by default (`manual`) Sync's `code` step lists what waits. Agents
+bring the code up through `handoff` (`export` writes the design's values through the style
+system, `import` takes the code's) and `/sync code`.
+
+A design's implementation waits on the tokens it uses that the code lacks: they are listed with
+its status, named in its `/implement` task, and an agent's `handoff` "mark" is refused while one
+waits. Every frame adopts a stylesheet of the design's values after the application's (ADR 0008),
+so the repository's components draw the design.
+
+## `design.tokens.json` holds the values, `design-system.json` the rest
+
+Every token's value is kept once, in `design.tokens.json` in the designs directory, in the Design
+Tokens Community Group format (other themes and CSS-only values under
+`$extensions["dev.ultrapaint"]`). `design-system.json` keeps what the format has no place
+for: names, groups and descriptions, a font size's paired line height, text styles, elevation,
+icons, what each component is for, and the baselines with the code, Figma and `DESIGN.md`.
+
+The tool lays the tokens file over `design-system.json`; a value neither has is the code's.
+Another tool's change to the tokens file is the design's value as soon as it is read: nothing waits
+in Sync. An editor change writes both files in one undo step. While `design.tokens.json` does not
+read, the design system is shown with `design-system.json`'s and the code's values and says why,
+and nothing is written, since writing would lose the values it holds. The cost: a value edited by hand in `design-system.json` is not read
+while the tokens file has one.
+
+## A token's name is the one pages write after `$`
+
+`color-primary` is `$color-primary` in a page and `--color-primary` in the stylesheet; its kind
+comes from its prefix in the token table. One rule makes a name (`isTokenName`): lower-case words
+of letters, digits and `_` joined by single dashes, a dot allowed between two digits
+(`spacing-1.5`), which the variable writes as Tailwind does, `--spacing-1_5` (`variableOf`,
+`nameOfVariable`). So every name the editor adds is one Sync can match. Tokens from Figma or a Design Tokens file are named by contracts' `token-naming`: the
+value type decides the kind, a name drops only its kind's own words (`Color/Text/Primary` is
+`color-text-primary`), and a token nothing places is left out with a note.
+
+## A style system is an interface beside the framework
+
+The UI library and the styling vary independently: a React app may use Tailwind, StyleX or
+Emotion. `StyleSystem` in `@ultrapaint/framework-api/node` holds everything that depends on how
+the code is styled: `detect`, `readTokens`, `writeTokens`, `scan` (the first design system `/init`
+starts from), `usage`, `codeRules` and `nodeClasses`. Tokens
+cross it in a neutral model (contracts' `tokens`); the server never parses a stylesheet. Tailwind
+v4 is `packages/style-tailwind-v4`; the `styleSystem` setting names the adapter, `tailwind-v4`
+when absent, loaded through `ProjectStyleSystem`.
+
+A `ClassWriter` takes an element's CSS declarations at the base and at each breakpoint
+(`declarationsOf`, which the canvas draws too) and gives classes; a `ClassReader` gives
+declarations back from classes. The editor imports `tailwindClassReader` for pasted markup only
+(ADR 0010), whatever the project's style system. Adding StyleX or Emotion is one package; until
+then `stylesheets` stays a top-level setting, moving under a style section, with a configuration
+version, when a second adapter comes.
+
+## The stylesheets are named from the repository's root
+
+`stylesheets` lists each file from the repository's root (`src/index.css`) or a package's
+stylesheet as it is imported (`@acme/ui/styles.css`), so a stylesheet reads the same everywhere. The older `hostCss`, relative to
+`<designsDir>/.ultrapaint`, is read and never written: `stylesheetsOf` resolves it, `stylesheets`
+wins over it, and the next save writes `stylesheets` alone. A new field, not a new meaning for the
+old one, because one field with two path forms cannot be read apart. An older Ultrapaint finds no
+stylesheet in a file this one wrote.
+
+## A token is read where the code declares it
+
+A token is a variable with a token's name in `@theme` or in an unconditional root block (a
+selector list holding `:root`, `html` or `:host`, or a theme's block such as `.dark` or
+`@media (prefers-color-scheme: dark)` alone), inside a `@layer` or not. A token needs a value in the default theme. One declared only
+in a root block is `variableOnly`: Tailwind makes no utility of it, so agents are told to write its
+variable (`bg-(--color-panel)`).
+
+Declared in both, the root value is read and written, because the unlayered root declaration wins
+over `@theme`'s layer in the app; under `@theme inline` the `@theme` value is the one. One rule
+picks the declaration for reader and writer (`holderOf`), and the reading notes the choice.
+
+A block under `@media`, `@supports` or `@container` is that condition's override: it gives no
+token a value, no `var()` is followed through it, and an export never writes it. Declarations are
+read in the order CSS applies them, imported sheets first, so a project's override of a package's
+token is its value.
+
+## An export keeps the stylesheet's form
+
+An export changes only values that differ (`sameValue`), where the code declares them, and lists
+each change as a `TokenWrite` (token, theme, file, before, after, kind of change). The adapter writes
+nothing itself, so the same call is the dry run Sync lists before Export; `handoff` "export"
+reports the same changes. It never moves a root token into `@theme`: that
+is a refactor of the developer's stylesheet.
+
+An alias stays an alias: a declaration written `var(--x)` is pointed at another declared variable
+of its kind holding the new value, the nearest in name, else the value is written in its place. An
+alias is written through only into the token's own variable (named after the token, or set again by
+a theme); a palette step other tokens share is never written. What the code declares nowhere is
+added in one block per theme, in the writable stylesheet that declares most tokens. The cost:
+under `@theme inline`, a token given a value in place of a shared alias stops following that
+variable's other themes.
+
+## Sync works out the case and brings each side together
+
+One Sync reads what the project has (an application, its components, its tokens, a design system,
+the newest Figma import) and lays out the steps for its case (`SyncCase`: `scratch`, `code`,
+`figma`, `figma-code`, `maintain`); settings that point nowhere put a detection step first. The
+plan is worked out again whenever what it reads changes. Detection proposes the application's own
+`src/components` when no package is a component library.
+
+Figma's and `DESIGN.md`'s tokens are matched to the design system before anything is compared, so
+a file's names and palette never flood the design. Rules take only the certain (same name, or the
+one token of the kind with the same value, a semantic colour winning over the palette entry it
+points at); an agent matches the rest with the person (`/sync figma`, `/sync design`) and records
+them with `map_values`. Matches are kept in the baseline (`sync.matches`, by Figma's id). Taking a
+side's value changes the design system, not the code. Exporting to Figma is not done.
+
+## A value off the system is one pick from its nearest token, or one name from a token
+
+`nearestToken` (contracts' `nearest-token`) finds the token of a kind nearest a value in a theme: a
+colour by OKLab distance, offered only within 0.1, since past that the "nearest" is plainly another
+colour; a length in pixels. A field that takes a
+token asks `isOffSystem`, so the field and the off-system check agree on every value. While its
+value is off the system it offers **Use nearest** and **New token from this value…**; the new token
+and the field's edit are one undo step (`makeTokenFor`, `takeTokenMade`), so every way the editor
+sends a field's edit must take a token being made with it.
+
+## A screen adds the role the system lacks
+
+A role a screen needs that no token holds (a status, a category's hue) is added to the design
+system with a line in `DESIGN.md` saying why, and the person is told; a token the system has but
+gets wrong stays theirs to change. A component written into the code waits for Sync to be placed,
+and nothing else does: the agent draws with what the system has and says what Sync will bring.
+The cost: screens may grow the design system's tokens.
+
+## A text style steps its size and line height at breakpoints
+
+`TextStyle.at` holds, per breakpoint, a size and a line height (`TextStyleStep`,
+`TEXT_STYLE_STEP_SETTINGS`), mobile-first as a node's `at`, so a heading that shrinks on a phone is
+one style, not an override on every heading. A text's settings resolve as the style's own, its
+steps (`textStyleAt`), the text's fields, then the text's `at`. Detaching copies the steps onto the
+text; attaching clears the text's own size and line height at every breakpoint, in one undo step.
+`apply_operations` warns of a size set over a style (`styleOverrides`). `DESIGN.md`'s front matter
+keeps a style's own settings; its prose states the steps. Weight, family and tracking do not step.

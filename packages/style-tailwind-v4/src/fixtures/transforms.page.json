@@ -1,0 +1,79 @@
+{
+  "root": {
+    "type": "page",
+    "id": "root",
+    "fill": "#ffffff",
+    "gap": 16,
+    "padding": 24,
+    "children": [
+      {
+        "type": "group",
+        "id": "g_stamp",
+        "name": "Stamp",
+        "fill": "#dc2626",
+        "radius": 8,
+        "width": 120,
+        "height": 48,
+        "rotate": -6,
+        "children": []
+      },
+      {
+        "type": "group",
+        "id": "g_turned",
+        "name": "Turned",
+        "fill": "#2563eb",
+        "width": 48,
+        "height": 48,
+        "rotate": 45,
+        "origin": "top left",
+        "children": []
+      },
+      {
+        "type": "group",
+        "id": "g_half",
+        "name": "Half turn",
+        "fill": "#2563eb",
+        "width": 48,
+        "height": 48,
+        "rotate": 12.5,
+        "scale": 0.9,
+        "origin": "bottom right",
+        "children": []
+      },
+      {
+        "type": "row",
+        "id": "r_track",
+        "name": "Track",
+        "fill": "#e5e7eb",
+        "radius": 999,
+        "height": 8,
+        "width": "fill",
+        "clip": true,
+        "children": [
+          {
+            "type": "group",
+            "id": "g_fill",
+            "name": "Fill",
+            "fill": "#16a34a",
+            "width": 200,
+            "height": 8,
+            "scale": 1.5,
+            "origin": "left",
+            "children": []
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "t_big",
+        "name": "Big",
+        "role": "paragraph",
+        "text": "Scaled",
+        "scale": 1.25,
+        "origin": "top",
+        "at": { "md": { "scale": 1, "rotate": 3, "origin": "center" } }
+      }
+    ]
+  },
+  "version": 1
+}

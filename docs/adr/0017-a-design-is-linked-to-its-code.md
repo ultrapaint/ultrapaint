@@ -1,0 +1,83 @@
+# A design is linked to the code that implements it, and each side's changes are flagged
+
+The editor never runs the application: no mocks, no data, no login. What it keeps is the link
+between a design (a page or a component) and the files that implement it, so each side's changes
+since are known, an implementation is told what changed, and a design is brought back to its code
+when the person asks.
+
+## The link is a file of hashes, committed with the designs
+
+`implementation.json` in the designs directory holds, per page (by its id) and per component
+(`component:<Name>`), `ready`, the `files` that implement it, the hash of the `design` as
+implemented (its behaviour notes included), each file's `code` hash, and `at`. The design as
+implemented is kept in `_implemented/`, so the next implementation is told what changed. The status
+follows: `draft`; `ready`, which only the person marks; `implemented` while both hashes hold;
+`changed` (*Design changed*, *Code changed*, or both); `exploration` (below). A binding follows its
+design through a rename, a move to another canvas or a delete and its undo; a copy is a new draft.
+
+## `/implement` is incremental, and behaviour is written down, not drawn
+
+For a bound design the Implement task carries the node diff since it was implemented
+(`diffTrees`), the open notes and comments, the states, links and files, then the whole design,
+and ends by marking it implemented through `handoff`. A request about behaviour ("only admins can
+delete") becomes a behaviour note (`kind: "behaviour"`), a comment pinned to a node, never executed
+or mocked, which `/implement` carries as a requirement. Where a build departs from the design, the
+agent leaves a `plain` comment instead, so the next build does not take the departure as one.
+
+A project already built is brought in, not implemented again: `/implement --adopt [canvas |
+page…]` has an agent find the files that draw each unlinked page and mark them, changing no code.
+
+## One MCP tool, `handoff`, carries the link to any agent
+
+`handoff`'s actions are `list` (every design, ready, implemented or changed first, drafts and then
+explorations after), `read` (a design's implementation task, as `/implement` writes it), `mark`
+(implemented with its files; refused while tokens the design uses wait for the code, ADR 0013),
+`note`, `change` (below), and `export`/`import` of token values. An agent outside the editor uses
+the same link through it. One tool rather than several, to fit the MCP tools' character budget
+(ADR 0003).
+
+## *Code changed* is a flag; a design is updated from its code only on the person's prompt
+
+Nothing watches the files, redraws a design or prompts an agent when code changes (ADR 0002). The
+editor flags *Code changed* and offers **Update from code** (`UpdateFromCode`,
+`/update-from-code [canvas | page… | component:<Name>]`), drafted for the person to send. For that
+task, reading code back into a design is allowed, and so is looking at the running application
+with whatever the agent has (a browser, a view at a width); without it, the agent updates from the
+code alone and says so.
+
+It takes designs whose code changed, and pages not linked yet only when they or their canvas are
+named, since every draft is unlinked too. The page is rewritten in place, keeping the node ids,
+states, links and notes that still hold; its old version is the history's (ADR 0018). Where both
+sides changed, they are reconciled, never one taken whole: a change one side made is kept, the
+histories decide where both changed the same thing, and the agent asks where it cannot tell. It
+marks the design implemented, then puts back the design changes kept, so it reads *Design changed*
+and implementing it builds what is left.
+
+## A component is changed through `handoff`, so every instance follows
+
+An instance names its component's properties and members in its props, so a rename in the file
+alone breaks every page. `handoff`'s `change` takes one `ComponentChange` and applies it through
+`ComponentService.change`, as the editor does, renaming the property or member in every instance in
+the same undo step. No page is rewritten for a component's update: pages follow through their
+instances, and an update naming only pages whose components' code changed is refused with a
+pointer to `/update-from-code component:<Name>`. Rejected: the ops in `apply_operations` or a tool
+of their own, either costing the tool budget most, and the file edited by hand, which leaves every
+page to the agent.
+
+## A page no code draws is kept as an exploration
+
+A board of specs, sketches or options is never linked, so every canvas update would judge it again.
+An agent records the judgement with `handoff`'s `mark` and `files: []`: the entry gets
+`exploration: true`, dropping any link in the same undo step. A canvas's update leaves explorations
+out and says how many; a page named itself is judged again. A component is never one. A designer
+does not mark one by hand: Mark ready, Mark implemented or *Mark not an exploration*
+(`implementation.unmarkExploration`) only take the judgement back.
+
+## The link lives on the Code tab, and a component's on its board
+
+Each element sits on the surface whose job it serves: the Design tab changes the design and holds
+nothing of the code, so a page's Implementation section (status, files, what changed, tokens
+waiting, Implement, Update from code when its code changed) is the Code tab's. What is done once in
+a page's life (the marks, Find its code with an agent, Unlink) sits in the section's ⋯ menu. A
+component has no Code tab: its Implementation section is on its board in the Library, and its
+board's ⋯ and its row's right-click open one menu.

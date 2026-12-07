@@ -1,0 +1,26 @@
+{
+  "name": "@ultrapaint/style-tailwind-v4",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babel/parser": "^8.0.5",
+    "@ultrapaint/contracts": "workspace:*",
+    "@ultrapaint/design-document": "workspace:*",
+    "@ultrapaint/framework-api": "workspace:*",
+    "@ultrapaint/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "7.0.2",
+    "vitest": "^5.0.1"
+  }
+}

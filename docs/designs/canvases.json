@@ -1,0 +1,11 @@
+{
+  "order": [
+    "redesign",
+    "samples",
+    "onboarding",
+    "settings",
+    "chat",
+    "loading"
+  ],
+  "version": 1
+}

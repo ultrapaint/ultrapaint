@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@effect/platform-node': 4.1.7
+  # Not a dependency of any package: @effect/platform-node's own, held to the same release by the
+  # override below.
+  '@effect/platform-node-shared': 4.1.7
+  '@effect/vitest': 4.1.7
+  effect: 4.1.7
+
+overrides:
+  '@effect/platform-node-shared': 'catalog:'
+  effect: 'catalog:'
+
+allowBuilds:
+  # The desktop app's Electron fetches its binary when it is installed (ADR 0005).
+  electron: true
+  esbuild: true
+
+# The desktop app bundles the agents' ACP adapters (ADR 0005) but not the agents themselves: the
+# native Claude Code and Codex binaries are the user's own, or downloaded when asked for.
+ignoredOptionalDependencies:
+  - '@anthropic-ai/claude-agent-sdk-*'
+  - '@openai/codex-*'
