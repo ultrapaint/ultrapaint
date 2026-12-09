@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   APP_EDITOR_URL,
   APP_ORIGIN,
+  nextPage,
   onOrigin,
   originOf,
-  pageStep,
 } from "./app-editor.ts";
 
 describe("a view's origin", () => {
@@ -37,7 +37,7 @@ describe("the page a project view shows", () => {
   const server = "http://127.0.0.1:45279";
 
   it("shows an opening on the app's own editor, which waits to be told its server", () => {
-    expect(pageStep({ _tag: "Opening" }, own)).toEqual({
+    expect(nextPage({ _tag: "Opening" }, own)).toEqual({
       _tag: "Load",
       url: APP_EDITOR_URL,
       waits: true,
@@ -45,14 +45,14 @@ describe("the page a project view shows", () => {
   });
 
   it("keeps the page an opening already shows on, so its paint stays", () => {
-    expect(pageStep({ _tag: "Opening" }, { ...own, waiting: true })).toEqual({
+    expect(nextPage({ _tag: "Opening" }, { ...own, waiting: true })).toEqual({
       _tag: "Stay",
     });
   });
 
   it("tells the waiting page its server rather than loading the editor again", () => {
     expect(
-      pageStep(
+      nextPage(
         { _tag: "Editor", server, url: APP_EDITOR_URL },
         { ...own, waiting: true }
       )
@@ -61,19 +61,19 @@ describe("the page a project view shows", () => {
 
   it("loads the editor a server serves, which the waiting page is not", () => {
     expect(
-      pageStep({ _tag: "Editor", url: `${server}/` }, { ...own, waiting: true })
+      nextPage({ _tag: "Editor", url: `${server}/` }, { ...own, waiting: true })
     ).toEqual({ _tag: "Load", url: `${server}/`, waits: false });
   });
 
   it("loads the app's own editor on a view not waiting for it", () => {
     expect(
-      pageStep({ _tag: "Editor", server, url: APP_EDITOR_URL }, own)
+      nextPage({ _tag: "Editor", server, url: APP_EDITOR_URL }, own)
     ).toEqual({ _tag: "Load", url: APP_EDITOR_URL, waits: false });
   });
 
   it("shows an opening on the start page without an editor of the app's own", () => {
     expect(
-      pageStep({ _tag: "Opening" }, { ...own, ownEditor: undefined })
+      nextPage({ _tag: "Opening" }, { ...own, ownEditor: undefined })
     ).toEqual({ _tag: "Load", url: welcome, waits: false });
   });
 });

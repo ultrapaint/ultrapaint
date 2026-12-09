@@ -38,9 +38,9 @@ import { Agents } from "./agents.ts";
 import {
   APP_EDITOR_URL,
   APP_SCHEME,
+  nextPage,
   onOrigin,
   originOf,
-  pageStep,
 } from "./app-editor.ts";
 import { type BridgeInfo, INFO_CHANNEL } from "./bridge.ts";
 import {
@@ -433,6 +433,10 @@ const loadIn = (view: WebContentsView, url: string, project?: string) => {
   view.webContents
     .loadURL(url)
     .catch((error: unknown) => {
+      if (latestLoad.get(view) === load) {
+        // No page waits there: the editor loads in full once there is a server.
+        waitingViews.delete(view);
+      }
       const superseded =
         latestLoad.get(view) !== load ||
         view.webContents.isDestroyed() ||
@@ -460,6 +464,9 @@ const loadProjectView = (id: string, view: View) => {
   let target = projectViews.get(id);
   if (!target) {
     target = makeView();
+    const made = target;
+    // A page gone with its renderer waits for nothing: the editor loads in full.
+    made.webContents.on("render-process-gone", () => waitingViews.delete(made));
     projectViews.set(id, target);
     window.contentView.addChildView(target);
     target.setVisible(onScreen === id);
@@ -469,23 +476,27 @@ const loadProjectView = (id: string, view: View) => {
     }
     layout();
   }
-  const step = pageStep(view, {
+  const step = nextPage(view, {
     ownEditor: ownEditor?.url,
     waiting: waitingViews.has(target),
     welcome: appPage("welcome.html"),
   });
-  // Told before the view loads: the app's own editor reads it as it starts (ADR 0005), and a
-  // page waiting for it goes on from the splash to the editor.
-  tellProject(
-    id,
-    "editorServer",
-    view._tag === "Editor" ? (view.server ?? null) : null
-  );
   if (step._tag === "Stay") {
     if (view._tag === "Editor") {
+      // The waiting page goes on from the splash to the editor (ADR 0005).
+      tellProject(id, "editorServer", view.server ?? null);
       waitingViews.delete(target);
     }
     return;
+  }
+  // Told before the view loads: the app's own editor reads it as it starts, and waits for it
+  // when told none.
+  if (view._tag === "Editor" || step.waits) {
+    tellProject(
+      id,
+      "editorServer",
+      view._tag === "Editor" ? (view.server ?? null) : null
+    );
   }
   if (step.waits) {
     waitingViews.add(target);

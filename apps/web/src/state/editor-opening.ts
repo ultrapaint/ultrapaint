@@ -102,6 +102,24 @@ export const withEditorSteps = (
   return { ...opening, steps };
 };
 
+/**
+ * Whether the shell's opening is this editor page's to finish: it began before the page did, or,
+ * on a page that waited to be told its server (the app's own editor, loaded as the opening began,
+ * ADR 0005), it is the one shown while the page starts, begun again by Try again included. Any
+ * other is a project opening from here, its splash over this editor.
+ */
+export const isOwnOpening = (
+  opening: Opening,
+  page: {
+    /** When the page began, in milliseconds since the epoch. */
+    readonly began: number;
+    /** Whether its splash is still up. */
+    readonly starting: boolean;
+    /** Whether it began waiting to be told its server. */
+    readonly waited: boolean;
+  }
+) => opening.since <= page.began || (page.waited && page.starting);
+
 /** How long the editor's steps took, by id: what the shell, or the browser, keeps. */
 export const editorTimes = (opening: Opening): OpeningTimes =>
   Object.fromEntries(

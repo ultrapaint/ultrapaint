@@ -48,7 +48,7 @@ export const onOrigin = (address: string, assigned: string | undefined) =>
  * How a project view shows what its project's open asks of it (ADR 0005): a page to load, and
  * whether that page waits to be told its server; or none, the page it has going on.
  */
-export type PageStep =
+export type NextPage =
   | { readonly _tag: "Load"; readonly url: string; readonly waits: boolean }
   | { readonly _tag: "Stay" };
 
@@ -59,7 +59,7 @@ export type PageStep =
  * showing it. Without an editor of its own (Ultrapaint Dev), the opening shows on the start page.
  * The editor loads, but on a page waiting for its server: that page is it.
  */
-export const pageStep = (
+export const nextPage = (
   view: View,
   options: {
     /** The app's own editor; none where each project's server serves its own. */
@@ -69,7 +69,7 @@ export const pageStep = (
     /** The start page. */
     readonly welcome: string;
   }
-): PageStep => {
+): NextPage => {
   if (view._tag === "Opening") {
     if (options.ownEditor === undefined) {
       return { _tag: "Load", url: options.welcome, waits: false };

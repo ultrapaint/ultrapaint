@@ -82,6 +82,7 @@ import {
 import {
   browserOpening,
   editorTimes,
+  isOwnOpening,
   keepOpeningHere,
   type Reached,
   withEditorSteps,
@@ -315,8 +316,9 @@ const StartSplash = () => {
   const failure = failureOf({ designsFailed, loaded, timedOut: problem });
   const { projects } = platform();
   if (phase === "gone") {
-    // A project opening from here: its splash over this editor, Cancel coming back to it.
-    return fromShell && fromShell.since > PAGE_BEGAN ? (
+    // A project opening from here: its splash over this editor, Cancel coming back to it. One
+    // after the opening this page finished, which may have begun after the page did (ADR 0005).
+    return fromShell && fromShell.since > (ours?.since ?? PAGE_BEGAN) ? (
       <OpeningSplash
         onCancel={() => projects?.stopOpening().catch(() => undefined)}
         onEdit={projects ? editOwnConnection : undefined}
@@ -353,7 +355,8 @@ const useOwnOpening = (fromShell: Opening | null, starting: boolean) => {
   const [waited] = useState(waitsForServer);
   const [kept, setKept] = useState<Opening | null>(null);
   const own =
-    fromShell && (fromShell.since <= PAGE_BEGAN || (waited && starting))
+    fromShell &&
+    isOwnOpening(fromShell, { began: PAGE_BEGAN, starting, waited })
       ? fromShell
       : null;
   // The same opening is the same object (`useOpening`): set once each time it changes.

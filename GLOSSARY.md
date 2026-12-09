@@ -1084,6 +1084,10 @@ refactor and the board view left.
   for it to open (`change`: the connection, or a folder gone, ADR 0005). The desktop app's
   `OpenProjects` holds one per project opening (the bridge's `opening`, told that project view), the
   editor finishes it with its own steps; drawn by `OpeningSplash`. _Avoid_: loading screen.
+- **Splash paint**: what the pointer paints over the opening's splash while it waits, drying in
+  two seconds (`PaintLayer`, and `index.html`'s first frame). In the desktop app each page leaves
+  its strokes with the app (`splashPaint`, `SplashStroke`), and the tab's next page lays them
+  again as they have dried since (ADR 0005).
 - **Project's place**: where the desktop app finds a project: a folder on this machine, or a host,
   a folder there and the command that runs the server there (`ProjectPlace`). Changed in place by
   **Edit connection…** (Change folder… and Choose folder… for a folder here), keeping the project's
@@ -1168,7 +1172,9 @@ refactor and the board view left.
   info names both (`folders`); Settings › About shows them (`FoldersGroup`).
 - **App's own editor**: the desktop app's copy of the editor, served under its scheme at
   `ultrapaint://app/`, which every project whose server runs the app's version opens in, talking
-  to that server for data only (`app-editor.ts`, the bridge's `editorServer`, ADR 0005).
+  to that server for data only (`app-editor.ts`, the bridge's `editorServer`, ADR 0005). A
+  project's opening shows on it from the click, the page waiting to be told its server
+  (`nextPage`, `waitsForServer`).
 - **New projects' folder**: where the desktop app's start screen makes a new project,
   `~/Ultrapaint` unless the person changed it (ADR 0004; `Folders`, `folders.setNewProjects`,
   `newDesign.folderFor`).
