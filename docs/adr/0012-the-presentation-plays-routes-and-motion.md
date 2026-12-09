@@ -97,7 +97,9 @@ stays on its page. A saved animation keeps nothing the pages already say, so tun
 every animation that plays it. Animations lists them above the canvas's own; new, rename, delete,
 adding a press by selecting an element on the page last reached, removing one and moving one on
 the timeline each write the whole list as one undo step (`canvas.setAnimations`). A saved
-animation that moves nothing still plays its pages.
+animation that moves nothing still plays its pages. A saved animation is its canvas's: moving its
+start page to another canvas leaves it behind, as a link stays in its canvas (ADR 0011), and the
+pages its later presses reach would stay behind anyway.
 
 Its Stage puts a **player frame** first: a frame as large as the start page drawing each page as a
 picture, posed as the run says at the timeline's time, so the path is watched as the app would
@@ -195,6 +197,9 @@ reads the one whose progress left 0 last, a press's after the entrance's, so a m
 returns exactly to 0 hands its fields back to an earlier track, where the editor keeps them with
 the one that started last. A field, a text's words or a count that only presses move is written as
 designed until the first press, as the presentation draws it.
+Where the presses of two elements move one field, the code writes the press that started last,
+and where two leaving tracks move one field, the exit writes the one that started last, since
+Motion's `exit` holds one curve per field; the editor plays both.
 
 Each trigger is written as the app sets it off: entering plays as the screen does; a press's
 tracks are a `play()` the pressed element's `onPress` (Reanimated) or `onClick` (Motion) calls,
