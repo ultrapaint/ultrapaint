@@ -135,6 +135,8 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "canvas.get": ({ canvas }) => pages((s) => s.readCanvas(canvas)),
       "canvas.set": ({ canvas, frames }) =>
         pages((s) => s.writeFrames(canvas, frames)),
+      "canvas.setAnimations": ({ animations, canvas, label }) =>
+        pages((s) => s.writeAnimations(canvas, animations, label)),
       "canvases.create": ({ name }) => pages((s) => s.createCanvas(name)),
       "canvases.delete": ({ id }) => pages((s) => s.deleteCanvas(id)),
       "canvases.duplicate": ({ id, name }) =>

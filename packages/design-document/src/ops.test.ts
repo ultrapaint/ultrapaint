@@ -15,6 +15,7 @@ import { runsDropped } from "./text-runs.ts";
 const BOTH_LINKS_RE = /links as a whole|its words link/;
 const FIXED_RUNS_RE = /runs is the same at every breakpoint/;
 const FIXED_ANIMATION_RE = /animation is the same at every breakpoint/;
+const FIXED_PAGE_CHANGE_RE = /pageChange is the same at every breakpoint/;
 const NAMES_RUNS_RE = /runs/;
 
 import { canvasRoot, findNode, findPath } from "./tree.ts";
@@ -145,6 +146,23 @@ describe("applyOps", () => {
         options()
       )
     ).toThrow(FIXED_ANIMATION_RE);
+  });
+
+  it("sets a link's page change on the node, never at a breakpoint (ADR 0012)", () => {
+    const pageChange = { direction: "up", style: "push" };
+    const { root } = applyOps(
+      page(),
+      [{ id: "d", op: "update", set: { link: "next.page.json", pageChange } }],
+      options()
+    );
+    expect(findNode(root, "d")?.pageChange).toEqual(pageChange);
+    expect(() =>
+      applyOps(
+        page(),
+        [{ at: "md", id: "d", op: "update", set: { pageChange } }],
+        options()
+      )
+    ).toThrow(FIXED_PAGE_CHANGE_RE);
   });
 
   it("wraps siblings in place and unwraps them back", () => {

@@ -60,6 +60,7 @@ import {
   FrameLayout,
   Page,
   PageList,
+  SavedAnimation,
   UploadAssetInput,
 } from "./pages.ts";
 import { PatternList } from "./patterns.ts";
@@ -335,6 +336,18 @@ const requestRpcs = [
     payload: {
       canvas: CanvasId,
       frames: Schema.Record(Schema.String, FrameLayout),
+    },
+  }),
+  /**
+   * Saves the canvas's saved animations as the editor has them, in their order, over the ones
+   * saved: one undo step, named by `label`, when anything changed (ADR 0012).
+   */
+  Rpc.make("canvas.setAnimations", {
+    error: PagesError,
+    payload: {
+      animations: Schema.Array(SavedAnimation),
+      canvas: CanvasId,
+      label: Schema.String,
     },
   }),
   /** Saves an image into the shared assets; the node that shows it is inserted separately. */

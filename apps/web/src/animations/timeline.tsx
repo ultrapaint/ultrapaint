@@ -1,12 +1,15 @@
 /**
  * The Animations place's timeline (ADR 0012), docked at the foot of the canvas: on a Stage, its
- * animation's (an entrance, a press from the press, or an exit); on the page canvas, the entrance
- * of the page the selection is in, when it has one. It is drawn from the animation's run
- * (design-document's `animation-run`): its clock and one row per track, each at its segment's time. Play, pause, a frame back or forward (← →, Shift
- * for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag on a bar
- * moves its delay, and on its end its duration, one undo step when let go. Each row selects its
- * element, and its Solo, shown on the selected element's row, plays that element alone, looped;
- * otherwise every element of the animation plays.
+ * animation's (an entrance, a press from the press, an exit, or a saved animation across its
+ * pages); on the page canvas, the entrance of the page the selection is in, when it has one. It is
+ * drawn from the animation's run (design-document's `animation-run`): its clock and one row per
+ * track, each at its segment's time, and a row per page change. Play, pause, a frame back or
+ * forward (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a
+ * drag on a bar moves its delay, and on its end its duration, one undo step when let go. A saved
+ * animation's presses are marked on the ruler, and a drag on one moves how long after the part
+ * before it the press happens. Each row selects its element (a page change's, the element pressed),
+ * and its Solo, shown on the selected element's row, plays that element alone, looped; otherwise
+ * every element of the animation plays.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -20,11 +23,14 @@ import {
 } from "@ultrapaint/design-document/animation";
 import {
   animationOfKey,
+  type ChangeSegment,
   entranceOf,
   inRun,
+  type PageSegment,
+  type PressMark,
+  pageSegmentsOf,
   type Run,
   runOf,
-  type Segment,
 } from "@ultrapaint/design-document/animation-run";
 import { findNode, nodeLabel } from "@ultrapaint/design-document/tree";
 import {
@@ -49,13 +55,20 @@ import {
   type Speed,
   useAnimations,
 } from "../state/animations.ts";
-import { stageOpen, useBoard } from "../state/board.ts";
+import { playerFrameOf, stageOpen, useBoard } from "../state/board.ts";
 import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
+import {
+  setSavedPressAfter,
+  useCanvasPages,
+  useRunLinks,
+  useSavedAnimations,
+} from "../state/saved-animations.ts";
 import { select } from "../state/selection.ts";
 import { animationLabel, pageOfFrame, useAnimationsFrame } from "./items.ts";
 import { type Playing, playRun } from "./player.ts";
+import { stageFramesOf } from "./stage.tsx";
 
 /** What the frame draws, while it is a page. */
 export const usePageOf = (frame: string | null): DesignNode | null => {
@@ -72,8 +85,19 @@ export const usePageOf = (frame: string | null): DesignNode | null => {
 /** A track of the run, with the segment it plays in and the frame that segment's page is drawn in. */
 interface Row {
   readonly frame: string;
-  readonly segment: Segment;
+  readonly kind: "track";
+  /** Its segment's place in the run. */
+  readonly seg: number;
+  readonly segment: PageSegment;
   readonly track: Track;
+}
+
+/** A page change of the run, and the frame the page it leaves is drawn in. */
+interface ChangeRow {
+  readonly frame: string;
+  readonly kind: "change";
+  readonly seg: number;
+  readonly segment: ChangeSegment;
 }
 
 /**
@@ -91,10 +115,11 @@ const spanOf = (run: Run, solo: readonly Row[]): Span =>
 /** The run with only the element `solo` moving in it. */
 const soloRun = (run: Run, solo: string): Run => ({
   ...run,
-  segments: run.segments.map((s) => ({
-    ...s,
-    tracks: s.tracks.filter((t) => t.id === solo),
-  })),
+  segments: run.segments.map((s) =>
+    s.kind === "page"
+      ? { ...s, tracks: s.tracks.filter((t) => t.id === solo) }
+      : s
+  ),
 });
 
 /**
@@ -106,26 +131,26 @@ const soloRun = (run: Run, solo: string): Run => ({
 const usePlayer = (
   run: Run,
   solo: string | null,
-  frameOf: (page: string) => string,
+  framesOf: (page: string) => readonly string[],
   rootOf: (page: string) => DesignNode | null,
   span: Span
 ) => {
   const playing = useRef<Playing | null>(null);
   const spanRef = useRef(span);
   spanRef.current = span;
-  const reads = useRef({ frameOf, rootOf });
-  reads.current = { frameOf, rootOf };
+  const reads = useRef({ framesOf, rootOf });
+  reads.current = { framesOf, rootOf };
   const [drawnAnew, bindAgain] = useReducer((n: number) => n + 1, 0);
   // The frames the run plays in, one key: a run played in other frames binds again.
-  const frames = [...new Set(run.segments.map((s) => frameOf(s.page)))].join(
-    "\n"
-  );
+  const frames = [
+    ...new Set(pageSegmentsOf(run).flatMap((s) => framesOf(s.page))),
+  ].join("\n");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: other frames, or a frame drawn anew, bind again.
   useEffect(() => {
     const made = playRun(
       solo === null ? run : soloRun(run, solo),
-      reads.current.frameOf,
+      reads.current.framesOf,
       reads.current.rootOf
     );
     playing.current = made;
@@ -212,6 +237,8 @@ interface BarDrag {
   /** Which of the element's animations. */
   readonly index: number;
   readonly kind: "delay" | "duration";
+  /** Its segment's place in the run. */
+  readonly seg: number;
   readonly start: number;
   readonly value: number;
   readonly x: number;
@@ -283,7 +310,7 @@ export const Timeline = () => {
   }
   return (
     <RunTimeline
-      frameOf={() => frame}
+      framesOf={() => [frame]}
       rootOf={() => page}
       run={run}
       title={title}
@@ -293,8 +320,8 @@ export const Timeline = () => {
 
 /**
  * On a Stage, its animation's timeline, headed by its page and what it is there ("Home · Press
- * Buy"): each of its pages read as the page canvas draws it, and played in its own frame, which is
- * the page's.
+ * Buy"), or by a saved animation's name: each of its pages read as the page canvas draws it, and
+ * played in its own frame, which is the page's, and in a saved animation's player.
  */
 export const StageTimeline = () => {
   const key = useBoard((s) => stageOpen(s.open)?.item ?? null);
@@ -311,52 +338,63 @@ export const StageTimeline = () => {
     };
     return root;
   }, [docs, canvas]);
+  const links = useRunLinks();
   const run = useMemo(
-    () => (animation ? runOf(animation, rootOf) : null),
-    [animation, rootOf]
+    () => (animation ? runOf(animation, rootOf, links) : null),
+    [animation, rootOf, links]
   );
-  const pageName = usePageName(animation?.page ?? null);
+  const onPage = animation?.kind === "saved" ? null : animation;
+  const pageName = usePageName(onPage?.page ?? null);
+  const savedName = useSavedAnimations().find(
+    (a) => animation?.kind === "saved" && a.id === animation.id
+  )?.name;
   const title =
-    animation && pageName !== null
-      ? `${pageName} · ${animationLabel(animation, rootOf(animation.page))}`
-      : pageName;
+    savedName ??
+    (onPage && pageName !== null
+      ? `${pageName} · ${animationLabel(onPage, rootOf(onPage.page))}`
+      : pageName);
+  const player =
+    animation?.kind === "saved" && key !== null ? playerFrameOf(key) : null;
+  const framesOf = useMemo(
+    () => (run ? stageFramesOf(run, player) : () => []),
+    [run, player]
+  );
   if (run === null) {
     return null;
   }
   return (
-    <RunTimeline
-      frameOf={stageFrameOf}
-      rootOf={rootOf}
-      run={run}
-      title={title}
-    />
+    <RunTimeline framesOf={framesOf} rootOf={rootOf} run={run} title={title} />
   );
 };
 
-/** A Stage draws each page in the page's own frame. */
-const stageFrameOf = (page: string) => page;
-
 /** The timeline of a run that moves, drawn from its first track on. */
 const RunTimeline = ({
-  frameOf,
+  framesOf,
   rootOf,
   run,
   title,
 }: {
-  /** The frame each page of the run is played in. */
-  frameOf: (page: string) => string;
+  /** The frames each page of the run is played in, the first the one its elements are picked in. */
+  framesOf: (page: string) => readonly string[];
   /** Each page of the run, as it is drawn. */
   rootOf: (page: string) => DesignNode | null;
   run: Run;
   title: string | null;
 }) => {
-  const rows: readonly Row[] = run.segments.flatMap((segment) =>
-    segment.tracks.map((track) => ({
-      frame: frameOf(segment.page),
-      segment,
-      track,
-    }))
+  const frameOf = (page: string) => framesOf(page)[0] ?? page;
+  const lines: readonly (Row | ChangeRow)[] = run.segments.flatMap(
+    (segment, seg): (Row | ChangeRow)[] =>
+      segment.kind === "change"
+        ? [{ frame: frameOf(segment.from), kind: "change", seg, segment }]
+        : segment.tracks.map((track) => ({
+            frame: frameOf(segment.page),
+            kind: "track",
+            seg,
+            segment,
+            track,
+          }))
   );
+  const rows = lines.filter((l): l is Row => l.kind === "track");
   const soloId = useAnimations((s) => s.solo);
   const soloRows = rows.filter((r) => r.track.id === soloId);
   const [firstSolo] = soloRows;
@@ -365,7 +403,7 @@ const RunTimeline = ({
       ? findNode(rootOf(firstSolo.segment.page) ?? undefined, soloId)
       : null;
   const span = spanOf(run, solo ? soloRows : []);
-  usePlayer(run, solo === null ? null : solo.id, frameOf, rootOf, span);
+  usePlayer(run, solo === null ? null : solo.id, framesOf, rootOf, span);
   // An animation left, or one that no longer moves, stops the clock: the next starts paused.
   useEffect(() => () => useAnimations.getState().pause(), []);
 
@@ -397,6 +435,7 @@ const RunTimeline = ({
 
   const [drag, setDrag] = useState<BarDrag | null>(null);
   const scrubbing = useRef<boolean>(false);
+  const saved = run.animation.kind === "saved" ? run.animation.id : null;
 
   const toggle = () => {
     const s = useAnimations.getState();
@@ -416,8 +455,7 @@ const RunTimeline = ({
 
   const commitDrag = (d: BarDrag) => {
     const row = rows.find(
-      (r) =>
-        r.frame === d.frame && r.track.id === d.id && r.track.index === d.index
+      (r) => r.seg === d.seg && r.track.id === d.id && r.track.index === d.index
     );
     const page = row ? rootOf(row.segment.page) : null;
     const node = page ? findNode(page, d.id) : null;
@@ -548,7 +586,16 @@ const RunTimeline = ({
         <div className="relative flex">
           <div className="shrink-0" style={{ width: LABEL_WIDTH }}>
             <div className="sticky top-0 z-10 h-6 border-b bg-sidebar" />
-            {rows.map((r) => {
+            {lines.map((r) => {
+              if (r.kind === "change") {
+                return (
+                  <ChangeLabel
+                    frame={r.frame}
+                    key={`${r.seg}:change`}
+                    segment={r.segment}
+                  />
+                );
+              }
               const t = r.track;
               return (
                 <div
@@ -557,7 +604,7 @@ const RunTimeline = ({
                     isSelected(r) && "bg-accent",
                     solo && t.id !== solo.id && "opacity-40"
                   )}
-                  key={`${r.frame}:${t.id}:${t.index}`}
+                  key={`${r.seg}:${t.id}:${t.index}`}
                 >
                   <button
                     className="min-w-0 flex-1 truncate text-left"
@@ -642,13 +689,35 @@ const RunTimeline = ({
                   {tickLabel(ms)}
                 </span>
               ))}
+              {saved === null
+                ? null
+                : run.presses.map((press) => (
+                    <PressMarker
+                      key={press.index}
+                      onMove={(after) =>
+                        setSavedPressAfter(saved, press.index, after)
+                      }
+                      perMs={perMs}
+                      press={press}
+                      rootOf={rootOf}
+                    />
+                  ))}
             </div>
-            {rows.map((r) => {
+            {lines.map((r) => {
+              if (r.kind === "change") {
+                return (
+                  <ChangeBar
+                    key={`${r.seg}:change`}
+                    perMs={perMs}
+                    segment={r.segment}
+                  />
+                );
+              }
               const t = r.track;
               // The segment's start: its tracks' times are the segment's own.
               const offset = r.segment.start;
               const d =
-                drag?.frame === r.frame &&
+                drag?.seg === r.seg &&
                 drag.id === t.id &&
                 drag.index === t.index
                   ? drag
@@ -670,7 +739,7 @@ const RunTimeline = ({
               return (
                 <div
                   className="relative h-7"
-                  key={`${r.frame}:${t.id}:${t.index}`}
+                  key={`${r.seg}:${t.id}:${t.index}`}
                 >
                   {again.map((at) => (
                     <div
@@ -716,6 +785,7 @@ const RunTimeline = ({
                         id: t.id,
                         index: t.index,
                         kind: edge ? "duration" : "delay",
+                        seg: r.seg,
                         start: edge
                           ? durationOf(t.animation.transition)
                           : t.start,
@@ -769,5 +839,120 @@ const RunTimeline = ({
         </div>
       </div>
     </section>
+  );
+};
+
+/** A page change's row: the pages it goes between, selecting the element whose press changes them. */
+const ChangeLabel = ({
+  frame,
+  segment,
+}: {
+  /** The frame the page it leaves is drawn in. */
+  frame: string;
+  segment: ChangeSegment;
+}) => {
+  const pages = useCanvasPages();
+  const name = (id: string) => pages.find((p) => p.id === id)?.name ?? id;
+  const label = `${name(segment.from)} → ${name(segment.to)}`;
+  return (
+    <div className="flex h-7 items-center pr-1 pl-3 font-body-small text-muted-foreground">
+      <button
+        className="min-w-0 flex-1 truncate text-left"
+        onClick={() => select({ frame, nodeId: segment.node })}
+        title={`Page change: ${label}`}
+        type="button"
+      >
+        <CutText className="block truncate">{label}</CutText>
+      </button>
+    </div>
+  );
+};
+
+/** A page change's bar: as long as the change, a mark for a cut. */
+const ChangeBar = ({
+  perMs,
+  segment,
+}: {
+  perMs: number;
+  segment: ChangeSegment;
+}) => (
+  <div className="relative h-7">
+    <div
+      className="pointer-events-none absolute top-1.5 h-4 rounded-sm bg-primary/15 ring-1 ring-primary/40"
+      data-change={segment.change.style}
+      style={{
+        left: segment.start * perMs,
+        width: Math.max(4, segment.length * perMs),
+      }}
+    />
+  </div>
+);
+
+/**
+ * A saved animation's press on the ruler, at the time it happens: a drag moves it, and so how long
+ * after the part before it it happens, in 10 ms steps, one undo step when let go.
+ */
+const PressMarker = ({
+  onMove,
+  perMs,
+  press,
+  rootOf,
+}: {
+  onMove: (after: number) => void;
+  perMs: number;
+  press: PressMark;
+  rootOf: (page: string) => DesignNode | null;
+}) => {
+  const [drag, setDrag] = useState<{ after: number; x: number } | null>(null);
+  const after = drag?.after ?? press.after;
+  const at = press.at - press.after + after;
+  const root = rootOf(press.page);
+  const label = animationLabel(
+    { kind: "press", node: press.node, page: press.page },
+    root
+  );
+  return (
+    <>
+      <div
+        aria-label={label}
+        className="absolute top-0.5 z-10 size-3 -translate-x-1/2 cursor-ew-resize rounded-full bg-primary ring-2 ring-sidebar"
+        data-bar
+        data-press={press.index}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag({ after: press.after, x: e.clientX });
+        }}
+        onPointerMove={(e) => {
+          if (!drag) {
+            return;
+          }
+          const ms = (e.clientX - drag.x) / perMs;
+          setDrag({
+            ...drag,
+            after: Math.max(0, Math.round((press.after + ms) / 10) * 10),
+          });
+        }}
+        onPointerUp={() => {
+          if (drag) {
+            if (drag.after !== press.after) {
+              onMove(drag.after);
+            }
+            setDrag(null);
+          }
+        }}
+        role="presentation"
+        style={{ left: at * perMs }}
+        title={`${label}, ${formatMs(after)} after the part before`}
+      />
+      {drag ? (
+        <span
+          className="pointer-events-none absolute top-0 z-10 whitespace-nowrap bg-sidebar pl-1 font-body-small text-foreground tabular-nums"
+          style={{ left: at * perMs + 8 }}
+        >
+          {label} after {formatMs(drag.after)}
+        </span>
+      ) : null}
+    </>
   );
 };

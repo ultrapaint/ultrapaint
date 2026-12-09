@@ -7,6 +7,7 @@ import type {
   FrameLayout,
   Page,
   PageList,
+  SavedAnimation,
 } from "@ultrapaint/contracts/pages";
 import { Context, Effect, Layer } from "effect";
 import { CommentsService } from "./comments.ts";
@@ -168,6 +169,15 @@ export class PagesService extends Context.Service<
       canvas: string,
       frames: Record<string, FrameLayout>
     ) => Effect.Effect<void, PagesFailure>;
+    /**
+     * Saves the canvas's saved animations as the editor has them, in their order (ADR 0012): one
+     * undo step named `label` when anything changed.
+     */
+    readonly writeAnimations: (
+      canvas: string,
+      animations: readonly SavedAnimation[],
+      label: string
+    ) => Effect.Effect<void, PagesFailure>;
   }
 >()("ultrapaint/server/PagesService") {
   static readonly layer = Layer.effect(
@@ -187,6 +197,7 @@ export class PagesService extends Context.Service<
         renameCanvas,
         reorderCanvases,
         setHome,
+        writeAnimations,
         writeFrames,
       } = makeCanvasOperations(reading, comments);
       const {
@@ -221,6 +232,7 @@ export class PagesService extends Context.Service<
         setHome,
         setRoute,
         updateCanvas,
+        writeAnimations,
         writeFrames,
       });
     })

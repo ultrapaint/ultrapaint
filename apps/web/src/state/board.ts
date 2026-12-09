@@ -43,7 +43,7 @@ import {
 } from "../lib/board-layout.ts";
 import { setView, type View, viewportSize } from "./camera.ts";
 import { appComponentOf, useComponents } from "./components.ts";
-import type { useDocuments } from "./documents.ts";
+import { drawnRootOf, useDocuments } from "./documents.ts";
 import {
   type LeftTab,
   type Mode,
@@ -53,6 +53,7 @@ import {
 } from "./editor.ts";
 import { boardFrameOf, frameRefOf } from "./frame-ref.ts";
 import { isolate, leaveTo, useIsolation } from "./isolation.ts";
+import { runLinksNow } from "./saved-animations.ts";
 import { type BoardUrl, onUrlChange, readUrl, writeBoard } from "./url.ts";
 import type { Picked } from "./workspace-memory.ts";
 
@@ -555,23 +556,51 @@ export const openStage = (key: string, history: History = "push") =>
   openBoard({ item: key, view: "stage" }, history);
 
 /**
- * The Stage's frames, the animation `key` names: the frames of the pages it passes through, in a
- * row, each as large as it is on the page canvas, and keyed by the page's own frame so that what
- * is selected and edited there is the page's. A page with no frame on the canvas is left out.
+ * The pages the animation `key` names passes through, in order, as the canvas open has them: a
+ * saved animation's read from its pages' links. A page with no frame on the canvas is left out.
+ */
+export const stagePagesOf = (key: string): string[] => {
+  const animation = animationOfKey(key);
+  const { canvas, frames } = useEditor.getState();
+  const { docs } = useDocuments.getState();
+  return animation
+    ? pagesOfAnimation(
+        animation,
+        (page) => drawnRootOf(docs, canvas, page),
+        runLinksNow()
+      ).filter((page) => frames[page] !== undefined)
+    : [];
+};
+
+/**
+ * The frame a saved animation's Stage plays it in before its pages (ADR 0012): one screen, as large
+ * as its start page, where one page changes into the next as it will in the product.
+ */
+export const playerFrameOf = (key: string) =>
+  boardFrameOf({ item: key, name: "player", view: "stage" });
+
+/**
+ * The Stage's frames, the animation `key` names: a saved animation's player, then the frames of
+ * the pages it passes through, in a row, each as large as it is on the page canvas, and keyed by
+ * the page's own frame so that what is selected and edited there is the page's.
  */
 export const showStage = (key: string) => {
-  const animation = animationOfKey(key);
   const { frames } = useEditor.getState();
-  const pages = animation
-    ? pagesOfAnimation(animation).filter((page) => frames[page] !== undefined)
-    : [];
+  const pages = stagePagesOf(key);
   for (const page of pages) {
     const box = frames[page];
     if (box) {
       setBoardSize(page, { height: box.height, width: box.width });
     }
   }
-  showBoards(pages, "row");
+  const [first] = pages;
+  const start = first === undefined ? undefined : frames[first];
+  const player =
+    start && animationOfKey(key)?.kind === "saved" ? playerFrameOf(key) : null;
+  if (player && start) {
+    setBoardSize(player, { height: start.height, width: start.width });
+  }
+  showBoards(player ? [player, ...pages] : pages, "row");
 };
 
 /** A guideline's text drawn on its board as it is typed; null once it is saved or let go. */

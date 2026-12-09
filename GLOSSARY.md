@@ -137,12 +137,26 @@ refactor and the board view left.
   **timeline** (ADR 0012; design-document's `animation-run`, `AnimationRef`): a page's
   **entrance** (the tracks its page entering sets off), a **press** on a page (the tracks a press
   of one element of it sets off, from the press) or a page's **exit** (the tracks its page leaving
-  sets off), each listed only when it moves something (`animationsOfPage`). Its key names it in the
-  URL and the list (`animationKey`: `entrance:<page id>`, `press:<page id>#<node id>`,
-  `exit:<page id>`), and its **run** (`runOf`) is what the Stage, the timeline and the player draw
-  from, none keeping timing of its own: its **segments** in order, each a page and the tracks one
-  trigger sets off there from a time of the run, and the pose of each element at any time
-  (`segmentPoseAt`).
+  sets off), each listed only when it moves something (`animationsOfPage`), or a **saved
+  animation**. Its key names it in the URL and the list (`animationKey`: `entrance:<page id>`,
+  `press:<page id>#<node id>`, `exit:<page id>`, `saved:<id>`), and its **run** (`runOf`, given
+  the canvas's `RunLinks`: where a link goes and what a saved animation holds) is what the Stage,
+  the timeline and the player draw from, none keeping timing of its own: its pages, its presses,
+  its **segments** in order, each a page and the tracks one trigger sets off there from a time of
+  the run or a **page change** between two pages, the pose of each element at any time
+  (`segmentPoseAt`) and the pages in view with their poses (`inViewAt`).
+- **Saved animation**: a named path through a canvas's pages that the person makes in Animations,
+  a start page and the presses that follow, each `after` some milliseconds (ADR 0012;
+  `SavedAnimation` in canvas.json's `animations`, `state/saved-animations.ts`): it plays the start
+  page's entrance, then each press, and where a press's element links to a page, the leaving
+  tracks, the page change and the next page's entrance. It holds no timing of its own but when
+  each press comes, and every change to it is one undo step (`canvas.setAnimations`).
+- **Page change**: how the page changes when a node's link to a page of the canvas is followed,
+  its `pageChange` (ADR 0012; `contracts/animation.ts`, design-document's `page-change`,
+  `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a `direction`, or a morph
+  of `pairs`, played as a fade until morphs are matched; over a `transition`, the same at every
+  breakpoint. Set in the Presentation tab's **Page change**, written by the Code tab as a View
+  Transition or as Reanimated's entering and exiting (`page-change-code`).
 - **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
   field keeps its name; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
   `animationsOf`, `tracksOf`): how the element moves into or out of its designed state when its
@@ -1011,8 +1025,10 @@ refactor and the board view left.
   **tracks** in it, each said by what it moves (`whatMoves`). Opening an item shows its
   **Stage**. On the page canvas its **timeline** is docked at the canvas's foot while the page it
   plays has an entrance: the page the selection is in, or the page the editor is on
-  (`useAnimationsFrame`). The Design tab's animation section sets each track's trigger in **Plays
-  in**, said as the list says its animation. _Avoid_: Prototype, its name until the place held
+  (`useAnimationsFrame`). Above them come the **saved animations**, each with its presses, made
+  from the page the editor is on and pressed on by selecting an element. The Design tab's
+  animation section sets each track's trigger in **Plays in**, said as the list says its
+  animation. _Avoid_: Prototype, its name until the place held
   animations; the presentation, which it was named before ADR 0012.
 - **Stage**: an animation open in the page canvas's place, a third **surface** (ADR 0012;
   `animations/stage.tsx`, `StagePlace`, `openStage`, `?view=stage&item=<animation key>`): the
@@ -1020,19 +1036,22 @@ refactor and the board view left.
   frame so what is selected and edited there is the page's. What the animation does not move is
   dimmed by a stylesheet of the Stage's own (`stageCss`, `stillIn`), never written into the
   design, and still selected and edited: on a press's Stage, what only the entrance moves is
-  dimmed too. Its timeline plays the animation, a press's from the press. Layers lists its pages
-  alone until **Show all layers** lists the canvas's whole tree, a layer not on the Stage shown on
-  the page canvas when it is picked. Back to canvas, Escape and the browser's history leave it as
-  they leave a board view.
+  dimmed too. A saved animation's Stage puts its **player frame** first (`playerFrameOf`): a
+  frame as large as the start page that shows the pages one after another as pictures, each
+  changing to the next as its page change says, and takes no selection. Its timeline plays the
+  animation, a press's from the press. Layers lists its pages alone until **Show all layers**
+  lists the canvas's whole tree, a layer not on the Stage shown on the page canvas when it is
+  picked. Back to canvas, Escape and the browser's history leave it as they leave a board view.
 - **Timeline**: the Animations place's player under the canvas's toolbar
   (`animations/timeline.tsx`), drawn from an animation's run: on a Stage, its animation's, named
-  after its page and what it is there ("Home · Press Buy"); on the page canvas, the entrance of the
-  page it plays while it has one, named after its page. Play, steps of a frame or
-  100 ms, speed, loop, and a row per **track**, at its segment's time, whose bar is dragged for its
-  delay (body) or its duration (end), a spring's settling a faint tail after it, and each repeated
-  play a faint bar after it. Its one **clock** (`state/animations.ts`) is a time in ms of the run
-  that each frame's own elements are drawn at, as inline styles (`animations/player.ts`,
-  `playRun`, ADR 0012).
+  after its page and what it is there ("Home · Press Buy"), a saved animation by its name; on the
+  page canvas, the entrance of the page it plays while it has one, named after its page. Play,
+  steps of a frame or 100 ms, speed, loop, and a row per **track**, at its segment's time, whose
+  bar is dragged for its delay (body) or its duration (end), a spring's settling a faint tail
+  after it, and each repeated play a faint bar after it. A saved animation's timeline has a row
+  per page change ("Home → Paid") and a marker per press on its ruler, dragged for the press's
+  `after`. Its one **clock** (`state/animations.ts`) is a time in ms of the run that each frame's
+  own elements are drawn at, as inline styles (`animations/player.ts`, `playRun`, ADR 0012).
 - **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
   on the selected element's row (`useAnimations`'s `setSolo`).
 - **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with

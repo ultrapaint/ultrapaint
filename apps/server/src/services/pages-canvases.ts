@@ -23,6 +23,7 @@ import {
   type FrameLayout,
   type Page,
   type PageList,
+  type SavedAnimation,
 } from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
 import { ROOT_CANVAS } from "@ultrapaint/shared/canvas";
@@ -507,6 +508,27 @@ export const makeCanvasOperations = (
     );
   });
 
+  const writeAnimations = Effect.fn("PagesService.writeAnimations")(function* (
+    canvas: string,
+    animations: readonly SavedAnimation[],
+    label: string
+  ) {
+    yield* edit.transaction(label, (tx) =>
+      Effect.gen(function* () {
+        const all = yield* list;
+        // Saved for a canvas there is; they do not make one.
+        if (!all.canvases.some((c) => c.id === canvas)) {
+          return yield* new NotFound({
+            message: `canvas not found: ${canvas}`,
+          });
+        }
+        yield* updateCanvas(tx, canvas, ({ animations: _, ...layout }) =>
+          animations.length === 0 ? layout : { ...layout, animations }
+        );
+      })
+    );
+  });
+
   /**
    * The frames of the pages `drawn` sized and placed as asked, in order, over `saved`: each from
    * where the editor draws it with those before it in place, sized, then at the grid's line
@@ -649,6 +671,7 @@ export const makeCanvasOperations = (
     renameCanvas,
     reorderCanvases,
     setHome,
+    writeAnimations,
     writeFrames,
   };
 };

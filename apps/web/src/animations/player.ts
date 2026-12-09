@@ -1,10 +1,12 @@
 /**
- * Plays an animation's run on its frames' own elements (ADR 0012): each segment of the run on the
- * frame its page is drawn in. Each element's animations are resolved once against how it is drawn
- * at rest (its size, colours, words, the places of the elements it moves to), then any time the
- * Animations place's clock gives is drawn from them (`segmentPoseAt`) as inline styles: a played
- * time and a scrubbed one are drawn the same, and the canvas measures a moving element where it is
- * drawn.
+ * Plays an animation's run on its frames' own elements (ADR 0012): each page's segments on every
+ * frame its page is drawn in, its own and a Stage's player's. Each element's animations are
+ * resolved once against how it is drawn at rest (its size, colours, words, the places of the
+ * elements it moves to), then any time the Animations place's clock gives is drawn from them
+ * (`segmentPoseAt`) as inline styles: a played time and a scrubbed one are drawn the same, and the
+ * canvas measures a moving element where it is drawn. An element several segments of its page
+ * move (an entrance, then a press) is drawn as the segments that have started leave it, from the
+ * last time its page was entered.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -25,8 +27,9 @@ import {
   rgbaCss,
 } from "@ultrapaint/design-document/animation-pose";
 import {
+  type PageSegment,
+  pageSegmentsOf,
   type Run,
-  type Segment,
   segmentPoseAt,
 } from "@ultrapaint/design-document/animation-run";
 import {
@@ -241,24 +244,49 @@ interface Written {
 const keeper = (el: HTMLElement) => {
   const styles = new Map<string, Written>();
   const words = new Map<Text, Written>();
+  /** What the draw under way wrote. */
+  const touched = new Set<string | Text>();
+  const putBackStyle = (property: string, w: Written) => {
+    if (el.style.getPropertyValue(property) === w.last) {
+      if (w.original === "") {
+        el.style.removeProperty(property);
+      } else {
+        el.style.setProperty(property, w.original);
+      }
+    }
+  };
+  const putBackWords = (node: Text, w: Written) => {
+    if (node.data === w.last) {
+      node.data = w.original;
+    }
+  };
   return {
     restore: () => {
       for (const [property, w] of styles) {
-        if (el.style.getPropertyValue(property) === w.last) {
-          if (w.original === "") {
-            el.style.removeProperty(property);
-          } else {
-            el.style.setProperty(property, w.original);
-          }
+        putBackStyle(property, w);
+      }
+      for (const [node, w] of words) {
+        putBackWords(node, w);
+      }
+    },
+    /** Puts back what an earlier draw wrote and the one just made did not. */
+    settle: () => {
+      for (const [property, w] of styles) {
+        if (!touched.has(property)) {
+          putBackStyle(property, w);
+          styles.delete(property);
         }
       }
       for (const [node, w] of words) {
-        if (node.data === w.last) {
-          node.data = w.original;
+        if (!touched.has(node)) {
+          putBackWords(node, w);
+          words.delete(node);
         }
       }
+      touched.clear();
     },
     style: (property: string, value: string) => {
+      touched.add(property);
       const now = el.style.getPropertyValue(property);
       const kept = styles.get(property);
       if (!kept) {
@@ -273,6 +301,7 @@ const keeper = (el: HTMLElement) => {
       }
     },
     text: (node: Text, value: string) => {
+      touched.add(node);
       const kept = words.get(node);
       if (!kept) {
         words.set(node, { last: node.data, original: node.data });
@@ -302,14 +331,21 @@ const SIDES = [
   "border-left-color",
 ];
 
+/** A segment that moves an element, with the element's tracks in it resolved. */
+interface MoverPart {
+  readonly resolved: readonly Resolved[];
+  readonly segment: PageSegment;
+}
+
 /** One element of the frame, moved by its node's animations. */
 interface Mover {
   readonly el: HTMLElement;
   /** The words it draws and how they write their number, as at rest. */
   readonly format: NumberFormat | undefined;
   readonly keep: ReturnType<typeof keeper>;
+  /** The segments that move it, in the run's order. */
+  readonly parts: readonly MoverPart[];
   readonly perspective: number;
-  readonly resolved: readonly Resolved[];
   readonly rest: { readonly scale: number; readonly transform: string };
   readonly words: readonly Text[];
 }
@@ -370,12 +406,34 @@ const drawLook = (m: Mover, f: Partial<Fields>) => {
   }
 };
 
-/** Draws an element's fields at the run's `time` as inline styles, and its words. */
-const drawMover = (m: Mover, segment: Segment, time: number) => {
-  const f = segmentPoseAt(segment, m.resolved, time);
+/**
+ * The parts that draw an element at `time`: those started since its page was last entered, or
+ * its first before any has.
+ */
+const partsAt = (parts: readonly MoverPart[], time: number) => {
+  const started = parts.filter((p) => time >= p.segment.start);
+  if (started.length === 0) {
+    return parts.slice(0, 1);
+  }
+  const entered = started.findLastIndex((p) => p.segment.on.kind === "enter");
+  return started.slice(Math.max(entered, 0));
+};
+
+/**
+ * Draws an element's fields at the run's `time` as inline styles, and its words: each part's
+ * pose over the one before, what none of them moves now put back as it was.
+ */
+const drawMover = (m: Mover, time: number) => {
+  const f: Partial<Fields> = Object.assign(
+    {},
+    ...partsAt(m.parts, time).map((p) =>
+      segmentPoseAt(p.segment, p.resolved, time)
+    )
+  );
   drawPlace(m, f);
   drawLook(m, f);
   drawWords(m, f.text, f.count);
+  m.keep.settle();
 };
 
 /**
@@ -449,17 +507,21 @@ const byNode = (tracks: readonly Track[]) => {
   return out;
 };
 
-/** A segment's tracks ready to draw on the frame its page is drawn in; null when it is not drawn. */
-const playSegment = (
+/**
+ * A page's segments ready to draw on a frame its page is drawn in; null when the frame is not
+ * drawn.
+ */
+const playPage = (
   frameId: string,
   page: DesignNode,
-  segment: Segment
+  segments: readonly PageSegment[]
 ): Playing | null => {
   const root = frameRoot(frameId);
-  if (!root || segment.tracks.length === 0) {
+  const tracks = segments.flatMap((s) => s.tracks);
+  if (!root || tracks.length === 0) {
     return null;
   }
-  const nodes = byNode(segment.tracks);
+  const nodes = byNode(tracks);
   // A node drawn as several elements (a list's repeated row) moves as each of them.
   const found = [...nodes].flatMap(([id, list]) =>
     elementsOf(id, root).flatMap((el) =>
@@ -469,7 +531,7 @@ const playSegment = (
   const ends = new Map<string, Measured>();
   // Every element is resolved at rest before any is drawn: an anchor is a designed place.
   const movers: Mover[] = found.map(({ el, id, list }) => {
-    // Every track of the node, whatever sets it off, for its code; the segment's for its moves.
+    // Every track of the node, whatever sets it off, for its code; the segments' for its moves.
     const every = resolveOn(
       root,
       el,
@@ -480,6 +542,14 @@ const playSegment = (
     );
     const played = new Set(list.map((a) => a.index));
     const resolved = every.filter((r) => played.has(r.index));
+    const parts = segments.flatMap((segment) => {
+      const own = new Set(
+        segment.tracks.filter((t) => t.id === id).map((t) => t.index)
+      );
+      return own.size > 0
+        ? [{ resolved: every.filter((r) => own.has(r.index)), segment }]
+        : [];
+    });
     const style = getComputedStyle(el);
     const format = numberFormatOf(el.textContent ?? "");
     if (!ends.has(id)) {
@@ -489,8 +559,8 @@ const playSegment = (
       el,
       format,
       keep: keeper(el),
+      parts,
       perspective: perspectiveOf(resolved),
-      resolved,
       rest: {
         scale:
           style.scale && style.scale !== "none"
@@ -506,7 +576,7 @@ const playSegment = (
   return {
     draw: (time) => {
       for (const m of movers) {
-        drawMover(m, segment, time);
+        drawMover(m, time);
       }
     },
     stale: () => {
@@ -533,24 +603,28 @@ const playSegment = (
 };
 
 /**
- * A run ready to draw: each segment on the frame `frameOf` gives its page, its elements as
- * `rootOf` reads that page. Null when none of its frames is drawn; a segment whose frame is not
- * drawn yet is left out, and `stale` binds the run again once it is.
+ * A run ready to draw: each page's segments on every frame `framesOf` gives its page, its elements
+ * as `rootOf` reads that page. Null when none of its frames is drawn; a frame not drawn yet is
+ * left out, and `stale` binds the run again once it is.
  */
 export const playRun = (
   run: Run,
-  frameOf: (page: string) => string,
+  framesOf: (page: string) => readonly string[],
   rootOf: (page: string) => DesignNode | null
 ): Playing | null => {
-  const parts = run.segments.flatMap((segment) => {
-    const page = segment.tracks.length > 0 ? rootOf(segment.page) : null;
-    return page
-      ? [
-          {
-            playing: playSegment(frameOf(segment.page), page, segment),
-            segment,
-          },
-        ]
+  const byPage = new Map<string, PageSegment[]>();
+  for (const segment of pageSegmentsOf(run)) {
+    if (segment.tracks.length > 0) {
+      byPage.set(segment.page, [...(byPage.get(segment.page) ?? []), segment]);
+    }
+  }
+  const parts = [...byPage].flatMap(([page, segments]) => {
+    const root = rootOf(page);
+    return root
+      ? framesOf(page).map((frame) => ({
+          frame,
+          playing: playPage(frame, root, segments),
+        }))
       : [];
   });
   const held = parts.flatMap((p) => (p.playing ? [p.playing] : []));
@@ -558,7 +632,7 @@ export const playRun = (
     return null;
   }
   // Read but not drawn yet: drawn later, the run binds again.
-  const missing = parts.flatMap((p) => (p.playing ? [] : [p.segment]));
+  const missing = parts.flatMap((p) => (p.playing ? [] : [p.frame]));
   return {
     draw: (time) => {
       for (const p of held) {
@@ -567,7 +641,7 @@ export const playRun = (
     },
     stale: () =>
       held.some((p) => p.stale()) ||
-      missing.some((s) => frameRoot(frameOf(s.page)) !== null),
+      missing.some((frame) => frameRoot(frame) !== null),
     stop: () => {
       for (const p of held) {
         p.stop();

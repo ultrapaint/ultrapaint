@@ -109,6 +109,47 @@ describe("a node's animation (ADR 0012)", () => {
   });
 });
 
+describe("a link's page change (ADR 0012)", () => {
+  const leading = (pageChange: unknown) =>
+    refusalOf({
+      children: [],
+      id: "c_1",
+      link: "next.page.json",
+      pageChange,
+      type: "column",
+    });
+
+  it("is a style, a push's way, a transition and a morph's pairs", () => {
+    expect(leading({ style: "cut" })).toBe("");
+    expect(leading({ style: "fade" })).toBe("");
+    expect(
+      leading({
+        direction: "up",
+        style: "push",
+        transition: { bounce: 0, duration: 450, type: "spring" },
+      })
+    ).toBe("");
+    expect(leading({ pairs: { card: "hero" }, style: "morph" })).toBe("");
+  });
+
+  it("refuses a style or a way there is none of, and a pair to no id", () => {
+    expect(leading({ style: "slide" })).not.toBe("");
+    expect(leading({ direction: "back", style: "push" })).not.toBe("");
+    expect(leading({ pairs: { card: 2 }, style: "morph" })).not.toBe("");
+    expect(leading({})).not.toBe("");
+  });
+
+  it("is the node's own: a breakpoint's fields hold none", () => {
+    const decoded = Schema.decodeUnknownSync(DesignNode)({
+      at: { md: { gap: 8, pageChange: { style: "fade" } } },
+      children: [],
+      id: "c_1",
+      type: "column",
+    });
+    expect(decoded.at).toEqual({ md: { gap: 8 } });
+  });
+});
+
 describe("a node turned, scaled and clipped", () => {
   it("keeps its designed turn, scale, origin and clip, at a breakpoint too", () => {
     const node = {

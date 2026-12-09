@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { DocumentState } from "@ultrapaint/contracts/document";
-import type { Page } from "@ultrapaint/contracts/pages";
+import type { Page, SavedAnimation } from "@ultrapaint/contracts/pages";
 import type {
   FrameRuntime,
   Preview,
@@ -10,13 +10,20 @@ import type {
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DialogHost } from "../components/dialogs.tsx";
 import { Layers } from "../panels/layers.tsx";
 import { useAnimations } from "../state/animations.ts";
-import { openStage, stageOpen, useBoard } from "../state/board.ts";
+import {
+  openStage,
+  playerFrameOf,
+  stageOpen,
+  useBoard,
+} from "../state/board.ts";
 import { measureViewportWith } from "../state/camera.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
+import { select } from "../state/selection.ts";
 import { readUrl } from "../state/url.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { fakeBrowser } from "../testing/fake-browser.ts";
@@ -432,5 +439,243 @@ describe("Layers on a Stage", () => {
     expect(useBoard.getState().allLayers).toBe(false);
     expect(allLayers()?.getAttribute("aria-checked")).toBe("false");
     expect(document.body.textContent).not.toContain("About");
+  });
+});
+
+describe("a saved animation", () => {
+  const SAVED = "saved:a_1";
+  /** Home, whose Buy leads to About with a straight push of 200 ms. */
+  const leadingDoc: DocumentState = {
+    ...homeDoc,
+    root: {
+      ...homeDoc.root,
+      children: [
+        ...(homeDoc.root as unknown as { children: unknown[] }).children,
+        {
+          id: "buy",
+          link: "about.page.json",
+          pageChange: {
+            style: "push",
+            transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+          },
+          role: "paragraph",
+          text: "Buy",
+          type: "text",
+        },
+      ],
+    } as DocumentState["root"],
+  };
+  /** Home's entrance (300 ms), Buy pressed 100 ms after it, the push to About (400–600 ms). */
+  const checkout: SavedAnimation = {
+    id: "a_1",
+    name: "Checkout",
+    presses: [{ after: 100, node: "buy" }],
+    start: "home.page.json",
+  };
+  const savedAs = (animations: readonly SavedAnimation[]) =>
+    useEditor.setState((s) => ({ layout: { ...s.layout, animations } }));
+  /** What each write of the saved animations sent: its label, and the animations. */
+  const writes = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "canvas.setAnimations")
+      .map((c) => {
+        const input = c.input as {
+          animations: readonly SavedAnimation[];
+          label: string;
+        };
+        return [input.label, input.animations] as const;
+      });
+  const named = (label: string) => {
+    const found = document.querySelector<HTMLElement>(
+      `[aria-label="${label}"]`
+    );
+    if (!found) {
+      throw new Error(`No ${label}`);
+    }
+    return found;
+  };
+  const menuItem = (name: string) => {
+    const found = [
+      ...document.querySelectorAll<HTMLElement>("[role=menuitem]"),
+    ].find((i) => i.textContent?.includes(name));
+    if (!found) {
+      throw new Error(`No menu item ${name}`);
+    }
+    return found;
+  };
+
+  beforeEach(() => {
+    useDocuments.setState({ docs: { [ABOUT]: aboutDoc, [HOME]: leadingDoc } });
+    useProject.setState({
+      info: { configured: true, storage: { mode: "managed" } },
+    });
+    fakeApi.respond("canvas.setAnimations", () => undefined);
+    savedAs([checkout]);
+  });
+
+  it("is made on the page the selection is in, and opened on its Stage", () => {
+    savedAs([]);
+    act(() => select({ frame: HOME, nodeId: "hero" }));
+    show(<AnimationsPanel />);
+
+    act(() => named("New animation from Home").click());
+
+    const [[label, animations] = ["", []]] = writes();
+    expect(label).toBe("New animation");
+    expect(animations).toEqual([
+      {
+        id: expect.any(String),
+        name: "Home animation",
+        presses: [],
+        start: "home.page.json",
+      },
+    ]);
+    expect(useBoard.getState().open).toEqual({
+      item: `saved:${animations[0]?.id}`,
+      view: "stage",
+    });
+    expect(document.body.textContent).toContain("Home animation");
+    expect(document.body.textContent).toContain(
+      "Select an element on Home to add its press."
+    );
+  });
+
+  it("is renamed and deleted from its menu, each one write", async () => {
+    show(
+      <>
+        <AnimationsPanel />
+        <DialogHost />
+      </>
+    );
+    act(() => named("More for Checkout").click());
+    act(() => menuItem("Rename").click());
+    const field = document.querySelector<HTMLInputElement>(
+      "[role=dialog] input"
+    );
+    act(() => {
+      if (field) {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )?.set?.call(field, "Payment");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    await act(async () => {
+      field?.form?.requestSubmit();
+      await Promise.resolve();
+    });
+    expect(document.body.textContent).toContain("Payment");
+
+    act(() => named("More for Payment").click());
+    act(() => menuItem("Delete").click());
+
+    expect(writes()).toEqual([
+      ["Rename animation", [{ ...checkout, name: "Payment" }]],
+      ["Delete animation", []],
+    ]);
+    expect(document.body.textContent).not.toContain("Payment");
+  });
+
+  it("lists its presses on the pages they are pressed on, and adds the element selected on the page they lead to", () => {
+    show(<AnimationsPanel />);
+    const presses = document.querySelector('section[aria-label="Checkout"] ol');
+    expect(presses?.textContent).toBe("Press BuyHome");
+    // Its last press leads to About: an element of Home is not offered.
+    act(() => select({ frame: HOME, nodeId: "title" }));
+    expect(document.body.textContent).not.toContain("Add press");
+
+    act(() => select({ frame: ABOUT, nodeId: "about" }));
+    act(() => button("Add press: Us").click());
+
+    expect(writes()).toEqual([
+      [
+        "Add press",
+        [{ ...checkout, presses: [...checkout.presses, { node: "about" }] }],
+      ],
+    ]);
+  });
+
+  it("removes one press from its list, the presses after it kept", () => {
+    const twice = {
+      ...checkout,
+      presses: [...checkout.presses, { node: "about" }],
+    };
+    savedAs([twice]);
+    show(<AnimationsPanel />);
+
+    act(() => named("Remove Press Buy").click());
+
+    expect(writes()).toEqual([
+      ["Remove press", [{ ...checkout, presses: [{ node: "about" }] }]],
+    ]);
+  });
+
+  it("draws its player before its pages, one page changing into the next at the clock's time", () => {
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    act(() => openStage(SAVED));
+    show(<StageCanvas open={{ item: SAVED, view: "stage" }} />);
+    const player = playerFrameOf(SAVED);
+
+    expect(useBoard.getState().boards.ids).toEqual([player, HOME, ABOUT]);
+    expect(new Set(renders.map((r) => r.frame))).toEqual(
+      new Set([HOME, ABOUT, `${player}:0`, `${player}:1`])
+    );
+    // The player draws each page in full; on its own frame, what does not move is dimmed.
+    const last = (frame: string) =>
+      renders.filter((r) => r.frame === frame).at(-1)?.request;
+    expect(last(`${player}:0`)?.css).toBeFalsy();
+    expect(last(HOME)?.css).toContain('[data-ed-node="buy"]');
+    // Nothing moves on About: it is drawn as it is.
+    expect(last(ABOUT)?.css).toBeFalsy();
+
+    const screen = (page: string) =>
+      document.querySelector<HTMLElement>(`[data-player-page="${page}"]`);
+    act(() => useAnimations.setState({ time: 0 }));
+    expect(screen(HOME)?.style.visibility).toBe("visible");
+    expect(screen(ABOUT)?.style.visibility).toBe("hidden");
+
+    act(() => useAnimations.setState({ time: 500 }));
+    expect(screen(HOME)?.style.transform).toBe("translate(-720px, 0px)");
+    expect(screen(ABOUT)?.style.transform).toBe("translate(720px, 0px)");
+
+    act(() => useAnimations.setState({ time: 600 }));
+    expect(screen(HOME)?.style.visibility).toBe("hidden");
+    expect(screen(ABOUT)?.style.transform).toBe("translate(0px, 0px)");
+  });
+
+  it("takes no selection in its player", () => {
+    act(() => openStage(SAVED));
+    act(() => select({ frame: `${playerFrameOf(SAVED)}:0`, nodeId: "hero" }));
+    expect(useEditor.getState().selection).toBeNull();
+  });
+
+  it("docks a timeline across its pages, with its page change, and moves a press by its marker", () => {
+    act(() => useBoard.setState({ open: { item: SAVED, view: "stage" } }));
+    show(<StageTimeline />);
+    const timeline = document.querySelector('section[aria-label="Timeline"]');
+    expect(timeline?.querySelector("h3")?.textContent).toBe("Checkout");
+    expect(timeline?.textContent).toContain("Home → About");
+    expect(timeline?.textContent).toContain("/ 600 ms");
+
+    // The lane is drawn 0 px wide here: a pixel is a second of the timeline.
+    const marker = timeline?.querySelector<HTMLElement>('[data-press="0"]');
+    const pointer = (type: string, clientX: number) =>
+      act(() => {
+        marker?.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, clientX, pointerId: 1 })
+        );
+      });
+    pointer("pointerdown", 0);
+    pointer("pointermove", 0.2);
+    pointer("pointerup", 0.2);
+
+    expect(writes()).toEqual([
+      [
+        "Change press time",
+        [{ ...checkout, presses: [{ after: 300, node: "buy" }] }],
+      ],
+    ]);
   });
 });

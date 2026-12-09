@@ -14,12 +14,18 @@ import {
 import { pageComponentName } from "@ultrapaint/design-document/code";
 import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
+import { changeOfNode } from "@ultrapaint/design-document/page-change";
+import {
+  reanimatedChangeCode,
+  viewTransitionCode,
+} from "@ultrapaint/design-document/page-change-code";
 import { parentLayoutOf } from "@ultrapaint/design-document/slots";
 import {
   findNode,
   nodeKind,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
+import { pageOfLink } from "@ultrapaint/shared/link";
 import { routeOf } from "@ultrapaint/shared/route";
 import { Check, Code as CodeIcon, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -293,7 +299,71 @@ export const CodePanel = () => {
       {node.animation && subject?.frame ? (
         <AnimationCode frame={subject.frame} node={node} />
       ) : null}
+      {node.pageChange && subject?.frame ? (
+        <PageChangeCode frame={subject.frame} node={node} />
+      ) : null}
     </div>
+  );
+};
+
+type ChangeTarget = "reanimated" | "web";
+
+/**
+ * How pressing the node changes the page into the one its link leads to, as code (ADR 0012): a
+ * View Transition for the web, Reanimated's entering and exiting for React Native, moving as the
+ * Stage plays it. Only for a link to a page of the canvas.
+ */
+const PageChangeCode = ({
+  frame,
+  node,
+}: {
+  frame: string;
+  node: DesignNode;
+}) => {
+  const [target, setTarget] = useState<ChangeTarget>("reanimated");
+  const canvas = useEditor((s) => s.canvas);
+  const allPages = useProject((s) => s.pages);
+  const code = useMemo(() => {
+    const pages = allPages.filter((p) => p.canvas === canvas);
+    const to = node.link ? pageOfLink(pages, node.link) : null;
+    const from = pages.find((p) => p.id === ownFrameOf(frame));
+    if (!(node.link && to && from)) {
+      return null;
+    }
+    const write =
+      target === "reanimated" ? reanimatedChangeCode : viewTransitionCode;
+    return write(changeOfNode(node), {
+      href: to.route ?? node.link,
+      page: from.name,
+      pressed: nodeLabel(node),
+      to: to.name,
+    });
+  }, [allPages, canvas, frame, node, target]);
+  if (code === null) {
+    return null;
+  }
+  return (
+    <>
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <span className="min-w-0 flex-1 truncate font-heading-xsmall">
+          Page change
+        </span>
+        <Segmented<ChangeTarget>
+          aria-label="Page change code for"
+          className="w-auto shrink-0"
+          onChange={setTarget}
+          options={[
+            { label: "Reanimated", value: "reanimated" },
+            { label: "Web", value: "web" },
+          ]}
+          value={target}
+        />
+        <CopyCode code={code} />
+      </div>
+      <div className="mx-2 rounded-lg bg-muted px-3 py-2.5">
+        <CodeLines code={code} />
+      </div>
+    </>
   );
 };
 

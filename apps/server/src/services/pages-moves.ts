@@ -171,6 +171,16 @@ export const makePageMoves = (
         nodes: childrenOf(loose),
       }));
     }
+    // A saved animation names its start page as a link does.
+    if (layout?.animations?.some((a) => map(a.start) !== undefined)) {
+      yield* updateCanvas(tx, canvas, (current) => ({
+        ...current,
+        animations: (current.animations ?? []).map((a) => ({
+          ...a,
+          start: map(a.start) ?? a.start,
+        })),
+      }));
+    }
   });
 
   /** The links of the app components' trees rewritten, inside an action. */

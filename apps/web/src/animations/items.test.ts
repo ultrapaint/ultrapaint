@@ -2,7 +2,13 @@
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
 import { describe, expect, it } from "vitest";
-import { animationItemsOf, pageOfFrame, whatMoves } from "./items.ts";
+import { runLinksOf } from "../state/saved-animations.ts";
+import {
+  animationItemsOf,
+  pageOfFrame,
+  savedItemsOf,
+  whatMoves,
+} from "./items.ts";
 
 const pageOf = (canvas: string, name: string): Page =>
   ({
@@ -134,5 +140,56 @@ describe("pageOfFrame", () => {
     expect(pageOfFrame("node:c_1")).toBeNull();
     expect(pageOfFrame("board:system/button/primary")).toBeNull();
     expect(pageOfFrame(null)).toBeNull();
+  });
+});
+
+describe("savedItemsOf", () => {
+  const cart = pageOf("main", "cart");
+  const paid = pageOf("main", "paid");
+  const button = (id: string, text: string, link?: string): DesignNode => ({
+    id,
+    role: "paragraph",
+    text,
+    type: "text",
+    ...(link ? { link } : {}),
+  });
+  const docs = {
+    [cart.id]: stateOf(
+      cart,
+      rootWith([button("pay", "Pay", "paid.page.json"), button("note", "Note")])
+    ),
+    [paid.id]: stateOf(paid, rootWith([button("home", "Home", "back")])),
+  };
+  const items = (presses: { node: string }[]) => {
+    const animations = [
+      { id: "a_1", name: "Checkout", presses, start: cart.path },
+    ];
+    return savedItemsOf(
+      animations,
+      [cart, paid],
+      docs,
+      runLinksOf([cart, paid], animations)
+    );
+  };
+
+  it("names each press on the page the presses before it led to, and the page it ends on", () => {
+    const [item] = items([{ node: "note" }, { node: "pay" }]);
+    expect(item?.key).toBe("saved:a_1");
+    expect(item?.start?.id).toBe(cart.id);
+    expect(item?.presses.map((p) => [p.label, p.page?.id])).toEqual([
+      ["Press Note", cart.id],
+      ["Press Pay", cart.id],
+    ]);
+    expect(item?.last?.id).toBe(paid.id);
+  });
+
+  it("ends at a press that leads out of the pages: nothing is pressed after it", () => {
+    const [item] = items([{ node: "pay" }, { node: "home" }, { node: "pay" }]);
+    expect(item?.presses.map((p) => [p.label, p.page?.id ?? null])).toEqual([
+      ["Press Pay", cart.id],
+      ["Press Home", paid.id],
+      ["Press Pay", null],
+    ]);
+    expect(item?.last).toBeNull();
   });
 });

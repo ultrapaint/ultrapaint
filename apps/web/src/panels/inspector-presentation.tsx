@@ -2,11 +2,23 @@
  * The right panel's Presentation tab (ADR 0016): what the presentation follows for the selection, beside
  * Design (its look) and Code. A page's frame selected: its route, the URL the presentation serves it
  * at, or none while it is a draft. Elements of a page: where pressing them goes, mixed for a
- * mixed selection. Anything else, a node beside the pages or a part of a variation, is not in the
- * presentation, and the tab says what to select.
+ * mixed selection, and when that is a page, how the page changes into it (ADR 0012): a cut, a
+ * fade or a push, with its direction and timing. Anything else, a node beside the pages or a part
+ * of a variation, is not in the presentation, and the tab says what to select.
  */
+import type {
+  PageChange,
+  PageChangeStyle,
+  PushDirection,
+} from "@ultrapaint/contracts/animation";
+import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { Route } from "lucide-react";
+import {
+  DEFAULT_CHANGE_TRANSITION,
+  DEFAULT_PUSH,
+} from "@ultrapaint/design-document/page-change";
+import { pageOfLink } from "@ultrapaint/shared/link";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Tooltip,
@@ -19,12 +31,16 @@ import {
   WordsLinkNote,
   wordsLinkIn,
 } from "../components/link-field.tsx";
+import { Segmented } from "../components/segmented.tsx";
+import { updateSelection } from "../lib/node-actions.ts";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";
+import { pagesOfCanvas, useEditor } from "../state/editor.ts";
 import { frameRefOf, hasPresentationLinks } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
 import { useInspected } from "../state/selection.ts";
 import { useVariations } from "../state/variations.ts";
+import { TransitionRows } from "./inspector-animation.tsx";
 import {
   EmptyState,
   InspectedKey,
@@ -72,19 +88,116 @@ const RouteSection = ({ frame }: { frame: string }) => {
 /** Where the nodes lead when pressed in the presentation. */
 const LinkSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const shared = sharedOf(nodes, (n) => n.link);
+  const words = wordsLinkIn(nodes);
+  // Only a link to a page changes the page: back, a URL of another site or nowhere do not.
+  const toPages = useEditor((s) => {
+    const pages = pagesOfCanvas(s.canvas);
+    return nodes.every((n) => n.link && pageOfLink(pages, n.link) !== null);
+  });
   return (
-    <Section title={nodes.length === 1 ? "Element" : "Elements"}>
-      <Row fields={["link"]} label="Goes to">
-        {wordsLinkIn(nodes) ? (
-          <WordsLinkNote />
-        ) : (
-          <LinkField
-            link={shared === MIXED ? undefined : (shared ?? undefined)}
-            mixed={shared === MIXED}
-            onChange={(link) => set("link", link)}
-          />
-        )}
+    <>
+      <Section title={nodes.length === 1 ? "Element" : "Elements"}>
+        <Row fields={["link"]} label="Goes to">
+          {words ? (
+            <WordsLinkNote />
+          ) : (
+            <LinkField
+              link={shared === MIXED ? undefined : (shared ?? undefined)}
+              mixed={shared === MIXED}
+              onChange={(link) => set("link", link)}
+            />
+          )}
+        </Row>
+      </Section>
+      {toPages && !words ? <PageChangeSection nodes={nodes} /> : null}
+    </>
+  );
+};
+
+const STYLES: { label: string; value: PageChangeStyle }[] = [
+  { label: "Cut", value: "cut" },
+  { label: "Fade", value: "fade" },
+  { label: "Push", value: "push" },
+];
+
+const DIRECTIONS: { label: ReactNode; title: string; value: PushDirection }[] =
+  [
+    {
+      label: <ArrowLeft />,
+      title: "Left: the next page in from the right",
+      value: "left",
+    },
+    {
+      label: <ArrowRight />,
+      title: "Right: the next page in from the left",
+      value: "right",
+    },
+    {
+      label: <ArrowUp />,
+      title: "Up: the next page in from below",
+      value: "up",
+    },
+    {
+      label: <ArrowDown />,
+      title: "Down: the next page in from above",
+      value: "down",
+    },
+  ];
+
+/** Writes the nodes' page change; a cut is none. */
+const setChange = (change: PageChange | null, label: string) =>
+  updateSelection({ pageChange: change as unknown as JsonValue }, label);
+
+/**
+ * How the page changes into the one the nodes lead to (ADR 0012): its style, a push's direction,
+ * and its timing as an animation's. Set on the node, whatever the breakpoint.
+ */
+const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
+  const style = sharedOf(nodes, (n) => n.pageChange?.style ?? "cut");
+  const [first] = nodes;
+  const change = first?.pageChange;
+  // An agent can set a morph; it is offered once its pairs can be.
+  const styles =
+    style === "morph"
+      ? [...STYLES, { label: "Morph", value: "morph" as const }]
+      : STYLES;
+  return (
+    <Section title="Page change">
+      <Row fields={["pageChange"]} label="Style">
+        <Segmented<PageChangeStyle>
+          aria-label="Page change"
+          className="w-full"
+          onChange={(v) =>
+            setChange(
+              v === "cut" ? null : { ...change, style: v },
+              "Change page change"
+            )
+          }
+          options={styles}
+          value={style === MIXED ? null : (style ?? "cut")}
+        />
       </Row>
+      {change && style === "push" ? (
+        <Row label="Direction">
+          <Segmented<PushDirection>
+            aria-label="Push direction"
+            className="w-full"
+            onChange={(direction) =>
+              setChange({ ...change, direction }, "Change push direction")
+            }
+            options={DIRECTIONS}
+            value={change.direction ?? DEFAULT_PUSH}
+          />
+        </Row>
+      ) : null}
+      {change && style !== "cut" && style !== MIXED ? (
+        <TransitionRows
+          onChange={(transition, label) =>
+            setChange({ ...change, transition }, label)
+          }
+          transition={change.transition ?? DEFAULT_CHANGE_TRANSITION}
+        />
+      ) : null}
     </Section>
   );
 };

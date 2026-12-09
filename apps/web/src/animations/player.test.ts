@@ -6,6 +6,7 @@ import {
   pressOf,
   type Run,
   runOf,
+  savedOf,
 } from "@ultrapaint/design-document/animation-run";
 import { afterEach, describe, expect, it } from "vitest";
 import { measuredOf, playRun } from "./player.ts";
@@ -68,7 +69,7 @@ const playEntrance = (root: DesignNode) => {
   return run
     ? playRun(
         run,
-        (p) => p,
+        (p) => [p],
         () => root
       )
     : null;
@@ -180,6 +181,8 @@ describe("a run played on its frames", () => {
   const runFrom = (start: number): Run => ({
     animation: { kind: "entrance", page: FRAME },
     length: start + 400,
+    pages: [FRAME],
+    presses: [],
     segments: [
       {
         kind: "page",
@@ -196,7 +199,7 @@ describe("a run played on its frames", () => {
     const card = drawCard(frameHost());
     const playing = playRun(
       runFrom(200),
-      (p) => p,
+      (p) => [p],
       () => page
     );
 
@@ -213,7 +216,7 @@ describe("a run played on its frames", () => {
     expect(
       playRun(
         runFrom(0),
-        (p) => p,
+        (p) => [p],
         () => page
       )
     ).toBeNull();
@@ -251,7 +254,7 @@ describe("a press played on its frame", () => {
     return run
       ? playRun(
           run,
-          (p) => p,
+          (p) => [p],
           () => pressed
         )
       : null;
@@ -277,6 +280,49 @@ describe("a press played on its frame", () => {
     expect(
       measuredOf(FRAME, "card", node as DesignNode).resolved.map((r) => r.index)
     ).toEqual([0, 1]);
+    playing?.stop();
+  });
+
+  /** The page entered, then "buy" pressed 100 ms after the entrance ends. */
+  const playSaved = (framesOf: (page: string) => readonly string[]) => {
+    const run = runOf(savedOf("buying"), () => pressed, {
+      pageOfLink: () => null,
+      saved: () => ({ presses: [{ after: 100, node: "buy" }], start: FRAME }),
+    });
+    return run ? playRun(run, framesOf, () => pressed) : null;
+  };
+
+  it("draws an element its entrance and a press move as each leaves it, back as it was when scrubbed back", () => {
+    const card = drawCard(frameHost());
+    const playing = playSaved((p) => [p]);
+
+    // The entrance plays alone: the press, not started, holds nothing back.
+    playing?.draw(100);
+    expect(Number(card.style.opacity)).toBeLessThan(1);
+    expect(card.style.translate).toBe("");
+    // Entrance 0–400, the press at 500, its slide 600–800.
+    playing?.draw(700);
+    expect(card.style.opacity).toBe("1");
+    expect(card.style.translate).toBe("20px 0px");
+    playing?.draw(300);
+    expect(card.style.translate).toBe("");
+    playing?.stop();
+    expect(card.style.opacity).toBe("");
+  });
+
+  it("draws a page on every frame it is drawn in", () => {
+    const card = drawCard(frameHost());
+    const host = document.createElement("div");
+    host.setAttribute("data-ed-frame-host", "player");
+    document.body.append(host);
+    const copy = drawCard(host.attachShadow({ mode: "open" }));
+    const playing = playSaved((p) => [p, "player"]);
+
+    playing?.draw(700);
+    expect([card.style.translate, copy.style.translate]).toEqual([
+      "20px 0px",
+      "20px 0px",
+    ]);
     playing?.stop();
   });
 });
