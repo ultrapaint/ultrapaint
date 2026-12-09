@@ -1,26 +1,31 @@
 /**
- * What the main area of the canvas workspace is (ADR 0016): the page canvas, or a board view in
- * its place. Both are panned and zoomed by the one camera (`camera.ts`) over frames of their own,
- * and differ in what those frames are and what can be done there: the board view's frames are its
- * boards, it takes a selection only in an app component's tree, it has a few tools, its right
- * panel is the inspector of what is picked, its ground is no document and a press on it lets the
- * pick go, Escape with nothing picked takes the page canvas back, and the commands that are about
- * pages (their code, their comments, the grid) are not offered there. The rail is the same on
- * both (ADR 0016).
+ * What the main area of the canvas workspace is (ADR 0016): the page canvas, a board view in its
+ * place, or an animation's Stage there (ADR 0012). All three are panned and zoomed by the one
+ * camera (`camera.ts`) over frames of their own, and differ in what those frames are and what can
+ * be done there: the board view's frames are its boards, it takes a selection only in an app
+ * component's tree, it has a few tools, its right panel is the inspector of what is picked, its
+ * ground is no document and a press on it lets the pick go, Escape with nothing picked takes the
+ * page canvas back, and the commands that are about pages (their code, their comments, the grid)
+ * are not offered there. The Stage's frames are the real frames of its animation's pages, which
+ * take a selection and are edited as on the page canvas, with the selection's tabs on the right;
+ * it has a few tools, and Escape with nothing selected takes the page canvas back. The rail is the
+ * same on all three (ADR 0016).
  *
  * Every module that asks "on a board?" asks the surface instead, which is the same question for
- * every caller, and a test sets a board view open to be on one (`openBoard`), nothing to import.
+ * every caller, and a test sets a board view or a Stage open to be on one (`openBoard`,
+ * `openStage`), nothing to import.
  */
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
 import { useMemo } from "react";
 import {
   BOARD_MODES,
-  type BoardPlace,
   boardTakesSelection,
   editSelectedOnBoard,
   pickOf,
   pickOnBoard,
+  STAGE_MODES,
   useBoard,
+  type ViewPlace,
 } from "./board.ts";
 import { clearCanvasPicks } from "./canvas-picks.ts";
 import { useComments } from "./comments.ts";
@@ -31,7 +36,7 @@ import { pageCanvasFrames } from "./page-layout.ts";
 import { selectPage } from "./selection.ts";
 
 export interface Surface {
-  /** Its ground: the page canvas's (its grid), or the board view's tinted dots. */
+  /** Its ground: the page canvas's (its grid), or the tinted dots of a view in its place. */
   readonly background: "page" | "board";
   /**
    * What Escape does there before the selection (`stepBack` in `shortcuts.ts`): a board's pick
@@ -43,8 +48,8 @@ export interface Surface {
   readonly frames: () => Record<string, Box>;
   /** Whether something dropped on the ground lands there: as a node beside the pages, or nowhere. */
   readonly groundDrops: boolean;
-  /** The page canvas, or a board view. */
-  readonly kind: "page" | "board";
+  /** The page canvas, a board view, or an animation's Stage. */
+  readonly kind: "page" | "board" | "stage";
   /** The tools it has. */
   readonly modes: readonly Mode[];
   /** Whether a command of `commands.ts`, by its id, is offered there, by the palette and its keys. */
@@ -136,19 +141,60 @@ const boardSurface = (): Surface => ({
   takesSelection: boardTakesSelection,
 });
 
-const surfaceOf = (open: BoardPlace | null): Surface =>
-  open ? boardSurface() : pageSurface;
+/** What a Stage has nothing for: the pages' comments and grid. */
+const NOT_ON_STAGE = new Set(["toggleComments", "grid"]);
+
+/**
+ * The Stage open (ADR 0012): the frames of its animation's pages, laid out by the board view's
+ * state (`showStage`), selected and edited as on the page canvas.
+ */
+const stageSurface = (): Surface => ({
+  background: "board",
+  escape: () => {
+    // What is selected is stepped out of first, as on the page canvas.
+    if (useEditor.getState().selection !== null) {
+      return false;
+    }
+    toPageCanvas();
+    return true;
+  },
+  frames: () => ({ ...useBoard.getState().frames }),
+  groundDrops: false,
+  kind: "stage",
+  modes: STAGE_MODES,
+  offers: (id) => {
+    if (id.startsWith("tool:")) {
+      return STAGE_MODES.includes(id.slice("tool:".length) as Mode);
+    }
+    return !NOT_ON_STAGE.has(id);
+  },
+  onGroundPress: () => {
+    leaveIsolation();
+    selectPage(null);
+  },
+  rightPanel: "tabs",
+  selectedIn: () => undefined,
+  // Only in a frame it draws: a page's own, not one of its views.
+  takesSelection: (frame) => Object.hasOwn(useBoard.getState().frames, frame),
+});
+
+const surfaceOf = (open: ViewPlace | null): Surface => {
+  if (open === null) {
+    return pageSurface;
+  }
+  return open.view === "stage" ? stageSurface() : boardSurface();
+};
 
 /** The main area as it is now. */
 export const surfaceNow = (): Surface => surfaceOf(useBoard.getState().open);
 
-/** `surfaceNow` for a component: the same surface while the board view open is the same. */
+/** `surfaceNow` for a component: the same surface while the view open is the same. */
 export const useSurface = (): Surface => {
   const open = useBoard((s) => s.open);
   return useMemo(() => surfaceOf(open), [open]);
 };
 
-/** Every frame of the main area: the page canvas's pages and nodes, or the boards open. */
+/** Every frame of the main area: the page canvas's pages and nodes, the boards or the Stage's pages. */
 export const allFrames = (): Record<string, Box> => surfaceNow().frames();
 
 /** Whether the page canvas is on screen: the canvas workspace, no board view in its place. */

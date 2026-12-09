@@ -296,9 +296,9 @@ const leftPanels: readonly {
     title: "Components",
   },
   {
-    keywords: "motion animation timeline spring ease",
-    tab: "prototype",
-    title: "Prototype",
+    keywords: "motion animation timeline spring ease stage prototype",
+    tab: "animations",
+    title: "Animations",
   },
   { keywords: "feedback notes pins", tab: "comments", title: "Comments" },
   {

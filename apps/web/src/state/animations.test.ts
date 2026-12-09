@@ -1,15 +1,15 @@
 import { FRAME_MS } from "@ultrapaint/design-document/animation";
 import { afterEach, describe, expect, it } from "vitest";
-import { usePrototype } from "./prototype.ts";
+import { useAnimations } from "./animations.ts";
 
 const span = { end: 1000, start: 0 };
-const clock = () => usePrototype.getState();
+const clock = () => useAnimations.getState();
 
 afterEach(() => {
-  usePrototype.setState(usePrototype.getInitialState(), true);
+  useAnimations.setState(useAnimations.getInitialState(), true);
 });
 
-describe("the Prototype place's clock (ADR 0012)", () => {
+describe("the Animations place's clock (ADR 0012)", () => {
   it("plays from the start when it stands at the end", () => {
     clock().play(span);
     expect(clock()).toMatchObject({ playing: true, time: 0 });

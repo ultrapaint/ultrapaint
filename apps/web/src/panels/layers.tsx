@@ -43,6 +43,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -73,7 +74,7 @@ import {
   setLocked,
 } from "../lib/node-actions.ts";
 import { newPage, renamePageTo } from "../lib/page-actions.ts";
-import { boardTree, useBoard } from "../state/board.ts";
+import { boardOpen, boardTree, stageOpen, useBoard } from "../state/board.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
 import {
   type MenuTarget,
@@ -473,12 +474,12 @@ type Line =
   | { kind: "row"; row: VisibleRow; spaced: boolean };
 
 /**
- * Layers: the page canvas's pages and what is placed beside them, or an app component's tree on
- * its board; a board view with no tree has no layers, and says so rather than listing the pages
- * behind it (ADR 0016).
+ * Layers: the page canvas's pages and what is placed beside them, the pages of an animation's
+ * Stage, or an app component's tree on its board; a board view with no tree has no layers, and
+ * says so rather than listing the pages behind it (ADR 0016).
  */
 export const Layers = () => {
-  const board = useBoard((s) => s.open);
+  const board = useBoard((s) => boardOpen(s.open));
   // Whether a component's board has a tree is known once the components are read: asked again
   // when they change.
   const components = useComponents((s) => s.components);
@@ -524,7 +525,11 @@ const LayerList = () => {
   // An instance's layers are drawn from its component's file (ADR 0015).
   const components = useComponents((s) => s.components);
   // On an app component's board (ADR 0016), its tree.
-  const board = useBoard((s) => s.open);
+  const board = useBoard((s) => boardOpen(s.open));
+  // On a Stage (ADR 0012), the pages it draws alone, and nothing placed beside them.
+  const staged = useBoard(
+    useShallow((s) => (stageOpen(s.open) ? Object.keys(s.frames) : null))
+  );
   const selection = useEditor((s) => s.selection);
   const selectedPage = useSelectedPage();
   const [folds, setFolds] = useState<Folds>(NO_FOLDS);
@@ -547,7 +552,7 @@ const LayerList = () => {
   const { heading, items, nodes, onCanvas } = useMemo(() => {
     const tree = boardTree(board, docs);
     return layerScope({
-      canvasNodes: canvasNodes(docs, canvas).map((node) => ({
+      canvasNodes: (staged ? [] : canvasNodes(docs, canvas)).map((node) => ({
         frame: nodeFrameOf(node.id),
         node,
       })),
@@ -559,11 +564,13 @@ const LayerList = () => {
       // An app component's instance lists its own layers too (ADR 0015).
       layersOf: (node) =>
         ownLayersOf(node, (name) => appComponentOf(components, name)),
-      pages: allPages.filter((p) => p.canvas === canvas),
+      pages: allPages.filter(
+        (p) => p.canvas === canvas && (staged === null || staged.includes(p.id))
+      ),
       roots: (id) => docs[id]?.root ?? null,
       tree: tree && board && { ...tree, name: board.item },
     });
-  }, [allPages, board, canvas, docs, isolated, components]);
+  }, [allPages, board, canvas, docs, isolated, components, staged]);
 
   const { query } = folds;
   const shown = useMemo(() => filterLayers(items, query), [items, query]);
@@ -738,7 +745,7 @@ const LayerList = () => {
     }
   };
 
-  const canAddPage = canvas !== null && !board && !isolated;
+  const canAddPage = canvas !== null && !board && !staged && !isolated;
   if (canvas !== null && !loaded) {
     return (
       <div className="flex h-full flex-col">

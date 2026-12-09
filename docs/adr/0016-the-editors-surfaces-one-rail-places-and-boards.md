@@ -26,7 +26,7 @@ ADR 0023's.
 
 ## One rail, the same on every surface
 
-The rail is `railTabs`: Agents, Layers, Components, Design system, Prototype, Comments, then
+The rail is `railTabs`: Agents, Layers, Components, Design system, Animations, Comments, then
 Problems while there is something to fix and Changes at its foot, with Settings and who the user
 is below. It is the same on the page canvas and on every board view; the presentation has no
 rail, its left panel being its pages. Opening a place never changes the main area: a board stays
@@ -50,14 +50,15 @@ a dot grid, so it is never taken for the page canvas, with a camera of its own. 
 **generated document drawn as a frame** by the renderer that draws pages, so nothing has a second
 renderer and a board cannot drift from the data it is generated from. A board's nodes are named
 for what they stand for (a swatch for its token, a cell for its variant and state), so a click
-picks it. The main area is a `Surface` with two adapters, the page canvas and a board view (ADR
-0001).
+picks it. The main area is a `Surface` with three adapters, the page canvas, a board view and an
+animation's Stage (ADR 0012), which draws real page frames where a board draws generated
+documents (ADR 0001).
 
-**Back to canvas**, floating at the top left of the canvas while a board is shown, takes the page
-canvas back as it was left, camera and selection (`showPageCanvas`, `toPageCanvas`); so do Escape
-on a board with nothing picked, picking a canvas, and the browser's back. Leaving a board keeps the
-panel that was open. The URL names the board (`?view=…&item=…`), so a reload or a link lands on
-it again.
+**Back to canvas**, floating at the top left of the canvas while a board or a Stage is shown,
+takes the page canvas back as it was left, camera and selection (`showPageCanvas`,
+`toPageCanvas`); so do Escape on a board with nothing picked (on a Stage, nothing selected),
+picking a canvas, and the browser's back. Leaving a board keeps the panel that was open. The URL
+names the board or the Stage (`?view=…&item=…`), so a reload or a link lands on it again.
 
 What is picked on a board reaches agents as a prompt attachment of its own, `board` (what it is,
 its value, its file, said in a sentence by the server), so no MCP tool is added. On a board the

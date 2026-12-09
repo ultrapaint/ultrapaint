@@ -19,7 +19,7 @@ import {
 } from "@ultrapaint/contracts/token-table";
 import { tokenRef } from "@ultrapaint/design-document/tokens";
 import type { NearestRow } from "../components/style-combobox.tsx";
-import { useBoard } from "../state/board.ts";
+import { boardOpen, useBoard } from "../state/board.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
 import type { FieldTokenKind } from "./token-options.tsx";
@@ -117,8 +117,9 @@ export const useWaysOnto = (
   colors?: ColorRole
 ): WaysOnto | null => {
   const ds = useDesignSystem((s) => s.designSystem);
-  // The view is drawn in the boards' theme while a board view is open, else in the canvas's.
-  const boards = useBoard((s) => (s.open ? (s.theme ?? "") : null));
+  // The view is drawn in the boards' theme while a board view is open, else in the canvas's (a
+  // Stage draws the canvas's pages).
+  const boards = useBoard((s) => (boardOpen(s.open) ? (s.theme ?? "") : null));
   const pages = useEditor((s) => s.layout.defaults?.theme);
   if (!(kind && ds)) {
     return null;

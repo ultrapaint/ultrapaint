@@ -19,6 +19,8 @@ import type { RenderRequest } from "./editor-frame.ts";
 interface PageDrawing {
   /** Said in place of a page there is none of: the presentation's route that no page serves. */
   readonly absent?: string | undefined;
+  /** A stylesheet of the frame's own, after the look: what a Stage dims its page with. */
+  readonly css?: string | undefined;
   /** What the canvas draws every page in (`CanvasLayout.defaults`). */
   readonly defaults: PageDefaults | undefined;
   readonly designSystem: DesignSystem | null;
@@ -81,6 +83,7 @@ export const pageRequest = (page: PageDrawing): RenderRequest => {
   }
   return {
     ...(breakpoint !== undefined && { at: breakpoint }),
+    ...(page.css && { css: page.css }),
     defaults: page.defaults,
     designSystem,
     ...(page.isolate && { isolate: page.isolate }),

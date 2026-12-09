@@ -294,7 +294,7 @@ interface Box {
 
 /**
  * What of a node a zoom to it goes to, in the canvas's pixels: the part of it its frame shows. A
- * node drawn outside its frame (an element the Prototype place holds at an end off the page, or a
+ * node drawn outside its frame (an element the Animations place holds at an end off the page, or a
  * rect measured while it was there) goes to the frame, so the frame stays on the screen.
  */
 export const zoomTargetOf = (frame: Box, rect: Box | undefined): Box => {

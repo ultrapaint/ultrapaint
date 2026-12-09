@@ -9,8 +9,12 @@ import { type Keys, parseChord } from "../lib/keys.ts";
 
 const KEY = "ultrapaint:keybindings";
 
-/** Commands kept under an older id: the presentation's was the prototype's. */
+/**
+ * Commands kept under an older id: the presentation's was the prototype's, and the Animations
+ * place's was the Prototype place's.
+ */
 const RENAMED: Readonly<Record<string, string>> = {
+  "panel:prototype": "panel:animations",
   "workspace:prototype": "workspace:presentation",
 };
 

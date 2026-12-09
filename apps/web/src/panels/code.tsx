@@ -19,9 +19,9 @@ import { nodeKind, nodeLabel } from "@ultrapaint/design-document/tree";
 import { routeOf } from "@ultrapaint/shared/route";
 import { Check, Code as CodeIcon, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { measuredOf } from "../animations/player.ts";
 import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { measuredOf } from "../prototype/player.ts";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
 import { useDesignSystem } from "../state/design-system.ts";
@@ -297,7 +297,7 @@ type AnimationTarget = "reanimated" | "motion";
 
 /**
  * The node's animations as code (ADR 0012): React Native Reanimated's or Motion's, with the
- * same physics, curves and stops the Prototype place plays, its anchors, sizes and colours
+ * same physics, curves and stops the Animations place plays, its anchors, sizes and colours
  * measured on the frame.
  */
 const AnimationCode = ({

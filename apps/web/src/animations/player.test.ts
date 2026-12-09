@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { tracksOf } from "@ultrapaint/design-document/animation";
+import {
+  entranceOf,
+  type Run,
+  runOf,
+} from "@ultrapaint/design-document/animation-run";
 import { afterEach, describe, expect, it } from "vitest";
-import { measuredOf, playOn } from "./player.ts";
+import { measuredOf, playRun } from "./player.ts";
 
 const FRAME = "main/home.page.json";
 
@@ -56,14 +61,26 @@ const drawCard = (root: ShadowRoot) => {
   return el;
 };
 
+/** The entrance of a page drawn in frame `FRAME`, played on it. */
+const playEntrance = (root: DesignNode) => {
+  const run = runOf(entranceOf(FRAME), () => root);
+  return run
+    ? playRun(
+        run,
+        (p) => p,
+        () => root
+      )
+    : null;
+};
+
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("a page played on a frame", () => {
+describe("a page's entrance played on its frame", () => {
   it("is stale once the frame draws the moving elements after it started", () => {
     const root = frameHost();
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
     expect(playing?.stale()).toBe(false);
 
     drawCard(root);
@@ -75,7 +92,7 @@ describe("a page played on a frame", () => {
   it("is not stale while the frame draws the elements it holds", () => {
     const root = frameHost();
     drawCard(root);
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
 
     expect(playing?.stale()).toBe(false);
     playing?.stop();
@@ -84,7 +101,7 @@ describe("a page played on a frame", () => {
   it("is stale once the frame draws its elements anew", () => {
     const root = frameHost();
     const first = drawCard(root);
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
     first.remove();
     drawCard(root);
 
@@ -95,7 +112,7 @@ describe("a page played on a frame", () => {
   it("draws its elements at the clock's time as inline styles", () => {
     const root = frameHost();
     const card = drawCard(root);
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
 
     playing?.draw(0);
     expect(card.style.translate).toBe("0px 40px");
@@ -109,7 +126,7 @@ describe("a page played on a frame", () => {
     const root = frameHost();
     const card = drawCard(root);
     card.style.opacity = "0.9";
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
     playing?.draw(0);
 
     playing?.stop();
@@ -120,7 +137,7 @@ describe("a page played on a frame", () => {
   it("leaves a style the canvas wrote while it played", () => {
     const root = frameHost();
     const card = drawCard(root);
-    const playing = playOn(FRAME, page, tracksOf(page));
+    const playing = playEntrance(page);
     playing?.draw(200);
     card.style.opacity = "0.5";
 
@@ -134,7 +151,7 @@ describe("a page played on a frame", () => {
     el.setAttribute("data-ed-node", "score");
     el.textContent = "1,280 pts";
     root.append(el);
-    const playing = playOn(FRAME, scorePage, tracksOf(scorePage));
+    const playing = playEntrance(scorePage);
 
     playing?.draw(500);
     expect(el.textContent).toBe("640 pts");
@@ -154,5 +171,43 @@ describe("a page played on a frame", () => {
     );
     expect(count).toMatchObject({ group: ",", suffix: " pts", value: 1280 });
     expect(resolved[0]?.fields.count?.values).toEqual([0, 1280]);
+  });
+});
+
+describe("a run played on its frames", () => {
+  /** The page's entrance as a run that starts `start` ms in, on page `FRAME`. */
+  const runFrom = (start: number): Run => ({
+    animation: { kind: "entrance", page: FRAME },
+    length: start + 400,
+    segments: [
+      { kind: "page", length: 400, page: FRAME, start, tracks: tracksOf(page) },
+    ],
+  });
+
+  it("draws each segment on its page's frame at the run's time less the segment's start", () => {
+    const card = drawCard(frameHost());
+    const playing = playRun(
+      runFrom(200),
+      (p) => p,
+      () => page
+    );
+
+    playing?.draw(100);
+    expect(card.style.opacity).toBe("0");
+    playing?.draw(600);
+    expect(card.style.translate).toBe("0px 0px");
+    expect(card.style.opacity).toBe("1");
+    playing?.stop();
+    expect(card.style.opacity).toBe("");
+  });
+
+  it("is nothing while none of its frames is drawn", () => {
+    expect(
+      playRun(
+        runFrom(0),
+        (p) => p,
+        () => page
+      )
+    ).toBeNull();
   });
 });

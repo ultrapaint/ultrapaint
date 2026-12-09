@@ -17,7 +17,7 @@ import {
   removeChip,
   useAttachments,
 } from "../state/attachments.ts";
-import { pickOf, useBoard } from "../state/board.ts";
+import { boardOpen, pickOf, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { nodeIn, useDocuments } from "../state/documents.ts";
@@ -88,7 +88,7 @@ export const addChipsToChat = async (
  * canvas and where a board has nothing to tell.
  */
 export const useBoardChip = (): BoardAttachment | null => {
-  const open = useBoard((s) => s.open);
+  const open = useBoard((s) => boardOpen(s.open));
   const pick = useBoard(pickOf);
   const ds = useDesignSystem((s) => s.designSystem);
   const document = useDesignSystem((s) => s.document);

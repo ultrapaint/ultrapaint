@@ -2,7 +2,7 @@
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
 import { describe, expect, it } from "vitest";
-import { motionPagesOf, pageOfFrame, whatMoves } from "./motion-pages.ts";
+import { animationItemsOf, pageOfFrame, whatMoves } from "./items.ts";
 
 const pageOf = (canvas: string, name: string): Page =>
   ({
@@ -33,7 +33,7 @@ const fading = (id: string, delay = 0): DesignNode => ({
 const stateOf = (page: Page, root: DesignNode): DocumentState =>
   ({ doc: page.id, root }) as DocumentState;
 
-describe("motionPagesOf", () => {
+describe("animationItemsOf", () => {
   const home = pageOf("main", "home");
   const pricing = pageOf("main", "pricing");
   const about = pageOf("main", "about");
@@ -49,26 +49,28 @@ describe("motionPagesOf", () => {
   };
   const all = [home, pricing, about, elsewhere];
 
-  it("lists the pages that move, in the canvas's order", () => {
-    expect(motionPagesOf(all, docs, "main").map((m) => m.page.name)).toEqual([
-      "home",
-      "about",
+  it("lists each page that moves as its entrance, in the canvas's order", () => {
+    expect(animationItemsOf(all, docs, "main").map((m) => m.key)).toEqual([
+      "entrance:main/home.page.json",
+      "entrance:main/about.page.json",
     ]);
   });
 
   it("leaves out the pages of other canvases", () => {
-    expect(motionPagesOf(all, docs, "other").map((m) => m.page.name)).toEqual([
-      "intro",
-    ]);
+    expect(
+      animationItemsOf(all, docs, "other").map((m) => m.page.name)
+    ).toEqual(["intro"]);
   });
 
-  it("gives each page its tracks in the order they start", () => {
-    const [aboutMotion] = motionPagesOf([about], docs, "main");
+  it("gives each entrance its tracks in the order they start", () => {
+    const [aboutMotion] = animationItemsOf([about], docs, "main");
     expect(aboutMotion?.tracks.map((t) => t.id)).toEqual(["card", "title"]);
   });
 
   it("leaves out a page not read yet", () => {
-    expect(motionPagesOf([pageOf("main", "unread")], docs, "main")).toEqual([]);
+    expect(animationItemsOf([pageOf("main", "unread")], docs, "main")).toEqual(
+      []
+    );
   });
 });
 

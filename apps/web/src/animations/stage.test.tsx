@@ -1,0 +1,282 @@
+// @vitest-environment happy-dom
+import "../testing/fake-browser.ts";
+import type { DocumentState } from "@ultrapaint/contracts/document";
+import type { Page } from "@ultrapaint/contracts/pages";
+import type {
+  FrameRuntime,
+  Preview,
+  RenderRequest,
+} from "@ultrapaint/preview-core/preview";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAnimations } from "../state/animations.ts";
+import { stageOpen, useBoard } from "../state/board.ts";
+import { measureViewportWith } from "../state/camera.ts";
+import { useDocuments } from "../state/documents.ts";
+import { useEditor } from "../state/editor.ts";
+import { useProject } from "../state/project.ts";
+import { readUrl } from "../state/url.ts";
+import { fakeApi } from "../testing/fake-api.ts";
+import { fakeBrowser } from "../testing/fake-browser.ts";
+import { AnimationsPanel } from "./panel.tsx";
+import { StageCanvas } from "./stage.tsx";
+import { StageTimeline } from "./timeline.tsx";
+
+vi.mock(
+  "../state/connection.ts",
+  async () => (await import("../testing/fake-api.ts")).connectionModule
+);
+
+/** The preview `usePreview` answers: the one the test gives. */
+const current = vi.hoisted(() => {
+  let preview: Preview | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => preview,
+    set: (next: Preview | null) => {
+      preview = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+});
+vi.mock("../canvas/preview-module.ts", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePreview: () => useSyncExternalStore(current.subscribe, current.get),
+  };
+});
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** A preview whose frames keep what they are told to draw, by frame, and say they drew it. */
+const fakePreview = () => {
+  const renders: { frame: string; request: RenderRequest }[] = [];
+  const preview = {
+    fromFrame: () => false,
+    mountFrame: (_host, options) =>
+      ({
+        editText: () => undefined,
+        endTextEdit: () => undefined,
+        hitTest: () => [],
+        measure: () => ({}),
+        pageAt: () => [],
+        render: (request: RenderRequest) => {
+          renders.push({ frame: options.frame, request });
+          // Drawn at once: a frame that drew is parked, not thrown away, when it is closed.
+          options.events.rendered?.(renders.length);
+        },
+        screenshot: () => Promise.resolve(null),
+        scrollIntoView: () => undefined,
+        show: () => undefined,
+        skeleton: () => undefined,
+        unmount: () => undefined,
+        watchRects: () => undefined,
+      }) satisfies FrameRuntime,
+    setLook: () => undefined,
+  } satisfies Preview;
+  return { preview, renders };
+};
+
+const HOME = "main/home.page.json";
+const ABOUT = "main/about.page.json";
+const ENTRANCE = `entrance:${HOME}`;
+
+const pageOf = (id: string, name: string): Page =>
+  ({
+    canvas: "main",
+    file: `docs/designs/${id}`,
+    id,
+    name,
+    path: id.slice("main/".length),
+  }) as Page;
+
+/** A page whose hero fades in, its title, and a footer holding a half-faded note that stay. */
+const homeDoc: DocumentState = {
+  doc: HOME,
+  hash: `${HOME}@0`,
+  root: {
+    children: [
+      {
+        animation: {
+          from: { opacity: 0 },
+          transition: { duration: 300, type: "ease" },
+        },
+        id: "hero",
+        role: "heading",
+        text: "Hi",
+        type: "text",
+      },
+      { id: "title", role: "heading", text: "Welcome", type: "text" },
+      { id: "note", opacity: 0.5, role: "paragraph", text: "Hm", type: "text" },
+    ],
+    id: "root",
+    type: "page",
+  } as DocumentState["root"],
+};
+
+/** A page where nothing moves. */
+const aboutDoc: DocumentState = {
+  doc: ABOUT,
+  hash: `${ABOUT}@0`,
+  root: {
+    children: [{ id: "about", role: "heading", text: "Us", type: "text" }],
+    id: "root",
+    type: "page",
+  } as DocumentState["root"],
+};
+
+let root: Root | null = null;
+
+const show = (element: ReactNode) => {
+  if (!root) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  }
+  const r = root;
+  act(() => r.render(element));
+};
+
+const button = (name: string) => {
+  const found = [...document.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes(name)
+  );
+  if (!found) {
+    throw new Error(`No button ${name}`);
+  }
+  return found;
+};
+
+const initialEditor = useEditor.getState();
+const initialBoard = useBoard.getState();
+const initialDocuments = useDocuments.getState();
+const initialProject = useProject.getState();
+const initialClock = useAnimations.getState();
+
+beforeEach(() => {
+  fakeApi.reset();
+  useBoard.setState(initialBoard, true);
+  useEditor.setState(initialEditor, true);
+  useEditor.setState({
+    canvas: "main",
+    frames: {
+      [ABOUT]: { height: 700, preset: "desktop", width: 1280, x: 2000, y: 0 },
+      [HOME]: { height: 900, preset: "desktop", width: 1440, x: 0, y: 0 },
+    },
+    leftTab: "animations",
+    workspace: "design",
+  });
+  useDocuments.setState({
+    canvas: "main",
+    docs: { [ABOUT]: aboutDoc, [HOME]: homeDoc },
+  });
+  useProject.setState({
+    pages: [pageOf(HOME, "Home"), pageOf(ABOUT, "About")],
+  });
+  fakeBrowser.visit("/?canvas=main");
+  measureViewportWith(() => ({ height: 800, width: 1000, x: 300 }));
+});
+
+afterEach(() => {
+  const r = root;
+  root = null;
+  act(() => r?.unmount());
+  act(() => current.set(null));
+  document.body.replaceChildren();
+  useBoard.setState(initialBoard, true);
+  useEditor.setState(initialEditor, true);
+  useDocuments.setState(initialDocuments, true);
+  useProject.setState(initialProject, true);
+  useAnimations.setState(initialClock, true);
+});
+
+describe("the Animations place", () => {
+  it("lists each page that moves as its entrance, and opens its Stage", () => {
+    show(<AnimationsPanel />);
+    const entrance = button("Entrance");
+    expect(entrance.textContent).toBe("HomeEntrance");
+    expect(document.body.textContent).not.toContain("About");
+
+    act(() => entrance.click());
+
+    expect(useBoard.getState().open).toEqual({
+      item: ENTRANCE,
+      view: "stage",
+    });
+    expect(readUrl().board).toEqual({ item: ENTRANCE, view: "stage" });
+    expect(button("Entrance").getAttribute("aria-current")).toBe("true");
+  });
+
+  it("selects an element of the Stage's page in place from its row", () => {
+    show(<AnimationsPanel />);
+    act(() => button("Entrance").click());
+    act(() => button("Fade").click());
+    expect(useEditor.getState().selection).toEqual({
+      frame: HOME,
+      nodeId: "hero",
+    });
+    expect(stageOpen(useBoard.getState().open)?.item).toBe(ENTRANCE);
+  });
+});
+
+describe("a Stage", () => {
+  it("draws its page in the page's own frame, what does not move dimmed by its own stylesheet", () => {
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    show(<AnimationsPanel />);
+    act(() => button("Entrance").click());
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+
+    expect(new Set(renders.map((r) => r.frame))).toEqual(new Set([HOME]));
+    const drawn = renders.at(-1)?.request;
+    expect(drawn?.css).toContain(
+      '[data-ed-node="title"]{opacity:0.3!important}'
+    );
+    // A designed opacity is dimmed from where it is.
+    expect(drawn?.css).toContain(
+      '[data-ed-node="note"]{opacity:0.15!important}'
+    );
+    expect(drawn?.css).not.toContain('"hero"');
+    // Never written into the design: the page's document is as it was, and nothing was sent.
+    expect(useDocuments.getState().docs[HOME]).toBe(homeDoc);
+    expect(fakeApi.calls.map((c) => c.method)).not.toContain("documents.apply");
+  });
+
+  it("draws its page without its stylesheet once it is left", () => {
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    show(<AnimationsPanel />);
+    act(() => button("Entrance").click());
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+    expect(renders.at(-1)?.request.css).toBeTruthy();
+
+    show(null);
+
+    expect(renders.at(-1)?.frame).toBe(HOME);
+    expect(renders.at(-1)?.request).not.toHaveProperty("css");
+  });
+
+  it("docks its animation's timeline, a row per track", () => {
+    act(() => useBoard.setState({ open: { item: ENTRANCE, view: "stage" } }));
+    show(<StageTimeline />);
+    const timeline = document.querySelector('section[aria-label="Timeline"]');
+    expect(timeline?.querySelector("h3")?.textContent).toBe("Home");
+    expect(
+      [...(timeline?.querySelectorAll("button") ?? [])]
+        .map((b) => b.textContent)
+        .filter((t) => t === "Hi")
+    ).toHaveLength(1);
+    expect(timeline?.textContent).toContain("/ 300 ms");
+  });
+});

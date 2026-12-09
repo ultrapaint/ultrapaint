@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { useAgents } from "./agents.ts";
-import { useBoard } from "./board.ts";
+import { boardOpen, useBoard } from "./board.ts";
 import { settledPicks, useCanvasPicks } from "./canvas-picks.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { useDesignSystemSetup } from "./design-system-setup.ts";
@@ -102,8 +102,12 @@ const subjectOf = (
     others.main);
 
 /** The look page's samples have nothing to inspect: the dials are on the left. */
-const boardInspected = (open: ReturnType<typeof useBoard.getState>["open"]) =>
-  open !== null && !(open.view === "system" && open.item === LOOK_ITEM);
+const boardInspected = (open: ReturnType<typeof useBoard.getState>["open"]) => {
+  const board = boardOpen(open);
+  return (
+    board !== null && !(board.view === "system" && board.item === LOOK_ITEM)
+  );
+};
 
 export const rightHasSubject = () =>
   subjectOf(

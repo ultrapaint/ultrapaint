@@ -17,7 +17,7 @@ is in `.agents/skills/up/DECISIONS.md` ("Writing an ADR").
 | [0009](0009-designs-are-design-documents.md) | A design is a document of nodes that Ultrapaint owns, not the application's code |
 | [0010](0010-html-comes-in-and-code-goes-out-by-fixed-rules.md) | HTML comes in and code goes out by fixed rules |
 | [0011](0011-canvases-hold-pages-routes-and-views.md) | Canvases hold pages, routes and views |
-| [0012](0012-the-presentation-plays-routes-and-motion.md) | The presentation clicks through routes, and the prototype is where motion is designed |
+| [0012](0012-the-presentation-plays-routes-and-motion.md) | The presentation clicks through routes, and Animations is where motion is designed |
 | [0013](0013-the-design-system-holds-the-values-as-tokens.md) | The design system holds the values as tokens, and the code follows on export |
 | [0014](0014-design-md-holds-what-the-product-chose.md) | DESIGN.md holds what the product chose, in the open format at the repository root |
 | [0015](0015-components-system-and-app-and-their-instances.md) | Every component is a system component or an app component, and an instance is changed where it is placed |
