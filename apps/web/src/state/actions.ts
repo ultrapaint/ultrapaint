@@ -1,6 +1,6 @@
 /**
- * Whether the tools' row is the Actions bar now (⌘K, the Actions button), and the commands the
- * person ran from it last, which it lists first. The recent ones are the person's, kept in the
+ * Whether the tools' row is the Actions bar now (⌘K, the Actions button), what its field holds
+ * as it opens, and the commands the person ran from it last, which it lists first. The recent ones are the person's, kept in the
  * browser as the theme is.
  */
 import { create } from "zustand";
@@ -26,15 +26,25 @@ interface ActionsStore {
   open: boolean;
   /** Command ids, the last one run first. */
   recent: readonly string[];
+  /** What the field holds as the bar opens: an ask given back, else nothing. */
+  text: string;
 }
 
 export const useActions = create<ActionsStore>(() => ({
   open: false,
   recent: saved(),
+  text: "",
 }));
 
 /** ⌘K, the Actions button and the title bar's search. */
-export const openActions = () => useActions.setState({ open: true });
+export const openActions = () => useActions.setState({ open: true, text: "" });
+
+/**
+ * Opens the bar holding `text`: an ask no chat could be started for, given back for the person to
+ * send again.
+ */
+export const reopenActions = (text: string) =>
+  useActions.setState({ open: true, text });
 
 export const closeActions = () => useActions.setState({ open: false });
 

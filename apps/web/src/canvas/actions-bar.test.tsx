@@ -6,11 +6,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
+import { useAttachments } from "../state/attachments.ts";
 import { useBoard } from "../state/board.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComponents } from "../state/components.ts";
 import { useDocuments } from "../state/documents.ts";
+import { useDrafts } from "../state/drafts.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
@@ -80,7 +82,9 @@ const nextFrame = () =>
 beforeEach(() => {
   fakeApi.reset();
   localStorage.clear();
-  useActions.setState({ open: false, recent: [] });
+  useActions.setState({ open: false, recent: [], text: "" });
+  useDrafts.setState({ byThread: {} });
+  useAttachments.setState({ byThread: {} });
   useEditor.setState({
     also: [],
     canvas: "",
@@ -314,6 +318,41 @@ describe("the Actions bar", () => {
     const sent = fakeApi.calls.find((c) => c.method === "threads.prompt")
       ?.input as { attachments: readonly unknown[] };
     expect(sent.attachments).toHaveLength(2);
+  });
+
+  it("gives a prompt that fails back in its chat's composer, with its chip", async () => {
+    selectBuy();
+    fakeApi.respond("threads.prompt", () => {
+      throw new Error("the agent went away");
+    });
+    show();
+    press("Actions");
+    type("make it calmer");
+    key("Enter");
+    await act(() => fakeApi.requested("threads.prompt"));
+    await act(() => Promise.resolve());
+    expect(useDrafts.getState().byThread.thread_1).toBe("make it calmer");
+    expect(
+      useAttachments.getState().byThread.thread_1?.map((c) => c.kind)
+    ).toEqual(["node"]);
+  });
+
+  it("opens again holding a prompt no chat could be started for", async () => {
+    fakeApi.respond("threads.create", () => {
+      throw new Error("the server went away");
+    });
+    show();
+    press("Actions");
+    type("make the header calmer");
+    key("Enter");
+    await act(() => fakeApi.requested("threads.create"));
+    await act(() => Promise.resolve());
+    expect(field()?.value).toBe("make the header calmer");
+    expect(
+      document
+        .querySelector('[role="option"][aria-selected="true"]')
+        ?.getAttribute("data-command")
+    ).toBe("ask");
   });
 
   it("leaves the Enter that ends an input method's composing to the method", () => {

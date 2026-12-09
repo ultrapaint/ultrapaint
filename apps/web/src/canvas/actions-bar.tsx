@@ -537,8 +537,9 @@ const LAST = Number.MAX_SAFE_INTEGER;
  */
 export const ActionsBar = () => {
   const [tab, setTab] = useState<ActionTab>("all");
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [query, setQuery] = useState(() => useActions.getState().text);
+  // An ask given back stands on its row, for Enter to send it again.
+  const [active, setActive] = useState(() => (query === "" ? 0 : LAST));
   const selected = useSelectedChips();
   const [attached, setAttached] = useState(true);
   const chips = attached ? selected : [];
