@@ -254,6 +254,30 @@ describe("a track's trigger in the code (ADR 0012)", () => {
     expect(code).not.toContain("When the screen plays");
   });
 
+  it("mirrors an exit through its stops by playing them back, as withRepeat cannot reverse a sequence", () => {
+    const half = (to: number) =>
+      `withTiming(${to}, { duration: 100, ${easing} })`;
+    const exit = (count: number) =>
+      reanimatedCode(
+        "Toast",
+        resolved([
+          {
+            on: "leave",
+            repeat: { count, mirror: true },
+            to: { opacity: 0 },
+            transition: ease,
+            via: [{ opacity: 0.5, time: 0.5 }],
+          },
+        ])
+      );
+    const cycle = `withSequence(${half(0.5)}, ${half(0)}, ${half(0.5)}, ${half(1)})`;
+    expect(exit(2)).toContain(`opacity: withRepeat(${cycle}, 1)`);
+    expect(exit(3)).toContain(
+      `opacity: withSequence(withRepeat(${cycle}, 1), ${half(0.5)}, ${half(0)})`
+    );
+    expect(exit(2)).not.toContain(", true)");
+  });
+
   it("writes a leaving track as Motion's exit, inside AnimatePresence", () => {
     const code = motionCode("Toast", resolved([leaving]));
     expect(code).toContain("AnimatePresence");
