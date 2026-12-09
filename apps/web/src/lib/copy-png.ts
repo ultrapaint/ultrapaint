@@ -10,6 +10,7 @@ import { frameOf } from "../canvas/editor-frame.ts";
 import type { Selection } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";
 import { putOnClipboard, takesPictures } from "./clipboard-write.ts";
+import { type PngScale, sizeText } from "./menu-model.ts";
 import { actedOn, outermost } from "./node-actions.ts";
 import { pngBytesOf } from "./png.ts";
 
@@ -33,15 +34,11 @@ const sizeOf = (bytes: Uint8Array<ArrayBuffer>) => {
   return { height: view.getUint32(20), width: view.getUint32(16) };
 };
 
-/** The picture's size, as the toast says it: `2880 × 1800 px`. */
-const sizeText = (size: { height: number; width: number } | null) =>
-  size && `${size.width} × ${size.height} px`;
-
 /**
  * Copies a picture of the elements `target`'s menu acts on, at `scale` image pixels to a CSS
  * pixel, and says so.
  */
-export const copyPng = async (target: Selection, scale: number) => {
+export const copyPng = async (target: Selection, scale: PngScale) => {
   const nodes = outermost(actedOn(target));
   const [first] = nodes;
   if (!first) {
@@ -65,7 +62,7 @@ export const copyPng = async (target: Selection, scale: number) => {
       }
       return {
         blob: new Blob([bytes], { type: "image/png" }),
-        size: sizeText(sizeOf(bytes)),
+        size: sizeOf(bytes),
         undrawn: drawn.undrawn,
       };
     });
@@ -74,7 +71,9 @@ export const copyPng = async (target: Selection, scale: number) => {
       "image/png",
       picture.then((p) => p.blob)
     );
-    const { size, undrawn } = await picture;
+    const picked = await picture;
+    const { undrawn } = picked;
+    const size = picked.size && `${sizeText(picked.size)} px`;
     if (undrawn.length === 0) {
       toast.success("PNG copied", {
         ...(size && { description: size }),

@@ -13,6 +13,7 @@ import { isLayerOf } from "@ultrapaint/design-document/instance-layers";
 import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { pageOfLink } from "@ultrapaint/shared/link";
 import { toast } from "sonner";
+import { intersectionOf, unionOf } from "../canvas/boxes.ts";
 import { canvasPoint } from "../canvas/drag.ts";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { layersUnder } from "../canvas/hit-test.ts";
@@ -107,6 +108,7 @@ import {
   type NodeAction,
   nodeEntries,
   type PageAction,
+  type Pictured,
   pageEntries,
   type ThreadAction,
   threadEntries,
@@ -248,19 +250,35 @@ const layerFactsAt = (frame: string, at: Point | undefined) => {
 };
 
 /**
- * The size of what Copy as › PNG pictures, as frame `frame` draws it right now: the nodes as one
- * box, the smallest holding them all. Undefined when the frame has drawn none of them.
+ * What Copy as › PNG pictures in frame `frame`, as it draws it right now (ADR 0010): the nodes
+ * that draw, as one box, the smallest holding them, kept inside the page whose picture it is cut
+ * from. A node that draws nothing, hidden, is measured as a point and left out, as the picture
+ * leaves it out. Undefined when none of them draws.
  */
-const picturedSize = (frame: string, nodeIds: readonly string[]) => {
-  const rects = Object.values(frameOf(frame).measure(nodeIds));
-  if (rects.length === 0) {
+const picturedIn = (
+  frame: string,
+  nodeIds: readonly string[]
+): Pictured | undefined => {
+  const root = rootOfFrame(
+    useDocuments.getState().docs,
+    useEditor.getState().canvas,
+    frame
+  );
+  const rects = frameOf(frame).measure(
+    root ? [...new Set([root.id, ...nodeIds])] : nodeIds
+  );
+  const box = unionOf(
+    nodeIds.flatMap((id) => {
+      const rect = rects[id];
+      return rect && (rect.width > 0 || rect.height > 0) ? [rect] : [];
+    })
+  );
+  if (!box) {
     return;
   }
-  const left = Math.min(...rects.map((r) => r.x));
-  const top = Math.min(...rects.map((r) => r.y));
-  const right = Math.max(...rects.map((r) => r.x + r.width));
-  const bottom = Math.max(...rects.map((r) => r.y + r.height));
-  return { height: bottom - top, width: right - left };
+  const whole = (root && rects[root.id]) || box;
+  const cut = intersectionOf(box, whole) ?? box;
+  return { box: cut, whole };
 };
 
 /** What Copy as › PNG pictures from a node's menu: the outermost it acts on, in the first's frame. */
@@ -269,7 +287,7 @@ const picturedOfNodes = (targets: readonly Selection[]) => {
   const [first] = nodes;
   return (
     first &&
-    picturedSize(
+    picturedIn(
       first.frame,
       nodes.map((n) => n.nodeId)
     )
@@ -319,7 +337,7 @@ const picturedOfPage = (frame: string) => {
     useEditor.getState().canvas,
     frame
   );
-  return root ? picturedSize(frame, [root.id]) : undefined;
+  return root ? picturedIn(frame, [root.id]) : undefined;
 };
 
 const pageMenu = (pageId: string) => {
