@@ -803,7 +803,7 @@ export const App = () => {
               <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-4">
                 <Toolbar />
                 {/* The Prototype place's timeline, under the tools, over the part of the canvas
-                    the cards leave (ADR 0012). */}
+                    the cards leave, in a column rather than across it (ADR 0012). */}
                 {prototypeOpen ? (
                   <div
                     className="w-full"
@@ -812,9 +812,11 @@ export const App = () => {
                       paddingRight: Math.max(rightCover - 16, 0),
                     }}
                   >
-                    <Suspense fallback={null}>
-                      <Timeline />
-                    </Suspense>
+                    <div className="mx-auto max-w-3xl">
+                      <Suspense fallback={null}>
+                        <Timeline />
+                      </Suspense>
+                    </div>
                   </div>
                 ) : null}
               </div>
