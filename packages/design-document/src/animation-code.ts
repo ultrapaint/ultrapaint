@@ -261,21 +261,39 @@ const heldValue = (
   field: Field,
   names: Names,
   value: (progress: string, stops: FieldStops<unknown>) => string,
-  started: (progress: string) => string
+  started: (progress: string) => string,
+  atRest: (value: unknown) => string = (v) => literal(field, v)
 ) => {
   const parts = holders.map((r) => ({
     progress: names.progress(r.index),
     stops: r.fields[field] as FieldStops<unknown>,
   }));
   const [first, ...later] = parts;
+  const rest = restBefore(holders, field);
   if (!first) {
     return "";
   }
+  const before =
+    rest === undefined
+      ? value(first.progress, first.stops)
+      : `${started(first.progress)} ? ${value(first.progress, first.stops)} : ${atRest(rest)}`;
   return later.reduceRight(
-    (rest, p) =>
-      `${started(p.progress)} ? ${value(p.progress, p.stops)} : ${rest}`,
-    value(first.progress, first.stops)
+    (earlier, p) =>
+      `${started(p.progress)} ? ${value(p.progress, p.stops)} : ${earlier}`,
+    before
   );
+};
+
+/**
+ * What a field is before any of its holders plays, when only presses move it: as designed, as
+ * the editor draws it until the press. Undefined when an entrance holds it first (its start pose
+ * waits for it) or its designed value is not known.
+ */
+const restBefore = (holders: readonly Resolved[], field: Field) => {
+  const [first] = holders;
+  return first && triggerOf(first.animation).kind === "press"
+    ? first.rest?.[field]
+    : undefined;
 };
 
 const RN_TRANSFORM: Partial<Record<Field, string>> = {
@@ -602,25 +620,36 @@ const textCode = (
   context: CodeContext,
   read: (progress: string) => string
 ): string[] | undefined => {
-  const text = holdersOf(resolved, "text").at(-1);
-  const count = holdersOf(resolved, "count").at(-1);
-  const counted = count?.fields.count as FieldStops<unknown> | undefined;
+  // Each read from whichever of its tracks started last, as the fields are.
+  const started = (p: string) => `${read(p)} !== 0`;
+  const texts = holdersOf(resolved, "text");
+  const counts = holdersOf(resolved, "count");
   const number =
-    count && counted
-      ? `interpolate(${read(names.progress(count.index))}, ${times(counted)}, ${list(counted.values, "count")})`
+    counts.length > 0
+      ? heldValue(
+          counts,
+          "count",
+          names,
+          (p, stops) =>
+            `interpolate(${read(p)}, ${times(stops)}, ${list(stops.values, "count")})`,
+          started
+        )
       : undefined;
-  if (text?.fields.text) {
-    const stops = text.fields.text as FieldStops<unknown>;
-    const progress = names.progress(text.index);
-    if (number === undefined) {
-      return [`return ${switchedText(progress, stops, read)};`];
-    }
+  if (texts.length > 0) {
     // Words holding a number show the count in it, written as those words write it.
-    return [
-      `const n = ${number};`,
-      ...NUMBER_IN_WORDS,
-      `return ${switchedText(progress, stops, read, countIn)};`,
-    ];
+    const write =
+      number === undefined ? (said: string) => JSON.stringify(said) : countIn;
+    const words = heldValue(
+      texts,
+      "text",
+      names,
+      (p, stops) => switchedText(p, stops, read, write),
+      started,
+      (v) => write(String(v))
+    );
+    return number === undefined
+      ? [`return ${words};`]
+      : [`const n = ${number};`, ...NUMBER_IN_WORDS, `return ${words};`];
   }
   if (number !== undefined && context.count) {
     return [`const n = ${number};`, ...countWords("n", context.count).lines];
@@ -730,7 +759,7 @@ export const motionCode = (
       continue;
     }
     const own = `${v}${capital(key)}`;
-    if (holders.length === 1) {
+    if (holders.length === 1 && restBefore(holders, field) === undefined) {
       const r = holders[0] as Resolved;
       const stops = r.fields[field] as FieldStops<unknown>;
       const clamp = field === "opacity" ? "" : ", { clamp: false }";

@@ -192,7 +192,8 @@ Reanimated (`withTiming` stop to stop or `withSpring`, `withRepeat`, `interpolat
 `at` ends are written as measured on the frame. Where several tracks hold one field, the code
 reads the one whose progress left 0 last, a press's after the entrance's, so a mirrored play that
 returns exactly to 0 hands its fields back to an earlier track, where the editor keeps them with
-the one that started last.
+the one that started last. A field, a text's words or a count that only presses move is written as
+designed until the first press, as the presentation draws it.
 
 Each trigger is written as the app sets it off: entering plays as the screen does; a press's
 tracks are a `play()` the pressed element's `onPress` (Reanimated) or `onClick` (Motion) calls,

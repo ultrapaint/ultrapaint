@@ -112,6 +112,8 @@ export interface Resolved {
   readonly fields: { readonly [F in Field]?: FieldStops<Fields[F]> };
   /** The animation's own place in the node's list, which wins a tie of starts. */
   readonly index: number;
+  /** What each field it moves is designed as, where that is known: held before it plays. */
+  readonly rest?: { readonly [F in Field]?: Fields[F] };
   readonly start: number;
 }
 
@@ -186,12 +188,16 @@ export const resolveAnimation = (
   ];
   const times = stopTimes(animation.via);
   const fields: Record<string, FieldStops<unknown>> = {};
+  const rests: Record<string, unknown> = {};
   for (const field of FIELDS) {
     const set = poses.map((pose) => poseValue(pose, field, context));
     if (set.every((v) => v === undefined)) {
       continue;
     }
     const rest = designedValue(field, context);
+    if (rest !== undefined) {
+      rests[field] = rest;
+    }
     const last = set.length - 1;
     const stops = { times: [] as number[], values: [] as unknown[] };
     set.forEach((value, i) => {
@@ -210,6 +216,7 @@ export const resolveAnimation = (
     animation,
     fields: fields as Resolved["fields"],
     index,
+    rest: rests as NonNullable<Resolved["rest"]>,
     start: animation.delay ?? 0,
   };
 };

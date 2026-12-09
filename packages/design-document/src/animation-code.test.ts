@@ -389,6 +389,52 @@ describe("a track's trigger in the code (ADR 0012)", () => {
     );
   });
 
+  it("keeps a field a press moves as designed until the press", () => {
+    const rest = { opacity: 0.8 };
+    expect(
+      reanimatedCode("Toast", resolved([pressed("buy")], rest), { nameOf })
+    ).toContain(
+      "opacity: toast.value !== 0 ? interpolate(toast.value, [0, 1], [0, 0.8], Extrapolation.CLAMP) : 0.8"
+    );
+    expect(
+      motionCode("Toast", resolved([pressed("buy")], rest), { nameOf })
+    ).toContain(
+      "const toastOpacity = useTransform(() => toast.get() !== 0 ? transform(toast.get(), [0, 1], [0, 0.8]) : 0.8);"
+    );
+  });
+
+  it("gives a text's words to a press once pressed, the entrance's or its own before", () => {
+    const words = (from: string, to: string, on?: Animation["on"]) => ({
+      from: { text: from },
+      ...(on && { on }),
+      to: { text: to },
+      transition: ease,
+    });
+    expect(
+      reanimatedCode(
+        "Status",
+        resolved([
+          words("Ready", "Done"),
+          words("Saving", "Saved", { press: "buy" }),
+        ]),
+        { nameOf }
+      )
+    ).toContain(
+      'return status2.value !== 0 ? status2.value >= 1 ? "Saved" : "Saving" : status1.value >= 1 ? "Done" : "Ready";'
+    );
+    expect(
+      reanimatedCode(
+        "Status",
+        resolved([words("Saving", "Saved", { press: "buy" })], {
+          text: "Save",
+        }),
+        { nameOf }
+      )
+    ).toContain(
+      'return status.value !== 0 ? status.value >= 1 ? "Saved" : "Saving" : "Save";'
+    );
+  });
+
   it("gives a field to a press once pressed, over an entering track started later", () => {
     const code = reanimatedCode(
       "Toast",
