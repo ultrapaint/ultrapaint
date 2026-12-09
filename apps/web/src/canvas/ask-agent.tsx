@@ -54,8 +54,10 @@ import {
   useAsk,
 } from "../lib/ask-variations.ts";
 import { chatLinkOf } from "../lib/chat-link.ts";
+import { reopenActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
 import {
+  addChip,
   attachmentsOf,
   type Chip,
   chipOfSelection,
@@ -63,6 +65,7 @@ import {
   useAttachments,
 } from "../state/attachments.ts";
 import { api } from "../state/connection.ts";
+import { setDraft } from "../state/drafts.ts";
 import type { Selection } from "../state/editor.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
@@ -81,23 +84,39 @@ export const askInNewChat = (targets: readonly Selection[], text: string) =>
 
 /**
  * Sends `text` with `chips` attached in the chat `threadId`, or a new one, and opens the chat. A
- * chat at work takes it when its turn is over.
+ * chat at work takes it when its turn is over. A prompt that fails is given back, never lost: in
+ * the chat's composer with its chips when there is a chat, else in the Actions bar, opened again
+ * holding it, for the person to send once the editor reaches the server.
  */
 export const askWithChips = async (
   chips: readonly Chip[],
   text: string,
   threadId?: string
 ) => {
+  let chat = threadId;
   try {
     const thread = threadId ?? (await api().request("threads.create", {}));
+    chat = typeof thread === "string" ? thread : thread.id;
     await showLeftPanel({ chat: thread });
     await api().request("threads.prompt", {
       attachments: attachmentsOf(chips),
       text: text.trim(),
-      threadId: typeof thread === "string" ? thread : thread.id,
+      threadId: chat,
     });
   } catch (error) {
     reportError(error);
+    if (chat === undefined) {
+      reopenActions(text.trim());
+      return;
+    }
+    const id = chat;
+    // Ahead of what the composer held: the person sends the prompt they meant, then the rest.
+    setDraft(id, (current) =>
+      current === "" ? text.trim() : `${text.trim()}\n\n${current}`
+    );
+    for (const chip of chips) {
+      addChip(id, chip);
+    }
   }
 };
 
