@@ -137,10 +137,32 @@ export const frameSheets = (extra?: CSSStyleSheet): CSSStyleSheet[] => [
   ...(extra ? [extra] : []),
 ];
 
+/** The stylesheets of one frame's own (`frameSheet`). */
+const ownSheets = new WeakSet<CSSStyleSheet>();
+
+/**
+ * What `read` gives with the frame's own stylesheet put aside, `root` the frame's shadow root: the
+ * page as its design draws it, without what a Stage dims it with. The sheet is back before it
+ * returns, so nothing is painted without it.
+ */
+export const readAsDesigned = <T>(root: ShadowRoot, read: () => T): T => {
+  const adopted = root.adoptedStyleSheets;
+  if (!adopted.some((s) => ownSheets.has(s))) {
+    return read();
+  }
+  root.adoptedStyleSheets = adopted.filter((s) => !ownSheets.has(s));
+  try {
+    return read();
+  } finally {
+    root.adoptedStyleSheets = adopted;
+  }
+};
+
 /** A stylesheet of one frame's (a board's). */
 export const frameSheet = (css: string): CSSStyleSheet => {
   const own = new CSSStyleSheet();
   own.replaceSync(css);
+  ownSheets.add(own);
   return own;
 };
 

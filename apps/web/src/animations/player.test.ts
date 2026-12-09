@@ -8,6 +8,7 @@ import {
   runOf,
   savedOf,
 } from "@ultrapaint/design-document/animation-run";
+import { frameSheet, frameSheets } from "@ultrapaint/preview-core/styles";
 import { afterEach, describe, expect, it } from "vitest";
 import { measuredOf, playRun } from "./player.ts";
 
@@ -546,5 +547,22 @@ describe("an element several parts of a run move", () => {
     playing?.draw(run?.length ?? 0);
     expect(card?.style.translate).toBe("");
     playing?.stop();
+  });
+});
+
+describe("an element a Stage dims", () => {
+  it("is measured for its code at its own opacity, not the Stage's dimming", () => {
+    const root = frameHost();
+    root.adoptedStyleSheets = frameSheets(
+      frameSheet('[data-ed-node="card"]{opacity:0.3!important}')
+    );
+    const card = drawCard(root);
+    expect(getComputedStyle(card).opacity).toBe("0.3");
+    const [node] = (page.children ?? []) as DesignNode[];
+
+    const { resolved } = measuredOf(FRAME, "card", node as DesignNode);
+
+    expect(resolved[0]?.fields.opacity?.values).toEqual([0, 1]);
+    expect(getComputedStyle(card).opacity).toBe("0.3");
   });
 });
