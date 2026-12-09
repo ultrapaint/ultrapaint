@@ -679,6 +679,51 @@ describe("a saved animation", () => {
     expect(screen(ABOUT)?.style.transform).toBe("translate(0px, 0px)");
   });
 
+  it("draws the page coming in over the one it leaves on its player, back to its first page too", () => {
+    const returning: DocumentState = {
+      ...aboutDoc,
+      root: {
+        ...aboutDoc.root,
+        children: [
+          {
+            id: "home",
+            link: "home.page.json",
+            pageChange: {
+              style: "fade",
+              transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+            },
+            role: "paragraph",
+            text: "Home",
+            type: "text",
+          },
+        ],
+      } as DocumentState["root"],
+    };
+    act(() =>
+      useDocuments.setState({
+        docs: { [ABOUT]: returning, [HOME]: leadingDoc },
+      })
+    );
+    // The push to About at 400–600, then the fade back to Home at 600–800.
+    savedAs([
+      { ...checkout, presses: [...checkout.presses, { node: "home" }] },
+    ]);
+    const { preview } = fakePreview();
+    act(() => current.set(preview));
+    act(() => openStage(SAVED));
+    show(<StageCanvas open={{ item: SAVED, view: "stage" }} />);
+    const screen = (page: string) =>
+      document.querySelector<HTMLElement>(`[data-player-page="${page}"]`);
+
+    act(() => useAnimations.setState({ time: 700 }));
+
+    expect(screen(HOME)?.style.visibility).toBe("visible");
+    expect(screen(ABOUT)?.style.visibility).toBe("visible");
+    expect(Number(screen(HOME)?.style.zIndex)).toBeGreaterThan(
+      Number(screen(ABOUT)?.style.zIndex)
+    );
+  });
+
   it("morphs on its player the elements both pages share, each from where it was to where it lands", async () => {
     /** Where each element is drawn, by its id: the title moves down and grows on About. */
     const rects: Record<string, Record<string, DOMRect>> = {
