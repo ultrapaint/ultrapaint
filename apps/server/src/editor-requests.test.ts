@@ -333,8 +333,7 @@ describe("the editor's requests on a project", () => {
         yield* client["edit.undo"]();
         const back = yield* client["canvas.get"]({ canvas: "" });
         assert.deepStrictEqual(back.animations, [checkout]);
-      }),
-    30_000
+      })
   );
 
   inProject(
@@ -357,8 +356,7 @@ describe("the editor's requests on a project", () => {
           renamed.animations?.map((a) => a.start),
           ["log-in.page.json"]
         );
-      }),
-    30_000
+      })
   );
 
   // Signed with the fixture's git user.

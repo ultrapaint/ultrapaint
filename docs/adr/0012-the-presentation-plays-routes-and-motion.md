@@ -8,9 +8,9 @@ Reanimated or Motion code that moves the same way.
 ## The presentation is the workspace where routes are clicked through
 
 The workspace is `"presentation"` in code, commands (`workspace:presentation`) and links
-(`?mode=presentation`), freeing "prototype" for motion. Old names still read: `?mode=prototype`,
-keys bound to `workspace:prototype` and `ultrapaint:prototype-device`. Nothing on the wire or in a
-page file was named after either. The presentation plays the design's motion as it is pressed
+(`?mode=presentation`); motion has a place of its own, Animations (below). Old names still read:
+`?mode=prototype`, keys bound to `workspace:prototype` and `ultrapaint:prototype-device`. Nothing
+on the wire or in a page file was named after either. The presentation plays the design's motion as it is pressed
 through (below).
 
 ## A track is a node's field, and an animation is what plays as one
@@ -152,8 +152,8 @@ The player resolves each element's tracks once against how the frame draws it at
 (`playRun`). A paused frame is exactly the frame played through, and the
 canvas, which measures elements when their attributes change, sees where a moving element is.
 Stopping puts each style back unless the canvas wrote it meanwhile. The editor loads no animation
-library. The cost: motion that depends on gestures, scroll or state is out of scope, and so are
-several timelines on one page.
+library. The cost: motion that depends on gestures, hover, scroll or state is out of scope; a
+track plays on its page entering, its page leaving or a press, and nothing else.
 
 ## The Animations place opens each animation on its Stage
 
@@ -172,7 +172,7 @@ real frames of the pages the animation passes through, in order and nothing else
 row as large as on the page canvas. Each page is drawn in the page's own frame, so what is
 selected and edited there is the page's and the Stage is never a copy that drifts; a page is
 therefore on a Stage once. What the animation does not move is dimmed by a stylesheet of the
-Stage's own (`stageCss`: each still node at a third of its own opacity), never written into the
+Stage's own (`stageCss`: each still node at 30% of its own opacity), never written into the
 design, and stays selectable: each animation dims by its own tracks, so a press's Stage dims what
 only the entrance moves. Its tools are select and pan. Its timeline is docked at the canvas's
 foot and plays the animation, a press's from the press. The URL names it (`?view=stage&item=<animation key>`), and Back to

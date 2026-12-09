@@ -2640,7 +2640,7 @@ describe("the tools for documents", () => {
       })
   );
   inAProject(
-    "sets what plays a track, a page leaving or a press, as the page's schema says (ADR 0012)",
+    "sets what plays a track, a page leaving or a press, and how a link changes the page, as the page's schema says (ADR 0012)",
     () =>
       Effect.gen(function* () {
         yield* pageAt("Cart", "/cart");
@@ -2649,6 +2649,9 @@ describe("the tools for documents", () => {
         );
         assert.include(schema, '"press"');
         assert.include(schema, "its delay counted from it");
+        for (const name of ['"pageChange"', '"push"', '"morph"', '"pairs"']) {
+          assert.include(schema, name);
+        }
         const toast = {
           delay: 100,
           from: { opacity: 0 },

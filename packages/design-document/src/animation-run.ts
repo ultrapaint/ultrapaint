@@ -211,7 +211,7 @@ export const NO_LINKS: RunLinks = {
 export interface PathStep {
   /** Ms after the part before it ends. */
   readonly after: number;
-  /** How the page changes, when it leads to a page. */
+  /** How the page changes, when it leads to another page: none to the page it is on. */
   readonly change: Change | null;
   /** Its place in the saved animation's presses. */
   readonly index: number;
@@ -240,7 +240,7 @@ export const pathOf = (
     const to = link ? links.pageOfLink(page, link) : null;
     steps.push({
       after: press.after ?? 0,
-      change: to !== null && node ? changeOfNode(node) : null,
+      change: to !== null && to !== page && node ? changeOfNode(node) : null,
       index,
       node: press.node,
       page,

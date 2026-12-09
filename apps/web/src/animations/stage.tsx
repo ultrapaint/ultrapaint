@@ -52,6 +52,7 @@ import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useFrameDefaults } from "../state/page-layout.ts";
 import { useCanvasPages, useRunLinks } from "../state/saved-animations.ts";
+import { CHANGE_SCREEN_MARK } from "./morph.ts";
 
 /** How much of itself an element the animation does not move keeps on the Stage. */
 export const STAGE_DIM = 0.3;
@@ -239,7 +240,7 @@ const StagePlayer = ({
           return page ? (
             <div
               className="absolute inset-0"
-              data-change-screen
+              {...CHANGE_SCREEN_MARK}
               data-player-page={id}
               key={id}
               ref={(el) => {
