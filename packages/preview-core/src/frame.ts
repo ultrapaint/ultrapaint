@@ -42,6 +42,7 @@ import {
 } from "./frame-host.ts";
 import { elementAt, type HitScope } from "./hit.ts";
 import { pictureOf } from "./picture.ts";
+import { cropOf } from "./picture-size.ts";
 import type {
   FrameRect,
   FrameRuntime,
@@ -865,20 +866,12 @@ const mountFrame = (
       pixelRatio,
       remote: input.remoteFiles,
     });
-    // A picture larger than a browser's canvas holds is drawn smaller than asked (snapdom keeps
-    // it inside the canvas's limits): cut at the scale it was drawn at.
-    const shrunk = whole.width < Math.floor(origin.width * pixelRatio) - 1;
-    const drawnRatio = shrunk ? whole.width / origin.width : pixelRatio;
-    const x = Math.max(0, Math.floor((node.x - origin.x) * drawnRatio));
-    const y = Math.max(0, Math.floor((node.y - origin.y) * drawnRatio));
-    const width = Math.min(whole.width - x, Math.ceil(node.width * drawnRatio));
-    const height = Math.min(
-      whole.height - y,
-      Math.ceil(node.height * drawnRatio)
-    );
-    if (width <= 0 || height <= 0) {
+    // Cut at the scale it was drawn at: a picture larger than a canvas holds is drawn smaller.
+    const crop = cropOf(node, origin, whole, pixelRatio);
+    if (!crop) {
       return null;
     }
+    const { height, width, x, y } = crop;
     const cut = document.createElement("canvas");
     cut.width = width;
     cut.height = height;
