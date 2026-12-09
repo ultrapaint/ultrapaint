@@ -114,6 +114,8 @@ const HOME = "main/home.page.json";
 const ABOUT = "main/about.page.json";
 const MAIN = frameIdOf("main");
 const CHANGE = changeFrameOf("main");
+/** The numbers of a style's value, a transform's or a filter's. */
+const NUMBERS = /-?[\d.]+/g;
 
 /** Straight in 300 ms: halfway at 150 ms. */
 const STRAIGHT = { curve: [0, 0, 1, 1], duration: 300, type: "ease" } as const;
@@ -408,6 +410,89 @@ describe("the presentation's motion", () => {
     press(["root", "buy"], "about.page.json");
     expect(usePresented.getState()).toEqual({ next: null, page: ABOUT });
     expect(el(MAIN, "title")?.style.opacity).toBe("");
+  });
+
+  it("morphs the elements both pages share across its two frames, and back going back", async () => {
+    // Buy morphs Home into About in 200 ms, Home's hero becoming About's title.
+    const morphing = {
+      ...homeRoot,
+      children: (
+        homeRoot as unknown as { children: DesignNode[] }
+      ).children.map((n) =>
+        n.id === "buy"
+          ? {
+              ...n,
+              pageChange: {
+                pairs: { hero: "title" },
+                style: "morph",
+                transition: { ...STRAIGHT, duration: 200 },
+              },
+            }
+          : n
+      ),
+    } as DesignNode;
+    useDocuments.setState({
+      docs: {
+        [ABOUT]: docOf(ABOUT, aboutRoot),
+        [HOME]: docOf(HOME, morphing),
+      },
+    });
+    // Home's hero is drawn at the top, About's title lower and larger.
+    const rects: Record<string, DOMRect> = {
+      [`${ABOUT} title`]: DOMRect.fromRect({ height: 40, width: 200, y: 100 }),
+      [`${HOME} hero`]: DOMRect.fromRect({ height: 20, width: 100 }),
+    };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        const { host } = this.getRootNode() as ShadowRoot;
+        const frame = host?.getAttribute("data-ed-frame-host");
+        const page = frame ? frames.drawn.get(frame) : null;
+        const doc = page === morphing ? HOME : ABOUT;
+        return (
+          rects[`${doc} ${this.getAttribute("data-ed-node")}`] ?? new DOMRect()
+        );
+      }
+    );
+    /** About's title about halfway from Home's hero to its own place: moved up, scaled down. */
+    const expectHalfway = (title: HTMLElement | null) => {
+      const [x, y, sx, sy] = (title?.style.transform.match(NUMBERS) ?? []).map(
+        Number
+      );
+      expect(x).toBe(0);
+      // A frame of the screen either side of halfway.
+      expect(Math.abs((y ?? 0) + 50)).toBeLessThan(8);
+      expect(sx).toBeCloseTo(0.75, 1);
+      expect(sy).toBeCloseTo(0.75, 1);
+    };
+    present();
+    await wait(400);
+    press(["root", "buy"], "about.page.json");
+
+    // Home's exit (100 ms), then halfway through the morph.
+    await wait(200);
+    expect(el(MAIN, "hero")?.style.visibility).toBe("hidden");
+    expectHalfway(el(CHANGE, "title"));
+    // What About does not share fades in as Home fades out under it.
+    const faded = Number(el(CHANGE, "back")?.style.filter.match(NUMBERS)?.[0]);
+    expect(faded).toBeCloseTo(0.5, 1);
+    expect(Number(screenOf(MAIN)?.style.opacity)).toBeCloseTo(1 - faded);
+    expect(screenOf(CHANGE)?.style.opacity).toBe("1");
+
+    await wait(800);
+    expect(usePresented.getState()).toEqual({ next: null, page: ABOUT });
+    expect(el(MAIN, "title")?.style.transform).toBe("");
+
+    // Back: About's title goes back to where Home's hero is, over Home.
+    press(["root", "back"], "back");
+    await wait(100);
+    expectHalfway(el(MAIN, "title"));
+    expect(el(CHANGE, "hero")?.style.visibility).toBe("hidden");
+    expect(Number(screenOf(CHANGE)?.style.zIndex)).toBeLessThan(
+      Number(screenOf(MAIN)?.style.zIndex)
+    );
+    await wait(500);
+    expect(usePresented.getState().page).toBe(HOME);
+    expect(el(MAIN, "hero")?.style.visibility).toBe("");
   });
 
   it("ends a page change at once on a press while it plays, the press otherwise dropped", async () => {

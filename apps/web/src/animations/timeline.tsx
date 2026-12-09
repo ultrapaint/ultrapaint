@@ -28,7 +28,6 @@ import {
   inRun,
   type PageSegment,
   type PressMark,
-  pageSegmentsOf,
   type Run,
   runOf,
 } from "@ultrapaint/design-document/animation-run";
@@ -67,7 +66,7 @@ import {
 } from "../state/saved-animations.ts";
 import { select } from "../state/selection.ts";
 import { animationLabel, pageOfFrame, useAnimationsFrame } from "./items.ts";
-import { type Playing, playRun } from "./player.ts";
+import { framesOfRun, type Playing, playRun } from "./player.ts";
 import { stageFramesOf } from "./stage.tsx";
 
 /** What the frame draws, while it is a page. */
@@ -142,9 +141,7 @@ const usePlayer = (
   reads.current = { framesOf, rootOf };
   const [drawnAnew, bindAgain] = useReducer((n: number) => n + 1, 0);
   // The frames the run plays in, one key: a run played in other frames binds again.
-  const frames = [
-    ...new Set(pageSegmentsOf(run).flatMap((s) => framesOf(s.page))),
-  ].join("\n");
+  const frames = framesOfRun(run, framesOf).join("\n");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: other frames, or a frame drawn anew, bind again.
   useEffect(() => {

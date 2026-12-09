@@ -645,6 +645,108 @@ describe("a saved animation", () => {
     expect(screen(ABOUT)?.style.transform).toBe("translate(0px, 0px)");
   });
 
+  it("morphs on its player the elements both pages share, each from where it was to where it lands", async () => {
+    /** Where each element is drawn, by its id: the title moves down and grows on About. */
+    const rects: Record<string, Record<string, DOMRect>> = {
+      [ABOUT]: {
+        title: DOMRect.fromRect({ height: 40, width: 200, x: 0, y: 100 }),
+      },
+      [HOME]: {
+        title: DOMRect.fromRect({ height: 20, width: 100, x: 0, y: 0 }),
+      },
+    };
+    // A preview that draws each page's elements in its frame's shadow root, where they are.
+    const { preview } = fakePreview();
+    const drawing: Preview = {
+      ...preview,
+      mountFrame: (host, options) => {
+        host.setAttribute("data-ed-frame-host", options.frame);
+        const shadow = host.attachShadow({ mode: "open" });
+        const runtime = preview.mountFrame(host, options);
+        return {
+          ...runtime,
+          render: (request: RenderRequest) => {
+            const page = options.frame.endsWith(":1") ? ABOUT : HOME;
+            shadow.replaceChildren(
+              ...(
+                (request.root?.type === "page" && request.root.children) ||
+                []
+              ).map((node) => {
+                const el = document.createElement("div");
+                el.setAttribute("data-ed-node", node.id);
+                const rect = rects[page]?.[node.id];
+                el.getBoundingClientRect = () => rect ?? new DOMRect();
+                return el;
+              })
+            );
+            runtime.render(request);
+          },
+        };
+      },
+    };
+    const morphing = (doc: DocumentState, change?: unknown): DocumentState => ({
+      ...doc,
+      root: {
+        ...doc.root,
+        children: (
+          doc.root as unknown as { children: { id: string }[] }
+        ).children.map((n) =>
+          n.id === "buy" ? { ...n, pageChange: change } : n
+        ),
+      } as unknown as DocumentState["root"],
+    });
+    useDocuments.setState({
+      docs: {
+        [ABOUT]: {
+          ...aboutDoc,
+          root: {
+            children: [
+              { id: "title", role: "heading", text: "Us", type: "text" },
+            ],
+            id: "root",
+            type: "page",
+          } as DocumentState["root"],
+        },
+        [HOME]: morphing(leadingDoc, {
+          style: "morph",
+          transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+        }),
+      },
+    });
+    act(() => current.set(drawing));
+    act(() => openStage(SAVED));
+    show(
+      <>
+        <StageCanvas open={{ item: SAVED, view: "stage" }} />
+        <StageTimeline />
+      </>
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const player = playerFrameOf(SAVED);
+    const drawnIn = (frame: string, id: string) =>
+      document
+        .querySelector(`[data-ed-frame-host="${frame}"]`)
+        ?.shadowRoot?.querySelector<HTMLElement>(`[data-ed-node="${id}"]`);
+
+    // Halfway through the morph (400–600 ms): Home's title hidden, About's on its way.
+    act(() => useAnimations.setState({ time: 500 }));
+    expect(drawnIn(`${player}:0`, "title")?.style.visibility).toBe("hidden");
+    expect(drawnIn(`${player}:1`, "title")?.style.transform).toBe(
+      "translate(0px, -50px) scale(0.75, 0.75)"
+    );
+    // On About's own frame, the Stage's page, nothing flies.
+    expect(drawnIn(ABOUT, "title")?.style.transform).toBe("");
+    const screen = (page: string) =>
+      document.querySelector<HTMLElement>(`[data-player-page="${page}"]`);
+    expect(screen(HOME)?.style.opacity).toBe("0.5");
+    expect(screen(ABOUT)?.style.opacity).toBe("1");
+
+    act(() => useAnimations.setState({ time: 600 }));
+    expect(drawnIn(`${player}:1`, "title")?.style.transform).toBe("");
+  });
+
   it("takes no selection in its player", () => {
     act(() => openStage(SAVED));
     act(() => select({ frame: `${playerFrameOf(SAVED)}:0`, nodeId: "hero" }));

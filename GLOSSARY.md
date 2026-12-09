@@ -153,11 +153,19 @@ refactor and the board view left.
   each press comes, and every change to it is one undo step (`canvas.setAnimations`).
 - **Page change**: how the page changes when a node's link to a page of the canvas is followed,
   its `pageChange` (ADR 0012; `contracts/animation.ts`, design-document's `page-change`,
-  `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a `direction`, or a morph
-  of `pairs`, played as a fade until morphs are matched; over a `transition`, the same at every
-  breakpoint. Played by the presentation when the link is followed and in reverse going back over
-  it. Set in the Presentation tab's **Page change**, written by the Code tab as a View
-  Transition or as Reanimated's entering and exiting (`page-change-code`).
+  `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a `direction`, or a
+  **morph**; over a `transition`, the same at every breakpoint. Played by the presentation when
+  the link is followed and in reverse going back over it, and on a saved animation's player. Set
+  in the Presentation tab's **Page change**, written by the Code tab as a View Transition or as
+  Reanimated's entering and exiting (`page-change-code`).
+- **Morph**: a page change that moves each element both pages share from where it was to where it
+  lands, the page left fading out and the rest of the next page fading in (ADR 0012;
+  design-document's `page-change`, `morphPairsOf`, `morphPoseAt`; the editor's
+  `animations/morph.ts`). The elements are paired by the link's `pairs` first (an element to one
+  of the next page, or to null for none), then by the same id, then by a name and type no other
+  element of either page has. Set per element in the Presentation tab's **Morphs into**; written
+  as a shared `view-transition-name` and Reanimated's `sharedTransitionTag`. _Avoid_: shared
+  element transition, smart animate.
 - **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
   field keeps its name; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
   `animationsOf`, `tracksOf`): how the element moves into or out of its designed state when its

@@ -18,10 +18,11 @@
  *   on the page left. A press on the page while its tracks play plays its own over them.
  *
  * The page the presentation shows is drawn in its frame (`usePresented`'s `page`), which takes
- * input. While a fade or a push plays, the page coming in (`next`) is drawn in the change frame,
- * over or under it as the change has them; once the change is over the presentation's frame draws
- * the page and the change frame is put away. A cut needs no change frame: the presentation's frame
- * draws the next page at once.
+ * input. While a fade, a push or a morph plays, the page coming in (`next`) is drawn in the change
+ * frame, over or under it as the change has them; once the change is over the presentation's frame
+ * draws the page and the change frame is put away. A morph moves the elements both pages share
+ * across the two frames (`playMorph`), once both are drawn. A cut needs no change frame: the
+ * presentation's frame draws the next page at once.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
@@ -48,7 +49,7 @@ import { motionReduced } from "../state/preferences.ts";
 import { frameOf } from "./editor-frame.ts";
 
 interface Presented {
-  /** The page coming in while a fade or a push plays, drawn in the change frame; else null. */
+  /** The page coming in while a fade, a push or a morph plays, in the change frame; else null. */
   readonly next: string | null;
   /** The page the presentation's frame draws; null for none. */
   readonly page: string | null;

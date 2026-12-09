@@ -14,7 +14,10 @@ import {
 import { pageComponentName } from "@ultrapaint/design-document/code";
 import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
-import { changeOfNode } from "@ultrapaint/design-document/page-change";
+import {
+  changeOfNode,
+  morphPairsOf,
+} from "@ultrapaint/design-document/page-change";
 import {
   reanimatedChangeCode,
   viewTransitionCode,
@@ -311,7 +314,8 @@ type ChangeTarget = "reanimated" | "web";
 /**
  * How pressing the node changes the page into the one its link leads to, as code (ADR 0012): a
  * View Transition for the web, Reanimated's entering and exiting for React Native, moving as the
- * Stage plays it. Only for a link to a page of the canvas.
+ * Stage plays it; a morph names each element both pages share alike on both. Only for a link to
+ * a page of the canvas.
  */
 const PageChangeCode = ({
   frame,
@@ -323,6 +327,7 @@ const PageChangeCode = ({
   const [target, setTarget] = useState<ChangeTarget>("reanimated");
   const canvas = useEditor((s) => s.canvas);
   const allPages = useProject((s) => s.pages);
+  const docs = useDocuments((d) => d.docs);
   const code = useMemo(() => {
     const pages = allPages.filter((p) => p.canvas === canvas);
     const to = node.link ? pageOfLink(pages, node.link) : null;
@@ -330,15 +335,27 @@ const PageChangeCode = ({
     if (!(node.link && to && from)) {
       return null;
     }
+    const change = changeOfNode(node);
+    // A morph's elements both pages share, each by its name on its page.
+    const left = rootOfFrame(docs, canvas, frame);
+    const next = docs[to.id]?.root;
+    const shared =
+      change.style === "morph" && left && next
+        ? morphPairsOf(change.pairs, left, next).map((p) => ({
+            from: nodeLabel(findNode(left, p.from) ?? left),
+            to: nodeLabel(findNode(next, p.to) ?? next),
+          }))
+        : [];
     const write =
       target === "reanimated" ? reanimatedChangeCode : viewTransitionCode;
-    return write(changeOfNode(node), {
+    return write(change, {
       href: to.route ?? node.link,
       page: from.name,
       pressed: nodeLabel(node),
+      shared,
       to: to.name,
     });
-  }, [allPages, canvas, frame, node, target]);
+  }, [allPages, canvas, docs, frame, node, target]);
   if (code === null) {
     return null;
   }

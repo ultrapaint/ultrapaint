@@ -3,8 +3,10 @@
  * Design (its look) and Code. A page's frame selected: its route, the URL the presentation serves it
  * at, or none while it is a draft. Elements of a page: where pressing them goes, mixed for a
  * mixed selection, and when that is a page, how the page changes into it (ADR 0012): a cut, a
- * fade or a push, with its direction and timing. Anything else, a node beside the pages or a part
- * of a variation, is not in the presentation, and the tab says what to select.
+ * fade, a push or a morph, with its direction and timing. An element of a page a link morphs from:
+ * what it morphs into on the next page, matched by the editor or set by hand. Anything else, a
+ * node beside the pages or a part of a variation, is not in the presentation, and the tab says
+ * what to select.
  */
 import type {
   PageChange,
@@ -13,10 +15,17 @@ import type {
 } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { Page } from "@ultrapaint/contracts/pages";
 import {
   DEFAULT_CHANGE_TRANSITION,
   DEFAULT_PUSH,
+  morphPairsOf,
 } from "@ultrapaint/design-document/page-change";
+import {
+  childrenOf,
+  findNode,
+  nodeLabel,
+} from "@ultrapaint/design-document/tree";
 import { pageOfLink } from "@ultrapaint/shared/link";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Route } from "lucide-react";
 import type { ReactNode } from "react";
@@ -31,13 +40,20 @@ import {
   WordsLinkNote,
   wordsLinkIn,
 } from "../components/link-field.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";
+import { drawnRootOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, useEditor } from "../state/editor.ts";
-import { frameRefOf, hasPresentationLinks } from "../state/frame-ref.ts";
+import {
+  frameRefOf,
+  hasPresentationLinks,
+  pageOfRef,
+} from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
+import { useCanvasPages } from "../state/saved-animations.ts";
 import { useInspected } from "../state/selection.ts";
 import { useVariations } from "../state/variations.ts";
 import { TransitionRows } from "./inspector-animation.tsx";
@@ -118,6 +134,7 @@ const STYLES: { label: string; value: PageChangeStyle }[] = [
   { label: "Cut", value: "cut" },
   { label: "Fade", value: "fade" },
   { label: "Push", value: "push" },
+  { label: "Morph", value: "morph" },
 ];
 
 const DIRECTIONS: { label: ReactNode; title: string; value: PushDirection }[] =
@@ -156,11 +173,6 @@ const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const style = sharedOf(nodes, (n) => n.pageChange?.style ?? "cut");
   const [first] = nodes;
   const change = first?.pageChange;
-  // An agent can set a morph; it is offered once its pairs can be.
-  const styles =
-    style === "morph"
-      ? [...STYLES, { label: "Morph", value: "morph" as const }]
-      : STYLES;
   return (
     <Section title="Page change">
       <Row fields={["pageChange"]} label="Style">
@@ -173,7 +185,7 @@ const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
               "Change page change"
             )
           }
-          options={styles}
+          options={STYLES}
           value={style === MIXED ? null : (style ?? "cut")}
         />
       </Row>
@@ -198,6 +210,168 @@ const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
           transition={change.transition ?? DEFAULT_CHANGE_TRANSITION}
         />
       ) : null}
+    </Section>
+  );
+};
+
+/** A link of a page that morphs into another page: the element pressed, and that page. */
+interface MorphLink {
+  readonly link: DesignNode;
+  readonly to: Page;
+}
+
+/** The links of page `page`, its root `root`, that morph into another page, in the tree's order. */
+const morphLinksOf = (
+  root: DesignNode,
+  page: string,
+  pages: readonly Page[]
+): MorphLink[] => {
+  const out: MorphLink[] = [];
+  const walk = (node: DesignNode) => {
+    const to =
+      node.link && node.pageChange?.style === "morph"
+        ? pageOfLink(pages, node.link)
+        : null;
+    if (to && to.id !== page) {
+      out.push({ link: node, to });
+    }
+    childrenOf(node).forEach(walk);
+  };
+  walk(root);
+  return out;
+};
+
+const AUTOMATIC = "auto";
+const NONE = "none";
+const NODE = "node:";
+
+/** The elements of a page, in the tree's order, the page itself left out. */
+const elementsIn = (root: DesignNode): DesignNode[] =>
+  childrenOf(root).flatMap((n) => [n, ...elementsIn(n)]);
+
+/**
+ * What the element `node` of the page left becomes on the page a morph link leads to: matched
+ * by the editor (Automatic, which names the match), none, or an element of that page picked by
+ * hand. Written as one of the link's `pairs`, a pick back to Automatic taking its pair out.
+ */
+const MorphRow = ({
+  frame,
+  label,
+  morph,
+  node,
+  root,
+}: {
+  frame: string;
+  label: string;
+  morph: MorphLink;
+  node: DesignNode;
+  root: DesignNode;
+}) => {
+  const next = useDocuments((d) =>
+    drawnRootOf(d.docs, useEditor.getState().canvas, morph.to.id)
+  );
+  const { link, to } = morph;
+  const pairs = link.pageChange?.pairs ?? {};
+  const { [node.id]: own, ...others } = pairs;
+  if (!next) {
+    return null;
+  }
+  const matched = morphPairsOf(others, root, next).find(
+    (p) => p.from === node.id
+  );
+  const match = matched ? findNode(next, matched.to) : undefined;
+  const elements = elementsIn(next);
+  const gone = typeof own === "string" && !elements.some((n) => n.id === own);
+  let value = AUTOMATIC;
+  if (own === null) {
+    value = NONE;
+  } else if (own !== undefined) {
+    value = `${NODE}${own}`;
+  }
+  const write = (v: string) => {
+    const kept: Record<string, string | null> = { ...others };
+    if (v === NONE) {
+      kept[node.id] = null;
+    } else if (v.startsWith(NODE)) {
+      kept[node.id] = v.slice(NODE.length);
+    }
+    const { pairs: _pairs, ...change } = link.pageChange ?? {
+      style: "morph" as const,
+    };
+    setChangeOf(
+      Object.keys(kept).length > 0 ? { ...change, pairs: kept } : change,
+      { frame, nodeId: link.id }
+    );
+  };
+  return (
+    <Row label={label}>
+      <OptionSelect
+        aria-label={`What it morphs into on ${to.name}`}
+        onChange={write}
+        options={[
+          {
+            label: match ? `Automatic: ${nodeLabel(match)}` : "Automatic: none",
+            value: AUTOMATIC,
+          },
+          { label: "None", value: NONE },
+          ...elements.map((n) => ({
+            group: to.name,
+            label: nodeLabel(n),
+            value: `${NODE}${n.id}`,
+          })),
+          ...(gone
+            ? [{ group: to.name, label: "A removed element", value }]
+            : []),
+        ]}
+        size="sm"
+        value={value}
+      />
+    </Row>
+  );
+};
+
+/** Writes a link's page change, the link not being the selection. */
+const setChangeOf = (
+  change: PageChange,
+  target: { frame: string; nodeId: string }
+) =>
+  updateSelection(
+    { pageChange: change as unknown as JsonValue },
+    "Change morph",
+    target
+  );
+
+/**
+ * What the selected element becomes on each page a link of its page morphs into (ADR 0012), a row
+ * per link, each named by the element pressed when there are several. Nothing when no link of
+ * the page morphs.
+ */
+const MorphSection = ({ frame, node }: { frame: string; node: DesignNode }) => {
+  const root = useDocuments((d) =>
+    rootOfFrame(d.docs, useEditor.getState().canvas, frame)
+  );
+  const page = pageOfRef(frameRefOf(frame));
+  const pages = useCanvasPages();
+  const links = root && page !== null ? morphLinksOf(root, page, pages) : [];
+  if (!root || links.length === 0) {
+    return null;
+  }
+  return (
+    <Section title="Morph">
+      {links.map((morph) => (
+        <MorphRow
+          frame={frame}
+          key={morph.link.id}
+          label={
+            links.length > 1
+              ? `Pressing ${nodeLabel(morph.link)}`
+              : "Morphs into"
+          }
+          morph={morph}
+          node={node}
+          root={root}
+        />
+      ))}
     </Section>
   );
 };
@@ -230,7 +404,12 @@ export const PresentationInspector = () => {
       nodes.length === 1 ? <RouteSection frame={frame} /> : <SeveralPages />;
   } else if (hasPresentationLinks(frameRefOf(frame))) {
     // Only a page's node is in the presentation: nothing would follow a link anywhere else.
-    shown = <LinkSection nodes={nodes} />;
+    shown = (
+      <>
+        <LinkSection nodes={nodes} />
+        {nodes.length === 1 ? <MorphSection frame={frame} node={node} /> : null}
+      </>
+    );
   }
   return (
     <InspectedKey.Provider

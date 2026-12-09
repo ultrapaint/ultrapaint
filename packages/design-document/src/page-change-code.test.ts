@@ -112,3 +112,70 @@ describe("reanimatedChangeCode", () => {
     expect(reanimatedChangeCode(CUT, names)).not.toContain("Animated.View");
   });
 });
+
+describe("a morph as code", () => {
+  const morph = changeOf({ style: "morph", transition: ease });
+  const shared = {
+    ...names,
+    shared: [
+      { from: "Photo", to: "Hero" },
+      { from: "Title", to: "Title" },
+      { from: "Title", to: "Heading" },
+      { from: "Root", to: "Root" },
+    ],
+  };
+
+  it("names each element both pages share the same on either page, its View Transition timed by the change", () => {
+    const code = viewTransitionCode(morph, shared);
+    expect(code).toContain("// Pressing Buy on Bag goes to Paid with a morph.");
+    expect(code).toContain('types: ["morph"]');
+    expect(code).toContain(
+      '// Photo on Bag and Hero on Paid: data-morph="photo"'
+    );
+    expect(code).toContain(
+      'html:active-view-transition-type(morph) [data-morph="photo"] { view-transition-name: photo; }'
+    );
+    // Two names alike, and one the root's, each made its own.
+    expect(code).toContain("view-transition-name: title; }");
+    expect(code).toContain("view-transition-name: title-2; }");
+    expect(code).toContain("view-transition-name: root-2; }");
+    expect(code).toContain(
+      "html:active-view-transition-type(morph)::view-transition-group(*),"
+    );
+    expect(code).toContain("animation-duration: 300ms;");
+  });
+
+  it("fades the pages when they share nothing", () => {
+    const code = viewTransitionCode(morph, names);
+    expect(code).toContain("with a morph, a fade as the pages share nothing");
+    expect(code).not.toContain("view-transition-name");
+  });
+
+  it("gives each shared element Reanimated's shared transition, tagged the same on both screens", () => {
+    const code = reanimatedChangeCode(morph, shared);
+    expect(code).toContain(
+      "const morph = SharedTransition.custom((values) => {"
+    );
+    expect(code).toContain(
+      "originX: withTiming(values.targetOriginX, { duration: 300, easing: Easing.bezier(0.22, 1, 0.36, 1) }),"
+    );
+    expect(code).toContain("// Photo");
+    expect(code).toContain("// Hero");
+    expect(
+      code.match(/sharedTransitionTag="photo" sharedTransitionStyle=\{morph\}/g)
+    ).toHaveLength(2);
+    expect(code).toContain("entering={FadeIn.duration(300)");
+  });
+
+  it("springs a shared transition on the editor's physics", () => {
+    const transition = { bounce: 0.2, duration: 500, type: "spring" } as const;
+    const { damping, stiffness } = springPhysics(transition);
+    const code = reanimatedChangeCode(
+      changeOf({ style: "morph", transition }),
+      shared
+    );
+    expect(code).toContain(
+      `width: withSpring(values.targetWidth, { damping: ${Number(damping.toFixed(2))}, mass: 1, stiffness: ${Number(stiffness.toFixed(2))} }),`
+    );
+  });
+});

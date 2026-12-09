@@ -258,3 +258,120 @@ describe("a link's page change (ADR 0012)", () => {
     expect(container.textContent).not.toContain("Page change");
   });
 });
+
+describe("a morph (ADR 0012)", () => {
+  /** Home's title morphs into Draft; Home's photo is matched with Draft's by name and type. */
+  const morphing = (pageChange: unknown = { style: "morph" }) => {
+    useDocuments.setState({
+      docs: {
+        [DRAFT]: pageDoc(DRAFT, [
+          { ...text("big"), name: "Photo" } as DesignNode,
+          text("lede"),
+        ]),
+        [HOME]: pageDoc(HOME, [
+          { ...text("title", DRAFT), pageChange } as DesignNode,
+          { ...text("photo"), name: "Photo" } as DesignNode,
+        ]),
+      },
+    });
+  };
+
+  /** The page changes sent, in order, with the node each was set on. */
+  const sent = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "documents.apply")
+      .flatMap(
+        (c) =>
+          (
+            c.input as {
+              edits: {
+                ops: { id?: string; set?: { pageChange?: unknown } }[];
+              }[];
+            }
+          ).edits
+      )
+      .flatMap((e) => e.ops)
+      .map((op) => [op.id, op.set?.pageChange]);
+
+  const settle = () =>
+    act(async () => {
+      await Promise.resolve();
+    });
+
+  const shown = () =>
+    container
+      .querySelector(
+        '[aria-label="What it morphs into on Draft"] [data-slot="select-value"]'
+      )
+      ?.textContent?.trim();
+
+  const pick = async (label: string) => {
+    act(() =>
+      container
+        .querySelector<HTMLElement>(
+          '[aria-label="What it morphs into on Draft"]'
+        )
+        ?.click()
+    );
+    await settle();
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find((o) => o.textContent === label);
+    if (!option) {
+      throw new Error(`No option ${label}`);
+    }
+    act(() => option.click());
+    await settle();
+  };
+
+  beforeEach(() => {
+    fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
+  });
+
+  it("is offered as a link's page change", () => {
+    morphing({ style: "fade" });
+    act(() => select({ frame: HOME, nodeId: "title" }));
+    const morph = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[aria-label="Page change"] button'
+      ),
+    ].find((b) => b.textContent === "Morph");
+    act(() => morph?.click());
+    expect(sent()).toEqual([["title", { style: "morph" }]]);
+  });
+
+  it("says what an element of the page morphs into, matched by the editor", () => {
+    morphing();
+    act(() => select({ frame: HOME, nodeId: "photo" }));
+    expect(rowOf("Morphs into")).toBeTruthy();
+    expect(shown()).toBe("Automatic: Photo");
+  });
+
+  it("pairs an element by hand, or with none, on the link that morphs", async () => {
+    morphing();
+    act(() => select({ frame: HOME, nodeId: "photo" }));
+    await pick("lede");
+    await pick("None");
+    expect(sent()).toEqual([
+      ["title", { pairs: { photo: "lede" }, style: "morph" }],
+      ["title", { pairs: { photo: null }, style: "morph" }],
+    ]);
+  });
+
+  it("shows a pair broken as None, and takes it out once Automatic is picked", async () => {
+    morphing({ pairs: { photo: null, title: "big" }, style: "morph" });
+    act(() => select({ frame: HOME, nodeId: "photo" }));
+    expect(shown()).toBe("None");
+    // Its match is the title's by hand now.
+    await pick("Automatic: none");
+    expect(sent()).toEqual([
+      ["title", { pairs: { title: "big" }, style: "morph" }],
+    ]);
+  });
+
+  it("is not shown on a page no link of which morphs", () => {
+    morphing({ style: "fade" });
+    act(() => select({ frame: HOME, nodeId: "photo" }));
+    expect(container.textContent).not.toContain("Morphs into");
+  });
+});
