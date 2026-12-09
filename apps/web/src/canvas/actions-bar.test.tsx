@@ -327,6 +327,18 @@ describe("the Actions bar", () => {
     );
   });
 
+  it("leaves the Enter that ends composing to the method where it comes as a method's key", () => {
+    show();
+    press("Actions");
+    type("にほん");
+    // Safari: composing is over by this key, which carries the code of a key the method took.
+    key("Enter", { keyCode: 229 });
+    expect(field()).not.toBeNull();
+    expect(fakeApi.calls.some((c) => c.method === "threads.create")).toBe(
+      false
+    );
+  });
+
   it("closes on Escape from the ask's button too", () => {
     show();
     press("Actions");

@@ -66,6 +66,7 @@ import { api } from "../state/connection.ts";
 import type { Selection } from "../state/editor.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
+import { isComposing } from "../state/send-key.ts";
 import { targetOf } from "../state/variations.ts";
 
 /**
@@ -247,7 +248,7 @@ const AskField = ({
     close();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isComposing(e)) {
       e.preventDefault();
       send();
     }
