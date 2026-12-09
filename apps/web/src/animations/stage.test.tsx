@@ -21,11 +21,17 @@ import {
   useBoard,
 } from "../state/board.ts";
 import { measureViewportWith } from "../state/camera.ts";
+import { useComments } from "../state/comments.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
 import { select } from "../state/selection.ts";
 import { readUrl } from "../state/url.ts";
+import {
+  openVariations,
+  useVariations,
+  variationFrameOf,
+} from "../state/variations.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { fakeBrowser } from "../testing/fake-browser.ts";
 import { AnimationsPanel } from "./panel.tsx";
@@ -172,6 +178,8 @@ const initialBoard = useBoard.getState();
 const initialDocuments = useDocuments.getState();
 const initialProject = useProject.getState();
 const initialClock = useAnimations.getState();
+const initialVariations = useVariations.getState();
+const initialComments = useComments.getState();
 
 beforeEach(() => {
   fakeApi.reset();
@@ -208,6 +216,8 @@ afterEach(() => {
   useDocuments.setState(initialDocuments, true);
   useProject.setState(initialProject, true);
   useAnimations.setState(initialClock, true);
+  useVariations.setState(initialVariations, true);
+  useComments.setState(initialComments, true);
 });
 
 describe("the Animations place", () => {
@@ -320,6 +330,105 @@ describe("a Stage", () => {
         .filter((t) => t === "Hi")
     ).toHaveLength(1);
     expect(timeline?.textContent).toContain("/ 300 ms");
+  });
+
+  it("says its pages are loading while none is laid out on the page canvas yet", () => {
+    act(() => useEditor.setState({ frames: {} }));
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+    expect(document.body.textContent).toContain("Loading its pages");
+
+    act(() =>
+      useEditor.setState({
+        frames: {
+          [HOME]: { height: 900, preset: "desktop", width: 1440, x: 0, y: 0 },
+        },
+      })
+    );
+
+    expect(document.body.textContent).not.toContain("Loading its pages");
+    expect(renders.map((r) => r.frame)).toContain(HOME);
+  });
+
+  it("pins the comments left on its page", () => {
+    act(() =>
+      useComments.setState({
+        comments: [
+          {
+            author: "Ada",
+            createdAt: 0,
+            element: null,
+            id: "c1",
+            kind: "comment",
+            nodeId: null,
+            page: "home.page.json",
+            replies: [],
+            resolved: false,
+            text: "Slower?",
+            updatedAt: 0,
+            view: null,
+            x: 40,
+            y: 60,
+          },
+        ],
+        visible: true,
+      })
+    );
+    const { preview } = fakePreview();
+    act(() => current.set(preview));
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+
+    expect(
+      document.querySelector('[aria-label="Comment by Ada: Slower?"]')
+    ).not.toBeNull();
+  });
+
+  it("draws an element's variations beside its page where the Stage draws it", () => {
+    act(() =>
+      useVariations.setState({
+        byDoc: {
+          [HOME]: {
+            hero: {
+              inUse: "original",
+              variations: [
+                { id: "original", name: "Original" },
+                {
+                  id: "big",
+                  name: "Big",
+                  tree: {
+                    id: "hero",
+                    role: "heading",
+                    text: "Hello",
+                    type: "text",
+                  },
+                },
+              ],
+            },
+          },
+        },
+        canvas: "main",
+      })
+    );
+    // Far to the right on the page canvas; first on the Stage.
+    const far = { height: 900, preset: "desktop" as const, width: 1440 };
+    act(() =>
+      useEditor.setState({ frames: { [HOME]: { ...far, x: 9000, y: 0 } } })
+    );
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+    const page = useBoard.getState().frames[HOME];
+    expect(page?.x).toBeLessThan(9000);
+
+    act(() => openVariations({ frame: HOME, nodeId: "hero" }));
+
+    const frame = variationFrameOf({ doc: HOME, node: "hero" }, "big");
+    expect(renders.map((r) => r.frame)).toContain(frame);
+    const big = document.querySelector<HTMLElement>('[data-variation="big"]');
+    const left = Number.parseFloat(big?.style.left ?? "");
+    expect(left).toBeGreaterThan((page?.x ?? 0) + (page?.width ?? 0));
+    expect(left).toBeLessThan(9000);
   });
 });
 

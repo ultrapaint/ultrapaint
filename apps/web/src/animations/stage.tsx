@@ -44,6 +44,7 @@ import { useFrameDrawing } from "../canvas/editor-frame.ts";
 import { Frame, FrameHeader, HEADER_NAME } from "../canvas/frame.tsx";
 import { pageRequest } from "../canvas/page-request.ts";
 import { PreviewSurface } from "../canvas/preview-surface.tsx";
+import { VariationsBeside } from "../canvas/variations-beside.tsx";
 import { useAnimations } from "../state/animations.ts";
 import {
   playerFrameOf,
@@ -56,6 +57,7 @@ import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useFrameDefaults } from "../state/page-layout.ts";
 import { useCanvasPages, useRunLinks } from "../state/saved-animations.ts";
+import { asideBy, useVariations } from "../state/variations.ts";
 import { CHANGE_SCREEN_MARK } from "./morph.ts";
 
 /** How much of itself an element the animation does not move keeps on the Stage. */
@@ -151,22 +153,27 @@ export const StageCanvas = ({ open }: { open: StagePlace }) => {
   }, [run, onStage, rootOf, layout, designSystem]);
   const player = animation?.kind === "saved" ? playerFrameOf(open.item) : null;
   const playerBox = player ? layout[player] : undefined;
+  // The frames in the way of an element's variations, drawn aside while they are open (ADR 0021).
+  const room = useVariations((s) => s.room);
+  // Read before any page is laid out: the page canvas's layout is still on its way.
+  const loading =
+    onStage.length > 0 && run !== null && !onStage.some((p) => layout[p.id]);
 
   return (
     <CanvasGround
       background="board"
       onContextMenu={(e) => e.preventDefault()}
       overlay={
-        onStage.length === 0 || run === null ? (
+        onStage.length === 0 || run === null || loading ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-body-small text-muted-foreground">
-            Nothing moves here
+            {loading ? "Loading its pages…" : "Nothing moves here"}
           </div>
         ) : null
       }
     >
       {player && playerBox && run ? (
         <StagePlayer
-          box={playerBox}
+          box={asideBy(playerBox, room[player])}
           frameId={player}
           pages={onStage}
           rootOf={rootOf}
@@ -179,7 +186,7 @@ export const StageCanvas = ({ open }: { open: StagePlace }) => {
           <Frame
             css={cssOf[page.id]}
             fixed
-            frame={box}
+            frame={asideBy(box, room[page.id])}
             frameId={page.id}
             key={page.id}
             onDragStart={fixedInPlace}
@@ -188,6 +195,7 @@ export const StageCanvas = ({ open }: { open: StagePlace }) => {
           />
         ) : null;
       })}
+      <VariationsBeside laidOut={layout} />
       <DragOverlay />
     </CanvasGround>
   );
