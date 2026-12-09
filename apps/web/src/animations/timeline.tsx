@@ -359,8 +359,15 @@ export const StageTimeline = () => {
   if (run === null) {
     return null;
   }
+  // Each animation its own timeline: another one opened starts afresh.
   return (
-    <RunTimeline framesOf={framesOf} rootOf={rootOf} run={run} title={title} />
+    <RunTimeline
+      framesOf={framesOf}
+      key={key}
+      rootOf={rootOf}
+      run={run}
+      title={title}
+    />
   );
 };
 
@@ -401,8 +408,16 @@ const RunTimeline = ({
       : null;
   const span = spanOf(run, solo ? soloRows : []);
   usePlayer(run, solo === null ? null : solo.id, framesOf, rootOf, span);
-  // An animation left, or one that no longer moves, stops the clock: the next starts paused.
-  useEffect(() => () => useAnimations.getState().pause(), []);
+  // An animation left, or one that no longer moves, stops the clock and plays nothing alone: the
+  // next starts paused, every element of it playing.
+  useEffect(
+    () => () => {
+      const clock = useAnimations.getState();
+      clock.pause();
+      clock.setSolo(null);
+    },
+    []
+  );
 
   const time = useAnimations((s) => Math.min(s.time, span.end));
   const isPlaying = useAnimations((s) => s.playing);

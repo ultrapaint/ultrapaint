@@ -395,6 +395,20 @@ describe("a press", () => {
     expect(rows).not.toContain("Hi");
     expect(timeline?.textContent).toContain("/ 400 ms");
   });
+  it("opens another Stage paused, with nothing played alone", () => {
+    act(() => useBoard.setState({ open: { item: ENTRANCE, view: "stage" } }));
+    show(<StageTimeline />);
+    act(() =>
+      useAnimations.setState({ playing: true, solo: "hero", time: 100 })
+    );
+
+    act(() => useBoard.setState({ open: { item: PRESS, view: "stage" } }));
+
+    expect(useAnimations.getState()).toMatchObject({
+      playing: false,
+      solo: null,
+    });
+  });
 });
 
 describe("Layers on a Stage", () => {
