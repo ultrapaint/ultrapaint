@@ -172,6 +172,40 @@ export const saveQueuedEdit = async (
 };
 
 /**
+ * Gives a prompt that could not be sent back to a thread's composer, ahead of what it holds, with
+ * its chips. While a queued prompt is edited there, it goes to what is set aside for that edit,
+ * which stays the queued prompt's own.
+ */
+export const giveBack = (
+  threadId: string,
+  text: string,
+  chips: readonly Chip[]
+) => {
+  const ahead = (current: string) =>
+    current === "" ? text : `${text}\n\n${current}`;
+  const joined = (held: readonly Chip[]) => {
+    const keys = new Set(held.map(chipKey));
+    return [...held, ...chips.filter((c) => !keys.has(chipKey(c)))];
+  };
+  const edit = useQueuedEdits.getState().byThread[threadId];
+  if (edit) {
+    const aside = {
+      chips: joined(edit.aside.chips),
+      text: ahead(edit.aside.text),
+    };
+    useQueuedEdits.setState((s) => ({
+      byThread: { ...s.byThread, [threadId]: { ...edit, aside } },
+    }));
+    return;
+  }
+  setDraft(threadId, ahead);
+  setChips(
+    threadId,
+    joined(useAttachments.getState().byThread[threadId] ?? [])
+  );
+};
+
+/**
  * A prompt sent while a queued prompt was opened for editing over it: what was sent is taken off
  * the draft set aside, and the edit is left as it is. Whether there was such an edit.
  */
