@@ -42,6 +42,7 @@ import {
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { elementsOf } from "@ultrapaint/preview-core/dom";
+import { readAsDesigned } from "@ultrapaint/preview-core/styles";
 import {
   channelsOf,
   elementOf,
@@ -90,6 +91,19 @@ const textNodesOf = (el: HTMLElement): Text[] => {
   return out;
 };
 
+/**
+ * An element's opacity as its design draws it: what a Stage dims it with is its frame's own
+ * stylesheet, which is no rest it moves from or to.
+ */
+const restOpacity = (el: HTMLElement) => {
+  const root = el.getRootNode();
+  const read = () => {
+    const { opacity } = getComputedStyle(el);
+    return opacity === "" ? 1 : Number(opacity);
+  };
+  return root instanceof ShadowRoot ? readAsDesigned(root, read) : read();
+};
+
 /** What an element is drawn with at rest, for each field an animation moves. */
 const designedOf = (el: HTMLElement) => {
   const style = getComputedStyle(el);
@@ -98,7 +112,7 @@ const designedOf = (el: HTMLElement) => {
     const value = (() => {
       switch (field) {
         case "opacity":
-          return style.opacity === "" ? 1 : Number(style.opacity);
+          return restOpacity(el);
         case "rotate":
           return style.rotate && style.rotate !== "none"
             ? Number.parseFloat(style.rotate)
