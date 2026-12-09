@@ -67,6 +67,34 @@ describe("animationItemsOf", () => {
     expect(aboutMotion?.tracks.map((t) => t.id)).toEqual(["card", "title"]);
   });
 
+  it("lists a page's presses, each said by the element pressed, then its exit, after its entrance", () => {
+    const cart = pageOf("main", "cart");
+    const on = (id: string, trigger: unknown): DesignNode =>
+      ({
+        ...fading(id),
+        animation: { ...(fading(id).animation as object), on: trigger },
+      }) as DesignNode;
+    const pressed = {
+      [cart.id]: stateOf(
+        cart,
+        rootWith([
+          { children: [], id: "buy", name: "Buy", type: "group" },
+          on("toast", { press: "buy" }),
+          on("hint", { press: "buy" }),
+          on("list", "leave"),
+          fading("title"),
+        ])
+      ),
+    };
+    const items = animationItemsOf([cart], pressed, "main");
+    expect(items.map((m) => [m.key, m.label])).toEqual([
+      ["entrance:main/cart.page.json", "Entrance"],
+      ["press:main/cart.page.json#buy", "Press Buy"],
+      ["exit:main/cart.page.json", "Exit"],
+    ]);
+    expect(items[1]?.tracks.map((t) => t.id)).toEqual(["toast", "hint"]);
+  });
+
   it("leaves out a page not read yet", () => {
     expect(animationItemsOf([pageOf("main", "unread")], docs, "main")).toEqual(
       []

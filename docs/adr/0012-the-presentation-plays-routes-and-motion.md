@@ -25,13 +25,24 @@ or keyframe object is stored: the timeline is the tracks, ordered by start (`tra
 read it from the schema's descriptions; the design skill speaks the web's terms and `skillTerms`
 translates them.
 
-An **animation** is what plays as one, an item of the Animations place; for now a page's
-**entrance**, its tracks played as the page starts, named `entrance:<page id>` (`animationKey`).
-One module turns an animation into its **run**: design-document's `animation-run` (`runOf`), its
-segments in order, each a page and the tracks that play there from a time of the run, and the
-pose of each element at any time of it (`segmentPoseAt`). The Stage, the timeline and the player
-draw from the run and keep no timing of their own, so an animation that passes through several
-pages is the same shape as an entrance.
+Each track has a **trigger**, its `on`: left out, its page entering, so every track written before
+triggers keeps playing as it did and nothing is converted; `"leave"`, its page being left; or
+`{ press: <node id> }`, a press of an element of the same page, itself among them. Its `delay`
+counts from its trigger. Hover, gestures and scroll-linked motion are not triggers: an agent writes
+them as a note beside the page, and the briefing tells it that a press or a page leaving is a
+track's `on` instead.
+
+An **animation** is what plays as one, an item of the Animations place: a page's **entrance**
+(`entrance:<page id>`), a **press** on a page (`press:<page id>#<node id>`), the tracks one
+element's press sets off, played from the press, or a page's **exit** (`exit:<page id>`), its
+leaving tracks, listed so they can be tuned on a Stage of their own (`animationKey`,
+`animationsOfPage`). One module turns an animation into its **run**: design-document's
+`animation-run` (`runOf`), its segments in order, each a page and the tracks one trigger sets off
+there from a time of the run, and the pose of each element at any time of it (`segmentPoseAt`).
+A run is built from the animation's parts (`partsOf`), each a trigger on a page; an animation has
+one part, its own trigger on its page. The Stage, the timeline and the player draw from the run
+and keep no timing of their own, so an animation that passes through several pages is the same
+shape as an entrance.
 
 ## One spring draws the same curve in the editor, Reanimated and Motion
 
@@ -54,11 +65,14 @@ several timelines on one page.
 ## The Animations place opens each animation on its Stage
 
 Animations is a rail place (`leftTab` `"animations"`; keys bound to `panel:prototype` read as
-`panel:animations`). Its panel lists the canvas's animations, each page that moves as its
-entrance, with its animated elements, since most pages have none. On the page canvas the place
-plays one page: the one the selection is in, or the page the editor is on. While that page moves,
-its timeline is docked at the canvas's foot: the one place whose opening adds to the main area
-(ADR 0016); a page where nothing moves has none.
+`panel:animations`). Its panel lists the canvas's animations, for each page its entrance, each
+press said by the element pressed ("Press Buy") and its exit, with their animated elements, since
+most pages have none. On the page canvas the place plays one page's entrance: the page the
+selection is in, or the page the editor is on. While that page has one, its timeline is docked at
+the canvas's foot: the one place whose opening adds to the main area (ADR 0016); a page where
+nothing moves as it enters has none. The Design tab sets a track's trigger in **Plays in**, said
+as the list says its animation: Entrance, Exit, or Press and an element of the page, from a menu
+of the page's elements.
 
 Opening an item shows its **Stage** in the page canvas's place, a third surface (ADR 0016): the
 real frames of the pages the animation passes through, in order and nothing else, laid out in a
@@ -66,8 +80,9 @@ row as large as on the page canvas. Each page is drawn in the page's own frame, 
 selected and edited there is the page's and the Stage is never a copy that drifts; a page is
 therefore on a Stage once. What the animation does not move is dimmed by a stylesheet of the
 Stage's own (`stageCss`: each still node at a third of its own opacity), never written into the
-design, and stays selectable. Its tools are select and pan. Its timeline is docked at the canvas's
-foot and plays the animation. The URL names it (`?view=stage&item=<animation key>`), and Back to
+design, and stays selectable: each animation dims by its own tracks, so a press's Stage dims what
+only the entrance moves. Its tools are select and pan. Its timeline is docked at the canvas's
+foot and plays the animation, a press's from the press. The URL names it (`?view=stage&item=<animation key>`), and Back to
 canvas, Escape with nothing selected and the browser's history leave it as they leave a board.
 Layers on a Stage lists the Stage's pages alone; **Show all layers** (`showAllLayers`) lists the
 canvas's whole tree as on the page canvas, and each Stage opens without it. A layer of a page on
@@ -82,5 +97,14 @@ values. Edits in the place change the design as anywhere else.
 Reanimated (`withTiming` stop to stop or `withSpring`, `withRepeat`, `interpolate`,
 `interpolateColor`) or Motion (`animate` on a motion value, `useTransform`). Sizes, colours and
 `at` ends are written as measured on the frame. Where several tracks hold one field, the code
-reads the one whose progress left 0 last, so a mirrored play that returns exactly to 0 hands its
-fields back to an earlier track, where the editor keeps them with the one that started last.
+reads the one whose progress left 0 last, a press's after the entrance's, so a mirrored play that
+returns exactly to 0 hands its fields back to an earlier track, where the editor keeps them with
+the one that started last.
+
+Each trigger is written as the app sets it off: entering plays as the screen does; a press's
+tracks are a `play()` the pressed element's `onPress` (Reanimated) or `onClick` (Motion) calls,
+named after it when several elements' presses move the element; leaving tracks are the element's
+exit, Reanimated's `exiting` layout animation and Motion's `exit` inside `AnimatePresence`, each
+field animated through its own stops on the track that holds it. An exit animates styles only, a
+text's words left out of it; Reanimated's `exiting` leaves out a repeat's gap, and Motion's `exit`
+a spring's stops, since it springs between two values only.

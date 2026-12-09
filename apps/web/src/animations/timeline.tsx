@@ -1,8 +1,8 @@
 /**
  * The Animations place's timeline (ADR 0012), docked at the foot of the canvas: on a Stage, its
- * animation's; on the page canvas, the entrance of the page the selection is in, while that page
- * moves. It is drawn from the animation's run (design-document's `animation-run`): its clock and
- * one row per track, each at its segment's time. Play, pause, a frame back or forward (← →, Shift
+ * animation's (an entrance, a press from the press, or an exit); on the page canvas, the entrance
+ * of the page the selection is in, when it has one. It is drawn from the animation's run
+ * (design-document's `animation-run`): its clock and one row per track, each at its segment's time. Play, pause, a frame back or forward (← →, Shift
  * for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag on a bar
  * moves its delay, and on its end its duration, one undo step when let go. Each row selects its
  * element, and its Solo, shown on the selected element's row, plays that element alone, looped;
@@ -54,7 +54,7 @@ import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
 import { select } from "../state/selection.ts";
-import { pageOfFrame, useAnimationsFrame } from "./items.ts";
+import { animationLabel, pageOfFrame, useAnimationsFrame } from "./items.ts";
 import { type Playing, playRun } from "./player.ts";
 
 /** What the frame draws, while it is a page. */
@@ -292,8 +292,9 @@ export const Timeline = () => {
 };
 
 /**
- * On a Stage, its animation's timeline: each of its pages read as the page canvas draws it, and
- * played in its own frame, which is the page's.
+ * On a Stage, its animation's timeline, headed by its page and what it is there ("Home · Press
+ * Buy"): each of its pages read as the page canvas draws it, and played in its own frame, which is
+ * the page's.
  */
 export const StageTimeline = () => {
   const key = useBoard((s) => stageOpen(s.open)?.item ?? null);
@@ -314,7 +315,11 @@ export const StageTimeline = () => {
     () => (animation ? runOf(animation, rootOf) : null),
     [animation, rootOf]
   );
-  const title = usePageName(animation?.page ?? null);
+  const pageName = usePageName(animation?.page ?? null);
+  const title =
+    animation && pageName !== null
+      ? `${pageName} · ${animationLabel(animation, rootOf(animation.page))}`
+      : pageName;
   if (run === null) {
     return null;
   }

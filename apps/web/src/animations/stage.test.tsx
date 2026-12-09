@@ -272,13 +272,87 @@ describe("a Stage", () => {
     act(() => useBoard.setState({ open: { item: ENTRANCE, view: "stage" } }));
     show(<StageTimeline />);
     const timeline = document.querySelector('section[aria-label="Timeline"]');
-    expect(timeline?.querySelector("h3")?.textContent).toBe("Home");
+    expect(timeline?.querySelector("h3")?.textContent).toBe("Home · Entrance");
     expect(
       [...(timeline?.querySelectorAll("button") ?? [])]
         .map((b) => b.textContent)
         .filter((t) => t === "Hi")
     ).toHaveLength(1);
     expect(timeline?.textContent).toContain("/ 300 ms");
+  });
+});
+
+describe("a press", () => {
+  const PRESS = `press:${HOME}#buy`;
+  /** Home, with a Buy button whose press brings in a toast 100 ms after it. */
+  const pressDoc: DocumentState = {
+    ...homeDoc,
+    root: {
+      ...homeDoc.root,
+      children: [
+        ...(homeDoc.root as unknown as { children: unknown[] }).children,
+        { id: "buy", role: "paragraph", text: "Buy", type: "text" },
+        {
+          animation: {
+            delay: 100,
+            from: { opacity: 0 },
+            on: { press: "buy" },
+            transition: { duration: 300, type: "ease" },
+          },
+          id: "toast",
+          role: "paragraph",
+          text: "Added",
+          type: "text",
+        },
+      ],
+    } as DocumentState["root"],
+  };
+
+  beforeEach(() => {
+    useDocuments.setState({ docs: { [ABOUT]: aboutDoc, [HOME]: pressDoc } });
+  });
+
+  it("is listed after its page's entrance, said by the element pressed", () => {
+    show(<AnimationsPanel />);
+    expect(button("Press Buy").textContent).toBe("HomePress Buy");
+    const items = [...document.querySelectorAll("section")].map((s) =>
+      s.getAttribute("aria-label")
+    );
+    expect(items).toEqual(["Home, Entrance", "Home, Press Buy"]);
+  });
+
+  it("opens its own Stage", () => {
+    show(<AnimationsPanel />);
+
+    act(() => button("Press Buy").click());
+
+    expect(useBoard.getState().open).toEqual({ item: PRESS, view: "stage" });
+    expect(readUrl().board).toEqual({ item: PRESS, view: "stage" });
+  });
+
+  it("dims on its Stage what the press does not move, the entrance's movers among them", () => {
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    act(() => openStage(PRESS));
+    show(<StageCanvas open={{ item: PRESS, view: "stage" }} />);
+
+    const css = renders.at(-1)?.request.css;
+    expect(css).toContain('[data-ed-node="hero"]{opacity:0.3!important}');
+    expect(css).toContain('[data-ed-node="buy"]{opacity:0.3!important}');
+    expect(css).not.toContain('"toast"');
+  });
+
+  it("plays its tracks on its Stage's timeline from the press", () => {
+    act(() => useBoard.setState({ open: { item: PRESS, view: "stage" } }));
+    show(<StageTimeline />);
+    const timeline = document.querySelector('section[aria-label="Timeline"]');
+    expect(timeline?.querySelector("h3")?.textContent).toBe("Home · Press Buy");
+    const rows = [...(timeline?.querySelectorAll("button") ?? [])].map(
+      (b) => b.textContent
+    );
+    expect(rows).toContain("Added");
+    expect(rows).not.toContain("Hi");
+    expect(timeline?.textContent).toContain("/ 400 ms");
   });
 });
 

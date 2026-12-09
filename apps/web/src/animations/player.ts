@@ -469,11 +469,21 @@ const playSegment = (
   const ends = new Map<string, Measured>();
   // Every element is resolved at rest before any is drawn: an anchor is a designed place.
   const movers: Mover[] = found.map(({ el, id, list }) => {
-    const resolved = resolveOn(root, el, list);
+    // Every track of the node, whatever sets it off, for its code; the segment's for its moves.
+    const every = resolveOn(
+      root,
+      el,
+      animationsOf(findNode(page, id)?.animation).map((animation, index) => ({
+        animation,
+        index,
+      }))
+    );
+    const played = new Set(list.map((a) => a.index));
+    const resolved = every.filter((r) => played.has(r.index));
     const style = getComputedStyle(el);
     const format = numberFormatOf(el.textContent ?? "");
     if (!ends.has(id)) {
-      ends.set(id, { count: format, resolved });
+      ends.set(id, { count: format, resolved: every });
     }
     return {
       el,

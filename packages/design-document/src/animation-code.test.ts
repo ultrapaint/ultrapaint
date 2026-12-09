@@ -217,3 +217,149 @@ describe("Motion (ADR 0012)", () => {
     );
   });
 });
+
+describe("a track's trigger in the code (ADR 0012)", () => {
+  const ease = {
+    curve: [0, 0, 1, 1] as [number, number, number, number],
+    duration: 200,
+    type: "ease" as const,
+  };
+  const easing = "easing: Easing.bezier(0, 0, 1, 1)";
+  const leaving: Animation = {
+    on: "leave",
+    to: { opacity: 0, y: 24 },
+    transition: ease,
+  };
+  const pressed = (press: string, delay = 0): Animation => ({
+    delay,
+    from: { opacity: 0 },
+    on: { press },
+    transition: ease,
+  });
+  const nameOf = (id: string) =>
+    ({ back: "Back", buy: "Buy button" })[id] ?? undefined;
+
+  it("writes a leaving track as Reanimated's exiting, from where it rests to its end", () => {
+    const code = reanimatedCode("Toast", resolved([leaving]));
+    expect(code).toContain("const toastExiting = () => {");
+    expect(code).toContain('  "worklet";');
+    expect(code).toContain(
+      "    initialValues: { opacity: 1, transform: [{ translateY: 0 }] },"
+    );
+    expect(code).toContain(
+      `    animations: { opacity: withTiming(0, { duration: 200, ${easing} }), transform: [{ translateY: withTiming(24, { duration: 200, ${easing} }) }] },`
+    );
+    expect(code).toContain("exiting={toastExiting}");
+    expect(code).not.toContain("useSharedValue");
+    expect(code).not.toContain("When the screen plays");
+  });
+
+  it("writes a leaving track as Motion's exit, inside AnimatePresence", () => {
+    const code = motionCode("Toast", resolved([leaving]));
+    expect(code).toContain("AnimatePresence");
+    expect(code).toContain(
+      "<motion.div exit={{ opacity: [1, 0], y: [0, 24], transition: { duration: 0.2, ease: [0, 0, 1, 1] } }}></motion.div>"
+    );
+    expect(code).not.toContain("useEffect");
+  });
+
+  it("gives each field of an exit its own transition when its tracks differ", () => {
+    const code = motionCode(
+      "Toast",
+      resolved([
+        leaving,
+        { on: "leave", to: { opacity: 0 }, transition: { type: "instant" } },
+      ])
+    );
+    expect(code).toContain(
+      "transition: { opacity: { duration: 0 }, y: { duration: 0.2, ease: [0, 0, 1, 1] } }"
+    );
+  });
+
+  it("plays a press's tracks from a play() the pressed element's onPress calls, in Reanimated", () => {
+    const code = reanimatedCode("Toast", resolved([pressed("buy", 100)]), {
+      nameOf,
+    });
+    expect(code).toContain("const toast = useSharedValue(0);");
+    expect(code).toContain("// Buy button's onPress calls it:");
+    expect(code).toContain(
+      [
+        "const play = () => {",
+        "  toast.value = 0;",
+        `  toast.value = withDelay(100, withTiming(1, { duration: 200, ${easing} }));`,
+        "};",
+      ].join("\n")
+    );
+    expect(code).not.toContain("When the screen plays");
+  });
+
+  it("plays a press's tracks from a play() the pressed element's onClick calls, in Motion", () => {
+    const code = motionCode("Toast", resolved([pressed("buy")]), { nameOf });
+    expect(code).toContain("// Buy button's onClick calls it:");
+    expect(code).toContain(
+      [
+        "const play = () => {",
+        "  toast.set(0);",
+        "  animate(toast, 1, { duration: 0.2, ease: [0, 0, 1, 1] });",
+        "};",
+      ].join("\n")
+    );
+    expect(code).not.toContain("useEffect");
+  });
+
+  it("names a play() for each element whose press moves it", () => {
+    const code = reanimatedCode(
+      "Toast",
+      resolved([pressed("buy"), pressed("back")]),
+      { nameOf }
+    );
+    expect(code).toContain("const playBuyButton = () => {");
+    expect(code).toContain("const playBack = () => {");
+  });
+
+  it("names apart two pressed elements of one name", () => {
+    const code = reanimatedCode(
+      "Toast",
+      resolved([pressed("buy"), pressed("buy2")]),
+      { nameOf: () => "Buy" }
+    );
+    expect(code).toContain("const playBuy = () => {");
+    expect(code).toContain("const playBuy2 = () => {");
+  });
+
+  it("springs an exit in Motion from where it rests to its end, its stops left out", () => {
+    const code = motionCode(
+      "Toast",
+      resolved([
+        {
+          on: "leave",
+          to: { opacity: 0 },
+          transition: { type: "spring" },
+          via: [{ opacity: 0.8, time: 0.5 }],
+        },
+      ])
+    );
+    expect(code).toContain(
+      'exit={{ opacity: [1, 0], transition: { type: "spring"'
+    );
+  });
+
+  it("gives a field to a press once pressed, over an entering track started later", () => {
+    const code = reanimatedCode(
+      "Toast",
+      resolved([
+        {
+          delay: 300,
+          from: { opacity: 0 },
+          transition: ease,
+        },
+        pressed("buy"),
+      ]),
+      { nameOf }
+    );
+    expect(code).toContain(
+      "opacity: toast2.value !== 0 ? interpolate(toast2.value, [0, 1], [0, 1], Extrapolation.CLAMP) : interpolate(toast1.value, [0, 1], [0, 1], Extrapolation.CLAMP)"
+    );
+    expect(code).toContain("// When the screen plays:\ntoast1.value =");
+  });
+});

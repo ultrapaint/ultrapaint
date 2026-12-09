@@ -4,12 +4,16 @@ import {
   animationsOf,
   bezierAt,
   curves,
+  ENTERING,
   springAt,
   springPhysics,
   springSettleMs,
+  type Trigger,
   timelineLength,
   tracksOf,
+  triggerOf,
   withAnimationAt,
+  withTrigger,
 } from "./animation.ts";
 
 describe("springPhysics", () => {
@@ -104,6 +108,62 @@ describe("tracksOf", () => {
       ["Coins", 300, 500],
     ]);
     expect(timelineLength(tracks)).toBe(500);
+  });
+
+  it("lists the tracks one trigger sets off, each timed from it, an untriggered one on entering", () => {
+    const ease = { duration: 200, type: "ease" as const };
+    const triggered: PageNode = {
+      children: [
+        {
+          animation: [
+            { transition: ease },
+            { delay: 50, on: { press: "buy" }, transition: ease },
+            { on: "leave", transition: ease },
+          ],
+          children: [],
+          id: "toast",
+          name: "Toast",
+          type: "row",
+        },
+        {
+          animation: { on: { press: "back" }, transition: ease },
+          children: [],
+          id: "menu",
+          name: "Menu",
+          type: "row",
+        },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const said = (trigger?: Trigger) =>
+      tracksOf(triggered, trigger).map((t) => [t.name, t.start]);
+    expect(said(ENTERING)).toEqual([["Toast 1", 0]]);
+    expect(said({ kind: "press", node: "buy" })).toEqual([["Toast 2", 50]]);
+    expect(said({ kind: "leave" })).toEqual([["Toast 3", 0]]);
+    expect(said({ kind: "press", node: "nothing" })).toEqual([]);
+    expect(tracksOf(triggered).map((t) => t.trigger)).toEqual([
+      ENTERING,
+      { kind: "leave" },
+      { kind: "press", node: "back" },
+      { kind: "press", node: "buy" },
+    ]);
+  });
+});
+
+describe("a track's trigger", () => {
+  const fade = { transition: { duration: 200, type: "ease" as const } };
+
+  it("is written as its on, none for entering, and read back", () => {
+    for (const trigger of [
+      ENTERING,
+      { kind: "leave" } as const,
+      { kind: "press", node: "buy" } as const,
+    ]) {
+      const set = withTrigger({ ...fade, on: "leave" }, trigger);
+      expect(triggerOf(set)).toEqual(trigger);
+    }
+    expect(withTrigger({ ...fade, on: "leave" }, ENTERING)).toEqual(fade);
   });
 });
 

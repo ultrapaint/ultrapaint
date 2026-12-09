@@ -2640,6 +2640,50 @@ describe("the tools for documents", () => {
       })
   );
   inAProject(
+    "sets what plays a track, a page leaving or a press, as the page's schema says (ADR 0012)",
+    () =>
+      Effect.gen(function* () {
+        yield* pageAt("Cart", "/cart");
+        const schema = JSON.stringify(
+          (yield* tool("get_document_format", {})).schema
+        );
+        assert.include(schema, '"press"');
+        assert.include(schema, "its delay counted from it");
+        const toast = {
+          delay: 100,
+          from: { opacity: 0 },
+          on: { press: "buy" },
+          transition: { duration: 300, type: "ease" },
+        };
+        yield* tool("apply_operations", {
+          ops: [
+            inserted({
+              id: "buy",
+              role: "paragraph",
+              text: "Buy",
+              type: "text",
+            }),
+            inserted({
+              animation: [toast, { ...toast, on: "leave" }],
+              id: "toast",
+              role: "paragraph",
+              text: "Added",
+              type: "text",
+            }),
+          ],
+          route: "/cart",
+        });
+        const { document } = yield* tool("read_page", {
+          node: "/cart#toast",
+          route: "/cart",
+        });
+        assert.deepStrictEqual(
+          (document as { animation?: unknown }).animation,
+          [toast, { ...toast, on: "leave" }]
+        );
+      })
+  );
+  inAProject(
     "cases, wraps and cuts a text to its lines, as the page's schema says, and on a text only",
     () =>
       Effect.gen(function* () {

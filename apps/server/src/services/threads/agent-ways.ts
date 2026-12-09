@@ -289,7 +289,7 @@ drawn on every instance at once.`,
 shown on the canvas at once and undoable by the user, and ${ONLY_THROUGH_TOOLS}
 ${TOOLS.set_frame} sizes and moves frames, ${TOOLS.apply_operations} changes a page's tree or an app component's, and
 ${handoffCall("change")} a component's properties and a system component's look. A node's animation is
-how it moves when its page plays, one or a list, set as any field (its shape in ${TOOLS.get_document_format}). Tools name a page by
+how it moves when its page enters, when it is left or when an element of it is pressed, one or a list, set as any field (its shape in ${TOOLS.get_document_format}). Tools name a page by
 its URL, or its file when it has none; a node reference the user pastes (/orders#c_8x2k1q,
 drafts.page.json#c_8x2k1q) is a page and a node id. Before changing
 nodes, pass their ids to ${TOOLS.focus} with a few words as action, so the user watches you work;
