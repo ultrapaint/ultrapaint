@@ -322,6 +322,35 @@ describe("Copy as", () => {
     }
   });
 
+  it("shows at each PNG the size it comes out at, rounded up, once the frame has drawn it", () => {
+    const pictured = { height: 900.2, width: 1440 };
+    const hintsOf = (f: NodeFacts) =>
+      all(nodeEntries(f)).flatMap((e) =>
+        e.kind === "item" && (e.action as Action).kind === "copyPng"
+          ? [e.hint]
+          : []
+      );
+    expect(hintsOf(facts({ pictured }))).toEqual([
+      "1440 × 901",
+      "2880 × 1801",
+      "4320 × 2701",
+      "5760 × 3601",
+    ]);
+    expect(hintsOf(facts())).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // Greyed out, a PNG has no size to show.
+    expect(hintsOf(facts({ hidden: true, pictured }))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("greys PNG out when every node it acts on is hidden", () => {
     expect(pngsGreyed(nodeEntries(facts({ hidden: true })))).toEqual([
       true,

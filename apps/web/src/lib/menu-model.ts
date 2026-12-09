@@ -36,6 +36,8 @@ export interface Item<A> {
   command?: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** A word or a value shown at the item's end, where a command shows its keys. */
+  hint?: string;
   kind: "item";
   label: string;
 }
@@ -220,6 +222,11 @@ export interface NodeFacts {
   node: DesignNode;
   /** It is inside something other than a page's root, which Select parent goes to. */
   parentSelectable: boolean;
+  /**
+   * The size of what Copy as › PNG pictures: the outermost of the nodes it acts on, as one box,
+   * as the frame draws them. Absent when the frame has not drawn them.
+   */
+  pictured?: PicturedSize | undefined;
   siblings: number;
   /** The nodes can go into one new container: one node, or siblings. */
   wrappable: boolean;
@@ -320,16 +327,34 @@ const copyCodeEntry: Entry<NodeAction> = {
 export const PNG_SCALES = [1, 2, 3, 4] as const;
 export type PngScale = (typeof PNG_SCALES)[number];
 
-/** Copy as (ADR 0010): the formats something is copied in, a list a format at a time. */
+/** The size of what Copy as › PNG pictures, in CSS pixels. */
+export interface PicturedSize {
+  height: number;
+  width: number;
+}
+
+/**
+ * A PNG item's size at its scale, as the picture comes out: `2880 × 1800`. A picture larger than
+ * the browser's canvas holds comes out smaller, which the toast tells.
+ */
+export const pngSizeAt = (size: PicturedSize, scale: number) =>
+  `${Math.ceil(size.width * scale)} × ${Math.ceil(size.height * scale)}`;
+
+/**
+ * Copy as (ADR 0010): the formats something is copied in, a list a format at a time. Each PNG
+ * shows the size it comes out at, when the frame has drawn what it pictures.
+ */
 const copyAsOf = <A>(
   entries: readonly (Entry<A> | false)[],
-  pngDisabled: boolean
+  pngDisabled: boolean,
+  pictured: PicturedSize | undefined
 ): Entry<A> => ({
   entries: tidy<A>([
     ...entries,
     ...PNG_SCALES.map((scale) =>
       item({ kind: "copyPng", scale } as A, `PNG ${scale}×`, {
         disabled: pngDisabled,
+        ...(pictured && !pngDisabled && { hint: pngSizeAt(pictured, scale) }),
       })
     ),
   ]),
@@ -347,7 +372,8 @@ const copyAsOf = <A>(
 const copyAsEntry = (f: NodeFacts): Entry<NodeAction> =>
   copyAsOf<NodeAction>(
     [f.frame.kind !== "board" && f.layer !== true && copyCodeEntry],
-    f.hidden
+    f.hidden,
+    f.pictured
   );
 
 /**
@@ -579,6 +605,8 @@ interface PageFacts {
    * Copy as › PNG (ADR 0010).
    */
   onCanvas: boolean;
+  /** The size of the page as its frame draws it, which Copy as › PNG pictures; absent undrawn. */
+  pictured?: PicturedSize | undefined;
   preset: ViewportPreset | null;
   /** The URL it serves in the presentation; absent when it has none. */
   route?: string;
@@ -712,7 +740,7 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
     // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in
     // the element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
     // keyboard); its code has its own items. One frame makes one picture.
-    f.onCanvas && copyAsOf<PageAction>([], f.count > 1),
+    f.onCanvas && copyAsOf<PageAction>([], f.count > 1, f.pictured),
     item({ kind: "exportScreens" }, "Export screens…"),
     separator,
     item({ kind: "delete" }, "Delete page", { destructive: true }),
