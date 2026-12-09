@@ -1009,8 +1009,10 @@ refactor and the board view left.
   real frames of the pages it passes through, in order and nothing else, each in the page's own
   frame so what is selected and edited there is the page's. What the animation does not move is
   dimmed by a stylesheet of the Stage's own (`stageCss`, `stillIn`), never written into the
-  design, and still selected and edited. Its timeline plays the animation. Back to canvas, Escape
-  and the browser's history leave it as they leave a board view.
+  design, and still selected and edited. Its timeline plays the animation. Layers lists its pages
+  alone until **Show all layers** lists the canvas's whole tree, a layer not on the Stage shown on
+  the page canvas when it is picked. Back to canvas, Escape and the browser's history leave it as
+  they leave a board view.
 - **Timeline**: the Animations place's player under the canvas's toolbar
   (`animations/timeline.tsx`), drawn from an animation's run: on a Stage, its animation's; on the
   page canvas, the page it plays while it moves. Named after its page: play, steps of a frame or

@@ -10,8 +10,9 @@ import type {
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Layers } from "../panels/layers.tsx";
 import { useAnimations } from "../state/animations.ts";
-import { stageOpen, useBoard } from "../state/board.ts";
+import { openStage, stageOpen, useBoard } from "../state/board.ts";
 import { measureViewportWith } from "../state/camera.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -278,5 +279,84 @@ describe("a Stage", () => {
         .filter((t) => t === "Hi")
     ).toHaveLength(1);
     expect(timeline?.textContent).toContain("/ 300 ms");
+  });
+});
+
+describe("Layers on a Stage", () => {
+  /** The tree's row named `name`. */
+  const row = (name: string) => {
+    const found = [
+      ...document.querySelectorAll<HTMLElement>("[role=treeitem]"),
+    ].find((r) => r.textContent?.trim().startsWith(name));
+    if (!found) {
+      throw new Error(`No row ${name}`);
+    }
+    // The row's line takes the click, the treeitem around it the keys.
+    return found.querySelector<HTMLElement>("div") ?? found;
+  };
+  const allLayers = () =>
+    document.querySelector<HTMLElement>('[role="switch"]');
+
+  beforeEach(() => {
+    useDocuments.setState({ loaded: true });
+  });
+
+  it("lists the Stage's pages alone, and every layer of the canvas once asked", () => {
+    act(() => openStage(ENTRANCE));
+    show(<Layers />);
+    expect(document.body.textContent).toContain("Show all layers");
+    expect(allLayers()?.getAttribute("aria-checked")).toBe("false");
+    expect(document.body.textContent).toContain("Home");
+    expect(document.body.textContent).not.toContain("About");
+    // No page is added from a Stage.
+    expect(document.querySelector('[aria-label="New page"]')).toBeNull();
+
+    act(() => allLayers()?.click());
+
+    expect(useBoard.getState().allLayers).toBe(true);
+    expect(document.body.textContent).toContain("About");
+  });
+
+  it("selects a layer of a page on the Stage there, and leaves the Stage for one that is not", async () => {
+    act(() => openStage(ENTRANCE));
+    show(<Layers />);
+    act(() => allLayers()?.click());
+
+    act(() => row("Welcome").click());
+    expect(useEditor.getState().selection).toEqual({
+      frame: HOME,
+      nodeId: "title",
+    });
+    expect(stageOpen(useBoard.getState().open)?.item).toBe(ENTRANCE);
+
+    await act(async () => row("About").click());
+    expect(useBoard.getState().open).toBeNull();
+    expect(readUrl().board).toBeNull();
+    expect(useEditor.getState().selection).toEqual({
+      frame: ABOUT,
+      nodeId: "root",
+    });
+    // In view: the camera glides to the page, fitted into the viewport.
+    await vi.waitFor(() =>
+      expect(useEditor.getState().view).toEqual({
+        x: -1015,
+        y: 159.375,
+        zoom: 0.6875,
+      })
+    );
+  });
+
+  it("opens each Stage on its own pages", () => {
+    act(() => openStage(ENTRANCE));
+    show(<Layers />);
+    act(() => allLayers()?.click());
+    act(() => row("About").click());
+    expect(useBoard.getState().open).toBeNull();
+
+    act(() => openStage(ENTRANCE));
+
+    expect(useBoard.getState().allLayers).toBe(false);
+    expect(allLayers()?.getAttribute("aria-checked")).toBe("false");
+    expect(document.body.textContent).not.toContain("About");
   });
 });

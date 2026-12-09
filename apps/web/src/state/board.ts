@@ -105,6 +105,11 @@ interface Left {
 }
 
 interface BoardStore {
+  /**
+   * Whether Layers on the Stage lists the canvas's whole tree rather than the Stage's pages alone
+   * (ADR 0012): each Stage opens on its own pages.
+   */
+  allLayers: boolean;
   /** The boards of the item open, by frame id, and how they are laid out: the board canvas says. */
   boards: {
     readonly direction: BoardDirection;
@@ -136,6 +141,7 @@ interface BoardStore {
 const NO_BOARDS: BoardStore["boards"] = { direction: "column", ids: [] };
 
 export const useBoard = create<BoardStore>(() => ({
+  allLayers: false,
   boards: NO_BOARDS,
   cameras: {},
   fitting: null,
@@ -299,6 +305,7 @@ export const openBoard = (place: ViewPlace, history: History = "push") => {
   const saved = cameras[boardKey(place)];
   const view = saved ?? firstView();
   useBoard.setState({
+    allLayers: false,
     boards: NO_BOARDS,
     cameras,
     fitting: saved ? null : { key: boardKey(place), view },
@@ -528,6 +535,19 @@ export const fitBoardsWhenLaidOut = () => {
     stop();
     stopWaitingFit = null;
   };
+};
+
+/** Layers on the Stage lists the canvas's whole tree, or the Stage's pages alone (ADR 0012). */
+export const showAllLayers = (all: boolean) =>
+  useBoard.setState({ allLayers: all });
+
+/**
+ * Whether a frame is the page canvas's and not the Stage's, while a Stage is open: what is picked
+ * in it is shown on the page canvas (ADR 0012).
+ */
+export const offStage = (frame: string) => {
+  const { frames, open } = useBoard.getState();
+  return stageOpen(open) !== null && frames[frame] === undefined;
 };
 
 /** Opens the Stage of the animation `key` names (`animationKey`). */

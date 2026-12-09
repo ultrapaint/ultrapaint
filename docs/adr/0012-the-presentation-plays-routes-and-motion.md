@@ -69,6 +69,10 @@ Stage's own (`stageCss`: each still node at a third of its own opacity), never w
 design, and stays selectable. Its tools are select and pan. Its timeline is docked at the canvas's
 foot and plays the animation. The URL names it (`?view=stage&item=<animation key>`), and Back to
 canvas, Escape with nothing selected and the browser's history leave it as they leave a board.
+Layers on a Stage lists the Stage's pages alone; **Show all layers** (`showAllLayers`) lists the
+canvas's whole tree as on the page canvas, and each Stage opens without it. A layer of a page on
+the Stage is selected there; one that is not (`offStage`) is shown on the page canvas, the Stage
+left for it as Back to canvas leaves it, selected and brought into view (`reveal`).
 
 Values are typed in number fields (`number-field.tsx`), never range sliders, as tuning needs exact
 values. Edits in the place change the design as anywhere else.
