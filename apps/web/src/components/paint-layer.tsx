@@ -6,11 +6,17 @@
  *
  * A step of the opening never wipes it, and neither does the desktop app's tab giving its start
  * page's place to the editor's page once the server is up, both of the app's own origin: the
- * start page leaves its paint in the tab's session storage, and the editor's splash
- * (`index.html`'s, then React's) takes it up as it has dried since.
+ * start page leaves its paint in the tab's session storage, and the editor page's first frame
+ * (`index.html`) takes it up as it has dried since and paints on while the editor's code
+ * arrives. React's splash then takes that layer up as it is (`takeFirstFrame`), the stroke being
+ * laid included.
  */
-import { type RefObject, useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
+/*
+ * The values below, the stroke's width included, are copied in `index.html`'s first frame, which
+ * paints before this code arrives: a change to one is made there too.
+ */
 /** How much of the paint dries each frame. */
 const DRYING = 0.035;
 /** A pause longer than this starts a new stroke: the pointer was lifted, or left. */
@@ -58,16 +64,44 @@ interface Point {
   readonly y: number;
 }
 
-export const PaintLayer = ({
-  over,
-}: {
-  /** The element the pointer paints over; the layer fills it. */
-  readonly over: RefObject<HTMLElement | null>;
-}) => {
+interface Stroke {
+  readonly a: Point;
+  readonly b: Point;
+  readonly width: number;
+}
+
+/** What the editor page's first frame painted before React's splash took its place. */
+interface FirstFramePaint {
+  /** The start page's paint, when the first frame had not drawn its picture yet. */
+  readonly carried: CarriedPaint | null;
+  readonly last: Point | null;
+  /** When paint was last laid there, on the frames' clock, which is this page's too. */
+  readonly lastPainted: number;
+  readonly layer: HTMLCanvasElement;
+  /** Strokes laid since its last frame. */
+  readonly strokes: readonly Stroke[];
+}
+
+/**
+ * Takes up the layer `index.html`'s first frame painted on, once: it stops painting there. None
+ * on a page without that frame (the start page), or once taken.
+ */
+const takeFirstFrame = (): FirstFramePaint | null =>
+  (
+    globalThis as {
+      ultrapaintFirstFramePaint?: { take: () => FirstFramePaint };
+    }
+  ).ultrapaintFirstFramePaint?.take() ?? null;
+
+/** The pointer paints over the element the layer is placed in, which the layer fills. */
+export const PaintLayer = () => {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const area = over.current;
+  // Before the first paint: the first frame's layer is gone from the page with React's first
+  // render, and its paint shows on this one from the same frame.
+  useLayoutEffect(() => {
     const layer = canvas.current;
+    // Its parent, not a ref to it: a parent's ref is set after its children's layout effects.
+    const area = layer?.parentElement;
     const ctx = layer?.getContext("2d");
     if (!(area && layer && ctx)) {
       return;
@@ -85,10 +119,15 @@ export const PaintLayer = ({
     resize();
     window.addEventListener("resize", resize);
 
-    let last: Point | null = null;
+    const first = takeFirstFrame();
+    let last: Point | null = first?.last ?? null;
     // When paint was last laid, on the frames' clock: never, so far.
-    let lastPainted = Number.NEGATIVE_INFINITY;
-    const carried = takeCarried();
+    let lastPainted = first?.lastPainted ?? Number.NEGATIVE_INFINITY;
+    const strokes: Stroke[] = [...(first?.strokes ?? [])];
+    if (first && first.layer.width > 0 && first.layer.height > 0) {
+      ctx.drawImage(first.layer, 0, 0, width, height);
+    }
+    const carried = first ? first.carried : takeCarried();
     if (carried) {
       const image = new Image();
       image.onload = () => {
@@ -122,7 +161,6 @@ export const PaintLayer = ({
       }
     };
     window.addEventListener("pagehide", keep);
-    const strokes: { a: Point; b: Point; width: number }[] = [];
     const move = (event: PointerEvent) => {
       if ((event.target as Element | null)?.closest("button")) {
         last = null;
@@ -185,7 +223,7 @@ export const PaintLayer = ({
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerleave", leave);
     };
-  }, [over]);
+  }, []);
   return (
     <canvas
       aria-hidden

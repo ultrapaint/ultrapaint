@@ -474,7 +474,7 @@ export const OpeningSplash = ({
       role="dialog"
       tabIndex={-1}
     >
-      <PaintLayer over={area} />
+      <PaintLayer />
       {/* Where the static splash of `index.html` draws it all, the header, and in the desktop app
           the bar, the steps and the footer: React's takes its place without a jump. A change to
           what this draws, or to the values above, is made there too. */}
