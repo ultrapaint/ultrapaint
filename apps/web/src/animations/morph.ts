@@ -30,6 +30,9 @@ import { channelsOf, elementOf, type Keeper, lengthOf } from "./drawn.ts";
  */
 export const CHANGE_SCREEN = "data-change-screen";
 
+/** The props that mark a screen as `CHANGE_SCREEN` says. */
+export const CHANGE_SCREEN_MARK = { [CHANGE_SCREEN]: "" } as const;
+
 /** A frame drawn in a screen: its host, the shadow root it draws its page in, and the screen. */
 interface Placed {
   readonly frame: string;

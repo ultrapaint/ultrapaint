@@ -31,6 +31,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { CHANGE_SCREEN_MARK } from "../animations/morph.ts";
 import { IconButton } from "../components/icon-button.tsx";
 import { followLink } from "../lib/links.ts";
 import { basePageOf, editPageUrl, isDraft } from "../lib/page-actions.ts";
@@ -358,7 +359,7 @@ const ChangeScreen = ({
     <div
       aria-hidden
       className="pointer-events-none absolute inset-0"
-      data-change-screen
+      {...CHANGE_SCREEN_MARK}
       inert
       ref={screen}
       style={{ visibility: "hidden" }}
@@ -470,7 +471,7 @@ export const Presentation = () => {
             {canvas === null ? null : (
               <div
                 className="absolute inset-0"
-                data-change-screen
+                {...CHANGE_SCREEN_MARK}
                 ref={mainScreen}
               >
                 <PreviewSurface

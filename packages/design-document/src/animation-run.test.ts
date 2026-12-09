@@ -371,6 +371,24 @@ describe("a saved animation", () => {
     ).toEqual([BAG]);
   });
 
+  it("stays on its page, with no exit and no change, for a press that leads to the page it is on", () => {
+    const looping = pageWith([
+      fadingOn("list", "leave", 50),
+      linking("top", "bag.page.json", {
+        style: "fade",
+        transition: { duration: 250, type: "ease" },
+      }),
+    ]);
+    const run = runOf(savedOf("loop"), () => looping, {
+      pageOfLink: () => BAG,
+      saved: () => ({ presses: [{ node: "top" }], start: BAG }),
+    });
+    expect(run?.pages).toEqual([BAG]);
+    expect(run?.presses.map((p) => p.node)).toEqual(["top"]);
+    expect(run && changesOf(run)).toEqual([]);
+    expect(pagesIn(run).map((s) => s.on.kind)).toEqual([]);
+  });
+
   it("keeps a cut as a page change of no length, which a person sees at once", () => {
     const cutting = pageWith([linking("go", "paid.page.json")]);
     const run = runOf(savedOf("s"), (page) => (page === BAG ? cutting : paid), {

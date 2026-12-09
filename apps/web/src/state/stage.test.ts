@@ -58,6 +58,8 @@ const pageDoc = (doc: string): DocumentState => ({
 const initial = useEditor.getState();
 const initialBoard = useBoard.getState();
 const initialProject = useProject.getState();
+const initialDocuments = useDocuments.getState();
+let hideViewport: () => void = () => undefined;
 
 beforeEach(() => {
   fakeApi.reset();
@@ -80,11 +82,19 @@ beforeEach(() => {
     docs: { [ABOUT]: pageDoc(ABOUT), [HOME]: pageDoc(HOME) },
   });
   fakeBrowser.visit("/?canvas=main");
-  measureViewportWith(() => ({ height: 800, width: 1000, x: 300 }));
+  hideViewport = measureViewportWith(() => ({
+    height: 800,
+    width: 1000,
+    x: 300,
+  }));
 });
 
 afterEach(() => {
   leaveBoard("none");
+  hideViewport();
+  useBoard.setState(initialBoard, true);
+  useEditor.setState(initial, true);
+  useDocuments.setState(initialDocuments, true);
   useProject.setState(initialProject, true);
 });
 
