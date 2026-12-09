@@ -2,16 +2,25 @@
  * The Actions bar: the tools' row turned into one field, where every command the editor has is
  * searched by name and anything else typed is asked of an agent. ⌘K and the Actions button open
  * it; Escape, a run, an ask or a click elsewhere turn it back into the tools. The list floats over
- * it: before anything is typed, the commands run last, then every command in its group (ADR 0016).
- * An ask starts a chat of its own, the selection attached while its chip is kept; the person typed
- * and sent the prompt, so it runs (ADR 0002).
+ * it, in two tabs (ADR 0016). All: before anything is typed, the commands run last, prompts
+ * suggested for the selection, then every command in its group; typed, the commands and
+ * components found. Assets: the Library's components, inserted where the Library's click inserts.
+ * An ask goes to a new chat, or to the chat open in the left panel when the person says so, the
+ * selection attached while its chip is kept; the person typed and sent the prompt, so it runs
+ * (ADR 0002). A suggestion only fills the field.
  */
+import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
+import type { Thread } from "@ultrapaint/contracts/threads";
+import { newInstance } from "@ultrapaint/design-document/factories";
+import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import {
   ArrowUp,
+  Component,
   FileText,
   LayoutGrid,
   type LucideIcon,
   MessageSquare,
+  MessageSquarePlus,
   Plus,
   Search,
   Sparkles,
@@ -19,6 +28,7 @@ import {
 } from "lucide-react";
 import {
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -39,22 +49,29 @@ import {
 } from "../components/context-menu-host.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { railItems } from "../components/rail.tsx";
-import { useSelectedChip } from "../lib/add-to-chat.ts";
 import {
   type ActionRow,
-  actionCommands,
+  type ActionTab,
   actionRows,
-  type Command,
-} from "../lib/commands.ts";
+} from "../lib/action-rows.ts";
+import { useSelectedChip } from "../lib/add-to-chat.ts";
+import { agentSuggestions } from "../lib/agent-suggestions.ts";
+import { actionCommands, type Command } from "../lib/commands.ts";
 import { chordLabel, isMac } from "../lib/keys.ts";
+import { insertComponent } from "../lib/menu-actions.ts";
+import { insertTarget } from "../lib/node-actions.ts";
 import {
   closeActions,
   RECENT_LIMIT,
   rememberAction,
   useActions,
 } from "../state/actions.ts";
+import { useAgents } from "../state/agents.ts";
 import { type Chip, chipOfSelection } from "../state/attachments.ts";
+import { boardOpen, openBoard, useBoard } from "../state/board.ts";
+import { useComponents } from "../state/components.ts";
 import { type LeftTab, useEditor } from "../state/editor.ts";
+import { useRecentComponents } from "../state/recent-components.ts";
 import { askWithChips } from "./ask-agent.tsx";
 
 /** A key on a row or in the legend: a cap with a hairline, which holds on a filled row too. */
@@ -87,7 +104,7 @@ const commandIcon = (command: Command): LucideIcon | undefined => {
   return KINDS[kind];
 };
 
-const rowId = (row: ActionRow) => `action-${row.key}`;
+const rowId = (row: ActionRow) => `action-${encodeURIComponent(row.key)}`;
 
 const rowClass = (active: boolean, destructive = false) =>
   cn(
@@ -103,97 +120,183 @@ const iconClass = (active: boolean, destructive = false) =>
     active && !destructive && "text-foreground"
   );
 
+/** What is said at a row's right, in the muted small face. */
+const Aside = ({ children }: { children: ReactNode }) => (
+  <span className="max-w-40 shrink-0 truncate font-body-small text-muted-foreground">
+    {children}
+  </span>
+);
+
 interface RowProps {
   active: boolean;
+  id: string;
   onPick: () => void;
   onPointerMove: () => void;
 }
 
-const CommandRow = ({
+/** A row of the list: an option the field's arrows reach, its active one lit. */
+const Row = ({
   active,
-  command,
-  grouped,
+  children,
+  destructive,
   id,
+  name,
   onPick,
   onPointerMove,
-}: RowProps & { command: Command; grouped: boolean; id: string }) => {
-  const icon = commandIcon(command);
-  return (
-    // biome-ignore lint/a11y/useFocusableInteractive: the field keeps the focus; the active row is its aria-activedescendant.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the field's arrows and Enter are the keys.
-    <div
-      aria-selected={active}
-      className={rowClass(active, command.destructive)}
-      data-command={command.id}
-      id={id}
-      onClick={onPick}
-      onPointerMove={onPointerMove}
-      role="option"
-    >
-      <span className={iconClass(active, command.destructive)}>
-        {icon ? <Glyph icon={icon} /> : null}
-      </span>
-      <CutText className="min-w-0 flex-1 truncate">{command.title}</CutText>
-      {command.detail ? (
-        <span className="max-w-40 shrink-0 truncate font-body-small text-muted-foreground">
-          {command.detail}
-        </span>
-      ) : null}
-      {grouped ? null : (
-        <span className="shrink-0 font-body-small text-muted-foreground">
-          {command.group}
-        </span>
-      )}
-      {command.keys ? <Kbd className={KEY_CAP}>{command.keys}</Kbd> : null}
-    </div>
-  );
-};
-
-/** Asking an agent what is typed: the last row of a search, the only one when nothing is found. */
-const AskRow = ({
-  active,
-  id,
-  onPick,
-  onPointerMove,
-  query,
-}: RowProps & { id: string; query: string }) => (
+}: RowProps & { children: ReactNode; destructive?: boolean; name: string }) => (
   // biome-ignore lint/a11y/useFocusableInteractive: the field keeps the focus; the active row is its aria-activedescendant.
   // biome-ignore lint/a11y/useKeyWithClickEvents: the field's arrows and Enter are the keys.
   <div
     aria-selected={active}
-    className={rowClass(active)}
-    data-command="ask"
+    className={rowClass(active, destructive)}
+    data-command={name}
     id={id}
     onClick={onPick}
     onPointerMove={onPointerMove}
     role="option"
   >
-    <span className={cn(iconClass(active), "text-brand")}>
+    {children}
+  </div>
+);
+
+const CommandRow = ({
+  command,
+  grouped,
+  ...props
+}: RowProps & { command: Command; grouped: boolean }) => {
+  const icon = commandIcon(command);
+  return (
+    <Row {...props} destructive={command.destructive} name={command.id}>
+      <span className={iconClass(props.active, command.destructive)}>
+        {icon ? <Glyph icon={icon} /> : null}
+      </span>
+      <CutText className="min-w-0 flex-1 truncate">{command.title}</CutText>
+      {command.detail ? <Aside>{command.detail}</Aside> : null}
+      {grouped ? null : <Aside>{command.group}</Aside>}
+      {command.keys ? <Kbd className={KEY_CAP}>{command.keys}</Kbd> : null}
+    </Row>
+  );
+};
+
+/** A component of the Library's: its category in Assets, what it is in a search of All. */
+const ComponentRow = ({
+  component,
+  grouped,
+  tab,
+  ...props
+}: RowProps & {
+  component: ComponentMeta;
+  grouped: boolean;
+  tab: ActionTab;
+}) => (
+  <Row {...props} name={`component:${component.name}`}>
+    <span className={cn(iconClass(props.active), "text-component")}>
+      <Component />
+    </span>
+    <CutText className="min-w-0 flex-1 truncate">{component.name}</CutText>
+    {tab === "assets" || grouped ? (
+      <Aside>{component.category}</Aside>
+    ) : (
+      <Aside>Component</Aside>
+    )}
+  </Row>
+);
+
+/** A prompt suggested for the selection: picked, it fills the field. */
+const SuggestionRow = ({ text, ...props }: RowProps & { text: string }) => (
+  <Row {...props} name="suggestion">
+    <span className={cn(iconClass(props.active), "text-brand")}>
+      <Sparkles />
+    </span>
+    <CutText className="min-w-0 flex-1 truncate">{text}</CutText>
+  </Row>
+);
+
+/** Asking an agent what is typed: the last row of a search, the only one when nothing is found. */
+const AskRow = ({
+  query,
+  where,
+  ...props
+}: RowProps & { query: string; where: string }) => (
+  <Row {...props} name="ask">
+    <span className={cn(iconClass(props.active), "text-brand")}>
       <Sparkles />
     </span>
     <span className="shrink-0">Ask an agent</span>
     <span className="min-w-0 flex-1 truncate text-muted-foreground">
       “{query.trim()}”
     </span>
+    <Aside>{where}</Aside>
     <Kbd className={KEY_CAP}>{ASK_KEYS}</Kbd>
-  </div>
+  </Row>
 );
 
+/** What Enter does to each kind of row, at the list's foot. */
+const ENTER_DOES: Record<ActionRow["kind"], string> = {
+  ask: "Ask",
+  command: "Run",
+  component: "Insert",
+  suggestion: "Use",
+};
+
 /** What the keys do, at the list's foot. */
-const Legend = ({ asking }: { asking: boolean }) => (
+const Legend = ({ current }: { current: ActionRow | undefined }) => (
   <div className="flex h-9 shrink-0 items-center gap-4 border-t px-3 font-body-small text-muted-foreground">
     <span className="flex items-center gap-1.5">
       <Kbd className={KEY_CAP}>↑↓</Kbd>
       Move
     </span>
-    <span className="flex items-center gap-1.5">
-      <Kbd className={KEY_CAP}>↵</Kbd>
-      {asking ? "Ask" : "Run"}
-    </span>
+    {current ? (
+      <span className="flex items-center gap-1.5">
+        <Kbd className={KEY_CAP}>↵</Kbd>
+        {ENTER_DOES[current.kind]}
+      </span>
+    ) : null}
     <span className="flex items-center gap-1.5">
       <Kbd className={KEY_CAP}>Esc</Kbd>
       Close
     </span>
+  </div>
+);
+
+const TABS: readonly { id: ActionTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "assets", label: "Assets" },
+];
+
+/** All or Assets, over the list. The field keeps the focus: a press here does not take it. */
+const Tabs = ({
+  onChange,
+  tab,
+}: {
+  onChange: (tab: ActionTab) => void;
+  tab: ActionTab;
+}) => (
+  <div
+    aria-label="What to search"
+    className="flex h-10 shrink-0 items-center gap-1 border-b px-2"
+    role="tablist"
+  >
+    {TABS.map((t) => (
+      <button
+        aria-controls="action-list"
+        aria-selected={tab === t.id}
+        className={cn(
+          "h-7 rounded-md px-2 font-body-medium outline-none transition-colors duration-100",
+          tab === t.id
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:text-foreground"
+        )}
+        key={t.id}
+        onClick={() => onChange(t.id)}
+        onMouseDown={(e) => e.preventDefault()}
+        role="tab"
+        tabIndex={-1}
+        type="button"
+      >
+        {t.label}
+      </button>
+    ))}
   </div>
 );
 
@@ -245,13 +348,61 @@ const SelectionChip = ({
   );
 };
 
+/** The chat open in the left panel, which an ask can go to instead of a new one. */
+const useOpenChat = (): Thread | null =>
+  useAgents((s) =>
+    s.view === "thread" && s.current
+      ? (s.threads.find((t) => t.id === s.current) ?? null)
+      : null
+  );
+
+/**
+ * Where an ask goes, beside the send button while a chat is open: a new chat, as each ask starts
+ * out, or the open one, named in the tooltip since a chat not yet named is called "New chat" too.
+ * Pressed, it switches.
+ */
+const AskTarget = ({
+  chat,
+  inChat,
+  onToggle,
+}: {
+  chat: Thread;
+  inChat: boolean;
+  onToggle: () => void;
+}) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <button
+          aria-label={inChat ? "Ask in: the open chat" : "Ask in: a new chat"}
+          aria-pressed={inChat}
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 [&_svg]:size-3.5 [&_svg]:shrink-0"
+          onClick={onToggle}
+          onMouseDown={(e) => e.preventDefault()}
+          type="button"
+        />
+      }
+    >
+      {inChat ? <MessageSquare /> : <MessageSquarePlus />}
+      {inChat ? "Open chat" : "New chat"}
+    </TooltipTrigger>
+    <TooltipContent className="max-w-64" side="top">
+      {inChat
+        ? `Asks in “${chat.title}”. Press for a new chat.`
+        : `Asks in a new chat. Press to ask in “${chat.title}”.`}
+    </TooltipContent>
+  </Tooltip>
+);
+
 /** The send button: what is typed, to an agent. */
 const AskButton = ({
   disabled,
   onClick,
+  where,
 }: {
   disabled: boolean;
   onClick: () => void;
+  where: string;
 }) => (
   <Tooltip>
     <TooltipTrigger
@@ -273,7 +424,7 @@ const AskButton = ({
       <ArrowUp className="size-4" />
     </TooltipTrigger>
     <TooltipContent side="top">
-      Ask an agent <Kbd>{ASK_KEYS}</Kbd>
+      Ask {where} <Kbd>{ASK_KEYS}</Kbd>
     </TooltipContent>
   </Tooltip>
 );
@@ -306,55 +457,117 @@ const useActiveInView = (
 };
 
 /**
+ * A component picked: inserted where the Library's click inserts it, into the selection or the
+ * page; on a board view, or with nowhere to put it, its board opens instead.
+ */
+const placeComponent = (component: ComponentMeta) => {
+  if (boardOpen(useBoard.getState().open) !== null || !insertTarget()) {
+    openBoard({ item: component.name, view: "library" });
+    return;
+  }
+  insertComponent(() => newInstance(component, makeIdGenerator()));
+};
+
+/** The rows of `tab` for `query`, from what the editor has as the bar opens. */
+const useRows = (
+  tab: ActionTab,
+  query: string,
+  chips: readonly Chip[]
+): ActionRow[] => {
+  const commands = useMemo(() => actionCommands(), []);
+  const [recent] = useState(() => useActions.getState().recent);
+  const components = useComponents((s) => s.catalogue);
+  const recentComponents = useRecentComponents();
+  const suggestions = useMemo(
+    () => agentSuggestions(chips.map((c) => c.name)),
+    [chips]
+  );
+  return useMemo(
+    () =>
+      actionRows(tab, query, {
+        commands,
+        components,
+        recent,
+        recentComponents,
+        recentLimit: RECENT_LIMIT,
+        suggestions,
+      }),
+    [tab, query, commands, components, recent, recentComponents, suggestions]
+  );
+};
+
+/** Past any row: the last, which in a search is asking an agent. */
+const LAST = Number.MAX_SAFE_INTEGER;
+
+/**
  * The bar, in the tools' place. The commands are read as it opens: what is selected then is what
  * they act on.
  */
 export const ActionsBar = () => {
-  const all = useMemo(() => actionCommands(), []);
-  const [recent] = useState(() => useActions.getState().recent);
+  const [tab, setTab] = useState<ActionTab>("all");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const selected = useSelectedChips();
   const [attached, setAttached] = useState(true);
   const chips = attached ? selected : [];
+  const openChat = useOpenChat();
+  const [inChat, setInChat] = useState(false);
+  const target = inChat ? openChat : null;
+  const where = target ? "in the open chat" : "in a new chat";
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const rows = useMemo(
-    () => actionRows(all, query, recent, RECENT_LIMIT),
-    [all, query, recent]
-  );
-  const current = rows[Math.min(active, rows.length - 1)];
+  const rows = useRows(tab, query, chips);
+  const at = Math.min(active, rows.length - 1);
+  const current = rows[at];
   const typed = query.trim() !== "";
 
   useCloseOutside(root);
   useActiveInView(list, current);
 
-  /** Runs a command once the bar is gone: what it opens takes the focus, the keys the editor's. */
-  const run = (command: Command) => {
-    rememberAction(command.id);
+  /** Runs `act` once the bar is gone: what it opens takes the focus, the keys the editor's. */
+  const afterClosing = (act: () => unknown) => {
     closeActions();
-    requestAnimationFrame(() => command.run());
+    requestAnimationFrame(() => {
+      act();
+    });
   };
   const ask = () => {
     if (!typed) {
       return;
     }
     closeActions();
-    askWithChips(chips, query);
+    askWithChips(chips, query, target?.id);
   };
   const pick = (row: ActionRow) => {
-    if (row.kind === "ask") {
-      ask();
-    } else {
-      run(row.command);
+    switch (row.kind) {
+      case "ask":
+        return ask();
+      case "command":
+        rememberAction(row.command.id);
+        return afterClosing(row.command.run);
+      case "component":
+        return afterClosing(() => placeComponent(row.component));
+      case "suggestion":
+        // Filled, not sent: the person says what to change, then sends it.
+        setTab("all");
+        setQuery(row.text);
+        setActive(LAST);
+        return;
+      default:
+        return;
     }
+  };
+  const showTab = (next: ActionTab) => {
+    setTab(next);
+    setActive(0);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const by = e.key === "ArrowDown" ? 1 : -1;
-      setActive((i) => (i + by + rows.length) % Math.max(rows.length, 1));
+      const count = Math.max(rows.length, 1);
+      setActive((i) => (Math.min(i, count - 1) + by + count) % count);
     } else if (e.key === "Enter" && (isMac ? e.metaKey : e.ctrlKey)) {
       e.preventDefault();
       ask();
@@ -371,22 +584,37 @@ export const ActionsBar = () => {
     }
   };
 
+  const rowProps = (row: ActionRow, i: number): RowProps => ({
+    active: row === current,
+    id: rowId(row),
+    onPick: () => pick(row),
+    onPointerMove: () => setActive(i),
+  });
+
   return (
     <div
       className="pointer-events-auto relative w-[min(34rem,calc(100vw-2rem))]"
       ref={root}
     >
       <div className="floating absolute inset-x-0 bottom-full mb-2 flex flex-col overflow-hidden">
+        <Tabs onChange={showTab} tab={tab} />
         <div
           aria-label="Actions"
           className="max-h-[min(50vh,26rem)] overflow-y-auto p-2"
           id="action-list"
+          // The field keeps the focus, and its caret, whatever is pressed in the list.
+          onMouseDown={(e) => e.preventDefault()}
           ref={list}
           role="listbox"
         >
+          {rows.length === 0 ? (
+            <div className="px-2 py-1.5 font-body text-muted-foreground">
+              No components yet
+            </div>
+          ) : null}
           {rows.map((row, i) => (
             <div key={row.key}>
-              {row.kind === "command" && row.heading ? (
+              {row.kind !== "ask" && row.heading ? (
                 <div
                   className={cn(
                     "px-2 pb-1 font-body-small text-muted-foreground",
@@ -397,27 +625,30 @@ export const ActionsBar = () => {
                 </div>
               ) : null}
               {row.kind === "ask" ? (
-                <AskRow
-                  active={row === current}
-                  id={rowId(row)}
-                  onPick={ask}
-                  onPointerMove={() => setActive(i)}
-                  query={query}
-                />
-              ) : (
+                <AskRow {...rowProps(row, i)} query={query} where={where} />
+              ) : null}
+              {row.kind === "command" ? (
                 <CommandRow
-                  active={row === current}
+                  {...rowProps(row, i)}
                   command={row.command}
                   grouped={row.grouped}
-                  id={rowId(row)}
-                  onPick={() => run(row.command)}
-                  onPointerMove={() => setActive(i)}
                 />
-              )}
+              ) : null}
+              {row.kind === "component" ? (
+                <ComponentRow
+                  {...rowProps(row, i)}
+                  component={row.component}
+                  grouped={row.grouped}
+                  tab={tab}
+                />
+              ) : null}
+              {row.kind === "suggestion" ? (
+                <SuggestionRow {...rowProps(row, i)} text={row.text} />
+              ) : null}
             </div>
           ))}
         </div>
-        <Legend asking={current?.kind === "ask"} />
+        <Legend current={current} />
       </div>
       <div className="floating flex flex-col gap-1 p-1.5">
         <SelectionChip chips={chips} onRemove={() => setAttached(false)} />
@@ -436,12 +667,23 @@ export const ActionsBar = () => {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search or ask an agent"
+            placeholder={
+              tab === "assets"
+                ? "Search components or ask an agent"
+                : "Search or ask an agent"
+            }
             role="combobox"
             spellCheck={false}
             value={query}
           />
-          <AskButton disabled={!typed} onClick={ask} />
+          {openChat ? (
+            <AskTarget
+              chat={openChat}
+              inChat={inChat}
+              onToggle={() => setInChat((v) => !v)}
+            />
+          ) : null}
+          <AskButton disabled={!typed} onClick={ask} where={where} />
         </div>
       </div>
     </div>

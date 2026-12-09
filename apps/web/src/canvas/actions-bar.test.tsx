@@ -4,7 +4,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useActions } from "../state/actions.ts";
+import { useAgents } from "../state/agents.ts";
+import { useBoard } from "../state/board.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
+import { useComponents } from "../state/components.ts";
 import { useEditor } from "../state/editor.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -74,6 +77,9 @@ beforeEach(() => {
   localStorage.clear();
   useActions.setState({ open: false, recent: [] });
   useEditor.setState({ also: [], canvas: "", selection: null });
+  useAgents.setState({ current: null, threads: [], view: "list" });
+  useBoard.setState({ open: null });
+  useComponents.setState({ catalogue: [] });
   fakeApi.respond(
     "threads.create",
     () => ({ id: "thread_1", title: "" }) as never
@@ -147,5 +153,59 @@ describe("the Actions bar", () => {
     expect(document.querySelector("#action-list")?.textContent).toContain(
       "Recents"
     );
+  });
+  it("asks in the chat open in the left panel once the person says so", async () => {
+    useAgents.setState({
+      current: "thread_9",
+      threads: [{ id: "thread_9", title: "Header spacing" } as never],
+      view: "thread",
+    });
+    show();
+    press("Actions");
+    press("Ask in: a new chat");
+    expect(
+      document.querySelector('[aria-label="Ask in: the open chat"]')
+    ).not.toBeNull();
+    type("and the footer too");
+    key("Enter");
+    await act(() => fakeApi.requested("threads.prompt"));
+    expect(
+      fakeApi.calls.find((c) => c.method === "threads.prompt")?.input
+    ).toEqual({
+      attachments: [],
+      text: "and the footer too",
+      threadId: "thread_9",
+    });
+    expect(fakeApi.calls.some((c) => c.method === "threads.create")).toBe(
+      false
+    );
+  });
+
+  it("lists the Library's components on Assets, and opens the board of one with nowhere to insert it", async () => {
+    useComponents.setState({
+      catalogue: [
+        {
+          category: "Inputs",
+          importFrom: "@ultrapaint/system",
+          name: "Button",
+          props: [],
+          slots: [],
+          variants: {},
+        },
+      ],
+    });
+    show();
+    press("Actions");
+    const assets = [...document.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent === "Assets"
+    ) as HTMLElement;
+    act(() => assets.click());
+    expect(rows()).toEqual(["component:Button"]);
+    key("Enter");
+    await nextFrame();
+    expect(useBoard.getState().open).toMatchObject({
+      item: "Button",
+      view: "library",
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowRight,
   ChevronDown,
+  Command as CommandIcon,
   Component,
   Grid3x3,
   Hand,
@@ -22,7 +23,6 @@ import {
   SquareDashed,
   Sun,
   Type,
-  WandSparkles,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -427,7 +427,7 @@ const ActionsButton = () => (
       </>
     }
   >
-    <WandSparkles />
+    <CommandIcon />
   </IconButton>
 );
 
