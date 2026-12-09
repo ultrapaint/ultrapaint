@@ -1051,7 +1051,7 @@ refactor and the board view left.
   frame so what is selected and edited there is the page's. What the animation does not move is
   dimmed by a stylesheet of the Stage's own (`stageCss`, `stillIn`), never written into the
   design, and still selected and edited: on a press's Stage, what only the entrance moves is
-  dimmed too. A saved animation's Stage puts its **player frame** first (`playerFrameOf`): a
+  dimmed too. A page where the animation moves nothing is drawn as it is, undimmed. A saved animation's Stage puts its **player frame** first (`playerFrameOf`): a
   frame as large as the start page that shows the pages one after another as pictures, each
   changing to the next as its page change says, and takes no selection. Its timeline plays the
   animation, a press's from the press. Layers lists its pages alone until **Show all layers**
