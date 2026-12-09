@@ -323,6 +323,46 @@ describe("a Stage", () => {
   });
 });
 
+describe("a timeline of extreme timings", () => {
+  it("draws a ruler and repeats a few hundred marks long at most", () => {
+    const far: DocumentState = {
+      ...homeDoc,
+      root: {
+        ...homeDoc.root,
+        children: [
+          {
+            animation: [
+              {
+                delay: 4e13,
+                from: { opacity: 0 },
+                transition: { duration: 300, type: "ease" },
+              },
+              {
+                from: { x: 4 },
+                repeat: { gap: 0.001 },
+                transition: { type: "instant" },
+              },
+            ],
+            id: "hero",
+            role: "heading",
+            text: "Hi",
+            type: "text",
+          },
+        ],
+      } as DocumentState["root"],
+    };
+    act(() =>
+      useDocuments.setState({ docs: { [ABOUT]: aboutDoc, [HOME]: far } })
+    );
+    act(() => useBoard.setState({ open: { item: ENTRANCE, view: "stage" } }));
+
+    show(<StageTimeline />);
+
+    const timeline = document.querySelector('section[aria-label="Timeline"]');
+    expect(timeline?.querySelectorAll("div, span").length).toBeLessThan(1000);
+  });
+});
+
 describe("a press", () => {
   const PRESS = `press:${HOME}#buy`;
   /** Home, with a Buy button whose press brings in a toast 100 ms after it. */

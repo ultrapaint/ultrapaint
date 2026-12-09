@@ -209,19 +209,36 @@ const TICKS = [50, 100, 200, 250, 500, 1000, 2000, 5000];
 /** A time on the timeline, in ms as the Design tab's fields have it. */
 const formatMs = (ms: number) => `${Math.round(ms)} ms`;
 
-/** Where each play after the first starts, as far as the ruler goes. */
+/** The fewest pixels between two marks of the ruler, or two plays of a repeat drawn. */
+const MARK_ROOM = 56;
+const PLAY_ROOM = 2;
+
+/** The ruler's step at `perMs` pixels a ms: the first that leaves room for its label. */
+const tickOf = (perMs: number) =>
+  TICKS.find((t) => t * perMs >= MARK_ROOM) ??
+  10 ** Math.ceil(Math.log10(MARK_ROOM / perMs));
+
+/**
+ * Where each play after the first starts, as far as the ruler goes: plays closer together than
+ * a couple of pixels drawn one in so many, the others hidden under them anyway.
+ */
 const playsAfter = (
   start: number,
   cycle: number,
   count: number,
-  total: number
-): number[] =>
-  count > 1 && cycle > 0
-    ? Array.from(
-        { length: Math.min(count - 1, Math.ceil((total - start) / cycle)) },
-        (_, k) => start + (k + 1) * cycle
-      )
-    : [];
+  total: number,
+  perMs: number
+): number[] => {
+  if (!(count > 1 && cycle > 0)) {
+    return [];
+  }
+  const every = Math.max(1, Math.ceil(PLAY_ROOM / (cycle * perMs)));
+  const plays = Math.min(count - 1, Math.ceil((total - start) / cycle));
+  return Array.from(
+    { length: Math.max(0, Math.floor(plays / every)) },
+    (_, k) => start + (k + 1) * every * cycle
+  );
+};
 
 /** A ruler's mark: the unit said once, on the first. */
 const tickLabel = (ms: number) => (ms === 0 ? formatMs(ms) : String(ms));
@@ -443,7 +460,7 @@ const RunTimeline = ({
   // Room past the last bar to drag one longer.
   const total = Math.max(1000, run.length * 1.25);
   const perMs = Math.max(width, 1) / total;
-  const tick = TICKS.find((t) => t * perMs >= 56) ?? 10_000;
+  const tick = tickOf(perMs);
 
   const [drag, setDrag] = useState<BarDrag | null>(null);
   const scrubbing = useRef<boolean>(false);
@@ -746,7 +763,8 @@ const RunTimeline = ({
                 offset + start,
                 settle + gap,
                 count,
-                total
+                total,
+                perMs
               );
               return (
                 <div
