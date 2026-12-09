@@ -51,6 +51,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -74,7 +75,15 @@ import {
   setLocked,
 } from "../lib/node-actions.ts";
 import { newPage, renamePageTo } from "../lib/page-actions.ts";
-import { boardOpen, boardTree, stageOpen, useBoard } from "../state/board.ts";
+import { reveal } from "../lib/reveal.ts";
+import {
+  boardOpen,
+  boardTree,
+  offStage,
+  showAllLayers,
+  stageOpen,
+  useBoard,
+} from "../state/board.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
 import {
   type MenuTarget,
@@ -162,8 +171,19 @@ const rowElement = (list: HTMLElement | null, key: string) =>
 const rowFrame = (frame: string) =>
   editedFrameOf(useEditor.getState().selection, frame);
 
-/** Selects what a row names: the page as a whole, or the node, Shift adding it to the rest. */
+/**
+ * Selects what a row names: the page as a whole, or the node, Shift adding it to the rest. On a
+ * Stage, what is not on it is shown on the page canvas, the Stage left for it (ADR 0012).
+ */
 const selectItem = (item: LayerItem, add: boolean) => {
+  if (offStage(item.frame)) {
+    if (item.page) {
+      reveal({ page: item.page.id });
+    } else if (item.node) {
+      reveal({ frame: item.frame, nodeId: item.node.id });
+    }
+    return;
+  }
   if (item.page) {
     selectPage(item.page.id);
     return;
@@ -353,6 +373,27 @@ const LayersHeading = ({
   );
 };
 
+/**
+ * On a Stage, whether Layers lists the canvas's whole tree or the Stage's pages alone (ADR 0012);
+ * each Stage opens on its own pages.
+ */
+const StageScope = () => {
+  const stage = useBoard((s) => stageOpen(s.open) !== null);
+  const all = useBoard((s) => s.allLayers);
+  const id = useId();
+  if (!stage) {
+    return null;
+  }
+  return (
+    <div className="flex h-7 shrink-0 items-center justify-between gap-2 pr-3 pb-2 pl-4">
+      <label className="font-body-small text-muted-foreground" htmlFor={id}>
+        Show all layers
+      </label>
+      <Switch checked={all} id={id} onCheckedChange={showAllLayers} size="sm" />
+    </div>
+  );
+};
+
 /** The heights of the panel's lines, which the window of drawn rows is worked out from. */
 const PAGE_ROW = 28;
 /** The room an invalid page's message takes until it is measured: three lines and its padding. */
@@ -526,9 +567,13 @@ const LayerList = () => {
   const components = useComponents((s) => s.components);
   // On an app component's board (ADR 0016), its tree.
   const board = useBoard((s) => boardOpen(s.open));
-  // On a Stage (ADR 0012), the pages it draws alone, and nothing placed beside them.
+  const stage = useBoard((s) => stageOpen(s.open) !== null);
+  // On a Stage (ADR 0012), the pages it draws alone and nothing placed beside them, unless the
+  // whole canvas is asked for.
   const staged = useBoard(
-    useShallow((s) => (stageOpen(s.open) ? Object.keys(s.frames) : null))
+    useShallow((s) =>
+      stageOpen(s.open) && !s.allLayers ? Object.keys(s.frames) : null
+    )
   );
   const selection = useEditor((s) => s.selection);
   const selectedPage = useSelectedPage();
@@ -745,11 +790,12 @@ const LayerList = () => {
     }
   };
 
-  const canAddPage = canvas !== null && !board && !staged && !isolated;
+  const canAddPage = canvas !== null && !board && !stage && !isolated;
   if (canvas !== null && !loaded) {
     return (
       <div className="flex h-full flex-col">
         <LayersHeading canAddPage={canAddPage} />
+        <StageScope />
         <LayerFilter
           disabled
           onDown={onFilterDown}
@@ -765,6 +811,7 @@ const LayerList = () => {
     return (
       <div className="flex h-full flex-col">
         <LayersHeading canAddPage={canAddPage} />
+        <StageScope />
         {empty}
       </div>
     );
@@ -789,6 +836,7 @@ const LayerList = () => {
   return (
     <div className="flex h-full flex-col">
       <LayersHeading canAddPage={canAddPage} onFlip={flipRows} rows={rows} />
+      <StageScope />
       <LayerFilter onDown={onFilterDown} onQuery={onQuery} query={query} />
       {shown.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-3 pt-1 pb-2">
@@ -1103,7 +1151,7 @@ const PageRow = ({
         FOCUS_RING
       )}
       data-row={key}
-      onClick={selectThePage}
+      onClick={() => selectItem(item, false)}
       {...dropHandlers}
       style={{ paddingLeft: ROW_PAD }}
     >
