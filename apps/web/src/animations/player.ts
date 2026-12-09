@@ -227,6 +227,8 @@ interface MoverPart {
 /** One element of the frame, moved by its node's animations. */
 interface Mover {
   readonly el: HTMLElement;
+  /** The run's times its page is entered at, in order: what moved it before is let go. */
+  readonly entered: readonly number[];
   /** The words it draws and how they write their number, as at rest. */
   readonly format: NumberFormat | undefined;
   readonly keep: Keeper;
@@ -234,6 +236,7 @@ interface Mover {
   readonly parts: readonly MoverPart[];
   readonly perspective: number;
   readonly rest: { readonly scale: number; readonly transform: string };
+  readonly restWords: readonly string[];
   readonly words: readonly Text[];
 }
 
@@ -294,29 +297,57 @@ const drawLook = (m: Mover, f: Partial<Fields>) => {
 };
 
 /**
- * The parts that draw an element at `time`: those started since its page was last entered, or
- * its first before any has.
+ * The parts that draw an element at `time`: those started since its page was last entered
+ * (`entered`, the run's times its page comes in at), or, before any has, its entrance waiting at
+ * its start. A press or an exit not started yet leaves it at rest.
  */
-const partsAt = (parts: readonly MoverPart[], time: number) => {
-  const started = parts.filter((p) => time >= p.segment.start);
-  if (started.length === 0) {
-    return parts.slice(0, 1);
+const partsAt = (
+  parts: readonly MoverPart[],
+  entered: readonly number[],
+  time: number
+) => {
+  const since = entered.findLast((t) => t <= time) ?? Number.NEGATIVE_INFINITY;
+  const visit = parts.filter((p) => p.segment.start >= since);
+  const started = visit.filter((p) => time >= p.segment.start);
+  if (started.length > 0) {
+    return started;
   }
-  const entered = started.findLastIndex((p) => p.segment.on.kind === "enter");
-  return started.slice(Math.max(entered, 0));
+  const [next] = visit;
+  return next?.segment.on.kind === "enter" ? [next] : [];
 };
 
 /**
- * Draws an element's fields at the run's `time` as inline styles, and its words: each part's
- * pose over the one before, what none of them moves now put back as it was.
+ * The fields of the parts drawing an element at `time`, each held by the part whose track on it
+ * started last: a part's track waiting on its delay leaves the field with the part before, or,
+ * with none before, at its own start.
+ */
+const fieldsAt = (
+  parts: readonly MoverPart[],
+  time: number
+): Partial<Fields> => {
+  const out: Record<string, unknown> = {};
+  for (const p of parts) {
+    const pose = segmentPoseAt(p.segment, p.resolved, time);
+    for (const [field, value] of Object.entries(pose)) {
+      const begun = p.resolved.some(
+        (r) =>
+          r.fields[field as Field] !== undefined &&
+          p.segment.start + r.start <= time
+      );
+      if (begun || !(field in out)) {
+        out[field] = value;
+      }
+    }
+  }
+  return out as Partial<Fields>;
+};
+
+/**
+ * Draws an element's fields at the run's `time` as inline styles, and its words: each field from
+ * the part holding it, what none of them moves now put back as it was.
  */
 const drawMover = (m: Mover, time: number) => {
-  const f: Partial<Fields> = Object.assign(
-    {},
-    ...partsAt(m.parts, time).map((p) =>
-      segmentPoseAt(p.segment, p.resolved, time)
-    )
-  );
+  const f = fieldsAt(partsAt(m.parts, m.entered, time), time);
   drawPlace(m, f);
   drawLook(m, f);
   drawWords(m, f.text, f.count);
@@ -349,8 +380,10 @@ const drawWords = (
   if (count === undefined) {
     return;
   }
-  const holder = m.words.find((w) => numberFormatOf(w.data) !== undefined);
-  const format = holder ? numberFormatOf(holder.data) : undefined;
+  // Found in the words at rest: a press may have changed them since.
+  const at = m.restWords.findIndex((w) => numberFormatOf(w) !== undefined);
+  const holder = m.words[at];
+  const format = numberFormatOf(m.restWords[at] ?? "");
   if (holder && format) {
     m.keep.text(holder, formatCount(count, { ...format, ...shape(m.format) }));
   }
@@ -401,6 +434,7 @@ const playPage = (
   frameId: string,
   page: DesignNode,
   segments: readonly PageSegment[],
+  entered: readonly number[],
   keep: (el: HTMLElement) => Keeper
 ): Playing | null => {
   const root = frameRoot(frameId);
@@ -442,8 +476,10 @@ const playPage = (
     if (!ends.has(id)) {
       ends.set(id, { count: format, resolved: every });
     }
+    const words = textNodesOf(el);
     return {
       el,
+      entered,
       format,
       keep: keep(el),
       parts,
@@ -455,7 +491,8 @@ const playPage = (
             : (findNode(page, id)?.scale ?? 1),
         transform: el.style.transform,
       },
-      words: textNodesOf(el),
+      restWords: words.map((w) => w.data),
+      words,
     };
   });
   measured.set(frameId, ends);
@@ -485,6 +522,20 @@ const playPage = (
     },
   };
 };
+
+/**
+ * The times of a run its page `page` is entered at, in order: a change to it starting, or its
+ * entrance, whether or not that moves anything.
+ */
+const enteredOf = (run: Pick<Run, "segments">, page: string): number[] =>
+  run.segments
+    .flatMap((s) => {
+      if (s.kind === "change") {
+        return s.to === page ? [s.start] : [];
+      }
+      return s.page === page && s.on.kind === "enter" ? [s.start] : [];
+    })
+    .sort((a, b) => a - b);
 
 /** The morphs of a run: the page changes it plays as one. */
 const morphsOf = (run: Pick<Run, "segments">) =>
@@ -531,10 +582,11 @@ export const playRun = (
   }
   const parts = [...byPage].flatMap(([page, segments]) => {
     const root = rootOf(page);
+    const entered = enteredOf(run, page);
     return root
       ? framesOf(page).map((frame) => ({
           frame,
-          playing: playPage(frame, root, segments, keep),
+          playing: playPage(frame, root, segments, entered, keep),
         }))
       : [];
   });
