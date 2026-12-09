@@ -11,6 +11,7 @@ import {
 } from "@ultrapaint/contracts/tasks";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
 import { api } from "../state/connection.ts";
+import { setDraft } from "../state/drafts.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
 
@@ -58,15 +59,18 @@ export const startInit = () => startTask({ _tag: "Init" });
 /**
  * Runs a task at once in a new chat named `title`, opened in the left panel: what the editor
  * starts for the person rather than drafts for them, as making the design system from the code
- * (ADR 0007). The chat stays in the Agents list to read back and continue.
+ * (ADR 0007). The chat stays in the Agents list to read back and continue. A task the chat could
+ * not be sent is left in its composer, as its command, for the person to send again.
  */
 export const runTask = async (request: TaskRequest, title: string) => {
+  let chat: string | null = null;
   try {
     const purpose = taskPurpose(request);
     const thread = await api().request("threads.create", {
       ...(purpose === "implement" && { purpose }),
       title,
     });
+    chat = thread.id;
     await showLeftPanel({ chat: thread });
     await api().request("threads.prompt", {
       attachments: [],
@@ -75,6 +79,9 @@ export const runTask = async (request: TaskRequest, title: string) => {
     });
   } catch (error) {
     reportError(error);
+    if (chat !== null) {
+      setDraft(chat, (current) => current || commandOf(request));
+    }
   }
 };
 
