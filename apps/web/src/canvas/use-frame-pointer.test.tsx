@@ -12,7 +12,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { paletteCommands } from "../lib/commands.ts";
+import { actionCommands } from "../lib/commands.ts";
 import { type MenuEntry, menuFor, runMenuAction } from "../lib/menu-actions.ts";
 import { openSelectionMenuByKey } from "../lib/shortcuts.ts";
 import { useAgents } from "../state/agents.ts";
@@ -1118,11 +1118,11 @@ describe("Select layer, the layers under a right-click (ADR 0024)", () => {
     );
   });
 
-  it("is not in the command palette", () => {
+  it("is not in the Actions bar", () => {
     useEditor.setState({ workspace: "design" });
     select({ frame: HOME, nodeId: "card" });
     expect(
-      paletteCommands().filter((c) => c.title.startsWith("Select layer"))
+      actionCommands().filter((c) => c.title.startsWith("Select layer"))
     ).toEqual([]);
   });
 });

@@ -35,7 +35,7 @@ import { useProject } from "../state/project.ts";
 import { select, selectMany } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { useClipboard } from "./clipboard.ts";
-import { commandList, paletteCommands } from "./commands.ts";
+import { actionCommands, commandList } from "./commands.ts";
 import { isMac } from "./keys.ts";
 import {
   type MenuAction,
@@ -1010,16 +1010,16 @@ describe("Copy style and Paste style", () => {
     });
   });
 
-  it("are in the palette, with the selection's menu, showing their keys", () => {
+  it("are in the Actions bar, with the selection's menu, showing their keys", () => {
     homeWith([lede]);
     select({ frame: HOME, nodeId: "lede" });
     // Paste style greyed out, as it is with nothing copied, is not offered.
     expect(
-      paletteCommands().find((c) => c.title === "Paste style")
+      actionCommands().find((c) => c.title === "Paste style")
     ).toBeUndefined();
     runCommand("copyStyle");
     const keysOf = (title: string) =>
-      paletteCommands().find((c) => c.title === title)?.keys;
+      actionCommands().find((c) => c.title === title)?.keys;
     expect(keysOf("Copy style")).toBe(isMac ? "⌥⌘C" : "Ctrl+Alt+C");
     expect(keysOf("Paste style")).toBe(isMac ? "⌥⌘V" : "Ctrl+Alt+V");
   });

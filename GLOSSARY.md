@@ -1130,10 +1130,15 @@ refactor and the board view left.
   selected, and the camera glides to it once its frame is **laid out**, the canvas on screen and
   the frame's box known (a node beside the pages once its document is read), drawn or not. A move
   of the camera meanwhile, another reveal's included, gives it up.
-- **Command**: something the editor does, in one list the palette, the shortcut sheet and the
+- **Command**: something the editor does, in one list the Actions bar, the shortcut sheet and the
   menus read (ADR 0016), offered as the surface says; a **binding** is a command's chord and the
   scope it works in. Escape is one command, one step back at a time (`stepBack`: a gesture
   cancelled, a tree left, a card dismissed, the surface's own step, the parent selected).
+- **Actions bar**: the tools' row turned into one field by ⌘K or the tools' **Actions** button
+  (`canvas/actions-bar.tsx`, ADR 0016): what is typed searches the commands, listed over it, the
+  ones run last first (**Recents**, kept in the browser); what no command is found for is **asked**
+  of an agent in a new chat, the selection attached while its chip is kept.
+  _Avoid_: command palette, command menu.
 - **Default keys** and **the person's keys**: a command's chords in the list are its defaults;
   the person's own replace them, or take them away (ADR 0004), kept in the browser
   (`state/keybindings.ts`, an **override** per command id) and read by everything that matches

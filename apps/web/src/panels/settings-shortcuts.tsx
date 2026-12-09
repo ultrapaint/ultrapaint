@@ -1,5 +1,5 @@
 /**
- * Settings › Shortcuts: every command's keys in the palette's groups, each the person's to change
+ * Settings › Shortcuts: every command's keys in its group, each the person's to change
  * (ADR 0004). Clicking a command's keys records the next chord pressed and saves it at once
  * (ADR 0004); Escape cancels, Backspace or Delete takes the keys away. A chord another command
  * has, or one the browser keeps, is refused under the row.

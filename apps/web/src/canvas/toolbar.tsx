@@ -22,6 +22,7 @@ import {
   SquareDashed,
   Sun,
   Type,
+  WandSparkles,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -47,6 +48,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
+import { IconButton } from "../components/icon-button.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { keysOf } from "../lib/commands.ts";
 import {
@@ -56,6 +59,7 @@ import {
   insertTarget,
 } from "../lib/node-actions.ts";
 import { zoomBy } from "../lib/shortcuts.ts";
+import { openActions, useActions } from "../state/actions.ts";
 import { setBoardTheme, useBoard } from "../state/board.ts";
 import { nextView, zoomToFit, zoomToSelection } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
@@ -67,6 +71,8 @@ import { frameRefOf } from "../state/frame-ref.ts";
 import { useIsolation } from "../state/isolation.ts";
 import { useKeybindings } from "../state/keybindings.ts";
 import { useSurface } from "../state/surface.ts";
+import { ActionsBar } from "./actions-bar.tsx";
+import { TOOL } from "./tool-style.ts";
 import { UndoRedo } from "./undo-redo.tsx";
 
 /** `label` names the tool for a screen reader, as the tooltip names it on screen. */
@@ -185,7 +191,7 @@ const ZoomMenu = () => {
               render={
                 <Button
                   aria-label="Zoom"
-                  className="h-8 w-[4.25rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-popup-open:bg-accent"
+                  className="h-9 w-[4.5rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-popup-open:bg-accent"
                   variant="ghost"
                 />
               }
@@ -314,7 +320,7 @@ const InsertMenu = ({ components = false }: { components?: boolean }) => (
             render={
               <Button
                 aria-label="Insert"
-                className="size-8 rounded-lg data-popup-open:bg-accent"
+                className={cn(TOOL, "data-popup-open:bg-accent")}
                 size="icon"
                 variant="ghost"
               />
@@ -373,7 +379,10 @@ const ThemeSwitch = () => {
               render={
                 <ToggleGroupItem
                   aria-label={t.label}
-                  className="size-8 rounded-lg aria-pressed:bg-accent data-pressed:bg-accent"
+                  className={cn(
+                    TOOL,
+                    "aria-pressed:bg-accent data-pressed:bg-accent"
+                  )}
                   value={t.value}
                 >
                   {t.icon}
@@ -390,14 +399,39 @@ const ThemeSwitch = () => {
 
 /** A short rule between the tools' groups, centred on their line. */
 const ToolbarDivider = () => (
-  <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-foreground/15" />
+  <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-foreground/15" />
 );
 
 /**
  * The canvas's tools, floating in one row at the bottom of the canvas, as Figma's are: Insert,
- * the tools, undo and redo, then the zoom. On a board view, its few tools and the theme it draws in.
+ * the tools, Actions, undo and redo, then the zoom. On a board view, its few tools and the theme it
+ * draws in. While the Actions bar is open, it is in their place.
  */
 export const Toolbar = () => {
+  const actions = useActions((s) => s.open);
+  return actions ? <ActionsBar /> : <Tools />;
+};
+
+/**
+ * Search and ask, after the tools: what opens the Actions bar in their place, as ⌘K does.
+ */
+const ActionsButton = () => (
+  <IconButton
+    className={TOOL}
+    label="Actions"
+    onClick={openActions}
+    side="top"
+    tooltip={
+      <>
+        Actions <CommandKeys id="palette" />
+      </>
+    }
+  >
+    <WandSparkles />
+  </IconButton>
+);
+
+const Tools = () => {
   // Holding Space pans for as long as it is held; the strip shows the tool in effect.
   const effective = useEditor((s) => (s.spacePan ? "pan" : s.mode));
   // A board view has no elements to insert and a few tools (ADR 0016), and draws in a theme;
@@ -432,7 +466,10 @@ export const Toolbar = () => {
               render={
                 <ToggleGroupItem
                   aria-label={m.label}
-                  className="size-8 rounded-lg aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground"
+                  className={cn(
+                    TOOL,
+                    "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground"
+                  )}
                   value={m.value}
                 >
                   {m.icon}
@@ -443,6 +480,8 @@ export const Toolbar = () => {
           </Tooltip>
         ))}
       </ToggleGroup>
+      <ToolbarDivider />
+      <ActionsButton />
       {onBoard ? <ThemeSwitch /> : null}
       <ToolbarDivider />
       <UndoRedo />

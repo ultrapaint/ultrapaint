@@ -57,6 +57,7 @@ import { chatLinkOf } from "../lib/chat-link.ts";
 import { useAgents } from "../state/agents.ts";
 import {
   attachmentsOf,
+  type Chip,
   chipOfSelection,
   fileOfFrame,
   useAttachments,
@@ -71,11 +72,14 @@ import { targetOf } from "../state/variations.ts";
  * Sends `text` in a new chat with the selection attached, and opens the chat. The chat is named
  * from its first prompt, as one started in the Agents panel is.
  */
-export const askInNewChat = async (
-  targets: readonly Selection[],
-  text: string
-) => {
-  const chips = targets.flatMap((t) => chipOfSelection(t) ?? []);
+export const askInNewChat = (targets: readonly Selection[], text: string) =>
+  askWithChips(
+    targets.flatMap((t) => chipOfSelection(t) ?? []),
+    text
+  );
+
+/** Sends `text` in a new chat with `chips` attached, and opens the chat. */
+export const askWithChips = async (chips: readonly Chip[], text: string) => {
   try {
     const thread = await api().request("threads.create", {});
     await showLeftPanel({ chat: thread });
