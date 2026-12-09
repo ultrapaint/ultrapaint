@@ -2,7 +2,7 @@
  * A canvas's saved animations (ADR 0012): each a start page and the presses that follow, played
  * across the pages the presses lead to. They live in the canvas's layout (`canvas.json`), written
  * whole through `canvas.setAnimations`, one undo step each; the editor shows a write at once and
- * follows the layout the server pushes after it, an undo's as any.
+ * follows the layout the server pushes after it, an undo's as any (`saveAnimations`).
  *
  * A saved animation names its start page by its path in the canvas, as a link names a page; a run
  * reads pages by id, so `runLinksOf` turns one into the other and says where each link leads.
@@ -16,9 +16,9 @@ import type { RunLinks } from "@ultrapaint/design-document/animation-run";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { pageOfLink } from "@ultrapaint/shared/link";
 import { useMemo } from "react";
-import { api } from "./connection.ts";
 import { pagesOfCanvas, useEditor } from "./editor.ts";
-import { reportError, useProject } from "./project.ts";
+import { saveAnimations } from "./page-layout.ts";
+import { useProject } from "./project.ts";
 import { ensureEditable } from "./setup.ts";
 
 const NONE: readonly SavedAnimation[] = [];
@@ -85,9 +85,7 @@ const write = (
       animations: animations.length > 0 ? animations : undefined,
     },
   });
-  api()
-    .request("canvas.setAnimations", { animations, canvas, label })
-    .catch(reportError);
+  saveAnimations(canvas, animations, label);
   return true;
 };
 
