@@ -42,8 +42,13 @@ import {
   wrappedBoards,
 } from "../lib/board-layout.ts";
 import { setView, type View, viewportSize } from "./camera.ts";
+import {
+  clearCanvasPicks,
+  pickFrames,
+  useCanvasPicks,
+} from "./canvas-picks.ts";
 import { appComponentOf, useComponents } from "./components.ts";
-import { drawnRootOf, useDocuments } from "./documents.ts";
+import { drawnRootOf, rootOfFrame, useDocuments } from "./documents.ts";
 import {
   type LeftTab,
   type Mode,
@@ -102,6 +107,8 @@ interface Size {
 interface Left {
   readonly mode: Mode;
   readonly picked: Picked;
+  /** The frames picked together, put aside so that nothing the board does not draw is acted on. */
+  readonly picks: readonly string[];
   readonly view: View;
 }
 
@@ -298,8 +305,10 @@ export const openBoard = (place: ViewPlace, history: History = "push") => {
       also: now.also,
       selection: now.selection,
     },
+    picks: useCanvasPicks.getState().ids,
     view: now.view,
   };
+  clearCanvasPicks();
   const cameras = was
     ? { ...board.cameras, [boardKey(was)]: now.view }
     : board.cameras;
@@ -360,6 +369,12 @@ export const leaveBoard = (history: History = "push") => {
       mode: left.mode,
     });
     setView(left.view);
+    const { canvas } = useEditor.getState();
+    const { docs } = useDocuments.getState();
+    const still = left.picks.filter((f) => rootOfFrame(docs, canvas, f));
+    if (still.length > 1) {
+      pickFrames(still);
+    }
   }
   if (history !== "none") {
     writeBoard(null, history === "push");
