@@ -91,16 +91,25 @@ the bar too. The bar offers every panel from every surface.
 ## Search and ask are one field, in the tools' place
 
 ⌘K, the tools' **Actions** button and the title bar's search turn the tools' row into the Actions
-bar (`canvas/actions-bar.tsx`), as Figma's actions do: one field, the list of commands floating
-over it, and the tools back on Escape, a run, an ask or a click elsewhere. Before anything is
-typed, the list leads with the commands the person ran last (`state/actions.ts`, kept in the
-browser), then every command in its group. Typed, it lists the commands found, then **Ask an
-agent**, the only row when nothing is found: Enter runs the active row and ⌘↵ always asks. An ask
-starts a chat of its own, which opens in the left panel, with the selection, or a board's pick,
-attached as one chip the person can take off; they typed and sent it, so it runs (ADR 0002). In
-the presentation, which has no tools, the bar opens alone in their place. The cost: the field is
-as wide as a prompt, wider than the tools, so the canvas's bottom centre is covered while it is
-open; and an ask never continues the chat open in the left panel, whose composer does that.
+bar (`canvas/actions-bar.tsx`), as Figma's actions do: one field, the list floating over it, and
+the tools back on Escape, a run, an ask or a click elsewhere. The list has two tabs
+(`lib/action-rows.ts`). **All**, before anything is typed, leads with the commands the person ran
+last (`state/actions.ts`, kept in the browser), then **Agent suggestions**, a few prompts naming
+what is selected (`lib/agent-suggestions.ts`; none with nothing attached), then every command in
+its group; typed, it lists the commands found and the first components found. **Assets** lists
+the Library's components as Components does, Recent first; picked, one is inserted where the
+Library's click inserts it, or its board opens on a board view or with nowhere to put it. Typed,
+either tab ends on **Ask an agent**, the only row when nothing is found: Enter picks the active
+row and ⌘↵ always asks. A suggestion picked only fills the field, for the person to change and
+send; the editor sends none (ADR 0002).
+
+An ask goes to a new chat, which opens in the left panel. While a chat is open there, a control
+beside the send button sends it to that chat instead, for this ask only: each time the bar opens,
+it starts on a new chat, so an ask never lands in a conversation the person did not choose. The
+selection, or a board's pick, is attached as one chip the person can take off; they typed and
+sent it, so it runs (ADR 0002). In the presentation, which has no tools, the bar opens alone in
+their place. The cost: the field is as wide as a prompt, wider than the tools, so the canvas's
+bottom centre is covered while it is open.
 
 ## Problems lists everything that needs fixing, each with its fix
 

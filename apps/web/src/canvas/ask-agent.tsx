@@ -78,15 +78,22 @@ export const askInNewChat = (targets: readonly Selection[], text: string) =>
     text
   );
 
-/** Sends `text` in a new chat with `chips` attached, and opens the chat. */
-export const askWithChips = async (chips: readonly Chip[], text: string) => {
+/**
+ * Sends `text` with `chips` attached in the chat `threadId`, or a new one, and opens the chat. A
+ * chat at work takes it when its turn is over.
+ */
+export const askWithChips = async (
+  chips: readonly Chip[],
+  text: string,
+  threadId?: string
+) => {
   try {
-    const thread = await api().request("threads.create", {});
+    const thread = threadId ?? (await api().request("threads.create", {}));
     await showLeftPanel({ chat: thread });
     await api().request("threads.prompt", {
       attachments: attachmentsOf(chips),
       text: text.trim(),
-      threadId: thread.id,
+      threadId: typeof thread === "string" ? thread : thread.id,
     });
   } catch (error) {
     reportError(error);
