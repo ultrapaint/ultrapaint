@@ -8,6 +8,7 @@ import { useActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
 import { useBoard } from "../state/board.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
+import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComponents } from "../state/components.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -114,26 +115,34 @@ const openChat = () =>
     view: "thread",
   });
 
-/** The element "Buy" selected on the page, which an ask carries as its chip. */
-const selectBuy = () => {
-  const root = {
+/** The pages "home" and "about", with a "Buy" text on home. */
+const givePages = () => {
+  const home = {
     children: [{ id: "cta", text: "Buy", type: "text" }],
     id: "root",
     type: "page",
   } as unknown as DesignNode;
-  useProject.setState({
-    pages: [
-      {
-        canvas: "",
-        file: "designs/home.page.json",
-        id: "home",
-        name: "home",
-        path: "home.page.json",
-        route: "/",
-      },
-    ],
+  const about = { children: [], id: "root", type: "page" } as DesignNode;
+  const page = (id: string) => ({
+    canvas: "",
+    file: `designs/${id}.page.json`,
+    id,
+    name: id,
+    path: `${id}.page.json`,
+    route: `/${id}`,
   });
-  useDocuments.setState({ docs: { home: { doc: "home", hash: "h", root } } });
+  useProject.setState({ pages: [page("home"), page("about")] });
+  useDocuments.setState({
+    docs: {
+      about: { doc: "about", hash: "h", root: about },
+      home: { doc: "home", hash: "h", root: home },
+    },
+  });
+};
+
+/** The element "Buy" selected on the page, which an ask carries as its chip. */
+const selectBuy = () => {
+  givePages();
   useEditor.setState({ selection: { frame: "home", nodeId: "cta" } });
 };
 
@@ -292,5 +301,54 @@ describe("the Actions bar", () => {
     expect(
       fakeApi.calls.find((c) => c.method === "threads.prompt")?.input
     ).toMatchObject({ attachments: [] });
+  });
+  it("asks with each frame picked together attached", async () => {
+    givePages();
+    useCanvasPicks.setState({ drawing: false, ids: ["home", "about"] });
+    show();
+    press("Actions");
+    expect(document.body.textContent).toContain("2 selected");
+    type("make them match");
+    key("Enter", { ctrlKey: true, metaKey: true });
+    await act(() => fakeApi.requested("threads.prompt"));
+    const sent = fakeApi.calls.find((c) => c.method === "threads.prompt")
+      ?.input as { attachments: readonly unknown[] };
+    expect(sent.attachments).toHaveLength(2);
+  });
+
+  it("leaves the Enter that ends an input method's composing to the method", () => {
+    show();
+    press("Actions");
+    type("にほん");
+    key("Enter", { isComposing: true });
+    expect(field()).not.toBeNull();
+    expect(fakeApi.calls.some((c) => c.method === "threads.create")).toBe(
+      false
+    );
+  });
+
+  it("closes on Escape from the ask's button too", () => {
+    show();
+    press("Actions");
+    type("make it calmer");
+    const send = document.querySelector<HTMLElement>(
+      '[aria-label="Ask an agent"]'
+    );
+    act(() => {
+      send?.focus();
+      send?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
+      );
+    });
+    expect(field()).toBeNull();
+    expect(tools()).not.toBeNull();
+  });
+
+  it("gives the field the focus back once the chip's × takes the selection out", () => {
+    selectBuy();
+    show();
+    press("Actions");
+    press("Remove Buy");
+    expect(document.activeElement).toBe(field());
   });
 });

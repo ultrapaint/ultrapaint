@@ -69,8 +69,14 @@ import {
 import { useAgents } from "../state/agents.ts";
 import { type Chip, chipOfSelection } from "../state/attachments.ts";
 import { boardOpen, openBoard, useBoard } from "../state/board.ts";
+import {
+  pickedRoots,
+  settledPicks,
+  useCanvasPicks,
+} from "../state/canvas-picks.ts";
 import { useComponents } from "../state/components.ts";
-import { type LeftTab, useEditor } from "../state/editor.ts";
+import { useDocuments } from "../state/documents.ts";
+import { type LeftTab, type Selection, useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useRecentComponents } from "../state/recent-components.ts";
 import { askWithChips } from "./ask-agent.tsx";
@@ -301,23 +307,41 @@ const Tabs = ({
   </div>
 );
 
+/** The elements selected, or the root of each frame picked together. */
+const canvasTargets = (
+  selection: Selection | null,
+  also: readonly Selection[],
+  frames: readonly string[]
+): readonly Selection[] => {
+  if (selection) {
+    return [selection, ...also];
+  }
+  if (frames.length === 0) {
+    return [];
+  }
+  const { canvas } = useEditor.getState();
+  return pickedRoots(frames, useDocuments.getState().docs, canvas);
+};
+
 /**
- * What an ask carries: the elements selected on the canvas, or what is picked on a board. Read
- * while the bar is open, which nothing else can change.
+ * What an ask carries: what the editor's actions act on (the elements selected, or the root of
+ * each frame picked together), or what is picked on a board. Read while the bar is open, which nothing
+ * else can change.
  */
 const useSelectedChips = (): readonly Chip[] => {
   const selection = useEditor((s) => s.selection);
   const also = useEditor((s) => s.also);
+  const frames = useCanvasPicks(settledPicks);
   const picked = useSelectedChip();
   return useMemo(() => {
-    const nodes = selection
-      ? [selection, ...also].flatMap((t) => chipOfSelection(t) ?? [])
-      : [];
-    if (nodes.length > 0) {
-      return nodes;
+    const onCanvas = canvasTargets(selection, also, frames).flatMap(
+      (t) => chipOfSelection(t) ?? []
+    );
+    if (onCanvas.length > 0) {
+      return onCanvas;
     }
     return picked ? [picked] : [];
-  }, [selection, also, picked]);
+  }, [selection, also, frames, picked]);
 };
 
 /** The selection an ask carries, as one chip: its name, or how many are selected. */
@@ -523,6 +547,7 @@ export const ActionsBar = () => {
   const where = target ? "in the open chat" : "in a new chat";
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const rows = useRows(tab, query, chips);
   const at = Math.min(active, rows.length - 1);
   const current = rows[at];
@@ -570,6 +595,10 @@ export const ActionsBar = () => {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // The Enter that ends an input method's composing is the method's, not a pick.
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const by = e.key === "ArrowDown" ? 1 : -1;
@@ -581,10 +610,6 @@ export const ActionsBar = () => {
     } else if (e.key === "Enter" && current) {
       e.preventDefault();
       pick(current);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      closeActions();
     } else if (e.key === "Backspace" && query === "" && chips.length > 0) {
       // As in a chat's composer: the chip before the caret goes.
       setAttached(false);
@@ -599,8 +624,17 @@ export const ActionsBar = () => {
   });
 
   return (
+    // Escape closes the bar from wherever in it the focus is: the field, the ask's buttons.
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: a key caught on its way up from the bar's own controls
     <div
       className="pointer-events-auto relative w-[min(34rem,calc(100vw-2rem))]"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeActions();
+        }
+      }}
       ref={root}
     >
       <div className="floating absolute inset-x-0 bottom-full mb-2 flex flex-col overflow-hidden">
@@ -658,7 +692,14 @@ export const ActionsBar = () => {
         <Legend current={current} />
       </div>
       <div className="floating flex flex-col gap-1 p-1.5">
-        <SelectionChip chips={chips} onRemove={() => setAttached(false)} />
+        <SelectionChip
+          chips={chips}
+          onRemove={() => {
+            setAttached(false);
+            // The chip's button goes with it: the focus back to the field, to go on typing.
+            input.current?.focus();
+          }}
+        />
         <div className="flex h-9 items-center gap-2 pr-0.5 pl-2.5">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <input
@@ -679,6 +720,7 @@ export const ActionsBar = () => {
                 ? "Search components or ask an agent"
                 : "Search or ask an agent"
             }
+            ref={input}
             role="combobox"
             spellCheck={false}
             value={query}
