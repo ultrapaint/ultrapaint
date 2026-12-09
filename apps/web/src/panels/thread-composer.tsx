@@ -95,6 +95,7 @@ import {
 import {
   alternateChord,
   isAlternateSendKey,
+  isComposing,
   isSendKey,
   otherFollowUp,
   useSendKey,
@@ -734,7 +735,7 @@ const onQueueKey = (
   empty: boolean
 ) => {
   // A key that confirms an input method's composition is the text's, not the queue's.
-  if (e.nativeEvent.isComposing) {
+  if (isComposing(e)) {
     return false;
   }
   if (editing) {

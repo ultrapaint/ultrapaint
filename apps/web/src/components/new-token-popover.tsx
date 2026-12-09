@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover";
+import { isComposing } from "../state/send-key.ts";
 
 export const NewTokenPopover = ({
   anchor,
@@ -63,7 +64,7 @@ export const NewTokenPopover = ({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             // The Enter that ends a composition (an IME's) is the composition's.
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            if (e.key === "Enter" && !isComposing(e)) {
               add();
             }
           }}

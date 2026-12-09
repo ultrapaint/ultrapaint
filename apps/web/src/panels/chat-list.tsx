@@ -55,6 +55,7 @@ import { setDraft, useDraft } from "../state/drafts.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { reportError, useProject } from "../state/project.ts";
+import { isComposing } from "../state/send-key.ts";
 
 type Filter = "all" | "running" | "page";
 
@@ -267,7 +268,7 @@ const TitleField = ({ thread }: { thread: Thread }) => {
       onFocus={(e) => e.target.select()}
       onKeyDown={(e) => {
         // Enter confirming a word an input method composes is not the title's.
-        if (e.nativeEvent.isComposing) {
+        if (isComposing(e)) {
           return;
         }
         if (e.key === "Enter") {

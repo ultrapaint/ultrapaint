@@ -79,6 +79,7 @@ import { useDocuments } from "../state/documents.ts";
 import { type LeftTab, type Selection, useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useRecentComponents } from "../state/recent-components.ts";
+import { isComposing } from "../state/send-key.ts";
 import { askWithChips } from "./ask-agent.tsx";
 
 /** A key on a row or in the legend: a cap with a hairline, which holds on a filled row too. */
@@ -596,7 +597,7 @@ export const ActionsBar = () => {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // The Enter that ends an input method's composing is the method's, not a pick.
-    if (e.nativeEvent.isComposing) {
+    if (isComposing(e)) {
       return;
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

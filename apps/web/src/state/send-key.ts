@@ -43,19 +43,34 @@ export const otherFollowUp = (followUp: FollowUp): FollowUp =>
 export const alternateChord = (sendKey: SendKey) =>
   sendKey === "enter" ? "mod+enter" : "mod+shift+enter";
 
+/** A key press as the fields read it: the browser's own event, for an input method's state. */
+interface KeyPress {
+  nativeEvent: { isComposing: boolean; keyCode: number };
+}
+
+/**
+ * Whether a key press is an input method's (Japanese, Chinese…), not the field's: while it
+ * composes, and the key that ends its composing, which Safari sends with `isComposing` already
+ * false and the key code 229 that marks a key the method took.
+ */
+export const isComposing = (e: KeyPress) =>
+  e.nativeEvent.isComposing || e.nativeEvent.keyCode === IME_KEY_CODE;
+
+/** The key code of a key an input method took. */
+const IME_KEY_CODE = 229;
+
 /** Whether a key press in the composer sends the message under the chosen key. */
 export const isSendKey = (
-  e: {
+  e: KeyPress & {
     ctrlKey: boolean;
     key: string;
     metaKey: boolean;
-    nativeEvent: { isComposing: boolean };
     shiftKey: boolean;
   },
   sendKey: SendKey
 ) => {
   // Enter that confirms an input method's composition is not a send.
-  if (e.key !== "Enter" || e.nativeEvent.isComposing) {
+  if (e.key !== "Enter" || isComposing(e)) {
     return false;
   }
   const mod = e.metaKey || e.ctrlKey;
@@ -68,16 +83,15 @@ export const isSendKey = (
  * (ADR 0019): ⌘/Ctrl+Enter where Enter sends, ⌘/Ctrl+Shift+Enter where ⌘/Ctrl+Enter does.
  */
 export const isAlternateSendKey = (
-  e: {
+  e: KeyPress & {
     ctrlKey: boolean;
     key: string;
     metaKey: boolean;
-    nativeEvent: { isComposing: boolean };
     shiftKey: boolean;
   },
   sendKey: SendKey
 ) =>
   e.key === "Enter" &&
-  !e.nativeEvent.isComposing &&
+  !isComposing(e) &&
   (e.metaKey || e.ctrlKey) &&
   e.shiftKey === (sendKey === "modEnter");
