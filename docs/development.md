@@ -75,7 +75,7 @@ Every task runs in a worktree of its own ([ADR 0026](adr/0026-work-lands-through
 - `packages/contracts` — Effect Schema for everything on the wire, the document format included, and the `RpcGroup` that is the editor's API.
 - `packages/design-document` — the document format's pure code: tree walks, ids, the operations every edit is made of, tokens and the CSS a node is drawn with, a system component's look as CSS, an instance's slots (what fills each, how each lays it out), an app component's instance as the nodes it draws, a node's JSX with the classes a style system writes.
 - `packages/framework-api` — what a style system gives the server.
-- `packages/preview-core` — the editor's frames (`Preview`), drawn in its page by a renderer mounted through `RenderToCanvas`: shadow roots, the design's look set once, what to draw, measuring, hit-testing, pictures, text editing, the prototype's navigation.
+- `packages/preview-core` — the editor's frames (`Preview`), drawn in its page by a renderer mounted through `RenderToCanvas`: shadow roots, the design's look set once, what to draw, measuring, hit-testing, pictures, text editing, the presentation's navigation.
 - `packages/system-components` — the editor's own components on Base UI (ADR 0015): the catalogue over the component files (`catalogueOf`), their components, their default look and each frame's containment.
 - `packages/renderer-react` — draws design documents with the editor's React: elements, system components and app components (`renderToCanvas`).
 - `packages/figma-import` — reads a `.fig` file: its frames to design documents by fixed rules, with a mapping that says what each Figma component becomes, and its variables and styles as tokens.

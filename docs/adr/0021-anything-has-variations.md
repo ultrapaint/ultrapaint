@@ -6,7 +6,7 @@ and is made, chosen and stored one way, so the editor gains no view, bar or task
 
 ## One variation is in use, and deleting one never changes the thing
 
-Of a thing's variations one is in use: the one its page, the prototype, the agents and the code
+Of a thing's variations one is in use: the one its page, the presentation, the agents and the code
 see. The thing as it was before any variation is the first, **Original**. Each variation keeps its
 own edits, and an edit lands on the one in use. Using one copies it over the thing; deleting one,
 even the one in use, leaves the thing as it is drawn, with none in use until another is used. So
@@ -18,7 +18,7 @@ three takes made, one chosen and all deleted leave the thing as the chosen one d
 
 A page variant (`pricing@bold.page.json`) is the variation **Bold** of its page's root; old
 variant files are converted once when the server first reads their canvas (not before a folder's
-settings are first saved, ADR 0007). The prototype shows each page's variation in use, so it has
+settings are first saved, ADR 0007). The presentation shows each page's variation in use, so it has
 no variant switch, the editor's URL no `&variant=`, and the router one page per route. To present
 Bold, the person puts Bold in use. A link's `variant=bold`, or a node reference to a variant's
 file, opens the page with its variations laid out and Bold in the preview; how an agent's tools
