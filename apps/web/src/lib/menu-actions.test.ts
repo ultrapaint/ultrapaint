@@ -1260,14 +1260,17 @@ describe("Copy as code (ADR 0010)", () => {
 });
 
 describe("Copy as PNG (ADR 0010)", () => {
-  it("pictures the page as the frame its menu was right-clicked in draws it, its root at 2×", async ({
+  it("pictures the page as the frame its menu was right-clicked in draws it, its root at the scale chosen", async ({
     onTestFinished,
   }) => {
     const shot = vi
       .spyOn(EditorFrame.prototype, "screenshot")
       .mockResolvedValue(null);
     onTestFinished(() => shot.mockRestore());
-    await choose({ ...homePage, at: { x: 10, y: 10 } }, { kind: "copyPng" });
+    await choose(
+      { ...homePage, at: { x: 10, y: 10 } },
+      { kind: "copyPng", scale: 2 }
+    );
     expect((shot.mock.contexts[0] as EditorFrame | undefined)?.id).toBe(HOME);
     expect(shot.mock.calls).toEqual([[["home"], 2]]);
   });
@@ -1279,9 +1282,9 @@ describe("Copy as PNG (ADR 0010)", () => {
       .spyOn(EditorFrame.prototype, "screenshot")
       .mockResolvedValue(null);
     onTestFinished(() => shot.mockRestore());
-    await choose(homePage, { kind: "copyPng" });
+    await choose(homePage, { kind: "copyPng", scale: 4 });
     expect((shot.mock.contexts[0] as EditorFrame | undefined)?.id).toBe(HOME);
-    expect(shot.mock.calls).toEqual([[["home"], 2]]);
+    expect(shot.mock.calls).toEqual([[["home"], 4]]);
   });
 });
 

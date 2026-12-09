@@ -54,10 +54,17 @@ draws; and rendering in the editor, which would need the server's style system a
 ## An element is copied from its menu, as code or as the PNG the canvas drew
 
 The element's menu holds **Copy as**, with a **Code** submenu (JSX or HTML with Tailwind classes)
-and **PNG**. Code is not on a board's generated node or an instance's layer; PNG is on everything
-drawn. The picture is the
-frame's own on the canvas (`FrameRuntime.screenshot`) at `EXPORT_SCALE`, 2×, never redrawn in the
-frame nobody sees, which would rebuild what the canvas drew and could differ. Several elements are one crop of the smallest box holding them.
+and **PNG 1×**, **2×**, **3×** and **4×** (`PNG_SCALES`); a page's menu holds the PNGs alone,
+wherever it opens on the canvas. Code is not on a board's generated node or an instance's layer;
+PNG is on everything drawn. The picture is the frame's own on the canvas
+(`FrameRuntime.screenshot`) at the scale chosen, never redrawn in the frame nobody sees, which
+would rebuild what the canvas drew and could differ. Several elements are one crop of the
+smallest box holding them. The toast says the picture's size in pixels: a picture larger than
+the browser's canvas holds is drawn smaller than asked, and cut at the scale it was drawn at.
+
+A press of the right button on a frame's name begins no move: the pointer the move holds for the
+canvas would take the context menu event, and the canvas's menu would open instead of the
+frame's.
 
 The clipboard's write opens with the click, its content a promise (`putOnClipboard`), so a browser
 that asks for the gesture keeps it. A PNG's bytes are decoded in the editor (`pngBytesOf`), never
@@ -65,4 +72,5 @@ with `fetch(dataUrl)`, which the desktop app's connect policy refuses. Agents ge
 `get_screenshot` already pictures a node, and the tool budget is full.
 
 Rejected: one picture per selected element, since the clipboard holds one image and a group picked
-means its area; and an SVG wrapping the picture, which pastes as an image, not vectors.
+means its area; an SVG wrapping the picture, which pastes as an image, not vectors; and the scales
+in a submenu of PNG, a third level for a page's one picture.

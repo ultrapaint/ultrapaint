@@ -50,6 +50,17 @@ const kinds = (entries: readonly Entry[]): string[] =>
     return e.kind === "submenu" ? [e.id] : [];
   });
 
+/** Copy as's PNG items, a scale each (ADR 0010). */
+const PNGS = [1, 2, 3, 4].map((scale) => ({ kind: "copyPng", scale }));
+
+/** Whether each PNG item, at each scale, is greyed out. */
+const pngsGreyed = (entries: readonly Entry[]) =>
+  all(entries).flatMap((e) =>
+    e.kind === "item" && (e.action as Action).kind === "copyPng"
+      ? [e.disabled === true]
+      : []
+  );
+
 /** Whether an action is the one described: every field said is as said. */
 const matches = (action: unknown, what: Action) =>
   Object.entries(what).every(
@@ -272,11 +283,17 @@ describe("Copy as", () => {
     expect(order.indexOf("copyAs")).toBe(order.indexOf("viewCode") + 1);
   });
 
-  it("holds Code, then PNG", () => {
+  it("holds Code, then PNG at 1×, 2×, 3× and 4×", () => {
     const copyAs = find(nodeEntries(facts()), "copyAs");
     expect(copyAs).toMatchObject({ kind: "submenu", label: "Copy as" });
-    expect(labelsIn(copyAs)).toEqual(["Code", "PNG"]);
-    expect(inside(copyAs)).toEqual(["submenu", { kind: "copyPng" }]);
+    expect(labelsIn(copyAs)).toEqual([
+      "Code",
+      "PNG 1×",
+      "PNG 2×",
+      "PNG 3×",
+      "PNG 4×",
+    ]);
+    expect(inside(copyAs)).toEqual(["submenu", ...PNGS]);
   });
 
   it("has in Code the choices Copy as code had: JSX or HTML in Tailwind classes", () => {
@@ -294,26 +311,30 @@ describe("Copy as", () => {
   it("copies several as it copies one", () => {
     const several = nodeEntries(facts({ count: 3 }));
     expect(find(several, "code")).not.toMatchObject({ disabled: true });
-    expect(find(several, "copyPng")).not.toMatchObject({ disabled: true });
+    expect(pngsGreyed(several)).toEqual([false, false, false, false]);
   });
 
   it("holds PNG alone on a board's node, which has no code, and on an instance's layer, whose code is its main component's", () => {
     for (const f of [board, layer]) {
       const menu = nodeEntries(f);
-      expect(inside(find(menu, "copyAs"))).toEqual([{ kind: "copyPng" }]);
+      expect(inside(find(menu, "copyAs"))).toEqual(PNGS);
       expect(kinds(menu)).not.toContain("code");
     }
   });
 
   it("greys PNG out when every node it acts on is hidden", () => {
-    expect(find(nodeEntries(facts({ hidden: true })), "copyPng")).toMatchObject(
-      {
-        disabled: true,
-      }
-    );
-    expect(find(nodeEntries(facts()), "copyPng")).not.toMatchObject({
-      disabled: true,
-    });
+    expect(pngsGreyed(nodeEntries(facts({ hidden: true })))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(pngsGreyed(nodeEntries(facts()))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -387,11 +408,13 @@ describe("the page menu", () => {
     variantsFree: ["bold"],
   };
 
-  it("offers Copy as › PNG alone before Export screens…, wherever its menu opens on the canvas", () => {
+  it("offers Copy as › PNG alone, at each scale, before Export screens…, wherever its menu opens on the canvas", () => {
     const menu = pageEntries(base);
-    expect(inside(find(menu, "copyAs"))).toEqual([{ kind: "copyPng" }]);
+    expect(inside(find(menu, "copyAs"))).toEqual(PNGS);
     const order = kinds(menu);
-    expect(order.indexOf("exportScreens")).toBe(order.indexOf("copyPng") + 1);
+    expect(order.indexOf("exportScreens")).toBe(
+      order.lastIndexOf("copyPng") + 1
+    );
   });
 
   it("offers no Copy as off the canvas, where no frame draws the page", () => {
@@ -403,9 +426,12 @@ describe("the page menu", () => {
   });
 
   it("greys Copy as › PNG out for several pages, which are several frames", () => {
-    expect(find(pageEntries({ ...base, count: 2 }), "copyPng")).toMatchObject({
-      disabled: true,
-    });
+    expect(pngsGreyed(pageEntries({ ...base, count: 2 }))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it("marks the current viewport", () => {
