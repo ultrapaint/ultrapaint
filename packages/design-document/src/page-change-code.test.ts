@@ -8,6 +8,16 @@ import {
 
 /** A spring's easing, as CSS writes it. */
 const LINEAR_RE = /linear\(([^)]*)\)/;
+/** The type a View Transition is started with. */
+const TYPE_RE = /types: \["([^"]+)"\]/;
+const FADE_RE = /^fade-[a-z0-9]+$/;
+const PUSH_UP_RE = /^push-up-[a-z0-9]+$/;
+const MORPH_RE = /^morph-[a-z0-9]+$/;
+
+const typeIn = (code: string) => {
+  const [, type] = TYPE_RE.exec(code) as RegExpExecArray;
+  return type;
+};
 
 const names = {
   href: "/paid",
@@ -37,15 +47,34 @@ describe("viewTransitionCode", () => {
       changeOf({ style: "fade", transition: ease }),
       names
     );
+    const type = typeIn(code);
+    expect(type).toMatch(FADE_RE);
     expect(code).toContain(
-      'document.startViewTransition({ update: () => goTo("/paid"), types: ["fade"] })'
+      `document.startViewTransition({ update: () => goTo("/paid"), types: ["${type}"] })`
     );
     expect(code).toContain(
-      "html:active-view-transition-type(fade)::view-transition-old(root),"
+      `html:active-view-transition-type(${type})::view-transition-old(root),`
     );
     expect(code).toContain("animation-duration: 300ms;");
     expect(code).toContain(
       "animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);"
+    );
+  });
+
+  it("scopes each change's CSS to its own timing, changes timed alike sharing one", () => {
+    const fade = (duration: number) =>
+      viewTransitionCode(
+        changeOf({ style: "fade", transition: { ...ease, duration } }),
+        names
+      );
+    const short = typeIn(fade(300));
+    const long = typeIn(fade(700));
+    expect(short).toMatch(FADE_RE);
+    expect(long).toMatch(FADE_RE);
+    expect(short).not.toBe(long);
+    expect(typeIn(fade(300))).toBe(short);
+    expect(fade(700)).toContain(
+      `html:active-view-transition-type(${long})::view-transition-old(root),`
     );
   });
 
@@ -54,15 +83,16 @@ describe("viewTransitionCode", () => {
       changeOf({ direction: "up", style: "push", transition: ease }),
       names
     );
-    expect(code).toContain('types: ["push-up"]');
+    const type = typeIn(code);
+    expect(type).toMatch(PUSH_UP_RE);
     expect(code).toContain(
-      "@keyframes push-up-out { to { translate: 0 -100%; } }"
+      `@keyframes ${type}-out { to { translate: 0 -100%; } }`
     );
     expect(code).toContain(
-      "@keyframes push-up-in { from { translate: 0 100%; } }"
+      `@keyframes ${type}-in { from { translate: 0 100%; } }`
     );
     expect(code).toContain(
-      "animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both push-up-in;"
+      `animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both ${type}-in;`
     );
   });
 
@@ -128,19 +158,20 @@ describe("a morph as code", () => {
   it("names each element both pages share the same on either page, its View Transition timed by the change", () => {
     const code = viewTransitionCode(morph, shared);
     expect(code).toContain("// Pressing Buy on Bag goes to Paid with a morph.");
-    expect(code).toContain('types: ["morph"]');
+    const type = typeIn(code);
+    expect(type).toMatch(MORPH_RE);
     expect(code).toContain(
       '// Photo on Bag and Hero on Paid: data-morph="photo"'
     );
     expect(code).toContain(
-      'html:active-view-transition-type(morph) [data-morph="photo"] { view-transition-name: photo; }'
+      `html:active-view-transition-type(${type}) [data-morph="photo"] { view-transition-name: photo; }`
     );
     // Two names alike, and one the root's, each made its own.
     expect(code).toContain("view-transition-name: title; }");
     expect(code).toContain("view-transition-name: title-2; }");
     expect(code).toContain("view-transition-name: root-2; }");
     expect(code).toContain(
-      "html:active-view-transition-type(morph)::view-transition-group(*),"
+      `html:active-view-transition-type(${type})::view-transition-group(*),`
     );
     expect(code).toContain("animation-duration: 300ms;");
   });
