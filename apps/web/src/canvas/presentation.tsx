@@ -16,7 +16,9 @@ import {
   type FormEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -49,13 +51,22 @@ import {
   PresentationComments,
   placeComment,
 } from "./comments.tsx";
-import { useFrameDrawing, useFrameError } from "./editor-frame.ts";
+import {
+  type FrameListeners,
+  useFrameDrawing,
+  useFrameError,
+} from "./editor-frame.ts";
 import {
   HotspotLayer,
   HotspotsToggle,
   onPresentationPress,
 } from "./hotspots.tsx";
 import { pageRequest } from "./page-request.ts";
+import {
+  type PresentationMotion,
+  startPresentationMotion,
+  usePresented,
+} from "./presentation-motion.ts";
 import { PreviewSurface } from "./preview-surface.tsx";
 
 /** Room kept free around the page for Close presentation at the top and the bar at the bottom. */
@@ -93,12 +104,43 @@ const pickDevice = (next: readonly unknown[]) => {
   }
 };
 
-/** The one frame of a presentation. Navigating swaps the page inside it, it is never drawn anew. */
+/** The presentation's own frame. Navigating swaps the page inside it, it is never drawn anew. */
 export const frameIdOf = (canvas: string) => `presentation:${canvas}`;
+
+/** The frame a page coming in by a fade or a push is drawn in while it changes in (ADR 0012). */
+export const changeFrameOf = (canvas: string) => `${frameIdOf(canvas)}:next`;
 
 /** What the presentation says when no page serves the route the editor holds. */
 const noPage = (route: string | null) =>
   route === null ? "No page" : `No page serves ${route}`;
+
+/**
+ * Draws `page` in frame `frameId` (nothing while it is null) as it is at the device's width (its
+ * breakpoints' values, ADR 0011), in its own theme and the design system, without reloading;
+ * `absent` is said when there is no page.
+ */
+const usePresentedPage = (
+  frameId: string | null,
+  page: string | null,
+  width: number,
+  absent?: string
+) => {
+  const document = useDocuments((s) => (page ? s.docs[page] : undefined));
+  const designSystem = useDesignSystem((s) => s.designSystem);
+  const defaults = useFrameDefaults(page);
+  useFrameDrawing(
+    frameId,
+    pageRequest({
+      absent: page ? undefined : absent,
+      defaults,
+      designSystem,
+      mode: "page",
+      problem: document?.problem,
+      root: document?.root ?? null,
+      width,
+    })
+  );
+};
 
 /** The route the presentation was last on, by canvas: where it opens when entered from a draft. */
 const lastRoutes = new Map<string, string>();
@@ -189,16 +231,18 @@ const PageComments = ({
   frame,
   height,
   scale,
+  shown,
   width,
 }: {
   frame: string;
   height: number;
   scale: number;
+  /** The page the frame draws. */
+  shown: string | null;
   width: number;
 }) => {
-  const activePage = useEditor((s) => s.activePage);
   const commenting = useEditor((s) => s.mode === "comment");
-  const page = useProject((s) => s.pages.find((p) => p.id === activePage));
+  const page = useProject((s) => s.pages.find((p) => p.id === shown));
   if (!page) {
     return null;
   }
@@ -253,10 +297,93 @@ const NoPages = () => (
 );
 
 /**
+ * The presentation's motion on `canvas`, started before the first paint so that the frame draws
+ * the page it says from the start, with the screens it poses and what the frame reports to it.
+ */
+const usePresentationMotion = (canvas: string | null) => {
+  const mainScreen = useRef<HTMLDivElement>(null);
+  const changeScreen = useRef<HTMLDivElement>(null);
+  const motion = useRef<PresentationMotion | null>(null);
+  useLayoutEffect(() => {
+    if (canvas === null) {
+      return;
+    }
+    const started = startPresentationMotion({
+      change: changeFrameOf(canvas),
+      changeScreen: () => changeScreen.current,
+      main: frameIdOf(canvas),
+      mainScreen: () => mainScreen.current,
+    });
+    motion.current = started;
+    // A reload draws the page anew, and plays its entrance again.
+    window.addEventListener(RELOAD_EVENT, started.restart);
+    return () => {
+      window.removeEventListener(RELOAD_EVENT, started.restart);
+      started.stop();
+      motion.current = null;
+    };
+  }, [canvas]);
+  const listeners: FrameListeners = {
+    navigateTo: (to, replace) =>
+      motion.current
+        ? motion.current.follow(to, replace)
+        : followLink(to, { push: !replace }),
+    pressed: (nodeIds) => {
+      onPresentationPress(nodeIds, usePresented.getState().page);
+      motion.current?.press(nodeIds);
+    },
+  };
+  return { changeScreen, listeners, mainScreen };
+};
+
+/**
+ * The page coming in while it changes in by a fade or a push, over the page it leaves: a picture,
+ * which takes no input, hidden until the motion poses it (ADR 0012).
+ */
+const ChangeScreen = ({
+  canvas,
+  page,
+  scale,
+  screen,
+  size,
+}: {
+  canvas: string;
+  page: string | null;
+  scale: number;
+  screen: RefObject<HTMLDivElement | null>;
+  size: { height: number; width: number };
+}) => {
+  const name = useProject((s) => s.pages.find((p) => p.id === page)?.name);
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0"
+      inert
+      ref={screen}
+      style={{ visibility: "hidden" }}
+    >
+      <PreviewSurface
+        canvas={canvas}
+        className="origin-top-left bg-white"
+        frameId={changeFrameOf(canvas)}
+        interactive
+        style={{
+          height: size.height,
+          transform: `scale(${scale})`,
+          width: size.width,
+        }}
+        title={name ?? "Presentation"}
+      />
+    </div>
+  );
+};
+
+/**
  * The canvas at the size of the current page's frame, or of the device picked under it, scaled
  * down only when it does not fit, with clicks going to the page itself. The editor holds the
  * route: what a link inside asks for comes back out as a navigation, and the frame is told what
- * to show.
+ * to show, as the presentation's motion has it (`presentation-motion.ts`): each page's entrance,
+ * presses, exits and page changes, a fade or a push drawn over a second frame of its own.
  */
 export const Presentation = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -276,6 +403,10 @@ export const Presentation = () => {
   const leftDraft = useDraftLanding();
   // What a part of the page threw and nothing caught, until it draws again.
   const pageError = useFrameError(canvas === null ? null : frameIdOf(canvas));
+  // The page the frame draws, and the one coming in while a page changes: the motion's.
+  const shownPage = usePresented((s) => s.page);
+  const nextPage = usePresented((s) => s.next);
+  const { changeScreen, listeners, mainScreen } = usePresentationMotion(canvas);
 
   useEffect(() => {
     const onReload = () => setReloads((n) => n + 1);
@@ -305,25 +436,18 @@ export const Presentation = () => {
   // The frame only exists once the area is measured, which is after the first render.
   const shown = hasPages && canvas !== null && scale > 0;
 
-  // The editor holds the route; the preview draws the page serving it, without reloading, as
-  // it is at the device's width (its breakpoints' values, ADR 0011), in the design system.
-  const document = useDocuments((s) =>
-    activePage ? s.docs[activePage] : undefined
-  );
-  const designSystem = useDesignSystem((s) => s.designSystem);
-  // The page in its own theme, as its frame draws it (ADR 0011).
-  const defaults = useFrameDefaults(activePage);
-  useFrameDrawing(
+  // The editor holds the route; the preview draws the page the motion shows, and the one
+  // changing in.
+  usePresentedPage(
     shown ? frameIdOf(canvas) : null,
-    pageRequest({
-      absent: activePage ? undefined : noPage(route),
-      defaults,
-      designSystem,
-      mode: "page",
-      problem: document?.problem,
-      root: document?.root ?? null,
-      width: size.width,
-    })
+    shownPage,
+    size.width,
+    noPage(route)
+  );
+  usePresentedPage(
+    shown && nextPage ? changeFrameOf(canvas) : null,
+    nextPage,
+    size.width
   );
 
   return (
@@ -343,30 +467,31 @@ export const Presentation = () => {
           {/* The device's screen: the page on white, edged with a hairline in either theme. */}
           <div className="relative h-full w-full overflow-hidden rounded-lg bg-white shadow-floating ring-1 ring-black/8 dark:ring-white/8">
             {canvas === null ? null : (
-              <PreviewSurface
-                canvas={canvas}
-                className="origin-top-left bg-white"
-                frameId={frameIdOf(canvas)}
-                interactive
-                // A reload draws the page anew, from the route the editor holds.
-                key={`${canvas}:${reloads}`}
-                listeners={{
-                  navigateTo: (to, replace) =>
-                    followLink(to, { push: !replace }),
-                  pressed: (nodeIds) =>
-                    onPresentationPress(
-                      nodeIds,
-                      useEditor.getState().activePage
-                    ),
-                }}
-                style={{
-                  height: size.height,
-                  transform: `scale(${scale})`,
-                  width: size.width,
-                }}
-                title={title}
-              />
+              <div className="absolute inset-0" ref={mainScreen}>
+                <PreviewSurface
+                  canvas={canvas}
+                  className="origin-top-left bg-white"
+                  frameId={frameIdOf(canvas)}
+                  interactive
+                  // A reload draws the page anew, from the route the editor holds.
+                  key={`${canvas}:${reloads}`}
+                  listeners={listeners}
+                  style={{
+                    height: size.height,
+                    transform: `scale(${scale})`,
+                    width: size.width,
+                  }}
+                  title={title}
+                />
+              </div>
             )}
+            <ChangeScreen
+              canvas={canvas}
+              page={nextPage}
+              scale={scale}
+              screen={changeScreen}
+              size={size}
+            />
             {pageError ? (
               <div
                 className="absolute inset-x-0 bottom-0 flex max-h-40 flex-col gap-1 overflow-auto border-destructive/40 border-t bg-popover px-3 py-2.5 text-popover-foreground"
@@ -385,7 +510,7 @@ export const Presentation = () => {
               <HotspotLayer
                 frameId={frameIdOf(canvas)}
                 key={`hotspots:${canvas}:${reloads}`}
-                page={activePage}
+                page={shownPage}
                 scale={scale}
               />
             )}
@@ -395,6 +520,7 @@ export const Presentation = () => {
               frame={frameIdOf(canvas)}
               height={size.height}
               scale={scale}
+              shown={shownPage}
               width={size.width}
             />
           )}

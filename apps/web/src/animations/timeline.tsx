@@ -858,7 +858,11 @@ const ChangeLabel = ({
     <div className="flex h-7 items-center pr-1 pl-3 font-body-small text-muted-foreground">
       <button
         className="min-w-0 flex-1 truncate text-left"
-        onClick={() => select({ frame, nodeId: segment.node })}
+        onClick={() => {
+          if (segment.node !== null) {
+            select({ frame, nodeId: segment.node });
+          }
+        }}
         title={`Page change: ${label}`}
         type="button"
       >

@@ -608,7 +608,7 @@ const playPage = (
  * left out, and `stale` binds the run again once it is.
  */
 export const playRun = (
-  run: Run,
+  run: Pick<Run, "segments">,
   framesOf: (page: string) => readonly string[],
   rootOf: (page: string) => DesignNode | null
 ): Playing | null => {

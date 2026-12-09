@@ -10,7 +10,8 @@ Reanimated or Motion code that moves the same way.
 The workspace is `"presentation"` in code, commands (`workspace:presentation`) and links
 (`?mode=presentation`), freeing "prototype" for motion. Old names still read: `?mode=prototype`,
 keys bound to `workspace:prototype` and `ultrapaint:prototype-device`. Nothing on the wire or in a
-page file was named after either. The presentation does not play animations.
+page file was named after either. The presentation plays the design's motion as it is pressed
+through (below).
 
 ## A track is a node's field, and an animation is what plays as one
 
@@ -74,6 +75,37 @@ picture, posed as the run says at the timeline's time, so the path is watched as
 show it, its pages beside it as on any Stage. The player frame takes no selection. Its timeline has a
 row per page change and a marker per press on the ruler, dragged in steps of 10 ms for its
 `after`.
+
+## The presentation plays what is pressed, from the same run
+
+The presentation plays the tracks and page changes as a person meets them, drawn from
+`animation-run` like a Stage: its run is built step by step (`stepRun`), each step played on from
+the time it happens, and drawn by `playRun` and `inViewAt` on its own clock
+(`canvas/presentation-motion.ts`). Arriving at a page, whichever way, plays its entrance. A press
+plays the tracks it sets off over what the page still plays, each element drawn by what started
+last. Following an element's link to a page plays its press, then the leaving page's exit, the
+link's page change and the next page's entrance, each from the end of the part before. A link
+inside a line of text, a link a component draws and any other way of arriving cut, the next
+page's entrance still played.
+
+The editor goes to the next page at the press, not once the change has played: the URL and the
+history say where the person is going, so a reload or a shared link lands there and back walks
+from there, as an app's router commits before its exit and its transition play. The presentation
+keeps drawing the page left until its exit is over, while the editor already holds the next one.
+
+Going back over a change plays it in reverse: the presentation keeps the last change that led to
+each page and the page it came from, so a `back` link or the browser's back from that page plays
+it back, and forward to it again plays it forward; any other way back cuts. A page changing in by
+a fade or a push is drawn in the presentation's change frame (`changeFrameOf`), a picture that
+takes no input, posed with the page it leaves as the change has them; once the change is over the
+presentation's own frame draws it and the change frame is put away. A cut needs no change frame.
+
+A press while the presentation is between two pages (the leaving page's exit, the change) ends
+that at once, the next page shown as it is when its entrance ends, and does nothing else: what it
+pressed was on the page left. Under reduced motion (`motionReduced`) every page is cut to and drawn
+at rest, and nothing plays. Leaving the presentation stops what plays and puts every element back.
+Saved animations are not played there: they are a Stage's, and the presentation follows what is
+pressed.
 
 ## One spring draws the same curve in the editor, Reanimated and Motion
 

@@ -155,7 +155,8 @@ refactor and the board view left.
   its `pageChange` (ADR 0012; `contracts/animation.ts`, design-document's `page-change`,
   `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a `direction`, or a morph
   of `pairs`, played as a fade until morphs are matched; over a `transition`, the same at every
-  breakpoint. Set in the Presentation tab's **Page change**, written by the Code tab as a View
+  breakpoint. Played by the presentation when the link is followed and in reverse going back over
+  it. Set in the Presentation tab's **Page change**, written by the Code tab as a View
   Transition or as Reanimated's entering and exiting (`page-change-code`).
 - **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
   field keeps its name; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
@@ -1013,8 +1014,14 @@ refactor and the board view left.
   page canvas as it was left.
 - **Presentation**: the workspace where a canvas's routes are clicked through, one page at a time
   in one frame, entered by **Play** and left by **Close presentation** (ADRs 0011, 0016 and 0012;
-  `canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). _Avoid_:
-  prototype, its name before ADR 0012.
+  `canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). It plays the
+  design's motion as it is pressed through (`canvas/presentation-motion.ts`, its run built by
+  `stepRun`): each page's entrance on arriving, a press's tracks, and on following an element's
+  link the leaving page's exit, the **page change** (the page coming in drawn in its **change
+  frame**, `changeFrameOf`, while it fades or pushes in) and the next page's entrance; the change
+  that led to a page is played in reverse going back. Under reduced motion it cuts and draws
+  everything at rest.
+  _Avoid_: prototype, its name before ADR 0012.
 - **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0016;
   `panels/inspector-presentation.tsx`): what the presentation follows for the selection, a page's
   **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
