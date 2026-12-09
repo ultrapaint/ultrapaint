@@ -21,7 +21,7 @@
  */
 import { Schema } from "effect";
 import { CodeLocation, NewDesignStep } from "./new-design.ts";
-import { Opening, OpeningTimes } from "./opening.ts";
+import { Opening, OpeningTimes, SplashStroke } from "./opening.ts";
 import { ShownProjectIcon } from "./project.ts";
 import { Notifications } from "./settings.ts";
 import { ScaffoldTemplate } from "./setup.ts";
@@ -658,6 +658,14 @@ export const SHELL_BRIDGE = {
   "projects.takeFirstPrompt": invoke([], Schema.NullOr(FirstPrompt)),
   /** What the shell is doing for the page's project; null when nothing. */
   shellStatus: state(Schema.NullOr(ShellStatus)),
+  /**
+   * Keeps the strokes the page laid over its splash since it last did, for the next page the
+   * view loads (ADR 0005): the start page's paint goes on on the editor's page, on whatever
+   * origin that is.
+   */
+  "splashPaint.keep": invoke([Schema.Array(SplashStroke)], Schema.Void),
+  /** The paint the view's last page left over its splash, still wet as this page loads. */
+  "splashPaint.left": state(Schema.Array(SplashStroke)),
   /** The open projects, one tab each in the order they were opened (ADR 0005). */
   tabs: state(Schema.Array(ShellTab)),
   /** A newer release of the app, when there is something to do about it; null otherwise. */

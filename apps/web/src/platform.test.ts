@@ -1,6 +1,12 @@
 import "./testing/fake-browser.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { platform, serverAddress, setPlatform } from "./platform.ts";
+import {
+  platform,
+  serverAddress,
+  serverUrlWhenTold,
+  setPlatform,
+  waitsForServer,
+} from "./platform.ts";
 import { shellStatusText } from "./state/shell-status.ts";
 
 vi.mock(
@@ -38,6 +44,43 @@ describe("the platform", () => {
     expect(serverAddress("/api/figma/import")).toBe(
       "http://127.0.0.1:61234/api/figma/import"
     );
+  });
+
+  it("is the app's own editor's waiting under an opening's splash: its server once told (ADR 0005)", async () => {
+    globals.location = { host: "app", protocol: "ultrapaint:" };
+    let told: string | null = null;
+    const listeners = new Set<(value: string | null) => void>();
+    globals.ultrapaintPlatform = {
+      editorServer: {
+        current: () => told,
+        subscribe: (listener: (value: string | null) => void) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    };
+    // Once the platform is made too, whose address is never absent.
+    platform();
+    expect(waitsForServer()).toBe(true);
+    const server = serverUrlWhenTold();
+    told = "http://127.0.0.1:61234";
+    for (const listener of listeners) {
+      listener(told);
+    }
+    expect(await server).toBe("ws://127.0.0.1:61234/ws");
+    expect(listeners.size).toBe(0);
+    // Read as it stands, not as it was when the page began.
+    expect(platform().serverUrl).toBe("ws://127.0.0.1:61234/ws");
+    expect(waitsForServer()).toBe(false);
+  });
+
+  it("waits for no server on a page its server served", async () => {
+    globals.location = { host: "127.0.0.1:4770", protocol: "http:" };
+    globals.ultrapaintPlatform = {
+      editorServer: { current: () => null, subscribe: () => () => undefined },
+    };
+    expect(waitsForServer()).toBe(false);
+    expect(await serverUrlWhenTold()).toBe("ws://127.0.0.1:4770/ws");
   });
 
   it("takes what a shell's preload gives", async () => {

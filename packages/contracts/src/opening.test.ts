@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   estimateFrom,
   failOpening,
+  keptPaint,
   noteLine,
   type Opening,
   openingSteps,
@@ -92,5 +93,27 @@ describe("an opening", () => {
     expect(
       estimateFrom(steps, { canvas: 300, project: 200, server: 500 })
     ).toBe(1000);
+  });
+});
+
+describe("the splash's paint the app keeps for a tab", () => {
+  const stroke = (t: number) => ({
+    a: { t: t - 16, x: 0, y: 0 },
+    b: { t, x: 10, y: 0 },
+    width: 14,
+  });
+
+  it("keeps the strokes laid until 2 s after the newest", () => {
+    const kept = keptPaint([stroke(1000)], [stroke(1500)], 2000);
+    expect(kept.map((s) => s.b.t)).toEqual([1000, 1500]);
+    expect(keptPaint(kept, [], 3499)).toHaveLength(2);
+    expect(keptPaint(kept, [], 3500)).toEqual([]);
+  });
+
+  it("keeps the newest strokes only, however long the pointer paints", () => {
+    const many = Array.from({ length: 2500 }, (_, i) => stroke(i));
+    const kept = keptPaint([], many, 2500);
+    expect(kept).toHaveLength(2000);
+    expect(kept.at(-1)?.b.t).toBe(2499);
   });
 });

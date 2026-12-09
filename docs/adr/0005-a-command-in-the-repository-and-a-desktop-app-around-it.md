@@ -129,6 +129,16 @@ servers run during a switch. Stopping agents at work is always the person's call
 stays on the splash with its reason, Try again, and, when the place is what failed
 (`Opening.change`), a way to change it.
 
+The splash stays on one page from the click until the editor is ready: a project view loads the
+app's own editor at the start of the opening, told no server yet, and tells it its server once
+there is one rather than loading it again (`pageStep`); until then its connection waits and the
+shell's steps stand as the shell says them. Ultrapaint Dev, and a server of another version,
+show the opening on the app's start page and then load the editor the server serves. The pointer
+paints over the splash (`PaintLayer`, and `index.html`'s first frame before the editor's code is
+in); each page leaves the strokes it lays with the app (`splashPaint`), which keeps a tab's last
+two seconds of them, and the tab's next page lays them again as they have dried since, so no
+page change wipes the paint.
+
 ## A project's place changes in place, keeping the project
 
 `ProjectStore.edit` changes a project's folder, or its host, port, folder and command, keeping its

@@ -6,6 +6,7 @@
  * services' test layers.
  */
 import { BUILT_IN_AGENTS } from "@ultrapaint/acp/built-in";
+import type { SplashStroke } from "@ultrapaint/contracts/opening";
 import { CONFIG_FILE_NAMES } from "@ultrapaint/contracts/settings";
 import type {
   FirstPrompt,
@@ -57,6 +58,14 @@ interface HandlerOptions {
    * the main process gives it. Nothing without.
    */
   readonly installUpdate?: Effect.Effect<void>;
+  /**
+   * Keeps the strokes a project view's page laid over its splash, for the next page it loads
+   * (`splashPaint.keep`): the views are the main process's own, so it gives it. Nothing without.
+   */
+  readonly keepSplashPaint?: (
+    project: string,
+    strokes: readonly SplashStroke[]
+  ) => Effect.Effect<void>;
   /** The SSH configuration whose hosts are suggested. */
   readonly sshConfig: string;
 }
@@ -381,4 +390,9 @@ export const bridgeHandlers = (
     ownProject((own) => OpenProjects.use((o) => o.stopOpening(own)), undefined),
   "projects.takeFirstPrompt": () =>
     ownProject((own) => OpenProjects.use((o) => o.takeFirstPrompt(own)), null),
+  "splashPaint.keep": (strokes) =>
+    ownProject(
+      (own) => options.keepSplashPaint?.(own, strokes) ?? Effect.void,
+      undefined
+    ),
 });

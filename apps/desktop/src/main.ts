@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { NodeServices } from "@effect/platform-node";
+import { keptPaint, type SplashStroke } from "@ultrapaint/contracts/opening";
 import type { StateName } from "@ultrapaint/contracts/shell-bridge";
 import { userFolderLocationFile } from "@ultrapaint/contracts/user-folder";
 import { Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
@@ -39,6 +40,7 @@ import {
   APP_SCHEME,
   onOrigin,
   originOf,
+  pageStep,
 } from "./app-editor.ts";
 import { type BridgeInfo, INFO_CHANNEL } from "./bridge.ts";
 import {
@@ -146,6 +148,8 @@ type AppView =
 let strip: WebContentsView | null = null;
 let home: WebContentsView | null = null;
 const projectViews = new Map<string, WebContentsView>();
+/** Project views on the app's own editor, under an opening's splash, not yet told their server. */
+const waitingViews = new WeakSet<WebContentsView>();
 /** The project whose view is on screen; null for Home. */
 let onScreen: string | null = null;
 /** Whether the strip covers the window, for a menu or a dialog of its own. */
@@ -169,6 +173,7 @@ const NO_PROJECT: BridgeStates = {
   opening: null,
   projectId: null,
   shellStatus: null,
+  "splashPaint.left": [],
 };
 /** What each project view is told of its own: its id, its server, its opening, its status. */
 const projectStates = new Map<string, BridgeStates>();
@@ -216,6 +221,20 @@ const tellProject = <K extends StateName>(
   states[name] = value;
   projectStates.set(id, states);
   sendTo(projectViews.get(id), name, value);
+};
+
+/**
+ * Keeps the paint a project view's page laid over its splash for the next page the view loads,
+ * which reads it as it loads: the page painting is not told it back.
+ */
+const keepSplashPaint = (id: string, strokes: readonly SplashStroke[]) => {
+  const states = projectStates.get(id) ?? {};
+  states["splashPaint.left"] = keptPaint(
+    states["splashPaint.left"] ?? [],
+    strokes,
+    Date.now()
+  );
+  projectStates.set(id, states);
 };
 
 /** The view a message comes from: only the app's own views may call the main process. */
@@ -389,6 +408,12 @@ const makeView = (background = canvasColor()) => {
 /** The app's own page at `file`, under its scheme. */
 const appPage = (file: string) => `${APP_SCHEME}://app/${file}`;
 
+/** The app's own editor, which Ultrapaint Dev has not: each project's server serves its own. */
+const ownEditor =
+  edition._tag === "Dev"
+    ? undefined
+    : { url: APP_EDITOR_URL, version: appVersion };
+
 /** Each view's latest load: one that fails once another began was superseded. */
 const latestLoad = new WeakMap<WebContentsView, number>();
 
@@ -444,13 +469,35 @@ const loadProjectView = (id: string, view: View) => {
     }
     layout();
   }
-  if (view._tag === "Opening") {
-    // The app's own page, under the splash of the project opening: drawn from its `opening`.
-    loadIn(target, appPage("welcome.html"));
+  const step = pageStep(view, {
+    ownEditor: ownEditor?.url,
+    waiting: waitingViews.has(target),
+    welcome: appPage("welcome.html"),
+  });
+  // Told before the view loads: the app's own editor reads it as it starts (ADR 0005), and a
+  // page waiting for it goes on from the splash to the editor.
+  tellProject(
+    id,
+    "editorServer",
+    view._tag === "Editor" ? (view.server ?? null) : null
+  );
+  if (step._tag === "Stay") {
+    if (view._tag === "Editor") {
+      waitingViews.delete(target);
+    }
     return;
   }
-  // Told before the view loads: the app's own editor reads it as it starts (ADR 0005).
-  tellProject(id, "editorServer", view.server ?? null);
+  if (step.waits) {
+    waitingViews.add(target);
+  } else {
+    waitingViews.delete(target);
+  }
+  if (view._tag === "Opening") {
+    // The splash of the project opening, drawn from its `opening`: on the app's own editor,
+    // which goes on to be the project's once told its server, or on the start page.
+    loadIn(target, step.url);
+    return;
+  }
   const next = new URL(view.url);
   const was = target.webContents.getURL();
   // The address it was at, in either editor: the server's (http) or the app's own.
@@ -726,9 +773,7 @@ const runtime = ManagedRuntime.make(
         OpenProjects.layer(
           dataDir,
           // Ultrapaint Dev opens each project in the editor its `--dev` serves, live.
-          edition._tag === "Dev"
-            ? undefined
-            : { url: APP_EDITOR_URL, version: appVersion }
+          ownEditor
         )
       )
     ),
@@ -824,6 +869,8 @@ const handlers = bridgeHandlers({
   coverWindow: (cover) => Effect.sync(() => coverWindow(cover)),
   home: app.getPath("home"),
   installUpdate: Effect.sync(() => quit(true, true)),
+  keepSplashPaint: (id, strokes) =>
+    Effect.sync(() => keepSplashPaint(id, strokes)),
   sshConfig: sshConfig ?? path.join(app.getPath("home"), ".ssh", "config"),
 });
 

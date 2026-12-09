@@ -1,3 +1,5 @@
+import type { View } from "./shell.ts";
+
 /**
  * The desktop app's own copy of the editor (ADR 0005): served to the window under the app's
  * scheme, the same origin for every project, so its code is cached and its browser storage kept
@@ -41,3 +43,44 @@ export const originOf = (address: string): string | null => {
  */
 export const onOrigin = (address: string, assigned: string | undefined) =>
   assigned !== undefined && originOf(address) === assigned;
+
+/**
+ * How a project view shows what its project's open asks of it (ADR 0005): a page to load, and
+ * whether that page waits to be told its server; or none, the page it has going on.
+ */
+export type PageStep =
+  | { readonly _tag: "Load"; readonly url: string; readonly waits: boolean }
+  | { readonly _tag: "Stay" };
+
+/**
+ * The page for a project view to show `view`. An opening shows on the app's own editor, which
+ * reads the opening and is told its server once there is one, so the splash, and the paint over
+ * it, stay on one page from the click until the editor is ready; a page already waiting goes on
+ * showing it. Without an editor of its own (Ultrapaint Dev), the opening shows on the start page.
+ * The editor loads, but on a page waiting for its server: that page is it.
+ */
+export const pageStep = (
+  view: View,
+  options: {
+    /** The app's own editor; none where each project's server serves its own. */
+    readonly ownEditor: string | undefined;
+    /** Whether the view's page is the app's editor waiting to be told its server. */
+    readonly waiting: boolean;
+    /** The start page. */
+    readonly welcome: string;
+  }
+): PageStep => {
+  if (view._tag === "Opening") {
+    if (options.ownEditor === undefined) {
+      return { _tag: "Load", url: options.welcome, waits: false };
+    }
+    return options.waiting
+      ? { _tag: "Stay" }
+      : { _tag: "Load", url: options.ownEditor, waits: true };
+  }
+  return options.waiting &&
+    view.server !== undefined &&
+    view.url === options.ownEditor
+    ? { _tag: "Stay" }
+    : { _tag: "Load", url: view.url, waits: false };
+};

@@ -333,7 +333,7 @@
         const svg = (tag, attributes, children) =>
           make(SVG, tag, attributes, children);
 
-        const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+        const seconds = (ms) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
         const stepTime = (step, at) =>
           step.ms ?? (step.since === undefined ? undefined : at - step.since);
         const timeLeft = (estimate, elapsed) =>
@@ -570,11 +570,11 @@
     "use strict";
     // Paint while you wait from the first frame (ADR 0005): the pointer paints over this splash
     // as over React's (components/paint-layer.tsx, whose values this script, run before any
-    // module, cannot import: the drying, the pause that starts a stroke, the 2 s, the frame, the
-    // stroke's width and the key of the carried paint; the default accent is styles.css's).
-    // It takes up the paint the desktop app's start page left in this tab, as it has dried since,
-    // and React's splash takes this layer up in turn as it takes the frame's place
-    // (`ultrapaintFirstFramePaint`), so the paint, and a stroke being laid, go on across all three.
+    // module, cannot import: the drying, the pause that starts a stroke, the 2 s, the frame and
+    // the stroke's width; the default accent is styles.css's). In the desktop app it lays again
+    // the strokes the tab's page before this one left with the app, as they have dried since,
+    // and leaves its own there; React's splash takes this layer up as it takes the frame's place
+    // (`ultrapaintFirstFramePaint`), so the paint, and a stroke being laid, go on across pages.
     (() => {
       const area = document.querySelector(".splash");
       const layer = document.createElement("canvas");
@@ -586,10 +586,12 @@
       const GAP_MS = 80;
       const CLEAN_AFTER_MS = 2000;
       const FRAME_MS = 1000 / 60;
-      const CARRIED_PAINT = "ultrapaint:splash-paint";
       const leftAfter = (ms) =>
         ms >= CLEAN_AFTER_MS ? 0 : (1 - DRYING) ** (Math.max(0, ms) / FRAME_MS);
       const strokeWidth = (distance) => Math.max(6, 14 - distance * 0.2);
+      // Where the desktop app keeps a tab's last strokes, on the epoch's clock.
+      const shellPaint = window.ultrapaintPlatform?.splashPaint;
+      const epoch = performance.timeOrigin;
 
       layer.className = "paint";
       layer.setAttribute("aria-hidden", "true");
@@ -605,37 +607,44 @@
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       };
       resize();
+      const accent = () =>
+        getComputedStyle(area).getPropertyValue("--primary").trim() ||
+        "oklch(0.53 0.21 263)";
+      const lay = (laid) => {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const stroke of laid) {
+          ctx.lineWidth = stroke.width;
+          ctx.beginPath();
+          ctx.moveTo(stroke.a.x, stroke.a.y);
+          ctx.lineTo(stroke.b.x, stroke.b.y);
+          ctx.stroke();
+        }
+      };
+      const dry = (ms) => {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = `rgba(0, 0, 0, ${1 - leftAfter(ms)})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalCompositeOperation = "source-over";
+      };
 
       let last = null;
       // When paint was last laid, on the frames' clock: never, so far.
       let lastPainted = Number.NEGATIVE_INFINITY;
       const strokes = [];
-      // The start page's paint until its picture is drawn here; React's splash draws it if this
-      // layer is taken up before.
-      let carried = null;
-      try {
-        carried = JSON.parse(sessionStorage.getItem(CARRIED_PAINT) ?? "null");
-        sessionStorage.removeItem(CARRIED_PAINT);
-      } catch {
-        // No storage, or what it held unreadable: the splash starts clean.
-      }
-      if (carried && leftAfter(Date.now() - carried.at) > 0) {
-        const wet = carried;
-        const image = new Image();
-        image.onload = () => {
-          if (carried !== wet) {
-            return;
-          }
-          carried = null;
-          const ago = Date.now() - wet.at;
-          ctx.globalAlpha = leftAfter(ago);
-          ctx.drawImage(image, 0, 0, width, height);
-          ctx.globalAlpha = 1;
-          lastPainted = Math.max(lastPainted, performance.now() - ago);
-        };
-        image.src = wet.image;
-      } else {
-        carried = null;
+      // The page before's strokes, each dried for the time since it was laid.
+      const left = shellPaint?.left?.current() ?? [];
+      const newest = left.at(-1);
+      if (newest && leftAfter(Date.now() - newest.b.t) > 0) {
+        ctx.strokeStyle = accent();
+        let at = left[0].b.t;
+        for (const stroke of left) {
+          dry(stroke.b.t - at);
+          at = stroke.b.t;
+          lay([stroke]);
+        }
+        dry(Date.now() - at);
+        lastPainted = at - epoch;
       }
 
       const move = (event) => {
@@ -681,21 +690,26 @@
         if (strokes.length > 0) {
           // The accent the head's script set from the saved preferences, once the stylesheet
           // is in; the default one before.
-          ctx.strokeStyle =
-            getComputedStyle(area).getPropertyValue("--primary").trim() ||
-            "oklch(0.53 0.21 263)";
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          for (const stroke of strokes.splice(0)) {
-            ctx.lineWidth = stroke.width;
-            ctx.beginPath();
-            ctx.moveTo(stroke.a.x, stroke.a.y);
-            ctx.lineTo(stroke.b.x, stroke.b.y);
-            ctx.stroke();
-          }
+          ctx.strokeStyle = accent();
+          const laid = strokes.splice(0);
+          lay(laid);
+          keep(laid);
         }
         frame = requestAnimationFrame(draw);
       });
+
+      // What it lays is left with the desktop app as it goes: the page may go at any moment.
+      function keep(laid) {
+        shellPaint
+          ?.keep(
+            laid.map((s) => ({
+              a: { t: epoch + s.a.t, x: s.a.x, y: s.a.y },
+              b: { t: epoch + s.b.t, x: s.b.x, y: s.b.y },
+              width: s.width,
+            }))
+          )
+          .catch(() => undefined);
+      }
 
       function stop() {
         cancelAnimationFrame(frame);
@@ -704,21 +718,13 @@
         area.removeEventListener("pointerleave", leave);
       }
 
-      // React's splash takes the layer up once (components/paint-layer.tsx): what it holds,
-      // the stroke being laid, and the start page's paint when its picture is not drawn yet.
+      // React's splash takes the layer up once (components/paint-layer.tsx): what it holds and
+      // the stroke being laid.
       window.ultrapaintFirstFramePaint = {
         take: () => {
           stop();
           window.ultrapaintFirstFramePaint = undefined;
-          const taken = {
-            carried,
-            last,
-            lastPainted,
-            layer,
-            strokes: strokes.splice(0),
-          };
-          carried = null;
-          return taken;
+          return { last, lastPainted, layer, strokes: strokes.splice(0) };
         },
       };
     })();

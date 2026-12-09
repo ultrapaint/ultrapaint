@@ -66,12 +66,19 @@ export const browserOpening = (options: {
  * The opening with the editor's steps as they stand: each reached one done, timed from the end of
  * the one before (the first from when the shell began it, or the page did), the next at work.
  * A step the opening does not list (a local project's "Loading the editor") counts in the one
- * after it.
+ * after it. Until the shell's own steps are done, its opening is as it says: the app's own editor
+ * loads under it before there is a server (ADR 0005), and what it reached by then takes no time.
  */
 export const withEditorSteps = (
   opening: Opening,
   reached: Reached
 ): Opening => {
+  if (
+    opening.problem !== undefined ||
+    opening.steps.some((s) => !isEditorStep(s.id) && s.state !== "done")
+  ) {
+    return opening;
+  }
   let from: number | undefined;
   let working = false;
   const steps = opening.steps.map((step) => {
@@ -79,11 +86,12 @@ export const withEditorSteps = (
       return step;
     }
     const begun = from ?? step.since ?? opening.since;
-    const at = reached[step.id];
+    const was = reached[step.id];
+    const at = was === undefined ? undefined : Math.max(was, begun);
     const { line: _line, ms: _ms, since: _since, ...base } = step;
     if (at !== undefined) {
       from = at;
-      return { ...base, ms: Math.max(0, at - begun), state: "done" as const };
+      return { ...base, ms: at - begun, state: "done" as const };
     }
     if (!working) {
       working = true;

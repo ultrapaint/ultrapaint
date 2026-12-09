@@ -60,7 +60,7 @@ import { Inspector } from "./panels/inspector.tsx";
 import { PresentationInspector } from "./panels/inspector-presentation.tsx";
 import { SaveConfigDialog } from "./panels/save-config.tsx";
 import { Threads } from "./panels/threads.tsx";
-import { platform } from "./platform.ts";
+import { platform, serverUrlWhenTold, waitsForServer } from "./platform.ts";
 import {
   followBoardHistory,
   openBoardInUrl,
@@ -241,7 +241,7 @@ const StartSplash = () => {
   const loaded = useProject((s) => s.loaded);
   const designsFailed = useDocuments((s) => s.failed);
   const [reached, setReached] = useState<Reached>({});
-  const [problem, setProblem] = useState(false);
+  const problem = useServerLimit();
   const [phase, setPhase] = useState<"starting" | "leaving" | "gone">(
     "starting"
   );
@@ -270,27 +270,10 @@ const StartSplash = () => {
       panels = true;
       reach("editor");
     });
-    // A server that has not answered by then is said not to, with Try again; the checks go on,
-    // so one that answers later still opens. A project read but slow to bring its designs keeps
-    // the splash until they are in: the editor is never shown without them.
-    const limit = setTimeout(() => {
-      if (!useProject.getState().loaded) {
-        setProblem(true);
-      }
-    }, SPLASH_LIMIT_MS);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(limit);
-    };
+    return () => cancelAnimationFrame(frame);
   }, []);
 
-  // The shell's opening is this editor's when it began before this page did; kept as last seen
-  // once the shell lets go of it (told the times), so the splash leaves as it was.
-  const kept = useRef<Opening | null>(null);
-  if (fromShell && fromShell.since <= PAGE_BEGAN) {
-    kept.current = fromShell;
-  }
-  const ours = kept.current;
+  const ours = useOwnOpening(fromShell, phase === "starting");
   // Before the project is read, what the page's first frame said (`index.html`).
   const name = info.configured ? (info.name ?? "the project") : "the editor";
   const [here] = useState(() =>
@@ -350,12 +333,77 @@ const StartSplash = () => {
       onCancel={
         ours ? () => projects?.stopOpening().catch(() => undefined) : undefined
       }
-      onRetry={failure === null ? undefined : () => window.location.reload()}
+      onEdit={ours?.problem && projects ? editOwnConnection : undefined}
+      onRetry={retryOf(ours?.problem !== undefined, failure !== null)}
       opening={
-        failure === null ? opening : failOpening(opening, failure, Date.now())
+        failure === null || ours?.problem
+          ? opening
+          : failOpening(opening, failure, Date.now())
       }
     />
   );
+};
+
+/**
+ * The shell's opening when it is this editor's: it began before this page did, or, on a page
+ * waiting to be told its server (ADR 0005), began again while it waits (Try again). Kept as last
+ * seen once the shell lets go of it (told the times), so the splash leaves as it was.
+ */
+const useOwnOpening = (fromShell: Opening | null, starting: boolean) => {
+  const [waited] = useState(waitsForServer);
+  const [kept, setKept] = useState<Opening | null>(null);
+  const own =
+    fromShell && (fromShell.since <= PAGE_BEGAN || (waited && starting))
+      ? fromShell
+      : null;
+  // The same opening is the same object (`useOpening`): set once each time it changes.
+  if (own && own !== kept) {
+    setKept(own);
+  }
+  return own ?? kept;
+};
+
+/**
+ * Whether the server has not answered in the splash's time: said with Try again, while the checks
+ * go on, so one that answers later still opens. A project read but slow to bring its designs
+ * keeps the splash until they are in: the editor is never shown without them. Counted from when
+ * the page has its server, which the app's own editor is told later (ADR 0005).
+ */
+const useServerLimit = () => {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    serverUrlWhenTold().then(() => {
+      if (stopped) {
+        return;
+      }
+      limit = setTimeout(() => {
+        if (!useProject.getState().loaded) {
+          setTimedOut(true);
+        }
+      }, SPLASH_LIMIT_MS);
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(limit);
+    };
+  }, []);
+  return timedOut;
+};
+
+/**
+ * What the splash's Try again does: the shell's open failing (its server, its connection) is
+ * tried again by the shell, the page's own by loading the page again.
+ */
+const retryOf = (shellFailed: boolean, pageFailed: boolean) => {
+  if (shellFailed) {
+    return () =>
+      platform()
+        .projects?.retryOpening()
+        .catch(() => undefined);
+  }
+  return pageFailed ? () => window.location.reload() : undefined;
 };
 
 /**

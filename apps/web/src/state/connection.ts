@@ -2,8 +2,9 @@ import {
   Connection,
   type ConnectionState,
 } from "@ultrapaint/client-runtime/connection";
+import { Effect } from "effect";
 import { create } from "zustand";
-import { platform } from "../platform.ts";
+import { serverUrlWhenTold } from "../platform.ts";
 
 interface ConnectionStore {
   connection: Connection;
@@ -13,7 +14,7 @@ interface ConnectionStore {
 export const useConnection = create<ConnectionStore>((set) => ({
   connection: new Connection({
     onState: (state) => set({ state }),
-    url: platform().serverUrl,
+    url: Effect.promise(serverUrlWhenTold),
   }),
   state: "connecting",
 }));

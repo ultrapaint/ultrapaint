@@ -883,3 +883,36 @@ describe("the person's folders (ADR 0004)", () => {
     )
   );
 });
+
+describe("the splash's paint (ADR 0005)", () => {
+  it.effect(
+    "is left with the app by a project's page, and by no page of none",
+    () =>
+      // In the app the others run in: the handlers made here are given what it keeps.
+      withHandlers(() =>
+        Effect.gen(function* () {
+          const left: [string, number][] = [];
+          const handlers = bridgeHandlers({
+            home: "/home/u",
+            keepSplashPaint: (project, strokes) =>
+              Effect.sync(() => {
+                left.push([project, strokes.length]);
+              }),
+            sshConfig: "/nowhere/config",
+          });
+          const stroke = {
+            a: { t: 1000, x: 0, y: 0 },
+            b: { t: 1016, x: 10, y: 0 },
+            width: 14,
+          };
+          yield* handlers["splashPaint.keep"]([stroke]).pipe(
+            Effect.provide(Caller.layer("shop"))
+          );
+          yield* handlers["splashPaint.keep"]([stroke]).pipe(
+            Effect.provide(Caller.layer(null))
+          );
+          assert.deepStrictEqual(left, [["shop", 1]]);
+        })
+      )
+  );
+});
