@@ -327,6 +327,27 @@ describe("a track's trigger in the code (ADR 0012)", () => {
     expect(code).toContain("const playBuy2 = () => {");
   });
 
+  it("names each play() apart from every other name the code declares", () => {
+    const declared = (code: string) =>
+      [...code.matchAll(/^const (\w+)/gm)].map((m) => m[1]);
+    const onePress = reanimatedCode("Play", resolved([pressed("buy")]), {
+      nameOf,
+    });
+    expect(onePress).toContain("const play = useSharedValue(0);");
+    expect(onePress).toContain("const play2 = () => {");
+    const labels: Record<string, string> = { a: "Buy", b: "Buy", c: "Buy2" };
+    for (const write of [reanimatedCode, motionCode]) {
+      const code = write(
+        "Toast",
+        resolved([pressed("a"), pressed("b"), pressed("c")]),
+        { nameOf: (id) => labels[id] }
+      );
+      const names = declared(code);
+      expect(new Set(names).size).toBe(names.length);
+      expect(names.filter((n) => n?.startsWith("playBuy"))).toHaveLength(3);
+    }
+  });
+
   it("springs an exit in Motion from where it rests to its end, its stops left out", () => {
     const code = motionCode(
       "Toast",
