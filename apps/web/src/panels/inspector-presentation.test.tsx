@@ -235,6 +235,57 @@ describe("a link's page change (ADR 0012)", () => {
     expect(sent()).toEqual([null]);
   });
 
+  it("changes for several links only what is picked, each keeping the rest of its own", () => {
+    const fading = {
+      direction: "left",
+      pairs: { photo: "big" },
+      style: "push",
+      transition: { curve: [0, 0, 1, 1], duration: 500, type: "ease" },
+    } as const;
+    useDocuments.setState({
+      docs: {
+        [DRAFT]: pageDoc(DRAFT, []),
+        [HOME]: pageDoc(HOME, [
+          { ...text("title", DRAFT), pageChange: pushing } as DesignNode,
+          { ...text("lede", DRAFT), pageChange: fading } as DesignNode,
+        ]),
+      },
+    });
+    act(() => select({ frame: HOME, nodeId: "title" }));
+    act(() => toggleSelected({ frame: HOME, nodeId: "lede" }));
+    // Up and left: neither is shown as the two's direction.
+    expect(
+      container.querySelector(
+        '[aria-label="Push direction"] [aria-pressed="true"]'
+      )
+    ).toBeNull();
+
+    const down = container.querySelector<HTMLElement>(
+      '[aria-label="Push direction"] button[aria-label^="Down"]'
+    );
+    act(() => down?.click());
+    act(() => styleButton("Fade").click());
+    // The duration shown is the lede's, 500: one up, and each takes that duration alone.
+    const duration = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Duration"]'
+    );
+    act(() => {
+      duration?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
+      );
+    });
+
+    // Each pick is worked out from the links as they are stored, which the fake leaves alone.
+    expect(sent()).toEqual([
+      { ...fading, direction: "down" },
+      { ...pushing, direction: "down" },
+      { ...fading, style: "fade" },
+      { ...pushing, style: "fade" },
+      { ...fading, transition: { ...fading.transition, duration: 501 } },
+      { ...pushing, transition: { duration: 501, type: "ease" } },
+    ]);
+  });
+
   it("is not offered for a link that leads to no page: back, or another site", () => {
     titleLeading("back");
     expect(container.textContent).not.toContain("Page change");
