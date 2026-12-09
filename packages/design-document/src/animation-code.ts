@@ -3,9 +3,18 @@
  * Reanimated's, or Motion for React's. Each animation is a progress along its stops (0 at `from`,
  * 1 at `to`) driven by its transition, its repeat and its delay, and each field it moves is
  * interpolated from it over that field's stops: the pose the editor draws (`poseAt`) in code.
+ * What sets each off is written too: entering plays as the screen does, a press from a `play()`
+ * the pressed element calls, and leaving as the element's exit (Reanimated's `exiting`, Motion's
+ * `exit`), each of its fields animated over its stops.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
-import { curveOf, durationOf, repeatOf, springPhysics } from "./animation.ts";
+import {
+  curveOf,
+  durationOf,
+  repeatOf,
+  springPhysics,
+  triggerOf,
+} from "./animation.ts";
 import {
   COLOR_FIELDS,
   type Field,
@@ -77,14 +86,89 @@ const namesOf = (name: string, count: number): Names => {
   };
 };
 
+/** The order triggers set tracks off in: entering, then a press, then leaving. */
+const TRIGGER_ORDER = { enter: 0, leave: 2, press: 1 } as const;
+
+const triggerRank = (r: Resolved) => TRIGGER_ORDER[triggerOf(r.animation).kind];
+
 /**
  * Which animation holds each field: the code reads the field from the one that started last, as
- * the editor draws it. Several on one field are chosen between in order of their starts.
+ * the editor draws it. Several on one field are chosen between in order of their starts, a press's
+ * after the entrance's.
  */
 const holdersOf = (resolved: readonly Resolved[], field: Field) =>
   resolved
     .filter((r) => r.fields[field])
-    .sort((a, b) => a.start - b.start || a.index - b.index);
+    .sort(
+      (a, b) =>
+        triggerRank(a) - triggerRank(b) ||
+        a.start - b.start ||
+        a.index - b.index
+    );
+
+/** A press's tracks: those the press of element `node` sets off. */
+interface Pressed {
+  readonly node: string;
+  readonly resolved: readonly Resolved[];
+}
+
+/**
+ * An element's tracks by what sets them off: those driven by a progress (entering, and each press
+ * in the order its first track comes), and those its exit animates.
+ */
+const byTrigger = (resolved: readonly Resolved[]) => {
+  const presses: Pressed[] = [];
+  for (const r of resolved) {
+    const trigger = triggerOf(r.animation);
+    if (trigger.kind !== "press") {
+      continue;
+    }
+    const same = presses.find((p) => p.node === trigger.node);
+    if (same) {
+      (same.resolved as Resolved[]).push(r);
+    } else {
+      presses.push({ node: trigger.node, resolved: [r] });
+    }
+  }
+  const kind = (r: Resolved) => triggerOf(r.animation).kind;
+  return {
+    entering: resolved.filter((r) => kind(r) === "enter"),
+    leaving: resolved.filter((r) => kind(r) === "leave"),
+    played: resolved.filter((r) => kind(r) !== "leave"),
+    presses,
+  };
+};
+
+/**
+ * The `play()` each press calls, its pressed element's handler named above it: `play` alone, or
+ * one per pressed element, named after it (and numbered when two share a name).
+ */
+const playFunctions = (
+  presses: readonly Pressed[],
+  context: CodeContext,
+  handler: string,
+  body: (r: Resolved) => readonly string[]
+) => {
+  const taken = new Map<string, number>();
+  return presses.flatMap(({ node, resolved }) => {
+    const said = context.nameOf?.(node) ?? node;
+    const base =
+      presses.length > 1
+        ? `play${capital(camel(said).replace(ELEMENT_RE, ""))}`
+        : "play";
+    const seen = (taken.get(base) ?? 0) + 1;
+    taken.set(base, seen);
+    const name = seen > 1 ? `${base}${seen}` : base;
+    return [
+      `// ${said}'s ${handler} calls it:`,
+      `const ${name} = () => {`,
+      ...resolved.flatMap(body).map((line) => `  ${line}`),
+      "};",
+    ];
+  });
+};
+
+const ELEMENT_RE = /^element(?=[A-Z0-9])/;
 
 // ── Reanimated ───────────────────────────────────────────────────────────────────────────────
 
@@ -272,10 +356,15 @@ const countIn = (words: string) => {
   return `\`${inTemplate(format.prefix)}\${${call}}${inTemplate(format.suffix)}\``;
 };
 
-/** What a count or a text change needs besides the fields: the text it counts in. */
+/**
+ * What a count or a text change needs besides the fields: the text it counts in; and what a press
+ * needs, the names of the elements of the page.
+ */
 export interface CodeContext {
   /** How the text writes its number, for a count. */
   readonly count?: NumberFormat;
+  /** The name of an element of the element's page, by its id: the one whose press plays a track. */
+  readonly nameOf?: (id: string) => string | undefined;
 }
 
 /** The element's animations as React Native Reanimated code. */
@@ -284,18 +373,19 @@ export const reanimatedCode = (
   resolved: readonly Resolved[],
   context: CodeContext = {}
 ) => {
-  const names = namesOf(name, resolved.length);
+  const { entering, leaving, played, presses } = byTrigger(resolved);
+  const names = namesOf(name, played.length);
   const v = names.base;
   const started = (p: string) => `${p}.value !== 0`;
   const fieldValue = (field: Field) =>
     heldValue(
-      holdersOf(resolved, field),
+      holdersOf(played, field),
       field,
       names,
       (p, stops) => reanimatedValue(p, field, stops),
       started
     );
-  const moved = (field: Field) => holdersOf(resolved, field).length > 0;
+  const moved = (field: Field) => holdersOf(played, field).length > 0;
   const style = Object.entries(RN_STYLE)
     .filter(([field]) => moved(field as Field))
     .map(([field, key]) => `${key}: ${fieldValue(field as Field)}`);
@@ -305,14 +395,14 @@ export const reanimatedCode = (
       : `{ ${RN_TRANSFORM[field]}: ${fieldValue(field)} }`
   );
   if (moved("rotateX") || moved("rotateY")) {
-    transform.unshift(`{ perspective: ${perspectiveOf(resolved)} }`);
+    transform.unshift(`{ perspective: ${perspectiveOf(played)} }`);
   }
   if (transform.length > 0) {
     style.push(`transform: [\n      ${transform.join(",\n      ")},\n    ]`);
   }
   const lines = [
     `// ${name}`,
-    ...resolved.map(
+    ...played.map(
       (r) => `const ${names.progress(r.index)} = useSharedValue(0);`
     ),
   ];
@@ -323,7 +413,7 @@ export const reanimatedCode = (
       "}));"
     );
   }
-  const words = textCode(resolved, names, context, (p) => `${p}.value`);
+  const words = textCode(played, names, context, (p) => `${p}.value`);
   if (words) {
     lines.push(
       `const ${v}Text = useDerivedValue(() => {`,
@@ -333,15 +423,138 @@ export const reanimatedCode = (
       `const ${v}TextProps = useAnimatedProps(() => ({ text: ${v}Text.value, defaultValue: ${v}Text.value }));`
     );
   }
+  if (entering.length > 0) {
+    lines.push(
+      "// When the screen plays:",
+      ...entering.map(
+        (r) =>
+          `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`
+      )
+    );
+  }
   lines.push(
-    "// When the screen plays:",
-    ...resolved.map(
-      (r) =>
-        `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`
-    )
+    ...playFunctions(presses, context, "onPress", (r) => [
+      `${names.progress(r.index)}.value = 0;`,
+      `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`,
+    ]),
+    ...reanimatedExiting(v, leaving)
   );
   return lines.join("\n");
 };
+
+/** A field's value as Reanimated's style takes it: a turn in degrees, a colour as CSS. */
+const reanimatedLiteral = (field: Field, value: unknown) =>
+  DEGREES.has(field) ? `"${round(value as number)}deg"` : literal(field, value);
+
+/**
+ * One field animated straight through its stops, as a layout animation takes it: an ease from
+ * stop to stop, a spring to each, an instant to its end; then its repeat (its gap left out) and
+ * its delay.
+ */
+const reanimatedFieldDrive = (
+  animation: Animation,
+  field: Field,
+  stops: FieldStops<unknown>
+) => {
+  const t = animation.transition;
+  const at = (i: number) => reanimatedLiteral(field, stops.values[i]);
+  const last = stops.values.length - 1;
+  let steps: string[];
+  if (t.type === "instant") {
+    steps = [`withTiming(${at(last)}, { duration: 0 })`];
+  } else if (t.type === "spring") {
+    const { damping, mass, stiffness } = springPhysics(t);
+    steps = stops.values
+      .slice(1)
+      .map(
+        (_, i) =>
+          `withSpring(${at(i + 1)}, { damping: ${round(damping)}, mass: ${mass}, stiffness: ${round(stiffness)} })`
+      );
+  } else {
+    const easing = `Easing.bezier(${curveOf(t).join(", ")})`;
+    const length = durationOf(t);
+    steps = stops.times
+      .slice(1)
+      .map(
+        (time, i) =>
+          `withTiming(${at(i + 1)}, { duration: ${round((time - (stops.times[i] ?? 0)) * length, 0)}, easing: ${easing} })`
+      );
+  }
+  let call =
+    steps.length === 1
+      ? (steps[0] as string)
+      : `withSequence(${steps.join(", ")})`;
+  const { count, mirror } = repeatOf(animation);
+  if (count > 1) {
+    const plays = count === Number.POSITIVE_INFINITY ? -1 : count;
+    call = `withRepeat(${call}, ${plays}${mirror ? ", true" : ""})`;
+  }
+  const delay = animation.delay ?? 0;
+  return delay > 0 ? `withDelay(${round(delay, 0)}, ${call})` : call;
+};
+
+/**
+ * The tracks set off by its page leaving, as a Reanimated layout animation its view takes as
+ * `exiting`: each field from where it rests, through its stops, on the track that holds it.
+ */
+const reanimatedExiting = (v: string, leaving: readonly Resolved[]) => {
+  if (leaving.length === 0) {
+    return [];
+  }
+  const initial: string[] = [];
+  const animations: string[] = [];
+  const initialTransform: string[] = [];
+  const animatedTransform: string[] = [];
+  const holderOf = (field: Field) => holdersOf(leaving, field).at(-1);
+  for (const [field, key] of Object.entries(RN_STYLE) as [Field, string][]) {
+    const holder = holderOf(field);
+    const stops = holder?.fields[field] as FieldStops<unknown> | undefined;
+    if (holder && stops) {
+      initial.push(`${key}: ${reanimatedLiteral(field, stops.values[0])}`);
+      animations.push(
+        `${key}: ${reanimatedFieldDrive(holder.animation, field, stops)}`
+      );
+    }
+  }
+  const turned = TRANSFORM_ORDER.filter((f) => holderOf(f) !== undefined);
+  if (turned.includes("rotateX") || turned.includes("rotateY")) {
+    const perspective = `{ perspective: ${perspectiveOf(leaving)} }`;
+    initialTransform.push(perspective);
+    animatedTransform.push(perspective);
+  }
+  for (const field of turned) {
+    const holder = holderOf(field) as Resolved;
+    const stops = holder.fields[field] as FieldStops<unknown>;
+    const key = RN_TRANSFORM[field];
+    initialTransform.push(
+      `{ ${key}: ${reanimatedLiteral(field, stops.values[0])} }`
+    );
+    animatedTransform.push(
+      `{ ${key}: ${reanimatedFieldDrive(holder.animation, field, stops)} }`
+    );
+  }
+  if (initialTransform.length > 0) {
+    initial.push(`transform: [${initialTransform.join(", ")}]`);
+    animations.push(`transform: [${animatedTransform.join(", ")}]`);
+  }
+  return [
+    `// As it leaves the screen, its Animated.View's exiting={${v}Exiting}:`,
+    `const ${v}Exiting = () => {`,
+    `  "worklet";`,
+    "  return {",
+    `    initialValues: { ${initial.join(", ")} },`,
+    `    animations: { ${animations.join(", ")} },`,
+    "  };",
+    "};",
+    ...wordsStay(leaving),
+  ];
+};
+
+/** What an exit cannot animate: a text's words, which stay as they are while it leaves. */
+const wordsStay = (leaving: readonly Resolved[]) =>
+  leaving.some((r) => r.fields.text || r.fields.count)
+    ? ["// Its words stay as they are while it leaves."]
+    : [];
 
 /** The body of the function that gives a text's words, or none when its words stay. */
 const textCode = (
@@ -376,8 +589,16 @@ const textCode = (
 };
 // ── Motion ───────────────────────────────────────────────────────────────────────────────────
 
-/** An animation's transition as Motion's options for its progress: its repeat and delay with it. */
-export const motionOptions = (animation: Animation) => {
+/**
+ * An animation's transition as Motion's options for its progress, or for a field animated over
+ * its own stops' `times`: its repeat and delay with it.
+ */
+export const motionOptions = (
+  animation: Animation,
+  stops: readonly number[] | undefined = animation.via?.length
+    ? stopTimes(animation.via)
+    : undefined
+) => {
   const t = animation.transition;
   const parts: string[] = [];
   if (t.type === "spring") {
@@ -393,12 +614,8 @@ export const motionOptions = (animation: Animation) => {
       `duration: ${seconds(durationOf(t))}`,
       `ease: [${curveOf(t).join(", ")}]`
     );
-    if (animation.via?.length) {
-      parts.push(
-        `times: [${stopTimes(animation.via)
-          .map((x) => round(x, 3))
-          .join(", ")}]`
-      );
+    if (stops && stops.length > 2) {
+      parts.push(`times: [${stops.map((x) => round(x, 3)).join(", ")}]`);
     }
   } else {
     parts.push("duration: 0");
@@ -454,12 +671,13 @@ export const motionCode = (
   resolved: readonly Resolved[],
   context: CodeContext = {}
 ) => {
-  const names = namesOf(name, resolved.length);
+  const { entering, leaving, played, presses } = byTrigger(resolved);
+  const names = namesOf(name, played.length);
   const v = names.base;
   const started = (p: string) => `${p}.get() !== 0`;
   const lines = [
     `// ${name}`,
-    ...resolved.map(
+    ...played.map(
       (r) => `const ${names.progress(r.index)} = useMotionValue(0);`
     ),
   ];
@@ -468,7 +686,7 @@ export const motionCode = (
     Field,
     string,
   ][]) {
-    const holders = holdersOf(resolved, field);
+    const holders = holdersOf(played, field);
     if (holders.length === 0) {
       continue;
     }
@@ -494,13 +712,12 @@ export const motionCode = (
     style.push(`${key}: ${own}`);
   }
   if (
-    holdersOf(resolved, "rotateX").length +
-      holdersOf(resolved, "rotateY").length >
+    holdersOf(played, "rotateX").length + holdersOf(played, "rotateY").length >
     0
   ) {
-    style.push(`transformPerspective: ${perspectiveOf(resolved)}`);
+    style.push(`transformPerspective: ${perspectiveOf(played)}`);
   }
-  const words = textCode(resolved, names, context, (p) => `${p}.get()`);
+  const words = textCode(played, names, context, (p) => `${p}.get()`);
   if (words) {
     lines.push(
       `const ${v}Text = useTransform(() => {`,
@@ -510,18 +727,83 @@ export const motionCode = (
       "});"
     );
   }
+  if (entering.length > 0) {
+    lines.push(
+      "useEffect(() => {",
+      "  const controls = [",
+      ...entering.map(
+        (r) =>
+          `    animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)}),`
+      ),
+      "  ];",
+      "  return () => controls.forEach((c) => c.stop());",
+      "}, []);"
+    );
+  }
   lines.push(
-    "useEffect(() => {",
-    "  const controls = [",
-    ...resolved.map(
-      (r) =>
-        `    animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)}),`
-    ),
-    "  ];",
-    "  return () => controls.forEach((c) => c.stop());",
-    "}, []);",
+    ...playFunctions(presses, context, "onClick", (r) => [
+      `${names.progress(r.index)}.set(0);`,
+      `animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)});`,
+    ])
+  );
+  const exit = motionExit(leaving);
+  const props = [
+    ...(style.length > 0 ? [`style={{ ${style.join(", ")} }}`] : []),
+    ...(exit ? [exit] : []),
+  ];
+  lines.push(
     "",
-    `<motion.div style={{ ${style.join(", ")} }}>${words ? `{${v}Text}` : ""}</motion.div>`
+    ...(exit
+      ? [
+          "// It leaves inside <AnimatePresence>, which plays its exit before taking it off.",
+          ...wordsStay(leaving),
+        ]
+      : []),
+    `<motion.div${props.map((p) => ` ${p}`).join("")}>${words ? `{${v}Text}` : ""}</motion.div>`
   );
   return lines.join("\n");
+};
+
+/**
+ * The tracks set off by its page leaving, as Motion's `exit`: each field's stops as keyframes on
+ * the transition of the track that holds it, one transition for all when they share it.
+ */
+const motionExit = (leaving: readonly Resolved[]) => {
+  const fields: string[] = [];
+  const transitions: { key: string; options: string }[] = [];
+  for (const [field, key] of Object.entries(MOTION_STYLE) as [
+    Field,
+    string,
+  ][]) {
+    const holder = holdersOf(leaving, field).at(-1);
+    const stops = holder?.fields[field] as FieldStops<unknown> | undefined;
+    if (holder && stops) {
+      // Motion springs between two values only: a spring's stops are left out of it.
+      const values =
+        holder.animation.transition.type === "spring" && stops.values.length > 2
+          ? [stops.values[0], stops.values.at(-1)]
+          : stops.values;
+      fields.push(`${key}: ${list(values, field)}`);
+      transitions.push({
+        key,
+        options: motionOptions(holder.animation, stops.times),
+      });
+    }
+  }
+  if (fields.length === 0) {
+    return;
+  }
+  const [first] = transitions;
+  const shared = transitions.every((t) => t.options === first?.options);
+  const transition = shared
+    ? (first?.options ?? "{}")
+    : `{ ${transitions.map((t) => `${t.key}: ${t.options}`).join(", ")} }`;
+  if (
+    holdersOf(leaving, "rotateX").length +
+      holdersOf(leaving, "rotateY").length >
+    0
+  ) {
+    fields.push(`transformPerspective: ${perspectiveOf(leaving)}`);
+  }
+  return `exit={{ ${fields.join(", ")}, transition: ${transition} }}`;
 };

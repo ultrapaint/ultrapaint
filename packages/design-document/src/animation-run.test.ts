@@ -4,9 +4,12 @@ import { resolveAnimation } from "./animation-pose.ts";
 import {
   animationKey,
   animationOfKey,
+  animationsOfPage,
   entranceOf,
+  exitOf,
   inRun,
   pagesOfAnimation,
+  pressOf,
   runOf,
   segmentPoseAt,
   stillIn,
@@ -48,8 +51,24 @@ describe("an animation's key", () => {
     expect(animationOfKey(animationKey(entrance))).toEqual(entrance);
   });
 
+  it("names a press by its page and the element pressed, and a page's exit", () => {
+    for (const animation of [pressOf(HOME, "buy"), exitOf(HOME)]) {
+      expect(animationOfKey(animationKey(animation))).toEqual(animation);
+    }
+    expect(animationKey(pressOf(HOME, "buy"))).toBe(
+      "press:main/home.page.json#buy"
+    );
+    expect(animationOfKey("press:a#b.page.json#buy")).toEqual(
+      pressOf("a#b.page.json", "buy")
+    );
+  });
+
   it("reads nothing from a key of no animation", () => {
     expect(animationOfKey("entrance:")).toBeNull();
+    expect(animationOfKey("exit:")).toBeNull();
+    expect(animationOfKey("press:main/home.page.json")).toBeNull();
+    expect(animationOfKey("press:main/home.page.json#")).toBeNull();
+    expect(animationOfKey("press:#buy")).toBeNull();
     expect(animationOfKey("hover:main/home.page.json")).toBeNull();
     expect(animationOfKey("")).toBeNull();
   });
@@ -126,5 +145,104 @@ describe("stillIn", () => {
     const page = pageWith([fading("card", 0, [still("label")])]);
     const [segment] = runOf(entranceOf("p"), () => page)?.segments ?? [];
     expect(segment && stillIn(segment, page)).toEqual([]);
+  });
+});
+
+/** A node whose animation is set off by `on`, fading in over 300 ms after `delay`. */
+const fadingOn = (
+  id: string,
+  on: "leave" | { press: string } | undefined,
+  delay = 0
+) =>
+  ({
+    animation: {
+      delay,
+      from: { opacity: 0 },
+      on,
+      transition: { duration: 300, type: "ease" },
+    },
+    children: [],
+    id,
+    type: "group",
+  }) as DesignNode;
+
+const CART = "main/cart.page.json";
+
+const cart = pageWith([
+  fading("title"),
+  still("buy"),
+  fadingOn("toast", { press: "buy" }, 100),
+  fadingOn("check", { press: "buy" }),
+  still("back"),
+  fadingOn("menu", { press: "back" }),
+  fadingOn("sheet", { press: "gone" }),
+  fadingOn("list", "leave", 50),
+]);
+
+describe("a page's animations", () => {
+  it("are its entrance, a press per element whose press moves something, in the tree's order, then its exit", () => {
+    expect(animationsOfPage(CART, cart)).toEqual([
+      entranceOf(CART),
+      pressOf(CART, "buy"),
+      pressOf(CART, "back"),
+      exitOf(CART),
+    ]);
+  });
+
+  it("are none on a page where nothing moves, and no entrance where only a press moves", () => {
+    expect(animationsOfPage("p", pageWith([still("a")]))).toEqual([]);
+    const pressing = pageWith([
+      still("buy"),
+      fadingOn("toast", { press: "buy" }),
+    ]);
+    expect(animationsOfPage("p", pressing)).toEqual([pressOf("p", "buy")]);
+  });
+});
+
+describe("runOf a press and an exit", () => {
+  const run = (animation: Parameters<typeof runOf>[0]) =>
+    runOf(animation, (page) => (page === CART ? cart : undefined));
+
+  it("plays the tracks a press sets off, from the press, as their own segment", () => {
+    const pressed = run(pressOf(CART, "buy"));
+    expect(pressed?.segments).toHaveLength(1);
+    const [segment] = pressed?.segments ?? [];
+    expect(segment).toMatchObject({
+      on: { kind: "press", node: "buy" },
+      page: CART,
+      start: 0,
+    });
+    expect(segment?.tracks.map((t) => [t.id, t.start])).toEqual([
+      ["check", 0],
+      ["toast", 100],
+    ]);
+    expect(pressed?.length).toBe(400);
+  });
+
+  it("plays only the entering tracks in an entrance, and the leaving ones in an exit", () => {
+    expect(
+      run(entranceOf(CART))?.segments.flatMap((s) => s.tracks.map((t) => t.id))
+    ).toEqual(["title"]);
+    const left = run(exitOf(CART));
+    expect(left?.segments.flatMap((s) => s.tracks.map((t) => t.id))).toEqual([
+      "list",
+    ]);
+    expect(left?.length).toBe(350);
+  });
+
+  it("is no run for a press that sets nothing off", () => {
+    expect(run(pressOf(CART, "title"))).toBeNull();
+  });
+
+  it("dims what the press does not move, the entrance's movers among them", () => {
+    const [segment] = run(pressOf(CART, "buy"))?.segments ?? [];
+    expect(segment && stillIn(segment, cart)).toEqual([
+      "title",
+      "buy",
+      "back",
+      "menu",
+      "sheet",
+      "list",
+    ]);
   });
 });

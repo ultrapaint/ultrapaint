@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { tracksOf } from "@ultrapaint/design-document/animation";
+import { ENTERING, tracksOf } from "@ultrapaint/design-document/animation";
 import {
   entranceOf,
+  pressOf,
   type Run,
   runOf,
 } from "@ultrapaint/design-document/animation-run";
@@ -180,7 +181,14 @@ describe("a run played on its frames", () => {
     animation: { kind: "entrance", page: FRAME },
     length: start + 400,
     segments: [
-      { kind: "page", length: 400, page: FRAME, start, tracks: tracksOf(page) },
+      {
+        kind: "page",
+        length: 400,
+        on: ENTERING,
+        page: FRAME,
+        start,
+        tracks: tracksOf(page),
+      },
     ],
   });
 
@@ -209,5 +217,66 @@ describe("a run played on its frames", () => {
         () => page
       )
     ).toBeNull();
+  });
+});
+
+describe("a press played on its frame", () => {
+  /** A card that fades in as its page enters, and slides right when "buy" is pressed. */
+  const pressed: DesignNode = {
+    children: [
+      {
+        animation: [
+          {
+            from: { opacity: 0 },
+            transition: { duration: 400, type: "ease" },
+          },
+          {
+            delay: 100,
+            on: { press: "buy" },
+            to: { x: 40 },
+            transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+          },
+        ],
+        children: [],
+        id: "card",
+        type: "group",
+      },
+    ],
+    id: "root",
+    type: "page",
+  };
+
+  const playPress = () => {
+    const run = runOf(pressOf(FRAME, "buy"), () => pressed);
+    return run
+      ? playRun(
+          run,
+          (p) => p,
+          () => pressed
+        )
+      : null;
+  };
+
+  it("moves only what the press sets off, timed from the press", () => {
+    const card = drawCard(frameHost());
+    const playing = playPress();
+
+    playing?.draw(200);
+    expect(card.style.translate).toBe("20px 0px");
+    expect(card.style.opacity).toBe("");
+    playing?.stop();
+    expect(card.style.translate).toBe("");
+  });
+
+  it("keeps every track of a moved element measured for its code", () => {
+    drawCard(frameHost());
+    const playing = playPress();
+
+    playing?.draw(200);
+    const [node] = (pressed.children ?? []) as DesignNode[];
+    expect(
+      measuredOf(FRAME, "card", node as DesignNode).resolved.map((r) => r.index)
+    ).toEqual([0, 1]);
+    playing?.stop();
   });
 });

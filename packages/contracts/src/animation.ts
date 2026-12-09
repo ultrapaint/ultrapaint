@@ -1,10 +1,11 @@
 /**
  * An element's animation (ADR 0012): how it moves into or out of its designed state when its
- * page plays. Data in the page's document, on the node it moves, so it is copied, undone and read by
- * agents as any field is. A node holds one animation or several, each a track on the page's
- * timeline, ordered by when each starts.
+ * trigger sets it off: its page entering, its page leaving, or an element of its page pressed.
+ * Data in the page's document, on the node it moves, so it is copied, undone and read by agents as
+ * any field is. A node holds one animation or several, each a track, ordered by when each starts.
  */
 import { Schema } from "effect";
+import { NonEmptyString } from "./base.ts";
 
 /** A colour an animation passes through: a colour token or a CSS colour. */
 const AnimatedColor = (what: string) =>
@@ -179,13 +180,31 @@ export const Transition = Schema.Struct({
   type: TransitionType,
 });
 
+/**
+ * What sets a track off, besides its page entering: its page leaving, or a press of an element of
+ * the same page. The same at every breakpoint, as the rest of the animation is.
+ */
+export const AnimationTrigger = Schema.Union([
+  Schema.Literal("leave"),
+  Schema.Struct({
+    press: NonEmptyString.annotate({
+      description:
+        "The id of the element of the same page whose press plays it: a toast, a menu, a pressed state.",
+    }),
+  }),
+]).annotate({
+  description:
+    'What plays it: left out, its page entering; "leave", its page being left, before the next page shows; {"press": "<id>"}, a press of that element of the page.',
+});
+
 export const Animation = Schema.Struct({
   delay: Schema.optional(
     Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
-      description: "Milliseconds after the page starts playing.",
+      description: "Milliseconds after its trigger (`on`).",
     })
   ),
   from: Schema.optional(AnimationPose),
+  on: Schema.optional(AnimationTrigger),
   perspective: Schema.optional(
     Schema.Number.check(Schema.isGreaterThan(0)).annotate({
       description:
@@ -212,13 +231,14 @@ export const Animations = Schema.Union([
   Schema.Array(Animation).check(Schema.isMinLength(1)),
 ]).annotate({
   description:
-    'How the element moves when its page plays, from `from` to `to`, each its designed state where left out: {"from": {"y": 24, "opacity": 0}, "transition": {"type": "spring", "duration": 500, "bounce": 0.2}, "delay": 120}. Chain elements by their delays. A list moves one element on several transitions at once (opacity on an ease while it springs up, x and y on two curves for an arc) or one after another; where two move the same field, the one that started last holds it.',
+    'How the element moves when its trigger sets it off (`on`: its page entering when left out, "leave", or {"press": "<id>"}), its delay counted from it, from `from` to `to`, each its designed state where left out: {"from": {"y": 24, "opacity": 0}, "transition": {"type": "spring", "duration": 500, "bounce": 0.2}, "delay": 120}. Chain elements by their delays. A list moves one element on several transitions at once (opacity on an ease while it springs up, x and y on two curves for an arc) or one after another; where two move the same field, the one that started last holds it.',
 });
 
 export type AnimationPose = typeof AnimationPose.Type;
 export type Bezier = typeof Bezier.Type;
 export type Transition = typeof Transition.Type;
 export type Animation = typeof Animation.Type;
+export type AnimationTrigger = typeof AnimationTrigger.Type;
 export type AnimationStop = typeof AnimationStop.Type;
 export type AnimationRepeat = typeof AnimationRepeat.Type;
 export type Animations = typeof Animations.Type;

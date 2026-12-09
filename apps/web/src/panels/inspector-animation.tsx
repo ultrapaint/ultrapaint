@@ -1,7 +1,9 @@
 /**
- * The selected element's animations (ADR 0012), in the Design tab: how it moves when its page
- * plays. Shown while the Animations place is open, or when the element has one. An element with
- * several shows one at a time, picked by its number. Every value is typed, stepped or scrubbed
+ * The selected element's animations (ADR 0012), in the Design tab: how it moves when its trigger
+ * sets it off. Shown while the Animations place is open, or when the element has one. An element
+ * with several shows one at a time, picked by its number. What plays it is the first field: the
+ * page's entrance, its exit, or a press of one of the page's elements, each said as the Animations
+ * place lists that animation ("Entrance", "Press Buy"). Every value is typed, stepped or scrubbed
  * (`NumberField`); an ease's curve is dragged or typed, from its presets; a spring is its duration
  * and bounce; a repeat is its plays, its gap and whether every other runs back. Where it starts
  * and ends are offsets from its designed state, or another element's place; the fields set only
@@ -26,7 +28,10 @@ import {
   curves,
   durationOf,
   newAnimation,
+  type Trigger,
+  triggerOf,
   withAnimationAt,
+  withTrigger,
 } from "@ultrapaint/design-document/animation";
 import { childrenOf, nodeLabel } from "@ultrapaint/design-document/tree";
 import { Code2, Plus } from "lucide-react";
@@ -312,14 +317,14 @@ const CurveHandle = ({
   );
 };
 
-/** The other elements of the page, for an end at another's place. */
-const useOthers = (frame: string, node: DesignNode): readonly DesignNode[] => {
+/** The elements of the page the frame draws, in the tree's order, the page itself left out. */
+const usePageElements = (frame: string): readonly DesignNode[] => {
   const root = useDocuments((d) =>
     rootOfFrame(d.docs, useEditor.getState().canvas, frame)
   );
   const out: DesignNode[] = [];
   const walk = (n: DesignNode) => {
-    if (n.id !== node.id && n.type !== "page") {
+    if (n.type !== "page") {
       out.push(n);
     }
     childrenOf(n).forEach(walk);
@@ -328,6 +333,92 @@ const useOthers = (frame: string, node: DesignNode): readonly DesignNode[] => {
     walk(root);
   }
   return out;
+};
+
+/** A trigger as the Plays in field's value: "enter", "leave" or "press:<id>". */
+const triggerValue = (trigger: Trigger) =>
+  trigger.kind === "press" ? `press:${trigger.node}` : trigger.kind;
+
+const PRESS_VALUE = "press:";
+
+const triggerOfValue = (value: string): Trigger => {
+  if (value.startsWith(PRESS_VALUE)) {
+    return { kind: "press", node: value.slice(PRESS_VALUE.length) };
+  }
+  return value === "leave" ? { kind: "leave" } : { kind: "enter" };
+};
+
+/** What the delay counts from, as its field's tip says it. */
+const DELAY_FROM: Record<Trigger["kind"], string> = {
+  enter: "after the page starts playing",
+  leave: "after the page starts to leave",
+  press: "after the press",
+};
+
+/**
+ * Whether an element is offered to press: one a person would name, a named layer, a text, an
+ * instance, an image or a link; an unnamed container is a layout's own.
+ */
+const isOfferedToPress = (node: DesignNode) =>
+  node.name !== undefined ||
+  node.link !== undefined ||
+  node.type === "text" ||
+  node.type === "instance" ||
+  node.type === "image";
+
+/**
+ * What plays the animation: the page's entrance, its exit, or a press of one of the page's named
+ * elements, the animated element and the one pressed now among them, each said as the Animations
+ * place lists it.
+ */
+const PlaysRow = ({
+  animation,
+  elements,
+  self,
+  write,
+}: {
+  animation: Animation;
+  elements: readonly DesignNode[];
+  /** The animated element's id. */
+  self: string;
+  write: (animation: Animation, label: string) => void;
+}) => {
+  const trigger = triggerOf(animation);
+  const pressed = trigger.kind === "press" ? trigger.node : null;
+  const gone = pressed !== null && !elements.some((n) => n.id === pressed);
+  const offered = elements.filter(
+    (n) => n.id === self || n.id === pressed || isOfferedToPress(n)
+  );
+  return (
+    <Row label="Plays in">
+      <OptionSelect
+        aria-label="What plays it"
+        onChange={(v) =>
+          write(withTrigger(animation, triggerOfValue(v)), "Change trigger")
+        }
+        options={[
+          { label: "Entrance", value: "enter" },
+          { label: "Exit", value: "leave" },
+          ...offered.map((n) => ({
+            group: "Presses",
+            label: `Press ${nodeLabel(n)}`,
+            value: `${PRESS_VALUE}${n.id}`,
+          })),
+          ...(gone
+            ? [
+                {
+                  group: "Presses",
+                  label: "Press a removed element",
+                  value: triggerValue(trigger),
+                },
+              ]
+            : []),
+        ]}
+        size="sm"
+        value={triggerValue(trigger)}
+      />
+    </Row>
+  );
 };
 
 /** The fields an end or a stop sets that the section does not show, named for the designer. */
@@ -488,7 +579,8 @@ export const AnimationSection = ({
 }) => {
   const open = useEditor((s) => s.leftTab === "animations");
   const [revealed, reveal] = useReveal();
-  const others = useOthers(frame, node);
+  const elements = usePageElements(frame);
+  const others = elements.filter((n) => n.id !== node.id);
   const [curveDraft, setCurveDraft] = useState<Bezier | null>(null);
   const [picked, pick] = useState(0);
   const all = animationsOf(node.animation);
@@ -568,6 +660,12 @@ export const AnimationSection = ({
           />
         </Row>
       ) : null}
+      <PlaysRow
+        animation={animation}
+        elements={elements}
+        self={node.id}
+        write={write}
+      />
       <Row label="Type">
         <Segmented<TransitionType>
           aria-label="How it moves"
@@ -670,7 +768,7 @@ export const AnimationSection = ({
           }
           step={1}
           suffix="ms"
-          title="Delay: milliseconds after the page starts playing"
+          title={`Delay: milliseconds ${DELAY_FROM[triggerOf(animation).kind]}`}
           value={animation.delay ?? 0}
         />
       </Row>

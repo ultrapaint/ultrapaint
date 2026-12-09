@@ -8,6 +8,7 @@
 import type {
   Animation,
   Animations,
+  AnimationTrigger,
   Bezier,
   Transition,
 } from "@ultrapaint/contracts/animation";
@@ -231,7 +232,51 @@ export const repeatOf = (animation: Animation) => ({
   mirror: animation.repeat?.mirror ?? false,
 });
 
-/** When an animation stops moving, in ms from the page's start: Infinity when it plays for ever. */
+/**
+ * What sets a track off (its `on`): its page entering, its page leaving, or a press of the element
+ * `node` of its page. A track's times count from its trigger.
+ */
+export type Trigger =
+  | { readonly kind: "enter" }
+  | { readonly kind: "leave" }
+  | { readonly kind: "press"; readonly node: string };
+
+/** A page entering: what sets off a track with no `on`. */
+export const ENTERING: Trigger = { kind: "enter" };
+
+/** What sets an animation off. */
+export const triggerOf = (animation: Animation): Trigger => {
+  const { on } = animation;
+  if (on === undefined) {
+    return ENTERING;
+  }
+  return on === "leave" ? { kind: "leave" } : { kind: "press", node: on.press };
+};
+
+/** The `on` a trigger is written as: none for its page entering. */
+export const onOf = (trigger: Trigger): AnimationTrigger | undefined => {
+  if (trigger.kind === "enter") {
+    return;
+  }
+  return trigger.kind === "leave" ? "leave" : { press: trigger.node };
+};
+
+/** Whether two triggers set off the same tracks. */
+export const sameTrigger = (a: Trigger, b: Trigger) =>
+  a.kind === b.kind &&
+  (a.kind !== "press" || (b.kind === "press" && a.node === b.node));
+
+/** An animation set off by `trigger` instead, its other fields kept. */
+export const withTrigger = (
+  animation: Animation,
+  trigger: Trigger
+): Animation => {
+  const { on: _old, ...rest } = animation;
+  const on = onOf(trigger);
+  return on === undefined ? rest : { ...rest, on };
+};
+
+/** When an animation stops moving, in ms from its trigger: Infinity when it plays for ever. */
 export const endOf = (animation: Animation) => {
   const start = animation.delay ?? 0;
   const length = transitionLength(animation.transition);
@@ -242,10 +287,10 @@ export const endOf = (animation: Animation) => {
   return start + count * length + (count - 1) * gap;
 };
 
-/** One animation's row on its page's timeline: an element has a row for each of its animations. */
+/** One animation's row on a timeline: an element has a row for each of its animations. */
 export interface Track {
   readonly animation: Animation;
-  /** When it stops moving, in ms from the page's start: Infinity when it plays for ever. */
+  /** When it stops moving, in ms from its trigger: Infinity when it plays for ever. */
   readonly end: number;
   readonly id: string;
   /** Its place in the node's animations. */
@@ -253,16 +298,25 @@ export interface Track {
   readonly name: string;
   /** When one play stops moving, in ms after it starts. */
   readonly play: number;
-  /** When it starts moving: its delay. */
+  /** When it starts moving: its delay, from its trigger. */
   readonly start: number;
+  /** What sets it off. */
+  readonly trigger: Trigger;
 }
 
-/** A page's timeline: every animation of its nodes, by when it starts, then in the tree's order. */
-export const tracksOf = (root: DesignNode): Track[] => {
+/**
+ * A page's tracks: every animation of its nodes, or only those `trigger` sets off, by when each
+ * starts, then in the tree's order.
+ */
+export const tracksOf = (root: DesignNode, trigger?: Trigger): Track[] => {
   const out: Track[] = [];
   const walk = (node: DesignNode) => {
     const list = animationsOf(node.animation);
     list.forEach((animation, index) => {
+      const set = triggerOf(animation);
+      if (trigger && !sameTrigger(set, trigger)) {
+        return;
+      }
       out.push({
         animation,
         end: endOf(animation),
@@ -272,6 +326,7 @@ export const tracksOf = (root: DesignNode): Track[] => {
           list.length > 1 ? `${nodeLabel(node)} ${index + 1}` : nodeLabel(node),
         play: transitionLength(animation.transition),
         start: animation.delay ?? 0,
+        trigger: set,
       });
     });
     for (const child of childrenOf(node)) {

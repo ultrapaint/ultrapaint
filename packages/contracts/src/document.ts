@@ -207,7 +207,10 @@ export type Origin = typeof Origin.Type;
 
 /** What every node has: identity, its box, and where it goes when pressed in the presentation. */
 interface BoxFields {
-  /** How it moves when its page plays: one animation or several (ADR 0012). */
+  /**
+   * How it moves when its page enters or is left, or an element of it is pressed: one animation or
+   * several (ADR 0012).
+   */
   readonly animation?: Animations | undefined;
   /**
    * How much what is behind the box is blurred, seen through its fill where that lets it through

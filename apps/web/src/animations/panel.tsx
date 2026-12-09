@@ -1,6 +1,7 @@
 /**
- * The Animations place's panel (ADR 0012): the animations of the canvas, each an item said by
- * what it moves, for now each page that moves as its entrance ("Home", "Entrance"). Then each of
+ * The Animations place's panel (ADR 0012): the animations of the canvas, each an item said by its
+ * page and what it is there: its entrance ("Home", "Entrance"), a press ("Press Buy") or its exit
+ * ("Exit"). Then each of
  * its animated elements with what it moves ("Fade, move"); when it moves is the timeline's to
  * show. An item's row opens its Stage, lit while it is open; an element's row selects it, on its
  * Stage there, and on the page canvas as the Layers panel does, where the timeline plays the page
@@ -106,8 +107,8 @@ const AnimateSelection = () => {
 };
 
 /**
- * An animation: its row, said by the page it plays on and what it is, then a row per animated
- * element, indented to its name.
+ * An animation: its row, said by the page it plays on and what it is there, then a row per
+ * animated element, indented to its name.
  */
 const ItemRows = ({
   item,
@@ -126,7 +127,7 @@ const ItemRows = ({
   /** Whether a Stage is open, this one or another. */
   staged: boolean;
 }) => {
-  const { page, tracks } = item;
+  const { label, page, tracks } = item;
   const selected = useEditor((s) =>
     pageOfFrame(s.selection?.frame ?? null) === page.id
       ? (s.selection?.nodeId ?? null)
@@ -147,7 +148,7 @@ const ItemRows = ({
     }
   };
   return (
-    <section aria-label={page.name}>
+    <section aria-label={`${page.name}, ${label}`}>
       <button
         aria-current={open ? "true" : undefined}
         className={cn(
@@ -159,9 +160,9 @@ const ItemRows = ({
       >
         <File className="size-3.5 shrink-0 text-muted-foreground" />
         <CutText className="min-w-0 flex-1 truncate">{page.name}</CutText>
-        <span className="shrink-0 font-body-small text-muted-foreground">
-          Entrance
-        </span>
+        <CutText className="max-w-1/2 shrink-0 truncate font-body-small text-muted-foreground">
+          {label}
+        </CutText>
       </button>
       <ul className="flex flex-col">
         {tracks.map((t) => (

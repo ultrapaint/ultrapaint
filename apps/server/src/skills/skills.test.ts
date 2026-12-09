@@ -183,6 +183,9 @@ describe("the design skill's terms in the editor", () => {
     assert.include(terms, 'maxWidth: "$container-3xl"');
     // A transition the page plays is drawn as the moving node's animation (ADR 0012).
     assert.include(terms, "the moving node's animation");
+    // One a press or the page leaving plays is a track's on, not a note (ADR 0012).
+    assert.include(terms, 'its on "leave" or {"press":');
+    assert.notInclude(terms, "a menu opening) is a text node");
     for (const tool of ["read_design_system", "get_component", "ask_user"]) {
       assert.include(terms, tool);
     }

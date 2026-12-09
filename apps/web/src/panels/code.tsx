@@ -15,7 +15,11 @@ import { pageComponentName } from "@ultrapaint/design-document/code";
 import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
 import { parentLayoutOf } from "@ultrapaint/design-document/slots";
-import { nodeKind, nodeLabel } from "@ultrapaint/design-document/tree";
+import {
+  findNode,
+  nodeKind,
+  nodeLabel,
+} from "@ultrapaint/design-document/tree";
 import { routeOf } from "@ultrapaint/shared/route";
 import { Check, Code as CodeIcon, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -298,7 +302,8 @@ type AnimationTarget = "reanimated" | "motion";
 /**
  * The node's animations as code (ADR 0012): React Native Reanimated's or Motion's, with the
  * same physics, curves and stops the Animations place plays, its anchors, sizes and colours
- * measured on the frame.
+ * measured on the frame; a press's tracks as a play() the pressed element calls, said by its name,
+ * and its exit's as the element's exit.
  */
 const AnimationCode = ({
   frame,
@@ -309,14 +314,21 @@ const AnimationCode = ({
 }) => {
   const [target, setTarget] = useState<AnimationTarget>("reanimated");
   const { animation } = node;
+  const canvas = useEditor((s) => s.canvas);
+  const page = useDocuments((s) => rootOfFrame(s.docs, canvas, frame));
   const code = useMemo(() => {
     if (!animation) {
       return null;
     }
     const { resolved, ...context } = measuredOf(frame, node.id, node);
     const write = target === "reanimated" ? reanimatedCode : motionCode;
-    return write(nodeLabel(node), resolved, context);
-  }, [animation, frame, node, target]);
+    // A press's play() is said by the element pressed.
+    const nameOf = (id: string) => {
+      const pressed = page ? findNode(page, id) : undefined;
+      return pressed ? nodeLabel(pressed) : undefined;
+    };
+    return write(nodeLabel(node), resolved, { ...context, nameOf });
+  }, [animation, frame, node, page, target]);
   if (code === null) {
     return null;
   }

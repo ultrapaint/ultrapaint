@@ -85,6 +85,28 @@ describe("a node's animation (ADR 0012)", () => {
       moving({ from: { opacity: 2 }, transition: { type: "instant" } })
     ).not.toBe("");
   });
+
+  it("plays on its page entering, its page leaving, or a press of an element of it", () => {
+    const moving = (animation: unknown) =>
+      refusalOf({ animation, children: [], id: "c_1", type: "column" });
+    const spring = { duration: 300, type: "spring" };
+    const before = { from: { opacity: 0 }, transition: spring };
+    expect(moving(before)).toBe("");
+    expect(
+      Schema.decodeUnknownSync(DesignNode)({
+        animation: before,
+        children: [],
+        id: "c_1",
+        type: "column",
+      })
+    ).toMatchObject({ animation: before });
+    expect(moving({ ...before, on: "leave" })).toBe("");
+    expect(moving([before, { ...before, on: { press: "c_2" } }])).toBe("");
+    expect(moving({ ...before, on: "hover" })).not.toBe("");
+    expect(moving({ ...before, on: "enter" })).not.toBe("");
+    expect(moving({ ...before, on: { press: "" } })).not.toBe("");
+    expect(moving({ ...before, on: { press: 2 } })).not.toBe("");
+  });
 });
 
 describe("a node turned, scaled and clipped", () => {
