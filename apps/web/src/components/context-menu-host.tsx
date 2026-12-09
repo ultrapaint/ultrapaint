@@ -187,7 +187,7 @@ const SUBMENU_ICONS: Partial<Record<SubmenuId, LucideIcon>> = {
   wrap: Group,
 };
 
-/** The commands' own, by their id in `commands.ts`: the menus' and the palette's. */
+/** The commands' own, by their id in `commands.ts`: the menus' and the Actions bar's. */
 export const COMMAND_ICONS: Record<string, LucideIcon> = {
   closeProject: X,
   copy: Copy,

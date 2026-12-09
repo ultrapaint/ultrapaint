@@ -570,6 +570,7 @@ const projectCommands = (): CommandSpec[] => [
 const keyOnlyCommands = (): CommandSpec[] => [
   {
     group: "Project",
+    // The id from before the Actions bar, kept: a person's own keys are saved by command id.
     id: "palette",
     keys: ["mod+k"],
     offered: keyOnly,

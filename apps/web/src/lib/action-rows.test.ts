@@ -2,6 +2,7 @@ import "../testing/fake-browser.ts";
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import { describe, expect, it, vi } from "vitest";
+import type { Chip } from "../state/attachments.ts";
 import {
   type ActionRow,
   type ActionSources,
@@ -34,6 +35,15 @@ const component = (
   slots: [],
   variants: {},
   ...more,
+});
+
+const element = (name: string): Chip => ({
+  component: false,
+  file: "docs/designs/main/pricing.page.json",
+  frame: "f_1",
+  kind: "node",
+  name,
+  nodeId: `n_${name}`,
 });
 
 const sources: ActionSources = {
@@ -105,7 +115,7 @@ describe("the Actions bar's All", () => {
       actionRows("all", "", {
         ...sources,
         recent: ["Zoom in"],
-        suggestions: agentSuggestions(["Header"]).slice(0, 1),
+        suggestions: agentSuggestions([element("Header")]).slice(0, 1),
       })
     );
     expect(rows.slice(0, 5)).toEqual([
@@ -160,15 +170,26 @@ describe("the Actions bar's Assets", () => {
 
 describe("agentSuggestions", () => {
   it("names the one element selected, or the selection for several", () => {
-    expect(agentSuggestions(["Header"])[0]).toBe(
+    expect(agentSuggestions([element("Header")])[0]).toBe(
       "Tighten the spacing in Header"
     );
-    expect(agentSuggestions(["Header", "Footer"])[0]).toBe(
+    expect(agentSuggestions([element("Header"), element("Footer")])[0]).toBe(
       "Tighten the spacing in the selection"
     );
   });
 
   it("suggests nothing with nothing attached", () => {
     expect(agentSuggestions([])).toEqual([]);
+  });
+
+  it("suggests nothing for a board's pick, such as a token", () => {
+    const token: Chip = {
+      file: "docs/designs/design-system.json",
+      kind: "board",
+      name: "color-primary-600",
+      pick: "token",
+    };
+    expect(agentSuggestions([token])).toEqual([]);
+    expect(agentSuggestions([element("Header"), token])).toEqual([]);
   });
 });

@@ -11,7 +11,7 @@ const SRC = new URL(".", import.meta.url).pathname;
  */
 const PROMPTED_BY_THE_PERSON: Record<string, string> = {
   "canvas/ask-agent.tsx":
-    "the prompt they typed in the selection's Ask an agent popover and sent",
+    "the prompt they typed and sent in the selection's Ask an agent popover, or in the Actions bar (to a new chat, or to the open one when they chose it)",
   "lib/first-prompt.ts":
     "the prompt they typed on the start screen, or sent once they chose its look",
   "lib/start-thread.ts":
