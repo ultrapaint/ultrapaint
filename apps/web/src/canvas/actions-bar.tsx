@@ -71,6 +71,7 @@ import { type Chip, chipOfSelection } from "../state/attachments.ts";
 import { boardOpen, openBoard, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { type LeftTab, useEditor } from "../state/editor.ts";
+import { usePanels } from "../state/panels.ts";
 import { useRecentComponents } from "../state/recent-components.ts";
 import { askWithChips } from "./ask-agent.tsx";
 
@@ -348,13 +349,22 @@ const SelectionChip = ({
   );
 };
 
-/** The chat open in the left panel, which an ask can go to instead of a new one. */
-const useOpenChat = (): Thread | null =>
-  useAgents((s) =>
+/**
+ * The chat open in the left panel, which an ask can go to instead of a new one: only while the
+ * panel shows it, so an ask never goes to a chat out of sight.
+ */
+const useOpenChat = (): Thread | null => {
+  const onScreen = useEditor(
+    (s) => s.leftTab === "chat" && s.workspace === "design"
+  );
+  const hidden = usePanels((s) => s.left);
+  const chat = useAgents((s) =>
     s.view === "thread" && s.current
       ? (s.threads.find((t) => t.id === s.current) ?? null)
       : null
   );
+  return onScreen && !hidden ? chat : null;
+};
 
 /**
  * Where an ask goes, beside the send button while a chat is open: a new chat, as each ask starts
@@ -478,10 +488,7 @@ const useRows = (
   const [recent] = useState(() => useActions.getState().recent);
   const components = useComponents((s) => s.catalogue);
   const recentComponents = useRecentComponents();
-  const suggestions = useMemo(
-    () => agentSuggestions(chips.map((c) => c.name)),
-    [chips]
-  );
+  const suggestions = useMemo(() => agentSuggestions(chips), [chips]);
   return useMemo(
     () =>
       actionRows(tab, query, {

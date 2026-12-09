@@ -697,7 +697,7 @@ input[type="number"]::-webkit-inner-spin-button {
   }
   /*
    * Tailwind v4 gives buttons the default cursor; the pointer back, as shadcn's docs have it.
-   * The rows of menus, selects and the palette take it too, in their own classes.
+   * The rows of menus, selects and the Actions bar take it too, in their own classes.
    */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
