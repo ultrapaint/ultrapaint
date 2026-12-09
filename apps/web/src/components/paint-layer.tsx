@@ -11,9 +11,12 @@
  * paints on while the editor's code arrives; React's splash then takes that layer up as it is
  * (`takeFirstFrame`), the stroke being laid included.
  */
-import type { SplashStroke } from "@ultrapaint/contracts/opening";
-import type { ShellPlatform } from "@ultrapaint/contracts/shell-bridge";
+import {
+  SPLASH_PAINT_MS,
+  type SplashStroke,
+} from "@ultrapaint/contracts/opening";
 import { useLayoutEffect, useRef } from "react";
+import { shellPlatform } from "../platform.ts";
 
 /*
  * The values below, the stroke's width included, are copied in `index.html`'s first frame, which
@@ -24,7 +27,7 @@ const DRYING = 0.035;
 /** A pause longer than this starts a new stroke: the pointer was lifted, or left. */
 const GAP_MS = 80;
 /** With nothing painted for this long the layer is wiped: 8-bit drying leaves a faint residue. */
-const CLEAN_AFTER_MS = 2000;
+const CLEAN_AFTER_MS = SPLASH_PAINT_MS;
 /** How long a frame lasts, in milliseconds: the drying is counted in frames. */
 const FRAME_MS = 1000 / 60;
 
@@ -35,11 +38,6 @@ export const strokeWidth = (distance: number) =>
 /** How much of paint laid `ms` ago is left: what the drying of each frame leaves of it. */
 export const leftAfter = (ms: number) =>
   ms >= CLEAN_AFTER_MS ? 0 : (1 - DRYING) ** (Math.max(0, ms) / FRAME_MS);
-
-/** Where the desktop app keeps the tab's last strokes; none in a browser. */
-const shellPaint = () =>
-  (globalThis as { ultrapaintPlatform?: Partial<ShellPlatform> })
-    .ultrapaintPlatform?.splashPaint;
 
 interface Point {
   readonly t: number;
@@ -163,7 +161,8 @@ export const PaintLayer = () => {
     // When paint was last laid, on the frames' clock: never, so far.
     let lastPainted = first?.lastPainted ?? Number.NEGATIVE_INFINITY;
     const strokes: Stroke[] = [...(first?.strokes ?? [])];
-    const shell = shellPaint();
+    // Where the desktop app keeps the tab's last strokes; none in a browser.
+    const shell = shellPlatform().splashPaint;
     if (first && first.layer.width > 0 && first.layer.height > 0) {
       ctx.drawImage(first.layer, 0, 0, width, height);
     } else if (!first) {

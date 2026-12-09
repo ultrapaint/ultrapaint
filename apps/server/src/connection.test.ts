@@ -194,13 +194,20 @@ describe("Connection", () => {
         const { port, scope: server } = yield* startServer(home, 0);
         yield* Effect.addFinalizer(() => Scope.close(server, Exit.void));
         const told = yield* Deferred.make<string>();
+        let asked = 0;
         const states: ConnectionState[] = [];
         const connection = new Connection({
           onState: (state) => states.push(state),
-          url: Deferred.await(told),
+          url: Effect.andThen(
+            Effect.sync(() => {
+              asked += 1;
+            }),
+            Deferred.await(told)
+          ),
         });
         yield* Effect.addFinalizer(() => Effect.sync(() => connection.close()));
-        yield* Effect.sleep("200 millis");
+        // It asked where its server is, and waits: no socket opens without an address.
+        yield* until(() => asked === 1);
         assert.strictEqual(connection.state, "connecting");
         yield* Deferred.succeed(told, `ws://127.0.0.1:${port}/ws`);
         yield* until(() => connection.state === "open");

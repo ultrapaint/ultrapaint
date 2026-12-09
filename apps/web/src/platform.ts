@@ -103,21 +103,30 @@ export const waitsForServer = (): boolean => {
   );
 };
 
-/** The server's WebSocket once the page has one: at once, but on a page waiting to be told it. */
-export const serverUrlWhenTold = (): Promise<string> => {
+/**
+ * Gives the server's WebSocket once the page has one: at once, but on a page waiting to be told
+ * it. Returns how to stop waiting.
+ */
+export const onServerTold = (give: (url: string) => void): (() => void) => {
   const told = shellGiven()?.editorServer;
   if (!(waitsForServer() && told)) {
-    return Promise.resolve(platform().serverUrl);
+    give(platform().serverUrl);
+    return () => undefined;
   }
-  return new Promise((resolve) => {
-    const stop = told.subscribe((address) => {
-      if (address !== null) {
-        stop();
-        resolve(socketOf(address));
-      }
-    });
+  const stop = told.subscribe((address) => {
+    if (address !== null) {
+      stop();
+      give(socketOf(address));
+    }
   });
+  return stop;
 };
+
+/** The server's WebSocket once the page has one. */
+export const serverUrlWhenTold = (): Promise<string> =>
+  new Promise((resolve) => {
+    onServerTold(resolve);
+  });
 
 /**
  * What the shell gave, without working out the server's address: for what asks only whether the

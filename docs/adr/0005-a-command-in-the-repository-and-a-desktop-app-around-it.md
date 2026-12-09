@@ -131,13 +131,14 @@ stays on the splash with its reason, Try again, and, when the place is what fail
 
 The splash stays on one page from the click until the editor is ready: a project view loads the
 app's own editor at the start of the opening, told no server yet, and tells it its server once
-there is one rather than loading it again (`pageStep`); until then its connection waits and the
-shell's steps stand as the shell says them. Ultrapaint Dev, and a server of another version,
-show the opening on the app's start page and then load the editor the server serves. The pointer
+there is one rather than loading it again (`nextPage`); until then its connection waits and the
+shell's steps stand as the shell says them. A server of another version, or one started outside
+the app, then loads the editor it serves in that view; Ultrapaint Dev, which has no editor of the
+app's own, shows the opening on the app's start page and then loads the server's. The pointer
 paints over the splash (`PaintLayer`, and `index.html`'s first frame before the editor's code is
-in); each page leaves the strokes it lays with the app (`splashPaint`), which keeps a tab's last
-two seconds of them, and the tab's next page lays them again as they have dried since, so no
-page change wipes the paint.
+in); each page leaves the strokes it lays with the app (`splashPaint`), which keeps a tab's
+strokes while the newest is under two seconds old, and the tab's next page lays them again as
+they have dried since, so no page change wipes the paint.
 
 ## A project's place changes in place, keeping the project
 

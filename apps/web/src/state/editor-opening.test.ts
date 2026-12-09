@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   browserOpening,
   editorTimes,
+  isOwnOpening,
   keepOpeningHere,
   LAST_OPENING_KEY,
   withEditorSteps,
@@ -96,5 +97,27 @@ describe("the editor's steps of an open", () => {
     expect(browserOpening({ name: "", since: 0, where: "" }).estimate).toBe(
       undefined
     );
+  });
+});
+
+describe("the opening an editor page finishes", () => {
+  const page = { began: 1000, starting: true, waited: false };
+
+  it("is the shell's that began before the page did", () => {
+    expect(isOwnOpening({ ...fromShell(), since: 990 }, page)).toBe(true);
+    // Begun after it: a project opening from this editor.
+    expect(isOwnOpening({ ...fromShell(), since: 1010 }, page)).toBe(false);
+  });
+
+  it("is any the shell shows while a page that waited for its server starts (ADR 0005)", () => {
+    // Loaded as the opening began, a moment before it on the page's clock, or begun again.
+    const waited = { ...page, waited: true };
+    expect(isOwnOpening({ ...fromShell(), since: 1055 }, waited)).toBe(true);
+    expect(
+      isOwnOpening(
+        { ...fromShell(), since: 9000 },
+        { ...waited, starting: false }
+      )
+    ).toBe(false);
   });
 });
