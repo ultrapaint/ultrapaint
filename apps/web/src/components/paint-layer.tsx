@@ -4,13 +4,15 @@
  * dragged across paper, but never a hairline. The strokes are drawn opaque on a layer shown at
  * half strength, which loses a little each frame, so where they cross no joint shows.
  *
- * A step of the opening never wipes it, and neither does the desktop app's tab giving its start
- * page's place to the editor's page once the server is up, both of the app's own origin: the
- * start page leaves its paint in the tab's session storage, and the editor page's first frame
- * (`index.html`) takes it up as it has dried since and paints on while the editor's code
- * arrives. React's splash then takes that layer up as it is (`takeFirstFrame`), the stroke being
- * laid included.
+ * A step of the opening never wipes it, and neither does the desktop app's tab giving its page's
+ * place to another (the start page's to a server's editor, one server's to the next): each page
+ * leaves the strokes it lays with the app as it lays them, and the next lays them again as they
+ * have dried since (`splashPaint`). The editor page's first frame (`index.html`) does so and
+ * paints on while the editor's code arrives; React's splash then takes that layer up as it is
+ * (`takeFirstFrame`), the stroke being laid included.
  */
+import type { SplashStroke } from "@ultrapaint/contracts/opening";
+import type { ShellPlatform } from "@ultrapaint/contracts/shell-bridge";
 import { useLayoutEffect, useRef } from "react";
 
 /*
@@ -23,11 +25,6 @@ const DRYING = 0.035;
 const GAP_MS = 80;
 /** With nothing painted for this long the layer is wiped: 8-bit drying leaves a faint residue. */
 const CLEAN_AFTER_MS = 2000;
-/**
- * Where the start page leaves its paint for the editor's page in the same tab: `CarriedPaint`,
- * as JSON. `index.html` reads it too.
- */
-const CARRIED_PAINT = "ultrapaint:splash-paint";
 /** How long a frame lasts, in milliseconds: the drying is counted in frames. */
 const FRAME_MS = 1000 / 60;
 
@@ -39,24 +36,10 @@ export const strokeWidth = (distance: number) =>
 export const leftAfter = (ms: number) =>
   ms >= CLEAN_AFTER_MS ? 0 : (1 - DRYING) ** (Math.max(0, ms) / FRAME_MS);
 
-/** Paint carried to the editor's page: the layer as a picture, and when it was taken. */
-interface CarriedPaint {
-  readonly at: number;
-  readonly image: string;
-}
-
-/** Takes up the paint the start page left, when some of it is still wet. */
-const takeCarried = (): CarriedPaint | null => {
-  try {
-    const text = sessionStorage.getItem(CARRIED_PAINT);
-    sessionStorage.removeItem(CARRIED_PAINT);
-    const carried = text ? (JSON.parse(text) as CarriedPaint) : null;
-    return carried && leftAfter(Date.now() - carried.at) > 0 ? carried : null;
-  } catch {
-    // No storage (a sandboxed page) or what it held unreadable: the splash starts clean.
-    return null;
-  }
-};
+/** Where the desktop app keeps the tab's last strokes; none in a browser. */
+const shellPaint = () =>
+  (globalThis as { ultrapaintPlatform?: Partial<ShellPlatform> })
+    .ultrapaintPlatform?.splashPaint;
 
 interface Point {
   readonly t: number;
@@ -72,8 +55,6 @@ interface Stroke {
 
 /** What the editor page's first frame painted before React's splash took its place. */
 interface FirstFramePaint {
-  /** The start page's paint, when the first frame had not drawn its picture yet. */
-  readonly carried: CarriedPaint | null;
   readonly last: Point | null;
   /** When paint was last laid there, on the frames' clock, which is this page's too. */
   readonly lastPainted: number;
@@ -81,6 +62,60 @@ interface FirstFramePaint {
   /** Strokes laid since its last frame. */
   readonly strokes: readonly Stroke[];
 }
+
+/** Strokes laid on this page's clock, on the epoch's: as the desktop app keeps them. */
+const onEpoch = (strokes: readonly Stroke[]): SplashStroke[] => {
+  const origin = performance.timeOrigin;
+  return strokes.map(({ a, b, width }) => ({
+    a: { ...a, t: origin + a.t },
+    b: { ...b, t: origin + b.t },
+    width,
+  }));
+};
+
+/** Draws strokes with the brush as it is set. */
+const lay = (ctx: CanvasRenderingContext2D, strokes: readonly Stroke[]) => {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const stroke of strokes) {
+    ctx.lineWidth = stroke.width;
+    ctx.beginPath();
+    ctx.moveTo(stroke.a.x, stroke.a.y);
+    ctx.lineTo(stroke.b.x, stroke.b.y);
+    ctx.stroke();
+  }
+};
+
+/**
+ * Lays the strokes a page before this one left, on the epoch's clock, each dried for the time
+ * since it was laid, `now`: as they would be had they been laid here. Gives when the newest was
+ * laid, or nothing when none is still wet.
+ */
+export const layAgain = (
+  ctx: CanvasRenderingContext2D,
+  size: { readonly height: number; readonly width: number },
+  strokes: readonly SplashStroke[],
+  now: number
+): number | undefined => {
+  const newest = strokes.at(-1);
+  if (!(newest && leftAfter(now - newest.b.t) > 0)) {
+    return undefined;
+  }
+  const dry = (ms: number) => {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = `rgba(0, 0, 0, ${1 - leftAfter(ms)})`;
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.globalCompositeOperation = "source-over";
+  };
+  let at = strokes[0]?.b.t ?? newest.b.t;
+  for (const stroke of strokes) {
+    dry(stroke.b.t - at);
+    at = stroke.b.t;
+    lay(ctx, [stroke]);
+  }
+  dry(now - at);
+  return at;
+};
 
 /**
  * Takes up the layer `index.html`'s first frame painted on, once: it stops painting there. None
@@ -92,6 +127,10 @@ const takeFirstFrame = (): FirstFramePaint | null =>
       ultrapaintFirstFramePaint?: { take: () => FirstFramePaint };
     }
   ).ultrapaintFirstFramePaint?.take() ?? null;
+
+/** The accent of the moment: the person's choice in Settings › Appearance. */
+const accentOf = (area: Element) =>
+  getComputedStyle(area).getPropertyValue("--primary").trim();
 
 /** The pointer paints over the element the layer is placed in, which the layer fills. */
 export const PaintLayer = () => {
@@ -124,43 +163,22 @@ export const PaintLayer = () => {
     // When paint was last laid, on the frames' clock: never, so far.
     let lastPainted = first?.lastPainted ?? Number.NEGATIVE_INFINITY;
     const strokes: Stroke[] = [...(first?.strokes ?? [])];
+    const shell = shellPaint();
     if (first && first.layer.width > 0 && first.layer.height > 0) {
       ctx.drawImage(first.layer, 0, 0, width, height);
-    }
-    const carried = first ? first.carried : takeCarried();
-    if (carried) {
-      const image = new Image();
-      image.onload = () => {
-        ctx.globalAlpha = leftAfter(Date.now() - carried.at);
-        ctx.drawImage(image, 0, 0, width, height);
-        ctx.globalAlpha = 1;
-        // Wiped 2 s after it was laid, as it would have been on the start page, unless painted
-        // on since.
-        lastPainted = Math.max(
-          lastPainted,
-          performance.now() - (Date.now() - carried.at)
-        );
-      };
-      image.src = carried.image;
-    }
-    // The page goes with paint still wet: it is left for the editor's page in this tab.
-    const keep = () => {
-      if (performance.now() - lastPainted > CLEAN_AFTER_MS) {
-        return;
+    } else if (!first) {
+      // The page before's strokes, which the first frame lays itself where there is one.
+      ctx.strokeStyle = accentOf(area);
+      const laid = layAgain(
+        ctx,
+        { height, width },
+        shell?.left.current() ?? [],
+        Date.now()
+      );
+      if (laid !== undefined) {
+        lastPainted = laid - performance.timeOrigin;
       }
-      try {
-        sessionStorage.setItem(
-          CARRIED_PAINT,
-          JSON.stringify({
-            at: Date.now(),
-            image: layer.toDataURL(),
-          } satisfies CarriedPaint)
-        );
-      } catch {
-        // Storage full or refused: the paint goes with its page, as it did before.
-      }
-    };
-    window.addEventListener("pagehide", keep);
+    }
     const move = (event: PointerEvent) => {
       if ((event.target as Element | null)?.closest("button")) {
         last = null;
@@ -199,19 +217,11 @@ export const PaintLayer = () => {
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = "source-over";
       if (strokes.length > 0) {
-        // The accent of the moment: the person's choice in Settings › Appearance.
-        ctx.strokeStyle = getComputedStyle(area)
-          .getPropertyValue("--primary")
-          .trim();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        for (const stroke of strokes.splice(0)) {
-          ctx.lineWidth = stroke.width;
-          ctx.beginPath();
-          ctx.moveTo(stroke.a.x, stroke.a.y);
-          ctx.lineTo(stroke.b.x, stroke.b.y);
-          ctx.stroke();
-        }
+        ctx.strokeStyle = accentOf(area);
+        const laid = strokes.splice(0);
+        lay(ctx, laid);
+        // Left with the desktop app as it is laid: the page may go at any moment.
+        shell?.keep(onEpoch(laid)).catch(() => undefined);
       }
       frame = requestAnimationFrame(draw);
     });
@@ -219,7 +229,6 @@ export const PaintLayer = () => {
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("pagehide", keep);
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerleave", leave);
     };

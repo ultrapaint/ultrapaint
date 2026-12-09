@@ -8,6 +8,7 @@ import {
   type Opening,
   openingSteps,
   reachStep,
+  type SplashStroke,
 } from "@ultrapaint/contracts/opening";
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,10 +28,14 @@ const NOW = Date.UTC(2026, 11, 2, 12);
 
 /**
  * The page as its first frame draws it at `NOW`, with the shell's opening (none: a browser, with
- * no shell at all), and what the shell is told.
+ * no shell at all) and the strokes the tab's page before left with it, and what the shell is told.
  */
-const firstFrame = (opening: Opening | null) => {
+const firstFrame = (
+  opening: Opening | null,
+  left: readonly SplashStroke[] = []
+) => {
   const stops: string[] = [];
+  const kept: SplashStroke[] = [];
   // Its paint layer's drawing, its frames, and its clock on the frames' timeline.
   const { context, drawn } = recordingContext();
   const frames = manualFrames();
@@ -61,7 +66,8 @@ const firstFrame = (opening: Opening | null) => {
   Object.assign(window, {
     cancelAnimationFrame: frames.cancel,
     Date: PageDate,
-    performance: { now: () => clock.now },
+    // The frames' clock began a second before `NOW`.
+    performance: { now: () => clock.now, timeOrigin: NOW - 1000 },
     requestAnimationFrame: frames.request,
   });
   if (opening) {
@@ -73,6 +79,13 @@ const firstFrame = (opening: Opening | null) => {
             stops.push("stop");
             return Promise.resolve();
           },
+        },
+        splashPaint: {
+          keep: (strokes: readonly SplashStroke[]) => {
+            kept.push(...strokes);
+            return Promise.resolve();
+          },
+          left: { current: () => left },
         },
       },
     });
@@ -111,6 +124,7 @@ const firstFrame = (opening: Opening | null) => {
   return {
     document,
     drawn,
+    kept,
     nextFrame,
     pointTo,
     pressEscape,
@@ -308,6 +322,45 @@ describe("the paint on the editor page's first frame", () => {
     document.getElementById("root")?.replaceChildren();
     nextFrame();
     expect(takeUp(window)).toBeUndefined();
+  });
+
+  it("lays again the strokes the tab's page before left with the app, from its first frame", () => {
+    const stroke = (x: number, ago: number): SplashStroke => ({
+      a: { t: NOW - ago - 16, x, y: 50 },
+      b: { t: NOW - ago, x: x + 10, y: 50 },
+      width: 14,
+    });
+    const { drawn } = firstFrame(bikeShop, [stroke(10, 600), stroke(20, 300)]);
+    expect(drawn).toEqual([
+      { from: [10, 50], kind: "line", to: [20, 50] },
+      { from: [20, 50], kind: "line", to: [30, 50] },
+    ]);
+  });
+
+  it("lays none of them once they have dried, 2 s after the last", () => {
+    const { drawn } = firstFrame(bikeShop, [
+      {
+        a: { t: NOW - 2100, x: 0, y: 0 },
+        b: { t: NOW - 2000, x: 9, y: 0 },
+        width: 14,
+      },
+    ]);
+    expect(drawn).toEqual([]);
+  });
+
+  it("leaves what it lays with the app as it lays it, on the epoch's clock", () => {
+    const { kept, nextFrame, pointTo } = firstFrame(bikeShop);
+    pointTo(100, 200);
+    pointTo(110, 200);
+    expect(kept).toEqual([]);
+    nextFrame();
+    expect(kept).toEqual([
+      {
+        a: { t: NOW + 16, x: 100, y: 200 },
+        b: { t: NOW + 32, x: 110, y: 200 },
+        width: 12,
+      },
+    ]);
   });
 
   it("paints in a browser too, where the editor's own open has no steps to carry", () => {

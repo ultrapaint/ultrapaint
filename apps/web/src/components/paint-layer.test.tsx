@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { SplashStroke } from "@ultrapaint/contracts/opening";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +42,9 @@ describe("the splash's paint layer, on the editor's page", () => {
     frames = manualFrames();
     canvas = recordingContext();
     vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+    vi.spyOn(Date, "now").mockImplementation(
+      () => performance.timeOrigin + clock.now
+    );
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(
       frames.request
     );
@@ -55,6 +59,7 @@ describe("the splash's paint layer, on the editor's page", () => {
     act(() => root?.unmount());
     root = null;
     delete (globalThis as Record<string, unknown>)[FIRST_FRAME];
+    (globalThis as Record<string, unknown>).ultrapaintPlatform = undefined;
     vi.restoreAllMocks();
   });
 
@@ -88,7 +93,6 @@ describe("the splash's paint layer, on the editor's page", () => {
     Object.assign(globalThis, {
       [FIRST_FRAME]: {
         take: () => ({
-          carried: null,
           last: at,
           lastPainted: 990,
           layer,
@@ -124,6 +128,88 @@ describe("the splash's paint layer, on the editor's page", () => {
     frames.next(clock.now);
     expect(canvas.drawn).toEqual([
       { from: [10, 10], kind: "line", to: [20, 10] },
+    ]);
+  });
+
+  /** The desktop app, with the strokes the tab's page before left: what it is left is kept. */
+  const inTheApp = (left: readonly SplashStroke[]) => {
+    const kept: SplashStroke[] = [];
+    Object.assign(globalThis, {
+      ultrapaintPlatform: {
+        splashPaint: {
+          keep: (strokes: readonly SplashStroke[]) => {
+            kept.push(...strokes);
+            return Promise.resolve();
+          },
+          left: { current: () => left },
+        },
+      },
+    });
+    return kept;
+  };
+
+  it("lays again the strokes the page before left with the app, on a page without a first frame", () => {
+    const now = performance.timeOrigin + clock.now;
+    inTheApp([
+      {
+        a: { t: now - 516, x: 10, y: 50 },
+        b: { t: now - 500, x: 20, y: 50 },
+        width: 14,
+      },
+      {
+        a: { t: now - 2516, x: 0, y: 0 },
+        b: { t: now - 2500, x: 9, y: 0 },
+        width: 14,
+      },
+    ]);
+    show();
+    // The newest is 2.5 s old: all of it has dried.
+    expect(canvas.drawn).toEqual([]);
+    act(() => root?.unmount());
+    inTheApp([
+      {
+        a: { t: now - 516, x: 10, y: 50 },
+        b: { t: now - 500, x: 20, y: 50 },
+        width: 14,
+      },
+    ]);
+    show();
+    expect(canvas.drawn).toEqual([
+      { from: [10, 50], kind: "line", to: [20, 50] },
+    ]);
+  });
+
+  it("lays again none where the first frame did, and goes on from its layer", () => {
+    const layer = firstFrameLaying();
+    inTheApp([
+      {
+        a: { t: Date.now() - 16, x: 10, y: 50 },
+        b: { t: Date.now(), x: 20, y: 50 },
+        width: 14,
+      },
+    ]);
+    show();
+    expect(canvas.drawn).toEqual([{ kind: "picture", source: layer }]);
+  });
+
+  it("leaves what it lays with the app, the first frame's stroke included", () => {
+    firstFrameLaying();
+    const kept = inTheApp([]);
+    show();
+    pointTo(110, 200);
+    frames.next(clock.now);
+    const origin = performance.timeOrigin;
+    expect(kept).toEqual([
+      {
+        a: { t: origin + 980, x: 90, y: 200 },
+        b: { t: origin + 990, x: 100, y: 200 },
+        width: 14,
+      },
+      {
+        a: { t: origin + 990, x: 100, y: 200 },
+        b: { t: origin + 1016, x: 110, y: 200 },
+        width: strokeWidth(10),
+      },
     ]);
   });
 });

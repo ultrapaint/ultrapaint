@@ -34,7 +34,11 @@ export type View =
       readonly url: string;
     }
   | {
-      /** The splash alone, drawn from the project's `opening`. */
+      /**
+       * The splash alone, drawn from the project's `opening`: on the app's own editor, which goes
+       * on to be the project's once an `Editor` view tells it its `server`, or, in Ultrapaint Dev,
+       * on the start page.
+       */
       readonly _tag: "Opening";
     };
 

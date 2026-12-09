@@ -47,6 +47,36 @@ describe("the editor's steps of an open", () => {
     ).toEqual({ canvas: 200, project: 300 });
   });
 
+  it("leave the shell's opening as it says until its own steps are done, on the app's own editor told its server later", () => {
+    const serverUp: Opening = reachStep(
+      {
+        log: [],
+        name: "bike-shop",
+        remote: false,
+        since: 1000,
+        steps: openingSteps("local"),
+        where: "~/Code/bike-shop",
+      },
+      "server",
+      1000
+    );
+    // The page's code was in at 1100, long before the server was up.
+    expect(withEditorSteps(serverUp, { editor: 1100 })).toBe(serverUp);
+    const failed = { ...fromShell(), problem: { reason: "It stopped." } };
+    expect(withEditorSteps(failed, { editor: 1100 })).toBe(failed);
+    // Up at 1500: what the page reached before takes no time.
+    const opening = withEditorSteps(fromShell(), {
+      editor: 1100,
+      project: 1300,
+    });
+    expect(opening.steps.map((s) => [s.id, s.state, s.ms])).toEqual([
+      ["server", "done", 500],
+      ["project", "done", 0],
+      ["canvas", "now", undefined],
+    ]);
+    expect(opening.steps[2]?.since).toBe(1500);
+  });
+
   it("are the whole open in a browser, its estimate the last one here", () => {
     expect(browserOpening({ name: "", since: 0, where: "" }).estimate).toBe(
       undefined

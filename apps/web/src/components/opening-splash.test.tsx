@@ -6,6 +6,7 @@ import {
   type Opening,
   openingSteps,
   reachStep,
+  type SplashStroke,
 } from "@ultrapaint/contracts/opening";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -74,6 +75,11 @@ describe("the splash a project opens on", () => {
       "Reading the project1.5 s",
       "Drawing the canvas",
     ]);
+  });
+
+  it("counts a step the shell began a moment ahead of the page's clock from nothing", () => {
+    show({ opening: reachStep(local(), "canvas", NOW + 20) });
+    expect(steps()[2]).toBe("Drawing the canvas0.0 s");
   });
 
   it("estimates the time left from the project's last opening", () => {
@@ -227,7 +233,6 @@ describe("the paint over the splash", () => {
   }
   const layers = new Map<HTMLCanvasElement, Layer>();
   let frames: FrameRequestCallback[] = [];
-  let pictures: (() => void)[] = [];
   let clock = 0;
 
   beforeEach(() => {
@@ -239,24 +244,6 @@ describe("the paint over the splash", () => {
     );
     vi.stubGlobal("cancelAnimationFrame", () => undefined);
     vi.spyOn(performance, "now").mockImplementation(() => clock);
-    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(
-      function (this: HTMLCanvasElement) {
-        return layers.get(this)?.painted
-          ? "data:image/png;base64,cGFpbnQ="
-          : "data:,";
-      }
-    );
-    // A picture loads when the test says, as a browser decodes a data URL in its own time.
-    pictures = [];
-    vi.stubGlobal(
-      "Image",
-      class {
-        onload: (() => void) | null = null;
-        set src(_: string) {
-          pictures.push(() => this.onload?.());
-        }
-      }
-    );
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       function (this: HTMLCanvasElement) {
         const layer: Layer = { painted: false, resized: 0 };
@@ -297,7 +284,6 @@ describe("the paint over the splash", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    sessionStorage.clear();
   });
 
   const canvas = () => document.querySelector("canvas") as HTMLCanvasElement;
@@ -352,7 +338,21 @@ describe("the paint over the splash", () => {
     expect(layer().painted).toBe(true);
   });
 
-  it("carries what was painted on the start page to the editor's page", () => {
+  it("carries what was painted to the tab's next page, through the desktop app", () => {
+    // The app keeps a tab's strokes as its pages leave them (`splashPaint`), on the epoch's clock.
+    vi.spyOn(Date, "now").mockImplementation(
+      () => performance.timeOrigin + clock
+    );
+    const kept: SplashStroke[] = [];
+    vi.stubGlobal("ultrapaintPlatform", {
+      splashPaint: {
+        keep: (strokes: readonly SplashStroke[]) => {
+          kept.push(...strokes);
+          return Promise.resolve();
+        },
+        left: { current: () => kept },
+      },
+    });
     show({ opening: local() });
     drag([
       [100, 100],
@@ -360,20 +360,14 @@ describe("the paint over the splash", () => {
       [120, 108],
     ]);
     run();
-    // The page goes, as the desktop app's start page does once the server is up, and the
-    // editor's page takes its place in the same tab.
-    window.dispatchEvent(new Event("pagehide"));
+    expect(kept).toHaveLength(2);
+    // The page goes, as the desktop app's start page does for an editor its server serves, and
+    // the next page takes its place in the same tab.
     act(() => root?.unmount());
     root = null;
     document.body.innerHTML = '<div id="root"></div>';
+    clock += 300;
     show({ opening: reachStep(local(), "project", NOW - 100) });
-    expect(pictures).toHaveLength(1);
-    act(() => {
-      for (const load of pictures.splice(0)) {
-        load();
-      }
-    });
-    run();
     expect(layer().painted).toBe(true);
   });
 });

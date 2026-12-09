@@ -9,6 +9,7 @@ import type { Settings } from "@ultrapaint/contracts/settings";
 import type { ThreadStreamItem } from "@ultrapaint/contracts/threads";
 import {
   Context,
+  Deferred,
   Effect,
   Exit,
   FileSystem,
@@ -179,6 +180,31 @@ describe("Connection", () => {
         );
         assert.isTrue(validation.ok);
         yield* until(() => projects.includes(true));
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000
+  );
+
+  // real clock: a page told its server later (ADR 0005) over a real socket to a real server.
+  it.live(
+    "stays connecting until it is told where its server is",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.makeTempDirectoryScoped();
+        const { port, scope: server } = yield* startServer(home, 0);
+        yield* Effect.addFinalizer(() => Scope.close(server, Exit.void));
+        const told = yield* Deferred.make<string>();
+        const states: ConnectionState[] = [];
+        const connection = new Connection({
+          onState: (state) => states.push(state),
+          url: Deferred.await(told),
+        });
+        yield* Effect.addFinalizer(() => Effect.sync(() => connection.close()));
+        yield* Effect.sleep("200 millis");
+        assert.strictEqual(connection.state, "connecting");
+        yield* Deferred.succeed(told, `ws://127.0.0.1:${port}/ws`);
+        yield* until(() => connection.state === "open");
+        assert.deepStrictEqual(states, ["connecting", "open"]);
       }).pipe(Effect.provide(NodeServices.layer)),
     30_000
   );

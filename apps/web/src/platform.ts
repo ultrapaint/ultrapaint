@@ -57,22 +57,66 @@ export interface Platform extends Partial<ShellPlatform> {
 
 let current: Platform | null = null;
 
+/** What a shell's preload script set (the desktop app's `bridge.ts`): every part optional. */
+const shellGiven = () =>
+  (globalThis as { ultrapaintPlatform?: Partial<Platform> }).ultrapaintPlatform;
+
+/**
+ * The server's WebSocket as it stands: the one a shell names, the app's own editor's as it was
+ * told (ADR 0005), or a page's own origin, whose server served it.
+ */
+const serverUrlOf = (shell: Partial<Platform> | undefined) => {
+  const told = shell?.editorServer?.current();
+  return shell?.serverUrl ?? (told ? socketOf(told) : defaultServerUrl());
+};
+
 /** The platform the editor runs on: the browser's, with whatever the shell gave over it. */
 export const platform = (): Platform => {
   if (!current) {
-    // What a shell's preload script set (the desktop app's `bridge.ts`): every part optional.
-    const shell = (globalThis as { ultrapaintPlatform?: Partial<Platform> })
-      .ultrapaintPlatform;
-    // The app's own editor is told its server's address (ADR 0005); a page a server serves is
-    // that server's.
-    const told = shell?.editorServer?.current();
+    const shell = shellGiven();
     current = {
       ...shell,
-      serverUrl:
-        shell?.serverUrl ?? (told ? socketOf(told) : defaultServerUrl()),
+      // Read each time: the app's own editor, under a project opening's splash, is told it later.
+      get serverUrl() {
+        return serverUrlOf(shell);
+      },
     };
   }
   return current;
+};
+
+/**
+ * Whether the page waits to be told its server: the app's own editor, loaded under a project
+ * opening's splash before the project's server is up (ADR 0005), so the splash and the paint over
+ * it stay on one page until the editor is ready. A page a server serves is that server's.
+ */
+export const waitsForServer = (): boolean => {
+  // What the shell gave: the platform's own `serverUrl` always says one.
+  const shell = shellGiven();
+  const { location } = globalThis as { location?: { protocol: string } };
+  return (
+    shell?.serverUrl === undefined &&
+    shell?.editorServer !== undefined &&
+    shell.editorServer.current() === null &&
+    location !== undefined &&
+    !location.protocol.startsWith("http")
+  );
+};
+
+/** The server's WebSocket once the page has one: at once, but on a page waiting to be told it. */
+export const serverUrlWhenTold = (): Promise<string> => {
+  const told = shellGiven()?.editorServer;
+  if (!(waitsForServer() && told)) {
+    return Promise.resolve(platform().serverUrl);
+  }
+  return new Promise((resolve) => {
+    const stop = told.subscribe((address) => {
+      if (address !== null) {
+        stop();
+        resolve(socketOf(address));
+      }
+    });
+  });
 };
 
 /**

@@ -276,3 +276,41 @@ export const estimateFrom = (
   }
   return total;
 };
+
+/** A point of the splash's paint: where the pointer was, and when, in milliseconds since the epoch. */
+export const SplashPoint = Schema.Struct({
+  t: Schema.Finite,
+  x: Schema.Finite,
+  y: Schema.Finite,
+});
+export type SplashPoint = typeof SplashPoint.Type;
+
+/** A stroke of the paint laid over the splash while it waits (ADR 0005): from `a` to `b`. */
+export const SplashStroke = Schema.Struct({
+  a: SplashPoint,
+  b: SplashPoint,
+  width: Schema.Finite,
+});
+export type SplashStroke = typeof SplashStroke.Type;
+
+/** How long the splash's paint lasts once laid: with nothing painted since, it is gone. */
+export const SPLASH_PAINT_MS = 2000;
+
+/** At most this many strokes are kept: a long scribble's oldest have dried by then. */
+const SPLASH_STROKES_KEPT = 2000;
+
+/**
+ * The paint a page leaves for the next one in its view, `added` after `kept`, at `now`: none once
+ * the newest is older than the paint lasts, the oldest let go past the count kept.
+ */
+export const keptPaint = (
+  kept: readonly SplashStroke[],
+  added: readonly SplashStroke[],
+  now: number
+): SplashStroke[] => {
+  const all = [...kept, ...added];
+  const newest = all.at(-1);
+  return newest && now - newest.b.t < SPLASH_PAINT_MS
+    ? all.slice(-SPLASH_STROKES_KEPT)
+    : [];
+};

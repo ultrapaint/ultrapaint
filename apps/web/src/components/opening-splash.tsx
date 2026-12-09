@@ -52,7 +52,8 @@ const useNow = (running: boolean) => {
   return now;
 };
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+/** A step's time; never below nothing, where the shell's clock is a moment ahead of the page's. */
+const seconds = (ms: number) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
 
 /** How long a step took, or has taken so far. */
 const stepTime = (step: OpeningStep, now: number) =>

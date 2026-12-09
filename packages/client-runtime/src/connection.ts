@@ -121,7 +121,11 @@ const dropped = (cause: Cause.Cause<unknown>) =>
 
 interface ConnectionOptions {
   onState?: (state: ConnectionState) => void;
-  url: string;
+  /**
+   * The server's WebSocket, or how each session finds it: a page told its server later (the app's
+   * own editor under a project opening's splash, ADR 0005) stays connecting until it is.
+   */
+  url: string | Effect.Effect<string>;
 }
 
 const isWireError = (
@@ -160,7 +164,8 @@ interface SessionHooks {
 /** One socket, from connect to disconnect. Succeeds with whether it ever opened. */
 const runSession = (options: ConnectionOptions, hooks: SessionHooks) =>
   Effect.gen(function* () {
-    const { url } = options;
+    const url =
+      typeof options.url === "string" ? options.url : yield* options.url;
     const connected = yield* Deferred.make<void>();
     const disconnected = yield* Deferred.make<void>();
     const protocol = Layer.effect(
