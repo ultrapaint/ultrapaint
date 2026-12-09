@@ -130,6 +130,8 @@ describe("a link's page change (ADR 0012)", () => {
       })
     ).toBe("");
     expect(leading({ pairs: { card: "hero" }, style: "morph" })).toBe("");
+    // A pair to none breaks the match the editor would make.
+    expect(leading({ pairs: { badge: null }, style: "morph" })).toBe("");
   });
 
   it("refuses a style or a way there is none of, and a pair to no id", () => {

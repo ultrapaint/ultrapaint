@@ -259,9 +259,9 @@ export const PageChange = Schema.Struct({
     })
   ),
   pairs: Schema.optional(
-    Schema.Record(Schema.String, Schema.String).annotate({
+    Schema.Record(Schema.String, Schema.NullOr(Schema.String)).annotate({
       description:
-        'A morph\'s pairs, each the id of an element of this page to the id of the element of the next page it becomes: {"card": "hero"}. Over the elements matched by the same id, or else by the same name and type.',
+        'A morph\'s pairs, each the id of an element of this page to the id of the element of the next page it becomes, or null for none: {"card": "hero", "badge": null}. They win over the matching, which pairs the elements of both pages with the same id, or else with a name and type no other element of either page has.',
     })
   ),
   style: PageChangeStyle.annotate({

@@ -107,7 +107,7 @@ const pickDevice = (next: readonly unknown[]) => {
 /** The presentation's own frame. Navigating swaps the page inside it, it is never drawn anew. */
 export const frameIdOf = (canvas: string) => `presentation:${canvas}`;
 
-/** The frame a page coming in by a fade or a push is drawn in while it changes in (ADR 0012). */
+/** The frame a page changing in by a fade, a push or a morph is drawn in (ADR 0012). */
 export const changeFrameOf = (canvas: string) => `${frameIdOf(canvas)}:next`;
 
 /** What the presentation says when no page serves the route the editor holds. */
@@ -337,8 +337,8 @@ const usePresentationMotion = (canvas: string | null) => {
 };
 
 /**
- * The page coming in while it changes in by a fade or a push, over the page it leaves: a picture,
- * which takes no input, hidden until the motion poses it (ADR 0012).
+ * The page coming in while it changes in by a fade, a push or a morph, over the page it leaves: a
+ * picture, which takes no input, hidden until the motion poses it (ADR 0012).
  */
 const ChangeScreen = ({
   canvas,
@@ -358,6 +358,7 @@ const ChangeScreen = ({
     <div
       aria-hidden
       className="pointer-events-none absolute inset-0"
+      data-change-screen
       inert
       ref={screen}
       style={{ visibility: "hidden" }}
@@ -383,7 +384,7 @@ const ChangeScreen = ({
  * down only when it does not fit, with clicks going to the page itself. The editor holds the
  * route: what a link inside asks for comes back out as a navigation, and the frame is told what
  * to show, as the presentation's motion has it (`presentation-motion.ts`): each page's entrance,
- * presses, exits and page changes, a fade or a push drawn over a second frame of its own.
+ * presses, exits and page changes, a fade, a push or a morph drawn over a second frame of its own.
  */
 export const Presentation = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -467,7 +468,11 @@ export const Presentation = () => {
           {/* The device's screen: the page on white, edged with a hairline in either theme. */}
           <div className="relative h-full w-full overflow-hidden rounded-lg bg-white shadow-floating ring-1 ring-black/8 dark:ring-white/8">
             {canvas === null ? null : (
-              <div className="absolute inset-0" ref={mainScreen}>
+              <div
+                className="absolute inset-0"
+                data-change-screen
+                ref={mainScreen}
+              >
                 <PreviewSurface
                   canvas={canvas}
                   className="origin-top-left bg-white"

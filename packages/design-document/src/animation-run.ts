@@ -29,6 +29,8 @@ import {
   changeOfNode,
   changePoseAt,
   changeProgress,
+  type MorphPair,
+  morphPairsOf,
   type PagePose,
 } from "./page-change.ts";
 import { childrenOf, findNode } from "./tree.ts";
@@ -537,15 +539,39 @@ export const stillIn = (
 export const changePoseIn = (
   segment: ChangeSegment,
   time: number
-): ChangePose => {
+): ChangePose => changePoseAt(segment.change, changeProgressIn(segment, time));
+
+/**
+ * How far a change of a run has gone at the run's `time`, from 0 to 1 as `changeProgress` has it:
+ * played in reverse, as far from its start as there is left of it.
+ */
+export const changeProgressIn = (segment: ChangeSegment, time: number) => {
   const elapsed = time - segment.start;
-  return changePoseAt(
+  return changeProgress(
     segment.change,
-    changeProgress(
-      segment.change,
-      segment.reverse ? segment.length - elapsed : elapsed
-    )
+    segment.reverse ? segment.length - elapsed : elapsed
   );
+};
+
+/**
+ * A morph of a run, its pages read through `rootOf`: the page it leaves and the page it brings as
+ * the link that set it goes, whichever way it plays, and the elements both pages share. Null for
+ * another change, or a morph of a page that is not read.
+ */
+export const morphOf = (
+  segment: ChangeSegment,
+  rootOf: (page: string) => DesignNode | null | undefined
+): { next: string; old: string; pairs: MorphPair[] } | null => {
+  if (segment.change.style !== "morph") {
+    return null;
+  }
+  const old = segment.reverse ? segment.to : segment.from;
+  const next = segment.reverse ? segment.from : segment.to;
+  const left = rootOf(old);
+  const fresh = rootOf(next);
+  return left && fresh
+    ? { next, old, pairs: morphPairsOf(segment.change.pairs, left, fresh) }
+    : null;
 };
 
 /** A page as a person sees it at a time of a run, and how it is drawn there. */

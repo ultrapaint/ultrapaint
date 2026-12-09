@@ -5,11 +5,13 @@ import {
   animationKey,
   animationOfKey,
   animationsOfPage,
+  changeProgressIn,
   changesOf,
   entranceOf,
   exitOf,
   inRun,
   inViewAt,
+  morphOf,
   pageSegmentsOf,
   pagesOfAnimation,
   pressOf,
@@ -580,5 +582,78 @@ describe("the presentation's run", () => {
     expect(inViewAt(back, 200)).toEqual([
       { page: BAG, pose: { opacity: 1, x: 0, y: 0 } },
     ]);
+  });
+});
+
+describe("a morph in a run", () => {
+  const list: DesignNode = {
+    children: [{ children: [], id: "card", name: "Card", type: "column" }],
+    id: "root",
+    type: "page",
+  };
+  const detail: DesignNode = {
+    children: [{ children: [], id: "hero", name: "Card", type: "column" }],
+    id: "root",
+    type: "page",
+  };
+  const MORPH = changeOf({
+    style: "morph",
+    transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+  });
+  const read = (page: string) => (page === BAG ? list : detail);
+  const go = (reverse: boolean) =>
+    stepRun(
+      null,
+      {
+        change: MORPH,
+        from: reverse ? PAID : BAG,
+        kind: "go",
+        node: reverse ? null : "buy",
+        nodes: [],
+        reverse,
+        to: reverse ? BAG : PAID,
+      },
+      0,
+      () => undefined
+    );
+
+  it("names its old page, its new page and the elements both share", () => {
+    const [change] = changesOf(go(false));
+    expect(change && morphOf(change, read)).toEqual({
+      next: PAID,
+      old: BAG,
+      pairs: [{ from: "card", to: "hero", within: null }],
+    });
+  });
+
+  it("keeps its pages the way the link went when played back, its progress running back", () => {
+    const [change] = changesOf(go(true));
+    expect(change && morphOf(change, read)).toMatchObject({
+      next: PAID,
+      old: BAG,
+    });
+    expect(change && changeProgressIn(change, 50)).toBeCloseTo(0.75);
+    // The page left is the morph's new page, drawn over the one arrived at.
+    expect(inViewAt(go(true), 50).map((v) => v.page)).toEqual([BAG, PAID]);
+  });
+
+  it("is no morph for another change", () => {
+    const [change] = changesOf(
+      stepRun(
+        null,
+        {
+          change: PUSH,
+          from: BAG,
+          kind: "go",
+          node: null,
+          nodes: [],
+          reverse: false,
+          to: PAID,
+        },
+        0,
+        () => undefined
+      )
+    );
+    expect(change && morphOf(change, read)).toBeNull();
   });
 });

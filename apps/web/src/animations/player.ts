@@ -6,7 +6,8 @@
  * (`segmentPoseAt`) as inline styles: a played time and a scrubbed one are drawn the same, and the
  * canvas measures a moving element where it is drawn. An element several segments of its page
  * move (an entrance, then a press) is drawn as the segments that have started leave it, from the
- * last time its page was entered.
+ * last time its page was entered. A morph between two of its pages is drawn the same way, on
+ * frames drawn one over the other (`morph.ts`).
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -27,6 +28,7 @@ import {
   rgbaCss,
 } from "@ultrapaint/design-document/animation-pose";
 import {
+  changesOf,
   type PageSegment,
   pageSegmentsOf,
   type Run,
@@ -40,18 +42,15 @@ import {
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { elementsOf } from "@ultrapaint/preview-core/dom";
-
-/** The shadow root a frame draws its page in. */
-export const frameRoot = (frameId: string): ShadowRoot | null =>
-  document.querySelector<HTMLElement>(
-    `[data-ed-frame-host="${CSS.escape(frameId)}"]`
-  )?.shadowRoot ?? null;
-
-/** The element a node is drawn as in a frame, the first when it is drawn as several. */
-const elementOf = (root: ParentNode, id: string): HTMLElement | null => {
-  const [first] = elementsOf(id, root);
-  return first instanceof HTMLElement ? first : null;
-};
+import {
+  channelsOf,
+  elementOf,
+  frameRoot,
+  type Keeper,
+  keeper,
+  lengthOf,
+} from "./drawn.ts";
+import { playMorph } from "./morph.ts";
 
 /**
  * How far another element's centre is from this one's, in the page's own pixels: what an end
@@ -65,27 +64,6 @@ const offsetTo = (el: HTMLElement, other: HTMLElement) => {
     x: (b.left + b.width / 2 - (a.left + a.width / 2)) / (zoom || 1),
     y: (b.top + b.height / 2 - (a.top + a.height / 2)) / (zoom || 1),
   };
-};
-
-let paint: CanvasRenderingContext2D | null | undefined;
-
-/** A CSS colour as its sRGB channels, read off one painted pixel: any notation the page uses. */
-const channelsOf = (color: string): Rgba | undefined => {
-  if (paint === undefined) {
-    paint =
-      document
-        .createElement("canvas")
-        .getContext("2d", { willReadFrequently: true }) ?? null;
-  }
-  if (!(paint && color) || color === "transparent") {
-    return color === "transparent" ? [0, 0, 0, 0] : undefined;
-  }
-  paint.clearRect(0, 0, 1, 1);
-  paint.fillStyle = "#000";
-  paint.fillStyle = color;
-  paint.fillRect(0, 0, 1, 1);
-  const [r = 0, g = 0, b = 0, a = 0] = paint.getImageData(0, 0, 1, 1).data;
-  return [r, g, b, a / 255];
 };
 
 /** A colour token or CSS colour as drawn inside `el`, its tokens read from the frame's theme. */
@@ -111,11 +89,6 @@ const textNodesOf = (el: HTMLElement): Text[] => {
   }
   return out;
 };
-
-const lengthOf = (length: string, basis: number) =>
-  length.endsWith("%")
-    ? (Number.parseFloat(length) / 100) * basis
-    : Number.parseFloat(length) || 0;
 
 /** What an element is drawn with at rest, for each field an animation moves. */
 const designedOf = (el: HTMLElement) => {
@@ -231,92 +204,6 @@ export const measuredOf = (
   };
 };
 
-/** One inline property the player writes: what it was before, and what the player last wrote. */
-interface Written {
-  last: string;
-  original: string;
-}
-
-/**
- * An element's inline styles and words as the player writes them, each put back as it was unless
- * the canvas wrote it since (an edit while the page played), which then stays.
- */
-const keeper = (el: HTMLElement) => {
-  const styles = new Map<string, Written>();
-  const words = new Map<Text, Written>();
-  /** What the draw under way wrote. */
-  const touched = new Set<string | Text>();
-  const putBackStyle = (property: string, w: Written) => {
-    if (el.style.getPropertyValue(property) === w.last) {
-      if (w.original === "") {
-        el.style.removeProperty(property);
-      } else {
-        el.style.setProperty(property, w.original);
-      }
-    }
-  };
-  const putBackWords = (node: Text, w: Written) => {
-    if (node.data === w.last) {
-      node.data = w.original;
-    }
-  };
-  return {
-    restore: () => {
-      for (const [property, w] of styles) {
-        putBackStyle(property, w);
-      }
-      for (const [node, w] of words) {
-        putBackWords(node, w);
-      }
-    },
-    /** Puts back what an earlier draw wrote and the one just made did not. */
-    settle: () => {
-      for (const [property, w] of styles) {
-        if (!touched.has(property)) {
-          putBackStyle(property, w);
-          styles.delete(property);
-        }
-      }
-      for (const [node, w] of words) {
-        if (!touched.has(node)) {
-          putBackWords(node, w);
-          words.delete(node);
-        }
-      }
-      touched.clear();
-    },
-    style: (property: string, value: string) => {
-      touched.add(property);
-      const now = el.style.getPropertyValue(property);
-      const kept = styles.get(property);
-      if (!kept) {
-        styles.set(property, { last: now, original: now });
-      } else if (now !== kept.last) {
-        kept.original = now;
-      }
-      el.style.setProperty(property, value);
-      const w = styles.get(property);
-      if (w) {
-        w.last = el.style.getPropertyValue(property);
-      }
-    },
-    text: (node: Text, value: string) => {
-      touched.add(node);
-      const kept = words.get(node);
-      if (!kept) {
-        words.set(node, { last: node.data, original: node.data });
-      } else if (node.data !== kept.last) {
-        kept.original = node.data;
-      }
-      node.data = value;
-      const w = words.get(node);
-      if (w) {
-        w.last = node.data;
-      }
-    },
-  };
-};
-
 const CORNERS = [
   "border-top-left-radius",
   "border-top-right-radius",
@@ -342,7 +229,7 @@ interface Mover {
   readonly el: HTMLElement;
   /** The words it draws and how they write their number, as at rest. */
   readonly format: NumberFormat | undefined;
-  readonly keep: ReturnType<typeof keeper>;
+  readonly keep: Keeper;
   /** The segments that move it, in the run's order. */
   readonly parts: readonly MoverPart[];
   readonly perspective: number;
@@ -433,7 +320,6 @@ const drawMover = (m: Mover, time: number) => {
   drawPlace(m, f);
   drawLook(m, f);
   drawWords(m, f.text, f.count);
-  m.keep.settle();
 };
 
 /**
@@ -514,7 +400,8 @@ const byNode = (tracks: readonly Track[]) => {
 const playPage = (
   frameId: string,
   page: DesignNode,
-  segments: readonly PageSegment[]
+  segments: readonly PageSegment[],
+  keep: (el: HTMLElement) => Keeper
 ): Playing | null => {
   const root = frameRoot(frameId);
   const tracks = segments.flatMap((s) => s.tracks);
@@ -558,7 +445,7 @@ const playPage = (
     return {
       el,
       format,
-      keep: keeper(el),
+      keep: keep(el),
       parts,
       perspective: perspectiveOf(resolved),
       rest: {
@@ -595,23 +482,47 @@ const playPage = (
       if (measured.get(frameId) === ends) {
         measured.delete(frameId);
       }
-      for (const m of movers) {
-        m.keep.restore();
-      }
     },
   };
 };
 
+/** The morphs of a run: the page changes it plays as one. */
+const morphsOf = (run: Pick<Run, "segments">) =>
+  changesOf(run).filter((c) => c.change.style === "morph");
+
+/**
+ * The frames a run plays in, each once: those of each page its segments move, and those of both
+ * pages of each morph.
+ */
+export const framesOfRun = (
+  run: Pick<Run, "segments">,
+  framesOf: (page: string) => readonly string[]
+): string[] => [
+  ...new Set([
+    ...pageSegmentsOf(run).flatMap((s) => framesOf(s.page)),
+    ...morphsOf(run).flatMap((c) => [...framesOf(c.from), ...framesOf(c.to)]),
+  ]),
+];
+
 /**
  * A run ready to draw: each page's segments on every frame `framesOf` gives its page, its elements
- * as `rootOf` reads that page. Null when none of its frames is drawn; a frame not drawn yet is
- * left out, and `stale` binds the run again once it is.
+ * as `rootOf` reads that page, and each morph on the two frames of its pages drawn one over the
+ * other (`playMorph`), over what the segments draw. Every element is written through one keeper,
+ * so that a morph and a track moving it leave it as it was once both are done. Null when none of
+ * its frames is drawn; a frame not drawn yet is left out, and `stale` binds the run again once it
+ * is.
  */
 export const playRun = (
   run: Pick<Run, "segments">,
   framesOf: (page: string) => readonly string[],
   rootOf: (page: string) => DesignNode | null
 ): Playing | null => {
+  const keepers = new Map<HTMLElement, Keeper>();
+  const keep = (el: HTMLElement) => {
+    const kept = keepers.get(el) ?? keeper(el);
+    keepers.set(el, kept);
+    return kept;
+  };
   const byPage = new Map<string, PageSegment[]>();
   for (const segment of pageSegmentsOf(run)) {
     if (segment.tracks.length > 0) {
@@ -623,28 +534,47 @@ export const playRun = (
     return root
       ? framesOf(page).map((frame) => ({
           frame,
-          playing: playPage(frame, root, segments),
+          playing: playPage(frame, root, segments, keep),
         }))
       : [];
   });
+  const morphs = morphsOf(run).flatMap((change) => {
+    const morph = playMorph(change, framesOf, rootOf, keep);
+    return morph ? [morph] : [];
+  });
   const held = parts.flatMap((p) => (p.playing ? [p.playing] : []));
-  if (held.length === 0) {
+  if (held.length === 0 && morphs.length === 0) {
     return null;
   }
   // Read but not drawn yet: drawn later, the run binds again.
-  const missing = parts.flatMap((p) => (p.playing ? [] : [p.frame]));
+  const missing = [
+    ...parts.flatMap((p) => (p.playing ? [] : [p.frame])),
+    ...framesOfRun({ segments: morphsOf(run) }, framesOf).filter(
+      (frame) => frameRoot(frame) === null
+    ),
+  ];
   return {
     draw: (time) => {
       for (const p of held) {
         p.draw(time);
       }
+      for (const m of morphs) {
+        m.draw(time);
+      }
+      for (const k of keepers.values()) {
+        k.settle();
+      }
     },
     stale: () =>
       held.some((p) => p.stale()) ||
+      morphs.some((m) => m.stale()) ||
       missing.some((frame) => frameRoot(frame) !== null),
     stop: () => {
       for (const p of held) {
         p.stop();
+      }
+      for (const k of keepers.values()) {
+        k.restore();
       }
     },
   };

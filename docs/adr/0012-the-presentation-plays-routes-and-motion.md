@@ -54,10 +54,39 @@ from the side opposite, `left` by default) or a `morph` of `pairs`, over a `tran
 400 ms when left out). It sits on the link because a link is where a page changes, and it is the
 same at every breakpoint. A link that is followed back or leaves the canvas has none. One pure
 module turns it into the pose of the leaving and the coming page at any progress
-(`page-change`, `changePoseAt`); a morph plays as a fade until its matching lands. In a run a page
-change is a segment of its own between the leaving page's exit and the next page's entrance, a
-cut one of no length. The Presentation tab sets it in **Page change**, for a link to a page only;
-morph is offered there only once it is set.
+(`page-change`, `changePoseAt`). In a run a page change is a segment of its own between the
+leaving page's exit and the next page's entrance, a cut one of no length. The Presentation tab
+sets it in **Page change**, for a link to a page only: Cut, Fade, Push or Morph.
+
+## A morph moves what both pages share, matched by id, then by name and type
+
+A **morph** moves each element both pages share from where it is on the page left to where it
+lands on the next, while the page left fades out under the next page and what of the next page
+is not shared fades in. The elements are matched in `page-change` (`morphPairsOf`), each in one
+pair at most and the pages themselves in none: first the pairs the link's `pairs` sets, then an
+element with the same id on both pages, then one whose name and type no other element of either
+page has; an ambiguous name is matched by nothing, so that a wrong match is never guessed.
+`pairs` maps an element of the page left to one of the next, or to `null` for none: null breaks
+the match the editor would make, absent leaves the element to the matching. A pair of a page
+left that is not there, or to an element the next page does not have, is ignored.
+
+The morph's pose is pure too (`morphPoseAt`): from each pair's two boxes and looks measured at
+rest, at any progress, the next page's element drawn from the old element's box to its own (moved
+and scaled from its top left), its opacity, radius and fill blended between both, and the opacity
+of the rest of the next page; an element inside another pair's is posed inside it, so its holder's
+move is not drawn twice. The old element is hidden while its partner flies. It is seekable at any
+progress, so going back plays it run back. The editor measures and draws it on the two frames of
+a change drawn one over the other, each in a screen marked `data-change-screen` (`morph.ts`,
+`playMorph`): a Stage's player and the presentation, through the same run and `playRun` as every
+track, each element written through one keeper so that a track and the morph leave it as it was.
+What of the next page is not shared fades by a `filter` of its own, which a track never writes,
+and what holds a flying element fades only its fill; outside the change both pages are drawn at
+rest.
+
+The Presentation tab's **Morph** section, on an element of a page a morph link leaves, says what
+it **morphs into** on the next page: Automatic (naming the match, or none), None, or an element of
+that page picked by hand, a row per morph link of the page. It is set on the element that leaves
+because that is the one a designer sees go wrong; it writes the link's `pairs`.
 
 A **saved animation** is canvas.json's `animations`: an `id`, a `name`, a `start` page by its path
 as a link names it (so moving or renaming the page carries it, as links are carried) and its
@@ -96,9 +125,10 @@ keeps drawing the page left until its exit is over, while the editor already hol
 Going back over a change plays it in reverse: the presentation keeps the last change that led to
 each page and the page it came from, so a `back` link or the browser's back from that page plays
 it back, and forward to it again plays it forward; any other way back cuts. A page changing in by
-a fade or a push is drawn in the presentation's change frame (`changeFrameOf`), a picture that
-takes no input, posed with the page it leaves as the change has them; once the change is over the
-presentation's own frame draws it and the change frame is put away. A cut needs no change frame.
+a fade, a push or a morph is drawn in the presentation's change frame (`changeFrameOf`), a picture
+that takes no input, posed with the page it leaves as the change has them; once the change is over
+the presentation's own frame draws it and the change frame is put away. A cut needs no change
+frame.
 
 A press while the presentation is between two pages (the leaving page's exit, the change) ends
 that at once, the next page shown as it is when its entrance ends, and does nothing else: what it
@@ -175,4 +205,7 @@ a spring's stops, since it springs between two values only.
 A page change is written beside the link: for the web as a View Transition
 (`document.startViewTransition` with the change's type and the `::view-transition` keyframes over
 the same curve), and for Reanimated as the next screen's `entering` and the leaving one's
-`exiting` (`page-change-code`). The Code tab shows it on a node that has one.
+`exiting` (`page-change-code`). A morph marks each shared element alike on both pages
+(`data-morph`), which its CSS gives one `view-transition-name` during the morph alone, and gives it
+Reanimated's `sharedTransitionTag` with a `SharedTransition` moving its box on the change's
+transition; the screens fade as for a fade. The Code tab shows it on a node that has one.

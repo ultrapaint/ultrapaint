@@ -239,6 +239,7 @@ const StagePlayer = ({
           return page ? (
             <div
               className="absolute inset-0"
+              data-change-screen
               data-player-page={id}
               key={id}
               ref={(el) => {

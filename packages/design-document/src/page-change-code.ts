@@ -3,8 +3,9 @@
  * naming the change so its CSS holds for it alone; for React Native, Reanimated's entering and
  * exiting layout animations on the two screens' roots. Both move on the same transition the
  * editor plays (`springPhysics`, the ease's curve), so the change looks in the app as it does on
- * the Stage. A cut is a plain navigation in either. A morph is written as a fade until the
- * elements both pages share are matched.
+ * the Stage. A cut is a plain navigation in either. A morph names each element both pages share
+ * the same on either page: a `view-transition-name` the View Transition moves from one to the
+ * other, and Reanimated's shared transition tag.
  */
 import type {
   PushDirection,
@@ -29,9 +30,42 @@ export interface ChangeNames {
   readonly page: string;
   /** The element pressed. */
   readonly pressed: string;
+  /**
+   * A morph's elements both pages share, each as named on the page left (`from`) and on the page
+   * shown next (`to`), in the next page's order.
+   */
+  readonly shared?: readonly { readonly from: string; readonly to: string }[];
   /** The page shown next. */
   readonly to: string;
 }
+
+/** Names a view transition or a tag cannot take: CSS's own keywords. */
+const RESERVED = new Set(["auto", "match-element", "none", "root"]);
+const NOT_A_WORD = /[^a-z0-9]+/g;
+const EDGE_DASHES = /^-+|-+$/g;
+const STARTS_WITH_A_LETTER = /^[a-z]/;
+
+/**
+ * The name each shared element goes by on both pages, from its name on the page left: lower case
+ * words joined by hyphens, each its own.
+ */
+const tagsOf = (shared: ChangeNames["shared"] = []) => {
+  const used = new Set<string>();
+  return shared.map((pair, i) => {
+    const words = pair.from
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(NOT_A_WORD, "-")
+      .replace(EDGE_DASHES, "");
+    const base = STARTS_WITH_A_LETTER.test(words) ? words : `shared-${i + 1}`;
+    let tag = base;
+    for (let n = 2; used.has(tag) || RESERVED.has(tag); n += 1) {
+      tag = `${base}-${n}`;
+    }
+    used.add(tag);
+    return { ...pair, tag };
+  });
+};
 
 /** How many points a spring's `linear()` easing is drawn with. */
 const SPRING_POINTS = 24;
@@ -68,18 +102,28 @@ const PUSH_CSS: Record<PushDirection, { from: string; to: string }> = {
 };
 
 /** The type a View Transition is started with, which its CSS is scoped to. */
-const typeOf = (change: Change) =>
-  change.style === "push" ? `push-${change.direction}` : "fade";
+const typeOf = (change: Change) => {
+  switch (change.style) {
+    case "push":
+      return `push-${change.direction}`;
+    case "morph":
+      return "morph";
+    default:
+      return "fade";
+  }
+};
 
 /** What a change does, said in a few words for the code's first line. */
-const said = (change: Change) => {
+const said = (change: Change, names: ChangeNames) => {
   switch (change.style) {
     case "cut":
       return "at once";
     case "push":
       return `with a push ${change.direction}`;
     case "morph":
-      return "with a morph, written as a fade";
+      return names.shared?.length
+        ? "with a morph"
+        : "with a morph, a fade as the pages share nothing";
     default:
       return "with a fade";
   }
@@ -91,13 +135,14 @@ const said = (change: Change) => {
  * new page's pictures. A cut navigates alone.
  */
 export const viewTransitionCode = (change: Change, names: ChangeNames) => {
-  const head = `// Pressing ${names.pressed} on ${names.page} goes to ${names.to} ${said(change)}.`;
+  const head = `// Pressing ${names.pressed} on ${names.page} goes to ${names.to} ${said(change, names)}.`;
   const go = `goTo(${JSON.stringify(names.href)})`;
   if (change.style === "cut") {
     return [head, `onClick={() => ${go}}`].join("\n");
   }
   const type = typeOf(change);
   const { duration, easing } = cssTiming(change.transition);
+  const tags = change.style === "morph" ? tagsOf(names.shared) : [];
   const lines = [
     head,
     "onClick={() =>",
@@ -105,11 +150,33 @@ export const viewTransitionCode = (change: Change, names: ChangeNames) => {
     `    ? document.startViewTransition({ update: () => ${go}, types: [${JSON.stringify(type)}] })`,
     `    : ${go}`,
     "}",
-    "",
-    "/* CSS */",
   ];
+  if (tags.length > 0) {
+    lines.push(
+      "",
+      "// Each element both pages share, marked the same on either page:",
+      ...tags.map(
+        (t) =>
+          `// ${t.from} on ${names.page} and ${t.to} on ${names.to}: data-morph=${JSON.stringify(t.tag)}`
+      )
+    );
+  }
+  lines.push("", "/* CSS */");
   const scope = `html:active-view-transition-type(${type})`;
-  if (change.style === "push") {
+  if (tags.length > 0) {
+    lines.push(
+      ...tags.map(
+        (t) =>
+          `${scope} [data-morph=${JSON.stringify(t.tag)}] { view-transition-name: ${t.tag}; }`
+      ),
+      `${scope}::view-transition-group(*),`,
+      `${scope}::view-transition-old(*),`,
+      `${scope}::view-transition-new(*) {`,
+      `  animation-duration: ${duration};`,
+      `  animation-timing-function: ${easing};`,
+      "}"
+    );
+  } else if (change.style === "push") {
     const way = PUSH_CSS[change.direction];
     lines.push(
       `${scope}::view-transition-old(root) {`,
@@ -160,7 +227,7 @@ const tuned = (builder: string, t: Transition) => {
  * they are what moves. A cut has neither.
  */
 export const reanimatedChangeCode = (change: Change, names: ChangeNames) => {
-  const head = `// Pressing ${names.pressed} on ${names.page} goes to ${names.to} ${said(change)}.`;
+  const head = `// Pressing ${names.pressed} on ${names.page} goes to ${names.to} ${said(change, names)}.`;
   if (change.style === "cut") {
     return [
       head,
@@ -171,14 +238,56 @@ export const reanimatedChangeCode = (change: Change, names: ChangeNames) => {
     change.style === "push"
       ? REANIMATED_PUSH[change.direction]
       : { enter: "FadeIn", exit: "FadeOut" };
+  const tags = change.style === "morph" ? tagsOf(names.shared) : [];
+  const shared = (name: string) =>
+    `<Animated.View sharedTransitionTag=${JSON.stringify(name)} sharedTransitionStyle={morph}>`;
   return [
     head,
-    "// With the navigator's own animation off (animation: \"none\"), each screen's root moves.",
+    tags.length > 0
+      ? "// With the navigator's own animation off (animation: \"none\"), each screen's root fades and each element both share moves from one to the other."
+      : "// With the navigator's own animation off (animation: \"none\"), each screen's root moves.",
+    ...(tags.length > 0
+      ? ["", ...sharedTransitionCode(change.transition)]
+      : []),
     "",
     `// ${names.page}`,
     `<Animated.View style={{ flex: 1 }} exiting={${tuned(exit, change.transition)}}>`,
+    ...tags.flatMap((t) => [`// ${t.from}`, shared(t.tag)]),
     "",
     `// ${names.to}`,
     `<Animated.View style={{ flex: 1 }} entering={${tuned(enter, change.transition)}}>`,
+    ...tags.flatMap((t) => [`// ${t.to}`, shared(t.tag)]),
   ].join("\n");
 };
+
+/** What a shared element's box moves with in Reanimated: the change's spring, ease or none. */
+const settleTo = (value: string, t: Transition) => {
+  if (t.type === "spring") {
+    const { damping, mass, stiffness } = springPhysics(t);
+    return `withSpring(${value}, { damping: ${round(damping, 2)}, mass: ${mass}, stiffness: ${round(stiffness, 2)} })`;
+  }
+  const timing =
+    t.type === "instant"
+      ? "{ duration: 0 }"
+      : `{ duration: ${Math.round(durationOf(t))}, easing: Easing.bezier(${curveOf(t).join(", ")}) }`;
+  return `withTiming(${value}, ${timing})`;
+};
+
+/** Reanimated's shared transition a morph moves each shared element's box with. */
+const sharedTransitionCode = (t: Transition) => [
+  "const morph = SharedTransition.custom((values) => {",
+  '  "worklet";',
+  "  return {",
+  ...(
+    [
+      ["originX", "targetOriginX"],
+      ["originY", "targetOriginY"],
+      ["width", "targetWidth"],
+      ["height", "targetHeight"],
+    ] as const
+  ).map(
+    ([field, target]) => `    ${field}: ${settleTo(`values.${target}`, t)},`
+  ),
+  "  };",
+  "});",
+];

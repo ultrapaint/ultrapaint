@@ -347,6 +347,30 @@ describe("a link's page change as code (ADR 0012)", () => {
     expect(container.textContent).toContain('goTo("/paid")');
   });
 
+  it("names for a morph each element both pages share alike on either", async () => {
+    leading({ style: "morph" });
+    useDocuments.setState((d) => ({
+      docs: {
+        ...d.docs,
+        [PAID]: {
+          doc: PAID,
+          hash: `${PAID}@0`,
+          root: {
+            children: [text("lede")],
+            id: "paid",
+            type: "page",
+          } as DesignNode,
+        },
+      },
+    }));
+    await selectAndRead("title", 1);
+    expect(container.textContent).toContain('sharedTransitionTag="lede"');
+
+    act(() => target("Web").click());
+
+    expect(container.textContent).toContain("view-transition-name: lede;");
+  });
+
   it("is not written for a link with no page change", async () => {
     leading();
     await selectAndRead("title", 1);
