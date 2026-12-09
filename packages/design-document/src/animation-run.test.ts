@@ -75,6 +75,11 @@ describe("an animation's key", () => {
     );
   });
 
+  it("keeps an element's id whole whatever it holds, a hash mark too", () => {
+    const press = pressOf("a#b.page.json", "buy#now");
+    expect(animationOfKey(animationKey(press))).toEqual(press);
+  });
+
   it("reads nothing from a key of no animation", () => {
     expect(animationOfKey("entrance:")).toBeNull();
     expect(animationOfKey("exit:")).toBeNull();

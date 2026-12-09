@@ -92,7 +92,7 @@ const SAVED = "saved:";
 
 /**
  * An animation's key, as the URL and the place's list name it: `entrance:<page id>`,
- * `press:<page id>#<node id>`, `exit:<page id>` or `saved:<id>`.
+ * `press:<page id>#<node id>` (the node's id URI-encoded), `exit:<page id>` or `saved:<id>`.
  */
 export const animationKey = (animation: AnimationRef): string => {
   switch (animation.kind) {
@@ -103,7 +103,7 @@ export const animationKey = (animation: AnimationRef): string => {
     case "saved":
       return `${SAVED}${animation.id}`;
     default:
-      return `${PRESS}${animation.page}#${animation.node}`;
+      return `${PRESS}${animation.page}#${encodeURIComponent(animation.node)}`;
   }
 };
 
@@ -126,11 +126,22 @@ export const animationOfKey = (key: string): AnimationRef | null => {
     return savedOf(saved);
   }
   const press = after(PRESS);
-  // A node's id holds no "#"; a page's could.
+  // The node's id is written encoded, so the last "#" ends the page's id, which can hold one.
   const mark = press?.lastIndexOf("#") ?? -1;
-  return press !== null && mark > 0 && mark < press.length - 1
-    ? pressOf(press.slice(0, mark), press.slice(mark + 1))
-    : null;
+  if (press === null || mark <= 0 || mark >= press.length - 1) {
+    return null;
+  }
+  const node = decoded(press.slice(mark + 1));
+  return node === null ? null : pressOf(press.slice(0, mark), node);
+};
+
+const decoded = (text: string): string | null => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    // A "%" not followed by a code: the key names no element.
+    return null;
+  }
 };
 
 /** What sets off the tracks an animation plays on its first page: a saved one's start entering. */
