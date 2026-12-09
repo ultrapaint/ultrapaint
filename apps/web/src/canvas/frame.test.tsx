@@ -12,7 +12,7 @@ import { fakeApi } from "../testing/fake-api.ts";
 import { pageDoc } from "../testing/page-docs.ts";
 import { useSkeletons } from "./agent-work.tsx";
 import { frameOf } from "./editor-frame.ts";
-import { FrameChrome, useWatchedRects } from "./frame.tsx";
+import { FrameChrome, ResizeHandles, useWatchedRects } from "./frame.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -203,5 +203,30 @@ describe("a page's name over its frame", () => {
       kind: "page",
       pageId: HOME,
     });
+  });
+
+  it("a corner's handle, right-clicked, selects the page and opens its menu", () => {
+    act(() =>
+      mounted.render(
+        <div data-frame={HOME}>
+          <ResizeHandles
+            frameId={HOME}
+            isNode={false}
+            onDragStart={onDragStart}
+            root={root}
+          />
+        </div>
+      )
+    );
+    const corner = host.querySelector(".cursor-nwse-resize");
+    act(() => {
+      corner?.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+      );
+    });
+    expect({
+      menu: useContextMenu.getState().request?.target,
+      selected: useEditor.getState().selection?.frame,
+    }).toEqual({ menu: { kind: "page", pageId: HOME }, selected: HOME });
   });
 });
