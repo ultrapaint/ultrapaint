@@ -101,15 +101,32 @@ const PUSH_CSS: Record<PushDirection, { from: string; to: string }> = {
   up: { from: "0 100%", to: "0 -100%" },
 };
 
-/** The type a View Transition is started with, which its CSS is scoped to. */
-const typeOf = (change: Change) => {
+/** A prime under 2³¹: a hash kept below it stays exact through each step. */
+const HASH_PRIME = 2_147_483_647;
+
+/** A short name that is the same for the same words, in base 36. */
+const shortHash = (words: string) => {
+  let hash = 7;
+  for (let i = 0; i < words.length; i += 1) {
+    hash = (hash * 31 + words.charCodeAt(i)) % HASH_PRIME;
+  }
+  return hash.toString(36);
+};
+
+/**
+ * The type a View Transition is started with, which its CSS is scoped to: the change's style and
+ * a name for its timing, so that two links changing the same way on other timings keep their own
+ * CSS in one app, and links timed alike share it.
+ */
+const typeOf = (change: Change, timing: ReturnType<typeof cssTiming>) => {
+  const timed = shortHash(`${timing.duration} ${timing.easing}`);
   switch (change.style) {
     case "push":
-      return `push-${change.direction}`;
+      return `push-${change.direction}-${timed}`;
     case "morph":
-      return "morph";
+      return `morph-${timed}`;
     default:
-      return "fade";
+      return `fade-${timed}`;
   }
 };
 
@@ -140,8 +157,9 @@ export const viewTransitionCode = (change: Change, names: ChangeNames) => {
   if (change.style === "cut") {
     return [head, `onClick={() => ${go}}`].join("\n");
   }
-  const type = typeOf(change);
-  const { duration, easing } = cssTiming(change.transition);
+  const timing = cssTiming(change.transition);
+  const { duration, easing } = timing;
+  const type = typeOf(change, timing);
   const tags = change.style === "morph" ? tagsOf(names.shared) : [];
   const lines = [
     head,
