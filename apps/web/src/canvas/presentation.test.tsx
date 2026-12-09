@@ -303,6 +303,20 @@ describe("the presentation's motion", () => {
     expect(opacityOf(MAIN, "hero")).toBe(1);
   });
 
+  it("plays a page's entrance once its document is read, opened before it is", async () => {
+    useDocuments.setState({ docs: { [ABOUT]: docOf(ABOUT, aboutRoot) } });
+    present();
+    await wait(100);
+    act(() =>
+      useDocuments.setState((d) => ({
+        docs: { ...d.docs, [HOME]: docOf(HOME, homeRoot) },
+      }))
+    );
+    expect(opacityOf(MAIN, "hero")).toBe(0);
+    await wait(150);
+    expect(opacityOf(MAIN, "hero")).toBeCloseTo(0.5, 1);
+  });
+
   it("plays a press's tracks over what the page still plays", async () => {
     present();
     await wait(150);

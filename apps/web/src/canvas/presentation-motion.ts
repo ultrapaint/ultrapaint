@@ -421,7 +421,21 @@ export const startPresentationMotion = (
           arrived();
           return;
         }
-        bind();
+        if (
+          visit === null &&
+          at !== null &&
+          mainDrawn === at &&
+          run?.segments.length === 0
+        ) {
+          // Opened before its page's document was read, the entrance had nothing to play: it is
+          // read again from the page drawn. A run with anything in it is not started again.
+          time = 0;
+          run = stepRun(null, { kind: "open", page: at }, 0, rootOf);
+          bind();
+          startClock();
+        } else {
+          bind();
+        }
         if (waiting && mainDrawn === at) {
           waiting = false;
           sync();
