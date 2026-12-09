@@ -101,6 +101,7 @@ afterEach(() => {
   useEditor.setState(initial, true);
   useDocuments.setState(initialDocuments, true);
   useProject.setState(initialProject, true);
+  clearCanvasPicks();
 });
 
 describe("an animation's Stage (ADR 0012)", () => {
@@ -163,6 +164,24 @@ describe("an animation's Stage (ADR 0012)", () => {
     useEditor.setState({ activePage: HOME });
     openStage(ENTRANCE);
     expect(insertTarget()).toMatchObject({ doc: HOME, name: "the page" });
+  });
+
+  it("puts frames picked together aside, picked again on the way back", () => {
+    select(null);
+    pickFrames([HOME, ABOUT]);
+    openStage(ENTRANCE);
+    expect(useCanvasPicks.getState().ids).toEqual([]);
+    leaveBoard();
+    expect(useCanvasPicks.getState().ids).toEqual([HOME, ABOUT]);
+  });
+
+  it("picks again on the way back only the frames still there", () => {
+    select(null);
+    pickFrames([HOME, ABOUT]);
+    openStage(ENTRANCE);
+    useDocuments.setState({ docs: { [HOME]: pageDoc(HOME) } });
+    leaveBoard();
+    expect(useCanvasPicks.getState().ids).toEqual([]);
   });
 
   it("takes the page canvas back as it was on Escape with nothing selected", () => {
