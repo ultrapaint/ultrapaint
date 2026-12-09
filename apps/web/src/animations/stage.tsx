@@ -195,7 +195,8 @@ export const StageCanvas = ({ open }: { open: StagePlace }) => {
 
 /**
  * A saved animation's player: each page of its run drawn in full in a frame of its own, stacked in
- * one screen, and shown, moved and faded as the run has them at the clock's time (`inViewAt`).
+ * one screen, and shown, moved, faded and layered as the run has them at the clock's time
+ * (`inViewAt`).
  */
 const StagePlayer = ({
   box,
@@ -214,8 +215,12 @@ const StagePlayer = ({
   // Posed outside React, at every time the clock gives: playing draws sixty times a second.
   useEffect(() => {
     const pose = (time: number) => {
+      // In the order the change draws them: the page coming in over the one it leaves.
       const shown = new Map(
-        inViewAt(run, Math.min(time, run.length)).map((v) => [v.page, v.pose])
+        inViewAt(run, Math.min(time, run.length)).map((v, i) => [
+          v.page,
+          { ...v.pose, layer: i },
+        ])
       );
       for (const [page, el] of screens.current) {
         const at = shown.get(page);
@@ -224,6 +229,7 @@ const StagePlayer = ({
         el.style.transform = at
           ? `translate(${at.x * box.width}px, ${at.y * box.height}px)`
           : "";
+        el.style.zIndex = at ? String(at.layer) : "";
       }
     };
     pose(useAnimations.getState().time);
