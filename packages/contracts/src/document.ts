@@ -13,7 +13,7 @@ import { APP_FROM, SYSTEM_FROM } from "./component-names.ts";
  * A length: pixels as a number, a design token (`"$spacing-4"`, `"$radius-lg"`) or plain CSS
  * (`"50%"`, `"12rem"`).
  */
-export const Length = Schema.Union([Schema.Number, Schema.String]).annotate({
+export const Length = Schema.Union([Schema.Finite, Schema.String]).annotate({
   description:
     'Pixels as a number, a design token such as "$radius-lg", or plain CSS such as "50%".',
 });
@@ -43,7 +43,7 @@ const SIZE_DESCRIPTION =
  * How a node is sized along one axis. `fill` takes the room its parent leaves, `hug` wraps its
  * content, a number is fixed pixels. Left out, the node sizes as its layout naturally would.
  */
-export const Size = Schema.Union([SIZE_FORMS, Schema.Number]).annotate({
+export const Size = Schema.Union([SIZE_FORMS, Schema.Finite]).annotate({
   description: SIZE_DESCRIPTION,
 });
 export type Size = typeof Size.Type;
@@ -58,7 +58,7 @@ const sizeField = (field: "height" | "width") => {
   const message = `${field} takes pixels (a number), "fill" or "hug"; for a percentage or a token, use max${axis} or min${axis}`;
   return Schema.Union([
     SIZE_FORMS.annotate({ message }),
-    Schema.Number,
+    Schema.Finite,
   ]).annotate({ description: SIZE_DESCRIPTION, message });
 };
 
@@ -478,7 +478,7 @@ const boxFields = {
   minWidth: Schema.optional(Length),
   name: Schema.optional(Schema.String),
   opacity: Schema.optional(
-    Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 }))
+    Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 }))
   ),
   order: Schema.optional(Schema.Int),
   origin: Schema.optional(Origin),
@@ -486,13 +486,13 @@ const boxFields = {
   pageChange: Schema.optional(PageChange),
   radius: Schema.optional(Length),
   rotate: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         "Degrees it is turned clockwise about its origin, as designed and in the still: -6 for a stamp set at a slant. Its place in the layout does not change.",
     })
   ),
   scale: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "How much larger it is drawn than laid out, about its origin: 1.1 is a tenth larger. Its place in the layout does not change.",
     })
@@ -506,12 +506,12 @@ const boxFields = {
   ),
   width: Schema.optional(sizeField("width")),
   x: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         "With y, where a group's child is drawn: pixels from the group's top left. Without them it stacks. Only a group places; give it a width and height.",
     })
   ),
-  y: Schema.optional(Schema.Number),
+  y: Schema.optional(Schema.Finite),
 };
 
 const stackFields = {

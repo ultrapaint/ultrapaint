@@ -23,58 +23,58 @@ const poseFields = {
   borderColor: Schema.optional(AnimatedColor("Its border's colour")),
   color: Schema.optional(AnimatedColor("A text's colour")),
   count: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         'The number a text shows in place of the first number in its text, written as that one is written (its separators and decimals): from {"count": 0} up to "1,280 pts".',
     })
   ),
   fill: Schema.optional(AnimatedColor("Its fill")),
   height: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "Its height in pixels; left out, as designed. What follows it in the layout moves with it.",
     })
   ),
   opacity: Schema.optional(
-    Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 }))
+    Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 }))
   ),
   radius: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: "Its corner radius in pixels; left out, as designed.",
     })
   ),
   rotate: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         "Degrees, clockwise, about its origin; left out, its designed rotate.",
     })
   ),
   rotateX: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         "Degrees it is turned about its horizontal axis in 3D, its top going away: a card flipping up. Seen through the animation's perspective.",
     })
   ),
   rotateY: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description:
         "Degrees it is turned about its vertical axis in 3D, its right side going away: a card flipping over.",
     })
   ),
   scale: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "1 is its own size; left out, its designed scale. About its origin.",
     })
   ),
   scaleX: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "Times its scale across, for a squash or a stretch: 1.2 is a fifth wider.",
     })
   ),
   scaleY: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: "Times its scale down: 0.8 is a fifth shorter.",
     })
   ),
@@ -85,18 +85,18 @@ const poseFields = {
     })
   ),
   width: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "Its width in pixels; left out, as designed. What follows it in the layout moves with it.",
     })
   ),
   x: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description: "Pixels right of where it is designed.",
     })
   ),
   y: Schema.optional(
-    Schema.Number.annotate({
+    Schema.Finite.annotate({
       description: "Pixels below where it is designed.",
     })
   ),
@@ -112,7 +112,7 @@ export const AnimationPose = Schema.Struct(poseFields);
 export const AnimationStop = Schema.Struct({
   ...poseFields,
   time: Schema.optional(
-    Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 })).annotate({
+    Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 })).annotate({
       description:
         "When it is reached, 0 to 1 of the play; left out, the stops are spread evenly between their neighbours.",
     })
@@ -122,7 +122,7 @@ export const AnimationStop = Schema.Struct({
 /** How an animation plays again. */
 export const AnimationRepeat = Schema.Struct({
   count: Schema.optional(
-    Schema.Number.check(
+    Schema.Finite.check(
       Schema.isInt(),
       Schema.isGreaterThanOrEqualTo(1)
     ).annotate({
@@ -131,7 +131,7 @@ export const AnimationRepeat = Schema.Struct({
     })
   ),
   gap: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: "Milliseconds it waits after each play.",
     })
   ),
@@ -145,10 +145,10 @@ export const AnimationRepeat = Schema.Struct({
 
 /** A cubic Bézier easing as CSS `cubic-bezier()` and Reanimated's `Easing.bezier` take it. */
 export const Bezier = Schema.Tuple([
-  Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
-  Schema.Number,
-  Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
-  Schema.Number,
+  Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
+  Schema.Finite,
+  Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
+  Schema.Finite,
 ]);
 
 export const TransitionType = Schema.Literals(["spring", "ease", "instant"]);
@@ -160,7 +160,7 @@ export type TransitionType = typeof TransitionType.Type;
  */
 export const Transition = Schema.Struct({
   bounce: Schema.optional(
-    Schema.Number.check(Schema.isBetween({ maximum: 1, minimum: 0 })).annotate({
+    Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 })).annotate({
       description:
         "A spring's overshoot, 0 to 1: 0 arrives without passing its end, 0.3 is lively.",
     })
@@ -172,7 +172,7 @@ export const Transition = Schema.Struct({
     })
   ),
   duration: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description:
         "Milliseconds: an ease's length, or the time a spring takes to visibly arrive.",
     })
@@ -199,14 +199,14 @@ export const AnimationTrigger = Schema.Union([
 
 export const Animation = Schema.Struct({
   delay: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: "Milliseconds after its trigger (`on`).",
     })
   ),
   from: Schema.optional(AnimationPose),
   on: Schema.optional(AnimationTrigger),
   perspective: Schema.optional(
-    Schema.Number.check(Schema.isGreaterThan(0)).annotate({
+    Schema.Finite.check(Schema.isGreaterThan(0)).annotate({
       description:
         "How far the eye is, in pixels, for rotateX and rotateY: 400 is deep, 1200 flat; 800 when left out.",
     })
