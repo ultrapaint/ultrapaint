@@ -250,6 +250,62 @@ describe("applyOps", () => {
     expect(ids(findNode(root, copy))).not.toContain("a");
   });
 
+  it("points a copy's animations and morph pairs at the copies of the elements it copied, and at the rest as before", () => {
+    const offer: DesignNode = {
+      children: [
+        {
+          id: "buy",
+          link: "paid.page.json",
+          pageChange: { pairs: { buy: "hero", d: null }, style: "morph" },
+          role: "paragraph",
+          text: "Buy",
+          type: "text",
+        },
+        {
+          ...text("toast"),
+          animation: [
+            {
+              from: { at: "buy", opacity: 0 },
+              on: { press: "buy" },
+              transition: { duration: 200, type: "ease" },
+              via: [{ at: "d", time: 0.5 }],
+            },
+            {
+              on: { press: "d" },
+              to: { at: "buy" },
+              transition: { duration: 200, type: "ease" },
+            },
+          ],
+        } as DesignNode,
+      ],
+      id: "offer",
+      type: "column",
+    };
+    const { created, root } = applyOps(
+      { children: [offer, text("d")], id: "root", type: "page" },
+      [{ id: "offer", op: "duplicate" }],
+      options()
+    );
+    const [buy = "", toast = ""] = ids(findNode(root, created[0] ?? ""));
+    expect(findNode(root, toast)).toMatchObject({
+      animation: [
+        {
+          from: { at: buy },
+          on: { press: buy },
+          via: [{ at: "d", time: 0.5 }],
+        },
+        { on: { press: "d" }, to: { at: buy } },
+      ],
+    });
+    expect(findNode(root, buy)).toMatchObject({
+      pageChange: { pairs: { [buy]: "hero", d: null } },
+    });
+    // The original is as it was.
+    expect(findNode(root, "toast")).toMatchObject({
+      animation: [{ on: { press: "buy" } }, { to: { at: "buy" } }],
+    });
+  });
+
   it("pairs every node of a duplicate with its copy's, two copies of one node each", () => {
     const { copies, created, root } = applyOps(
       page(),

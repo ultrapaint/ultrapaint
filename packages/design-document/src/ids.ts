@@ -3,6 +3,7 @@
  * agent can point at one; a file written by hand or by an agent may leave ids out, and they are
  * filled in when it is read.
  */
+import type { Animation } from "@ultrapaint/contracts/animation";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { childrenOf } from "./tree.ts";
 
@@ -98,21 +99,77 @@ export const fillIds = (json: unknown): boolean => {
 
 /**
  * A copy of the node with a new id on it and on everything inside it, each told to `renamed`
- * by the id it had, the node before what is inside it.
+ * by the id it had, the node before what is inside it. What the copy points at inside itself (a
+ * press that plays an animation, the place an animation moves to, a morph's pair) points at the
+ * copy of that element; what it points at outside, at the same element as before.
  */
 export const withNewIds = (
   node: DesignNode,
   next: IdGenerator,
   renamed?: (from: string, to: string) => void
 ): DesignNode => {
+  const ids = new Map<string, string>();
+  const copy = copyWithNewIds(node, next, (from, to) => {
+    ids.set(from, to);
+    renamed?.(from, to);
+  });
+  return pointedAtCopies(copy, ids);
+};
+
+const copyWithNewIds = (
+  node: DesignNode,
+  next: IdGenerator,
+  renamed: (from: string, to: string) => void
+): DesignNode => {
   const copy = { ...node, id: next(idPrefix(node.type)) } as DesignNode;
-  renamed?.(node.id, copy.id);
+  renamed(node.id, copy.id);
   const children = childrenOf(node);
   if (children.length === 0 && !("children" in node)) {
     return copy;
   }
   return {
     ...copy,
-    children: children.map((child) => withNewIds(child, next, renamed)),
+    children: children.map((child) => copyWithNewIds(child, next, renamed)),
   } as DesignNode;
+};
+
+/** The node and everything inside it, each id it points at that `ids` renames renamed. */
+const pointedAtCopies = (
+  node: DesignNode,
+  ids: ReadonlyMap<string, string>
+): DesignNode => {
+  const id = (old: string) => ids.get(old) ?? old;
+  const pose = <T extends { readonly at?: string | undefined }>(p: T): T =>
+    p.at === undefined ? p : { ...p, at: id(p.at) };
+  const track = (a: Animation): Animation => ({
+    ...a,
+    ...(a.from && { from: pose(a.from) }),
+    ...(a.on && a.on !== "leave" && { on: { press: id(a.on.press) } }),
+    ...(a.to && { to: pose(a.to) }),
+    ...(a.via && { via: a.via.map(pose) }),
+  });
+  const { animation, pageChange } = node;
+  const out = {
+    ...node,
+    ...(animation && {
+      animation: Array.isArray(animation)
+        ? animation.map(track)
+        : track(animation as Animation),
+    }),
+    ...(pageChange?.pairs && {
+      pageChange: {
+        ...pageChange,
+        pairs: Object.fromEntries(
+          Object.entries(pageChange.pairs).map(([from, to]) => [id(from), to])
+        ),
+      },
+    }),
+  } as DesignNode;
+  const children = childrenOf(node);
+  return children.length === 0
+    ? out
+    : ({
+        ...out,
+        children: children.map((child) => pointedAtCopies(child, ids)),
+      } as DesignNode);
 };
