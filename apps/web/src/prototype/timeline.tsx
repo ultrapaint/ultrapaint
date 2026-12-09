@@ -1,9 +1,10 @@
 /**
  * The Prototype place's timeline (ADR 0012), docked at the foot of the canvas while the place is
- * open: the page's clock and one row per animated element. Play, pause, a frame back or forward
- * (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag
+ * open on a page that moves, and named by that page: its clock and one row per animated element.
+ * Play, pause, a frame back or forward (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag
  * on a bar moves its delay, and on its end its duration, one undo step when let go. Each row
- * selects its element, and its Solo plays that element alone, looped.
+ * selects its element, and its Solo, shown on the selected element's row, plays that element
+ * alone, looped; otherwise every element of the page plays.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -23,7 +24,6 @@ import {
   Pause,
   Play,
   Repeat,
-  Repeat1,
   SkipBack,
   StepBack,
   StepForward,
@@ -32,11 +32,13 @@ import {
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { frameOf } from "../canvas/editor-frame.ts";
+import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
 import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
+import { useProject } from "../state/project.ts";
 import {
   SPEEDS,
   type Span,
@@ -44,21 +46,8 @@ import {
   usePrototype,
 } from "../state/prototype.ts";
 import { select } from "../state/selection.ts";
+import { pageOfFrame, usePrototypeFrame } from "./motion-pages.ts";
 import { type Playing, playOn } from "./player.ts";
-
-/**
- * The frame the place plays: the page the selection is in, or the page the editor is on.
- */
-export const usePrototypeFrame = (): string | null => {
-  const docs = useDocuments((d) => d.docs);
-  return useEditor((s) => {
-    const picked = s.selection?.frame;
-    if (picked && drawnRootOf(docs, s.canvas, picked)?.type === "page") {
-      return picked;
-    }
-    return s.activePage;
-  });
-};
 
 /** What the frame draws, while it is a page. */
 export const usePageOf = (frame: string | null): DesignNode | null => {
@@ -153,9 +142,25 @@ const LABEL_WIDTH = 132;
 /** Ruler steps, in ms: the first that leaves room for its label. */
 const TICKS = [50, 100, 200, 250, 500, 1000, 2000, 5000];
 
-/** A time on the timeline: in ms under a second, in seconds from one. */
-export const formatMs = (ms: number) =>
-  ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+/** A time on the timeline, in ms as the Design tab's fields have it. */
+const formatMs = (ms: number) => `${Math.round(ms)} ms`;
+
+/** Where each play after the first starts, as far as the ruler goes. */
+const playsAfter = (
+  start: number,
+  cycle: number,
+  count: number,
+  total: number
+): number[] =>
+  count > 1 && cycle > 0
+    ? Array.from(
+        { length: Math.min(count - 1, Math.ceil((total - start) / cycle)) },
+        (_, k) => start + (k + 1) * cycle
+      )
+    : [];
+
+/** A ruler's mark: the unit said once, on the first. */
+const tickLabel = (ms: number) => (ms === 0 ? formatMs(ms) : String(ms));
 
 /** A bar's drag: which edge, from where, and what it reads now. */
 interface BarDrag {
@@ -178,10 +183,60 @@ const withDrag = (animation: Animation, drag: BarDrag): Animation => {
   };
 };
 
+/** The room a drag's value takes after its bar, in px. */
+const DRAG_LABEL_ROOM = 130;
+
+/** What a bar's drag sets, read while it is set: after the bar's end. */
+const DragValue = ({
+  drag,
+  from,
+  to,
+  width,
+}: {
+  drag: BarDrag | null;
+  /** The bar's start and end, in px along the lane. */
+  from: number;
+  to: number;
+  /** The lane's width: a label with no room after the bar goes before it. */
+  width: number;
+}) =>
+  drag ? (
+    <span
+      className="pointer-events-none absolute top-1.5 flex h-4 items-center whitespace-nowrap font-body-small text-foreground tabular-nums"
+      style={
+        to + DRAG_LABEL_ROOM > width
+          ? { right: width - from + 6 }
+          : { left: to + 6 }
+      }
+    >
+      {drag.kind === "delay" ? "Delay" : "Duration"} {formatMs(drag.value)}
+    </span>
+  ) : null;
+
 export const Timeline = () => {
   const frame = usePrototypeFrame();
   const page = usePageOf(frame);
   const allTracks = useMemo(() => (page ? tracksOf(page) : []), [page]);
+  // Only a page that moves has a timeline: the panel lists the pages that do.
+  if (frame === null || page === null || allTracks.length === 0) {
+    return null;
+  }
+  return <PageTimeline allTracks={allTracks} frame={frame} page={page} />;
+};
+
+/** The timeline of a page that moves, drawn from its first track on. */
+const PageTimeline = ({
+  allTracks,
+  frame,
+  page,
+}: {
+  allTracks: readonly Track[];
+  frame: string;
+  page: DesignNode;
+}) => {
+  const pageName = useProject(
+    (s) => s.pages.find((p) => p.id === pageOfFrame(frame))?.name ?? null
+  );
   const soloId = usePrototype((s) => s.solo);
   const soloed = useMemo(
     () => allTracks.filter((t) => t.id === soloId),
@@ -192,6 +247,8 @@ export const Timeline = () => {
   const tracks = solo ? soloed : allTracks;
   const span = spanOf(allTracks, solo ? soloed : []);
   usePlayer(frame, page, tracks, span);
+  // A page left, or one that no longer moves, stops the clock: the next page starts paused.
+  useEffect(() => () => usePrototype.getState().pause(), []);
 
   const time = usePrototype((s) => Math.min(s.time, span.end));
   const isPlaying = usePrototype((s) => s.playing);
@@ -240,8 +297,8 @@ export const Timeline = () => {
 
   const commitDrag = (d: BarDrag) => {
     const track = allTracks.find((t) => t.id === d.id && t.index === d.index);
-    const node = page ? findNode(page, d.id) : null;
-    if (!(frame && track && node)) {
+    const node = findNode(page, d.id);
+    if (!(track && node)) {
       return;
     }
     const before =
@@ -262,10 +319,6 @@ export const Timeline = () => {
       );
     }
   };
-
-  if (!page) {
-    return null;
-  }
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys its buttons name, from its slider or a button of it
@@ -290,6 +343,14 @@ export const Timeline = () => {
       }}
     >
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
+        {pageName === null ? null : (
+          <h3
+            className="mr-1 min-w-0 max-w-40 truncate pl-1 font-body-small-medium"
+            title={pageName}
+          >
+            {pageName}
+          </h3>
+        )}
         <IconButton
           onClick={() => usePrototype.getState().seek(span.start, span)}
           size="icon-sm"
@@ -307,7 +368,11 @@ export const Timeline = () => {
         <IconButton
           onClick={toggle}
           size="icon-sm"
-          tooltip={isPlaying ? "Pause (Space)" : "Play (Space)"}
+          tooltip={
+            isPlaying
+              ? "Pause (Space)"
+              : `Play ${solo ? nodeLabel(solo) : "every element"} (Space)`
+          }
         >
           {isPlaying ? <Pause /> : <Play />}
         </IconButton>
@@ -329,17 +394,18 @@ export const Timeline = () => {
               className="size-5"
               onClick={() => usePrototype.getState().setSolo(null)}
               size="icon-sm"
-              tooltip="Play the whole page"
+              tooltip="Play every element again"
             >
               <X />
             </IconButton>
           </span>
         ) : null}
-        <Segmented<string>
+        <OptionSelect
           aria-label="Speed"
           className="w-auto shrink-0"
           onChange={(v) => usePrototype.getState().setSpeed(Number(v) as Speed)}
           options={SPEEDS.map((s) => ({ label: `${s}×`, value: String(s) }))}
+          size="sm"
           value={String(speed)}
         />
         <IconButton
@@ -352,21 +418,10 @@ export const Timeline = () => {
           <Repeat />
         </IconButton>
       </div>
-      {allTracks.length === 0 ? (
-        <p className="px-3 py-3 font-body-small text-muted-foreground">
-          Nothing on this page moves yet. Select an element and add an animation
-          in the Design tab.
-        </p>
-      ) : null}
-      <div
-        className={cn(
-          "min-h-0 overflow-y-auto overflow-x-hidden",
-          allTracks.length === 0 && "hidden"
-        )}
-      >
+      <div className="min-h-0 overflow-y-auto overflow-x-hidden">
         <div className="relative flex">
           <div className="shrink-0" style={{ width: LABEL_WIDTH }}>
-            <div className="h-6 border-b" />
+            <div className="sticky top-0 z-10 h-6 border-b bg-sidebar" />
             {allTracks.map((t) => (
               <div
                 className={cn(
@@ -378,14 +433,19 @@ export const Timeline = () => {
               >
                 <button
                   className="min-w-0 flex-1 truncate text-left"
-                  onClick={() => frame && select({ frame, nodeId: t.id })}
+                  onClick={() => select({ frame, nodeId: t.id })}
                   type="button"
                 >
-                  {t.name}
+                  <CutText className="block truncate">{t.name}</CutText>
                 </button>
                 <IconButton
                   aria-pressed={soloId === t.id}
-                  className="size-5 opacity-0 group-hover:opacity-100 aria-pressed:opacity-100"
+                  className={cn(
+                    "text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:opacity-100",
+                    // The selected element's own: shown at rest, beside the row it plays.
+                    t.id === selected && "opacity-100"
+                  )}
+                  label="Solo"
                   onClick={() =>
                     usePrototype.getState().setSolo(
                       soloId === t.id
@@ -394,14 +454,14 @@ export const Timeline = () => {
                           (allTracks.find((o) => o.id === t.id) ?? t)
                     )
                   }
-                  size="icon-sm"
+                  size="xs"
                   tooltip={
                     soloId === t.id
-                      ? "Play the whole page"
-                      : "Solo: loop only this"
+                      ? "Solo: play every element again"
+                      : "Solo: play only this, looped"
                   }
                 >
-                  <Repeat1 />
+                  Solo
                 </IconButton>
               </div>
             ))}
@@ -433,17 +493,17 @@ export const Timeline = () => {
             role="slider"
             tabIndex={0}
           >
-            <div className="relative h-6 border-b">
+            <div className="sticky top-0 z-10 h-6 border-b bg-sidebar">
               {Array.from(
                 { length: Math.floor(total / tick) + 1 },
                 (_, i) => i * tick
               ).map((ms) => (
                 <span
-                  className="absolute top-0 h-full border-l pl-1 font-body-small text-muted-foreground tabular-nums"
+                  className="absolute top-0 h-full border-l pl-1 font-body-small text-muted-foreground"
                   key={ms}
                   style={{ left: ms * perMs }}
                 >
-                  {formatMs(ms)}
+                  {tickLabel(ms)}
                 </span>
               ))}
             </div>
@@ -458,20 +518,7 @@ export const Timeline = () => {
               const settle = t.play * (designed > 0 ? arrive / designed : 1);
               const instant = t.animation.transition.type === "instant";
               const { count, gap } = repeatOf(t.animation);
-              const cycle = settle + gap;
-              // Each play after the first, as far as the ruler goes.
-              const again =
-                count > 1 && cycle > 0
-                  ? Array.from(
-                      {
-                        length: Math.min(
-                          count - 1,
-                          Math.ceil((total - start) / cycle)
-                        ),
-                      },
-                      (_, k) => start + (k + 1) * cycle
-                    )
-                  : [];
+              const again = playsAfter(start, settle + gap, count, total);
               return (
                 <div className="relative h-7" key={`${t.id}:${t.index}`}>
                   {again.map((at) => (
@@ -484,6 +531,12 @@ export const Timeline = () => {
                       }}
                     />
                   ))}
+                  <DragValue
+                    drag={d}
+                    from={start * perMs}
+                    to={(start + arrive) * perMs}
+                    width={width}
+                  />
                   {settle > arrive ? (
                     <div
                       className="pointer-events-none absolute top-2.5 h-2 rounded-r-sm bg-foreground/8"
@@ -496,7 +549,7 @@ export const Timeline = () => {
                   <div
                     className={cn(
                       "absolute top-1.5 h-4 cursor-grab rounded-sm bg-foreground/15 ring-1 ring-foreground/25 active:cursor-grabbing",
-                      t.id === selected && "bg-primary/30 ring-primary",
+                      t.id === selected && "bg-primary ring-primary",
                       solo && t.id !== solo.id && "opacity-40"
                     )}
                     data-bar
@@ -546,7 +599,12 @@ export const Timeline = () => {
                     }}
                   >
                     {instant ? null : (
-                      <span className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-sm bg-foreground/25" />
+                      <span
+                        className={cn(
+                          "absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-sm bg-foreground/25",
+                          t.id === selected && "bg-primary-foreground/50"
+                        )}
+                      />
                     )}
                   </div>
                 </div>

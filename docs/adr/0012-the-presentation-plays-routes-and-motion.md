@@ -44,10 +44,13 @@ several timelines on one page.
 
 ## The Prototype place adds a timeline to the main area
 
-The prototype is a rail place (`leftTab` `"prototype"`). While open on a page canvas, it docks a
-timeline at the canvas's foot: the one place whose opening adds to the main area (ADR 0016). Values
-are typed in number fields (`number-field.tsx`), never range sliders, as tuning needs exact
-values. Edits in the place change the design as anywhere else.
+The prototype is a rail place (`leftTab` `"prototype"`). Its panel lists every page of the canvas
+that moves, with its animated elements, since most pages have none. The place plays one page: the
+one the selection is in, or the page the editor is on. While that page moves, its timeline is
+docked at the canvas's foot: the one place whose opening adds to the main area (ADR 0016); a
+page where nothing moves has none. Values are typed in number fields (`number-field.tsx`), never
+range sliders, as tuning needs exact values. Edits in the place change the design as anywhere
+else.
 
 ## The Code tab writes each animation as a progress along its stops
 

@@ -972,8 +972,8 @@ refactor and the board view left.
   board view (ADR 0016; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design
   system, Prototype, Comments, then Problems while there are some and Changes at its foot.
   Opening a place never changes the main area, but Prototype docks its **timeline** at the
-  canvas's foot (ADR 0012). _Avoid_: mode, Canvas mode, Design System mode (ADR 0016's,
-  superseded).
+  canvas's foot while the page it plays moves (ADR 0012). _Avoid_: mode, Canvas mode, Design
+  System mode (ADR 0016's, superseded).
 - **Back to canvas**: the floating button at the top left of the canvas while a **board view** is
   shown, and Escape there with nothing picked or selected (ADR 0016;
   `components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it was left, its
@@ -991,15 +991,19 @@ refactor and the board view left.
   **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
   select. Not on a board view, whose right panel is its inspector.
 - **Prototype**: the rail's place where motion is designed (ADR 0012; `leftTab` `"prototype"`,
-  `prototype/`): its panel lists the page's **tracks**, and its **timeline** is docked at the
-  canvas's foot while it is open. _Avoid_: the presentation, which it was named before ADR 0012.
-- **Timeline**: the Prototype place's player under the canvas's toolbar (`prototype/timeline.tsx`):
-  play, steps of a frame or 100 ms, speed, loop, and a row per **track** whose bar is dragged for
-  its delay (body) or its duration (end), a spring's settling a faint tail after it, and each
-  repeated play a faint bar after it. Its one **clock** (`state/prototype.ts`) is a time in ms
+  `prototype/`): its panel lists every page of the canvas that moves with its **tracks**
+  (`motionPagesOf`), each said by what it moves (`whatMoves`), and its **timeline** is docked at
+  the canvas's foot while the page it plays moves: the page the selection is in, or the page the
+  editor is on (`usePrototypeFrame`). _Avoid_: the presentation, which it was named before
+  ADR 0012.
+- **Timeline**: the Prototype place's player under the canvas's toolbar (`prototype/timeline.tsx`),
+  named after the page it plays and drawn only while that page moves: play, steps of a frame or
+  100 ms, speed, loop, and a row per **track** whose bar is dragged for its delay (body) or its
+  duration (end), a spring's settling a faint tail after it, and each repeated play a faint bar
+  after it. Its one **clock** (`state/prototype.ts`) is a time in ms
   that the frame's own elements are drawn at, as inline styles (`prototype/player.ts`, ADR 0012).
-- **Solo**: an element's tracks played alone and looped, from a row of the timeline
-  (`usePrototype`'s `setSolo`).
+- **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
+  on the selected element's row (`usePrototype`'s `setSolo`).
 - **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with
   ↑/↓ (Shift ten steps, Alt the fine step), never a range slider (`components/number-field.tsx`,
   ADR 0012).
