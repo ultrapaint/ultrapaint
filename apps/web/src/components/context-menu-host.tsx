@@ -423,9 +423,9 @@ const Entry = ({
           <span className="truncate">{entry.label}</span>
           {entry.checked ? <Check className="ml-auto" /> : null}
           {keys ? <ContextMenuShortcut>{keys}</ContextMenuShortcut> : null}
-          {entry.hint ? (
+          {entry.detail ? (
             <ContextMenuShortcut className="pl-4 tabular-nums">
-              {entry.hint}
+              {entry.detail}
             </ContextMenuShortcut>
           ) : null}
         </ContextMenuItem>

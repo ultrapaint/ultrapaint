@@ -18,6 +18,7 @@ import {
   nodeKind,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
+import { drawnScale, type Size } from "@ultrapaint/preview-core/picture-size";
 import {
   type FrameRef,
   hasPresentationLinks,
@@ -35,9 +36,9 @@ export interface Item<A> {
   /** The editor's command it is, whose keys it shows (`commands.ts`). */
   command?: string;
   destructive?: boolean;
+  /** A value shown at the item's end, where a command shows its keys: a PNG's size. */
+  detail?: string;
   disabled?: boolean;
-  /** A word or a value shown at the item's end, where a command shows its keys. */
-  hint?: string;
   kind: "item";
   label: string;
 }
@@ -223,10 +224,10 @@ export interface NodeFacts {
   /** It is inside something other than a page's root, which Select parent goes to. */
   parentSelectable: boolean;
   /**
-   * The size of what Copy as › PNG pictures: the outermost of the nodes it acts on, as one box,
-   * as the frame draws them. Absent when the frame has not drawn them.
+   * What Copy as › PNG pictures: the outermost of the nodes it acts on, as one box, as the frame
+   * draws them. Absent when the frame has not drawn them.
    */
-  pictured?: PicturedSize | undefined;
+  pictured?: Pictured | undefined;
   siblings: number;
   /** The nodes can go into one new container: one node, or siblings. */
   wrappable: boolean;
@@ -327,18 +328,29 @@ const copyCodeEntry: Entry<NodeAction> = {
 export const PNG_SCALES = [1, 2, 3, 4] as const;
 export type PngScale = (typeof PNG_SCALES)[number];
 
-/** The size of what Copy as › PNG pictures, in CSS pixels. */
-export interface PicturedSize {
-  height: number;
-  width: number;
+/**
+ * What Copy as › PNG pictures, in CSS pixels, as its frame draws it: the box cut out, and the
+ * whole page it is cut from, whose picture a browser draws smaller past a canvas's limits.
+ */
+export interface Pictured {
+  box: Size;
+  whole: Size;
 }
 
+/** A picture's size, as an item and the toast say it: `2880 × 1800`. */
+export const sizeText = (size: Size) => `${size.width} × ${size.height}`;
+
 /**
- * A PNG item's size at its scale, as the picture comes out: `2880 × 1800`. A picture larger than
- * the browser's canvas holds comes out smaller, which the toast tells.
+ * The size a PNG comes out at: the box at the scale its page's picture is drawn at, the scale
+ * asked unless the picture is larger than a canvas holds (`drawnScale`).
  */
-export const pngSizeAt = (size: PicturedSize, scale: number) =>
-  `${Math.ceil(size.width * scale)} × ${Math.ceil(size.height * scale)}`;
+export const pngSize = (pictured: Pictured, scale: PngScale): Size => {
+  const drawn = drawnScale(pictured.whole, scale);
+  return {
+    height: Math.ceil(pictured.box.height * drawn),
+    width: Math.ceil(pictured.box.width * drawn),
+  };
+};
 
 /**
  * Copy as (ADR 0010): the formats something is copied in, a list a format at a time. Each PNG
@@ -347,14 +359,15 @@ export const pngSizeAt = (size: PicturedSize, scale: number) =>
 const copyAsOf = <A>(
   entries: readonly (Entry<A> | false)[],
   pngDisabled: boolean,
-  pictured: PicturedSize | undefined
+  pictured: Pictured | undefined
 ): Entry<A> => ({
   entries: tidy<A>([
     ...entries,
     ...PNG_SCALES.map((scale) =>
       item({ kind: "copyPng", scale } as A, `PNG ${scale}×`, {
         disabled: pngDisabled,
-        ...(pictured && !pngDisabled && { hint: pngSizeAt(pictured, scale) }),
+        ...(pictured &&
+          !pngDisabled && { detail: sizeText(pngSize(pictured, scale)) }),
       })
     ),
   ]),
@@ -605,8 +618,8 @@ interface PageFacts {
    * Copy as › PNG (ADR 0010).
    */
   onCanvas: boolean;
-  /** The size of the page as its frame draws it, which Copy as › PNG pictures; absent undrawn. */
-  pictured?: PicturedSize | undefined;
+  /** The page as its frame draws it, which Copy as › PNG pictures; absent undrawn. */
+  pictured?: Pictured | undefined;
   preset: ViewportPreset | null;
   /** The URL it serves in the presentation; absent when it has none. */
   route?: string;

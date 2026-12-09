@@ -53,13 +53,15 @@ const kinds = (entries: readonly Entry[]): string[] =>
 /** Copy as's PNG items, a scale each (ADR 0010). */
 const PNGS = [1, 2, 3, 4].map((scale) => ({ kind: "copyPng", scale }));
 
+/** Copy as's PNG items of a menu, a scale each. */
+const pngItems = (entries: readonly Entry[]) =>
+  all(entries).flatMap((e) =>
+    e.kind === "item" && (e.action as Action).kind === "copyPng" ? [e] : []
+  );
+
 /** Whether each PNG item, at each scale, is greyed out. */
 const pngsGreyed = (entries: readonly Entry[]) =>
-  all(entries).flatMap((e) =>
-    e.kind === "item" && (e.action as Action).kind === "copyPng"
-      ? [e.disabled === true]
-      : []
-  );
+  pngItems(entries).map((e) => e.disabled === true);
 
 /** Whether an action is the one described: every field said is as said. */
 const matches = (action: unknown, what: Action) =>
@@ -322,32 +324,44 @@ describe("Copy as", () => {
     }
   });
 
+  const sizesOf = (f: NodeFacts) =>
+    pngItems(nodeEntries(f)).map((e) => e.detail);
+
   it("shows at each PNG the size it comes out at, rounded up, once the frame has drawn it", () => {
-    const pictured = { height: 900.2, width: 1440 };
-    const hintsOf = (f: NodeFacts) =>
-      all(nodeEntries(f)).flatMap((e) =>
-        e.kind === "item" && (e.action as Action).kind === "copyPng"
-          ? [e.hint]
-          : []
-      );
-    expect(hintsOf(facts({ pictured }))).toEqual([
+    const box = { height: 900.2, width: 1440 };
+    const pictured = { box, whole: box };
+    expect(sizesOf(facts({ pictured }))).toEqual([
       "1440 × 901",
       "2880 × 1801",
       "4320 × 2701",
       "5760 × 3601",
     ]);
-    expect(hintsOf(facts())).toEqual([
+    expect(sizesOf(facts())).toEqual([
       undefined,
       undefined,
       undefined,
       undefined,
     ]);
     // Greyed out, a PNG has no size to show.
-    expect(hintsOf(facts({ hidden: true, pictured }))).toEqual([
+    expect(sizesOf(facts({ hidden: true, pictured }))).toEqual([
       undefined,
       undefined,
       undefined,
       undefined,
+    ]);
+  });
+
+  it("shows a PNG smaller than asked where its page's picture is larger than a canvas holds", () => {
+    // A 1440 × 10,000 page is drawn at most 32,767 tall: 3.28× where 4× is asked.
+    const pictured = {
+      box: { height: 100, width: 400 },
+      whole: { height: 10_000, width: 1440 },
+    };
+    expect(sizesOf(facts({ pictured }))).toEqual([
+      "400 × 100",
+      "800 × 200",
+      "1200 × 300",
+      "1311 × 328",
     ]);
   });
 

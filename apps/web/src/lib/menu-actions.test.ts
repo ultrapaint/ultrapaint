@@ -1260,9 +1260,9 @@ describe("Copy as code (ADR 0010)", () => {
 });
 
 describe("Copy as PNG (ADR 0010)", () => {
-  const hints = (target: MenuTarget) =>
+  const sizes = (target: MenuTarget) =>
     [1, 2, 3, 4].map(
-      (scale) => itemOf(target, { kind: "copyPng", scale }).hint
+      (scale) => itemOf(target, { kind: "copyPng", scale }).detail
     );
 
   it("shows each PNG's size, the page's root as its frame draws it at each scale", ({
@@ -1272,7 +1272,7 @@ describe("Copy as PNG (ADR 0010)", () => {
       .spyOn(EditorFrame.prototype, "measure")
       .mockReturnValue({ home: { height: 900.4, width: 1440, x: 0, y: 0 } });
     onTestFinished(() => measure.mockRestore());
-    expect(hints(homePage)).toEqual([
+    expect(sizes(homePage)).toEqual([
       "1440 × 901",
       "2880 × 1801",
       "4320 × 2702",
@@ -1284,12 +1284,17 @@ describe("Copy as PNG (ADR 0010)", () => {
     );
   });
 
-  it("shows the size of the nodes selected as one box, the smallest holding them", ({
+  it("shows the size of the nodes selected as one box, the smallest holding them, inside the page", ({
     onTestFinished,
   }) => {
     const rects = {
       cta: { height: 40, width: 100, x: 10, y: 20 },
-      title: { height: 10, width: 50, x: 200, y: 0 },
+      // The page's root, which the box is cut from.
+      home: { height: 900, width: 1440, x: 0, y: 0 },
+      // Hidden: measured as a point, and drawn nowhere in the picture.
+      lede: { height: 0, width: 0, x: -300, y: -400 },
+      // Partly outside the page: the picture holds only what is inside it.
+      title: { height: 10, width: 50, x: 200, y: -5 },
     };
     const measure = vi
       .spyOn(EditorFrame.prototype, "measure")
@@ -1302,8 +1307,9 @@ describe("Copy as PNG (ADR 0010)", () => {
     selectMany([
       { frame: HOME, nodeId: "title" },
       { frame: HOME, nodeId: "cta" },
+      { frame: HOME, nodeId: "lede" },
     ]);
-    expect(hints(nodeAt(HOME, "title"))[1]).toBe("480 × 120");
+    expect(sizes(nodeAt(HOME, "title"))[1]).toBe("480 × 120");
   });
 
   it("shows no size while the frame has not drawn what it pictures", ({
@@ -1313,7 +1319,7 @@ describe("Copy as PNG (ADR 0010)", () => {
       .spyOn(EditorFrame.prototype, "measure")
       .mockReturnValue({});
     onTestFinished(() => measure.mockRestore());
-    expect(hints(homePage)).toEqual([
+    expect(sizes(homePage)).toEqual([
       undefined,
       undefined,
       undefined,
