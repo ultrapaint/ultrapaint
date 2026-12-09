@@ -462,46 +462,70 @@ const reanimatedLiteral = (field: Field, value: unknown) =>
   DEGREES.has(field) ? `"${round(value as number)}deg"` : literal(field, value);
 
 /**
- * One field animated straight through its stops, as a layout animation takes it: an ease from
- * stop to stop, a spring to each, an instant to its end; then its repeat (its gap left out) and
- * its delay.
+ * The steps of one play of a field through its stops, forward from its first stop or back from
+ * its last: an ease from stop to stop, a spring to each, an instant to its end.
+ */
+const reanimatedFieldSteps = (
+  animation: Animation,
+  field: Field,
+  stops: FieldStops<unknown>,
+  back: boolean
+): string[] => {
+  const t = animation.transition;
+  const order = stops.values.map((_, i) => i);
+  if (back) {
+    order.reverse();
+  }
+  const at = (i: number) => reanimatedLiteral(field, stops.values[i]);
+  const last = order.at(-1) ?? 0;
+  if (t.type === "instant") {
+    return [`withTiming(${at(last)}, { duration: 0 })`];
+  }
+  if (t.type === "spring") {
+    const { damping, mass, stiffness } = springPhysics(t);
+    return order
+      .slice(1)
+      .map(
+        (i) =>
+          `withSpring(${at(i)}, { damping: ${round(damping)}, mass: ${mass}, stiffness: ${round(stiffness)} })`
+      );
+  }
+  const easing = `Easing.bezier(${curveOf(t).join(", ")})`;
+  const length = durationOf(t);
+  return order.slice(1).map((i, k) => {
+    const from = stops.times[order[k] ?? 0] ?? 0;
+    const span = Math.abs((stops.times[i] ?? 0) - from) * length;
+    return `withTiming(${at(i)}, { duration: ${round(span, 0)}, easing: ${easing} })`;
+  });
+};
+
+const sequenceOf = (steps: readonly string[]) =>
+  steps.length === 1
+    ? (steps[0] as string)
+    : `withSequence(${steps.join(", ")})`;
+
+/**
+ * One field animated straight through its stops, as a layout animation takes it; then its repeat
+ * (its gap left out) and its delay. A mirrored repeat through stops plays them back itself:
+ * `withRepeat` reverses one animation, not a sequence.
  */
 const reanimatedFieldDrive = (
   animation: Animation,
   field: Field,
   stops: FieldStops<unknown>
 ) => {
-  const t = animation.transition;
-  const at = (i: number) => reanimatedLiteral(field, stops.values[i]);
-  const last = stops.values.length - 1;
-  let steps: string[];
-  if (t.type === "instant") {
-    steps = [`withTiming(${at(last)}, { duration: 0 })`];
-  } else if (t.type === "spring") {
-    const { damping, mass, stiffness } = springPhysics(t);
-    steps = stops.values
-      .slice(1)
-      .map(
-        (_, i) =>
-          `withSpring(${at(i + 1)}, { damping: ${round(damping)}, mass: ${mass}, stiffness: ${round(stiffness)} })`
-      );
-  } else {
-    const easing = `Easing.bezier(${curveOf(t).join(", ")})`;
-    const length = durationOf(t);
-    steps = stops.times
-      .slice(1)
-      .map(
-        (time, i) =>
-          `withTiming(${at(i + 1)}, { duration: ${round((time - (stops.times[i] ?? 0)) * length, 0)}, easing: ${easing} })`
-      );
-  }
-  let call =
-    steps.length === 1
-      ? (steps[0] as string)
-      : `withSequence(${steps.join(", ")})`;
+  const forward = reanimatedFieldSteps(animation, field, stops, false);
+  let call = sequenceOf(forward);
   const { count, mirror } = repeatOf(animation);
-  if (count > 1) {
-    const plays = count === Number.POSITIVE_INFINITY ? -1 : count;
+  const plays = count === Number.POSITIVE_INFINITY ? -1 : count;
+  if (count > 1 && mirror && forward.length > 1) {
+    const back = reanimatedFieldSteps(animation, field, stops, true);
+    const pairs = plays === -1 ? -1 : Math.floor(plays / 2);
+    call = `withRepeat(${sequenceOf([...forward, ...back])}, ${pairs})`;
+    if (plays !== -1 && plays % 2 === 1) {
+      call = `withSequence(${[call, ...forward].join(", ")})`;
+    }
+  } else if (count > 1) {
     call = `withRepeat(${call}, ${plays}${mirror ? ", true" : ""})`;
   }
   const delay = animation.delay ?? 0;
