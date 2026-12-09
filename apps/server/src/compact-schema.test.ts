@@ -55,4 +55,22 @@ describe("compactSchema", () => {
     expect(compact).not.toContain('"null"');
     expect(compact).not.toContain("Infinity");
   });
+
+  it("keeps what each number of the page format says, and its bounds", () => {
+    const document = Schema.toJsonSchemaDocument(PageDocument);
+    // A number that could be "Infinity" or "NaN" is written without its description and checks:
+    // the format's are finite, and only a free JSON value (`Suspend_`) holds any number.
+    const nonFinite = Object.entries(document.definitions).filter(([, d]) =>
+      JSON.stringify(d).includes('"NaN"')
+    );
+    expect(nonFinite.map(([name]) => name)).toEqual(["Suspend_"]);
+    expect(JSON.stringify(document.schema)).not.toContain('"NaN"');
+    const compact = JSON.stringify(compactSchema(document));
+    expect(compact).toContain(
+      '"delay":{"type":"number","minimum":0,"description":"Milliseconds after its trigger (`on`)."}'
+    );
+    expect(compact).toContain(
+      "How far the eye is, in pixels, for rotateX and rotateY"
+    );
+  });
 });
