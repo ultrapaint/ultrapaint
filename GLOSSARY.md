@@ -255,9 +255,9 @@ refactor and the board view left.
   each part with its look's classes. _Avoid_: export (a format of the whole project), static
   markup alone.
 - **Copy as PNG**: an element's picture put on the clipboard from its menu, under Copy as › PNG
-  (the web's `copy-png`, ADR 0010), or a whole page from the page's menu right-clicked in its frame: its frame's own picture
-  on the canvas at 2×, several elements as one crop of the smallest box holding them, its undrawn
-  images named. _Avoid_: screenshot (an
+  1×–4× (the web's `copy-png`, ADR 0010), or a whole page from the page's menu: its frame's own
+  picture on the canvas at the scale chosen, several elements as one crop of the smallest box
+  holding them, its size in pixels said and its undrawn images named. _Avoid_: screenshot (an
   agent's or the composer's picture), export (Export screens…, files of whole pages).
 - **Page**: a design document, `.page.json`, of a **canvas** (ADRs 0009 and 0011). Its root is
   the screen's own container, a column or a row (`direction`, ADR 0011); a row or column under it

@@ -865,12 +865,16 @@ const mountFrame = (
       pixelRatio,
       remote: input.remoteFiles,
     });
-    const x = Math.max(0, Math.floor((node.x - origin.x) * pixelRatio));
-    const y = Math.max(0, Math.floor((node.y - origin.y) * pixelRatio));
-    const width = Math.min(whole.width - x, Math.ceil(node.width * pixelRatio));
+    // A picture larger than a browser's canvas holds is drawn smaller than asked (snapdom keeps
+    // it inside the canvas's limits): cut at the scale it was drawn at.
+    const shrunk = whole.width < Math.floor(origin.width * pixelRatio) - 1;
+    const drawnRatio = shrunk ? whole.width / origin.width : pixelRatio;
+    const x = Math.max(0, Math.floor((node.x - origin.x) * drawnRatio));
+    const y = Math.max(0, Math.floor((node.y - origin.y) * drawnRatio));
+    const width = Math.min(whole.width - x, Math.ceil(node.width * drawnRatio));
     const height = Math.min(
       whole.height - y,
-      Math.ceil(node.height * pixelRatio)
+      Math.ceil(node.height * drawnRatio)
     );
     if (width <= 0 || height <= 0) {
       return null;

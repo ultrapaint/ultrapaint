@@ -562,7 +562,7 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
     case "copyCode":
       return copyCode(sel, act.format);
     case "copyPng":
-      return copyPng(sel);
+      return copyPng(sel, act.scale);
     case "comment":
       return commentOn(sel, target.at);
     case "makeApp":
@@ -657,7 +657,9 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
         useEditor.getState().canvas,
         target.pageId
       );
-      return root && copyPng({ frame: target.pageId, nodeId: root.id });
+      return (
+        root && copyPng({ frame: target.pageId, nodeId: root.id }, act.scale)
+      );
     }
     case "newVariation": {
       const root = useDocuments.getState().docs[page.id]?.root;

@@ -141,8 +141,8 @@ export type NodeAction =
   | { kind: "viewCode" }
   /** The element's code, the outermost of those it acts on, put on the clipboard (ADR 0010). */
   | { kind: "copyCode"; format: CodeFormat }
-  /** A 2× picture of the outermost of those it acts on, cut out as one, put on the clipboard (ADR 0010). */
-  | { kind: "copyPng" }
+  /** A picture of the outermost of those it acts on, cut out as one, put on the clipboard (ADR 0010). */
+  | { kind: "copyPng"; scale: PngScale }
   | { kind: "comment" }
   | { kind: "makeApp" }
   /** An app component's instance: its component edited in place, or the instance detached from it (ADR 0015). */
@@ -313,6 +313,13 @@ const copyCodeEntry: Entry<NodeAction> = {
   label: "Code",
 };
 
+/**
+ * The sizes Copy as › PNG draws a picture at, in image pixels to a CSS pixel (ADR 0010): 2× is
+ * sharp on a retina screen, 3× and 4× stay sharp zoomed in or printed.
+ */
+export const PNG_SCALES = [1, 2, 3, 4] as const;
+export type PngScale = (typeof PNG_SCALES)[number];
+
 /** Copy as (ADR 0010): the formats something is copied in, a list a format at a time. */
 const copyAsOf = <A>(
   entries: readonly (Entry<A> | false)[],
@@ -320,7 +327,11 @@ const copyAsOf = <A>(
 ): Entry<A> => ({
   entries: tidy<A>([
     ...entries,
-    item({ kind: "copyPng" } as A, "PNG", { disabled: pngDisabled }),
+    ...PNG_SCALES.map((scale) =>
+      item({ kind: "copyPng", scale } as A, `PNG ${scale}×`, {
+        disabled: pngDisabled,
+      })
+    ),
   ]),
   id: "copyAs",
   kind: "submenu",
@@ -548,8 +559,8 @@ export type PageAction =
   | { kind: "unmarkExploration" }
   | { kind: "comment" }
   | { kind: "copyLink" }
-  /** The page as the frame the menu was opened on draws it, at 2×, put on the clipboard (ADR 0010). */
-  | { kind: "copyPng" }
+  /** The page as the frame the menu was opened on draws it, put on the clipboard (ADR 0010). */
+  | { kind: "copyPng"; scale: PngScale }
   /** The pages acted on as PNG files, at 2× and at each of their widths, in one zip (ADR 0008). */
   | { kind: "exportScreens" }
   | { kind: "delete" };

@@ -55,6 +55,9 @@ const home: DocumentState = {
 /** A PNG's first bytes, as a data URL. */
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
+/** A PNG's signature and header (`IHDR`): 2880 × 1800 pixels. */
+const SIZED_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAC0AAAAcI";
+
 const initialEditor = useEditor.getState();
 const initialProject = useProject.getState();
 
@@ -128,9 +131,9 @@ const bytes = async (blob: Blob | undefined) =>
   blob ? [...new Uint8Array(await blob.arrayBuffer())] : null;
 
 describe("Copy as PNG (ADR 0010)", () => {
-  it("puts its frame's picture of the element at 2× on the clipboard as a PNG, and says so", async () => {
+  it("puts its frame's picture of the element at the scale asked on the clipboard as a PNG, and says so", async () => {
     frameAnswers({ dataUrl: PNG, undrawn: [] })();
-    await copyPng(at("title"));
+    await copyPng(at("title"), 2);
     expect(asked).toEqual([[["title"], 2]]);
     expect(Object.keys(clipboard ?? {})).toEqual(["image/png"]);
     expect(clipboard?.["image/png"]?.type).toBe("image/png");
@@ -144,9 +147,24 @@ describe("Copy as PNG (ADR 0010)", () => {
     ]);
   });
 
+  it("pictures it at the scale its item names, and says the picture's size", async () => {
+    frameAnswers({ dataUrl: SIZED_PNG, undrawn: [] })();
+    await copyPng(at("title"), 4);
+    expect(asked).toEqual([[["title"], 4]]);
+    expect(toasts.at(-1)).toBe("success: PNG copied: 2880 × 1800 px");
+  });
+
+  it("says the picture's size before the images it could not draw", async () => {
+    frameAnswers({ dataUrl: SIZED_PNG, undrawn: ["hero.jpg"] })();
+    await copyPng(at("title"), 3);
+    expect(toasts.at(-1)).toBe(
+      "warning: PNG copied: 2880 × 1800 px. Some images couldn’t be drawn and are grey or clear in it: hero.jpg."
+    );
+  });
+
   it("opens the clipboard's write with the click, before the picture is drawn", async () => {
     const answer = frameAnswers({ dataUrl: PNG, undrawn: [] });
-    const copied = copyPng(at("title"));
+    const copied = copyPng(at("title"), 2);
     // Still in the click: the write is open, its picture on its way.
     expect(events).toEqual(["write opened"]);
     expect(clipboard).toBeNull();
@@ -159,13 +177,13 @@ describe("Copy as PNG (ADR 0010)", () => {
   it("asks one picture of the outermost of several elements selected", async () => {
     frameAnswers({ dataUrl: PNG, undrawn: [] })();
     selectMany([at("per"), at("row"), at("title")]);
-    await copyPng(at("row"));
+    await copyPng(at("row"), 2);
     expect(asked).toEqual([[["row", "title"], 2]]);
   });
 
   it("copies a picture missing some of its images, and warns with their names", async () => {
     frameAnswers({ dataUrl: PNG, undrawn: ["hero.jpg", "logo.svg"] })();
-    await copyPng(at("title"));
+    await copyPng(at("title"), 2);
     expect(clipboard?.["image/png"]).toBeDefined();
     expect(toasts.at(-1)).toBe(
       "warning: PNG copied: Some images couldn’t be drawn and are grey or clear in it: hero.jpg, logo.svg."
@@ -174,7 +192,7 @@ describe("Copy as PNG (ADR 0010)", () => {
 
   it("writes nothing when the element can't be drawn, and says so", async () => {
     frameAnswers(null)();
-    await copyPng(at("title"));
+    await copyPng(at("title"), 2);
     expect(clipboard).toBeNull();
     expect(toasts.at(-1)).toBe("dismissed");
     expect(useProject.getState().error).toBe(
@@ -190,7 +208,7 @@ describe("Copy as PNG (ADR 0010)", () => {
           Promise.reject(new DOMException("Document is not focused.")),
       },
     });
-    await copyPng(at("title"));
+    await copyPng(at("title"), 2);
     expect(toasts.at(-1)).toBe("dismissed");
     expect(useProject.getState().error).toBe(
       "The browser refused the clipboard, so nothing was copied. Click in the editor and try again."
@@ -200,7 +218,7 @@ describe("Copy as PNG (ADR 0010)", () => {
   it("draws nothing in a browser that can't put a picture on the clipboard, and points to Export screens…", async () => {
     frameAnswers({ dataUrl: PNG, undrawn: [] })();
     vi.stubGlobal("ClipboardItem", undefined);
-    await copyPng(at("title"));
+    await copyPng(at("title"), 2);
     expect(asked).toEqual([]);
     expect(toasts).toEqual([]);
     expect(useProject.getState().error).toBe(
