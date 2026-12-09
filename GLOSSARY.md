@@ -167,7 +167,7 @@ refactor and the board view left.
   as a shared `view-transition-name` and Reanimated's `sharedTransitionTag`. _Avoid_: shared
   element transition, smart animate.
 - **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
-  field keeps its name; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
+  field keeps its name, and the Design tab calls each the element's animation; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
   `animationsOf`, `tracksOf`): how the element moves into or out of its designed state when its
   **trigger** sets it off. Two ends, `from` and `to`, with **stops**
   between them (`via`), a `delay` from its trigger, a **repeat** and a **transition**, a spring (duration and
