@@ -56,7 +56,7 @@ describe("a command given keys of the person's", () => {
     expect(pressed("mod+z")).toBeUndefined();
   });
 
-  it("shows them in tooltips, the palette and the shortcut sheet", () => {
+  it("shows them in tooltips, the Actions bar and the shortcut sheet", () => {
     recordKeys(binding("undo"), "mod+u");
     const label = isMac ? "⌘U" : "Ctrl+U";
     expect(keysOf("undo")).toBe(label);

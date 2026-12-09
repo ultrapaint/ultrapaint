@@ -83,10 +83,24 @@ The cost: the closed card is as wide as its tabs.
 
 `lib/commands.ts` declares every command with its chord (`mod+shift+z`) and the scope it works in
 (anywhere, outside text fields, on the canvas, a focused Layers row). The one key handler, the
-command palette (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key shown is a
-key that works. The palette also offers what depends on the moment: the selection's context menu
+Actions bar (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key shown is a key
+that works. The Actions bar also offers what depends on the moment: the selection's context menu
 item by item, the canvas's pages, the other canvases and the chats; an item added to a menu is in
-the palette too. The palette offers every panel from every surface.
+the bar too. The bar offers every panel from every surface.
+
+## Search and ask are one field, in the tools' place
+
+⌘K, the tools' **Actions** button and the title bar's search turn the tools' row into the Actions
+bar (`canvas/actions-bar.tsx`), as Figma's actions do: one field, the list of commands floating
+over it, and the tools back on Escape, a run, an ask or a click elsewhere. Before anything is
+typed, the list leads with the commands the person ran last (`state/actions.ts`, kept in the
+browser), then every command in its group. Typed, it lists the commands found, then **Ask an
+agent**, the only row when nothing is found: Enter runs the active row and ⌘↵ always asks. An ask
+starts a chat of its own, which opens in the left panel, with the selection, or a board's pick,
+attached as one chip the person can take off; they typed and sent it, so it runs (ADR 0002). In
+the presentation, which has no tools, the bar opens alone in their place. The cost: the field is
+as wide as a prompt, wider than the tools, so the canvas's bottom centre is covered while it is
+open; and an ask never continues the chat open in the left panel, whose composer does that.
 
 ## Problems lists everything that needs fixing, each with its fix
 

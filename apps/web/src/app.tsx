@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { ActionsOverPresentation } from "./canvas/actions-bar.tsx";
 import { Canvas } from "./canvas/canvas.tsx";
 import { placedFramesDrawn } from "./canvas/editor-frame.ts";
 import { Presentation } from "./canvas/presentation.tsx";
@@ -27,7 +28,6 @@ import { CanvasStatus } from "./canvas/status.tsx";
 import { Toolbar } from "./canvas/toolbar.tsx";
 import { WordsLinkPopover } from "./canvas/words-link.tsx";
 import { BackToCanvas } from "./components/back-to-canvas.tsx";
-import { CommandPalette } from "./components/command-palette.tsx";
 import { ComponentPicker } from "./components/component-picker.tsx";
 import { ContextMenuHost } from "./components/context-menu-host.tsx";
 import { DialogHost } from "./components/dialogs.tsx";
@@ -881,7 +881,9 @@ export const App = () => {
             </div>
             {/* Centred on the window: the right panel comes and goes with the selection, and the
                 tools stay where they are. */}
-            {workspace === "presentation" ? null : (
+            {workspace === "presentation" ? (
+              <ActionsOverPresentation />
+            ) : (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-4">
                 <Toolbar />
                 {/* The Animations place's timeline, under the tools, over the part of the canvas
@@ -949,7 +951,6 @@ export const App = () => {
         <RemoteProjectDialog />
         <DialogHost />
         <ShortcutSheet />
-        <CommandPalette />
         <ComponentPicker />
         <ContextMenuHost />
         <WordsLinkPopover />

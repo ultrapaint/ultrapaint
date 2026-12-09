@@ -4,10 +4,12 @@
  * nothing to step to: it can then be pointed at and focused, and does nothing.
  */
 import { Redo2, Undo2 } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { undoOrRedo } from "../lib/shortcuts.ts";
 import { useProject } from "../state/project.ts";
+import { TOOL } from "./tool-style.ts";
 
 type Step = "undo" | "redo";
 
@@ -29,7 +31,10 @@ const StepButton = ({ step }: { step: Step }) => {
     <IconButton
       aria-description={dropped}
       // Dimmed as a disabled button is, which this one is not to the browser while it says why.
-      className="size-8 rounded-lg aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+      className={cn(
+        TOOL,
+        "aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+      )}
       disabled={!can}
       focusableWhenDisabled={dropped !== undefined}
       label={label ? `${name} ${label}` : name}

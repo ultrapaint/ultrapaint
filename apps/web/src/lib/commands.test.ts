@@ -4,10 +4,11 @@ import { type Platform, setPlatform } from "../platform.ts";
 import { leaveBoard, openBoard } from "../state/board.ts";
 import { useEditor } from "../state/editor.ts";
 import {
+  actionCommands,
+  actionRows,
   type Command,
   commandList,
   commands,
-  paletteCommands,
   searchCommands,
 } from "./commands.ts";
 
@@ -34,6 +35,52 @@ const list = [
 ];
 
 const titles = (found: readonly Command[]) => found.map((c) => c.title);
+
+/** The rows as they read: a heading where a section starts, then the row. */
+const read = (rows: ReturnType<typeof actionRows>) =>
+  rows.flatMap((row) =>
+    row.kind === "ask"
+      ? ["ask"]
+      : [...(row.heading ? [`# ${row.heading}`] : []), row.command.title]
+  );
+
+describe("the Actions bar's rows", () => {
+  it("list the commands run last first, those offered now, then every command in its group", () => {
+    expect(
+      read(
+        actionRows(list, "", ["Zoom in", "gone", "Pricing", "Grid lines"], 2)
+      )
+    ).toEqual([
+      "# Recents",
+      "Zoom in",
+      "Pricing",
+      "# View",
+      "Show the grid",
+      "Zoom to fit",
+      "Zoom in",
+      "# Agents",
+      "New chat with an agent",
+      "# Go to",
+      "Pricing",
+      "# View",
+      "Grid lines",
+    ]);
+  });
+
+  it("list the commands found without headings, then asking an agent", () => {
+    expect(read(actionRows(list, "zoom", ["Zoom in"], 4))).toEqual([
+      "Zoom to fit",
+      "Zoom in",
+      "ask",
+    ]);
+  });
+
+  it("are asking an agent alone when nothing is found", () => {
+    expect(read(actionRows(list, "make the header calmer", [], 4))).toEqual([
+      "ask",
+    ]);
+  });
+});
 
 describe("searchCommands", () => {
   it("finds them all, in order, for nothing typed", () => {
@@ -67,7 +114,7 @@ describe("searchCommands", () => {
 describe("the rail's places", () => {
   const ids = () => commandList().map((c) => c.id);
 
-  it("are the palette's panels: Design system and the Library, no Assets", () => {
+  it("are the Actions bar's panels: Design system and the Library, no Assets", () => {
     expect(ids()).toEqual(
       expect.arrayContaining([
         "panel:chat",
@@ -151,7 +198,7 @@ describe("Close project (ADR 0005)", () => {
   });
 
   const closeProject = () =>
-    paletteCommands().find((c) => c.title === "Close project");
+    actionCommands().find((c) => c.title === "Close project");
 
   it("is the desktop app's, closing the page's own project", () => {
     expect(closeProject()).toBeUndefined();

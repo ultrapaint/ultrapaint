@@ -1,20 +1,20 @@
 /**
- * Everything the editor can be asked to do, in one list, with the keys that do it. The command
- * palette (⌘K) runs a command; the key handler (`keymap.ts`) runs the same `run` when one of its
- * keys is pressed where the key works; the shortcut sheet, the palette, the menus and the
+ * Everything the editor can be asked to do, in one list, with the keys that do it. The Actions
+ * bar (⌘K) runs a command; the key handler (`keymap.ts`) runs the same `run` when one of its
+ * keys is pressed where the key works; the shortcut sheet, the Actions bar, the menus and the
  * buttons' tooltips show its keys from here. Some commands are keys only: they act on what is
- * selected or on what has the focus (a row of the Layers panel), so the palette has nothing to
- * run for them. The palette adds what depends on the moment beside them: the selection's own
+ * selected or on what has the focus (a row of the Layers panel), so the Actions bar has nothing to
+ * run for them. The Actions bar adds what depends on the moment beside them: the selection's own
  * menu, the pages, the canvases and the chats. A key is written once, as a chord (`keys.ts`).
  * The keys here are the defaults: the person may give a command others (`state/keybindings.ts`,
  * ADR 0004), and whatever matches or shows keys reads them through `keysNow` and `chordsNow`.
  */
 import type { Page } from "@ultrapaint/contracts/pages";
 import type { Thread } from "@ultrapaint/contracts/threads";
-import { openCommandPalette } from "../components/command-palette.tsx";
 import { openShortcutSheet } from "../components/shortcut-sheet.tsx";
 import type { LayerItem } from "../panels/layer-tree.ts";
 import { shellPlatform } from "../platform.ts";
+import { openActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
 import { setView, zoomToFit, zoomToSelection } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
@@ -83,7 +83,7 @@ import { copyStyle, pasteStyle } from "./style-clipboard.ts";
 import { openChat } from "./thread-actions.ts";
 import { threadView } from "./thread-view.ts";
 
-/** The sections of the palette and of the shortcut sheet, in the order they are shown. */
+/** The sections of the Actions bar and of the shortcut sheet, in the order they are shown. */
 export const commandGroups = [
   "Selection",
   "Layers",
@@ -136,7 +136,7 @@ interface Bound {
   group: CommandGroup;
   /** What a menu item names to show the keys of what it does. */
   id: string;
-  /** Its chords, as the sheet, the palette and the menus show them. */
+  /** Its chords, as the sheet, the Actions bar and the menus show them. */
   keys?: readonly Keys[];
 }
 
@@ -147,16 +147,16 @@ interface Bound {
  */
 type Run = (pressed?: string) => unknown;
 
-/** A command of the editor's, run by the palette and by its keys in the window. */
+/** A command of the editor's, run by the Actions bar and by its keys in the window. */
 export type CommandSpec = Bound & {
   keywords?: string;
-  /** Whether the palette offers it now: always when not said. */
+  /** Whether the Actions bar offers it now: always when not said. */
   offered?: () => boolean;
   /** Where its keys work; `editor` when not said. */
   scope?: WindowScope;
   /** Its name in the shortcut sheet, which lists it at any moment: said once, plainly. */
   sheetTitle?: string;
-  /** Its name, read as the palette opens: it can say what it would do now. */
+  /** Its name, read as the Actions bar opens: it can say what it would do now. */
   title: string | (() => string);
 } & (
     | { clipboard?: never; run: Run }
@@ -179,9 +179,9 @@ export interface FocusBinding<S extends FocusScope> extends Bound {
   title: string;
 }
 
-/** A command as the palette lists it. */
+/** A command as the Actions bar lists it. */
 export interface Command {
-  /** For an item of the selection's menu, what it does: the palette draws the menu's icon. */
+  /** For an item of the selection's menu, what it does: the Actions bar draws the menu's icon. */
   action?: MenuAction;
   destructive?: boolean;
   /** Further words on the right of its title: where a page is, who a chat is with. */
@@ -244,13 +244,13 @@ const copySelectionLink = () => {
   }
 };
 const onCanvas = () => editor().workspace === "design";
-/** A key that acts on what is selected or pressed in: the palette has nothing to run. */
+/** A key that acts on what is selected or pressed in: the Actions bar has nothing to run. */
 const keyOnly = () => false;
 
 /**
  * Picks a tool of the canvas; commenting shows the comments too. The presentation is clicked through
  * or commented on: C goes in and out of commenting there, as its button in the bar does. The tool
- * keys and the palette both come here.
+ * keys and the Actions bar both come here.
  */
 const pickTool = (tool: Mode) => {
   if (editor().workspace === "presentation") {
@@ -427,7 +427,10 @@ const panelCommands = (): CommandSpec[] => [
   },
 ];
 
-/** The Insert menu's elements, each a command of the palette's while there is somewhere to put it. */
+/**
+ * The Insert menu's elements, each a command of the Actions bar's while there is somewhere to put
+ * it.
+ */
 const insertCommands = (): CommandSpec[] =>
   INSERTED_ELEMENTS.map(
     (element): CommandSpec => ({
@@ -570,9 +573,9 @@ const keyOnlyCommands = (): CommandSpec[] => [
     id: "palette",
     keys: ["mod+k"],
     offered: keyOnly,
-    run: openCommandPalette,
+    run: openActions,
     scope: "always",
-    title: "Every command",
+    title: "Search or ask an agent",
   },
   {
     clipboard: "copy",
@@ -924,16 +927,16 @@ export const keysOf = (id: string): string | undefined => {
 };
 
 /**
- * Runs a command by its id, as the palette does: a menu item that is one. False when there is no
- * such command, or it has nothing to run (the clipboard's).
+ * Runs a command by its id, as the Actions bar does: a menu item that is one. False when there is
+ * no such command, or it has nothing to run (the clipboard's).
  */
 export const runCommand = (id: string): unknown => {
   const command = commandList().find((c) => c.id === id);
   return command?.run ? command.run() : false;
 };
 
-/** A command as the palette lists it, with what it is called now. */
-const paletteCommand = (c: CommandSpec): Command => ({
+/** A command as the Actions bar lists it, with what it is called now. */
+const listedCommand = (c: CommandSpec): Command => ({
   group: c.group,
   id: c.id,
   ...(keysNow(c).length > 0 ? { keys: keysLabel(keysNow(c)) } : {}),
@@ -953,9 +956,12 @@ const isOffered = (c: CommandSpec) =>
 
 /** The commands that make sense now: the panels the workspace offers, the canvas's tools on it. */
 export const commands = (): Command[] =>
-  commandList().filter(isOffered).map(paletteCommand);
+  commandList().filter(isOffered).map(listedCommand);
 
-/** Every key now, in the palette's groups, whatever the moment offers: the sheet lists them all. */
+/**
+ * Every key now, in the Actions bar's groups, whatever the moment offers: the sheet lists them
+ * all.
+ */
 export const shortcuts = (): Shortcut[] => {
   const all = bindings().flatMap((b): Shortcut[] => {
     const keys = keysNow(b);
@@ -1064,8 +1070,8 @@ const goToCommands = (): Command[] => {
   ];
 };
 
-/** Every command the palette offers now, in its groups' order. */
-export const paletteCommands = (): Command[] => {
+/** Every command the Actions bar offers now, in its groups' order. */
+export const actionCommands = (): Command[] => {
   const all = [...selectionCommands(), ...commands(), ...goToCommands()];
   return commandGroups.flatMap((g) => all.filter((c) => c.group === g));
 };
@@ -1095,4 +1101,73 @@ export const searchCommands = (
   });
   const starts = (c: Command) => c.title.toLowerCase().startsWith(q);
   return [...found.filter(starts), ...found.filter((c) => !starts(c))];
+};
+
+/** A row of the Actions bar's list. */
+export type ActionRow =
+  | {
+      command: Command;
+      /** Under its group's heading; searched, the group is said on the row. */
+      grouped: boolean;
+      /** The section it starts, when it starts one. */
+      heading?: string;
+      key: string;
+      kind: "command";
+    }
+  /** Sending what is typed to an agent, in a new chat. */
+  | { key: "ask"; kind: "ask" };
+
+const withHeadings = (
+  rows: readonly { command: Command; key: string; section: string }[],
+  grouped: boolean
+): ActionRow[] =>
+  rows.map((row, i) => ({
+    command: row.command,
+    grouped,
+    ...(grouped && rows[i - 1]?.section !== row.section
+      ? { heading: row.section }
+      : {}),
+    key: row.key,
+    kind: "command",
+  }));
+
+/**
+ * What the Actions bar lists for `query`. With nothing typed: the commands run last that are
+ * offered now, then every command in its group. Typed: the commands found, then asking an agent
+ * what was typed, which is all there is when nothing is found.
+ */
+export const actionRows = (
+  all: readonly Command[],
+  query: string,
+  recent: readonly string[],
+  recentLimit: number
+): ActionRow[] => {
+  if (query.trim() === "") {
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const recents = recent
+      .flatMap((id) => byId.get(id) ?? [])
+      .slice(0, recentLimit)
+      .map((command) => ({
+        command,
+        key: `recent:${command.id}`,
+        section: "Recents",
+      }));
+    return withHeadings(
+      [
+        ...recents,
+        ...all.map((command) => ({
+          command,
+          key: command.id,
+          section: command.group,
+        })),
+      ],
+      true
+    );
+  }
+  const found = searchCommands(all, query).map((command) => ({
+    command,
+    key: command.id,
+    section: command.group,
+  }));
+  return [...withHeadings(found, false), { key: "ask", kind: "ask" }];
 };

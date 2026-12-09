@@ -28,11 +28,11 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { chooseFolder } from "../lib/project-setup.ts";
+import { openActions } from "../state/actions.ts";
 import { type RightTab, useEditor } from "../state/editor.ts";
 import { showPageCanvas, showRightPanel, usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { useWindowChrome } from "../state/window-controls.ts";
-import { openCommandPalette } from "./command-palette.tsx";
 import { Logo } from "./logo.tsx";
 import { ProjectMenu } from "./project-menu.tsx";
 import { CommandKeys } from "./shortcut-sheet.tsx";
@@ -250,11 +250,7 @@ export const TitleRow = () => {
         <Unsaved />
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <TopButton
-          command="palette"
-          label="Search"
-          onClick={openCommandPalette}
-        >
+        <TopButton command="palette" label="Search" onClick={openActions}>
           <Search />
         </TopButton>
         <TopButton

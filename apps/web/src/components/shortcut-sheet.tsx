@@ -35,7 +35,7 @@ export const CommandKeys = ({
 /** The sheet `?` opens: what every key does now, as this platform writes it. */
 export const ShortcutSheet = () => {
   const open = useShortcutSheet((s) => s.open);
-  // Every key, in the palette's groups; read as the sheet opens.
+  // Every key, in the Actions bar's groups; read as the sheet opens.
   const groups = open
     ? commandGroups.flatMap((title) => {
         const keys = shortcuts().filter((k) => k.group === title);
