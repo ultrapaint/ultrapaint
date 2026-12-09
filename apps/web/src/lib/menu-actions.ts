@@ -281,7 +281,7 @@ const nodeMenu = (target: Selection & { at?: Point }) => {
  */
 const pageOfTarget = (pageId: string) => pageById(ownFrameOf(pageId));
 
-const pageMenu = (pageId: string, onFrame: boolean) => {
+const pageMenu = (pageId: string) => {
   const page = pageOfTarget(pageId);
   if (!page) {
     return null;
@@ -299,7 +299,6 @@ const pageMenu = (pageId: string, onFrame: boolean) => {
     count: pagesActedOn(page.id).length,
     name: page.name,
     onCanvas: onCanvas(),
-    onFrame: onFrame && onCanvas(),
     preset: useEditor.getState().frames[page.id]?.preset ?? null,
     ...(page.route !== undefined && { route: page.route }),
     ...(page.state !== undefined && { state: page.state }),
@@ -364,8 +363,7 @@ export const menuFor = (target: MenuTarget): MenuEntry[] | null => {
       return entries && bind("node", target, entries);
     }
     case "page": {
-      // Right-clicked in its frame, the menu has a point in it (ADR 0010's Copy as › PNG).
-      const entries = pageMenu(target.pageId, target.at !== undefined);
+      const entries = pageMenu(target.pageId);
       return entries && bind("page", target, entries);
     }
     case "canvasEntry": {
@@ -652,7 +650,8 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
       return;
     }
     case "copyPng": {
-      // The frame the menu was opened on: a view's draws the page at its own width (ADR 0011).
+      // The frame the menu was opened on, the page's own from the Layers panel or the keyboard: a
+      // view's draws the page at its own width (ADR 0011).
       const root = rootOfFrame(
         useDocuments.getState().docs,
         useEditor.getState().canvas,

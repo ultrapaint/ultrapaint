@@ -563,13 +563,11 @@ interface PageFacts {
   /** Where it stands with its code (ADR 0017). */
   implementation: ImplementationItem["status"];
   name: string;
-  /** The canvas is on screen: the presentation has no frames to zoom to. */
-  onCanvas: boolean;
   /**
-   * The menu was opened by a right-click in the page's frame on the canvas, which Copy as › PNG
-   * pictures (ADR 0010); not from the Layers panel, the frame's title or the keyboard.
+   * The canvas is on screen: the presentation has no frames to zoom to, nor any to picture for
+   * Copy as › PNG (ADR 0010).
    */
-  onFrame?: boolean;
+  onCanvas: boolean;
   preset: ViewportPreset | null;
   /** The URL it serves in the presentation; absent when it has none. */
   route?: string;
@@ -700,10 +698,10 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
     ...codeEntries(f),
     f.onCanvas && item({ kind: "comment" }, "Add a comment"),
     item({ kind: "copyLink" }, "Copy link to page"),
-    // The page's root is the page (ADR 0011): right-clicked in its frame, its picture is copied
-    // here, as an element's is in the element's Copy as; its code has its own items. One frame
-    // makes one picture.
-    f.onFrame === true && copyAsOf<PageAction>([], f.count > 1),
+    // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in
+    // the element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
+    // keyboard); its code has its own items. One frame makes one picture.
+    f.onCanvas && copyAsOf<PageAction>([], f.count > 1),
     item({ kind: "exportScreens" }, "Export screens…"),
     separator,
     item({ kind: "delete" }, "Delete page", { destructive: true }),

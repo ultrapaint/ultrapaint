@@ -1173,8 +1173,6 @@ const everyTarget = (): MenuTarget[] => [
   nodeAt(HOME, "hero"),
   nodeAt(HOME, "promo"),
   homePage,
-  // Right-clicked in its frame: Copy as › PNG (ADR 0010).
-  { at: { x: 10, y: 10 }, kind: "page", pageId: HOME },
   { kind: "page", pageId: ABOUT },
   // Kept as an exploration, which no code draws (ADR 0017).
   { kind: "page", pageId: BOARD },
@@ -1270,6 +1268,18 @@ describe("Copy as PNG (ADR 0010)", () => {
       .mockResolvedValue(null);
     onTestFinished(() => shot.mockRestore());
     await choose({ ...homePage, at: { x: 10, y: 10 } }, { kind: "copyPng" });
+    expect((shot.mock.contexts[0] as EditorFrame | undefined)?.id).toBe(HOME);
+    expect(shot.mock.calls).toEqual([[["home"], 2]]);
+  });
+
+  it("pictures the page's own frame from a menu opened outside it: the Layers panel, its title, the keyboard", async ({
+    onTestFinished,
+  }) => {
+    const shot = vi
+      .spyOn(EditorFrame.prototype, "screenshot")
+      .mockResolvedValue(null);
+    onTestFinished(() => shot.mockRestore());
+    await choose(homePage, { kind: "copyPng" });
     expect((shot.mock.contexts[0] as EditorFrame | undefined)?.id).toBe(HOME);
     expect(shot.mock.calls).toEqual([[["home"], 2]]);
   });

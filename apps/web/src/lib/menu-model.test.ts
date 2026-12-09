@@ -387,23 +387,25 @@ describe("the page menu", () => {
     variantsFree: ["bold"],
   };
 
-  it("offers Copy as › PNG alone before Export screens…, right-clicked in the page's frame, which it pictures", () => {
-    const menu = pageEntries({ ...base, onFrame: true });
+  it("offers Copy as › PNG alone before Export screens…, wherever its menu opens on the canvas", () => {
+    const menu = pageEntries(base);
     expect(inside(find(menu, "copyAs"))).toEqual([{ kind: "copyPng" }]);
     const order = kinds(menu);
     expect(order.indexOf("exportScreens")).toBe(order.indexOf("copyPng") + 1);
   });
 
-  it("offers no Copy as opened anywhere but in the page's frame: the Layers panel, its title, the keyboard", () => {
+  it("offers no Copy as off the canvas, where no frame draws the page", () => {
     for (const kind of ["copyAs", "code", "copyCode", "copyPng"]) {
-      expect(kinds(pageEntries(base))).not.toContain(kind);
+      expect(kinds(pageEntries({ ...base, onCanvas: false }))).not.toContain(
+        kind
+      );
     }
   });
 
   it("greys Copy as › PNG out for several pages, which are several frames", () => {
-    expect(
-      find(pageEntries({ ...base, count: 2, onFrame: true }), "copyPng")
-    ).toMatchObject({ disabled: true });
+    expect(find(pageEntries({ ...base, count: 2 }), "copyPng")).toMatchObject({
+      disabled: true,
+    });
   });
 
   it("marks the current viewport", () => {
