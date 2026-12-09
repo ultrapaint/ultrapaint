@@ -76,7 +76,9 @@ Let go, several frames are inspected as their roots, as several nodes are: "N fr
 fields, `MIXED` where they differ, an edit changing each root in its own document (`actedOn`), one
 undo step. Shift or ⌘/Ctrl on a frame's name, or inside a frame while frames are picked as
 wholes, adds or removes it; inside the one frame selected, those keys keep their meaning there
-(ADR 0015).
+(ADR 0015). A press that opens the context menu, the right button's or Ctrl's on a Mac, neither
+moves nor picks a frame by its name: the move would hold the pointer for the canvas, which would
+take the menu's event and open its own menu in place of the frame's.
 
 ## Space held pans, and while it pans the key is the pan's alone
 

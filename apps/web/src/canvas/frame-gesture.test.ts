@@ -45,6 +45,15 @@ vi.mock(
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
 
+/** Whether the editor runs on a Mac, as the test sets it. */
+let mac = false;
+vi.mock("../lib/keys.ts", async (keys) => ({
+  ...(await keys<typeof import("../lib/keys.ts")>()),
+  get isMac() {
+    return mac;
+  },
+}));
+
 const box = { height: 100, width: 200, x: 10, y: 20 };
 
 describe("resizeFrom", () => {
@@ -267,6 +276,8 @@ describe("a frame gesture", () => {
   });
 
   afterEach(async () => {
+    mac = false;
+    useCanvasPicks.setState({ ids: [] });
     cancelGesture();
     await layoutSaved();
     vi.unstubAllGlobals();
@@ -306,6 +317,28 @@ describe("a frame gesture", () => {
     );
     expect(captured).toEqual([]);
     expect(prevented).toEqual([]);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("begins nothing on a Ctrl press on a Mac, which opens the context menu: the frame is neither picked nor held", () => {
+    mac = true;
+    useCanvasPicks.setState({ ids: [home.id, NODE] });
+    const captured: number[] = [];
+    beginFrameGesture(
+      {
+        ...press(0, 0),
+        ctrlKey: true,
+        currentTarget: {
+          closest: () => ({
+            setPointerCapture: (id: number) => captured.push(id),
+          }),
+        } as unknown as EventTarget,
+      },
+      home.id,
+      "move"
+    );
+    expect(captured).toEqual([]);
+    expect(useCanvasPicks.getState().ids).toEqual([home.id, NODE]);
     expect(listeners.size).toBe(0);
   });
 
