@@ -133,27 +133,34 @@ refactor and the board view left.
   system. The **target tokens** a side is matched to are the design's, else the code's own. The
   **sync plan** (`sync-plan`) is the steps that bring the design system and the code together;
   its **drift** is the tokens the code's comparison finds new in the code.
-- **Animation**: how an element moves into or out of its designed state when its page plays, its
-  node's `animation` field, one or a list (ADR 0012; `contracts/animation.ts`,
-  design-document's `animation`, `animationsOf`): two ends, `from` and `to`, with **stops**
+- **Animation**: what plays as one, an item of the **Animations** place with a **Stage** and a
+  **timeline** (ADR 0012; design-document's `animation-run`, `AnimationRef`): for now a page's
+  **entrance**, the tracks of a page that moves played as the page starts. Its key names it in the
+  URL and the list (`animationKey`, `entrance:<page id>`), and its **run** (`runOf`) is what the
+  Stage, the timeline and the player draw from, none keeping timing of its own: its **segments**
+  in order, each a page and the tracks that play there from a time of the run, and the pose of
+  each element at any time (`segmentPoseAt`).
+- **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
+  field keeps its name; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
+  `animationsOf`, `tracksOf`): how the element moves into or out of its designed state. Two ends, `from` and `to`, with **stops**
   between them (`via`), a `delay`, a **repeat** and a **transition**, a spring (duration and
   bounce, one physics for the editor, Motion and Reanimated: `springPhysics`), an ease (duration
   and cubic-bezier curve) or instant. An end or a stop sets offsets (`x`, `y`, or `at` another
   element's place), `scale`, `scaleX`, `scaleY`, `rotate`, `rotateX` and `rotateY` (seen
-  through the animation's `perspective`), `opacity`, `width`, `height`, `radius`, `fill`,
+  through the track's `perspective`), `opacity`, `width`, `height`, `radius`, `fill`,
   `color`, `borderColor`, a **count** and `text`; it moves only the fields its ends and stops
-  set, each its designed value where an end leaves it out. Each animation is a **track** of its
-  page's timeline (`tracksOf`), chained by delays; where two of a node's move one field, the one
-  that started last holds it.
-- **Stop**: a pose an animation passes through between its ends, at a `time` from 0 to 1 of its
+  set, each its designed value where an end leaves it out. Each is a row of its page's timeline
+  (`tracksOf`), chained by delays; where two of a node's move one field, the one that started
+  last holds it.
+- **Stop**: a pose a track passes through between its ends, at a `time` from 0 to 1 of its
   play, spread evenly where left out (`stopTimes`). An ease eases between each two; a spring
   passes them on its way. A field a stop leaves out passes it by.
-- **Repeat**: how an animation plays again (`repeat`): a `count` of plays in all, for ever when
+- **Repeat**: how a track plays again (`repeat`): a `count` of plays in all, for ever when
   left out, a `gap` after each, and `mirror`, every other play run back.
 - **Count**: a text's number counted while it plays (`count`), written as the text writes its
   first number, its separators and decimals (design-document's `number-format`).
-- **Pose at a time**: where every field an element's animations move is at a time of the
-  timeline (design-document's `animation-pose`, `poseAt`), each animation resolved first
+- **Pose at a time**: where every field an element's tracks move is at a time of the
+  timeline (design-document's `animation-pose`, `poseAt`; in a run, `segmentPoseAt`), each track resolved first
   against the element at rest (`resolveAnimation`). The editor draws it; the Code tab writes the
   same stops and curves (`animation-code`).
 - **Node style**: what a node's fields mean, as CSS declarations at the base and at each
@@ -862,10 +869,10 @@ refactor and the board view left.
   the frame it was left in, the page's own or one of its views (`view`); or on the canvas itself
   (`page` null), on a node beside the pages, which it moves with, or at a point of the canvas. Each
   is drawn in one place (`commentFrame`, ADR 0024). A behaviour note (ADR 0017) is a page's.
-- **Surface**: the main area, the page canvas or a board view (the web's `surface`, two adapters):
-  its frames, which take a selection, its tools, rail and right panel, its background, the
-  commands it offers, what a press or a drop on its ground does, and its step back on Escape.
-  Both draw the same ground (`CanvasGround`) and frame headers.
+- **Surface**: the main area, the page canvas, a board view or a **Stage** (the web's `surface`,
+  three adapters): its frames, which take a selection, its tools, rail and right panel, its
+  background, the commands it offers, what a press or a drop on its ground does, and its step back
+  on Escape. All draw the same ground (`CanvasGround`) and frame headers.
 - **Page layout**: where the page canvas's frames and views are drawn, a gesture's frame against
   a layout pushed meanwhile, and the saves in flight (the web's `page-layout`).
 - **Server data**: what the editor holds of the server's, each **piece** declared by its store
@@ -970,12 +977,12 @@ refactor and the board view left.
   ADR 0024).
 - **Rail**: the column of places at the left card's edge, one list on the page canvas and every
   board view (ADR 0016; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design
-  system, Prototype, Comments, then Problems while there are some and Changes at its foot.
-  Opening a place never changes the main area, but Prototype docks its **timeline** at the
+  system, Animations, Comments, then Problems while there are some and Changes at its foot.
+  Opening a place never changes the main area, but Animations docks its **timeline** at the
   canvas's foot while the page it plays moves (ADR 0012). _Avoid_: mode, Canvas mode, Design
   System mode (ADR 0016's, superseded).
-- **Back to canvas**: the floating button at the top left of the canvas while a **board view** is
-  shown, and Escape there with nothing picked or selected (ADR 0016;
+- **Back to canvas**: the floating button at the top left of the canvas while a **board view** or a
+  **Stage** is shown, and Escape there with nothing picked or selected (ADR 0016;
   `components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it was left, its
   camera and its selection.
 - **Play**: the button at the top right, beside the right panel's toggle, that opens the
@@ -985,25 +992,35 @@ refactor and the board view left.
 - **Presentation**: the workspace where a canvas's routes are clicked through, one page at a time
   in one frame, entered by **Play** and left by **Close presentation** (ADRs 0011, 0016 and 0012;
   `canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). _Avoid_:
-  prototype, its name before ADR 0012, now the rail's place where motion is designed.
+  prototype, its name before ADR 0012.
 - **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0016;
   `panels/inspector-presentation.tsx`): what the presentation follows for the selection, a page's
   **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
   select. Not on a board view, whose right panel is its inspector.
-- **Prototype**: the rail's place where motion is designed (ADR 0012; `leftTab` `"prototype"`,
-  `prototype/`): its panel lists every page of the canvas that moves with its **tracks**
-  (`motionPagesOf`), each said by what it moves (`whatMoves`), and its **timeline** is docked at
-  the canvas's foot while the page it plays moves: the page the selection is in, or the page the
-  editor is on (`usePrototypeFrame`). _Avoid_: the presentation, which it was named before
-  ADR 0012.
-- **Timeline**: the Prototype place's player under the canvas's toolbar (`prototype/timeline.tsx`),
-  named after the page it plays and drawn only while that page moves: play, steps of a frame or
-  100 ms, speed, loop, and a row per **track** whose bar is dragged for its delay (body) or its
-  duration (end), a spring's settling a faint tail after it, and each repeated play a faint bar
-  after it. Its one **clock** (`state/prototype.ts`) is a time in ms
-  that the frame's own elements are drawn at, as inline styles (`prototype/player.ts`, ADR 0012).
+- **Animations**: the rail's place where motion is designed (ADR 0012; `leftTab` `"animations"`,
+  `animations/`): its panel lists the canvas's **animations**, each page that moves as its
+  entrance (`animationItemsOf`), then each element's **tracks**, each said by what it moves
+  (`whatMoves`). Opening an item shows its **Stage**. On the page canvas its **timeline** is
+  docked at the canvas's foot while the page it plays moves: the page the selection is in, or the
+  page the editor is on (`useAnimationsFrame`). _Avoid_: Prototype, its name until the place held
+  animations; the presentation, which it was named before ADR 0012.
+- **Stage**: an animation open in the page canvas's place, a third **surface** (ADR 0012;
+  `animations/stage.tsx`, `StagePlace`, `openStage`, `?view=stage&item=<animation key>`): the
+  real frames of the pages it passes through, in order and nothing else, each in the page's own
+  frame so what is selected and edited there is the page's. What the animation does not move is
+  dimmed by a stylesheet of the Stage's own (`stageCss`, `stillIn`), never written into the
+  design, and still selected and edited. Its timeline plays the animation. Back to canvas, Escape
+  and the browser's history leave it as they leave a board view.
+- **Timeline**: the Animations place's player under the canvas's toolbar
+  (`animations/timeline.tsx`), drawn from an animation's run: on a Stage, its animation's; on the
+  page canvas, the page it plays while it moves. Named after its page: play, steps of a frame or
+  100 ms, speed, loop, and a row per **track**, at its segment's time, whose bar is dragged for its
+  delay (body) or its duration (end), a spring's settling a faint tail after it, and each repeated
+  play a faint bar after it. Its one **clock** (`state/animations.ts`) is a time in ms of the run
+  that each frame's own elements are drawn at, as inline styles (`animations/player.ts`,
+  `playRun`, ADR 0012).
 - **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
-  on the selected element's row (`usePrototype`'s `setSolo`).
+  on the selected element's row (`useAnimations`'s `setSolo`).
 - **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with
   ↑/↓ (Shift ten steps, Alt the fine step), never a range slider (`components/number-field.tsx`,
   ADR 0012).
@@ -1053,7 +1070,7 @@ refactor and the board view left.
   **board attachment**: what it is, what it is now and its file, told to the agent in a sentence
   (`boardPickText`), with no tool added.
 - **Board view**: the main area in the page canvas's place, a Design system or Components item
-  open (ADR 0016), until **Back to canvas**: the
+  open (ADR 0016; a **Stage** takes the same place, its URL and history the same way), until **Back to canvas**: the
   canvas's pan and zoom over that item's boards only, on a tinted dotted background of its own
   and with a camera of its own, no selection chrome, the URL saying the item
   (`?view=system&item=color`, `?view=library&item=Button`). Leaving it goes back to the page and

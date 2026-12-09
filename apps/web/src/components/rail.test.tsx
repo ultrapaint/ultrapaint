@@ -68,7 +68,7 @@ describe("one rail (ADR 0016)", () => {
       "Layers",
       "Components",
       "Design system",
-      "Prototype",
+      "Animations",
       "Comments",
       "Changes",
     ]);

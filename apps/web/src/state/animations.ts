@@ -1,6 +1,6 @@
 /**
- * The Prototype place's clock (ADR 0012): one time, in ms from the page's start, that every frame
- * of its timeline is drawn from. Playing moves it, a scrub or a step sets it; Motion only draws
+ * The Animations place's clock (ADR 0012): one time, in ms from the start of the animation its
+ * timeline plays, that every frame of it is drawn from. Playing moves it, a scrub or a step sets it; Motion only draws
  * the page at it, so a paused frame is exactly the frame played through.
  */
 import { FRAME_MS } from "@ultrapaint/design-document/animation";
@@ -15,7 +15,7 @@ export interface Span {
   readonly start: number;
 }
 
-interface PrototypeStore {
+interface AnimationsStore {
   /** Moves the clock as much as a frame of the screen played: wraps or stops at the end. */
   advance: (elapsed: number, span: Span) => void;
   loop: boolean;
@@ -25,7 +25,7 @@ interface PrototypeStore {
   playing: boolean;
   seek: (time: number, span: Span) => void;
   setLoop: (loop: boolean) => void;
-  /** Plays one element alone, looped from its start; null plays the whole page again. */
+  /** Plays one element alone, looped from its start; null plays the whole animation again. */
   setSolo: (
     solo: { readonly id: string; readonly start: number } | null
   ) => void;
@@ -41,7 +41,7 @@ interface PrototypeStore {
 const within = (time: number, span: Span) =>
   Math.min(span.end, Math.max(span.start, time));
 
-export const usePrototype = create<PrototypeStore>((set, get) => ({
+export const useAnimations = create<AnimationsStore>((set, get) => ({
   advance: (elapsed, span) => {
     const { loop, speed, time } = get();
     const next = time + elapsed * speed;

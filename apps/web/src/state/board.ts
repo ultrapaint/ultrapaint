@@ -3,7 +3,9 @@
  * Library as boards, generated documents drawn as frames on a canvas of their own. It is a view
  * of the canvas workspace, not a third workspace: the page canvas is put aside as it was (its
  * camera, its selection and its tool) and found again on leaving, the left panel as it is then
- * (ADR 0016).
+ * (ADR 0016). An animation's **Stage** (ADR 0012) is shown in the page canvas's place the same
+ * way, a view named `stage` whose item is the animation's key: its frames are the real frames of
+ * the pages the animation passes through, laid out here as boards are (`showStage`).
  *
  * While a board view is open the editor's camera is the board's: `useEditor.view`, moved by
  * `camera.ts` as on the page canvas, and the frames it fits and zooms to the boards', laid out
@@ -21,6 +23,10 @@ import {
   componentDocOf,
 } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import {
+  animationOfKey,
+  pagesOfAnimation,
+} from "@ultrapaint/design-document/animation-run";
 import { create } from "zustand";
 import {
   APP_DEFAULT_BOARD,
@@ -52,13 +58,30 @@ import type { Picked } from "./workspace-memory.ts";
 
 type BoardView = "system" | "library";
 
-const VIEWS: readonly BoardView[] = ["system", "library"];
-
 /** Where a board view is: which one, and the item it shows. */
 export interface BoardPlace {
   readonly item: string;
   readonly view: BoardView;
 }
+
+/** An animation's Stage (ADR 0012): its item is the animation's key (`animationKey`). */
+export interface StagePlace {
+  readonly item: string;
+  readonly view: "stage";
+}
+
+/** What is shown in the page canvas's place: a board view, or an animation's Stage. */
+export type ViewPlace = BoardPlace | StagePlace;
+
+const VIEWS: readonly ViewPlace["view"][] = ["system", "library", "stage"];
+
+/** The board view open, the Stage aside: what only boards have (picks, an inspector, a theme). */
+export const boardOpen = (open: ViewPlace | null): BoardPlace | null =>
+  open && open.view !== "stage" ? open : null;
+
+/** The Stage open; null on the page canvas or a board view. */
+export const stageOpen = (open: ViewPlace | null): StagePlace | null =>
+  open?.view === "stage" ? open : null;
 
 /** What is picked on a board: a node of one of its frames, named for what it stands for. */
 export interface BoardPick {
@@ -100,8 +123,8 @@ interface BoardStore {
   guideDraft: { readonly item: string; readonly text: string } | null;
   /** The page canvas, while a board view is open. */
   left: Left | null;
-  /** The board view open; null on the page canvas. */
-  open: BoardPlace | null;
+  /** The board view or the Stage open; null on the page canvas. */
+  open: ViewPlace | null;
   /** What is picked on each item's boards, by `boardKey`. */
   picks: Readonly<Record<string, BoardPick>>;
   /** Each board's size as its frame drew it, by frame id. */
@@ -169,28 +192,40 @@ export const editSelectedOnBoard = (frame: string) => {
 };
 
 /** An item's key among the cameras and the picks. */
-const boardKey = (place: BoardPlace) => `${place.view}/${place.item}`;
+const boardKey = (place: ViewPlace) => `${place.view}/${place.item}`;
 
-/** The item a view opens on the first time: Color, and the Library's Overview. */
+/**
+ * The item a view opens on the first time: Color, and the Library's Overview. A Stage has none:
+ * its URL names its animation.
+ */
 const FIRST_ITEM: Readonly<Record<BoardView, string>> = {
   library: "overview",
   system: "color",
 };
 
-/** The left panel a board view is navigated from. */
-const PANEL_OF: Readonly<Record<BoardView, LeftTab>> = {
+/** The left panel a view is navigated from. */
+const PANEL_OF: Readonly<Record<ViewPlace["view"], LeftTab>> = {
   library: "library",
+  stage: "animations",
   system: "designSystem",
 };
 
 /** The tools a board has: no group, no text and no comment is drawn on one. */
 export const BOARD_MODES: readonly Mode[] = ["select", "interact", "pan"];
 
-const boardMode = (mode: Mode): Mode =>
-  BOARD_MODES.includes(mode) ? mode : "select";
+/**
+ * The tools of a Stage: what moves is selected and edited there, in the inspector; nothing is
+ * drawn or placed on it.
+ */
+export const STAGE_MODES: readonly Mode[] = ["select", "pan"];
+
+const modeOn = (place: ViewPlace, mode: Mode): Mode => {
+  const modes = place.view === "stage" ? STAGE_MODES : BOARD_MODES;
+  return modes.includes(mode) ? mode : "select";
+};
 
 /** The app component a board view shows, when it shows one. */
-const appOpen = (open: BoardPlace | null): AppComponentFile | undefined => {
+const appOpen = (open: ViewPlace | null): AppComponentFile | undefined => {
   const file =
     open?.view === "library"
       ? appComponentOf(useComponents.getState().components, open.item)
@@ -203,7 +238,7 @@ const appOpen = (open: BoardPlace | null): AppComponentFile | undefined => {
  * one it is edited in place on, else its first variant's. Null on any other board view.
  */
 export const boardTree = (
-  open: BoardPlace | null,
+  open: ViewPlace | null,
   docs: ReturnType<typeof useDocuments.getState>["docs"]
 ): { readonly frame: string; readonly root: DesignNode } | null => {
   const file = appOpen(open);
@@ -232,11 +267,11 @@ const firstView = (): View => firstBoardView([], viewportSize());
 type History = "push" | "replace" | "none";
 
 /**
- * Opens a board view on `place`, the page canvas put aside the first time; from one item to
- * another, the camera each was left at is kept. The presentation gives way to it, and an app
- * component edited in place is left.
+ * Opens a board view or a Stage on `place`, the page canvas put aside the first time; from one
+ * item to another, the camera each was left at is kept. The presentation gives way to it, and an
+ * app component edited in place is left.
  */
-export const openBoard = (place: BoardPlace, history: History = "push") => {
+export const openBoard = (place: ViewPlace, history: History = "push") => {
   if (useEditor.getState().workspace !== "design") {
     useEditor.getState().setWorkspace("design");
   }
@@ -274,9 +309,12 @@ export const openBoard = (place: BoardPlace, history: History = "push") => {
   useEditor.setState({
     ...unpicked,
     leftTab: PANEL_OF[place.view],
-    mode: boardMode(now.mode),
+    mode: modeOn(place, now.mode),
   });
   setView(view);
+  if (place.view === "stage") {
+    showStage(place.item);
+  }
   if (history !== "none") {
     writeBoard(place, history === "push" && was === null);
   }
@@ -344,7 +382,8 @@ export const pageSelectionLeft = (): readonly Selection[] => {
 
 /** Picks a node of a board of the item open, or lets the pick go. */
 export const pickOnBoard = (pick: BoardPick | null) => {
-  const { open, picks } = useBoard.getState();
+  const { picks } = useBoard.getState();
+  const open = boardOpen(useBoard.getState().open);
   if (!open) {
     return;
   }
@@ -358,8 +397,10 @@ export const pickOnBoard = (pick: BoardPick | null) => {
 };
 
 /** What is picked on the item open; null when nothing is, or no board view is open. */
-export const pickOf = (s: BoardStore): BoardPick | null =>
-  s.open ? (s.picks[boardKey(s.open)] ?? null) : null;
+export const pickOf = (s: BoardStore): BoardPick | null => {
+  const open = boardOpen(s.open);
+  return open ? (s.picks[boardKey(open)] ?? null) : null;
+};
 
 const sameBox = (x: Box | undefined, y: Box) =>
   x !== undefined &&
@@ -489,6 +530,30 @@ export const fitBoardsWhenLaidOut = () => {
   };
 };
 
+/** Opens the Stage of the animation `key` names (`animationKey`). */
+export const openStage = (key: string, history: History = "push") =>
+  openBoard({ item: key, view: "stage" }, history);
+
+/**
+ * The Stage's frames, the animation `key` names: the frames of the pages it passes through, in a
+ * row, each as large as it is on the page canvas, and keyed by the page's own frame so that what
+ * is selected and edited there is the page's. A page with no frame on the canvas is left out.
+ */
+export const showStage = (key: string) => {
+  const animation = animationOfKey(key);
+  const { frames } = useEditor.getState();
+  const pages = animation
+    ? pagesOfAnimation(animation).filter((page) => frames[page] !== undefined)
+    : [];
+  for (const page of pages) {
+    const box = frames[page];
+    if (box) {
+      setBoardSize(page, { height: box.height, width: box.width });
+    }
+  }
+  showBoards(pages, "row");
+};
+
 /** A guideline's text drawn on its board as it is typed; null once it is saved or let go. */
 export const setGuideDraft = (draft: BoardStore["guideDraft"]) =>
   useBoard.setState({ guideDraft: draft });
@@ -497,9 +562,18 @@ export const setGuideDraft = (draft: BoardStore["guideDraft"]) =>
 export const setBoardTheme = (theme: string | null) =>
   useBoard.setState({ theme });
 
-/** The board view a URL names, its item the view's first when it names none. */
-export const placeOfUrl = (url: BoardUrl | null): BoardPlace | null => {
+/**
+ * The view a URL names: a board view, its item the view's first when it names none, or a Stage
+ * whose item names an animation.
+ */
+export const placeOfUrl = (url: BoardUrl | null): ViewPlace | null => {
   const view = VIEWS.find((v) => v === url?.view);
+  if (view === "stage") {
+    const item = url?.item ?? null;
+    return item !== null && animationOfKey(item) !== null
+      ? { item, view }
+      : null;
+  }
   return view ? { item: url?.item ?? FIRST_ITEM[view], view } : null;
 };
 

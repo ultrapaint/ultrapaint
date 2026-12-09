@@ -33,6 +33,7 @@ import { CommandKeys } from "./shortcut-sheet.tsx";
 
 /** `label` is the panel's title, the button's name and its tooltip. */
 export const railItems: Record<LeftTab, { label: string; icon: LucideIcon }> = {
+  animations: { icon: Clapperboard, label: "Animations" },
   changes: { icon: GitCompareArrows, label: "Changes" },
   chat: { icon: Sparkles, label: "Agents" },
   comments: { icon: MessageCircle, label: "Comments" },
@@ -40,7 +41,6 @@ export const railItems: Record<LeftTab, { label: string; icon: LucideIcon }> = {
   layers: { icon: LayersIcon, label: "Layers" },
   library: { icon: LibraryBig, label: "Components" },
   problems: { icon: TriangleAlert, label: "Problems" },
-  prototype: { icon: Clapperboard, label: "Prototype" },
 };
 
 const openSettings = () => useProject.getState().openSettings(true);

@@ -58,7 +58,7 @@ import { Segmented } from "../components/segmented.tsx";
 import { librarySections } from "../lib/library-sections.ts";
 import { insertComponent, makeAppOf } from "../lib/menu-actions.ts";
 import { insertTarget } from "../lib/node-actions.ts";
-import { openBoard, useBoard } from "../state/board.ts";
+import { boardOpen, openBoard, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
 import {
@@ -108,7 +108,7 @@ const entryHandlers = (make: () => DesignNode, name: string) => ({
   onClick: () => {
     if (
       clickOpens(
-        useBoard.getState().open !== null,
+        boardOpen(useBoard.getState().open) !== null,
         usePreferences.getState().componentClick
       )
     ) {
@@ -162,7 +162,7 @@ const EntryAction = ({
   name: string;
 }) => {
   const click = usePreferences((s) => s.componentClick);
-  const onBoard = useBoard((s) => s.open !== null);
+  const onBoard = useBoard((s) => boardOpen(s.open) !== null);
   if (onBoard) {
     return null;
   }

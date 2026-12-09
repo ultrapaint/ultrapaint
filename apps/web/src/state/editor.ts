@@ -33,7 +33,7 @@ export type LeftTab =
   | "designSystem"
   | "library"
   | "comments"
-  | "prototype"
+  | "animations"
   | "problems"
   | "changes";
 
@@ -61,7 +61,7 @@ export const railTabs: readonly LeftTab[] = [
   "layers",
   "library",
   "designSystem",
-  "prototype",
+  "animations",
   "comments",
   "problems",
   "changes",

@@ -59,6 +59,14 @@ describe("pageRequest", () => {
     expect(request).toMatchObject({ defaults, designSystem });
     expect(request.mode).toBe("page");
     expect(request.message).toBeUndefined();
+    expect(request).not.toHaveProperty("css");
+  });
+
+  it("carries a stylesheet of the frame's own, never into the page", () => {
+    const css = '[data-ed-node="logo"]{opacity:0.3}';
+    const request = drawn({ css });
+    expect(request.css).toBe(css);
+    expect(request.root).not.toHaveProperty("css");
   });
 
   it.each([

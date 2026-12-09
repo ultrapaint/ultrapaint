@@ -63,7 +63,12 @@ import { AgentWorkOverlay, useFrameWork, useSkeletons } from "./agent-work.tsx";
 import { onScreen, screenPx, UNZOOM } from "./camera.ts";
 import { pointerResting, useHand } from "./canvas-ground.tsx";
 import { CARD_LIFT, commentCursor, FrameComments } from "./comments.tsx";
-import { frameOf, useFrameDrawing, useFrameEvents } from "./editor-frame.ts";
+import {
+  frameOf,
+  type RenderRequest,
+  useFrameDrawing,
+  useFrameEvents,
+} from "./editor-frame.ts";
 import { nameClickSelects } from "./frame-gesture.ts";
 import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { MeasureOverlay } from "./measure-overlay.tsx";
@@ -141,6 +146,13 @@ interface FrameBox {
 }
 
 interface Props {
+  /**
+   * A stylesheet of the frame's own, after the look, never written into the design: what a Stage
+   * dims its page with (ADR 0012).
+   */
+  css?: string | undefined;
+  /** Neither moved nor resized: a Stage lays its pages out itself. */
+  fixed?: boolean | undefined;
   frame: FrameBox;
   /** A page's frame, one of its views, or a node's beside the pages: its id says which. */
   frameId: string;
@@ -171,8 +183,30 @@ export const useWatchedRects = (
   useEffect(() => () => frameOf(frameId).watchRects([]), [frameId]);
 };
 
+/**
+ * A stylesheet of the frame's own (a Stage's dimming) goes with what drew the frame: once that is
+ * gone, the frame is drawn without it at once, on screen or not, so that no picture of the page
+ * nor the page canvas after it keeps it.
+ */
+const useOwnSheetLetGo = (frameId: string, request: RenderRequest) => {
+  const last = useRef(request);
+  useEffect(() => {
+    last.current = request;
+  });
+  useEffect(
+    () => () => {
+      const { css: own, ...rest } = last.current;
+      const handle = frameOf(frameId);
+      if (own && handle.ready) {
+        handle.render(rest);
+      }
+    },
+    [frameId]
+  );
+};
+
 export const Frame = memo(
-  ({ frameId, page, frame, visible, onDragStart }: Props) => {
+  ({ css, fixed, frameId, page, frame, visible, onDragStart }: Props) => {
     const preview = usePreview();
     const isNode = frameRefOf(frameId).kind === "node";
     // Only what is selected or hovered in this frame: elsewhere it is no business of this one.
@@ -237,20 +271,20 @@ export const Frame = memo(
     // The document at the frame's width, in the design system (the preview's look over it),
     // drawn while it is on screen. A page is as wide as its frame; a node on the canvas as it is held
     // while it is resized, or as its own width.
-    useFrameDrawing(
-      drawn ? frameId : null,
-      pageRequest({
-        defaults,
-        designSystem,
-        held,
-        heldSize,
-        isolate,
-        mode: isNode ? "fit" : "page",
-        problem,
-        root: drawnRoot,
-        width: isNode ? undefined : frame.width,
-      })
-    );
+    const request = pageRequest({
+      css,
+      defaults,
+      designSystem,
+      held,
+      heldSize,
+      isolate,
+      mode: isNode ? "fit" : "page",
+      problem,
+      root: drawnRoot,
+      width: isNode ? undefined : frame.width,
+    });
+    useFrameDrawing(drawn ? frameId : null, request);
+    useOwnSheetLetGo(frameId, request);
 
     // A selection whose node is gone (an undo, an agent, its main component changed) is let go
     // of. A layer of an instance is kept while the components are still being read (ADR 0015).
@@ -375,12 +409,14 @@ export const Frame = memo(
         <MeasureOverlay frameId={frameId} />
         <VariationPreviewChrome frame={frame} frameId={frameId} />
 
-        <ResizeHandles
-          frameId={frameId}
-          isNode={isNode}
-          onDragStart={onDragStart}
-          root={root}
-        />
+        {fixed ? null : (
+          <ResizeHandles
+            frameId={frameId}
+            isNode={isNode}
+            onDragStart={onDragStart}
+            root={root}
+          />
+        )}
       </div>
     );
   }

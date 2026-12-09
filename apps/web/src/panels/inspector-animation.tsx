@@ -1,6 +1,6 @@
 /**
  * The selected element's animations (ADR 0012), in the Design tab: how it moves when its page
- * plays. Shown while the Prototype place is open, or when the element has one. An element with
+ * plays. Shown while the Animations place is open, or when the element has one. An element with
  * several shows one at a time, picked by its number. Every value is typed, stepped or scrubbed
  * (`NumberField`); an ease's curve is dragged or typed, from its presets; a spring is its duration
  * and bounce; a repeat is its plays, its gap and whether every other runs back. Where it starts
@@ -486,7 +486,7 @@ export const AnimationSection = ({
   /** Opens the code that moves the same way, when the inspector offers it. */
   onShowCode?: () => void;
 }) => {
-  const open = useEditor((s) => s.leftTab === "prototype");
+  const open = useEditor((s) => s.leftTab === "animations");
   const [revealed, reveal] = useReveal();
   const others = useOthers(frame, node);
   const [curveDraft, setCurveDraft] = useState<Bezier | null>(null);

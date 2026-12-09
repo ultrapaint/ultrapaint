@@ -62,8 +62,10 @@ import { SaveConfigDialog } from "./panels/save-config.tsx";
 import { Threads } from "./panels/threads.tsx";
 import { platform, serverUrlWhenTold, waitsForServer } from "./platform.ts";
 import {
+  boardOpen,
   followBoardHistory,
   openBoardInUrl,
+  stageOpen,
   startBoardView,
   useBoard,
 } from "./state/board.ts";
@@ -137,11 +139,17 @@ const libraryPanel = deferred(() =>
 const problemsPanel = deferred(() =>
   import("./panels/problems.tsx").then((m) => m.Problems)
 );
-const prototypePanel = deferred(() =>
-  import("./prototype/panel.tsx").then((m) => m.PrototypePanel)
+const animationsPanel = deferred(() =>
+  import("./animations/panel.tsx").then((m) => m.AnimationsPanel)
+);
+const stageCanvasPanel = deferred(() =>
+  import("./animations/stage.tsx").then((m) => m.StageCanvas)
 );
 const timelinePanel = deferred(() =>
-  import("./prototype/timeline.tsx").then((m) => m.Timeline)
+  import("./animations/timeline.tsx").then((m) => m.Timeline)
+);
+const stageTimelinePanel = deferred(() =>
+  import("./animations/timeline.tsx").then((m) => m.StageTimeline)
 );
 const routesPanel = deferred(() =>
   import("./panels/routes.tsx").then((m) => m.Routes)
@@ -154,6 +162,7 @@ const settingsPanel = deferred(() =>
 const preloadPanels = () =>
   Promise.allSettled([
     ...[
+      animationsPanel,
       boardCanvasPanel,
       boardInspectorPanel,
       changesPanel,
@@ -162,13 +171,14 @@ const preloadPanels = () =>
       layersPanel,
       libraryPanel,
       problemsPanel,
-      prototypePanel,
       routesPanel,
       settingsPanel,
+      stageCanvasPanel,
     ].map((panel) => panel.preload()),
     preloadMarkdown(),
   ]);
 
+const AnimationsPanel = animationsPanel.Component;
 const BoardCanvas = boardCanvasPanel.Component;
 const BoardInspector = boardInspectorPanel.Component;
 const Changes = changesPanel.Component;
@@ -177,7 +187,8 @@ const DesignSystemList = designSystemListPanel.Component;
 const Layers = layersPanel.Component;
 const Library = libraryPanel.Component;
 const Problems = problemsPanel.Component;
-const PrototypePanel = prototypePanel.Component;
+const StageCanvas = stageCanvasPanel.Component;
+const StageTimeline = stageTimelinePanel.Component;
 const Timeline = timelinePanel.Component;
 const Routes = routesPanel.Component;
 const SettingsPage = settingsPanel.Component;
@@ -429,6 +440,7 @@ const failureOf = (state: {
 
 /** What each left panel of the canvas shows; its title and icon are the rail's. */
 const leftPanels: Record<LeftTab, ComponentType> = {
+  animations: AnimationsPanel,
   changes: Changes,
   chat: Threads,
   comments: Comments,
@@ -436,7 +448,6 @@ const leftPanels: Record<LeftTab, ComponentType> = {
   layers: Layers,
   library: Library,
   problems: Problems,
-  prototype: PrototypePanel,
 };
 
 const leftBounds = { defaultWidth: 288, max: 480, min: 200 };
@@ -560,7 +571,7 @@ const RightPanel = ({
 }) => {
   const rightTab = useEditor((s) => s.rightTab);
   const surface = useSurface();
-  const board = useBoard((s) => s.open);
+  const board = useBoard((s) => boardOpen(s.open));
   const handle = (
     <ResizeHandle
       defaultWidth={rightBounds.defaultWidth}
@@ -621,10 +632,27 @@ const RightPanel = ({
  */
 const RightPanelAway = () => {
   const surface = useSurface();
-  const board = useBoard((s) => s.open);
+  const board = useBoard((s) => boardOpen(s.open));
   return (
     <RightPanelPutAway tabs={!(surface.rightPanel === "inspector" && board)} />
   );
+};
+
+/**
+ * Which timeline docks at the canvas's foot: a Stage's, which plays its animation; on the page
+ * canvas, while the Animations place is open, the one of the page the selection is in (ADR 0012).
+ */
+const useDockedTimeline = (): "stage" | "page" | null => {
+  const workspace = useEditor((s) => s.workspace);
+  const leftTab = useEditor((s) => s.leftTab);
+  const surface = useSurface();
+  if (workspace !== "design") {
+    return null;
+  }
+  if (surface.kind === "stage") {
+    return "stage";
+  }
+  return leftTab === "animations" && surface.kind === "page" ? "page" : null;
 };
 
 /**
@@ -700,16 +728,12 @@ export const App = () => {
   const canvas = useEditor((s) => s.canvas);
   const workspace = useEditor((s) => s.workspace);
   const leftTab = useEditor((s) => s.leftTab);
-  const board = useBoard((s) => s.open);
+  const board = useBoard((s) => boardOpen(s.open));
+  const stage = useBoard((s) => stageOpen(s.open));
   const surface = useSurface();
   const leftPanel =
     workspace === "design" && leftTab === "chat" ? chatBounds : leftBounds;
-  // The Prototype place plays the page it is open on: its timeline is drawn while it is open.
-  const prototypeOpen =
-    workspace === "design" &&
-    leftTab === "prototype" &&
-    surface.kind === "page" &&
-    board === null;
+  const timeline = useDockedTimeline();
   const [leftWidth, setLeftWidth] = usePanelWidth("left", leftPanel);
   const [rightWidth, setRightWidth] = usePanelWidth("right", rightBounds);
   const leftHidden = usePanels((s) => s.left);
@@ -837,6 +861,13 @@ export const App = () => {
                 <BoardCanvas open={board} />
               </Suspense>
             )}
+            {workspace !== "presentation" && stage !== null && (
+              <Suspense
+                fallback={<div className="absolute inset-0 bg-board" />}
+              >
+                <StageCanvas open={stage} />
+              </Suspense>
+            )}
             {/* What floats over the canvas belongs in the part the panels leave to be seen, and
                 so does the presentation, which is centred rather than panned. */}
             <div
@@ -853,9 +884,9 @@ export const App = () => {
             {workspace === "presentation" ? null : (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-4">
                 <Toolbar />
-                {/* The Prototype place's timeline, under the tools, over the part of the canvas
+                {/* The Animations place's timeline, under the tools, over the part of the canvas
                     the cards leave, in a column rather than across it (ADR 0012). */}
-                {prototypeOpen ? (
+                {timeline === null ? null : (
                   <div
                     className="w-full"
                     style={{
@@ -865,11 +896,15 @@ export const App = () => {
                   >
                     <div className="mx-auto max-w-3xl">
                       <Suspense fallback={null}>
-                        <Timeline />
+                        {timeline === "stage" ? (
+                          <StageTimeline />
+                        ) : (
+                          <Timeline />
+                        )}
                       </Suspense>
                     </div>
                   </div>
-                ) : null}
+                )}
               </div>
             )}
           </main>

@@ -74,10 +74,12 @@ describe("the rail's places", () => {
         "panel:layers",
         "panel:designSystem",
         "panel:library",
+        "panel:animations",
         "panel:changes",
       ])
     );
     expect(ids()).not.toContain("panel:assets");
+    expect(ids()).not.toContain("panel:prototype");
   });
 
   it("offer the Insert menu's elements as commands", () => {

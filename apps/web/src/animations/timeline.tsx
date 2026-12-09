@@ -1,10 +1,12 @@
 /**
- * The Prototype place's timeline (ADR 0012), docked at the foot of the canvas while the place is
- * open on a page that moves, and named by that page: its clock and one row per animated element.
- * Play, pause, a frame back or forward (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag
- * on a bar moves its delay, and on its end its duration, one undo step when let go. Each row
- * selects its element, and its Solo, shown on the selected element's row, plays that element
- * alone, looped; otherwise every element of the page plays.
+ * The Animations place's timeline (ADR 0012), docked at the foot of the canvas: on a Stage, its
+ * animation's; on the page canvas, the entrance of the page the selection is in, while that page
+ * moves. It is drawn from the animation's run (design-document's `animation-run`): its clock and
+ * one row per track, each at its segment's time. Play, pause, a frame back or forward (← →, Shift
+ * for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a drag on a bar
+ * moves its delay, and on its end its duration, one undo step when let go. Each row selects its
+ * element, and its Solo, shown on the selected element's row, plays that element alone, looped;
+ * otherwise every element of the animation plays.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -13,12 +15,17 @@ import {
   arrivalOf,
   durationOf,
   repeatOf,
-  spanEndOf,
   type Track,
-  timelineLength,
-  tracksOf,
   withAnimationAt,
 } from "@ultrapaint/design-document/animation";
+import {
+  animationOfKey,
+  entranceOf,
+  inRun,
+  type Run,
+  runOf,
+  type Segment,
+} from "@ultrapaint/design-document/animation-run";
 import { findNode, nodeLabel } from "@ultrapaint/design-document/tree";
 import {
   Pause,
@@ -31,23 +38,24 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { frameOf } from "../canvas/editor-frame.ts";
+import { frameOf as editorFrameOf } from "../canvas/editor-frame.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
-import { drawnRootOf, useDocuments } from "../state/documents.ts";
-import { useEditor } from "../state/editor.ts";
-import { useProject } from "../state/project.ts";
 import {
   SPEEDS,
   type Span,
   type Speed,
-  usePrototype,
-} from "../state/prototype.ts";
+  useAnimations,
+} from "../state/animations.ts";
+import { stageOpen, useBoard } from "../state/board.ts";
+import { drawnRootOf, useDocuments } from "../state/documents.ts";
+import { useEditor } from "../state/editor.ts";
+import { useProject } from "../state/project.ts";
 import { select } from "../state/selection.ts";
-import { pageOfFrame, usePrototypeFrame } from "./motion-pages.ts";
-import { type Playing, playOn } from "./player.ts";
+import { pageOfFrame, useAnimationsFrame } from "./items.ts";
+import { type Playing, playRun } from "./player.ts";
 
 /** What the frame draws, while it is a page. */
 export const usePageOf = (frame: string | null): DesignNode | null => {
@@ -61,75 +69,109 @@ export const usePageOf = (frame: string | null): DesignNode | null => {
   });
 };
 
-/** The stretch played: a soloed element's own, from its first start, or the page's whole timeline. */
-const spanOf = (tracks: readonly Track[], solo: readonly Track[]): Span =>
-  solo.length > 0
-    ? {
-        end: Math.max(...solo.map(spanEndOf)),
-        start: Math.min(...solo.map((t) => t.start)),
-      }
-    : { end: timelineLength(tracks), start: 0 };
+/** A track of the run, with the segment it plays in and the frame that segment's page is drawn in. */
+interface Row {
+  readonly frame: string;
+  readonly segment: Segment;
+  readonly track: Track;
+}
 
 /**
- * Keeps the frame's elements drawn at the clock's time: the player bound again whenever the page
- * changes, or the frame draws its elements anew (drawn only once the camera reached it, say), and
- * moved by the screen's frames while playing.
+ * The stretch played: a soloed element's own, from its first start, or the whole run. A segment's
+ * times are the run's from its start.
+ */
+const spanOf = (run: Run, solo: readonly Row[]): Span =>
+  solo.length > 0
+    ? {
+        end: Math.max(...solo.map((r) => inRun(r.segment, r.track).end)),
+        start: Math.min(...solo.map((r) => inRun(r.segment, r.track).start)),
+      }
+    : { end: run.length, start: 0 };
+
+/** The run with only the element `solo` moving in it. */
+const soloRun = (run: Run, solo: string): Run => ({
+  ...run,
+  segments: run.segments.map((s) => ({
+    ...s,
+    tracks: s.tracks.filter((t) => t.id === solo),
+  })),
+});
+
+/**
+ * Keeps the run's frames drawn at the clock's time, only the element `solo` moving while one is
+ * soloed: the player bound again whenever the run, the solo or its frames change, or a frame draws
+ * its elements anew (drawn only once the camera reached it, say), and moved by the screen's frames
+ * while playing.
  */
 const usePlayer = (
-  frame: string | null,
-  page: DesignNode | null,
-  tracks: readonly Track[],
+  run: Run,
+  solo: string | null,
+  frameOf: (page: string) => string,
+  rootOf: (page: string) => DesignNode | null,
   span: Span
 ) => {
   const playing = useRef<Playing | null>(null);
   const spanRef = useRef(span);
   spanRef.current = span;
+  const reads = useRef({ frameOf, rootOf });
+  reads.current = { frameOf, rootOf };
   const [drawnAnew, bindAgain] = useReducer((n: number) => n + 1, 0);
+  // The frames the run plays in, one key: a run played in other frames binds again.
+  const frames = [...new Set(run.segments.map((s) => frameOf(s.page)))].join(
+    "\n"
+  );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a frame drawn anew binds again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other frames, or a frame drawn anew, bind again.
   useEffect(() => {
-    if (frame === null || page === null) {
-      return;
-    }
-    const made = playOn(frame, page, tracks);
+    const made = playRun(
+      solo === null ? run : soloRun(run, solo),
+      reads.current.frameOf,
+      reads.current.rootOf
+    );
     playing.current = made;
-    made?.draw(Math.min(usePrototype.getState().time, spanRef.current.end));
+    made?.draw(Math.min(useAnimations.getState().time, spanRef.current.end));
     return () => {
       made?.stop();
       playing.current = null;
     };
-  }, [frame, page, tracks, drawnAnew]);
+  }, [run, solo, frames, drawnAnew]);
 
   useEffect(() => {
-    if (frame === null || tracks.length === 0) {
-      return;
-    }
-    // Each time the frame draws: a player holding none of what it now draws binds again.
+    // Each time a frame draws: a player holding none of what it now draws binds again.
     const check = () => {
       const now = playing.current;
       if (now === null || now.stale()) {
         bindAgain();
       }
     };
-    return frameOf(frame).listen({ ready: check, rendered: check });
-  }, [frame, tracks.length]);
+    const stops = frames
+      .split("\n")
+      .map((frame) =>
+        editorFrameOf(frame).listen({ ready: check, rendered: check })
+      );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [frames]);
 
   useEffect(
     () =>
-      usePrototype.subscribe((s) =>
+      useAnimations.subscribe((s) =>
         playing.current?.draw(Math.min(s.time, spanRef.current.end))
       ),
     []
   );
 
-  const isPlaying = usePrototype((s) => s.playing);
+  const isPlaying = useAnimations((s) => s.playing);
   useEffect(() => {
     if (!isPlaying) {
       return;
     }
     let last = performance.now();
     let id = requestAnimationFrame(function tick(now) {
-      usePrototype.getState().advance(now - last, spanRef.current);
+      useAnimations.getState().advance(now - last, spanRef.current);
       last = now;
       id = requestAnimationFrame(tick);
     });
@@ -164,6 +206,8 @@ const tickLabel = (ms: number) => (ms === 0 ? formatMs(ms) : String(ms));
 
 /** A bar's drag: which edge, from where, and what it reads now. */
 interface BarDrag {
+  /** The frame its element is drawn in. */
+  readonly frame: string;
   readonly id: string;
   /** Which of the element's animations. */
   readonly index: number;
@@ -213,50 +257,120 @@ const DragValue = ({
     </span>
   ) : null;
 
+/** The name of the page a run plays first, as the timeline is headed. */
+const usePageName = (page: string | null) =>
+  useProject((s) => s.pages.find((p) => p.id === page)?.name ?? null);
+
+/**
+ * On the page canvas, the timeline of the page the selection is in, or the page the editor is on:
+ * its entrance, played in the frame it is drawn in.
+ */
 export const Timeline = () => {
-  const frame = usePrototypeFrame();
+  const frame = useAnimationsFrame();
   const page = usePageOf(frame);
-  const allTracks = useMemo(() => (page ? tracksOf(page) : []), [page]);
+  const pageId = pageOfFrame(frame);
+  const run = useMemo(
+    () =>
+      pageId === null || page === null
+        ? null
+        : runOf(entranceOf(pageId), () => page),
+    [page, pageId]
+  );
+  const title = usePageName(pageId);
   // Only a page that moves has a timeline: the panel lists the pages that do.
-  if (frame === null || page === null || allTracks.length === 0) {
+  if (frame === null || page === null || run === null) {
     return null;
   }
-  return <PageTimeline allTracks={allTracks} frame={frame} page={page} />;
+  return (
+    <RunTimeline
+      frameOf={() => frame}
+      rootOf={() => page}
+      run={run}
+      title={title}
+    />
+  );
 };
 
-/** The timeline of a page that moves, drawn from its first track on. */
-const PageTimeline = ({
-  allTracks,
-  frame,
-  page,
-}: {
-  allTracks: readonly Track[];
-  frame: string;
-  page: DesignNode;
-}) => {
-  const pageName = useProject(
-    (s) => s.pages.find((p) => p.id === pageOfFrame(frame))?.name ?? null
+/**
+ * On a Stage, its animation's timeline: each of its pages read as the page canvas draws it, and
+ * played in its own frame, which is the page's.
+ */
+export const StageTimeline = () => {
+  const key = useBoard((s) => stageOpen(s.open)?.item ?? null);
+  const animation = useMemo(
+    () => (key === null ? null : animationOfKey(key)),
+    [key]
   );
-  const soloId = usePrototype((s) => s.solo);
-  const soloed = useMemo(
-    () => allTracks.filter((t) => t.id === soloId),
-    [soloId, allTracks]
+  const canvas = useEditor((s) => s.canvas);
+  const docs = useDocuments((d) => d.docs);
+  const rootOf = useMemo(() => {
+    const root = (page: string): DesignNode | null => {
+      const drawn = drawnRootOf(docs, canvas, page);
+      return drawn?.type === "page" ? drawn : null;
+    };
+    return root;
+  }, [docs, canvas]);
+  const run = useMemo(
+    () => (animation ? runOf(animation, rootOf) : null),
+    [animation, rootOf]
   );
-  const soloNode = page && soloId ? findNode(page, soloId) : null;
-  const solo = soloed.length > 0 && soloNode ? soloNode : null;
-  const tracks = solo ? soloed : allTracks;
-  const span = spanOf(allTracks, solo ? soloed : []);
-  usePlayer(frame, page, tracks, span);
-  // A page left, or one that no longer moves, stops the clock: the next page starts paused.
-  useEffect(() => () => usePrototype.getState().pause(), []);
+  const title = usePageName(animation?.page ?? null);
+  if (run === null) {
+    return null;
+  }
+  return (
+    <RunTimeline
+      frameOf={stageFrameOf}
+      rootOf={rootOf}
+      run={run}
+      title={title}
+    />
+  );
+};
 
-  const time = usePrototype((s) => Math.min(s.time, span.end));
-  const isPlaying = usePrototype((s) => s.playing);
-  const speed = usePrototype((s) => s.speed);
-  const loop = usePrototype((s) => s.loop);
-  const selected = useEditor((s) =>
-    s.selection?.frame === frame ? s.selection.nodeId : null
+/** A Stage draws each page in the page's own frame. */
+const stageFrameOf = (page: string) => page;
+
+/** The timeline of a run that moves, drawn from its first track on. */
+const RunTimeline = ({
+  frameOf,
+  rootOf,
+  run,
+  title,
+}: {
+  /** The frame each page of the run is played in. */
+  frameOf: (page: string) => string;
+  /** Each page of the run, as it is drawn. */
+  rootOf: (page: string) => DesignNode | null;
+  run: Run;
+  title: string | null;
+}) => {
+  const rows: readonly Row[] = run.segments.flatMap((segment) =>
+    segment.tracks.map((track) => ({
+      frame: frameOf(segment.page),
+      segment,
+      track,
+    }))
   );
+  const soloId = useAnimations((s) => s.solo);
+  const soloRows = rows.filter((r) => r.track.id === soloId);
+  const [firstSolo] = soloRows;
+  const solo =
+    firstSolo && soloId
+      ? findNode(rootOf(firstSolo.segment.page) ?? undefined, soloId)
+      : null;
+  const span = spanOf(run, solo ? soloRows : []);
+  usePlayer(run, solo === null ? null : solo.id, frameOf, rootOf, span);
+  // An animation left, or one that no longer moves, stops the clock: the next starts paused.
+  useEffect(() => () => useAnimations.getState().pause(), []);
+
+  const time = useAnimations((s) => Math.min(s.time, span.end));
+  const isPlaying = useAnimations((s) => s.playing);
+  const speed = useAnimations((s) => s.speed);
+  const loop = useAnimations((s) => s.loop);
+  const selection = useEditor((s) => s.selection);
+  const isSelected = (r: Row) =>
+    selection?.frame === r.frame && selection.nodeId === r.track.id;
 
   const lane = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(480);
@@ -272,7 +386,7 @@ const PageTimeline = ({
   }, []);
 
   // Room past the last bar to drag one longer.
-  const total = Math.max(1000, timelineLength(allTracks) * 1.25);
+  const total = Math.max(1000, run.length * 1.25);
   const perMs = Math.max(width, 1) / total;
   const tick = TICKS.find((t) => t * perMs >= 56) ?? 10_000;
 
@@ -280,7 +394,7 @@ const PageTimeline = ({
   const scrubbing = useRef<boolean>(false);
 
   const toggle = () => {
-    const s = usePrototype.getState();
+    const s = useAnimations.getState();
     if (s.playing) {
       s.pause();
     } else {
@@ -291,16 +405,21 @@ const PageTimeline = ({
   const seekAt = (clientX: number) => {
     const box = lane.current?.getBoundingClientRect();
     if (box) {
-      usePrototype.getState().seek((clientX - box.left) / perMs, span);
+      useAnimations.getState().seek((clientX - box.left) / perMs, span);
     }
   };
 
   const commitDrag = (d: BarDrag) => {
-    const track = allTracks.find((t) => t.id === d.id && t.index === d.index);
-    const node = findNode(page, d.id);
-    if (!(track && node)) {
+    const row = rows.find(
+      (r) =>
+        r.frame === d.frame && r.track.id === d.id && r.track.index === d.index
+    );
+    const page = row ? rootOf(row.segment.page) : null;
+    const node = page ? findNode(page, d.id) : null;
+    if (!(row && node)) {
       return;
     }
+    const { track } = row;
     const before =
       d.kind === "delay"
         ? (track.animation.delay ?? 0)
@@ -315,7 +434,7 @@ const PageTimeline = ({
           ) as unknown as JsonValue,
         },
         d.kind === "delay" ? "Change delay" : "Change duration",
-        { frame, nodeId: d.id }
+        { frame: d.frame, nodeId: d.id }
       );
     }
   };
@@ -326,7 +445,7 @@ const PageTimeline = ({
       aria-label="Timeline"
       className="pointer-events-auto flex max-h-64 flex-col overflow-hidden rounded-lg border bg-sidebar shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
       onKeyDown={(e) => {
-        const s = usePrototype.getState();
+        const s = useAnimations.getState();
         if (e.key === " ") {
           toggle();
         } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -343,23 +462,23 @@ const PageTimeline = ({
       }}
     >
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
-        {pageName === null ? null : (
+        {title === null ? null : (
           <h3
             className="mr-1 min-w-0 max-w-40 truncate pl-1 font-body-small-medium"
-            title={pageName}
+            title={title}
           >
-            {pageName}
+            {title}
           </h3>
         )}
         <IconButton
-          onClick={() => usePrototype.getState().seek(span.start, span)}
+          onClick={() => useAnimations.getState().seek(span.start, span)}
           size="icon-sm"
           tooltip="To the start (Home)"
         >
           <SkipBack />
         </IconButton>
         <IconButton
-          onClick={() => usePrototype.getState().step(-1, false, span)}
+          onClick={() => useAnimations.getState().step(-1, false, span)}
           size="icon-sm"
           tooltip="A frame back (←, Shift 100 ms)"
         >
@@ -377,7 +496,7 @@ const PageTimeline = ({
           {isPlaying ? <Pause /> : <Play />}
         </IconButton>
         <IconButton
-          onClick={() => usePrototype.getState().step(1, false, span)}
+          onClick={() => useAnimations.getState().step(1, false, span)}
           size="icon-sm"
           tooltip="A frame forward (→, Shift 100 ms)"
         >
@@ -392,7 +511,7 @@ const PageTimeline = ({
             Solo: {nodeLabel(solo)}
             <IconButton
               className="size-5"
-              onClick={() => usePrototype.getState().setSolo(null)}
+              onClick={() => useAnimations.getState().setSolo(null)}
               size="icon-sm"
               tooltip="Play every element again"
             >
@@ -403,7 +522,9 @@ const PageTimeline = ({
         <OptionSelect
           aria-label="Speed"
           className="w-auto shrink-0"
-          onChange={(v) => usePrototype.getState().setSpeed(Number(v) as Speed)}
+          onChange={(v) =>
+            useAnimations.getState().setSpeed(Number(v) as Speed)
+          }
           options={SPEEDS.map((s) => ({ label: `${s}×`, value: String(s) }))}
           size="sm"
           value={String(speed)}
@@ -411,7 +532,7 @@ const PageTimeline = ({
         <IconButton
           aria-pressed={loop}
           className="aria-pressed:bg-accent"
-          onClick={() => usePrototype.getState().setLoop(!loop)}
+          onClick={() => useAnimations.getState().setLoop(!loop)}
           size="icon-sm"
           tooltip="Loop"
         >
@@ -422,49 +543,59 @@ const PageTimeline = ({
         <div className="relative flex">
           <div className="shrink-0" style={{ width: LABEL_WIDTH }}>
             <div className="sticky top-0 z-10 h-6 border-b bg-sidebar" />
-            {allTracks.map((t) => (
-              <div
-                className={cn(
-                  "group flex h-7 items-center gap-1 pr-1 pl-3 font-body-small",
-                  t.id === selected && "bg-accent",
-                  solo && t.id !== solo.id && "opacity-40"
-                )}
-                key={`${t.id}:${t.index}`}
-              >
-                <button
-                  className="min-w-0 flex-1 truncate text-left"
-                  onClick={() => select({ frame, nodeId: t.id })}
-                  type="button"
-                >
-                  <CutText className="block truncate">{t.name}</CutText>
-                </button>
-                <IconButton
-                  aria-pressed={soloId === t.id}
+            {rows.map((r) => {
+              const t = r.track;
+              return (
+                <div
                   className={cn(
-                    "text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:opacity-100",
-                    // The selected element's own: shown at rest, beside the row it plays.
-                    t.id === selected && "opacity-100"
+                    "group flex h-7 items-center gap-1 pr-1 pl-3 font-body-small",
+                    isSelected(r) && "bg-accent",
+                    solo && t.id !== solo.id && "opacity-40"
                   )}
-                  label="Solo"
-                  onClick={() =>
-                    usePrototype.getState().setSolo(
-                      soloId === t.id
-                        ? null
-                        : // The tracks go by their starts: the element's first is where its solo starts.
-                          (allTracks.find((o) => o.id === t.id) ?? t)
-                    )
-                  }
-                  size="xs"
-                  tooltip={
-                    soloId === t.id
-                      ? "Solo: play every element again"
-                      : "Solo: play only this, looped"
-                  }
+                  key={`${r.frame}:${t.id}:${t.index}`}
                 >
-                  Solo
-                </IconButton>
-              </div>
-            ))}
+                  <button
+                    className="min-w-0 flex-1 truncate text-left"
+                    onClick={() => select({ frame: r.frame, nodeId: t.id })}
+                    type="button"
+                  >
+                    <CutText className="block truncate">{t.name}</CutText>
+                  </button>
+                  <IconButton
+                    aria-pressed={soloId === t.id}
+                    className={cn(
+                      "text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:opacity-100",
+                      // The selected element's own: shown at rest, beside the row it plays.
+                      isSelected(r) && "opacity-100"
+                    )}
+                    label="Solo"
+                    onClick={() => {
+                      // The rows go by their starts: the element's first is where its solo starts.
+                      const first =
+                        rows.find(
+                          (o) => o.frame === r.frame && o.track.id === t.id
+                        ) ?? r;
+                      useAnimations.getState().setSolo(
+                        soloId === t.id
+                          ? null
+                          : {
+                              id: t.id,
+                              start: inRun(first.segment, first.track).start,
+                            }
+                      );
+                    }}
+                    size="xs"
+                    tooltip={
+                      soloId === t.id
+                        ? "Solo: play every element again"
+                        : "Solo: play only this, looped"
+                    }
+                  >
+                    Solo
+                  </IconButton>
+                </div>
+              );
+            })}
           </div>
           <div
             aria-label="Time"
@@ -507,9 +638,16 @@ const PageTimeline = ({
                 </span>
               ))}
             </div>
-            {allTracks.map((t) => {
+            {rows.map((r) => {
+              const t = r.track;
+              // The segment's start: its tracks' times are the segment's own.
+              const offset = r.segment.start;
               const d =
-                drag?.id === t.id && drag.index === t.index ? drag : null;
+                drag?.frame === r.frame &&
+                drag.id === t.id &&
+                drag.index === t.index
+                  ? drag
+                  : null;
               const start = d?.kind === "delay" ? d.value : t.start;
               const designed = arrivalOf(t.animation.transition);
               // A spring visibly arrives at its duration and settles after it: the bar is the
@@ -518,9 +656,17 @@ const PageTimeline = ({
               const settle = t.play * (designed > 0 ? arrive / designed : 1);
               const instant = t.animation.transition.type === "instant";
               const { count, gap } = repeatOf(t.animation);
-              const again = playsAfter(start, settle + gap, count, total);
+              const again = playsAfter(
+                offset + start,
+                settle + gap,
+                count,
+                total
+              );
               return (
-                <div className="relative h-7" key={`${t.id}:${t.index}`}>
+                <div
+                  className="relative h-7"
+                  key={`${r.frame}:${t.id}:${t.index}`}
+                >
                   {again.map((at) => (
                     <div
                       className="pointer-events-none absolute top-1.5 h-4 rounded-sm bg-foreground/8 ring-1 ring-foreground/12"
@@ -533,15 +679,15 @@ const PageTimeline = ({
                   ))}
                   <DragValue
                     drag={d}
-                    from={start * perMs}
-                    to={(start + arrive) * perMs}
+                    from={(offset + start) * perMs}
+                    to={(offset + start + arrive) * perMs}
                     width={width}
                   />
                   {settle > arrive ? (
                     <div
                       className="pointer-events-none absolute top-2.5 h-2 rounded-r-sm bg-foreground/8"
                       style={{
-                        left: (start + arrive) * perMs,
+                        left: (offset + start + arrive) * perMs,
                         width: (settle - arrive) * perMs,
                       }}
                     />
@@ -549,7 +695,7 @@ const PageTimeline = ({
                   <div
                     className={cn(
                       "absolute top-1.5 h-4 cursor-grab rounded-sm bg-foreground/15 ring-1 ring-foreground/25 active:cursor-grabbing",
-                      t.id === selected && "bg-primary ring-primary",
+                      isSelected(r) && "bg-primary ring-primary",
                       solo && t.id !== solo.id && "opacity-40"
                     )}
                     data-bar
@@ -561,6 +707,7 @@ const PageTimeline = ({
                         !instant &&
                         e.clientX > box.right - Math.min(8, box.width / 3);
                       setDrag({
+                        frame: r.frame,
                         id: t.id,
                         index: t.index,
                         kind: edge ? "duration" : "delay",
@@ -572,9 +719,7 @@ const PageTimeline = ({
                           : t.start,
                         x: e.clientX,
                       });
-                      if (frame) {
-                        select({ frame, nodeId: t.id });
-                      }
+                      select({ frame: r.frame, nodeId: t.id });
                     }}
                     onPointerMove={(e) => {
                       if (!d) {
@@ -594,7 +739,7 @@ const PageTimeline = ({
                       }
                     }}
                     style={{
-                      left: start * perMs,
+                      left: (offset + start) * perMs,
                       width: Math.max(instant ? 4 : 8, arrive * perMs),
                     }}
                   >
@@ -602,7 +747,7 @@ const PageTimeline = ({
                       <span
                         className={cn(
                           "absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-sm bg-foreground/25",
-                          t.id === selected && "bg-primary-foreground/50"
+                          isSelected(r) && "bg-primary-foreground/50"
                         )}
                       />
                     )}

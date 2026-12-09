@@ -1,9 +1,10 @@
 /**
- * Plays a page's animations on its frame's own elements (ADR 0012). Each element's
- * animations are resolved once against how it is drawn at rest (its size, colours, words, the
- * places of the elements it moves to), then any time the Prototype place's clock gives is drawn
- * from them (`poseAt`) as inline styles: a played time and a scrubbed one are drawn the same, and
- * the canvas measures a moving element where it is drawn.
+ * Plays an animation's run on its frames' own elements (ADR 0012): each segment of the run on the
+ * frame its page is drawn in. Each element's animations are resolved once against how it is drawn
+ * at rest (its size, colours, words, the places of the elements it moves to), then any time the
+ * Animations place's clock gives is drawn from them (`segmentPoseAt`) as inline styles: a played
+ * time and a scrubbed one are drawn the same, and the canvas measures a moving element where it is
+ * drawn.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -18,12 +19,16 @@ import {
   type Field,
   type Fields,
   perspectiveOf,
-  poseAt,
   type Resolved,
   type Rgba,
   resolveAnimation,
   rgbaCss,
 } from "@ultrapaint/design-document/animation-pose";
+import {
+  type Run,
+  type Segment,
+  segmentPoseAt,
+} from "@ultrapaint/design-document/animation-run";
 import {
   formatCount,
   type NumberFormat,
@@ -365,9 +370,9 @@ const drawLook = (m: Mover, f: Partial<Fields>) => {
   }
 };
 
-/** Draws an element's fields at a time as inline styles, and its words. */
-const drawMover = (m: Mover, time: number) => {
-  const f = poseAt(m.resolved, time);
+/** Draws an element's fields at the run's `time` as inline styles, and its words. */
+const drawMover = (m: Mover, segment: Segment, time: number) => {
+  const f = segmentPoseAt(segment, m.resolved, time);
   drawPlace(m, f);
   drawLook(m, f);
   drawWords(m, f.text, f.count);
@@ -417,9 +422,9 @@ const shape = (format: NumberFormat | undefined) =>
       }
     : {};
 
-/** A page's animations held on its frame, drawn at the time the clock gives. */
+/** An animation's elements held on its frames, drawn at the time the clock gives. */
 export interface Playing {
-  /** Draws the page at `time` ms. */
+  /** Draws the run at `time` ms. */
   readonly draw: (time: number) => void;
   /**
    * Whether the frame now draws the moving elements as others than the ones held: drawn after the
@@ -444,17 +449,17 @@ const byNode = (tracks: readonly Track[]) => {
   return out;
 };
 
-/** The page's animations ready to draw on a frame, or null when its frame is not drawn. */
-export const playOn = (
+/** A segment's tracks ready to draw on the frame its page is drawn in; null when it is not drawn. */
+const playSegment = (
   frameId: string,
   page: DesignNode,
-  tracks: readonly Track[]
+  segment: Segment
 ): Playing | null => {
   const root = frameRoot(frameId);
-  if (!root || tracks.length === 0) {
+  if (!root || segment.tracks.length === 0) {
     return null;
   }
-  const nodes = byNode(tracks);
+  const nodes = byNode(segment.tracks);
   // A node drawn as several elements (a list's repeated row) moves as each of them.
   const found = [...nodes].flatMap(([id, list]) =>
     elementsOf(id, root).flatMap((el) =>
@@ -491,7 +496,7 @@ export const playOn = (
   return {
     draw: (time) => {
       for (const m of movers) {
-        drawMover(m, Math.max(0, time));
+        drawMover(m, segment, time);
       }
     },
     stale: () => {
@@ -512,6 +517,50 @@ export const playOn = (
       }
       for (const m of movers) {
         m.keep.restore();
+      }
+    },
+  };
+};
+
+/**
+ * A run ready to draw: each segment on the frame `frameOf` gives its page, its elements as
+ * `rootOf` reads that page. Null when none of its frames is drawn; a segment whose frame is not
+ * drawn yet is left out, and `stale` binds the run again once it is.
+ */
+export const playRun = (
+  run: Run,
+  frameOf: (page: string) => string,
+  rootOf: (page: string) => DesignNode | null
+): Playing | null => {
+  const parts = run.segments.flatMap((segment) => {
+    const page = segment.tracks.length > 0 ? rootOf(segment.page) : null;
+    return page
+      ? [
+          {
+            playing: playSegment(frameOf(segment.page), page, segment),
+            segment,
+          },
+        ]
+      : [];
+  });
+  const held = parts.flatMap((p) => (p.playing ? [p.playing] : []));
+  if (held.length === 0) {
+    return null;
+  }
+  // Read but not drawn yet: drawn later, the run binds again.
+  const missing = parts.flatMap((p) => (p.playing ? [] : [p.segment]));
+  return {
+    draw: (time) => {
+      for (const p of held) {
+        p.draw(time);
+      }
+    },
+    stale: () =>
+      held.some((p) => p.stale()) ||
+      missing.some((s) => frameRoot(frameOf(s.page)) !== null),
+    stop: () => {
+      for (const p of held) {
+        p.stop();
       }
     },
   };
