@@ -1,7 +1,7 @@
 import "../testing/fake-browser.ts";
 import type { ApplyInput, DocumentState } from "@ultrapaint/contracts/document";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { updateSelection } from "../lib/node-actions.ts";
+import { insertTarget, updateSelection } from "../lib/node-actions.ts";
 import { stepBack } from "../lib/shortcuts.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { fakeBrowser } from "../testing/fake-browser.ts";
@@ -15,6 +15,11 @@ import {
   useBoard,
 } from "./board.ts";
 import { measureViewportWith } from "./camera.ts";
+import {
+  clearCanvasPicks,
+  pickFrames,
+  useCanvasPicks,
+} from "./canvas-picks.ts";
 import { useDocuments } from "./documents.ts";
 import { useEditor } from "./editor.ts";
 import { useProject } from "./project.ts";
@@ -145,6 +150,19 @@ describe("an animation's Stage (ADR 0012)", () => {
         },
       ],
     ]);
+  });
+
+  it("inserts into a page it draws, and nowhere with nothing selected and the page left not drawn", () => {
+    useEditor.setState({ activePage: ABOUT });
+    openStage(ENTRANCE);
+    expect(insertTarget()).toBeNull();
+    select({ frame: HOME, nodeId: "title" });
+    expect(insertTarget()).toMatchObject({ doc: HOME, parent: "root" });
+
+    leaveBoard("none");
+    useEditor.setState({ activePage: HOME });
+    openStage(ENTRANCE);
+    expect(insertTarget()).toMatchObject({ doc: HOME, name: "the page" });
   });
 
   it("takes the page canvas back as it was on Escape with nothing selected", () => {

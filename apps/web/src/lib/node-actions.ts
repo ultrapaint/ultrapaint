@@ -75,6 +75,7 @@ import {
   select,
   selectMany,
 } from "../state/selection.ts";
+import { surfaceNow } from "../state/surface.ts";
 import { insertedAt, propsOpsAt, updateOpsAt } from "./breakpoint-edits.ts";
 import { isPageRoot } from "./menu-model.ts";
 import { type NodeField, unsetValueOf } from "./node-fields.ts";
@@ -631,7 +632,12 @@ export const insertTarget = (
       };
     }
   }
-  const page = activePage ? docs[activePage]?.root : null;
+  // With nothing selected, the page last worked on, when the canvas open draws it: a Stage that
+  // does not draw it inserts nowhere.
+  const page =
+    activePage && surfaceNow().takesSelection(activePage)
+      ? docs[activePage]?.root
+      : null;
   return activePage && page
     ? { doc: activePage, frame: activePage, name: "the page", parent: page.id }
     : null;
