@@ -123,6 +123,7 @@ import {
   insertTarget,
   nodeContext,
   nodesOf,
+  outermost,
   placeOf,
   renameNode,
   selected,
@@ -246,6 +247,35 @@ const layerFactsAt = (frame: string, at: Point | undefined) => {
   }));
 };
 
+/**
+ * The size of what Copy as › PNG pictures, as frame `frame` draws it right now: the nodes as one
+ * box, the smallest holding them all. Undefined when the frame has drawn none of them.
+ */
+const picturedSize = (frame: string, nodeIds: readonly string[]) => {
+  const rects = Object.values(frameOf(frame).measure(nodeIds));
+  if (rects.length === 0) {
+    return;
+  }
+  const left = Math.min(...rects.map((r) => r.x));
+  const top = Math.min(...rects.map((r) => r.y));
+  const right = Math.max(...rects.map((r) => r.x + r.width));
+  const bottom = Math.max(...rects.map((r) => r.y + r.height));
+  return { height: bottom - top, width: right - left };
+};
+
+/** What Copy as › PNG pictures from a node's menu: the outermost it acts on, in the first's frame. */
+const picturedOfNodes = (targets: readonly Selection[]) => {
+  const nodes = outermost(targets);
+  const [first] = nodes;
+  return (
+    first &&
+    picturedSize(
+      first.frame,
+      nodes.map((n) => n.nodeId)
+    )
+  );
+};
+
 const nodeMenu = (target: Selection & { at?: Point }) => {
   const ctx = nodeContext(target);
   const current = selected(ctx);
@@ -270,6 +300,7 @@ const nodeMenu = (target: Selection & { at?: Point }) => {
     linkTargets: hasPresentationLinks(frame) ? linkTargets() : [],
     node: current.node,
     parentSelectable: !!place?.parent && place.parent.type !== "page",
+    pictured: picturedOfNodes(targets),
     siblings: place?.siblings.length ?? 1,
     wrappable: targets.length === 1 || areSiblings(targets),
   });
@@ -280,6 +311,16 @@ const nodeMenu = (target: Selection & { at?: Point }) => {
  * title and its ground open the page's menu, which acts on the page.
  */
 const pageOfTarget = (pageId: string) => pageById(ownFrameOf(pageId));
+
+/** The page's root, as the frame the menu was opened on draws it (a view's at its own width). */
+const picturedOfPage = (frame: string) => {
+  const root = rootOfFrame(
+    useDocuments.getState().docs,
+    useEditor.getState().canvas,
+    frame
+  );
+  return root ? picturedSize(frame, [root.id]) : undefined;
+};
 
 const pageMenu = (pageId: string) => {
   const page = pageOfTarget(pageId);
@@ -299,6 +340,7 @@ const pageMenu = (pageId: string) => {
     count: pagesActedOn(page.id).length,
     name: page.name,
     onCanvas: onCanvas(),
+    pictured: picturedOfPage(pageId),
     preset: useEditor.getState().frames[page.id]?.preset ?? null,
     ...(page.route !== undefined && { route: page.route }),
     ...(page.state !== undefined && { state: page.state }),

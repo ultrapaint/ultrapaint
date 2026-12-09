@@ -59,8 +59,10 @@ wherever it opens on the canvas. Code is not on a board's generated node or an i
 PNG is on everything drawn. The picture is the frame's own on the canvas
 (`FrameRuntime.screenshot`) at the scale chosen, never redrawn in the frame nobody sees, which
 would rebuild what the canvas drew and could differ. Several elements are one crop of the
-smallest box holding them. The toast says the picture's size in pixels: a picture larger than
-the browser's canvas holds is drawn smaller than asked, and cut at the scale it was drawn at.
+smallest box holding them. Each PNG item shows at its end the size the picture comes out at
+(`2880 × 1800`), measured in the frame as the menu opens; none while the frame has not drawn it.
+The toast says the picture's size in pixels: a picture larger than the browser's canvas holds is
+drawn smaller than asked, and cut at the scale it was drawn at.
 
 A press of the right button on a frame's name begins no move: the pointer the move holds for the
 canvas would take the context menu event, and the canvas's menu would open instead of the

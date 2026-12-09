@@ -1260,6 +1260,67 @@ describe("Copy as code (ADR 0010)", () => {
 });
 
 describe("Copy as PNG (ADR 0010)", () => {
+  const hints = (target: MenuTarget) =>
+    [1, 2, 3, 4].map(
+      (scale) => itemOf(target, { kind: "copyPng", scale }).hint
+    );
+
+  it("shows each PNG's size, the page's root as its frame draws it at each scale", ({
+    onTestFinished,
+  }) => {
+    const measure = vi
+      .spyOn(EditorFrame.prototype, "measure")
+      .mockReturnValue({ home: { height: 900.4, width: 1440, x: 0, y: 0 } });
+    onTestFinished(() => measure.mockRestore());
+    expect(hints(homePage)).toEqual([
+      "1440 × 901",
+      "2880 × 1801",
+      "4320 × 2702",
+      "5760 × 3602",
+    ]);
+    // Each menu read measures the page's root in its frame.
+    expect(new Set(measure.mock.calls.map((c) => JSON.stringify(c)))).toEqual(
+      new Set([JSON.stringify([["home"]])])
+    );
+  });
+
+  it("shows the size of the nodes selected as one box, the smallest holding them", ({
+    onTestFinished,
+  }) => {
+    const rects = {
+      cta: { height: 40, width: 100, x: 10, y: 20 },
+      title: { height: 10, width: 50, x: 200, y: 0 },
+    };
+    const measure = vi
+      .spyOn(EditorFrame.prototype, "measure")
+      .mockImplementation((asked) =>
+        Object.fromEntries(
+          Object.entries(rects).filter(([id]) => asked.includes(id))
+        )
+      );
+    onTestFinished(() => measure.mockRestore());
+    selectMany([
+      { frame: HOME, nodeId: "title" },
+      { frame: HOME, nodeId: "cta" },
+    ]);
+    expect(hints(nodeAt(HOME, "title"))[1]).toBe("480 × 120");
+  });
+
+  it("shows no size while the frame has not drawn what it pictures", ({
+    onTestFinished,
+  }) => {
+    const measure = vi
+      .spyOn(EditorFrame.prototype, "measure")
+      .mockReturnValue({});
+    onTestFinished(() => measure.mockRestore());
+    expect(hints(homePage)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("pictures the page as the frame its menu was right-clicked in draws it, its root at the scale chosen", async ({
     onTestFinished,
   }) => {
