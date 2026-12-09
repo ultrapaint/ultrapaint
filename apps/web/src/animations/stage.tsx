@@ -26,6 +26,10 @@ import {
   runOf,
   stillIn,
 } from "@ultrapaint/design-document/animation-run";
+import {
+  breakpointAt,
+  resolveAtBreakpoint,
+} from "@ultrapaint/design-document/breakpoints";
 import { findNode } from "@ultrapaint/design-document/tree";
 import {
   useCallback,
@@ -47,7 +51,7 @@ import {
   showStage,
   useBoard,
 } from "../state/board.ts";
-import { useDesignSystem } from "../state/design-system.ts";
+import { breakpointsFor, useDesignSystem } from "../state/design-system.ts";
 import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useFrameDefaults } from "../state/page-layout.ts";
@@ -58,9 +62,9 @@ import { CHANGE_SCREEN_MARK } from "./morph.ts";
 export const STAGE_DIM = 0.3;
 
 /**
- * The stylesheet a Stage dims a page with, `tracks` the page's that the animation plays: each node
- * that none of them moves drawn at `STAGE_DIM` of its own opacity. Empty when everything moves, or
- * nothing does.
+ * The stylesheet a Stage dims a page with, `tracks` the page's that the animation plays, `root` the
+ * page as its frame draws it (at its breakpoint): each node that none of them moves drawn at
+ * `STAGE_DIM` of its own opacity. Empty when everything moves, or nothing does.
  */
 export const stageCss = (tracks: readonly Track[], root: DesignNode): string =>
   tracks.length === 0
@@ -126,20 +130,25 @@ export const StageCanvas = ({ open }: { open: StagePlace }) => {
     () => (animation ? runOf(animation, rootOf, links) : null),
     [animation, rootOf, links]
   );
+  const designSystem = useDesignSystem((s) => s.designSystem);
   const cssOf = useMemo(() => {
     const out: Record<string, string> = {};
     const segments = run ? pageSegmentsOf(run) : [];
+    const breakpoints = breakpointsFor(designSystem);
     for (const page of onStage) {
       const root = rootOf(page.id);
-      if (root) {
+      const box = layout[page.id];
+      if (root && box) {
+        // Each element's own opacity is the one its frame draws it with, at its breakpoint.
+        const at = breakpointAt(breakpoints, box.width)?.name ?? null;
         out[page.id] = stageCss(
           segments.filter((s) => s.page === page.id).flatMap((s) => s.tracks),
-          root
+          resolveAtBreakpoint(root, breakpoints, at)
         );
       }
     }
     return out;
-  }, [run, onStage, rootOf]);
+  }, [run, onStage, rootOf, layout, designSystem]);
   const player = animation?.kind === "saved" ? playerFrameOf(open.item) : null;
   const playerBox = player ? layout[player] : undefined;
 
