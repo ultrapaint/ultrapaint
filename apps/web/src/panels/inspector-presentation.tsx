@@ -12,6 +12,7 @@ import type {
   PageChange,
   PageChangeStyle,
   PushDirection,
+  Transition,
 } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -42,7 +43,7 @@ import {
 } from "../components/link-field.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { updateSelection } from "../lib/node-actions.ts";
+import { updateSelection, updateSelectionWith } from "../lib/node-actions.ts";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";
 import { drawnRootOf, rootOfFrame, useDocuments } from "../state/documents.ts";
@@ -161,9 +162,36 @@ const DIRECTIONS: { label: ReactNode; title: string; value: PushDirection }[] =
     },
   ];
 
-/** Writes the nodes' page change; a cut is none. */
-const setChange = (change: PageChange | null, label: string) =>
-  updateSelection({ pageChange: change as unknown as JsonValue }, label);
+/**
+ * Writes each node's page change, worked out from its own (ADR 0012): a field picked for several
+ * links changes on each, the rest of each one's change kept. A cut is none.
+ */
+const setChange = (
+  changeOf: (own: PageChange | undefined) => PageChange | null,
+  label: string
+) =>
+  updateSelectionWith(
+    (n) => ({ pageChange: changeOf(n.pageChange) as unknown as JsonValue }),
+    label
+  );
+
+/**
+ * A node's transition with what a pick changed in the one shown: whole when the pick changes the
+ * type, whose fields differ, else only the fields it changed.
+ */
+const transitionWith = (
+  own: Transition,
+  shown: Transition,
+  next: Transition
+): Transition => {
+  if (next.type !== own.type) {
+    return next;
+  }
+  const changed = Object.fromEntries(
+    Object.entries(next).filter(([k, v]) => shown[k as keyof Transition] !== v)
+  );
+  return { ...own, ...changed } as Transition;
+};
 
 /**
  * How the page changes into the one the nodes lead to (ADR 0012): its style, a push's direction,
@@ -171,8 +199,13 @@ const setChange = (change: PageChange | null, label: string) =>
  */
 const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const style = sharedOf(nodes, (n) => n.pageChange?.style ?? "cut");
+  const direction = sharedOf(
+    nodes,
+    (n) => n.pageChange?.direction ?? DEFAULT_PUSH
+  );
   const [first] = nodes;
   const change = first?.pageChange;
+  const shown = change?.transition ?? DEFAULT_CHANGE_TRANSITION;
   return (
     <Section title="Page change">
       <Row fields={["pageChange"]} label="Style">
@@ -181,7 +214,7 @@ const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
           className="w-full"
           onChange={(v) =>
             setChange(
-              v === "cut" ? null : { ...change, style: v },
+              (own) => (v === "cut" ? null : { ...own, style: v }),
               "Change page change"
             )
           }
@@ -194,20 +227,34 @@ const PageChangeSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
           <Segmented<PushDirection>
             aria-label="Push direction"
             className="w-full"
-            onChange={(direction) =>
-              setChange({ ...change, direction }, "Change push direction")
+            onChange={(picked) =>
+              setChange(
+                (own) => ({ style: "push", ...own, direction: picked }),
+                "Change push direction"
+              )
             }
             options={DIRECTIONS}
-            value={change.direction ?? DEFAULT_PUSH}
+            value={direction === MIXED ? null : (direction ?? DEFAULT_PUSH)}
           />
         </Row>
       ) : null}
       {change && style !== "cut" && style !== MIXED ? (
         <TransitionRows
           onChange={(transition, label) =>
-            setChange({ ...change, transition }, label)
+            setChange(
+              (own) => ({
+                style: change.style,
+                ...own,
+                transition: transitionWith(
+                  own?.transition ?? DEFAULT_CHANGE_TRANSITION,
+                  shown,
+                  transition
+                ),
+              }),
+              label
+            )
           }
-          transition={change.transition ?? DEFAULT_CHANGE_TRANSITION}
+          transition={shown}
         />
       ) : null}
     </Section>
