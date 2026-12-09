@@ -57,7 +57,6 @@ import { chatLinkOf } from "../lib/chat-link.ts";
 import { reopenActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
 import {
-  addChip,
   attachmentsOf,
   type Chip,
   chipOfSelection,
@@ -65,10 +64,10 @@ import {
   useAttachments,
 } from "../state/attachments.ts";
 import { api } from "../state/connection.ts";
-import { setDraft } from "../state/drafts.ts";
 import type { Selection } from "../state/editor.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
+import { giveBack } from "../state/queued-edit.ts";
 import { isComposing } from "../state/send-key.ts";
 import { targetOf } from "../state/variations.ts";
 
@@ -109,14 +108,7 @@ export const askWithChips = async (
       reopenActions(text.trim());
       return;
     }
-    const id = chat;
-    // Ahead of what the composer held: the person sends the prompt they meant, then the rest.
-    setDraft(id, (current) =>
-      current === "" ? text.trim() : `${text.trim()}\n\n${current}`
-    );
-    for (const chip of chips) {
-      addChip(id, chip);
-    }
+    giveBack(chat, text.trim(), chips);
   }
 };
 
