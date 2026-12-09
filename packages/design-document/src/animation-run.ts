@@ -510,12 +510,19 @@ export const inRun = (segment: PageSegment, track: Track) => ({
 export const timeInSegment = (segment: Segment, time: number) =>
   Math.min(Math.max(time - segment.start, 0), segment.length);
 
+/**
+ * How long a segment has played when the run is at `time`: 0 before it starts, and on past its
+ * length, where a track that plays for ever goes on moving and every other one holds its end.
+ */
+const playedIn = (segment: Segment, time: number) =>
+  Math.max(time - segment.start, 0);
+
 /** An element of a segment's page at the run's `time`: its tracks resolved on it, posed. */
 export const segmentPoseAt = (
   segment: PageSegment,
   resolved: readonly Resolved[],
   time: number
-): Partial<Fields> => poseAt(resolved, timeInSegment(segment, time));
+): Partial<Fields> => poseAt(resolved, playedIn(segment, time));
 
 /**
  * The nodes of a segment's page that nothing of it moves, outermost first: each node that neither

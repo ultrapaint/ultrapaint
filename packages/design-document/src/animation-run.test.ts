@@ -152,6 +152,31 @@ describe("segmentPoseAt", () => {
   });
 });
 
+describe("segmentPoseAt of a track that plays for ever", () => {
+  it("goes on moving past the segment's length", () => {
+    const loop = [
+      resolveAnimation(
+        {
+          from: { opacity: 0 },
+          repeat: {},
+          transition: { curve: [0, 0, 1, 1], duration: 300, type: "ease" },
+        },
+        0,
+        { color: () => undefined, designed: () => undefined }
+      ),
+    ];
+    const segment = {
+      kind: "page" as const,
+      length: 300,
+      on: { kind: "enter" as const },
+      page: HOME,
+      start: 0,
+      tracks: [],
+    };
+    expect(segmentPoseAt(segment, loop, 450).opacity).toBeCloseTo(0.5);
+  });
+});
+
 describe("a press of an element that is not on its page", () => {
   const orphan = pageWith([
     {
