@@ -690,8 +690,27 @@ const useFrameSelected = (
         : ownFrameOf(s.selection.frame) === ownFrameOf(frameId))
   );
 
+/**
+ * Selects the frame and opens its menu where the pointer is: the page's, or its root's for a node's
+ * frame. A right-click on its name or a corner's handle opens it.
+ */
+const openFrameMenu = (
+  e: ReactMouseEvent,
+  frameId: string,
+  isNode: boolean,
+  root: DesignNode | null
+) => {
+  if (!isNode) {
+    selectPage(frameId);
+    openMenuAt(e, { kind: "page", pageId: frameId });
+  } else if (root) {
+    select({ frame: frameId, nodeId: root.id });
+    openMenuAt(e, { frame: frameId, kind: "node", nodeId: root.id });
+  }
+};
+
 /** A handle on each corner, shown while the frame is selected or the pointer is over it. */
-const ResizeHandles = ({
+export const ResizeHandles = ({
   frameId,
   isNode,
   onDragStart,
@@ -706,6 +725,7 @@ const ResizeHandles = ({
       corner={corner}
       frameId={frameId}
       key={corner}
+      onContextMenu={(e) => openFrameMenu(e, frameId, isNode, root)}
       onDragStart={onDragStart}
       shown={isSelected}
     />
@@ -719,10 +739,12 @@ const ResizeHandles = ({
 const ResizeHandle = ({
   corner,
   frameId,
+  onContextMenu,
   onDragStart,
   shown,
 }: Pick<Props, "frameId" | "onDragStart"> & {
   corner: Corner;
+  onContextMenu: (e: ReactMouseEvent) => void;
   /** Shown whatever the pointer does: the frame is selected. */
   shown: boolean;
 }) => {
@@ -732,6 +754,7 @@ const ResizeHandle = ({
   const north = corner[0] === "n";
   const west = corner[1] === "w";
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: a shortcut for the pointer; the frame's name opens the same menu.
     <div
       className={cn(
         "absolute rounded-[1px] bg-white",
@@ -741,6 +764,7 @@ const ResizeHandle = ({
         !shown && "opacity-0",
         !(shown || hand) && "group-hover/frame:opacity-100"
       )}
+      onContextMenu={onContextMenu}
       onPointerDown={(e) => onDragStart(e, frameId, "resize", corner)}
       style={{
         border: `${screenPx(1)} solid ${kindColor("element")}`,
@@ -834,14 +858,8 @@ export const FrameChrome = ({
       select({ frame: frameId, nodeId: root.id });
     }
   };
-  const onContextMenu = (e: ReactMouseEvent) => {
-    selectFrame();
-    if (!isNode) {
-      openMenuAt(e, { kind: "page", pageId: frameId });
-    } else if (root) {
-      openMenuAt(e, { frame: frameId, kind: "node", nodeId: root.id });
-    }
-  };
+  const onContextMenu = (e: ReactMouseEvent) =>
+    openFrameMenu(e, frameId, isNode, root);
   return (
     <>
       <FrameHeader width={frame.width}>

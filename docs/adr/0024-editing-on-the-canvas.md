@@ -78,7 +78,8 @@ undo step. Shift or ⌘/Ctrl on a frame's name, or inside a frame while frames a
 wholes, adds or removes it; inside the one frame selected, those keys keep their meaning there
 (ADR 0015). A press that opens the context menu, the right button's or Ctrl's on a Mac, neither
 moves nor picks a frame by its name: the move would hold the pointer for the canvas, which would
-take the menu's event and open its own menu in place of the frame's.
+take the menu's event and open its own menu in place of the frame's. Nor does it resize a frame
+by a corner's handle, whose right-click opens the frame's menu as its name's does.
 
 ## Space held pans, and while it pans the key is the pan's alone
 
