@@ -139,26 +139,35 @@ const byTrigger = (resolved: readonly Resolved[]) => {
   };
 };
 
+const DECLARED_RE = /^const (\w+)/gm;
+
+/** The names the code declares at its top level: what a name added to it must not be. */
+const declaredIn = (lines: readonly string[]) =>
+  new Set([...lines.join("\n").matchAll(DECLARED_RE)].map((m) => m[1]));
+
 /**
  * The `play()` each press calls, its pressed element's handler named above it: `play` alone, or
- * one per pressed element, named after it (and numbered when two share a name).
+ * one per pressed element, named after it; numbered from 2 when the name is taken, by another
+ * press's or by anything else the code declares (`taken`).
  */
 const playFunctions = (
   presses: readonly Pressed[],
   context: CodeContext,
   handler: string,
-  body: (r: Resolved) => readonly string[]
-) => {
-  const taken = new Map<string, number>();
-  return presses.flatMap(({ node, resolved }) => {
+  body: (r: Resolved) => readonly string[],
+  taken: Set<string | undefined>
+) =>
+  presses.flatMap(({ node, resolved }) => {
     const said = context.nameOf?.(node) ?? node;
     const base =
       presses.length > 1
         ? `play${capital(camel(said).replace(ELEMENT_RE, ""))}`
         : "play";
-    const seen = (taken.get(base) ?? 0) + 1;
-    taken.set(base, seen);
-    const name = seen > 1 ? `${base}${seen}` : base;
+    let name = base;
+    for (let n = 2; taken.has(name); n += 1) {
+      name = `${base}${n}`;
+    }
+    taken.add(name);
     return [
       `// ${said}'s ${handler} calls it:`,
       `const ${name} = () => {`,
@@ -166,7 +175,6 @@ const playFunctions = (
       "};",
     ];
   });
-};
 
 const ELEMENT_RE = /^element(?=[A-Z0-9])/;
 
@@ -432,12 +440,19 @@ export const reanimatedCode = (
       )
     );
   }
+  const exiting = reanimatedExiting(v, leaving);
   lines.push(
-    ...playFunctions(presses, context, "onPress", (r) => [
-      `${names.progress(r.index)}.value = 0;`,
-      `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`,
-    ]),
-    ...reanimatedExiting(v, leaving)
+    ...playFunctions(
+      presses,
+      context,
+      "onPress",
+      (r) => [
+        `${names.progress(r.index)}.value = 0;`,
+        `${names.progress(r.index)}.value = ${reanimatedDrive(r.animation)};`,
+      ],
+      declaredIn([...lines, ...exiting])
+    ),
+    ...exiting
   );
   return lines.join("\n");
 };
@@ -741,10 +756,16 @@ export const motionCode = (
     );
   }
   lines.push(
-    ...playFunctions(presses, context, "onClick", (r) => [
-      `${names.progress(r.index)}.set(0);`,
-      `animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)});`,
-    ])
+    ...playFunctions(
+      presses,
+      context,
+      "onClick",
+      (r) => [
+        `${names.progress(r.index)}.set(0);`,
+        `animate(${names.progress(r.index)}, ${motionTarget(r.animation)}, ${motionOptions(r.animation)});`,
+      ],
+      declaredIn(lines)
+    )
   );
   const exit = motionExit(leaving);
   const props = [
