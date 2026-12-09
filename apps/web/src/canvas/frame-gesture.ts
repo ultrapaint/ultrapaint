@@ -15,6 +15,7 @@ import type { Box } from "@ultrapaint/contracts/canvas-layout";
 import type { DesignNode, Padding } from "@ultrapaint/contracts/document";
 import type { FrameLayout } from "@ultrapaint/contracts/pages";
 import { create } from "zustand";
+import { isMac } from "../lib/keys.ts";
 import { setField, updateNodes, updateNodesWith } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
 import { ACROSS, type Side, withSides } from "../lib/sides.ts";
@@ -519,12 +520,16 @@ export const beginSpacingDrag = (
   });
 };
 
+/** A press of the main button that a Mac follows with the context menu: Ctrl held. */
+const opensMenuOnMac = (e: Press) => isMac && e.ctrlKey;
+
 /**
  * A press on a frame's name (`move`) or corner (`resize`) begins its gesture, and selects the
  * frame. A node on the canvas moved by its name is dragged; a locked one is only selected. A press
  * of the middle button, or with Space held or the Pan tool, is left to the canvas, which pans. A
- * press of the right button begins nothing: the pointer it would hold for the canvas would take
- * the context menu event from the name, and the canvas's menu would open instead of the frame's.
+ * press that opens a context menu, the right button's or Ctrl's on a Mac, begins nothing: the
+ * pointer it would hold for the canvas would take the menu's event from the name, and a Ctrl
+ * press would pick the frame on its way to the menu.
  */
 export const beginFrameGesture = (
   e: Press,
@@ -533,7 +538,7 @@ export const beginFrameGesture = (
   corner: Corner = "se"
 ) => {
   const { mode, spacePan } = useEditor.getState();
-  if (e.button !== 0 || spacePan || mode === "pan") {
+  if (e.button !== 0 || opensMenuOnMac(e) || spacePan || mode === "pan") {
     return;
   }
   e.preventDefault();
