@@ -288,7 +288,7 @@
           "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "8c0c366c6f6ca205",
+        "design": "ab2a53bf8d0a07f6",
         "files": [
           "apps/web/src/panels/thread-composer.tsx",
           "apps/web/src/panels/thread-turn.tsx",
@@ -385,7 +385,7 @@
           "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "ef3a563c78e629ea",
+        "design": "8315afbf7039f67c",
         "files": [
           "apps/web/src/canvas/empty-state.tsx",
           "apps/web/src/panels/thread-composer.tsx",
@@ -401,7 +401,7 @@
           "apps/web/src/canvas/empty-state.tsx": "3d52814118d917f2",
           "apps/web/src/panels/chat-list.tsx": "00cb13c5a58b0824"
         },
-        "design": "93c40e726f98d31c",
+        "design": "06d25606b4c7c40b",
         "files": [
           "apps/web/src/canvas/empty-state.tsx",
           "apps/web/src/panels/chat-list.tsx"
@@ -414,7 +414,7 @@
         "code": {
           "apps/web/src/panels/design-system-list.tsx": "fccea3da7745a1aa"
         },
-        "design": "75e3fb861051346d",
+        "design": "87fabb3c726ea4bc",
         "files": [
           "apps/web/src/panels/design-system-list.tsx"
         ]
@@ -428,7 +428,7 @@
           "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "dbb60cbe1e43e7c0",
+        "design": "9c28594071e83d68",
         "files": [
           "apps/web/src/panels/thread-composer.tsx",
           "apps/web/src/panels/thread-turn.tsx",
@@ -444,7 +444,7 @@
           "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "551c809ced0aaf2f",
+        "design": "723b677673bc2403",
         "files": [
           "apps/web/src/panels/thread-composer.tsx",
           "apps/web/src/panels/thread-turn.tsx",
@@ -460,7 +460,7 @@
           "apps/web/src/panels/chat-starters.tsx": "201c9b7cb5b9bcff",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "cb70690f02043e4d",
+        "design": "cefcb1a2b91709bb",
         "files": [
           "apps/web/src/canvas/empty-state.tsx",
           "apps/web/src/panels/chat-starters.tsx",
@@ -476,7 +476,7 @@
           "apps/web/src/panels/thread-turn.tsx": "d6c79bc89b2d0815",
           "apps/web/src/panels/threads.tsx": "ed8b6d8e8336a237"
         },
-        "design": "94ff1abedc952d53",
+        "design": "372bfecc37cac141",
         "files": [
           "apps/web/src/panels/thread-composer.tsx",
           "apps/web/src/panels/thread-turn.tsx",
@@ -491,7 +491,7 @@
           "apps/web/src/components/project-icon.tsx": "13a3cf19bbe26bd4",
           "apps/web/src/components/tab-strip.tsx": "38fe9930b84cfd4a"
         },
-        "design": "1512c359456ad662",
+        "design": "8493c01f0fb55042",
         "files": [
           "apps/web/src/components/project-icon.tsx",
           "apps/web/src/components/tab-strip.tsx"
@@ -518,7 +518,7 @@
         "code": {
           "apps/web/src/components/project-menu.tsx": "47fb6855072863d0"
         },
-        "design": "1ac086e3d9b7cef4",
+        "design": "e0cb94995d3d3890",
         "files": [
           "apps/web/src/components/project-menu.tsx"
         ]
@@ -568,7 +568,7 @@
           "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
           "apps/web/src/panels/design-system-list.tsx": "fccea3da7745a1aa"
         },
-        "design": "eed9f07e15ff4041",
+        "design": "9699bc14d73ef53f",
         "files": [
           "apps/web/src/boards/color-boards.ts",
           "apps/web/src/panels/board-inspector.tsx",
@@ -598,7 +598,7 @@
           "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
           "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
         },
-        "design": "a6f834917afbec17",
+        "design": "1c942fdabac6a56d",
         "files": [
           "apps/web/src/boards/library-boards.ts",
           "apps/web/src/panels/board-inspector.tsx",
@@ -614,7 +614,7 @@
           "apps/web/src/panels/board-inspector.tsx": "cdcca678c57d1c9a",
           "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
         },
-        "design": "f066c9745f77baba",
+        "design": "568432e6836f8e65",
         "files": [
           "apps/web/src/boards/library-boards.ts",
           "apps/web/src/panels/board-inspector.tsx",
@@ -629,7 +629,7 @@
           "apps/web/src/panels/inspector.tsx": "6361228930cfcc22",
           "apps/web/src/panels/library.tsx": "78874e91a085bc5f"
         },
-        "design": "cc655efd37784c3c",
+        "design": "ac4bf5540a309da7",
         "files": [
           "apps/web/src/panels/inspector.tsx",
           "apps/web/src/panels/library.tsx"

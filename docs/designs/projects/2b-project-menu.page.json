@@ -68,7 +68,7 @@
           {"type": "text", "id": "t_00194", "color": "$color-muted-foreground", "lineHeight": 1.43, "role": "paragraph", "size": 14, "text": "Design system", "weight": 500}
         ]},
         {"type": "row", "id": "r_00197", "crossAlign": "center", "padding": {"bottom": 6, "left": 12, "right": 12, "top": 6}, "radius": 8, "children": [
-          {"type": "text", "id": "t_00196", "color": "$color-muted-foreground", "lineHeight": 1.43, "role": "paragraph", "size": 14, "text": "Prototype", "weight": 500}
+          {"type": "text", "id": "t_00196", "color": "$color-muted-foreground", "lineHeight": 1.43, "role": "paragraph", "size": 14, "text": "Animations", "weight": 500}
         ]}
       ]},
       {"type": "row", "id": "r_00199", "crossAlign": "center", "width": "fill", "children": []},

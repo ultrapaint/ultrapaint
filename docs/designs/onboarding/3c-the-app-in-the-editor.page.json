@@ -97,7 +97,7 @@
             {"type": "text", "id": "t_ibtcuozv", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Design system"}
           ]},
           {"type": "row", "id": "r_ibtcxm6t", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": "$radius-md", "children": [
-            {"type": "text", "id": "t_ibtcwn99", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Prototype"}
+            {"type": "text", "id": "t_ibtcwn99", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Animations"}
           ]}
         ]}
       ]},

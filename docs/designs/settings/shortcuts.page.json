@@ -545,8 +545,8 @@
                     ]}
                   ]}
                 ]},
-                {"type": "row", "id": "r_6kynl9sc", "name": "Shortcut · Prototype: click through the design", "border": {"color": "$color-border", "style": "solid", "width": "1px 0 0 0"}, "crossAlign": "center", "gap": 16, "minHeight": 40, "padding": {"bottom": 8, "left": 16, "right": 16, "top": 8}, "width": "fill", "children": [
-                  {"type": "text", "id": "t_6kynfy5h", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Prototype: click through the design", "width": "fill"},
+                {"type": "row", "id": "r_6kynl9sc", "name": "Shortcut · Play presentation: click through the design", "border": {"color": "$color-border", "style": "solid", "width": "1px 0 0 0"}, "crossAlign": "center", "gap": 16, "minHeight": 40, "padding": {"bottom": 8, "left": 16, "right": 16, "top": 8}, "width": "fill", "children": [
+                  {"type": "text", "id": "t_6kynfy5h", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Play presentation: click through the design", "width": "fill"},
                   {"type": "row", "id": "r_6kynkkk1", "crossAlign": "center", "gap": 4, "children": [
                     {"type": "row", "id": "r_6kynhl2a", "align": "center", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "height": 20, "padding": {"left": 5, "right": 5}, "radius": "$radius-sm", "children": [
                       {"type": "text", "id": "t_6kyng515", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "⌥"}

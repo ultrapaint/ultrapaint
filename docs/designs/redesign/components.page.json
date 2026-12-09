@@ -7,7 +7,7 @@
     {"type": "row", "id": "r_ent1ah", "name": "Spec · Rail", "border": {"color": "$color-border", "style": "solid", "width": "0 0 1px 0"}, "crossAlign": "start", "gap": 40, "padding": {"bottom": 28, "top": 28}, "width": "fill", "children": [
       {"type": "column", "id": "c_2rhffc", "gap": 6, "width": 280, "children": [
         {"type": "text", "id": "t_6af1ms", "color": "$color-foreground", "role": "paragraph", "size": 14, "text": "Rail", "weight": 600},
-        {"type": "text", "id": "t_r8sbbq", "color": "$color-muted-foreground", "lineHeight": 1.55, "role": "paragraph", "size": 12, "text": "64 px wide, a 10 px label under each 18 px icon. Design adds Layers and Assets above the shared panels; Vibe and Prototype share the rest. The dot that says an agent is working belongs to the icon's own box: absolute in its top-right corner, over the glyph with a ring in the panel's colour, so nothing moves when it comes and goes. Pink, as everything an agent does."}
+        {"type": "text", "id": "t_r8sbbq", "color": "$color-muted-foreground", "lineHeight": 1.55, "role": "paragraph", "size": 12, "text": "64 px wide, a 10 px label under each 18 px icon. Design adds Layers and Assets above the shared panels; Vibe and Animations share the rest. The dot that says an agent is working belongs to the icon's own box: absolute in its top-right corner, over the glyph with a ring in the panel's colour, so nothing moves when it comes and goes. Pink, as everything an agent does."}
       ]},
       {"type": "column", "id": "c_ucf8ts", "crossAlign": "start", "gap": 12, "width": "fill", "children": [
         {"type": "row", "id": "r_zmtkoh", "crossAlign": "start", "gap": 32, "children": [
@@ -135,7 +135,7 @@
             ]}
           ]},
           {"type": "column", "id": "c_bgxim7", "crossAlign": "center", "gap": 8, "children": [
-            {"type": "text", "id": "t_3ko8ze", "color": "#71717a", "role": "paragraph", "size": 11, "text": "Prototype", "weight": 500},
+            {"type": "text", "id": "t_3ko8ze", "color": "#71717a", "role": "paragraph", "size": 11, "text": "Animations", "weight": 500},
             {"type": "column", "id": "c_wq308j", "border": {"color": "$color-border", "style": "solid", "width": 1}, "height": 680, "radius": 10, "children": [
               {"type": "column", "id": "c_l2lgqh", "name": "Rail", "border": {"color": "$color-border", "style": "solid", "width": "0 1px 0 0"}, "crossAlign": "center", "fill": "$color-sidebar", "gap": 2, "height": "fill", "padding": {"bottom": 12, "top": 10}, "width": 64, "children": [
                 {"type": "row", "id": "r_1adw0x", "name": "Logo", "align": "center", "crossAlign": "center", "fill": "$color-brand", "height": 32, "radius": 8, "width": 32, "children": [

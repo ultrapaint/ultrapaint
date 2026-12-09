@@ -87,8 +87,8 @@
                     {"type": "text", "id": "t_p0051", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Design system", "weight": 500},
                     {"type": "image", "id": "m_p0052", "name": "triangle-alert", "height": 13, "src": "assets/icons/triangle-alert.svg", "tint": "oklch(0.75 0.15 70)", "width": 13}
                   ]},
-                  {"type": "row", "id": "r_p0055", "name": "Place · Prototype", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
-                    {"type": "text", "id": "t_p0054", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Prototype", "weight": 500}
+                  {"type": "row", "id": "r_p0055", "name": "Place · Animations", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
+                    {"type": "text", "id": "t_p0054", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Animations", "weight": 500}
                   ]}
                 ]},
                 {"type": "row", "id": "r_p0058", "name": "Tooltip", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-popover", "padding": {"bottom": 4, "left": 8, "right": 8, "top": 4}, "radius": 6, "children": [
@@ -263,8 +263,8 @@
                     {"type": "text", "id": "t_p0161", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Design system", "weight": 500},
                     {"type": "image", "id": "m_p0162", "name": "triangle-alert", "height": 13, "src": "assets/icons/triangle-alert.svg", "tint": "oklch(0.75 0.15 70)", "width": 13}
                   ]},
-                  {"type": "row", "id": "r_p0165", "name": "Place · Prototype", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
-                    {"type": "text", "id": "t_p0164", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Prototype", "weight": 500}
+                  {"type": "row", "id": "r_p0165", "name": "Place · Animations", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
+                    {"type": "text", "id": "t_p0164", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Animations", "weight": 500}
                   ]}
                 ]}
               ]},
@@ -406,8 +406,8 @@
                     {"type": "text", "id": "t_p0252", "color": "$color-foreground", "role": "paragraph", "size": 14, "text": "Design system", "weight": 500},
                     {"type": "image", "id": "m_p0253", "name": "triangle-alert", "height": 13, "src": "assets/icons/triangle-alert.svg", "tint": "oklch(0.75 0.15 70)", "width": 13}
                   ]},
-                  {"type": "row", "id": "r_p0256", "name": "Place · Prototype", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
-                    {"type": "text", "id": "t_p0255", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Prototype", "weight": 500}
+                  {"type": "row", "id": "r_p0256", "name": "Place · Animations", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
+                    {"type": "text", "id": "t_p0255", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Animations", "weight": 500}
                   ]}
                 ]}
               ]},
@@ -569,8 +569,8 @@
                     {"type": "text", "id": "t_p0353", "color": "$color-foreground", "role": "paragraph", "size": 14, "text": "Design system", "weight": 500},
                     {"type": "image", "id": "m_p0354", "name": "triangle-alert", "height": 13, "src": "assets/icons/triangle-alert.svg", "tint": "oklch(0.75 0.15 70)", "width": 13}
                   ]},
-                  {"type": "row", "id": "r_p0357", "name": "Place · Prototype", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
-                    {"type": "text", "id": "t_p0356", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Prototype", "weight": 500}
+                  {"type": "row", "id": "r_p0357", "name": "Place · Animations", "crossAlign": "center", "gap": 6, "height": 28, "padding": {"left": 12, "right": 12}, "radius": 6, "children": [
+                    {"type": "text", "id": "t_p0356", "color": "$color-muted-foreground", "role": "paragraph", "size": 14, "text": "Animations", "weight": 500}
                   ]}
                 ]}
               ]},
