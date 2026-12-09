@@ -547,7 +547,7 @@ const useTakeKeys = () => {
 /**
  * What is in the way of the variations laid out (`laid`) beside the thing in `frame`, drawn aside
  * while they are open and back once they close (ADR 0021): the pages, their views and the nodes
- * beside them on the page canvas, or the boards given (`boards`) on a component's board view.
+ * beside them on the page canvas, or the frames given (`boards`) on a component's board view or a Stage.
  */
 const useRoomBeside = (
   boards: Readonly<Record<string, Box>> | undefined,
@@ -574,11 +574,32 @@ const useRoomBeside = (
 };
 
 /**
+ * Where the frame `frame` the variations are beside is: its board's box on a board view, where
+ * the view lays it out (`laidOut`), else its box on the page canvas; null when it is not there.
+ */
+const useBesideBox = (
+  frame: string | null,
+  board: { readonly box: Box; readonly frameId: string } | undefined,
+  laidOut: Readonly<Record<string, Box>> | undefined
+): Box | null => {
+  const frameBox = useFrameBox(board || laidOut ? null : frame);
+  if (frame === null) {
+    return null;
+  }
+  if (board) {
+    return frame === board.frameId ? board.box : null;
+  }
+  return laidOut ? (laidOut[frame] ?? null) : frameBox;
+};
+
+/**
  * The open thing's variations, beside its page on the page canvas; beside its board, `board`,
- * on a component's board view, where its main tree is drawn (ADR 0021).
+ * on a component's board view, where its main tree is drawn (ADR 0021); beside its page where a
+ * Stage lays it out, `laidOut` (ADR 0012).
  */
 export const VariationsBeside = ({
   board,
+  laidOut,
 }: {
   board?: {
     readonly box: Box;
@@ -586,12 +607,12 @@ export const VariationsBeside = ({
     /** Every board of the view, by frame, which make room for the variations. */
     readonly frames: Readonly<Record<string, Box>>;
   };
+  /** The page canvas's frames where a view lays them out instead, by frame: a Stage's. */
+  laidOut?: Readonly<Record<string, Box>>;
 }) => {
   const open = useVariations((s) => s.open);
   const set = useVariations(openSet);
-  const frameBox = useFrameBox(board || !open ? null : open.frame);
-  const onBoard = board && open?.frame === board.frameId ? board.box : null;
-  const page = board ? onBoard : frameBox;
+  const page = useBesideBox(open?.frame ?? null, board, laidOut);
   const rect = useEditor((s) =>
     open && !board ? s.rects[open.frame]?.[open.node] : undefined
   );
@@ -635,7 +656,13 @@ export const VariationsBeside = ({
         )
       : undefined;
 
-  useRoomBeside(board?.frames, open?.frame, thing, boxes, saysVaried);
+  useRoomBeside(
+    board?.frames ?? laidOut,
+    open?.frame,
+    thing,
+    boxes,
+    saysVaried
+  );
 
   // Open, selecting something closes them.
   const isOpen = open !== null;
@@ -657,7 +684,7 @@ export const VariationsBeside = ({
   }
   return (
     <>
-      <Scrim board={board !== undefined} />
+      <Scrim board={board !== undefined || laidOut !== undefined} />
       {/* Over the scrim, at the canvas's origin as the frames are. */}
       <div
         className="absolute top-0 left-0"

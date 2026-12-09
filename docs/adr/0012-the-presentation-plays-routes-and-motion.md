@@ -177,7 +177,12 @@ therefore on a Stage once. What the animation does not move is dimmed by a style
 Stage's own (`stageCss`: each still node at 30% of its own opacity), never written into the
 design, and stays selectable: each animation dims by its own tracks, so a press's Stage dims what
 only the entrance moves, and a page where it moves nothing, a page a saved animation passes
-through on its way, is drawn as it is, undimmed. Its tools are select and pan. Its timeline is docked at the canvas's
+through on its way, is drawn as it is, undimmed. Its frames carry what a page's frame carries: a
+page's comment pins, and an element's variations opened beside its page where the Stage lays it
+out, the frames in their way drawn aside as on the page canvas (ADR 0021); the comments of the
+canvas itself, beside the pages, stay on the page canvas. Until the page canvas's layout is read
+and no page of the Stage is laid out, it says its pages are loading rather than showing an empty
+board. Its tools are select and pan. Its timeline is docked at the canvas's
 foot and plays the animation, a press's from the press. The URL names it (`?view=stage&item=<animation key>`), and Back to
 canvas, Escape with nothing selected and the browser's history leave it as they leave a board.
 Layers on a Stage lists the Stage's pages alone; **Show all layers** (`showAllLayers`) lists the
