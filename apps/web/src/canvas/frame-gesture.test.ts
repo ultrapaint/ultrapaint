@@ -286,6 +286,29 @@ describe("a frame gesture", () => {
     expect(saved()).toEqual([{ [home.path]: { ...start, x: 30, y: 41 } }]);
   });
 
+  it("begins nothing on a press of the right button, so the name's context menu is its own, not the canvas's", () => {
+    const captured: number[] = [];
+    const prevented: string[] = [];
+    beginFrameGesture(
+      {
+        ...press(0, 0),
+        button: 2,
+        currentTarget: {
+          closest: () => ({
+            setPointerCapture: (id: number) => captured.push(id),
+          }),
+        } as unknown as EventTarget,
+        preventDefault: () => prevented.push("default"),
+        stopPropagation: () => prevented.push("propagation"),
+      },
+      home.id,
+      "move"
+    );
+    expect(captured).toEqual([]);
+    expect(prevented).toEqual([]);
+    expect(listeners.size).toBe(0);
+  });
+
   it("pressed again before the last move's release came, starts from where the frame was, not where it was drawn", async () => {
     beginFrameGesture(press(0, 0), home.id, "move");
     fire("pointermove", 100, 100);

@@ -522,7 +522,9 @@ export const beginSpacingDrag = (
 /**
  * A press on a frame's name (`move`) or corner (`resize`) begins its gesture, and selects the
  * frame. A node on the canvas moved by its name is dragged; a locked one is only selected. A press
- * of the middle button, or with Space held or the Pan tool, is left to the canvas, which pans.
+ * of the middle button, or with Space held or the Pan tool, is left to the canvas, which pans. A
+ * press of the right button begins nothing: the pointer it would hold for the canvas would take
+ * the context menu event from the name, and the canvas's menu would open instead of the frame's.
  */
 export const beginFrameGesture = (
   e: Press,
@@ -531,7 +533,7 @@ export const beginFrameGesture = (
   corner: Corner = "se"
 ) => {
   const { mode, spacePan } = useEditor.getState();
-  if (e.button === 1 || spacePan || mode === "pan") {
+  if (e.button !== 0 || spacePan || mode === "pan") {
     return;
   }
   e.preventDefault();
