@@ -21,6 +21,7 @@ import type {
   FrameView,
   Page,
   PageDefaults,
+  SavedAnimation,
   ViewportPreset,
 } from "@ultrapaint/contracts/pages";
 import { useMemo } from "react";
@@ -191,8 +192,12 @@ export const computeFrames = (
   return placeViews(frames);
 };
 
-/** A save of a canvas's frames the server has not answered yet: the frames it sent, by path. */
+/**
+ * A save of a canvas's layout the server has not answered yet: the frames it sent, by path, or
+ * the canvas's whole list of saved animations (ADR 0012).
+ */
 interface Save {
+  readonly animations?: readonly SavedAnimation[];
   readonly canvas: string;
   readonly done: Promise<void>;
   readonly frames: Readonly<Record<string, FrameLayout>>;
@@ -201,17 +206,61 @@ interface Save {
 const saving = new Set<Save>();
 
 /**
- * `layout` with the frames whose saves are in flight as the editor sent them, the latest sent
- * of a page winning: what the server will have once it answers. The same layout when none are.
+ * `layout` with the frames and the saved animations whose saves are in flight as the editor sent
+ * them, the latest sent winning: what the server will have once it answers. The same layout when
+ * none are.
  */
 const withSaving = (canvas: string, layout: CanvasLayout): CanvasLayout => {
   const sent = [...saving].filter((save) => save.canvas === canvas);
-  return sent.length === 0
-    ? layout
-    : {
-        ...layout,
-        frames: Object.assign({}, layout.frames, ...sent.map((s) => s.frames)),
-      };
+  if (sent.length === 0) {
+    return layout;
+  }
+  const animations = sent.findLast((s) => s.animations)?.animations;
+  return {
+    ...layout,
+    ...(animations && {
+      animations: animations.length > 0 ? animations : undefined,
+    }),
+    frames: Object.assign({}, layout.frames, ...sent.map((s) => s.frames)),
+  };
+};
+
+/**
+ * Saves the canvas's saved animations as `animations`, one undo step named `label`, the editor's
+ * layout already showing them. A layout pushed before the server answers keeps them; a save the
+ * server turns away is reported, and the canvas's layout read again as saved.
+ */
+export const saveAnimations = (
+  canvas: string,
+  animations: readonly SavedAnimation[],
+  label: string
+) => {
+  const send = async () => {
+    try {
+      await api().request("canvas.setAnimations", {
+        animations,
+        canvas,
+        label,
+      });
+    } catch (error) {
+      saving.delete(save);
+      reportError(error);
+      await readAgain(canvas);
+    } finally {
+      saving.delete(save);
+    }
+  };
+  const save: Save = { animations, canvas, done: send(), frames: {} };
+  saving.add(save);
+};
+
+/** The canvas's layout read again as saved, what is still on its way to the server kept. */
+const readAgain = async (canvas: string) => {
+  try {
+    applyLayout(canvas, await api().request("canvas.get", { canvas }));
+  } catch (error) {
+    reportError(error);
+  }
 };
 
 /**
