@@ -126,12 +126,36 @@ export const PageDefaults = Schema.Struct({
 });
 export type PageDefaults = typeof PageDefaults.Type;
 
+/** A press of a saved animation: an element of the page the animation is on, pressed. */
+export const SavedPress = Schema.Struct({
+  /** Milliseconds after the part before it ends: the entrance, or the press before it. */
+  after: Schema.optional(Schema.Number.check(Schema.isGreaterThanOrEqualTo(0))),
+  /** The id of the element pressed, on the page the animation is on by then. */
+  node: Schema.String.check(Schema.isMinLength(1)),
+});
+export type SavedPress = typeof SavedPress.Type;
+
+/**
+ * A saved animation (ADR 0012): a named path through the canvas's pages, a start page and the
+ * presses that follow, each playing what the design says it plays. Made in the editor.
+ */
+export const SavedAnimation = Schema.Struct({
+  id: Schema.String.check(Schema.isMinLength(1)),
+  name: Schema.String,
+  presses: Schema.Array(SavedPress),
+  /** The page it starts on, by its path inside the canvas, as a link names it. */
+  start: Schema.String.check(Schema.isMinLength(1)),
+});
+export type SavedAnimation = typeof SavedAnimation.Type;
+
 /**
  * Contents of `<canvas>/canvas.json`, the file that makes a directory a canvas: its name, where
  * the pages' frames sit and which URL each page serves, both keyed by the page's path inside the
  * canvas, and the nodes placed on the canvas beside the pages, each at its own `x` and `y`.
  */
 export const CanvasLayout = Schema.Struct({
+  /** Its saved animations, in the order they are listed; absent when it has none. */
+  animations: Schema.optional(Schema.Array(SavedAnimation)),
   /** What every page of the canvas is drawn in; the stylesheet's own defaults when absent. */
   defaults: Schema.optional(PageDefaults),
   frames: Schema.Record(Schema.String, FrameLayout),

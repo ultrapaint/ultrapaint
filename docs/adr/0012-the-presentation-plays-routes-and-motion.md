@@ -42,7 +42,38 @@ there from a time of the run, and the pose of each element at any time of it (`s
 A run is built from the animation's parts (`partsOf`), each a trigger on a page; an animation has
 one part, its own trigger on its page. The Stage, the timeline and the player draw from the run
 and keep no timing of their own, so an animation that passes through several pages is the same
-shape as an entrance.
+shape as an entrance. Where a link leads and what a saved animation holds reach `runOf` as the
+canvas's `RunLinks`, so the module stays pure.
+
+## A page change is the link's, and a saved animation is a path through the pages
+
+How the page changes when a link to a page of the canvas is followed is the linking node's
+`pageChange`: a cut when left out, a `fade`, a `push` with a `direction` (the next page coming in
+from the side opposite, `left` by default) or a `morph` of `pairs`, over a `transition` (an ease of
+400 ms when left out). It sits on the link because a link is where a page changes, and it is the
+same at every breakpoint. A link that is followed back or leaves the canvas has none. One pure
+module turns it into the pose of the leaving and the coming page at any progress
+(`page-change`, `changePoseAt`); a morph plays as a fade until its matching lands. In a run a page
+change is a segment of its own between the leaving page's exit and the next page's entrance, a
+cut one of no length. The Presentation tab sets it in **Page change**, for a link to a page only;
+morph is offered there only once it is set.
+
+A **saved animation** is canvas.json's `animations`: an `id`, a `name`, a `start` page by its path
+as a link names it (so moving or renaming the page carries it, as links are carried) and its
+`presses`, each an element's id and `after`, the milliseconds after the part before it ends. It
+plays the start page's entrance, then each press: the press's tracks and, where the element links
+to a page, the page's exit, the page change and the next page's entrance. A press without a link
+stays on its page. A saved animation keeps nothing the pages already say, so tuning a track tunes
+every animation that plays it. Animations lists them above the canvas's own; new, rename, delete,
+adding a press by selecting an element on the page last reached, removing one and moving one on
+the timeline each write the whole list as one undo step (`canvas.setAnimations`). A saved
+animation that moves nothing still plays its pages.
+
+Its Stage puts a **player frame** first: a frame as large as the start page drawing each page as a
+picture, posed as the run says at the timeline's time, so the path is watched as the app would
+show it, its pages beside it as on any Stage. The player frame takes no selection. Its timeline has a
+row per page change and a marker per press on the ruler, dragged in steps of 10 ms for its
+`after`.
 
 ## One spring draws the same curve in the editor, Reanimated and Motion
 
@@ -108,3 +139,8 @@ exit, Reanimated's `exiting` layout animation and Motion's `exit` inside `Animat
 field animated through its own stops on the track that holds it. An exit animates styles only, a
 text's words left out of it; Reanimated's `exiting` leaves out a repeat's gap, and Motion's `exit`
 a spring's stops, since it springs between two values only.
+
+A page change is written beside the link: for the web as a View Transition
+(`document.startViewTransition` with the change's type and the `::view-transition` keyframes over
+the same curve), and for Reanimated as the next screen's `entering` and the leaving one's
+`exiting` (`page-change-code`). The Code tab shows it on a node that has one.

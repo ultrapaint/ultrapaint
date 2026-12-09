@@ -234,6 +234,52 @@ export const Animations = Schema.Union([
     'How the element moves when its trigger sets it off (`on`: its page entering when left out, "leave", or {"press": "<id>"}), its delay counted from it, from `from` to `to`, each its designed state where left out: {"from": {"y": 24, "opacity": 0}, "transition": {"type": "spring", "duration": 500, "bounce": 0.2}, "delay": 120}. Chain elements by their delays. A list moves one element on several transitions at once (opacity on an ease while it springs up, x and y on two curves for an arc) or one after another; where two move the same field, the one that started last holds it.',
 });
 
+/** How one page becomes the next when a link is followed (ADR 0012). */
+export const PageChangeStyle = Schema.Literals([
+  "cut",
+  "fade",
+  "push",
+  "morph",
+]);
+export type PageChangeStyle = typeof PageChangeStyle.Type;
+
+/** Which way a push moves the pages: the new page comes in moving that way. */
+export const PushDirection = Schema.Literals(["left", "right", "up", "down"]);
+export type PushDirection = typeof PushDirection.Type;
+
+/**
+ * How the page changes when the node's link to another page of the canvas is followed: kept on the
+ * node beside its `link`, the same at every breakpoint. Ignored on a node that leads to no page.
+ */
+export const PageChange = Schema.Struct({
+  direction: Schema.optional(
+    PushDirection.annotate({
+      description:
+        'A push\'s way: "left" (the default) moves the new page in from the right, pushing the old one out to the left, as going forward; "right" as going back; "up" and "down" from below and from above.',
+    })
+  ),
+  pairs: Schema.optional(
+    Schema.Record(Schema.String, Schema.String).annotate({
+      description:
+        'A morph\'s pairs, each the id of an element of this page to the id of the element of the next page it becomes: {"card": "hero"}. Over the elements matched by the same id, or else by the same name and type.',
+    })
+  ),
+  style: PageChangeStyle.annotate({
+    description:
+      '"cut": the next page shows at once; "fade": it fades in over the old one; "push": it slides in, pushing the old one out (`direction`); "morph": the elements both pages share move from where they were to where they land, the rest fading.',
+  }),
+  transition: Schema.optional(
+    Transition.annotate({
+      description:
+        "How the change moves, as a track's transition: a spring, an ease or an instant. An ease of 400 ms when left out; a cut takes none.",
+    })
+  ),
+}).annotate({
+  description:
+    'How the page changes when this node\'s link to a page of the canvas is followed, after the leaving page\'s exit tracks and before the next page\'s entrance: {"style": "push", "direction": "left", "transition": {"type": "spring", "duration": 450, "bounce": 0}}. Left out, a cut. Only on a node whose `link` names a page.',
+});
+export type PageChange = typeof PageChange.Type;
+
 export type AnimationPose = typeof AnimationPose.Type;
 export type Bezier = typeof Bezier.Type;
 export type Transition = typeof Transition.Type;

@@ -1,19 +1,24 @@
 /**
  * What the Animations place lists (ADR 0012): each animation of a canvas, an item with a Stage
- * and a timeline: each page's entrance, each press on it that moves something, and its exit. Its
- * timing is the animation's run (design-document's `animation-run`). On the page canvas the place
- * plays the page the selection is in, or the page the editor is on.
+ * and a timeline: its saved animations, each a start page and the presses that follow, then each
+ * page's entrance, each press on it that moves something, and its exit. Its timing is the
+ * animation's run (design-document's `animation-run`). On the page canvas the place plays the
+ * page the selection is in, or the page the editor is on.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
-import type { Page } from "@ultrapaint/contracts/pages";
+import type { Page, SavedAnimation } from "@ultrapaint/contracts/pages";
 import type { Track } from "@ultrapaint/design-document/animation";
 import {
   type AnimationRef,
   animationKey,
   animationsOfPage,
+  pageSegmentsOf,
+  pathOf,
   type Run,
+  type RunLinks,
   runOf,
+  savedOf,
 } from "@ultrapaint/design-document/animation-run";
 import { findNode, nodeLabel } from "@ultrapaint/design-document/tree";
 import { drawnRootOf, useDocuments } from "../state/documents.ts";
@@ -47,6 +52,8 @@ export const animationLabel = (
       return "Entrance";
     case "exit":
       return "Exit";
+    case "saved":
+      return "Animation";
     default: {
       const pressed = root ? findNode(root, animation.node) : undefined;
       return `Press ${pressed ? nodeLabel(pressed) : "a removed element"}`;
@@ -78,11 +85,91 @@ export const animationItemsOf = (
               label: animationLabel(animation, root),
               page,
               run,
-              tracks: run.segments.flatMap((s) => s.tracks),
+              tracks: pageSegmentsOf(run).flatMap((s) => s.tracks),
             },
           ]
         : [];
     });
+  });
+
+/** A press of a saved animation, as the place lists it. */
+export interface SavedPressItem {
+  /** Its place in the saved animation's presses. */
+  readonly index: number;
+  /** "Press Buy". */
+  readonly label: string;
+  readonly node: string;
+  /** The page it is pressed on; null for a press the animation no longer reaches. */
+  readonly page: Page | null;
+}
+
+/** A saved animation, as the place lists it. */
+export interface SavedItem {
+  readonly animation: SavedAnimation;
+  /** What the URL and the Stage name it by (`animationKey`). */
+  readonly key: string;
+  /**
+   * The page its last press leaves it on, where the next press is added; null when a press leads
+   * out of the canvas's pages (back, another site) or its start is gone.
+   */
+  readonly last: Page | null;
+  readonly presses: readonly SavedPressItem[];
+  /** The page it starts on; null when it is gone. */
+  readonly start: Page | null;
+}
+
+/**
+ * The saved animations of the canvas whose pages are `pages`, each press on the page the presses
+ * before it led to, read as `docs` holds the pages.
+ */
+export const savedItemsOf = (
+  animations: readonly SavedAnimation[],
+  pages: readonly Page[],
+  docs: Readonly<Record<string, DocumentState>>,
+  links: RunLinks
+): SavedItem[] =>
+  animations.map((animation) => {
+    const pageOf = (id: string | null) =>
+      pages.find((p) => p.id === id) ?? null;
+    const rootOf = (id: string) => docs[id]?.root;
+    const path = links.saved(animation.id);
+    const start = pageOf(path?.start ?? null);
+    const steps = path ? pathOf(path, rootOf, links) : [];
+    let last: Page | null = start;
+    for (const step of steps) {
+      const root = rootOf(step.page);
+      const leads = root ? findNode(root, step.node)?.link : undefined;
+      if (step.to !== null) {
+        last = pageOf(step.to);
+      } else if (leads) {
+        // Back, or another site: the animation ends there.
+        last = null;
+      }
+    }
+    return {
+      animation,
+      key: animationKey(savedOf(animation.id)),
+      last,
+      presses: animation.presses.map((press, index) => {
+        const step = steps[index];
+        // One not reached is named from whichever page has its element.
+        const root = step
+          ? rootOf(step.page)
+          : pages
+              .map((p) => rootOf(p.id))
+              .find((r) => r && findNode(r, press.node));
+        return {
+          index,
+          label: animationLabel(
+            { kind: "press", node: press.node, page: step?.page ?? "" },
+            root
+          ),
+          node: press.node,
+          page: step ? pageOf(step.page) : null,
+        };
+      }),
+      start,
+    };
   });
 
 /** The word each moved field is said with, in the order they are said. */

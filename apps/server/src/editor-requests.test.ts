@@ -305,6 +305,62 @@ describe("the editor's requests on a project", () => {
     })
   );
 
+  const checkout = {
+    id: "a1",
+    name: "Sign in animation",
+    presses: [{ after: 400, node: "submit" }, { node: "next" }],
+    start: "sign-in.page.json",
+  };
+
+  inProject(
+    "writes a canvas's saved animations as one undo step (ADR 0012)",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        yield* signIn;
+        yield* client["canvas.setAnimations"]({
+          animations: [checkout],
+          canvas: "",
+          label: "New animation",
+        });
+        yield* client["canvas.setAnimations"]({
+          animations: [],
+          canvas: "",
+          label: "Delete animation",
+        });
+        const deleted = yield* client["canvas.get"]({ canvas: "" });
+        assert.isUndefined(deleted.animations);
+        yield* client["edit.undo"]();
+        const back = yield* client["canvas.get"]({ canvas: "" });
+        assert.deepStrictEqual(back.animations, [checkout]);
+      }),
+    30_000
+  );
+
+  inProject(
+    "keeps a saved animation on its start page when the page is renamed (ADR 0012)",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        yield* signIn;
+        yield* client["canvas.setAnimations"]({
+          animations: [checkout],
+          canvas: "",
+          label: "New animation",
+        });
+        yield* client["pages.rename"]({
+          id: "sign-in.page.json",
+          name: "Log in",
+        });
+        const renamed = yield* client["canvas.get"]({ canvas: "" });
+        assert.deepStrictEqual(
+          renamed.animations?.map((a) => a.start),
+          ["log-in.page.json"]
+        );
+      }),
+    30_000
+  );
+
   // Signed with the fixture's git user.
   inGitProject("keeps comments beside the canvas, resolved or not", () =>
     Effect.gen(function* () {

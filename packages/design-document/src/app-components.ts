@@ -306,6 +306,7 @@ const PLACEMENT = [
   "minHeight",
   "minWidth",
   "name",
+  "pageChange",
   "slot",
   "width",
   "x",

@@ -5,7 +5,7 @@
  * and every change to it is one of the operations at the end of this file (ADR 0009).
  */
 import { Schema } from "effect";
-import { Animations } from "./animation.ts";
+import { Animations, PageChange } from "./animation.ts";
 import { Json, type JsonValue } from "./base.ts";
 import { APP_FROM, SYSTEM_FROM } from "./component-names.ts";
 
@@ -251,6 +251,11 @@ interface BoxFields {
   /** The point it turns and scales about; its centre when absent. */
   readonly origin?: Origin | undefined;
   readonly padding?: Padding | undefined;
+  /**
+   * How the page changes when its `link` to a page of the canvas is followed (ADR 0012): a cut
+   * when absent.
+   */
+  readonly pageChange?: PageChange | undefined;
   readonly radius?: Length | undefined;
   /** Degrees it is turned clockwise about its origin, as designed (CSS `rotate`). */
   readonly rotate?: number | undefined;
@@ -297,6 +302,7 @@ type Fixed =
   | "link"
   | "locked"
   | "name"
+  | "pageChange"
   | "role"
   | "runs"
   | "slot"
@@ -477,6 +483,7 @@ const boxFields = {
   order: Schema.optional(Schema.Int),
   origin: Schema.optional(Origin),
   padding: Schema.optional(Padding),
+  pageChange: Schema.optional(PageChange),
   radius: Schema.optional(Length),
   rotate: Schema.optional(
     Schema.Number.annotate({
@@ -521,6 +528,7 @@ const {
   link: _link,
   locked: _locked,
   name: _name,
+  pageChange: _pageChange,
   slot: _slot,
   x: _x,
   y: _y,

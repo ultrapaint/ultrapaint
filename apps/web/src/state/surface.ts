@@ -30,6 +30,7 @@ import {
 import { clearCanvasPicks } from "./canvas-picks.ts";
 import { useComments } from "./comments.ts";
 import { type Mode, useEditor } from "./editor.ts";
+import { frameRefOf } from "./frame-ref.ts";
 import { leaveIsolation } from "./isolation.ts";
 import { toPageCanvas } from "./location.ts";
 import { pageCanvasFrames } from "./page-layout.ts";
@@ -174,8 +175,10 @@ const stageSurface = (): Surface => ({
   },
   rightPanel: "tabs",
   selectedIn: () => undefined,
-  // Only in a frame it draws: a page's own, not one of its views.
-  takesSelection: (frame) => Object.hasOwn(useBoard.getState().frames, frame),
+  // Only in a frame it draws a page in: a page's own, not one of its views nor the player.
+  takesSelection: (frame) =>
+    Object.hasOwn(useBoard.getState().frames, frame) &&
+    frameRefOf(frame).kind === "page",
 });
 
 const surfaceOf = (open: ViewPlace | null): Surface => {

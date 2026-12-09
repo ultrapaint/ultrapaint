@@ -5,15 +5,23 @@ import {
   animationKey,
   animationOfKey,
   animationsOfPage,
+  changesOf,
   entranceOf,
   exitOf,
   inRun,
+  inViewAt,
+  pageSegmentsOf,
   pagesOfAnimation,
   pressOf,
+  type Run,
   runOf,
+  savedOf,
   segmentPoseAt,
   stillIn,
 } from "./animation-run.ts";
+
+/** A run's segments on pages; none for no run. */
+const pagesIn = (run: Run | null) => (run ? pageSegmentsOf(run) : []);
 
 const fading = (id: string, delay = 0, children: DesignNode[] = []) =>
   ({
@@ -83,8 +91,8 @@ describe("pagesOfAnimation", () => {
 describe("runOf an entrance", () => {
   it("plays its page's tracks as one segment from the start, as long as its timeline", () => {
     const run = runOf(entranceOf(HOME), rootOf);
-    expect(run?.segments).toHaveLength(1);
-    const [segment] = run?.segments ?? [];
+    expect(pagesIn(run)).toHaveLength(1);
+    const [segment] = pagesIn(run);
     expect(segment).toMatchObject({ kind: "page", page: HOME, start: 0 });
     expect(segment?.tracks.map((t) => t.id)).toEqual(["card", "title"]);
     expect(segment?.length).toBe(500);
@@ -100,7 +108,7 @@ describe("runOf an entrance", () => {
 
 describe("inRun", () => {
   it("places a track in its run from its segment's start", () => {
-    const [segment] = runOf(entranceOf(HOME), rootOf)?.segments ?? [];
+    const [segment] = pagesIn(runOf(entranceOf(HOME), rootOf));
     const title = segment?.tracks.find((t) => t.id === "title");
     expect(
       segment && title && inRun({ ...segment, start: 1000 }, title)
@@ -110,7 +118,7 @@ describe("inRun", () => {
 
 describe("segmentPoseAt", () => {
   const run = runOf(entranceOf(HOME), rootOf);
-  const [segment] = run?.segments ?? [];
+  const [segment] = pagesIn(run);
   const resolved = [
     resolveAnimation(
       {
@@ -137,13 +145,13 @@ describe("segmentPoseAt", () => {
 
 describe("stillIn", () => {
   it("names the outermost nodes the segment moves nothing of, around what moves", () => {
-    const [segment] = runOf(entranceOf(HOME), rootOf)?.segments ?? [];
+    const [segment] = pagesIn(runOf(entranceOf(HOME), rootOf));
     expect(segment && stillIn(segment, home)).toEqual(["logo", "footer"]);
   });
 
   it("leaves alone what is inside a moving node", () => {
     const page = pageWith([fading("card", 0, [still("label")])]);
-    const [segment] = runOf(entranceOf("p"), () => page)?.segments ?? [];
+    const [segment] = pagesIn(runOf(entranceOf("p"), () => page));
     expect(segment && stillIn(segment, page)).toEqual([]);
   });
 });
@@ -205,8 +213,8 @@ describe("runOf a press and an exit", () => {
 
   it("plays the tracks a press sets off, from the press, as their own segment", () => {
     const pressed = run(pressOf(CART, "buy"));
-    expect(pressed?.segments).toHaveLength(1);
-    const [segment] = pressed?.segments ?? [];
+    expect(pagesIn(pressed)).toHaveLength(1);
+    const [segment] = pagesIn(pressed);
     expect(segment).toMatchObject({
       on: { kind: "press", node: "buy" },
       page: CART,
@@ -221,10 +229,10 @@ describe("runOf a press and an exit", () => {
 
   it("plays only the entering tracks in an entrance, and the leaving ones in an exit", () => {
     expect(
-      run(entranceOf(CART))?.segments.flatMap((s) => s.tracks.map((t) => t.id))
+      pagesIn(run(entranceOf(CART))).flatMap((s) => s.tracks.map((t) => t.id))
     ).toEqual(["title"]);
     const left = run(exitOf(CART));
-    expect(left?.segments.flatMap((s) => s.tracks.map((t) => t.id))).toEqual([
+    expect(pagesIn(left).flatMap((s) => s.tracks.map((t) => t.id))).toEqual([
       "list",
     ]);
     expect(left?.length).toBe(350);
@@ -235,7 +243,7 @@ describe("runOf a press and an exit", () => {
   });
 
   it("dims what the press does not move, the entrance's movers among them", () => {
-    const [segment] = run(pressOf(CART, "buy"))?.segments ?? [];
+    const [segment] = pagesIn(run(pressOf(CART, "buy")));
     expect(segment && stillIn(segment, cart)).toEqual([
       "title",
       "buy",
@@ -243,6 +251,183 @@ describe("runOf a press and an exit", () => {
       "menu",
       "sheet",
       "list",
+    ]);
+  });
+});
+
+const BAG = "main/bag.page.json";
+const PAID = "main/paid.page.json";
+const RECEIPT = "main/receipt.page.json";
+
+/** A node leading to `link`, changing the page as `pageChange` says. */
+const linking = (id: string, link: string, pageChange?: unknown) =>
+  ({ children: [], id, link, pageChange, type: "group" }) as DesignNode;
+
+const bag = pageWith([
+  fading("title"),
+  still("note"),
+  linking("buy", "paid.page.json", {
+    style: "push",
+    transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+  }),
+  fadingOn("toast", { press: "buy" }, 100),
+  fadingOn("list", "leave", 50),
+  linking("help", "https://example.com"),
+]);
+
+const paid = pageWith([
+  fading("hero"),
+  linking("next", "/receipt", {
+    style: "fade",
+    transition: { duration: 250, type: "ease" },
+  }),
+  linking("done", "back"),
+]);
+
+const receipt = pageWith([fading("total", 100)]);
+
+const trees: Record<string, DesignNode> = {
+  [BAG]: bag,
+  [PAID]: paid,
+  [RECEIPT]: receipt,
+};
+const leadsTo: Record<string, string> = {
+  "/receipt": RECEIPT,
+  "paid.page.json": PAID,
+};
+
+/** The run of a saved animation starting on the bag and pressing `presses` in turn. */
+const savedRun = (presses: { node: string; after?: number }[]) =>
+  runOf(savedOf("checkout"), (page) => trees[page], {
+    pageOfLink: (_page, link) => leadsTo[link] ?? null,
+    saved: (id) => (id === "checkout" ? { presses, start: BAG } : null),
+  });
+
+describe("a saved animation", () => {
+  it("is named by its id, and reads back as it", () => {
+    expect(animationKey(savedOf("checkout"))).toBe("saved:checkout");
+    expect(animationOfKey("saved:checkout")).toEqual(savedOf("checkout"));
+    expect(animationOfKey("saved:")).toBeNull();
+  });
+
+  it("plays its start's entrance, then a press after its wait, the leaving page's exit, the page change and the next page's entrance", () => {
+    const run = savedRun([{ after: 200, node: "buy" }]);
+    expect(
+      run?.segments.map((s) =>
+        s.kind === "page"
+          ? [s.page, s.on.kind, s.start, s.length]
+          : ["change", s.from, s.to, s.start, s.length]
+      )
+    ).toEqual([
+      [BAG, "enter", 0, 300],
+      [BAG, "press", 500, 400],
+      [BAG, "leave", 900, 350],
+      ["change", BAG, PAID, 1250, 200],
+      [PAID, "enter", 1450, 300],
+    ]);
+    expect(run?.length).toBe(1750);
+    expect(run?.pages).toEqual([BAG, PAID]);
+    expect(run?.presses).toEqual([
+      { after: 200, at: 500, index: 0, node: "buy", page: BAG },
+    ]);
+  });
+
+  it("goes on across three pages, each press timed from the end of the part before it", () => {
+    const run = savedRun([{ after: 200, node: "buy" }, { node: "next" }]);
+    expect(run?.pages).toEqual([BAG, PAID, RECEIPT]);
+    expect(run?.presses.map((p) => [p.node, p.page, p.at])).toEqual([
+      ["buy", BAG, 500],
+      ["next", PAID, 1750],
+    ]);
+    const changes = run ? changesOf(run) : [];
+    expect(changes.map((c) => [c.from, c.to, c.start, c.length])).toEqual([
+      [BAG, PAID, 1250, 200],
+      [PAID, RECEIPT, 1750, 250],
+    ]);
+    // The receipt's entrance counts its delay from its own start.
+    const last = run?.segments.at(-1);
+    expect(last).toMatchObject({ page: RECEIPT, start: 2000 });
+    expect(run?.length).toBe(2400);
+  });
+
+  it("stays on its page for a press that leads nowhere, and ends at one that leads out of the pages", () => {
+    const run = savedRun([
+      { node: "note" },
+      { node: "help" },
+      { after: 100, node: "buy" },
+    ]);
+    expect(run?.pages).toEqual([BAG]);
+    expect(run?.presses.map((p) => p.node)).toEqual(["note", "help"]);
+    expect(run && changesOf(run)).toEqual([]);
+    expect(
+      pagesOfAnimation(savedOf("checkout"), (page) => trees[page], {
+        pageOfLink: (_page, link) => leadsTo[link] ?? null,
+        saved: () => ({ presses: [{ node: "help" }], start: BAG }),
+      })
+    ).toEqual([BAG]);
+  });
+
+  it("keeps a cut as a page change of no length, which a person sees at once", () => {
+    const cutting = pageWith([linking("go", "paid.page.json")]);
+    const run = runOf(savedOf("s"), (page) => (page === BAG ? cutting : paid), {
+      pageOfLink: (_page, link) => leadsTo[link] ?? null,
+      saved: () => ({ presses: [{ after: 300, node: "go" }], start: BAG }),
+    });
+    const [change] = run ? changesOf(run) : [];
+    expect(change).toMatchObject({ length: 0, start: 300 });
+    expect(run && inViewAt(run, 299).map((v) => v.page)).toEqual([BAG]);
+    expect(run && inViewAt(run, 300).map((v) => v.page)).toEqual([PAID]);
+  });
+
+  it("shows the page it is on, and both pages while one changes into the next", () => {
+    const run = savedRun([{ after: 200, node: "buy" }]);
+    if (!run) {
+      throw new Error("no run");
+    }
+    expect(inViewAt(run, 1000)).toEqual([
+      { page: BAG, pose: { opacity: 1, x: 0, y: 0 } },
+    ]);
+    // Halfway through the push, on a straight curve.
+    expect(inViewAt(run, 1350)).toEqual([
+      { page: BAG, pose: { opacity: 1, x: -0.5, y: 0 } },
+      { page: PAID, pose: { opacity: 1, x: 0.5, y: 0 } },
+    ]);
+    expect(inViewAt(run, 1500).map((v) => v.page)).toEqual([PAID]);
+  });
+
+  it("plays its pages and presses when nothing on them moves", () => {
+    const quiet = pageWith([
+      { id: "note", role: "paragraph", text: "Hi", type: "text" } as DesignNode,
+    ]);
+    const played = runOf(savedOf("s"), () => quiet, {
+      pageOfLink: () => null,
+      saved: () => ({ presses: [{ after: 600, node: "note" }], start: BAG }),
+    });
+    expect(played?.segments).toEqual([]);
+    expect(played?.pages).toEqual([BAG]);
+    expect(played?.length).toBe(600);
+    expect(played?.presses.map((p) => p.at)).toEqual([600]);
+  });
+
+  it("is no run and passes through no page when the canvas has none of its id", () => {
+    expect(
+      runOf(savedOf("gone"), (page) => trees[page], {
+        pageOfLink: () => null,
+        saved: () => null,
+      })
+    ).toBeNull();
+    expect(pagesOfAnimation(savedOf("gone"))).toEqual([]);
+  });
+
+  it("dims on each page what none of the page's parts moves", () => {
+    const run = savedRun([{ after: 200, node: "buy" }]);
+    const onBag = (run ? pageSegmentsOf(run) : []).filter(
+      (s) => s.page === BAG
+    );
+    expect(stillIn({ tracks: onBag.flatMap((s) => s.tracks) }, bag)).toEqual([
+      "note",
+      "buy",
+      "help",
     ]);
   });
 });

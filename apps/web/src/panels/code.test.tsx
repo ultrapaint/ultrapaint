@@ -289,3 +289,67 @@ describe("a page kept as an exploration (ADR 0017)", () => {
     expect(menuItems()).not.toContain("Mark not an exploration");
   });
 });
+
+describe("a link's page change as code (ADR 0012)", () => {
+  const PAID = "paid.page.json";
+  /** Home's title leads to Paid, pushing it in from below. */
+  const leading = (pageChange?: unknown) => {
+    useProject.setState((s) => ({
+      pages: [
+        ...s.pages,
+        {
+          canvas: "main",
+          file: `designs/main/${PAID}`,
+          id: PAID,
+          name: "Paid",
+          path: PAID,
+          route: "/paid",
+        },
+      ],
+    }));
+    useDocuments.setState({
+      docs: {
+        [HOME]: {
+          ...home,
+          root: {
+            children: [
+              { ...text("title"), link: PAID, pageChange },
+              text("lede"),
+            ],
+            id: "home",
+            type: "page",
+          } as DesignNode,
+        },
+      },
+    });
+  };
+  const target = (name: string) => {
+    const found = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[aria-label="Page change code for"] button'
+      ),
+    ].find((b) => b.textContent === name);
+    if (!found) {
+      throw new Error(`No ${name}`);
+    }
+    return found;
+  };
+
+  it("is Reanimated's entering and exiting, or the web's View Transition", async () => {
+    leading({ direction: "up", style: "push" });
+    await selectAndRead("title", 1);
+    expect(container.textContent).toContain("Page change");
+    expect(container.textContent).toContain("SlideInDown");
+
+    act(() => target("Web").click());
+
+    expect(container.textContent).toContain("startViewTransition");
+    expect(container.textContent).toContain('goTo("/paid")');
+  });
+
+  it("is not written for a link with no page change", async () => {
+    leading();
+    await selectAndRead("title", 1);
+    expect(container.textContent).not.toContain("Page change");
+  });
+});

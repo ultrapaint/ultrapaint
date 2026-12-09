@@ -241,6 +241,7 @@ export const FIXED_FIELDS: ReadonlySet<string> = new Set([
   "link",
   "locked",
   "name",
+  "pageChange",
   "role",
   "runs",
   "slot",

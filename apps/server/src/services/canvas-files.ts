@@ -49,6 +49,7 @@ export const parseCanvasText = Effect.fnUntraced(function* (
 const writtenOf = (layout: CanvasLayout): CanvasLayout => {
   const nodes = layout.nodes ?? [];
   const states = layout.states ?? [];
+  const animations = layout.animations ?? [];
   return {
     ...(layout.defaults !== undefined && { defaults: layout.defaults }),
     ...(layout.name !== undefined && { name: layout.name }),
@@ -57,6 +58,7 @@ const writtenOf = (layout: CanvasLayout): CanvasLayout => {
     ...(layout.routes !== undefined && { routes: sortedByKey(layout.routes) }),
     frames: sortedByKey(layout.frames),
     ...(nodes.length > 0 && { nodes }),
+    ...(animations.length > 0 && { animations }),
     version: 1,
   };
 };

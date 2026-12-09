@@ -567,105 +567,25 @@ const RepeatRows = ({
   );
 };
 
-export const AnimationSection = ({
-  frame,
-  node,
-  onShowCode,
+/**
+ * How something moves, in rows of a section: a spring, an ease or instant, its duration, a
+ * spring's bounce and an ease's curve. An animation's transition, and a link's page change.
+ */
+export const TransitionRows = ({
+  onChange,
+  transition: t,
 }: {
-  frame: string;
-  node: DesignNode;
-  /** Opens the code that moves the same way, when the inspector offers it. */
-  onShowCode?: () => void;
+  /** The transition with one field changed, and what the change is called as an undo step. */
+  onChange: (transition: Transition, label: string) => void;
+  transition: Transition;
 }) => {
-  const open = useEditor((s) => s.leftTab === "animations");
-  const [revealed, reveal] = useReveal();
-  const elements = usePageElements(frame);
-  const others = elements.filter((n) => n.id !== node.id);
   const [curveDraft, setCurveDraft] = useState<Bezier | null>(null);
-  const [picked, pick] = useState(0);
-  const all = animationsOf(node.animation);
-  const index = Math.min(picked, Math.max(all.length - 1, 0));
-  const animation = all[index];
-  if (!(animation || open || revealed)) {
-    return null;
-  }
-  /** Writes the animation shown, the others kept. */
-  const write = (next: Animation | null, label: string) =>
-    writeAll(withAnimationAt(node.animation, index, next), label);
-  const action = (
-    <>
-      {animation && onShowCode ? (
-        <IconButton
-          className="text-muted-foreground"
-          onClick={onShowCode}
-          size="icon-sm"
-          tooltip="Code"
-        >
-          <Code2 />
-        </IconButton>
-      ) : null}
-      {animation ? (
-        <SectionAction
-          onClick={() => {
-            pick(all.length);
-            writeAll([...all, newAnimation()], "Add another animation");
-          }}
-          tooltip="Add another animation: its own transition and delay"
-        >
-          <Plus />
-        </SectionAction>
-      ) : null}
-      <AddOrRemove
-        name={all.length > 1 ? `animation ${index + 1}` : "animation"}
-        onAdd={() => {
-          reveal(true);
-          writeAll(newAnimation(), "Add animation");
-        }}
-        onRemove={() => {
-          if (all.length <= 1) {
-            reveal(false);
-          }
-          pick(Math.max(0, index - 1));
-          write(null, "Remove animation");
-        }}
-        present={animation !== undefined}
-      />
-    </>
-  );
-  if (!animation) {
-    return <Section action={action} title="Animation" />;
-  }
-  const t = animation.transition;
   const setTransition = (next: Partial<Transition>, label: string) =>
-    write({ ...animation, transition: { ...t, ...next } }, label);
+    onChange({ ...t, ...next }, label);
   const curve = curveDraft ?? curveOf(t);
   const named = curveName(curve);
-  const also = alsoMoves(animation);
   return (
-    <Section action={action} title="Animation">
-      {all.length > 1 ? (
-        <Row label="">
-          <Segmented<string>
-            aria-label="Which animation"
-            className="w-full"
-            onChange={(v) => {
-              setCurveDraft(null);
-              pick(Number(v));
-            }}
-            options={all.map((_, i) => ({
-              label: String(i + 1),
-              value: String(i),
-            }))}
-            value={String(index)}
-          />
-        </Row>
-      ) : null}
-      <PlaysRow
-        animation={animation}
-        elements={elements}
-        self={node.id}
-        write={write}
-      />
+    <>
       <Row label="Type">
         <Segmented<TransitionType>
           aria-label="How it moves"
@@ -758,6 +678,107 @@ export const AnimationSection = ({
           ))}
         </>
       ) : null}
+    </>
+  );
+};
+
+export const AnimationSection = ({
+  frame,
+  node,
+  onShowCode,
+}: {
+  frame: string;
+  node: DesignNode;
+  /** Opens the code that moves the same way, when the inspector offers it. */
+  onShowCode?: () => void;
+}) => {
+  const open = useEditor((s) => s.leftTab === "animations");
+  const [revealed, reveal] = useReveal();
+  const elements = usePageElements(frame);
+  const others = elements.filter((n) => n.id !== node.id);
+  const [picked, pick] = useState(0);
+  const all = animationsOf(node.animation);
+  const index = Math.min(picked, Math.max(all.length - 1, 0));
+  const animation = all[index];
+  if (!(animation || open || revealed)) {
+    return null;
+  }
+  /** Writes the animation shown, the others kept. */
+  const write = (next: Animation | null, label: string) =>
+    writeAll(withAnimationAt(node.animation, index, next), label);
+  const action = (
+    <>
+      {animation && onShowCode ? (
+        <IconButton
+          className="text-muted-foreground"
+          onClick={onShowCode}
+          size="icon-sm"
+          tooltip="Code"
+        >
+          <Code2 />
+        </IconButton>
+      ) : null}
+      {animation ? (
+        <SectionAction
+          onClick={() => {
+            pick(all.length);
+            writeAll([...all, newAnimation()], "Add another animation");
+          }}
+          tooltip="Add another animation: its own transition and delay"
+        >
+          <Plus />
+        </SectionAction>
+      ) : null}
+      <AddOrRemove
+        name={all.length > 1 ? `animation ${index + 1}` : "animation"}
+        onAdd={() => {
+          reveal(true);
+          writeAll(newAnimation(), "Add animation");
+        }}
+        onRemove={() => {
+          if (all.length <= 1) {
+            reveal(false);
+          }
+          pick(Math.max(0, index - 1));
+          write(null, "Remove animation");
+        }}
+        present={animation !== undefined}
+      />
+    </>
+  );
+  if (!animation) {
+    return <Section action={action} title="Animation" />;
+  }
+  const also = alsoMoves(animation);
+  return (
+    <Section action={action} title="Animation">
+      {all.length > 1 ? (
+        <Row label="">
+          <Segmented<string>
+            aria-label="Which animation"
+            className="w-full"
+            onChange={(v) => pick(Number(v))}
+            options={all.map((_, i) => ({
+              label: String(i + 1),
+              value: String(i),
+            }))}
+            value={String(index)}
+          />
+        </Row>
+      ) : null}
+      <PlaysRow
+        animation={animation}
+        elements={elements}
+        self={node.id}
+        write={write}
+      />
+      <TransitionRows
+        key={index}
+        onChange={(transition, label) =>
+          write({ ...animation, transition }, label)
+        }
+        transition={animation.transition}
+      />
       <Row label="Delay">
         <NumberField
           fine={1}

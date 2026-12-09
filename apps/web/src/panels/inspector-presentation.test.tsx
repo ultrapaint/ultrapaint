@@ -157,3 +157,104 @@ describe("the Presentation tab (ADR 0016)", () => {
     expect(row?.querySelector("button")).toBeNull();
   });
 });
+
+describe("a link's page change (ADR 0012)", () => {
+  const pushing = {
+    direction: "up",
+    style: "push",
+    transition: { duration: 300, type: "ease" },
+  } as const;
+
+  /** Home's title leads to `link`, changing the page as `pageChange` says. */
+  const titleLeading = (link: string, pageChange?: unknown) => {
+    useDocuments.setState({
+      docs: {
+        [DRAFT]: pageDoc(DRAFT, []),
+        [HOME]: pageDoc(HOME, [
+          { ...text("title", link), pageChange } as DesignNode,
+        ]),
+      },
+    });
+    act(() => select({ frame: HOME, nodeId: "title" }));
+  };
+
+  /** The page changes sent, in order. */
+  const sent = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "documents.apply")
+      .flatMap(
+        (c) =>
+          (
+            c.input as {
+              edits: { ops: { set?: { pageChange?: unknown } }[] }[];
+            }
+          ).edits
+      )
+      .flatMap((e) => e.ops)
+      .map((op) => op.set?.pageChange);
+
+  const styleButton = (name: string) => {
+    const found = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[aria-label="Page change"] button'
+      ),
+    ].find((b) => b.textContent === name);
+    if (!found) {
+      throw new Error(`No ${name}`);
+    }
+    return found;
+  };
+
+  beforeEach(() => {
+    fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
+  });
+
+  it("is a cut for a link to a page with none, and sets a fade picked", () => {
+    titleLeading(DRAFT);
+    expect(container.textContent).toContain("Page change");
+    expect(styleButton("Cut").getAttribute("aria-pressed")).toBe("true");
+    // A cut has no timing.
+    expect(container.textContent).not.toContain("Duration");
+
+    act(() => styleButton("Fade").click());
+
+    expect(sent()).toEqual([{ style: "fade" }]);
+  });
+
+  it("shows a push's direction and timing, and sets a cut as no page change", () => {
+    titleLeading("/", pushing);
+    expect(
+      container
+        .querySelector('[aria-label="Push direction"] [aria-pressed="true"]')
+        ?.getAttribute("aria-label") ?? ""
+    ).toContain("Up");
+    expect(container.textContent).toContain("Duration");
+
+    act(() => styleButton("Cut").click());
+
+    expect(sent()).toEqual([null]);
+  });
+
+  it("is not offered for a link that leads to no page: back, or another site", () => {
+    titleLeading("back");
+    expect(container.textContent).not.toContain("Page change");
+    titleLeading("https://example.com");
+    expect(container.textContent).not.toContain("Page change");
+  });
+
+  it("is not offered for a text whose words link, even to a page", () => {
+    const legal = {
+      id: "legal",
+      role: "paragraph",
+      runs: [{ text: "Read the " }, { link: DRAFT, text: "draft" }],
+      text: "Read the draft",
+      type: "text",
+    } as DesignNode;
+    useDocuments.setState({
+      docs: { [DRAFT]: pageDoc(DRAFT, []), [HOME]: pageDoc(HOME, [legal]) },
+    });
+    act(() => select({ frame: HOME, nodeId: "legal" }));
+    expect(rowOf("Goes to")?.textContent).toContain("Its words link");
+    expect(container.textContent).not.toContain("Page change");
+  });
+});

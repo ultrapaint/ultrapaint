@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { springPhysics } from "./animation.ts";
+import { CUT, changeOf } from "./page-change.ts";
+import {
+  reanimatedChangeCode,
+  viewTransitionCode,
+} from "./page-change-code.ts";
+
+/** A spring's easing, as CSS writes it. */
+const LINEAR_RE = /linear\(([^)]*)\)/;
+
+const names = {
+  href: "/paid",
+  page: "Bag",
+  pressed: "Buy",
+  to: "Paid",
+};
+
+const ease = {
+  curve: [0.22, 1, 0.36, 1],
+  duration: 300,
+  type: "ease",
+} as const;
+
+describe("viewTransitionCode", () => {
+  it("navigates alone for a cut", () => {
+    expect(viewTransitionCode(CUT, names)).toBe(
+      [
+        "// Pressing Buy on Bag goes to Paid at once.",
+        'onClick={() => goTo("/paid")}',
+      ].join("\n")
+    );
+  });
+
+  it("starts a View Transition typed for a fade, its CSS timed by the change's ease", () => {
+    const code = viewTransitionCode(
+      changeOf({ style: "fade", transition: ease }),
+      names
+    );
+    expect(code).toContain(
+      'document.startViewTransition({ update: () => goTo("/paid"), types: ["fade"] })'
+    );
+    expect(code).toContain(
+      "html:active-view-transition-type(fade)::view-transition-old(root),"
+    );
+    expect(code).toContain("animation-duration: 300ms;");
+    expect(code).toContain(
+      "animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);"
+    );
+  });
+
+  it("moves both pages' pictures the push's way", () => {
+    const code = viewTransitionCode(
+      changeOf({ direction: "up", style: "push", transition: ease }),
+      names
+    );
+    expect(code).toContain('types: ["push-up"]');
+    expect(code).toContain(
+      "@keyframes push-up-out { to { translate: 0 -100%; } }"
+    );
+    expect(code).toContain(
+      "@keyframes push-up-in { from { translate: 0 100%; } }"
+    );
+    expect(code).toContain(
+      "animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both push-up-in;"
+    );
+  });
+
+  it("draws a spring as a linear() easing that ends at 1 and passes it on a bounce", () => {
+    const code = viewTransitionCode(
+      changeOf({
+        style: "fade",
+        transition: { bounce: 0.4, duration: 400, type: "spring" },
+      }),
+      names
+    );
+    const [, points] = LINEAR_RE.exec(code) as RegExpExecArray;
+    const easing = String(points).split(", ").map(Number);
+    expect(easing[0]).toBe(0);
+    expect(easing.at(-1)).toBe(1);
+    expect(Math.max(...easing)).toBeGreaterThan(1);
+  });
+});
+
+describe("reanimatedChangeCode", () => {
+  it("enters the next screen and exits the page left on the push's slides", () => {
+    const code = reanimatedChangeCode(
+      changeOf({ style: "push", transition: ease }),
+      names
+    );
+    expect(code).toContain(
+      "exiting={SlideOutLeft.duration(300).easing(Easing.bezier(0.22, 1, 0.36, 1))}"
+    );
+    expect(code).toContain(
+      "entering={SlideInRight.duration(300).easing(Easing.bezier(0.22, 1, 0.36, 1))}"
+    );
+  });
+
+  it("springs a fade on the editor's physics", () => {
+    const transition = { bounce: 0.2, duration: 500, type: "spring" } as const;
+    const { damping, stiffness } = springPhysics(transition);
+    const code = reanimatedChangeCode(
+      changeOf({ style: "fade", transition }),
+      names
+    );
+    expect(code).toContain(
+      `entering={FadeIn.springify().damping(${Number(damping.toFixed(2))}).mass(1).stiffness(${Number(stiffness.toFixed(2))})}`
+    );
+  });
+
+  it("writes no layout animation for a cut", () => {
+    expect(reanimatedChangeCode(CUT, names)).not.toContain("Animated.View");
+  });
+});
