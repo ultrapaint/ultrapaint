@@ -152,6 +152,36 @@ describe("segmentPoseAt", () => {
   });
 });
 
+describe("a press of an element that is not on its page", () => {
+  const orphan = pageWith([
+    {
+      animation: {
+        from: { opacity: 0 },
+        on: { press: "gone" },
+        transition: { duration: 200, type: "ease" },
+      },
+      id: "toast",
+      role: "paragraph",
+      text: "Added",
+      type: "text",
+    },
+  ]);
+
+  it("plays nothing, opened on its own", () => {
+    expect(runOf(pressOf(HOME, "gone"), () => orphan)).toBeNull();
+  });
+
+  it("plays nothing in a saved animation, its press still taking its time", () => {
+    const run = runOf(savedOf("s"), () => orphan, {
+      pageOfLink: () => null,
+      saved: () => ({ presses: [{ after: 300, node: "gone" }], start: HOME }),
+    });
+    expect(pagesIn(run)).toEqual([]);
+    expect(run?.presses.map((p) => p.at)).toEqual([300]);
+    expect(run?.length).toBe(300);
+  });
+});
+
 describe("stillIn", () => {
   it("names the outermost nodes the segment moves nothing of, around what moves", () => {
     const [segment] = pagesIn(runOf(entranceOf(HOME), rootOf));

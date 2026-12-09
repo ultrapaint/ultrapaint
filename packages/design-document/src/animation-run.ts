@@ -373,14 +373,19 @@ type Part =
 
 const LEAVING: Trigger = { kind: "leave" };
 
-/** The tracks `on` sets off on page `page`, its root `root`, from `start` ms; null for none. */
+/**
+ * The tracks `on` sets off on page `page`, its root `root`, from `start` ms; null for none, and
+ * for a press of an element the page does not hold, which nothing can press.
+ */
 const segmentAt = (
   page: string,
   on: Trigger,
   root: DesignNode | null | undefined,
   start: number
 ): PageSegment | null => {
-  const tracks = root ? tracksOf(root, on) : [];
+  const pressable =
+    root && (on.kind !== "press" || findNode(root, on.node) !== null);
+  const tracks = pressable ? tracksOf(root, on) : [];
   return tracks.length === 0
     ? null
     : { kind: "page", length: timelineLength(tracks), on, page, start, tracks };
