@@ -326,3 +326,225 @@ describe("a press played on its frame", () => {
     playing?.stop();
   });
 });
+
+describe("an element several parts of a run move", () => {
+  /** A frame drawing `ids`, each an element of its own. */
+  const drawAll = (ids: readonly string[]) => {
+    const root = frameHost();
+    return ids.map((id) => {
+      const el = document.createElement("div");
+      el.setAttribute("data-ed-node", id);
+      root.append(el);
+      return el;
+    });
+  };
+
+  const linear = (duration: number) =>
+    ({ curve: [0, 0, 1, 1], duration, type: "ease" }) as const;
+
+  it("stays at rest before a press that moves it alone, while the entrance plays", () => {
+    // The heading enters; the card moves only when "buy" is pressed, 100 ms after the entrance.
+    const root: DesignNode = {
+      children: [
+        {
+          animation: { from: { opacity: 0 }, transition: linear(400) },
+          children: [],
+          id: "head",
+          type: "group",
+        },
+        {
+          animation: {
+            from: { opacity: 0 },
+            on: { press: "buy" },
+            transition: linear(200),
+          },
+          children: [],
+          id: "card",
+          type: "group",
+        },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const [, card] = drawAll(["head", "card"]);
+    const run = runOf(savedOf("s"), () => root, {
+      pageOfLink: () => null,
+      saved: () => ({ presses: [{ after: 100, node: "buy" }], start: FRAME }),
+    });
+    const playing = run
+      ? playRun(
+          run,
+          (p) => [p],
+          () => root
+        )
+      : null;
+
+    playing?.draw(200);
+    expect(card?.style.opacity).toBe("");
+    // The press at 500: its fade from 0 plays.
+    playing?.draw(500);
+    expect(card?.style.opacity).toBe("0");
+    playing?.stop();
+  });
+
+  it("keeps a field with the entrance until a press's track on it starts, after its delay", () => {
+    const root: DesignNode = {
+      children: [
+        {
+          animation: [
+            { from: { opacity: 0 }, transition: linear(1000) },
+            {
+              delay: 500,
+              on: { press: "buy" },
+              to: { opacity: 0.2 },
+              transition: linear(100),
+            },
+          ],
+          children: [],
+          id: "card",
+          type: "group",
+        },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const [card] = drawAll(["card"]);
+    // As the presentation plays it: the entrance from 0, a press at 100 over it.
+    const tracks = tracksOf(root);
+    const run: Run = {
+      animation: { kind: "entrance", page: FRAME },
+      length: 1000,
+      pages: [FRAME],
+      presses: [],
+      segments: [
+        {
+          kind: "page",
+          length: 1000,
+          on: ENTERING,
+          page: FRAME,
+          start: 0,
+          tracks: tracks.filter((t) => t.trigger.kind === "enter"),
+        },
+        {
+          kind: "page",
+          length: 600,
+          on: { kind: "press", node: "buy" },
+          page: FRAME,
+          start: 100,
+          tracks: tracks.filter((t) => t.trigger.kind === "press"),
+        },
+      ],
+    };
+    const playing = playRun(
+      run,
+      (p) => [p],
+      () => root
+    );
+
+    playing?.draw(300);
+    expect(Number(card?.style.opacity)).toBeCloseTo(0.3);
+    playing?.draw(700);
+    expect(Number(card?.style.opacity)).toBeCloseTo(0.2);
+    playing?.stop();
+  });
+
+  it("counts from its words at rest when scrubbed back past a press that changed them", () => {
+    const root: DesignNode = {
+      children: [
+        {
+          animation: [
+            { from: { count: 0 }, transition: linear(1000) },
+            {
+              on: { press: "buy" },
+              to: { text: "Done" },
+              transition: linear(100),
+            },
+          ],
+          id: "score",
+          role: "paragraph",
+          text: "1,280 pts",
+          type: "text",
+        },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const [score] = drawAll(["score"]);
+    if (score) {
+      score.textContent = "1,280 pts";
+    }
+    const run = runOf(savedOf("s"), () => root, {
+      pageOfLink: () => null,
+      saved: () => ({ presses: [{ node: "buy" }], start: FRAME }),
+    });
+    const playing = run
+      ? playRun(
+          run,
+          (p) => [p],
+          () => root
+        )
+      : null;
+
+    playing?.draw(1200);
+    expect(score?.textContent).toBe("Done");
+    playing?.draw(500);
+    expect(score?.textContent).toBe("640 pts");
+    playing?.stop();
+    expect(score?.textContent).toBe("1,280 pts");
+  });
+
+  it("is at rest again once its page is entered again, though only a press moved it", () => {
+    const AWAY = "main/away.page.json";
+    const home: DesignNode = {
+      children: [
+        {
+          animation: { from: { opacity: 0 }, transition: linear(200) },
+          children: [],
+          id: "head",
+          type: "group",
+        },
+        {
+          animation: {
+            on: { press: "nudge" },
+            to: { x: 40 },
+            transition: linear(100),
+          },
+          children: [],
+          id: "card",
+          type: "group",
+        },
+        { children: [], id: "nudge", type: "group" },
+        { children: [], id: "go", link: AWAY, type: "group" },
+      ],
+      id: "root",
+      type: "page",
+    };
+    const away: DesignNode = {
+      children: [{ children: [], id: "back", link: FRAME, type: "group" }],
+      id: "away",
+      type: "page",
+    };
+    const [, card] = drawAll(["head", "card"]);
+    const rootOf = (p: string) => (p === FRAME ? home : away);
+    const run = runOf(savedOf("s"), rootOf, {
+      pageOfLink: (_from, link) => link,
+      saved: () => ({
+        presses: [
+          { node: "nudge" },
+          { after: 500, node: "go" },
+          { node: "back" },
+        ],
+        start: FRAME,
+      }),
+    });
+    const playing = run ? playRun(run, (p) => [p], rootOf) : null;
+
+    // Entrance 0–200, the nudge 200–300, away at 800: the card at 40 meanwhile.
+    playing?.draw(500);
+    expect(card?.style.translate).toBe("40px 0px");
+    // Away and back: home entered again, its entrance played anew.
+    playing?.draw(run?.length ?? 0);
+    expect(card?.style.translate).toBe("");
+    playing?.stop();
+  });
+});
