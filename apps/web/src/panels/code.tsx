@@ -28,7 +28,7 @@ import {
   nodeKind,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
-import { pageOfLink } from "@ultrapaint/shared/link";
+import { linkTargetOf, pageOfLink } from "@ultrapaint/shared/link";
 import { routeOf } from "@ultrapaint/shared/route";
 import { Check, Code as CodeIcon, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -348,8 +348,10 @@ const PageChangeCode = ({
         : [];
     const write =
       target === "reanimated" ? reanimatedChangeCode : viewTransitionCode;
+    const url = linkTargetOf(node.link);
     return write(change, {
-      href: to.route ?? node.link,
+      // A URL is gone to as written, its parameters with it; a page's file by the page's URL.
+      href: url?.kind === "url" ? url.route : (to.route ?? node.link),
       page: from.name,
       pressed: nodeLabel(node),
       shared,

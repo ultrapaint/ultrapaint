@@ -293,7 +293,10 @@ describe("a page kept as an exploration (ADR 0017)", () => {
 describe("a link's page change as code (ADR 0012)", () => {
   const PAID = "paid.page.json";
   /** Home's title leads to Paid, pushing it in from below. */
-  const leading = (pageChange?: unknown) => {
+  const leading = (
+    pageChange?: unknown,
+    { link = PAID, route = "/paid" } = {}
+  ) => {
     useProject.setState((s) => ({
       pages: [
         ...s.pages,
@@ -303,7 +306,7 @@ describe("a link's page change as code (ADR 0012)", () => {
           id: PAID,
           name: "Paid",
           path: PAID,
-          route: "/paid",
+          route,
         },
       ],
     }));
@@ -312,10 +315,7 @@ describe("a link's page change as code (ADR 0012)", () => {
         [HOME]: {
           ...home,
           root: {
-            children: [
-              { ...text("title"), link: PAID, pageChange },
-              text("lede"),
-            ],
+            children: [{ ...text("title"), link, pageChange }, text("lede")],
             id: "home",
             type: "page",
           } as DesignNode,
@@ -345,6 +345,18 @@ describe("a link's page change as code (ADR 0012)", () => {
 
     expect(container.textContent).toContain("startViewTransition");
     expect(container.textContent).toContain('goTo("/paid")');
+  });
+
+  it("goes to the very URL a link names, its parameters with it", async () => {
+    leading(
+      { direction: "up", style: "push" },
+      { link: "/invoices/42", route: "/invoices/:id" }
+    );
+    await selectAndRead("title", 1);
+
+    act(() => target("Web").click());
+
+    expect(container.textContent).toContain('goTo("/invoices/42")');
   });
 
   it("names for a morph each element both pages share alike on either", async () => {
