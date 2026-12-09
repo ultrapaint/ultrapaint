@@ -293,14 +293,18 @@ export interface PageSegment {
 
 /**
  * A page change of a run: page `from` becoming page `to` once the element `node` of `from` is
- * pressed, from `start` ms of the run, for `length` ms (none for a cut).
+ * pressed, or once the presentation goes back or forward, from `start` ms of the run, for `length`
+ * ms (none for a cut). `reverse` plays it from its end back to its start, `from` the page it had
+ * led to: the presentation going back over it.
  */
 export interface ChangeSegment {
   readonly change: Change;
   readonly from: string;
   readonly kind: "change";
   readonly length: number;
-  readonly node: string;
+  /** The element whose press changes the page; null for back, forward or a link in a text. */
+  readonly node: string | null;
+  readonly reverse?: boolean | undefined;
   readonly start: number;
   readonly to: string;
 }
@@ -317,6 +321,12 @@ export interface PressMark {
   readonly node: string;
   readonly page: string;
 }
+
+/**
+ * What a run is drawn from: the pages it passes through, the first the one it starts on, its
+ * segments, and how long it plays in all. The presentation's run is only this (`stepRun`).
+ */
+export type Played = Pick<Run, "length" | "pages" | "segments">;
 
 /** An animation played: its segments in order, and how long it plays in all. */
 export interface Run {
@@ -349,6 +359,19 @@ type Part =
     };
 
 const LEAVING: Trigger = { kind: "leave" };
+
+/** The tracks `on` sets off on page `page`, its root `root`, from `start` ms; null for none. */
+const segmentAt = (
+  page: string,
+  on: Trigger,
+  root: DesignNode | null | undefined,
+  start: number
+): PageSegment | null => {
+  const tracks = root ? tracksOf(root, on) : [];
+  return tracks.length === 0
+    ? null
+    : { kind: "page", length: timelineLength(tracks), on, page, start, tracks };
+};
 
 /**
  * What an animation plays, in order. An entrance, a press or an exit is its own trigger on its
@@ -433,21 +456,11 @@ export const runOf = (
       const { after, index, node, page } = part.press;
       presses.push({ after, at: start, index, node, page });
     }
-    const root = rootOf(part.page);
-    const tracks = root ? tracksOf(root, part.on) : [];
-    if (tracks.length === 0) {
-      continue;
+    const segment = segmentAt(part.page, part.on, rootOf(part.page), start);
+    if (segment) {
+      segments.push(segment);
+      start += segment.length;
     }
-    const length = timelineLength(tracks);
-    segments.push({
-      kind: "page",
-      length,
-      on: part.on,
-      page: part.page,
-      start,
-      tracks,
-    });
-    start += length;
   }
   // A saved animation plays its pages even where nothing moves: its presses still take time.
   const plays =
@@ -456,11 +469,11 @@ export const runOf = (
 };
 
 /** A run's segments on pages, in order: what moves elements. */
-export const pageSegmentsOf = (run: Run): PageSegment[] =>
+export const pageSegmentsOf = (run: Pick<Run, "segments">): PageSegment[] =>
   run.segments.filter((s): s is PageSegment => s.kind === "page");
 
 /** A run's page changes, in order. */
-export const changesOf = (run: Run): ChangeSegment[] =>
+export const changesOf = (run: Pick<Run, "segments">): ChangeSegment[] =>
   run.segments.filter((s): s is ChangeSegment => s.kind === "change");
 
 /**
@@ -515,15 +528,25 @@ export const stillIn = (
   return out;
 };
 
-/** The two pages of a change at the run's `time`: before it, the old page; after, the new one. */
+/**
+ * The two pages of a change at the run's `time`, `old` the page it leaves and `next` the one it
+ * brings, as the change has them: before it, the old page; after, the new one. Played in reverse,
+ * the change is posed as far from its start as there is left of it, so going back over a push
+ * pushes the other way and its `next` is the page left.
+ */
 export const changePoseIn = (
   segment: ChangeSegment,
   time: number
-): ChangePose =>
-  changePoseAt(
+): ChangePose => {
+  const elapsed = time - segment.start;
+  return changePoseAt(
     segment.change,
-    changeProgress(segment.change, time - segment.start)
+    changeProgress(
+      segment.change,
+      segment.reverse ? segment.length - elapsed : elapsed
+    )
   );
+};
 
 /** A page as a person sees it at a time of a run, and how it is drawn there. */
 export interface PageInView {
@@ -535,10 +558,14 @@ const IN_PLACE: PagePose = { opacity: 1, x: 0, y: 0 };
 
 /**
  * What a person sees of a run at `time`, as its player shows it: the page it is on, or while a
- * page changes both pages, the old one first, each posed by the change. Nothing for a run on no
- * page.
+ * page changes both pages, the one drawn under first, each posed by the change: the old page under
+ * the new one, and going back, the page arrived at under the one left, as the change drew them.
+ * Nothing for a run on no page.
  */
-export const inViewAt = (run: Run, time: number): PageInView[] => {
+export const inViewAt = (
+  run: Pick<Run, "pages" | "segments">,
+  time: number
+): PageInView[] => {
   let [page] = run.pages;
   for (const change of changesOf(run)) {
     if (time < change.start) {
@@ -546,12 +573,111 @@ export const inViewAt = (run: Run, time: number): PageInView[] => {
     }
     if (time < change.start + change.length) {
       const pose = changePoseIn(change, time);
-      return [
-        { page: change.from, pose: pose.old },
-        { page: change.to, pose: pose.next },
-      ];
+      return change.reverse
+        ? [
+            { page: change.to, pose: pose.old },
+            { page: change.from, pose: pose.next },
+          ]
+        : [
+            { page: change.from, pose: pose.old },
+            { page: change.to, pose: pose.next },
+          ];
     }
     page = change.to;
   }
   return page === undefined ? [] : [{ page, pose: IN_PLACE }];
+};
+
+/**
+ * What the presentation does next (ADR 0012): opens on a page; plays a press of `nodes` (the
+ * element pressed and those around it, each its own press) on the page it is on; or goes from
+ * page `from` to page `to`, pressed there on `nodes` or gone back or forward to, by `change`,
+ * played in `reverse` going back over the change that led to `from`.
+ */
+export type Step =
+  | { readonly kind: "open"; readonly page: string }
+  | {
+      readonly kind: "press";
+      readonly nodes: readonly string[];
+      readonly page: string;
+    }
+  | {
+      readonly change: Change;
+      readonly from: string;
+      readonly kind: "go";
+      /** The element whose link is followed; null going back or forward. */
+      readonly node: string | null;
+      readonly nodes: readonly string[];
+      readonly reverse: boolean;
+      readonly to: string;
+    };
+
+/** Where the last of some segments ends, or `from` when they end before it. */
+const endOfAll = (segments: readonly Segment[], from: number) =>
+  Math.max(from, ...segments.map((s) => s.start + s.length));
+
+/**
+ * The presentation's run gone on by `step` at `time` ms of it, the pages read through `rootOf`.
+ * Opening a page plays its entrance from `time`. A press plays the tracks each element pressed
+ * sets off, all from `time`, over what its page still plays (an element drawn by what started
+ * last, as `playRun` draws it). Going to another page plays the press, then once its longest
+ * part is over the leaving page's exit, the page change and the next page's entrance, as a saved
+ * animation's press does; what the run held of other pages is let go, so a page gone back to
+ * enters afresh. Null `played` is the presentation before any page.
+ */
+export const stepRun = (
+  played: Played | null,
+  step: Step,
+  time: number,
+  rootOf: (page: string) => DesignNode | null | undefined
+): Played => {
+  if (step.kind === "open") {
+    const entrance = segmentAt(step.page, ENTERING, rootOf(step.page), time);
+    const segments = entrance ? [entrance] : [];
+    return { length: endOfAll(segments, time), pages: [step.page], segments };
+  }
+  const page = step.kind === "press" ? step.page : step.from;
+  const root = rootOf(page);
+  // What the page still plays, since it was last entered.
+  const kept = (played?.segments ?? []).filter(
+    (s) => s.kind === "page" && s.page === page
+  );
+  const presses = step.nodes.flatMap((node) => {
+    const segment = segmentAt(page, { kind: "press", node }, root, time);
+    return segment ? [segment] : [];
+  });
+  if (step.kind === "press" || step.to === page) {
+    const segments = [...kept, ...presses];
+    return { length: endOfAll(segments, time), pages: [page], segments };
+  }
+  const exit = segmentAt(page, LEAVING, root, endOfAll(presses, time));
+  const start = exit ? exit.start + exit.length : endOfAll(presses, time);
+  const change: ChangeSegment = {
+    change: step.change,
+    from: page,
+    kind: "change",
+    length: changeLength(step.change),
+    node: step.node,
+    start,
+    to: step.to,
+    ...(step.reverse && { reverse: true }),
+  };
+  const entrance = segmentAt(
+    step.to,
+    ENTERING,
+    rootOf(step.to),
+    start + change.length
+  );
+  const segments = [
+    ...kept,
+    ...presses,
+    ...(exit ? [exit] : []),
+    change,
+    ...(entrance ? [entrance] : []),
+  ];
+  return {
+    length: endOfAll(segments, time),
+    pages: [page, step.to],
+    segments,
+  };
 };

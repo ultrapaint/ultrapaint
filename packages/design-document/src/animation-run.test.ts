@@ -17,8 +17,10 @@ import {
   runOf,
   savedOf,
   segmentPoseAt,
+  stepRun,
   stillIn,
 } from "./animation-run.ts";
+import { CUT, changeOf } from "./page-change.ts";
 
 /** A run's segments on pages; none for no run. */
 const pagesIn = (run: Run | null) => (run ? pageSegmentsOf(run) : []);
@@ -428,6 +430,155 @@ describe("a saved animation", () => {
       "note",
       "buy",
       "help",
+    ]);
+  });
+});
+
+/** A run's segments, each as its page, trigger, start and length, or its change's pages. */
+const shapeOf = (played: { segments: Run["segments"] }) =>
+  played.segments.map((s) =>
+    s.kind === "page"
+      ? [s.page, s.on.kind, s.start, s.length]
+      : ["change", s.from, s.to, s.start, s.length]
+  );
+
+const PUSH = changeOf({
+  style: "push",
+  transition: { curve: [0, 0, 1, 1], duration: 200, type: "ease" },
+});
+
+describe("the presentation's run", () => {
+  const read = (page: string) => trees[page];
+
+  it("opens on a page with its entrance, from the time it opens", () => {
+    const played = stepRun(null, { kind: "open", page: PAID }, 0, read);
+    expect(shapeOf(played)).toEqual([[PAID, "enter", 0, 300]]);
+    expect(played.pages).toEqual([PAID]);
+    expect(played.length).toBe(300);
+  });
+
+  it("plays a press over what its page still plays, from the press", () => {
+    const opened = stepRun(null, { kind: "open", page: BAG }, 0, read);
+    const pressed = stepRun(
+      opened,
+      { kind: "press", nodes: ["root", "buy"], page: BAG },
+      150,
+      read
+    );
+    expect(shapeOf(pressed)).toEqual([
+      [BAG, "enter", 0, 300],
+      [BAG, "press", 150, 400],
+    ]);
+    expect(pressed.length).toBe(550);
+  });
+
+  it("goes to another page: the press, then the leaving page's exit, the page change and the next page's entrance", () => {
+    const opened = stepRun(null, { kind: "open", page: BAG }, 0, read);
+    const gone = stepRun(
+      opened,
+      {
+        change: PUSH,
+        from: BAG,
+        kind: "go",
+        node: "buy",
+        nodes: ["buy"],
+        reverse: false,
+        to: PAID,
+      },
+      1000,
+      read
+    );
+    expect(shapeOf(gone)).toEqual([
+      [BAG, "enter", 0, 300],
+      [BAG, "press", 1000, 400],
+      [BAG, "leave", 1400, 350],
+      ["change", BAG, PAID, 1750, 200],
+      [PAID, "enter", 1950, 300],
+    ]);
+    expect(gone.pages).toEqual([BAG, PAID]);
+    expect(gone.length).toBe(2250);
+  });
+
+  it("lets go of the pages left behind, so a page gone back to enters afresh", () => {
+    const there = stepRun(
+      stepRun(null, { kind: "open", page: BAG }, 0, read),
+      {
+        change: PUSH,
+        from: BAG,
+        kind: "go",
+        node: "buy",
+        nodes: [],
+        reverse: false,
+        to: PAID,
+      },
+      400,
+      read
+    );
+    const back = stepRun(
+      there,
+      {
+        change: PUSH,
+        from: PAID,
+        kind: "go",
+        node: null,
+        nodes: [],
+        reverse: true,
+        to: BAG,
+      },
+      1500,
+      read
+    );
+    expect(shapeOf(back)).toEqual([
+      [PAID, "enter", 950, 300],
+      ["change", PAID, BAG, 1500, 200],
+      [BAG, "enter", 1700, 300],
+    ]);
+    expect(back.pages).toEqual([PAID, BAG]);
+  });
+
+  it("cuts at once when the change is a cut, and plays nothing on a page where nothing moves", () => {
+    const quiet = pageWith([still("note")]);
+    const gone = stepRun(
+      null,
+      {
+        change: CUT,
+        from: BAG,
+        kind: "go",
+        node: null,
+        nodes: [],
+        reverse: false,
+        to: PAID,
+      },
+      0,
+      (page) => (page === PAID ? quiet : undefined)
+    );
+    expect(shapeOf(gone)).toEqual([["change", BAG, PAID, 0, 0]]);
+    expect(inViewAt(gone, 0).map((v) => v.page)).toEqual([PAID]);
+  });
+
+  it("plays a change back from its end, the page arrived at drawn under the page left", () => {
+    const back = stepRun(
+      null,
+      {
+        change: PUSH,
+        from: PAID,
+        kind: "go",
+        node: null,
+        nodes: [],
+        reverse: true,
+        to: BAG,
+      },
+      0,
+      () => undefined
+    );
+    // A quarter of the way back along a straight curve: the push three quarters done.
+    const [under, over] = inViewAt(back, 50);
+    expect(under?.page).toBe(BAG);
+    expect(under?.pose.x).toBeCloseTo(-0.75);
+    expect(over?.page).toBe(PAID);
+    expect(over?.pose.x).toBeCloseTo(0.25);
+    expect(inViewAt(back, 200)).toEqual([
+      { page: BAG, pose: { opacity: 1, x: 0, y: 0 } },
     ]);
   });
 });
