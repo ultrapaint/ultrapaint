@@ -2,6 +2,7 @@
 import "../testing/fake-browser.ts";
 import type { DocumentState } from "@ultrapaint/contracts/document";
 import type { Page, SavedAnimation } from "@ultrapaint/contracts/pages";
+import { childrenOf } from "@ultrapaint/design-document/tree";
 import type {
   FrameRuntime,
   Preview,
@@ -259,6 +260,39 @@ describe("a Stage", () => {
     // Never written into the design: the page's document is as it was, and nothing was sent.
     expect(useDocuments.getState().docs[HOME]).toBe(homeDoc);
     expect(fakeApi.calls.map((c) => c.method)).not.toContain("documents.apply");
+  });
+
+  it("dims an element from its opacity at the breakpoint its frame is drawn at", () => {
+    const [hero, title] = homeDoc.root ? childrenOf(homeDoc.root) : [];
+    const atMd = {
+      ...homeDoc,
+      root: {
+        ...homeDoc.root,
+        children: [
+          hero,
+          title,
+          {
+            at: { md: { opacity: 0.2 } },
+            id: "note",
+            opacity: 0.5,
+            role: "paragraph",
+            text: "Hm",
+            type: "text",
+          },
+        ],
+      },
+    } as DocumentState;
+    act(() =>
+      useDocuments.setState({ docs: { [ABOUT]: aboutDoc, [HOME]: atMd } })
+    );
+    const { preview, renders } = fakePreview();
+    act(() => current.set(preview));
+    show(<StageCanvas open={{ item: ENTRANCE, view: "stage" }} />);
+
+    // Home is 1440 wide, past md: the note is drawn at 0.2 there.
+    expect(renders.at(-1)?.request.css).toContain(
+      '[data-ed-node="note"]{opacity:0.06!important}'
+    );
   });
 
   it("draws its page without its stylesheet once it is left", () => {
