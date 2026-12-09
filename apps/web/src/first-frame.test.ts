@@ -11,6 +11,7 @@ import {
 } from "@ultrapaint/contracts/opening";
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vitest";
+import { manualFrames, recordingContext } from "./testing/fake-canvas.ts";
 
 const PAGE = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
@@ -30,8 +31,17 @@ const NOW = Date.UTC(2026, 11, 2, 12);
  */
 const firstFrame = (opening: Opening | null) => {
   const stops: string[] = [];
+  // Its paint layer's drawing, its frames, and its clock on the frames' timeline.
+  const { context, drawn } = recordingContext();
+  const frames = manualFrames();
+  const clock = { now: 1000 };
   const window = new Window({
     settings: {
+      canvasAdapter: {
+        getContext: () => context,
+        toBlob: () => undefined,
+        toDataURL: () => "",
+      } as never,
       disableCSSFileLoading: true,
       // The page's own scripts, the first frame's, run; its module (the editor's code) is not
       // fetched, as it has not arrived yet.
@@ -48,7 +58,12 @@ const firstFrame = (opening: Opening | null) => {
       return NOW;
     }
   };
-  Object.assign(window, { Date: PageDate });
+  Object.assign(window, {
+    cancelAnimationFrame: frames.cancel,
+    Date: PageDate,
+    performance: { now: () => clock.now },
+    requestAnimationFrame: frames.request,
+  });
   if (opening) {
     Object.assign(window, {
       ultrapaintPlatform: {
@@ -80,8 +95,45 @@ const firstFrame = (opening: Opening | null) => {
     document.dispatchEvent(
       new window.KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
     );
-  return { document, pressEscape, steps, stops, text, window };
+  /** The pointer moved to `x`, `y` over the splash, `ms` after the last move. */
+  const pointTo = (x: number, y: number, ms = 16, over = ".splash main") => {
+    clock.now += ms;
+    document.querySelector(over)?.dispatchEvent(
+      new window.PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: x,
+        clientY: y,
+      })
+    );
+  };
+  /** The next frame, drawn at the clock's time. */
+  const nextFrame = () => frames.next(clock.now);
+  return {
+    document,
+    drawn,
+    nextFrame,
+    pointTo,
+    pressEscape,
+    steps,
+    stops,
+    text,
+    window,
+  };
 };
+
+/** The layer React's splash takes up from the first frame (`components/paint-layer.tsx`). */
+interface TakenPaint {
+  readonly last: { readonly x: number; readonly y: number } | null;
+  readonly layer: unknown;
+  readonly strokes: readonly unknown[];
+}
+
+const takeUp = (window: Window) =>
+  (
+    window as unknown as {
+      ultrapaintFirstFramePaint?: { take: () => TakenPaint };
+    }
+  ).ultrapaintFirstFramePaint?.take();
 
 /** A local project's opening as the shell holds it when the editor's page loads. */
 const bikeShop: Opening = reachStep(
@@ -193,5 +245,76 @@ describe("the editor page's first frame", () => {
     expect(text(".splash h1")).toEqual(["Opening the editor"]);
     expect(steps()).toEqual([]);
     expect(text(".splash footer button")).toEqual([]);
+  });
+});
+
+describe("the paint on the editor page's first frame", () => {
+  it("lays a stroke where the pointer moves, as React's splash does, while the editor's code arrives", () => {
+    const { drawn, nextFrame, pointTo } = firstFrame(bikeShop);
+    pointTo(100, 200);
+    pointTo(110, 200);
+    pointTo(120, 210);
+    nextFrame();
+    expect(drawn).toEqual([
+      { from: [100, 200], kind: "line", to: [110, 200] },
+      { from: [110, 200], kind: "line", to: [120, 210] },
+    ]);
+  });
+
+  it("starts a new stroke after a pause", () => {
+    const { drawn, nextFrame, pointTo } = firstFrame(bikeShop);
+    pointTo(100, 200);
+    pointTo(300, 300, 200);
+    nextFrame();
+    expect(drawn).toEqual([]);
+  });
+
+  it("lays no stroke over a button", () => {
+    const { drawn, nextFrame, pointTo } = firstFrame(bikeShop);
+    pointTo(100, 200);
+    pointTo(110, 200, 16, ".splash footer button");
+    nextFrame();
+    expect(drawn).toEqual([]);
+  });
+
+  it("gives React's splash its layer with the stroke being laid", () => {
+    const { document, pointTo, window } = firstFrame(bikeShop);
+    pointTo(100, 200);
+    pointTo(110, 200);
+    const taken = takeUp(window);
+    expect(taken?.layer).toBe(document.querySelector(".splash canvas"));
+    expect(taken?.last).toMatchObject({ x: 110, y: 200 });
+    // The stroke laid since the last frame, for React's to draw.
+    expect(taken?.strokes).toHaveLength(1);
+  });
+
+  it("paints no more once React's splash has its layer", () => {
+    const { drawn, nextFrame, pointTo, window } = firstFrame(bikeShop);
+    takeUp(window);
+    pointTo(100, 200);
+    pointTo(110, 200);
+    nextFrame();
+    expect(drawn).toEqual([]);
+  });
+
+  it("gives its layer once: a later splash on the page starts its own", () => {
+    const { window } = firstFrame(bikeShop);
+    takeUp(window);
+    expect(takeUp(window)).toBeUndefined();
+  });
+
+  it("gives no layer once React's first render took the frame away without one", () => {
+    const { document, nextFrame, window } = firstFrame(bikeShop);
+    document.getElementById("root")?.replaceChildren();
+    nextFrame();
+    expect(takeUp(window)).toBeUndefined();
+  });
+
+  it("paints in a browser too, where the editor's own open has no steps to carry", () => {
+    const { drawn, nextFrame, pointTo } = firstFrame(null);
+    pointTo(10, 10);
+    pointTo(20, 10);
+    nextFrame();
+    expect(drawn).toEqual([{ from: [10, 10], kind: "line", to: [20, 10] }]);
   });
 });

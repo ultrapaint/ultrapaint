@@ -5,7 +5,10 @@
     <meta content="width=device-width, initial-scale=1" name="viewport">
     <title>Ultrapaint</title>
     <link href="/favicon.svg" rel="icon" type="image/svg+xml">
-    <!-- The theme before the editor's code arrives: the saved preference, else the system's. -->
+    <!--
+      The theme before the editor's code arrives, the saved preference or else the system's, and
+      the saved accent, which the splash paints with (state/preferences.ts sets both from there).
+    -->
     <script>
     "use strict";
     (() => {
@@ -15,6 +18,16 @@
         (saved !== "light" &&
           matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", dark);
+      try {
+        const { accent } = JSON.parse(
+          localStorage.getItem("ultrapaint:preferences") ?? "{}"
+        );
+        if (typeof accent === "string") {
+          document.documentElement.dataset.accent = accent;
+        }
+      } catch {
+        // Preferences another version wrote, or none: the default accent until the editor's code.
+      }
     })();
     </script>
     <style>
@@ -47,7 +60,7 @@
     /* Where the opening splash puts its parts (components/opening-splash.tsx), so that React's
        takes this one's place without a jump. */
     .splash main {
-      /* Over the paint the start page left (.paint). */
+      /* Over the paint layer (.paint). */
       position: relative;
       display: flex;
       flex-direction: column;
@@ -228,14 +241,15 @@
         animation: none;
       }
     }
-    /* The paint the start page left (components/paint-layer.tsx), where React's splash goes on
-       drying it. */
+    /* The paint layer (components/paint-layer.tsx), at its half strength, under the splash's
+       parts. */
     .splash .paint {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       pointer-events: none;
+      opacity: 0.5;
     }
     </style>
   </head>
@@ -280,30 +294,8 @@
           `Opening ${opening.name}`;
         document.getElementById("splash-where").textContent = opening.where;
       }
-      // The paint the desktop app's start page left in this tab, still wet: shown as it has dried
-      // since, at the layer's half strength, fading on until React's splash takes it up. The
-      // key, the drying and the 2 s are `PaintLayer`'s (components/paint-layer.tsx), which this
-      // script, run before any module, cannot import.
-      const carried = JSON.parse(
-        sessionStorage.getItem("ultrapaint:splash-paint") ?? "null"
-      );
-      const ago = carried ? Date.now() - carried.at : Number.POSITIVE_INFINITY;
-      if (ago < 2000) {
-        const paint = new Image();
-        paint.alt = "";
-        paint.className = "paint";
-        paint.src = carried.image;
-        paint.style.opacity = String(0.5 * 0.965 ** (ago / (1000 / 60)));
-        document.querySelector(".splash").prepend(paint);
-        // It fades on here too, about as the layer dries, so React's takes it up with little
-        // change: laid out with its first opacity before the change, which then runs as a
-        // transition from it.
-        paint.getBoundingClientRect();
-        paint.style.transition = `opacity ${2000 - ago}ms cubic-bezier(0.2, 0.7, 0.4, 1)`;
-        paint.style.opacity = "0";
-      }
     } catch {
-      // A shell that says nothing, or no paint to read, leaves the splash as it is.
+      // A shell that says nothing leaves the splash as it is.
     }
     </script>
     <script>
@@ -573,6 +565,163 @@
     } catch {
       // An opening it cannot read leaves the header alone, until React's splash comes.
     }
+    </script>
+    <script>
+    "use strict";
+    // Paint while you wait from the first frame (ADR 0005): the pointer paints over this splash
+    // as over React's (components/paint-layer.tsx, whose values this script, run before any
+    // module, cannot import: the drying, the pause that starts a stroke, the 2 s, the frame, the
+    // stroke's width and the key of the carried paint; the default accent is styles.css's).
+    // It takes up the paint the desktop app's start page left in this tab, as it has dried since,
+    // and React's splash takes this layer up in turn as it takes the frame's place
+    // (`ultrapaintFirstFramePaint`), so the paint, and a stroke being laid, go on across all three.
+    (() => {
+      const area = document.querySelector(".splash");
+      const layer = document.createElement("canvas");
+      const ctx = layer.getContext("2d");
+      if (!(area && ctx)) {
+        return;
+      }
+      const DRYING = 0.035;
+      const GAP_MS = 80;
+      const CLEAN_AFTER_MS = 2000;
+      const FRAME_MS = 1000 / 60;
+      const CARRIED_PAINT = "ultrapaint:splash-paint";
+      const leftAfter = (ms) =>
+        ms >= CLEAN_AFTER_MS ? 0 : (1 - DRYING) ** (Math.max(0, ms) / FRAME_MS);
+      const strokeWidth = (distance) => Math.max(6, 14 - distance * 0.2);
+
+      layer.className = "paint";
+      layer.setAttribute("aria-hidden", "true");
+      area.prepend(layer);
+      let width = 0;
+      let height = 0;
+      const resize = () => {
+        const ratio = window.devicePixelRatio || 1;
+        width = area.clientWidth;
+        height = area.clientHeight;
+        layer.width = width * ratio;
+        layer.height = height * ratio;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      };
+      resize();
+
+      let last = null;
+      // When paint was last laid, on the frames' clock: never, so far.
+      let lastPainted = Number.NEGATIVE_INFINITY;
+      const strokes = [];
+      // The start page's paint until its picture is drawn here; React's splash draws it if this
+      // layer is taken up before.
+      let carried = null;
+      try {
+        carried = JSON.parse(sessionStorage.getItem(CARRIED_PAINT) ?? "null");
+        sessionStorage.removeItem(CARRIED_PAINT);
+      } catch {
+        // No storage, or what it held unreadable: the splash starts clean.
+      }
+      if (carried && leftAfter(Date.now() - carried.at) > 0) {
+        const wet = carried;
+        const image = new Image();
+        image.onload = () => {
+          if (carried !== wet) {
+            return;
+          }
+          carried = null;
+          const ago = Date.now() - wet.at;
+          ctx.globalAlpha = leftAfter(ago);
+          ctx.drawImage(image, 0, 0, width, height);
+          ctx.globalAlpha = 1;
+          lastPainted = Math.max(lastPainted, performance.now() - ago);
+        };
+        image.src = wet.image;
+      } else {
+        carried = null;
+      }
+
+      const move = (event) => {
+        if (event.target?.closest?.("button")) {
+          last = null;
+          return;
+        }
+        const box = area.getBoundingClientRect();
+        const point = {
+          t: performance.now(),
+          x: event.clientX - box.left,
+          y: event.clientY - box.top,
+        };
+        if (last && point.t - last.t < GAP_MS) {
+          const distance = Math.hypot(point.x - last.x, point.y - last.y);
+          strokes.push({ a: last, b: point, width: strokeWidth(distance) });
+        }
+        last = point;
+      };
+      const leave = () => {
+        last = null;
+      };
+      window.addEventListener("resize", resize);
+      area.addEventListener("pointermove", move);
+      area.addEventListener("pointerleave", leave);
+
+      let frame = requestAnimationFrame(function draw(now) {
+        // Gone from the page without being taken up: nothing to paint on, nor to hand over.
+        if (!layer.isConnected) {
+          stop();
+          window.ultrapaintFirstFramePaint = undefined;
+          return;
+        }
+        if (strokes.length > 0) {
+          lastPainted = now;
+        } else if (now - lastPainted > CLEAN_AFTER_MS) {
+          ctx.clearRect(0, 0, width, height);
+        }
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = `rgba(0, 0, 0, ${DRYING})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalCompositeOperation = "source-over";
+        if (strokes.length > 0) {
+          // The accent the head's script set from the saved preferences, once the stylesheet
+          // is in; the default one before.
+          ctx.strokeStyle =
+            getComputedStyle(area).getPropertyValue("--primary").trim() ||
+            "oklch(0.53 0.21 263)";
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          for (const stroke of strokes.splice(0)) {
+            ctx.lineWidth = stroke.width;
+            ctx.beginPath();
+            ctx.moveTo(stroke.a.x, stroke.a.y);
+            ctx.lineTo(stroke.b.x, stroke.b.y);
+            ctx.stroke();
+          }
+        }
+        frame = requestAnimationFrame(draw);
+      });
+
+      function stop() {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("resize", resize);
+        area.removeEventListener("pointermove", move);
+        area.removeEventListener("pointerleave", leave);
+      }
+
+      // React's splash takes the layer up once (components/paint-layer.tsx): what it holds,
+      // the stroke being laid, and the start page's paint when its picture is not drawn yet.
+      window.ultrapaintFirstFramePaint = {
+        take: () => {
+          stop();
+          window.ultrapaintFirstFramePaint = undefined;
+          const taken = {
+            carried,
+            last,
+            lastPainted,
+            layer,
+            strokes: strokes.splice(0),
+          };
+          carried = null;
+          return taken;
+        },
+      };
+    })();
     </script>
     <script src="/src/main.tsx" type="module"></script>
   </body>

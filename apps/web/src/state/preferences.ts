@@ -64,6 +64,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   textSize: "default",
 };
 
+// `index.html` reads the accent from it too, before this code arrives.
 const KEY = "ultrapaint:preferences";
 
 const CHOICES: { [K in keyof Preferences]: readonly Preferences[K][] } = {
