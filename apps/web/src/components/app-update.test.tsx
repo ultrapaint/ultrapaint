@@ -3,7 +3,7 @@ import "../testing/fake-browser.ts";
 import type { AppUpdate } from "@ultrapaint/contracts/shell-bridge";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Platform, setPlatform } from "../platform.ts";
 import { UpdateButton } from "./app-update.tsx";
 
@@ -117,6 +117,34 @@ describe("the app's update", () => {
       "Download"
     );
   });
+  it("links a release's changes, opened outside the app", async () => {
+    const compare =
+      "https://github.com/ultrapaint/ultrapaint/compare/v0.1.2...v0.1.3";
+    shell({
+      current: "0.1.2",
+      install: "restart",
+      releases: [
+        {
+          date: "2026-11-12T10:00:00Z",
+          notes: `- **Pictures on the start screen.** Paste, drop or pick pictures.\n\n[12 changes since v0.1.2](${compare})`,
+          version: "0.1.3",
+        },
+      ],
+      url: "https://github.com/ultrapaint/ultrapaint/releases/tag/v0.1.3",
+    });
+    await render();
+    await press(button("Restart to update"));
+    await vi.waitFor(() => {
+      expect(
+        document.body.querySelector("[data-streamdown='strong']")?.textContent
+      ).toBe("Pictures on the start screen.");
+    });
+    const link = document.body.querySelector(`a[href='${compare}']`);
+    expect(link?.textContent).toBe("12 changes since v0.1.2");
+    // A new window, which the desktop app opens in the person's browser.
+    expect(link?.getAttribute("target")).toBe("_blank");
+  });
+
   it("offers Ultrapaint Dev main's commits since the one it runs, and pulls them on a restart", async () => {
     const { installs } = shell({
       current: "9b1e2d0",
