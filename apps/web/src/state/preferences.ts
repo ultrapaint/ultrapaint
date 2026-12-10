@@ -1,7 +1,8 @@
 /**
  * The person's own preferences for how the editor looks and behaves, in every project: kept in
  * the browser, as the theme and the send key are, and drawn on the document's root as data
- * attributes the stylesheet reads, the look as the colours it makes. They colour and size the
+ * attributes the stylesheet reads, the look as the colours it makes: theirs, or the one the open
+ * project sets, or the one they picked for it. They colour and size the
  * editor's chrome only; the designs on the canvas keep their own look.
  */
 import { Notifications as NotificationsChoice } from "@ultrapaint/contracts/settings";
@@ -156,9 +157,70 @@ export const preferencesOf = (value: unknown): Preferences => {
   return out;
 };
 
-/** The look the preferences draw: the person's own under Custom, else the one picked. */
-export const lookNow = (p: Pick<Preferences, "customLook" | "look">): Look =>
+/** A look as it is chosen: one the editor offers, or Custom with its own colours. */
+export type LookSetting = Pick<Preferences, "customLook" | "look">;
+
+/** The look a choice draws: its own colours under Custom, else the one picked. */
+export const lookNow = (p: LookSetting): Look =>
   p.look === "custom" && p.customLook ? p.customLook : lookOf(p.look);
+
+/**
+ * A choice of look as a project's settings or the profile keep it, checked: none when it names no
+ * look the editor offers, or is Custom without readable colours.
+ */
+export const lookSettingOf = (value: unknown): LookSetting | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { customLook, look } = value as Record<string, unknown>;
+  if (!CHOICES.look.includes(look as LookChoice)) {
+    return null;
+  }
+  const own = keptLookOf(customLook);
+  return look === "custom" && !own
+    ? null
+    : { customLook: own, look: look as LookChoice };
+};
+
+/**
+ * Whose look is drawn (ADR 0013): the person's own for every project, the one the project sets
+ * for everyone who opens it, or the person's own for the project.
+ */
+export type LookScope = "everywhere" | "project" | "mine";
+
+/** The looks the open project brings: its own for everyone, and the person's own for it. */
+export interface ProjectLooks {
+  readonly mine: LookSetting | null;
+  readonly project: LookSetting | null;
+}
+
+/** The open project's looks; none in a page without a project. */
+export const useProjectLooks = create<ProjectLooks>(() => ({
+  mine: null,
+  project: null,
+}));
+
+/**
+ * The scope whose look is drawn: the person's own for the project, else the project's, else the
+ * person's own for every project.
+ */
+export const scopeInForce = (looks: ProjectLooks): LookScope => {
+  if (looks.mine) {
+    return "mine";
+  }
+  return looks.project ? "project" : "everywhere";
+};
+
+/** The choice a scope holds now: none where it holds none, the project's scopes alone. */
+export const settingOf = (
+  scope: LookScope,
+  p: LookSetting,
+  looks: ProjectLooks
+): LookSetting | null => (scope === "everywhere" ? p : looks[scope]);
+
+/** The look drawn now, of the scope in force. */
+export const lookInForce = (p: LookSetting, looks: ProjectLooks): Look =>
+  lookNow(settingOf(scopeInForce(looks), p, looks) ?? p);
 
 /** What the browser kept, as text: unreadable, the defaults. */
 export const readPreferences = (raw: string | null): Preferences => {
@@ -208,7 +270,10 @@ export const applyPreferences = (
 ) => {
   root.dataset.textSize = p.textSize;
   root.dataset.motion = p.motion;
-  const css = drawColors(lookNow(p), root.ownerDocument);
+  const css = drawColors(
+    lookInForce(p, useProjectLooks.getState()),
+    root.ownerDocument
+  );
   try {
     localStorage.setItem(COLORS_KEY, css);
   } catch {
@@ -260,9 +325,16 @@ export const usePreferences = create<PreferencesStore>((set, get) => {
 /** The preferences now, as they are kept. */
 export const preferencesNow = () => valuesOf(usePreferences.getState());
 
-/** Draws the kept preferences as the editor starts. */
-export const followPreferences = () =>
+/**
+ * Draws the kept preferences as the editor starts, and the colours again whenever the open
+ * project's looks change. Returns what stops it.
+ */
+export const followPreferences = () => {
   applyPreferences(valuesOf(usePreferences.getState()));
+  return useProjectLooks.subscribe(() =>
+    applyPreferences(valuesOf(usePreferences.getState()))
+  );
+};
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 

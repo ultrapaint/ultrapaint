@@ -36,12 +36,39 @@ export const ProjectIcon = Schema.Union([
 ]);
 export type ProjectIcon = typeof ProjectIcon.Type;
 
+/** One theme of the editor's colours: its background, its accent and its contrast (ADR 0013). */
+const EditorColorsTheme = Schema.Struct({
+  accent: Schema.String,
+  background: Schema.String,
+  contrast: Schema.Number,
+});
+
+/**
+ * The editor's colours as they are chosen (ADR 0013): one of the looks the editor offers, by its
+ * id, or `custom` with the chooser's own background, accent and contrast for each theme. The
+ * editor checks every value as it reads them, and draws its default for one it cannot read.
+ */
+export const EditorColors = Schema.Struct({
+  customLook: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ dark: EditorColorsTheme, light: EditorColorsTheme })
+    )
+  ),
+  look: Schema.String,
+});
+export type EditorColors = typeof EditorColors.Type;
+
 const common = {
   /**
    * Whether a token changed in the design is written to the code at once (`auto`) or waits in
    * Sync for an export (`manual`, the default): the design holds the values (ADR 0013).
    */
   codeTokens: Schema.optional(Schema.Literals(["manual", "auto"])),
+  /**
+   * The editor's colours for everyone who opens the project (ADR 0013), over each person's own;
+   * a person may still pick their own for the project. Each person's own when absent.
+   */
+  editorColors: Schema.optional(EditorColors),
   /**
    * The project's icon on its tab and in the sidebar (ADR 0005); the default when absent: the
    * project's favicon, else its name's initial in a colour.

@@ -152,7 +152,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     id: "look",
     section: "appearance",
     terms:
-      "colour color theme palette accent primary background contrast custom accessibility readable",
+      "colour color theme palette accent primary background contrast custom accessibility readable project team everyone me",
     title: "Colours",
   },
   {

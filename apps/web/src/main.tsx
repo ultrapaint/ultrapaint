@@ -21,6 +21,7 @@ import { showLeftPanel } from "./state/panels.ts";
 import { followPersonPreferences } from "./state/person-preferences.ts";
 import { followPreferences } from "./state/preferences.ts";
 import { useProject } from "./state/project.ts";
+import { followProjectLooks } from "./state/project-looks.ts";
 import { select } from "./state/selection.ts";
 import { followTheme } from "./state/theme.ts";
 import { useVariations } from "./state/variations.ts";
@@ -66,6 +67,7 @@ followPreferences();
 followAgentNotifications();
 followNotificationsPreference();
 followPersonPreferences();
+followProjectLooks();
 followShellTab();
 
 createRoot(document.getElementById("root") as HTMLElement).render(<App />);
