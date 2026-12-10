@@ -192,8 +192,11 @@ picked, under the boards that draw what they make (ADR 0017): without a system, 
 button that makes the colours; with one, the template, the method and what it needs, the layout and
 the names, then the families, the neutral and the primary first and the statuses and the accents
 under their labels, each with its usage on one line (a usage the whole group shares said once, under
-its label) and opened for its name, colours and usage, a status or an accent added from the +. A change is one `setColorSystem` edit and one undo step; a colour or the contrast
-is drawn on the boards while it is dragged and made once it is let go. The usage is written by an
+its label) and opened for its name, colours and usage, a status or an accent added from the +. A
+choice, a template's too, is drawn on the boards and kept, a colour or the contrast as it is
+dragged, without writing a token; Apply makes every choice kept as one `setColorSystem` edit and
+one undo step, and Discard lets them go. Above Apply the inspector says how many values set by
+hand on the tokens the system made it replaces (`handEditedColorTokens`). The usage is written by an
 agent the person sends, from a prompt the editor drafts (ADR 0002). A token the system made says,
 when it is picked, that a value set there by hand is lost when the colours are made again.
 

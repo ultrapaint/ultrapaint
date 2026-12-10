@@ -837,6 +837,31 @@ export const madeColorTokens = (ds: DesignSystem): ReadonlySet<string> =>
   );
 
 /**
+ * The colour tokens the colour system made whose value was set by hand since: what making the
+ * colours again takes back. None without a colour system.
+ */
+export const handEditedColorTokens = (ds: DesignSystem): readonly string[] => {
+  if (!ds.colorSystem) {
+    return [];
+  }
+  const remade = withColorSystem(ds, ds.colorSystem);
+  if ("problem" in remade) {
+    return [];
+  }
+  const shown = (t: Token) =>
+    JSON.stringify([t.value, Object.entries(t.values ?? {}).sort()]);
+  const made = new Map(
+    remade.colors.flatMap((g) => g.tokens.map((t) => [t.name, shown(t)]))
+  );
+  const names = madeColorTokens(ds);
+  return ds.colors.flatMap((g) =>
+    g.tokens
+      .filter((t) => names.has(t.name) && made.get(t.name) !== shown(t))
+      .map((t) => t.name)
+  );
+};
+
+/**
  * The design system with its colours made from a colour system (ADR 0013), the system kept in
  * it. The groups the system before made are taken out, then every token of a name the new one
  * makes; the new groups come first, a hand-made group of the same name keeping its other tokens

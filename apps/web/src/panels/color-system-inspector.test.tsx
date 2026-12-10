@@ -13,6 +13,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startPrompt } from "../lib/start-thread.ts";
+import { usePendingColors } from "../state/color-system-draft.ts";
 import { draftEdits, useDesignSystem } from "../state/design-system.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import {
@@ -113,6 +114,10 @@ const typeAndLeave = (label: string, text: string, stay = false) =>
     }
   });
 
+/** Whether any design system edit was sent. */
+const sentAny = () =>
+  fakeApi.calls.some((c) => c.method === "designSystem.edit");
+
 /** The ops of the last edit sent, once it has been. */
 const sentOps = async () => {
   await act(() => fakeApi.requested("designSystem.edit"));
@@ -133,6 +138,7 @@ afterEach(() => {
   act(() => mounted.unmount());
   container.remove();
   draftEdits(null);
+  usePendingColors.setState({ pending: null });
   useDesignSystem.setState(initialDesignSystem, true);
   fakeApi.reset();
   vi.mocked(startPrompt).mockClear();
@@ -153,11 +159,18 @@ describe("the colour system, before there is one", () => {
     expect(container.textContent).toContain("Tokens you made by hand stay.");
     click("Make the colours");
     const chosen = colorTemplate("epicparty");
+    // The whole system is drawn on the boards, and nothing is written before Apply.
+    expect(useDesignSystem.getState().designSystem?.colorSystem).toEqual(
+      chosen.system
+    );
+    expect(sentAny()).toBe(false);
+    act(() => mounted.render(<ColorSystemInspector ds={HAND} />));
+    click("Apply");
     expect(await sentOps()).toEqual([
       {
         op: "setColorSystem",
         system: chosen.system,
-        ...(chosen.tokenPreset ? { tokenPreset: chosen.tokenPreset } : {}),
+        tokenPreset: chosen.tokenPreset ?? "simple",
       },
     ]);
   });
@@ -173,6 +186,7 @@ describe("the colour system's choices", () => {
   it("starts a background from a white page and the usual contrast", async () => {
     await showSeeds();
     click("Background");
+    click("Apply");
     expect(await sentOps()).toEqual([
       {
         op: "setColorSystem",
@@ -182,6 +196,7 @@ describe("the colour system's choices", () => {
           contrast: 30,
           method: "background",
         },
+        tokenPreset: "simple",
       },
     ]);
   });
@@ -212,8 +227,63 @@ describe("the colour system's choices", () => {
     typeAndLeave("primary's colour", "#ff0000", true);
     const drawn = useDesignSystem.getState().designSystem?.colorSystem;
     expect(drawn?.families.at(1)?.color).toBe("#ff0000");
-    expect(fakeApi.calls.some((c) => c.method === "designSystem.edit")).toBe(
-      false
+    expect(sentAny()).toBe(false);
+  });
+
+  it("keeps every choice drawn until Apply makes them all, one undo step", async () => {
+    await showSeeds();
+    expect(button("Apply")).toBeUndefined();
+    click("Even");
+    click("Roles");
+    const drawn = useDesignSystem.getState().designSystem?.colorSystem;
+    expect(drawn).toEqual({ ...SEEDS, layout: "roles", scale: "even" });
+    expect(sentAny()).toBe(false);
+    click("Apply");
+    expect(await sentOps()).toEqual([
+      {
+        op: "setColorSystem",
+        system: { ...SEEDS, layout: "roles", scale: "even" },
+        tokenPreset: "simple",
+      },
+    ]);
+    expect(
+      fakeApi.calls.filter((c) => c.method === "designSystem.edit")
+    ).toHaveLength(1);
+    expect(button("Apply")).toBeUndefined();
+  });
+
+  it("draws the saved colours again once the choices are discarded", async () => {
+    await showSeeds();
+    click("Even");
+    click("Discard");
+    expect(useDesignSystem.getState().designSystem?.colorSystem).toEqual(SEEDS);
+    expect(button("Apply")).toBeUndefined();
+    expect(sentAny()).toBe(false);
+  });
+
+  it("keeps nothing to apply once a choice is back to the saved one", async () => {
+    await showSeeds();
+    click("Roles");
+    click("Steps and roles");
+    expect(button("Apply")).toBeUndefined();
+  });
+
+  it("says before Apply how many values set by hand it replaces", async () => {
+    const made = withColorSystem(emptyDesignSystem(), SEEDS) as DesignSystem;
+    const ds: DesignSystem = {
+      ...made,
+      colors: made.colors.map((g) => ({
+        ...g,
+        tokens: g.tokens.map((t) =>
+          t.name === "color-primary" ? { ...t, value: "#ff00ff" } : t
+        ),
+      })),
+    };
+    await load(ds);
+    show(ds);
+    click("Even");
+    expect(container.textContent).toContain(
+      "Apply replaces 1 value you set by hand."
     );
   });
 });
@@ -262,6 +332,7 @@ describe("a family of the colour system", () => {
     await showSeeds();
     openFamily("danger");
     typeAndLeave("When to use danger", "  ");
+    click("Apply");
     const [danger] = SEEDS.families.slice(2);
     expect(await sentOps()).toEqual([
       {
@@ -273,6 +344,7 @@ describe("a family of the colour system", () => {
             { color: danger?.color, kind: "status", name: "danger" },
           ],
         },
+        tokenPreset: "simple",
       },
     ]);
   });
@@ -281,7 +353,6 @@ describe("a family of the colour system", () => {
     const ds = await showSeeds();
     openFamily("danger");
     typeAndLeave("danger's name", "error");
-    await sentOps();
     const [neutral, primary, danger] = SEEDS.families;
     const renamed = {
       ...ds,
@@ -310,10 +381,12 @@ describe("a family of the colour system", () => {
     await showSeeds();
     openFamily("danger");
     click("Remove family");
+    click("Apply");
     expect(await sentOps()).toEqual([
       {
         op: "setColorSystem",
         system: { ...SEEDS, families: SEEDS.families.slice(0, 2) },
+        tokenPreset: "simple",
       },
     ]);
   });
