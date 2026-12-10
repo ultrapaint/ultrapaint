@@ -366,7 +366,6 @@ const FamilyRow = ({
           <Row label="Name">
             <Input
               aria-label={`${family.name}'s name`}
-              className="h-7 font-body"
               onBlur={() => {
                 const next = name?.trim();
                 if (next && next !== family.name) {
@@ -414,7 +413,7 @@ const FamilyRow = ({
           <Row label="Usage" top>
             <Textarea
               aria-label={`When to use ${family.name}`}
-              className="min-h-14 resize-none font-body"
+              className="min-h-14 resize-none"
               onBlur={() => {
                 if (usage !== null && usage.trim() !== (family.usage ?? "")) {
                   make(changed({ usage: usage.trim() || undefined }));

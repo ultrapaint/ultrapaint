@@ -304,7 +304,7 @@ export const RightPanelToggle = () => {
  * is open.
  */
 export const RightTabsList = () => (
-  <TabsList className="h-8!" data-right-tabs variant="default">
+  <TabsList data-right-tabs variant="default">
     <TabsTrigger className="px-2.5" value="design">
       Design
     </TabsTrigger>

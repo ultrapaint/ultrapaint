@@ -63,6 +63,10 @@
 }
 
 @theme {
+  /* A control's height: a button, a field, a tab list, a segmented control, a menu row. */
+  --spacing-control: 1.75rem;
+  --spacing-control-sm: 1.5rem;
+  --spacing-control-lg: 2rem;
   --animate-ray: ray 1s ease-in-out infinite;
   --animate-agent-sweep: agent-sweep 1.8s linear infinite;
   /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
@@ -219,12 +223,31 @@
   letter-spacing: 0;
 }
 
-/* Control text (buttons, tabs, menu items) and names in a list. */
+/* Names in a list, a word set apart in running text. */
 @utility font-body-medium {
   font-family: var(--face-text);
   font-size: calc(0.875rem * var(--text-scale, 1));
   font-weight: 500;
   line-height: calc(1.25rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* Control text: a button's, a tab's, a toggle's, a segmented item's, a menu item's. Set a
+   size under running text, so a control's text sits inside its height with room around it. */
+@utility font-control {
+  font-family: var(--face-text);
+  font-size: calc(0.8125rem * var(--text-scale, 1));
+  font-weight: 500;
+  line-height: calc(1.125rem * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+/* A value in a control: what a field, a select or a select's option holds. */
+@utility font-field {
+  font-family: var(--face-text);
+  font-size: calc(0.8125rem * var(--text-scale, 1));
+  font-weight: 400;
+  line-height: calc(1.125rem * var(--text-scale, 1));
   letter-spacing: 0;
 }
 

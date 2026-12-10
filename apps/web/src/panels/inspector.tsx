@@ -331,7 +331,7 @@ const NameInput = ({ node }: { node: DesignNode }) => {
   return (
     <Input
       aria-label="Name"
-      className="-ml-1.5 h-8 min-w-0 truncate border-transparent bg-transparent px-1.5 font-heading-xsmall shadow-none placeholder:text-foreground hover:border-input focus-visible:bg-muted focus-visible:placeholder:text-muted-foreground dark:bg-transparent"
+      className="-ml-1.5 h-8 min-w-0 truncate border-transparent bg-transparent px-1.5 font-heading-xsmall shadow-none placeholder:text-foreground hover:border-input-hover focus-visible:bg-muted focus-visible:placeholder:text-muted-foreground dark:bg-transparent"
       onBlur={commit}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {

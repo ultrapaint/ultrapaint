@@ -82,8 +82,7 @@ const RouteSection = ({ frame }: { frame: string }) => {
             render={
               <button
                 className={cn(
-                  "h-7 min-w-0 flex-1 truncate rounded-md bg-muted px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25",
-                  "font-body",
+                  "h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
                   page.route === undefined && "text-muted-foreground"
                 )}
                 onClick={() => editPageUrl(page)}

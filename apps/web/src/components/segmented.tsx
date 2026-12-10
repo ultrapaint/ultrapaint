@@ -38,7 +38,7 @@ export const Segmented = <T extends string>({
     <ToggleGroup
       aria-label={ariaLabel}
       className={cn(
-        "h-7 w-full min-w-0 gap-0.5 rounded-md bg-muted p-0.5",
+        "h-control w-full min-w-0 gap-0.5 rounded-md bg-muted p-0.5",
         className
       )}
       disabled={disabled}
@@ -52,7 +52,7 @@ export const Segmented = <T extends string>({
           <ToggleGroupItem
             aria-label={o.title}
             // Equal while the labels fit; a longer one takes the room it needs from the others.
-            className="h-full min-w-fit flex-1 rounded-[calc(var(--radius-md)-2px)] px-1.5 font-body-medium text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground dark:aria-pressed:bg-foreground/13 [&_svg:not([class*='size-'])]:size-4"
+            className="h-full min-w-fit flex-1 rounded-[calc(var(--radius-md)-2px)] px-1.5 font-control text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground dark:aria-pressed:bg-foreground/13 [&_svg:not([class*='size-'])]:size-4"
             key={o.value}
             value={o.value}
           >

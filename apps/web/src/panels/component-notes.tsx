@@ -106,7 +106,7 @@ export const Notes = ({
       <div className="flex gap-1.5">
         <Input
           aria-label="New behaviour note"
-          className="h-7 min-w-0 flex-1"
+          className="min-w-0 flex-1"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {

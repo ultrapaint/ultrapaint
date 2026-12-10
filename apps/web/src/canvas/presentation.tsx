@@ -567,7 +567,7 @@ const AddressField = () => {
   };
   return (
     <form
-      className="group/address mx-1 flex h-8 w-64 min-w-0 shrink items-center gap-1.5 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 hover:border-input"
+      className="group/address mx-1 flex h-8 w-64 min-w-0 shrink items-center gap-1.5 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover"
       onSubmit={go}
     >
       <input

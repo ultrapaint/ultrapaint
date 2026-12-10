@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cn, TYPE_TOKENS } from "./cn.ts";
+import { CONTROL_HEIGHTS, cn, TYPE_TOKENS } from "./cn.ts";
 
 describe("cn", () => {
   it("keeps one type token of two, the later", () => {
@@ -19,5 +19,20 @@ describe("cn", () => {
       (m) => m[1]
     );
     expect([...TYPE_TOKENS].sort()).toEqual(defined.sort());
+  });
+
+  it("keeps one height of a control's and another, the later", () => {
+    expect(cn("h-control w-full", "h-full")).toBe("w-full h-full");
+    expect(cn("size-control", "size-5")).toBe("size-5");
+    expect(cn("min-h-control", "min-h-0")).toBe("min-h-0");
+    expect(cn("h-control-sm", "h-control")).toBe("h-control");
+  });
+
+  it("knows every control height styles.css defines, and no other", () => {
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const defined = [...css.matchAll(/--spacing-(control[\w-]*):/g)].map(
+      (m) => m[1]
+    );
+    expect([...CONTROL_HEIGHTS].sort()).toEqual(defined.sort());
   });
 });

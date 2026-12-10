@@ -126,7 +126,7 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
         <DropdownMenuTrigger
           render={
             <button
-              className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-2 text-left font-body outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-accent"
+              className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-popup-open:border-input-hover"
               type="button"
             />
           }

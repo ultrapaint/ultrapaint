@@ -10,7 +10,12 @@ draw in shadow roots with their own sheets.
 `styles.css` defines a semantic scale, one utility per token: `font-heading-xxlarge` to
 `font-heading-xxsmall`, `font-body-large`, `font-body` and `font-body-small`. Emphasis is a token,
 not a weight after one (`font-body-medium`, `font-body-semibold`, `font-body-small-medium`).
-There is no 13px: a line that qualifies another is `font-body-small`, 12/16.
+A control's text has its own two tokens, 13/18: `font-control` at 500 for a button's, a tab's, a
+toggle's, a segmented item's or a menu item's label, and `font-field` at 400 for the value a field, a
+select or an option holds. They are the only 13px; a line that qualifies another is
+`font-body-small`, 12/16. A control's height is a spacing step, `h-control` (28px), with
+`h-control-sm` (24) and `h-control-lg` (32), so a button, a field, a tab list and a menu row read one
+height.
 
 The theme clears Tailwind's own type (`--text-*`, `--font-*`, `--font-weight-*`, `--leading-*`,
 `--tracking-*` are `initial`), so `text-sm` or `font-medium` draw nothing; what it cannot clear
