@@ -305,6 +305,20 @@ describe("colorTokensOf", () => {
       named(colorTokensOf(system, "detailed"), "background-color-danger-bold")
         .description
     ).toBe("Only for errors.");
+    expect(
+      named(colorTokensOf(system, "simple"), "color-destructive-hover")
+        .description
+    ).toBe("The danger fill under the pointer. Only for errors.");
+  });
+
+  it("describes every role, in both presets", () => {
+    for (const [label, system] of SYSTEMS) {
+      for (const preset of ["simple", "detailed"] as const) {
+        for (const t of tokensOf(colorTokensOf(system, preset))) {
+          expect(t.description, `${label} ${preset} ${t.name}`).toBeTruthy();
+        }
+      }
+    }
   });
 });
 
