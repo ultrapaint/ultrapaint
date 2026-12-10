@@ -36,8 +36,8 @@ export type ColorFamily = typeof ColorFamily.Type;
 
 export const COLOR_TEMPLATES = [
   "epicparty",
-  "detailed",
-  "three-inputs",
+  "atlassian",
+  "linear",
   "custom",
 ] as const;
 export const ColorTemplate = Schema.Literals(COLOR_TEMPLATES);

@@ -61,21 +61,21 @@ export const TEMPLATES: Record<
   ColorTemplate,
   { readonly description: string; readonly label: string }
 > = {
+  atlassian: {
+    description: "Five statuses, ten accents, roles named by property",
+    label: "Atlassian",
+  },
   custom: {
     description: "A neutral and a primary, to build on",
     label: "Custom",
-  },
-  detailed: {
-    description: "Five statuses, ten accents, roles named by property",
-    label: "Detailed",
   },
   epicparty: {
     description: "Seven statuses, ten accents, simple roles",
     label: "EpicParty",
   },
-  "three-inputs": {
+  linear: {
     description: "Roles alone, from a background, a primary and a contrast",
-    label: "Three inputs",
+    label: "Linear",
   },
 };
 

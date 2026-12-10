@@ -596,9 +596,9 @@ export interface ColorTemplateChoice {
 
 /**
  * Where a colour system starts from. **EpicParty**: palettes from seeds on the mixed scale,
- * simple roles that point at them, seven statuses and ten accents. **Detailed**: five statuses
- * and the accents in even steps of lightness, the roles named by property and meaning. **Three
- * inputs**: roles alone, from the background, the primary and the contrast. **Custom**: a
+ * simple roles that point at them, seven statuses and ten accents. **Atlassian**: five statuses
+ * and the accents in even steps of lightness, the roles named by property and meaning. **Linear**: roles
+ * alone, from the background, the primary and the contrast. **Custom**: a
  * neutral and a primary to start from. Every choice can be changed after.
  */
 export const colorTemplate = (template: ColorTemplate): ColorTemplateChoice => {
@@ -621,7 +621,7 @@ export const colorTemplate = (template: ColorTemplate): ColorTemplateChoice => {
         },
         tokenPreset: "simple",
       };
-    case "detailed":
+    case "atlassian":
       return {
         system: {
           chroma: "max",
@@ -638,7 +638,7 @@ export const colorTemplate = (template: ColorTemplate): ColorTemplateChoice => {
         },
         tokenPreset: "detailed",
       };
-    case "three-inputs":
+    case "linear":
       return {
         system: {
           background: "oklch(99% 0.002 270)",
