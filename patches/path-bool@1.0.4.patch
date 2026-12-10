@@ -1,0 +1,140 @@
+diff --git a/dist/path-bool.js b/dist/path-bool.js
+index 5d0481fedb50c84567ffa363fd08fbfd216cd5db..46f683eeeb0d5701f38d0e43e7230726b46c0ee8 100644
+--- a/dist/path-bool.js
++++ b/dist/path-bool.js
+@@ -2412,6 +2412,124 @@ function splitAtSelfIntersections(edges, eps) {
+         }
+     }
+ }
++/*
++ Two segments that share one end and meet nowhere else, decided before the
++ curve-curve test, which would otherwise subdivide down to its tolerance at
++ the shared end, the one place their boxes always overlap: for neighbours along
++ a path of curves that is most of the work of a combination.
++
++ The test is exact. Around the shared end, the other control points of each
++ segment span a cone; when each cone is narrower than a half turn and the two
++ do not overlap, a line through the shared end has every other control point of
++ one segment strictly on one side and every other one of the second strictly
++ on the other. Each curve lies in its control polygon's hull, so the two touch
++ only at the shared end, which splits neither. Anything else, two lines among
++ them since their own test is already cheap, goes to the full test.
++*/
++function controlPointsOf(seg) {
++    switch (seg[0]) {
++        case "L":
++            return [seg[1], seg[2]];
++        case "Q":
++            return [seg[1], seg[2], seg[3]];
++        case "C":
++            return [seg[1], seg[2], seg[3], seg[4]];
++        default:
++            return null;
++    }
++}
++function samePoint(p, q) {
++    return p[0] === q[0] && p[1] === q[1];
++}
++/*
++ The directions from `apex` to the other points, as [start, width]: the arc of
++ angles they span, narrower than a half turn. Null when it is not.
++*/
++function controlConeAt(points, apex) {
++    let first = null;
++    let lo = 0;
++    let hi = 0;
++    for (const q of points) {
++        if (samePoint(q, apex))
++            continue;
++        const angle = Math.atan2(q[1] - apex[1], q[0] - apex[0]);
++        if (first === null) {
++            first = angle;
++            continue;
++        }
++        let d = angle - first;
++        if (d > Math.PI)
++            d -= TAU_ANGLE;
++        else if (d <= -Math.PI)
++            d += TAU_ANGLE;
++        lo = Math.min(lo, d);
++        hi = Math.max(hi, d);
++    }
++    if (first === null || hi - lo >= Math.PI)
++        return null;
++    return [first + lo, hi - lo];
++}
++/* 1 or -1 when every point but `apex` is strictly on that side of the line, else 0. */
++function strictSideOf(points, apex, normal, margin) {
++    let side = 0;
++    for (const q of points) {
++        if (samePoint(q, apex))
++            continue;
++        const d = (q[0] - apex[0]) * normal[0] + (q[1] - apex[1]) * normal[1];
++        const s = d > margin ? 1 : d < -margin ? -1 : 0;
++        if (s === 0 || (side !== 0 && s !== side))
++            return 0;
++        side = s;
++    }
++    return side;
++}
++function meetOnlyAtSharedEnd(seg0, seg1) {
++    if (seg0[0] === "L" && seg1[0] === "L")
++        return false;
++    const points0 = controlPointsOf(seg0);
++    const points1 = controlPointsOf(seg1);
++    if (!points0 || !points1)
++        return false;
++    const start0 = points0[0];
++    const end0 = points0[points0.length - 1];
++    const start1 = points1[0];
++    const end1 = points1[points1.length - 1];
++    if (samePoint(start0, end0) || samePoint(start1, end1))
++        return false;
++    const atStart = samePoint(start0, start1) || samePoint(start0, end1);
++    const atEnd = samePoint(end0, start1) || samePoint(end0, end1);
++    if (atStart === atEnd)
++        return false;
++    const apex = atStart ? start0 : end0;
++    const cone0 = controlConeAt(points0, apex);
++    const cone1 = controlConeAt(points1, apex);
++    if (!cone0 || !cone1)
++        return false;
++    const [start, width0] = cone0;
++    const width1 = cone1[1];
++    // The second cone measured from the start of the first, which spans [0, width0].
++    let from1 = (cone1[0] - start) % TAU_ANGLE;
++    if (from1 < 0)
++        from1 += TAU_ANGLE;
++    if (from1 <= width0 || from1 + width1 >= TAU_ANGLE)
++        return false;
++    // A line at this angle has the first cone on one side and the second on the other.
++    const lo = Math.max(width0, from1 + width1 - Math.PI);
++    const hi = Math.min(from1, Math.PI);
++    if (!(lo < hi))
++        return false;
++    const angle = start + (lo + hi) / 2;
++    const normal = [-Math.sin(angle), Math.cos(angle)];
++    let extent = 0;
++    for (const q of [...points0, ...points1]) {
++        extent = Math.max(extent, Math.abs(q[0] - apex[0]), Math.abs(q[1] - apex[1]));
++    }
++    // Clear of rounding, so a point on the line is never counted to one side.
++    const margin = extent * 1e-12;
++    const side0 = strictSideOf(points0, apex, normal, margin);
++    const side1 = strictSideOf(points1, apex, normal, margin);
++    return side0 !== 0 && side1 !== 0 && side0 !== side1;
++}
+ function splitAtIntersections(edges, eps) {
+     const withBoundingBox = edges.map((edge) => ({
+         ...edge,
+@@ -2437,6 +2555,10 @@ function splitAtIntersections(edges, eps) {
+                 break;
+             }
+             const candidate = edges[j];
++            if (meetOnlyAtSharedEnd(edge.seg, candidate.seg)) {
++                pairChecks++;
++                continue;
++            }
+             const intersection = pathSegmentIntersection(edge.seg, candidate.seg, eps);
+             for (const [t0, t1] of intersection) {
+                 addSplit(i, t0);

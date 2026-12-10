@@ -24,3 +24,8 @@ allowBuilds:
 ignoredOptionalDependencies:
   - '@anthropic-ai/claude-agent-sdk-*'
   - '@openai/codex-*'
+
+# The boolean engine rules out segments that only meet at a shared end before its curve–curve
+# test, so two curved paths combine within a frame (ADR 0027).
+patchedDependencies:
+  path-bool@1.0.4: patches/path-bool@1.0.4.patch

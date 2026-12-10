@@ -35,8 +35,12 @@ it was cut. `flatten` replaces a vector by one vector of the paths it draws: a c
 result, a shape's paths. The geometry is `path-bool`'s, in `vector-draw`, run where the vector is
 drawn; a result is never saved. It is combined in its view box's units and kept by what it
 combined, so drawing it again, moving or resizing it does not combine again; moving one of its
-shapes does, about 35 ms for two curves of 200 points, because the engine tests each curve against
-the neighbours it touches. On the canvas each shape is found where it is, though only the result
+shapes does, within a frame: about 8 ms for two paths of 200 curves, 4 ms for lines. For that,
+`path-bool` is patched (`patches/`) to rule out two segments that meet at a shared end before its
+curve–curve test, when a line through that end has every other control point of one on one side
+and of the other on the other side: a curve lies within its control points, so the two meet
+nowhere else. A pair it cannot rule out goes to the full test, and a combination comes out as the
+unpatched engine draws it, within half a pixel. On the canvas each shape is found where it is, though only the result
 is drawn: a click selects the combined vector and a second click the shape under the pointer, as
 in a group. The shape then moves and resizes like any vector, placed in the combined vector as a
 group places its layers, and a double-click opens it for its points. Only vectors are dropped among
