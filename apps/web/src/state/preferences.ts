@@ -1,26 +1,26 @@
 /**
  * The person's own preferences for how the editor looks and behaves, in every project: kept in
  * the browser, as the theme and the send key are, and drawn on the document's root as data
- * attributes the stylesheet reads, the look as the colours it makes: theirs, or the one the open
+ * attributes the stylesheet reads, the colour preset as the colours it makes: theirs, or the one the open
  * project sets, or the one they picked for it. They colour and size the
- * editor's chrome only; the designs on the canvas keep their own look.
+ * editor's chrome only; the designs on the canvas keep their own colours.
  */
 import { Notifications as NotificationsChoice } from "@ultrapaint/contracts/settings";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { CHAT_GROUPINGS, type ChatGrouping } from "../lib/chat-groups.ts";
 import {
-  DEFAULT_LOOK,
+  COLOR_PRESETS,
+  type ColorPreset,
+  type ColorPresetId,
+  colorPresetOf,
+  DEFAULT_COLOR_PRESET,
   editorColorsCss,
-  keptLookOf,
-  LOOKS,
-  type Look,
-  type LookId,
-  lookOf,
+  keptColorPresetOf,
 } from "../lib/editor-theme.ts";
 
-/** The editor's colours: one of the looks it offers, or the person's own. */
-export type LookChoice = LookId | "custom";
+/** The editor's colours: one of the colour presets it offers, or the person's own. */
+export type ColorPresetChoice = ColorPresetId | "custom";
 export type TextSize = "small" | "default" | "large";
 export type Motion = "system" | "reduced" | "full";
 /** How an agent's work is marked on the canvas: a light passing through it, or a still outline. */
@@ -39,15 +39,15 @@ export interface Preferences {
   agentsAtWork: AgentsAtWork;
   /** How the chat list groups its chats (ADR 0019): by state by default. */
   chatGrouping: ChatGrouping;
+  colorPreset: ColorPresetChoice;
   componentClick: ComponentClick;
-  /** The person's own look, each theme's background, accent and contrast: none until made. */
-  customLook: Look | null;
+  /** The person's own colour preset, each theme's background, accent and contrast: none until made. */
+  customColorPreset: ColorPreset | null;
   /**
    * A chat shows every step its agent takes, as the agent reports them, rather than each turn's
    * card with its steps folded (ADR 0019).
    */
   everyStep: boolean;
-  look: LookChoice;
   motion: Motion;
   notifications: Notifications;
   scrollWheel: ScrollWheel;
@@ -57,10 +57,10 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = {
   agentsAtWork: "animated",
   chatGrouping: "state",
+  colorPreset: DEFAULT_COLOR_PRESET,
   componentClick: "open",
-  customLook: null,
+  customColorPreset: null,
   everyStep: false,
-  look: DEFAULT_LOOK,
   motion: "system",
   notifications: "off",
   scrollWheel: "pan",
@@ -68,19 +68,19 @@ export const DEFAULT_PREFERENCES: Preferences = {
 };
 
 const KEY = "ultrapaint:preferences";
-/** The colours the look makes, kept for `index.html` to draw before this code. */
+/** The colours the colour preset makes, kept for `index.html` to draw before this code. */
 const COLORS_KEY = "ultrapaint:editor-colors";
 /** The stylesheet they are drawn in, `index.html`'s when it drew them first. */
 const COLORS_ID = "editor-colors";
 
-type Choices = Omit<Preferences, "customLook">;
+type Choices = Omit<Preferences, "customColorPreset">;
 
 const CHOICES: { [K in keyof Choices]: readonly Choices[K][] } = {
   agentsAtWork: ["animated", "calm"],
   chatGrouping: CHAT_GROUPINGS.map((g) => g.value),
+  colorPreset: [...COLOR_PRESETS.map((l) => l.id), "custom"],
   componentClick: ["open", "insert"],
   everyStep: [false, true],
-  look: [...LOOKS.map((l) => l.id), "custom"],
   motion: ["system", "reduced", "full"],
   notifications: NotificationsChoice.literals,
   scrollWheel: ["pan", "zoom"],
@@ -99,10 +99,12 @@ const OLDER_ACCENTS: Readonly<Record<string, readonly [string, string]>> = {
 const MORE_CONTRAST = 70;
 
 /**
- * An older version's accent and Increase contrast, as the person's own look on the default's
+ * An older version's accent and Increase contrast, as the person's own colour preset on the default's
  * backgrounds: none when they were the defaults.
  */
-const olderLookOf = (parsed: Record<string, unknown>): Look | null => {
+const olderColorPresetOf = (
+  parsed: Record<string, unknown>
+): ColorPreset | null => {
   const accents =
     typeof parsed.accent === "string"
       ? OLDER_ACCENTS[parsed.accent]
@@ -111,8 +113,8 @@ const olderLookOf = (parsed: Record<string, unknown>): Look | null => {
   if (!(accents || contrast !== undefined)) {
     return null;
   }
-  const base = lookOf(DEFAULT_LOOK);
-  return keptLookOf({
+  const base = colorPresetOf(DEFAULT_COLOR_PRESET);
+  return keptColorPresetOf({
     dark: {
       ...base.dark,
       accent: accents?.[1] ?? base.dark.accent,
@@ -129,7 +131,7 @@ const olderLookOf = (parsed: Record<string, unknown>): Look | null => {
 /**
  * Preferences from what was kept (the browser's or the profile's), each value checked against its
  * choices: anything else is the default. An older version's accent or Increase contrast becomes
- * the person's own look.
+ * the person's own colour preset.
  */
 export const preferencesOf = (value: unknown): Preferences => {
   const parsed: Record<string, unknown> =
@@ -138,7 +140,7 @@ export const preferencesOf = (value: unknown): Preferences => {
       : {};
   const out: Preferences = {
     ...DEFAULT_PREFERENCES,
-    customLook: keptLookOf(parsed.customLook),
+    customColorPreset: keptColorPresetOf(parsed.customColorPreset),
   };
   for (const key of Object.keys(CHOICES) as (keyof Choices)[]) {
     const kept = parsed[key];
@@ -146,81 +148,95 @@ export const preferencesOf = (value: unknown): Preferences => {
       (out as unknown as Record<string, unknown>)[key] = kept;
     }
   }
-  const older = parsed.look === undefined ? olderLookOf(parsed) : null;
+  const older =
+    parsed.colorPreset === undefined ? olderColorPresetOf(parsed) : null;
   if (older) {
-    out.look = "custom";
-    out.customLook = older;
+    out.colorPreset = "custom";
+    out.customColorPreset = older;
   }
-  if (out.look === "custom" && !out.customLook) {
-    out.look = DEFAULT_LOOK;
+  if (out.colorPreset === "custom" && !out.customColorPreset) {
+    out.colorPreset = DEFAULT_COLOR_PRESET;
   }
   return out;
 };
 
-/** A look as it is chosen: one the editor offers, or Custom with its own colours. */
-export type LookSetting = Pick<Preferences, "customLook" | "look">;
+/** A colour preset as it is chosen: one the editor offers, or Custom with its own colours. */
+export type ColorPresetSetting = Pick<
+  Preferences,
+  "customColorPreset" | "colorPreset"
+>;
 
-/** The look a choice draws: its own colours under Custom, else the one picked. */
-export const lookNow = (p: LookSetting): Look =>
-  p.look === "custom" && p.customLook ? p.customLook : lookOf(p.look);
+/** The colour preset a choice draws: its own colours under Custom, else the one picked. */
+export const colorPresetNow = (p: ColorPresetSetting): ColorPreset =>
+  p.colorPreset === "custom" && p.customColorPreset
+    ? p.customColorPreset
+    : colorPresetOf(p.colorPreset);
 
 /**
- * A choice of look as a project's settings or the profile keep it, checked: none when it names no
- * look the editor offers, or is Custom without readable colours.
+ * A choice of colour preset as a project's settings or the profile keep it, checked: none when it names no
+ * colour preset the editor offers, or is Custom without readable colours.
  */
-export const lookSettingOf = (value: unknown): LookSetting | null => {
+export const colorPresetSettingOf = (
+  value: unknown
+): ColorPresetSetting | null => {
   if (!value || typeof value !== "object") {
     return null;
   }
-  const { customLook, look } = value as Record<string, unknown>;
-  if (!CHOICES.look.includes(look as LookChoice)) {
+  const { customColorPreset, colorPreset } = value as Record<string, unknown>;
+  if (!CHOICES.colorPreset.includes(colorPreset as ColorPresetChoice)) {
     return null;
   }
-  const own = keptLookOf(customLook);
-  return look === "custom" && !own
+  const own = keptColorPresetOf(customColorPreset);
+  return colorPreset === "custom" && !own
     ? null
-    : { customLook: own, look: look as LookChoice };
+    : { colorPreset: colorPreset as ColorPresetChoice, customColorPreset: own };
 };
 
 /**
- * Whose look is drawn (ADR 0013): the person's own for every project, the one the project sets
+ * Whose colour preset is drawn (ADR 0013): the person's own for every project, the one the project sets
  * for everyone who opens it, or the person's own for the project.
  */
-export type LookScope = "everywhere" | "project" | "mine";
+export type ColorPresetScope = "everywhere" | "project" | "mine";
 
-/** The looks the open project brings: its own for everyone, and the person's own for it. */
-export interface ProjectLooks {
-  readonly mine: LookSetting | null;
-  readonly project: LookSetting | null;
+/** The colour presets the open project brings: its own for everyone, and the person's own for it. */
+export interface ProjectColorPresets {
+  readonly mine: ColorPresetSetting | null;
+  readonly project: ColorPresetSetting | null;
 }
 
-/** The open project's looks; none in a page without a project. */
-export const useProjectLooks = create<ProjectLooks>(() => ({
+/** The open project's colour presets; none in a page without a project. */
+export const useProjectColorPresets = create<ProjectColorPresets>(() => ({
   mine: null,
   project: null,
 }));
 
 /**
- * The scope whose look is drawn: the person's own for the project, else the project's, else the
+ * The scope whose colour preset is drawn: the person's own for the project, else the project's, else the
  * person's own for every project.
  */
-export const scopeInForce = (looks: ProjectLooks): LookScope => {
-  if (looks.mine) {
+export const scopeInForce = (
+  colorPresets: ProjectColorPresets
+): ColorPresetScope => {
+  if (colorPresets.mine) {
     return "mine";
   }
-  return looks.project ? "project" : "everywhere";
+  return colorPresets.project ? "project" : "everywhere";
 };
 
 /** The choice a scope holds now: none where it holds none, the project's scopes alone. */
 export const settingOf = (
-  scope: LookScope,
-  p: LookSetting,
-  looks: ProjectLooks
-): LookSetting | null => (scope === "everywhere" ? p : looks[scope]);
+  scope: ColorPresetScope,
+  p: ColorPresetSetting,
+  colorPresets: ProjectColorPresets
+): ColorPresetSetting | null =>
+  scope === "everywhere" ? p : colorPresets[scope];
 
-/** The look drawn now, of the scope in force. */
-export const lookInForce = (p: LookSetting, looks: ProjectLooks): Look =>
-  lookNow(settingOf(scopeInForce(looks), p, looks) ?? p);
+/** The colour preset drawn now, of the scope in force. */
+export const colorPresetInForce = (
+  p: ColorPresetSetting,
+  colorPresets: ProjectColorPresets
+): ColorPreset =>
+  colorPresetNow(settingOf(scopeInForce(colorPresets), p, colorPresets) ?? p);
 
 /** What the browser kept, as text: unreadable, the defaults. */
 export const readPreferences = (raw: string | null): Preferences => {
@@ -242,17 +258,20 @@ const stored = (): Preferences => {
 };
 
 /**
- * Draws the colours a look makes over `theme.css`'s, without keeping them: a contrast as it is
+ * Draws the colours a colour preset makes over `theme.css`'s, without keeping them: a contrast as it is
  * dragged, a colour as it is picked.
  */
-export const drawColors = (look: Look, doc: Document = document) => {
+export const drawColors = (
+  colorPreset: ColorPreset,
+  doc: Document = document
+) => {
   let sheet = doc.getElementById(COLORS_ID);
   if (!sheet) {
     sheet = doc.createElement("style");
     sheet.id = COLORS_ID;
     doc.head.append(sheet);
   }
-  const css = editorColorsCss(look);
+  const css = editorColorsCss(colorPreset);
   if (sheet.textContent !== css) {
     sheet.textContent = css;
   }
@@ -261,7 +280,7 @@ export const drawColors = (look: Look, doc: Document = document) => {
 
 /**
  * Draws the preferences: the text size and motion on the root, where the stylesheet reads them,
- * and the colours the look makes, kept for the next start's first paint.
+ * and the colours the colour preset makes, kept for the next start's first paint.
  * Agents at work is not drawn: the canvas's overlays read it (`useAgentSweeps`).
  */
 export const applyPreferences = (
@@ -271,7 +290,7 @@ export const applyPreferences = (
   root.dataset.textSize = p.textSize;
   root.dataset.motion = p.motion;
   const css = drawColors(
-    lookInForce(p, useProjectLooks.getState()),
+    colorPresetInForce(p, useProjectColorPresets.getState()),
     root.ownerDocument
   );
   try {
@@ -293,10 +312,10 @@ interface PreferencesStore extends Preferences {
 const valuesOf = (s: PreferencesStore): Preferences => ({
   agentsAtWork: s.agentsAtWork,
   chatGrouping: s.chatGrouping,
+  colorPreset: s.colorPreset,
   componentClick: s.componentClick,
-  customLook: s.customLook,
+  customColorPreset: s.customColorPreset,
   everyStep: s.everyStep,
-  look: s.look,
   motion: s.motion,
   notifications: s.notifications,
   scrollWheel: s.scrollWheel,
@@ -327,11 +346,11 @@ export const preferencesNow = () => valuesOf(usePreferences.getState());
 
 /**
  * Draws the kept preferences as the editor starts, and the colours again whenever the open
- * project's looks change. Returns what stops it.
+ * project's colour presets change. Returns what stops it.
  */
 export const followPreferences = () => {
   applyPreferences(valuesOf(usePreferences.getState()));
-  return useProjectLooks.subscribe(() =>
+  return useProjectColorPresets.subscribe(() =>
     applyPreferences(valuesOf(usePreferences.getState()))
   );
 };

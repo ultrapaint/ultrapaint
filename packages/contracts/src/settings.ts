@@ -44,17 +44,17 @@ const EditorColorsTheme = Schema.Struct({
 });
 
 /**
- * The editor's colours as they are chosen (ADR 0013): one of the looks the editor offers, by its
- * id, or `custom` with the chooser's own background, accent and contrast for each theme. The
+ * The editor's colours as they are chosen (ADR 0013): one of the colour presets the editor offers, by
+ * its id, or `custom` with the chooser's own background, accent and contrast for each theme. The
  * editor checks every value as it reads them, and draws its default for one it cannot read.
  */
 export const EditorColors = Schema.Struct({
-  customLook: Schema.optional(
+  colorPreset: Schema.String,
+  customColorPreset: Schema.optional(
     Schema.NullOr(
       Schema.Struct({ dark: EditorColorsTheme, light: EditorColorsTheme })
     )
   ),
-  look: Schema.String,
 });
 export type EditorColors = typeof EditorColors.Type;
 

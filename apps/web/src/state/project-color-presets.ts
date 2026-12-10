@@ -1,42 +1,42 @@
 /**
- * The looks the open project brings (ADR 0013): the one its settings set for everyone who opens
+ * The colour presets the open project brings (ADR 0013): the one its settings set for everyone who opens
  * it, kept in its configuration file, and the one the person picked for it alone, kept in their
- * profile by project. Both are taken into `useProjectLooks`, which the colours are drawn from.
+ * profile by project. Both are taken into `useProjectColorPresets`, which the colours are drawn from.
  */
 import type { Settings } from "@ultrapaint/contracts/settings";
 import { create } from "zustand";
 import { saveWith } from "../lib/settings-actions.ts";
 import { api } from "./connection.ts";
 import {
+  type ColorPresetScope,
+  type ColorPresetSetting,
+  colorPresetSettingOf,
   DEFAULT_PREFERENCES,
-  type LookScope,
-  type LookSetting,
-  lookSettingOf,
   preferencesNow,
   usePreferences,
-  useProjectLooks,
+  useProjectColorPresets,
 } from "./preferences.ts";
 import { reportError, useProject } from "./project.ts";
 
 /**
- * The profile's preference a person's look for one project is kept under, by its repository's
+ * The profile's preference a person's colour preset for one project is kept under, by its repository's
  * path: one name per project, which the server merges one name at a time.
  */
 export const LOOK_PREFIX = "editorColors:";
 
-interface PersonalLooks {
-  /** The person's look for each project (its repository's path); none where they picked none. */
-  readonly byProject: Readonly<Record<string, LookSetting | null>>;
-  /** The projects whose look was set here since the editor started: the profile's is older. */
+interface PersonalColorPresets {
+  /** The person's colour preset for each project (its repository's path); none where they picked none. */
+  readonly byProject: Readonly<Record<string, ColorPresetSetting | null>>;
+  /** The projects whose colour preset was set here since the editor started: the profile's is older. */
   readonly changed: ReadonlySet<string>;
-  /** One project's look, set here. */
-  readonly set: (repo: string, setting: LookSetting | null) => void;
-  /** The looks the profile holds, but those set here meanwhile. */
+  /** One project's colour preset, set here. */
+  readonly set: (repo: string, setting: ColorPresetSetting | null) => void;
+  /** The colour presets the profile holds, but those set here meanwhile. */
   readonly take: (byProject: Readonly<Record<string, unknown>>) => void;
 }
 
-/** The looks the person picked for one project alone, kept in their profile. */
-export const usePersonalLooks = create<PersonalLooks>((set) => ({
+/** The colour presets the person picked for one project alone, kept in their profile. */
+export const usePersonalColorPresets = create<PersonalColorPresets>((set) => ({
   byProject: {},
   changed: new Set(),
   set: (repo, setting) =>
@@ -51,37 +51,37 @@ export const usePersonalLooks = create<PersonalLooks>((set) => ({
         ...Object.fromEntries(
           Object.entries(kept)
             .filter(([repo]) => !s.changed.has(repo))
-            .map(([repo, value]) => [repo, lookSettingOf(value)])
+            .map(([repo, value]) => [repo, colorPresetSettingOf(value)])
         ),
       },
     })),
 }));
 
-/** The open project's looks, from its settings and the person's profile. */
-const looksOf = (
+/** The open project's colour presets, from its settings and the person's profile. */
+const colorPresetsOf = (
   settings: Settings | null,
-  byProject: PersonalLooks["byProject"]
+  byProject: PersonalColorPresets["byProject"]
 ) => ({
   mine: settings ? (byProject[settings.repoPath] ?? null) : null,
-  project: lookSettingOf(settings?.editorColors),
+  project: colorPresetSettingOf(settings?.editorColors),
 });
 
 /**
- * Takes the open project's looks into `useProjectLooks` now and whenever the project, its
- * settings or the person's looks change. Returns what stops it.
+ * Takes the open project's colour presets into `useProjectColorPresets` now and whenever the project, its
+ * settings or the person's colour presets change. Returns what stops it.
  */
-export const followProjectLooks = () => {
+export const followProjectColorPresets = () => {
   const take = () => {
-    const next = looksOf(
+    const next = colorPresetsOf(
       useProject.getState().settings,
-      usePersonalLooks.getState().byProject
+      usePersonalColorPresets.getState().byProject
     );
-    const now = useProjectLooks.getState();
+    const now = useProjectColorPresets.getState();
     if (
       JSON.stringify(next.mine) !== JSON.stringify(now.mine) ||
       JSON.stringify(next.project) !== JSON.stringify(now.project)
     ) {
-      useProjectLooks.setState(next);
+      useProjectColorPresets.setState(next);
     }
   };
   take();
@@ -91,7 +91,7 @@ export const followProjectLooks = () => {
         take();
       }
     }),
-    usePersonalLooks.subscribe(take),
+    usePersonalColorPresets.subscribe(take),
   ];
   return () => {
     for (const stop of stops) {
@@ -101,19 +101,20 @@ export const followProjectLooks = () => {
 };
 
 /**
- * Keeps a look for a scope, or none for the project's scopes (`null`): the person's for every
+ * Keeps a colour preset for a scope, or none for the project's scopes (`null`): the person's for every
  * project in their preferences, theirs for the open project in their profile, and the project's
  * for everyone in its settings, saved in turn with every other save of them.
  */
-export const setLookFor = async (
-  scope: LookScope,
-  setting: LookSetting | null
+export const setColorPresetFor = async (
+  scope: ColorPresetScope,
+  setting: ColorPresetSetting | null
 ) => {
   if (scope === "everywhere") {
     usePreferences.getState().setAll({
       ...preferencesNow(),
-      customLook: setting?.customLook ?? preferencesNow().customLook,
-      look: setting?.look ?? DEFAULT_PREFERENCES.look,
+      colorPreset: setting?.colorPreset ?? DEFAULT_PREFERENCES.colorPreset,
+      customColorPreset:
+        setting?.customColorPreset ?? preferencesNow().customColorPreset,
     });
     return;
   }
@@ -123,7 +124,7 @@ export const setLookFor = async (
   }
   const repo = settings.repoPath;
   if (scope === "mine") {
-    usePersonalLooks.getState().set(repo, setting);
+    usePersonalColorPresets.getState().set(repo, setting);
     await api()
       .request("profile.set", {
         preferences: { [LOOK_PREFIX + repo]: setting },

@@ -1114,11 +1114,12 @@ refactor and the board view left.
 - **Editor theme**: light, dark or the system's, the person's pick kept in the browser (ADR 0016;
   `state/theme.ts`); the editor's chrome only, never a design's theme.
 - **Preferences**: how the editor looks and behaves for the person, in every project, drawn on
-  the root as data attributes (ADR 0004; `state/preferences.ts`): the **look** (a background,
+  the root as data attributes (ADR 0004; `state/preferences.ts`): the **colour preset** (a background,
   an accent and a **contrast** from 20 to 100 for light and three for dark, which make the
   chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or the
-  person's own, the **custom look**; kept at a **scope**: Me everywhere, Me in this project or
-  Everyone in this project, `state/project-looks.ts`), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
+  person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
+  Everyone in this project, `state/project-color-presets.ts`; _Avoid_: look, which is a
+  component's or the Look page's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
   **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,

@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { editorColorsCss, type Look, lookOf } from "../lib/editor-theme.ts";
+import {
+  type ColorPreset,
+  colorPresetOf,
+  editorColorsCss,
+} from "../lib/editor-theme.ts";
 import {
   type AgentsAtWork,
   agentSweeps,
   applyPreferences,
+  colorPresetNow,
   DEFAULT_PREFERENCES,
-  lookNow,
   type Motion,
   readPreferences,
 } from "./preferences.ts";
@@ -21,12 +25,16 @@ describe("the person's preferences", () => {
     expect(
       readPreferences(
         JSON.stringify({
-          look: "moss",
+          colorPreset: "moss",
           motion: "sideways",
           textSize: "large",
         })
       )
-    ).toEqual({ ...DEFAULT_PREFERENCES, look: "moss", textSize: "large" });
+    ).toEqual({
+      ...DEFAULT_PREFERENCES,
+      colorPreset: "moss",
+      textSize: "large",
+    });
   });
 
   it("keep how the chat list is grouped, By state when nothing or an unknown grouping was kept", () => {
@@ -49,33 +57,37 @@ describe("the person's preferences", () => {
     ).toBe("animated");
   });
 
-  it("draw Paper until another look is picked, and the person's own under Custom", () => {
-    expect(DEFAULT_PREFERENCES.look).toBe("paper");
-    expect(lookNow(DEFAULT_PREFERENCES)).toEqual(lookOf("paper"));
-    expect(lookNow({ customLook: null, look: "custom" })).toEqual(
-      lookOf("paper")
-    );
-    const own: Look = {
+  it("draw Paper until another colorPreset is picked, and the person's own under Custom", () => {
+    expect(DEFAULT_PREFERENCES.colorPreset).toBe("paper");
+    expect(colorPresetNow(DEFAULT_PREFERENCES)).toEqual(colorPresetOf("paper"));
+    expect(
+      colorPresetNow({ colorPreset: "custom", customColorPreset: null })
+    ).toEqual(colorPresetOf("paper"));
+    const own: ColorPreset = {
       dark: { accent: "#7c3aed", background: "#101014", contrast: 50 },
       light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
     };
-    expect(lookNow({ customLook: own, look: "custom" })).toEqual(own);
-    expect(lookNow({ customLook: own, look: "moss" })).toEqual(lookOf("moss"));
+    expect(
+      colorPresetNow({ colorPreset: "custom", customColorPreset: own })
+    ).toEqual(own);
+    expect(
+      colorPresetNow({ colorPreset: "moss", customColorPreset: own })
+    ).toEqual(colorPresetOf("moss"));
   });
 
-  it("keep the person's own look, each colour and contrast checked, the default's for one it can't read", () => {
+  it("keep the person's own colorPreset, each colour and contrast checked, the default's for one it can't read", () => {
     const kept = readPreferences(
       JSON.stringify({
-        customLook: {
+        colorPreset: "custom",
+        customColorPreset: {
           dark: { accent: "plaid", background: "#101014", contrast: 500 },
           light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
         },
-        look: "custom",
       })
     );
-    const paper = lookOf("paper");
-    expect(kept.look).toBe("custom");
-    expect(kept.customLook).toEqual({
+    const paper = colorPresetOf("paper");
+    expect(kept.colorPreset).toBe("custom");
+    expect(kept.customColorPreset).toEqual({
       dark: {
         accent: paper.dark.accent,
         background: "#101014",
@@ -83,22 +95,22 @@ describe("the person's preferences", () => {
       },
       light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
     });
-    expect(readPreferences(JSON.stringify({ look: "custom" })).look).toBe(
-      "paper"
-    );
+    expect(
+      readPreferences(JSON.stringify({ colorPreset: "custom" })).colorPreset
+    ).toBe("paper");
   });
 
-  it("make an older accent or Increase contrast the person's own look, on Paper's backgrounds", () => {
-    const paper = lookOf("paper");
+  it("make an older accent or Increase contrast the person's own colorPreset, on Paper's backgrounds", () => {
+    const paper = colorPresetOf("paper");
     const teal = readPreferences(JSON.stringify({ accent: "teal" }));
-    expect(teal.look).toBe("custom");
-    expect(teal.customLook?.light).toEqual({
+    expect(teal.colorPreset).toBe("custom");
+    expect(teal.customColorPreset?.light).toEqual({
       ...paper.light,
       accent: "oklch(50% 0.1 195)",
     });
     const more = readPreferences(JSON.stringify({ contrast: true }));
-    expect(more.customLook?.light.contrast).toBe(70);
-    expect(more.customLook?.dark.contrast).toBe(70);
+    expect(more.customColorPreset?.light.contrast).toBe(70);
+    expect(more.customColorPreset?.dark.contrast).toBe(70);
     expect(
       readPreferences(
         JSON.stringify({ accent: "ultramarine", contrast: false })
@@ -106,20 +118,20 @@ describe("the person's preferences", () => {
     ).toEqual(DEFAULT_PREFERENCES);
   });
 
-  it("draw the text size and motion on the root, and the colours the look makes", () => {
+  it("draw the text size and motion on the root, and the colours the colorPreset makes", () => {
     const root = document.documentElement;
-    applyPreferences({ ...DEFAULT_PREFERENCES, look: "graphite" }, root);
+    applyPreferences({ ...DEFAULT_PREFERENCES, colorPreset: "graphite" }, root);
     expect(root.dataset).toMatchObject({
       motion: "system",
       textSize: "default",
     });
-    const css = editorColorsCss(lookOf("graphite"));
+    const css = editorColorsCss(colorPresetOf("graphite"));
     expect(document.getElementById("editor-colors")?.textContent).toBe(css);
     expect(localStorage.getItem("ultrapaint:editor-colors")).toBe(css);
     applyPreferences(DEFAULT_PREFERENCES, root);
     expect(document.querySelectorAll("#editor-colors")).toHaveLength(1);
     expect(document.getElementById("editor-colors")?.textContent).toBe(
-      editorColorsCss(lookOf("paper"))
+      editorColorsCss(colorPresetOf("paper"))
     );
   });
 

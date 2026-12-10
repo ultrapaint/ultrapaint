@@ -1,9 +1,9 @@
 /**
- * Settings › Appearance: how the editor's own interface looks, its theme and its colours (a look,
+ * Settings › Appearance: how the editor's own interface looks, its theme and its colours (a colour preset,
  * each theme's background, accent and contrast), its text size, its motion and how an agent's
  * work is marked. The person's, in every project, kept in the browser and drawn at once; the
  * colours may be kept for this project instead, the person's or everyone's. The designs keep their
- * own look, and the canvas's behaviour is Settings › Canvas.
+ * own colours, and the canvas's behaviour is Settings › Canvas.
  */
 import { Check } from "lucide-react";
 import type * as React from "react";
@@ -14,22 +14,22 @@ import { ColorField } from "../components/color-field.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import {
+  COLOR_PRESETS,
+  type ColorPreset,
+  type ColorPresetTheme,
   EDITOR_CONTRAST,
   type EditorColor,
   editorColors,
-  LOOKS,
-  type Look,
-  type LookTheme,
 } from "../lib/editor-theme.ts";
 import {
   type AgentsAtWork,
+  type ColorPresetChoice,
+  type ColorPresetScope,
+  type ColorPresetSetting,
+  colorPresetInForce,
+  colorPresetNow,
   DEFAULT_PREFERENCES,
   drawColors,
-  type LookChoice,
-  type LookScope,
-  type LookSetting,
-  lookInForce,
-  lookNow,
   type Motion,
   type Preferences,
   preferencesNow,
@@ -37,10 +37,10 @@ import {
   settingOf,
   type TextSize,
   usePreferences,
-  useProjectLooks,
+  useProjectColorPresets,
 } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
-import { setLookFor } from "../state/project-looks.ts";
+import { setColorPresetFor } from "../state/project-color-presets.ts";
 import { type ThemePreference, useTheme } from "../state/theme.ts";
 import { Group, Row } from "./settings-group.tsx";
 
@@ -89,14 +89,17 @@ const Editor = ({
   </div>
 );
 
-/** The editor's colours in each theme, for the look in force. */
+/** The editor's colours in each theme, for the colour preset in force. */
 const useColorsInForce = () => {
-  const look = usePreferences((s) => s.look);
-  const customLook = usePreferences((s) => s.customLook);
-  const looks = useProjectLooks();
+  const colorPreset = usePreferences((s) => s.colorPreset);
+  const customColorPreset = usePreferences((s) => s.customColorPreset);
+  const colorPresets = useProjectColorPresets();
   return useMemo(
-    () => editorColors(lookInForce({ customLook, look }, looks)),
-    [customLook, look, looks]
+    () =>
+      editorColors(
+        colorPresetInForce({ colorPreset, customColorPreset }, colorPresets)
+      ),
+    [customColorPreset, colorPreset, colorPresets]
   );
 };
 
@@ -187,16 +190,16 @@ const ThemeCards = () => {
 };
 
 /**
- * A theme of a look as a round swatch: its page, lit by its accent from one side, light from the
+ * A theme of a colour preset as a round swatch: its page, lit by its accent from one side, light from the
  * top right and dark from the bottom left, so the two read as a pair. Without a theme, an empty
  * circle: Custom before it has colours of its own.
  */
-const LookSwatch = ({
+const ColorPresetSwatch = ({
   dark,
   theme,
 }: {
   dark: boolean;
-  theme: LookTheme | null;
+  theme: ColorPresetTheme | null;
 }) => {
   if (theme === null) {
     return (
@@ -217,51 +220,57 @@ const LookSwatch = ({
   );
 };
 
-/** Where a look is kept, as the picker names it. */
-const SCOPES: readonly { label: string; value: LookScope }[] = [
+/** Where a colour preset is kept, as the picker names it. */
+const SCOPES: readonly { label: string; value: ColorPresetScope }[] = [
   { label: "Me everywhere", value: "everywhere" },
   { label: "Me in this project", value: "mine" },
   { label: "Everyone in this project", value: "project" },
 ];
 
-/** Whose look is drawn, as the line under the picker says it. */
-const IN_FORCE: Readonly<Record<LookScope, string>> = {
+/** Whose colour preset is drawn, as the line under the picker says it. */
+const IN_FORCE: Readonly<Record<ColorPresetScope, string>> = {
   everywhere: "your own for every project",
   mine: "yours for this project",
   project: "the project’s for everyone",
 };
 
-/** A choice of look by its name: Custom, or the look's. */
-const nameOf = (setting: LookSetting) =>
-  setting.look === "custom"
+/** A choice of colour preset by its name: Custom, or the colour preset's. */
+const nameOf = (setting: ColorPresetSetting) =>
+  setting.colorPreset === "custom"
     ? "Custom"
-    : (LOOKS.find((l) => l.id === setting.look)?.label ?? setting.look);
+    : (COLOR_PRESETS.find((l) => l.id === setting.colorPreset)?.label ??
+      setting.colorPreset);
 
-/** Draws the look in force again: a preview let go. */
+/** Draws the colour preset in force again: a preview let go. */
 const drawInForce = () =>
-  drawColors(lookInForce(preferencesNow(), useProjectLooks.getState()));
+  drawColors(
+    colorPresetInForce(preferencesNow(), useProjectColorPresets.getState())
+  );
 
 /**
- * The looks as cards, each its light and its dark swatch over its name, Custom the last: seen
+ * The colour presets as cards, each its light and its dark swatch over its name, Custom the last: seen
  * before it is picked. A radio group: the arrows move between them. None is chosen in a scope
- * that holds no look.
+ * that holds no colour preset.
  */
-const LookCards = ({
+const ColorPresetCards = ({
   custom,
   onPick,
   setting,
 }: {
   /** What Custom shows: the scope's own colours, or none before it has them. */
-  custom: Look | null;
-  onPick: (choice: LookChoice) => void;
-  setting: LookSetting | null;
+  custom: ColorPreset | null;
+  onPick: (choice: ColorPresetChoice) => void;
+  setting: ColorPresetSetting | null;
 }) => {
   const cards: readonly {
-    id: LookChoice;
+    id: ColorPresetChoice;
     label: string;
-    look: Look | null;
-  }[] = [...LOOKS, { id: "custom", label: "Custom", look: custom }];
-  const chosenAt = cards.findIndex((c) => c.id === setting?.look);
+    colorPreset: ColorPreset | null;
+  }[] = [
+    ...COLOR_PRESETS,
+    { colorPreset: custom, id: "custom", label: "Custom" },
+  ];
+  const chosenAt = cards.findIndex((c) => c.id === setting?.colorPreset);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (step === undefined) {
@@ -273,7 +282,7 @@ const LookCards = ({
     if (next) {
       onPick(next.id);
       e.currentTarget.parentElement
-        ?.querySelector<HTMLElement>(`[data-look-card=${next.id}]`)
+        ?.querySelector<HTMLElement>(`[data-color-preset-card=${next.id}]`)
         ?.focus();
     }
   };
@@ -283,10 +292,10 @@ const LookCards = ({
       className="grid w-full grid-cols-3 gap-3"
       role="radiogroup"
     >
-      {cards.map(({ id, label, look: shown }, i) => {
+      {cards.map(({ id, label, colorPreset: shown }, i) => {
         const chosen = i === chosenAt;
         return (
-          // biome-ignore lint/a11y/useSemanticElements: a picture of the look, as a radio
+          // biome-ignore lint/a11y/useSemanticElements: a picture of the colour preset, as a radio
           <button
             aria-checked={chosen}
             className={cn(
@@ -295,7 +304,7 @@ const LookCards = ({
                 ? "border-primary ring-1 ring-primary"
                 : "hover:border-input-hover"
             )}
-            data-look-card={id}
+            data-color-preset-card={id}
             key={id}
             onClick={() => onPick(id)}
             onKeyDown={onKeyDown}
@@ -304,8 +313,8 @@ const LookCards = ({
             type="button"
           >
             <span aria-hidden className="flex h-18 items-center gap-2 px-3">
-              <LookSwatch dark={false} theme={shown?.light ?? null} />
-              <LookSwatch dark theme={shown?.dark ?? null} />
+              <ColorPresetSwatch dark={false} theme={shown?.light ?? null} />
+              <ColorPresetSwatch dark theme={shown?.dark ?? null} />
             </span>
             <span className="flex h-9 items-center justify-between gap-2 px-3 font-body-medium">
               <span className="truncate">{label}</span>
@@ -328,33 +337,34 @@ const LookCards = ({
 const THEME_LABELS = { dark: "Dark", light: "Light" } as const;
 
 /**
- * One theme of a Custom look: its background, its accent and its contrast, each drawn as it is
- * picked or dragged (where the look is the one in force) and kept once it is let go.
+ * One theme of a Custom colour preset: its background, its accent and its contrast, each drawn as it is
+ * picked or dragged (where the colour preset is the one in force) and kept once it is let go.
  */
 const CustomTheme = ({
-  customLook,
+  customColorPreset,
   drawn,
   onKeep,
   theme,
 }: {
-  customLook: Look;
-  /** Whether the look is the one in force, so a change is drawn as it is made. */
+  customColorPreset: ColorPreset;
+  /** Whether the colour preset is the one in force, so a change is drawn as it is made. */
   drawn: boolean;
-  onKeep: (look: Look) => void;
+  onKeep: (colorPreset: ColorPreset) => void;
   theme: "light" | "dark";
 }) => {
   const [dragged, setDragged] = useState<number | null>(null);
-  const own = customLook[theme];
-  const lookWith = (change: Partial<LookTheme>): Look => ({
-    ...customLook,
+  const own = customColorPreset[theme];
+  const colorPresetWith = (change: Partial<ColorPresetTheme>): ColorPreset => ({
+    ...customColorPreset,
     [theme]: { ...own, ...change },
   });
-  const preview = (change: Partial<LookTheme>) => {
+  const preview = (change: Partial<ColorPresetTheme>) => {
     if (drawn) {
-      drawColors(lookWith(change));
+      drawColors(colorPresetWith(change));
     }
   };
-  const keep = (change: Partial<LookTheme>) => onKeep(lookWith(change));
+  const keep = (change: Partial<ColorPresetTheme>) =>
+    onKeep(colorPresetWith(change));
   const name = THEME_LABELS[theme].toLowerCase();
   return (
     <div className="grid @xl:grid-cols-3 gap-3">
@@ -407,81 +417,88 @@ const CustomTheme = ({
 
 /**
  * The editor's colours: where they are kept (the person's own for every project, theirs for this
- * project, or the project's for everyone), the look that scope holds, and Custom's colours for
+ * project, or the project's for everyone), the colour preset that scope holds, and Custom's colours for
  * light and dark. The picker opens on the scope in force; a scope that is not says whose is.
  */
 const ColourRows = () => {
-  const look = usePreferences((s) => s.look);
-  const customLook = usePreferences((s) => s.customLook);
-  const everywhere = useMemo(() => ({ customLook, look }), [customLook, look]);
-  const looks = useProjectLooks();
+  const colorPreset = usePreferences((s) => s.colorPreset);
+  const customColorPreset = usePreferences((s) => s.customColorPreset);
+  const everywhere = useMemo(
+    () => ({ colorPreset, customColorPreset }),
+    [customColorPreset, colorPreset]
+  );
+  const colorPresets = useProjectColorPresets();
   const hasProject = useProject((s) => s.settings !== null);
-  const inForce = scopeInForce(looks);
-  const [picked, setPicked] = useState<LookScope | null>(null);
+  const inForce = scopeInForce(colorPresets);
+  const [picked, setPicked] = useState<ColorPresetScope | null>(null);
   const scope = hasProject ? (picked ?? inForce) : "everywhere";
-  const setting = settingOf(scope, everywhere, looks);
-  const shown = setting ? lookNow(setting) : lookInForce(everywhere, looks);
-  const custom = setting?.customLook ?? shown;
-  const pick = (choice: LookChoice) =>
-    setLookFor(scope, {
-      customLook: choice === "custom" ? custom : (setting?.customLook ?? null),
-      look: choice,
+  const setting = settingOf(scope, everywhere, colorPresets);
+  const shown = setting
+    ? colorPresetNow(setting)
+    : colorPresetInForce(everywhere, colorPresets);
+  const custom = setting?.customColorPreset ?? shown;
+  const pick = (choice: ColorPresetChoice) =>
+    setColorPresetFor(scope, {
+      colorPreset: choice,
+      customColorPreset:
+        choice === "custom" ? custom : (setting?.customColorPreset ?? null),
     });
-  const keepCustom = (own: Look) =>
-    setLookFor(scope, { customLook: own, look: "custom" });
+  const keepCustom = (own: ColorPreset) =>
+    setColorPresetFor(scope, { colorPreset: "custom", customColorPreset: own });
   let onReset: (() => void) | undefined;
   if (scope === "everywhere") {
     onReset =
-      look === DEFAULT_PREFERENCES.look
+      colorPreset === DEFAULT_PREFERENCES.colorPreset
         ? undefined
-        : () => setLookFor("everywhere", null);
+        : () => setColorPresetFor("everywhere", null);
   } else if (setting) {
-    onReset = () => setLookFor(scope, null);
+    onReset = () => setColorPresetFor(scope, null);
   }
-  const inForceSetting = settingOf(inForce, everywhere, looks) ?? everywhere;
+  const inForceSetting =
+    settingOf(inForce, everywhere, colorPresets) ?? everywhere;
   return (
     <>
       <Row
         description="A background, an accent and a contrast for light and for dark."
         layout="below"
         onReset={onReset}
-        setting="look"
+        setting="color-preset"
         title="Colours"
       >
         <div className="flex w-full flex-col gap-3">
           {hasProject ? (
             <div className="flex flex-col items-start gap-1.5">
-              <Segmented<LookScope>
+              <Segmented<ColorPresetScope>
                 aria-label="Colours for"
                 onChange={setPicked}
                 options={SCOPES.map((s) => ({ ...s }))}
                 value={scope}
               />
               {scope === inForce ? null : (
-                <p className="text-muted-foreground" data-look-in-force>
+                <p className="text-muted-foreground" data-color-preset-in-force>
                   {setting ? "" : "None picked here. "}In force here:{" "}
                   {nameOf(inForceSetting)}, {IN_FORCE[inForce]}.
                 </p>
               )}
             </div>
           ) : null}
-          <LookCards
-            custom={setting?.customLook ?? null}
+          <ColorPresetCards
+            custom={setting?.customColorPreset ?? null}
             onPick={pick}
             setting={setting}
           />
         </div>
       </Row>
-      {setting?.look === "custom" && setting.customLook
+      {setting?.colorPreset === "custom" && setting.customColorPreset
         ? (["light", "dark"] as const).map((theme) => (
             <Row
               key={theme}
               layout="below"
-              setting={`look-${theme}`}
+              setting={`color-preset-${theme}`}
               title={THEME_LABELS[theme]}
             >
               <CustomTheme
-                customLook={setting.customLook ?? custom}
+                customColorPreset={setting.customColorPreset ?? custom}
                 drawn={scope === inForce}
                 onKeep={keepCustom}
                 theme={theme}
