@@ -18,7 +18,12 @@ import type {
   ColorSystem,
   ColorTemplate,
 } from "@ultrapaint/contracts/color-system";
-import type { Token, TokenGroup } from "@ultrapaint/contracts/design-system";
+import type {
+  DesignSystem,
+  Token,
+  TokenGroup,
+} from "@ultrapaint/contracts/design-system";
+import { isDarkTheme, themesOf } from "@ultrapaint/contracts/themes";
 import {
   DETAILED_GROUPS,
   type TokenPreset,
@@ -670,4 +675,121 @@ export const colorTemplate = (template: ColorTemplate): ColorTemplateChoice => {
       };
     }
   }
+};
+
+/** A family's name as its tokens take it: kebab case. */
+const FAMILY_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/**
+ * What keeps a colour system from making its colours, or undefined when nothing does: a family
+ * named twice or not in kebab case, a second neutral or primary, a colour that does not read.
+ */
+export const colorSystemProblem = (system: ColorSystem): string | undefined => {
+  const names = new Set<string>();
+  for (const family of system.families) {
+    if (!FAMILY_NAME.test(family.name)) {
+      return `the family ${family.name} is named in kebab case, as blue or sky-blue`;
+    }
+    if (names.has(family.name)) {
+      return `there are two families named ${family.name}`;
+    }
+    names.add(family.name);
+  }
+  for (const kind of ["neutral", "primary"] as const) {
+    if (system.families.filter((f) => f.kind === kind).length > 1) {
+      return `a colour system has one ${kind} family`;
+    }
+  }
+  const palettes = palettesOf(system);
+  if (system.method === "background" && palettes.size === 0) {
+    return `the background ${system.background ?? ""} is no colour`;
+  }
+  const unread = system.families.find((f) => !palettes.has(f.name));
+  return unread
+    ? `the colour ${unread.color} of ${unread.name} is no colour`
+    : undefined;
+};
+
+const DARK = "dark";
+
+/**
+ * A token the colour system made, its light and dark colours put in the design system's themes:
+ * a theme named dark takes the dark one, any other the light one.
+ */
+const inThemes = (one: Token, themes: readonly string[]): Token => {
+  const [first = "light", ...others] = themes;
+  const dark = one.values?.[DARK] ?? one.value;
+  const colorIn = (theme: string) => (isDarkTheme(theme) ? dark : one.value);
+  const value = colorIn(first);
+  const values = Object.fromEntries(
+    others.flatMap((theme) => {
+      const color = colorIn(theme);
+      return color === value ? [] : [[theme, color] as const];
+    })
+  );
+  return {
+    ...(one.description === undefined ? {} : { description: one.description }),
+    name: one.name,
+    value,
+    ...(Object.keys(values).length > 0 ? { values } : {}),
+  };
+};
+
+/**
+ * The design system with its colours made from a colour system (ADR 0013), the system kept in
+ * it. The groups the system before made are taken out, then every token of a name the new one
+ * makes; the new groups come first, a hand-made group of the same name keeping its other tokens
+ * after them, and the hand-made groups after. The light theme's colours go to the design
+ * system's themes and the dark's to a theme named dark, which is added when there is none.
+ * Null keeps the colours and forgets the system.
+ */
+export const withColorSystem = (
+  ds: DesignSystem,
+  system: ColorSystem | null,
+  preset: TokenPreset = ds.tokenPreset ?? "simple"
+): DesignSystem | { readonly problem: string } => {
+  if (system === null) {
+    const { colorSystem: _forgotten, ...rest } = ds;
+    return rest;
+  }
+  const problem = colorSystemProblem(system);
+  if (problem !== undefined) {
+    return { problem };
+  }
+  const hasDark = themesOf(ds).some(isDarkTheme);
+  const themes = hasDark ? themesOf(ds) : [...themesOf(ds), DARK];
+  const made = colorTokensOf(system, preset).map((g) => ({
+    name: g.name,
+    tokens: g.tokens.map((t) => inThemes(t, themes)),
+  }));
+  const before = ds.colorSystem
+    ? colorTokensOf(ds.colorSystem, ds.tokenPreset ?? "simple")
+    : [];
+  const beforeGroups = new Set(before.map((g) => g.name));
+  const ours = new Set(
+    [...before, ...made].flatMap((g) => g.tokens.map((t) => t.name))
+  );
+  const handMade = ds.colors
+    .map((g) => ({ ...g, tokens: g.tokens.filter((t) => !ours.has(t.name)) }))
+    .filter((g) => g.tokens.length > 0 || !beforeGroups.has(g.name));
+  const madeNames = new Set(made.map((g) => g.name));
+  const colors = [
+    ...made.map((g) => ({
+      name: g.name,
+      tokens: [
+        ...g.tokens,
+        ...(handMade.find((h) => h.name === g.name)?.tokens ?? []),
+      ],
+    })),
+    ...handMade.filter((g) => !madeNames.has(g.name)),
+  ];
+  // The simple preset is the design system's when it names none.
+  const { tokenPreset: _preset, ...rest } = ds;
+  return {
+    ...rest,
+    colorSystem: system,
+    colors,
+    ...(preset === "detailed" ? { tokenPreset: preset } : {}),
+    ...(hasDark ? {} : { themes }),
+  };
 };
