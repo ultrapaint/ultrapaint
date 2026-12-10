@@ -122,14 +122,6 @@
       opacity: 0;
     }
   }
-  @keyframes shimmer {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: 0 0;
-    }
-  }
 }
 
 /* Typography: Atlassian's semantic type tokens (ADR 0023), one `font-<token>` utility each,
@@ -294,24 +286,58 @@
   app-region: no-drag;
 }
 
-/* Text with a light passing through it: something is in progress. */
-@utility text-shimmer {
-  color: transparent;
-  background:
-    linear-gradient(
-      90deg,
-      var(--color-muted-foreground) 40%,
-      var(--color-foreground) 50%,
-      var(--color-muted-foreground) 60%
-    )
-    0 0 / 300% 100%;
-  background-clip: text;
-  animation: shimmer 2.4s linear infinite;
+/*
+ * Text with a light passing through it (`ShimmerText`): something is in progress. A bright copy
+ * of the text shows through a soft window three times its width, which slides across it while the
+ * copy slides back as far: the text stands still and only transforms move, which the compositor
+ * runs without the page being painted again each frame (ADR 0008).
+ */
+@utility shimmer-window {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 300%;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent 40%,
+    #000 50%,
+    transparent 60%
+  );
+  animation: shimmer-window 2.4s linear infinite;
 
   @media (prefers-reduced-motion: reduce) {
-    color: var(--color-muted-foreground);
-    background: none;
-    animation: none;
+    display: none;
+  }
+}
+
+@utility shimmer-light {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(100% / 3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-foreground);
+  white-space: nowrap;
+  animation: shimmer-light 2.4s linear infinite;
+}
+
+@keyframes shimmer-window {
+  from {
+    transform: translateX(calc(-200% / 3));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes shimmer-light {
+  from {
+    transform: translateX(200%);
+  }
+  to {
+    transform: none;
   }
 }
 
