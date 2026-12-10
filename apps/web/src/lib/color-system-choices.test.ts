@@ -74,7 +74,7 @@ describe("withMethod", () => {
   });
 
   it("fills in the mixed scale from seeds", () => {
-    const inputs = colorTemplate("three-inputs").system;
+    const inputs = colorTemplate("linear").system;
     expect(withMethod(inputs, "seeds")).toMatchObject({
       chroma: "max",
       method: "seeds",

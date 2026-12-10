@@ -37,7 +37,7 @@ const ROUNDING = 0.002;
 const SYSTEM_ROLES = Object.keys(DETAILED_ROLES);
 
 const epicparty = colorTemplate("epicparty").system;
-const threeInputs = colorTemplate("three-inputs").system;
+const threeInputs = colorTemplate("linear").system;
 
 const THEMES = ["light", "dark"] as const;
 
@@ -332,11 +332,11 @@ describe("colorTemplate", () => {
       "Accents",
     ]);
     expect(
-      groupsOf("detailed")
+      groupsOf("atlassian")
         .map((g) => g.name)
         .slice(-3)
     ).toEqual(["Text", "Background", "Border"]);
-    expect(groupsOf("three-inputs").map((g) => g.name)).toEqual([
+    expect(groupsOf("linear").map((g) => g.name)).toEqual([
       "Semantic",
       "Status",
     ]);
@@ -353,14 +353,14 @@ describe("colorTemplate", () => {
     }
   });
 
-  it("names a detailed template's roles in the detailed preset", () => {
-    expect(colorTemplate("detailed").tokenPreset).toBe("detailed");
+  it("names the Atlassian template's roles in the detailed preset", () => {
+    expect(colorTemplate("atlassian").tokenPreset).toBe("detailed");
     expect(colorTemplate("epicparty").tokenPreset).toBe("simple");
   });
 
   it("makes the three-input template's colours from the background", () => {
-    expect(colorTemplate("three-inputs").system.method).toBe("background");
-    expect(colorTemplate("three-inputs").system.layout).toBe("roles");
+    expect(colorTemplate("linear").system.method).toBe("background");
+    expect(colorTemplate("linear").system.layout).toBe("roles");
   });
 
   it("writes when to use each status and accent, and when not to", () => {
