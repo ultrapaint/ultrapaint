@@ -97,10 +97,10 @@ export const LOOKS: readonly {
     look: both(
       {
         accent: "oklch(50% 0.13 150)",
-        background: "oklch(98.5% 0.008 140)",
+        background: "oklch(97.8% 0.014 150)",
         contrast: EDITOR_CONTRAST.default,
       },
-      { accent: "oklch(60% 0.14 150)", background: "oklch(18% 0.01 150)" }
+      { accent: "oklch(66% 0.14 155)", background: "oklch(21% 0.022 160)" }
     ),
   },
   {
@@ -109,10 +109,10 @@ export const LOOKS: readonly {
     look: both(
       {
         accent: "oklch(54% 0.16 45)",
-        background: "oklch(98.5% 0.01 65)",
+        background: "oklch(98% 0.014 60)",
         contrast: EDITOR_CONTRAST.default,
       },
-      { accent: "oklch(64% 0.16 45)", background: "oklch(18% 0.012 50)" }
+      { accent: "oklch(68% 0.15 45)", background: "oklch(21% 0.02 45)" }
     ),
   },
   {
@@ -121,10 +121,10 @@ export const LOOKS: readonly {
     look: both(
       {
         accent: "oklch(50% 0.1 195)",
-        background: "oklch(98.5% 0.006 220)",
+        background: "oklch(97.8% 0.012 230)",
         contrast: EDITOR_CONTRAST.default,
       },
-      { accent: "oklch(62% 0.1 195)", background: "oklch(18% 0.012 235)" }
+      { accent: "oklch(68% 0.11 200)", background: "oklch(21% 0.024 240)" }
     ),
   },
 ];
