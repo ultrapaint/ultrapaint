@@ -27,13 +27,12 @@ import {
   tokenOf,
   tokenPrefix,
 } from "@ultrapaint/contracts/token-table";
-import { hexOf, parseColor } from "@ultrapaint/contracts/token-value";
 import {
   breakpointBelow,
   breakpointsOf,
   upTo,
 } from "@ultrapaint/design-document/breakpoints";
-import { colorTokensOf } from "@ultrapaint/design-document/color-system";
+import { madeColorTokens } from "@ultrapaint/design-document/color-system";
 import { shadeOf } from "@ultrapaint/design-document/ramp";
 import { textStyleAt } from "@ultrapaint/design-document/text-styles";
 import {
@@ -59,6 +58,7 @@ import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { takenName } from "../lib/new-token.ts";
+import { pickerHex } from "../lib/picker-hex.ts";
 import {
   ownValueIn,
   rampEdits,
@@ -82,12 +82,6 @@ import { Row, Section, TextInput, TokenField } from "./inspector-fields.tsx";
 
 const FIRST_STEP = /-50$/;
 const NOT_SLUG = /[^a-z0-9]+/g;
-
-/** A colour's value as the picker takes it: `#rrggbb`, or black for what is no colour. */
-const pickerHex = (css: string | undefined) => {
-  const color = css ? parseColor(css) : null;
-  return color ? hexOf(color).slice(0, 7) : "#000000";
-};
 
 /** Re-picks on the board what was renamed: the pick follows the group. */
 const repick = (picked: Pick) => {
@@ -406,18 +400,8 @@ const RampSection = ({ ds, name }: { ds: DesignSystem; name: string }) => {
  * colours are made again (ADR 0013); nothing for a token made by hand.
  */
 const MadeBySystem = ({ ds, name }: { ds: DesignSystem; name: string }) => {
-  const made = useMemo(
-    () =>
-      ds.colorSystem
-        ? new Set(
-            colorTokensOf(ds.colorSystem, ds.tokenPreset ?? "simple").flatMap(
-              (g) => g.tokens.map((t) => t.name)
-            )
-          )
-        : null,
-    [ds.colorSystem, ds.tokenPreset]
-  );
-  return made?.has(name) ? (
+  const made = useMemo(() => madeColorTokens(ds), [ds]);
+  return made.has(name) ? (
     <p className="font-body-small text-muted-foreground">
       The colour system made it: a value set here is lost when its colours are
       made again.

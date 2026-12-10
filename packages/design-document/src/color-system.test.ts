@@ -2,12 +2,19 @@ import {
   COLOR_TEMPLATES,
   type ColorSystem,
 } from "@ultrapaint/contracts/color-system";
-import type { TokenGroup } from "@ultrapaint/contracts/design-system";
+import {
+  emptyDesignSystem,
+  type TokenGroup,
+} from "@ultrapaint/contracts/design-system";
 import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
 import { contrastRatio, isColor } from "@ultrapaint/contracts/token-value";
 import { describe, expect, it } from "vitest";
 import { maxChroma, oklchOf } from "./color-palettes.ts";
-import { colorTemplate, colorTokensOf } from "./color-system.ts";
+import {
+  colorTemplate,
+  colorTokensOf,
+  madeColorTokens,
+} from "./color-system.ts";
 
 const tokensOf = (groups: readonly TokenGroup[]) =>
   groups.flatMap((g) => g.tokens);
@@ -364,5 +371,22 @@ describe("colorTemplate", () => {
     for (const f of families) {
       expect(f.usage, f.name).toMatch(WHEN_NOT);
     }
+  });
+});
+
+describe("madeColorTokens", () => {
+  it("names every token the system makes, in the design system's preset", () => {
+    const ds = {
+      ...emptyDesignSystem(),
+      colorSystem: threeInputs,
+      tokenPreset: "detailed" as const,
+    };
+    expect([...madeColorTokens(ds)]).toEqual(
+      tokensOf(colorTokensOf(threeInputs, "detailed")).map((t) => t.name)
+    );
+  });
+
+  it("names none without a colour system", () => {
+    expect(madeColorTokens(emptyDesignSystem()).size).toBe(0);
   });
 });

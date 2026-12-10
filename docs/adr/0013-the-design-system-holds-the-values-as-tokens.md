@@ -189,8 +189,9 @@ Null forgets the system and keeps its colours, to be edited by hand from then on
 In the editor, the colour system's choices sit in the Colour foundation's inspector with nothing
 picked, under the boards that draw what they make (ADR 0017): without a system, a template and the
 button that makes the colours; with one, the template, the method and what it needs, the layout and
-the names, then the families, each opened for its name, colours and usage, a status or an accent
-added from the +. A change is one `setColorSystem` edit and one undo step; a colour or the contrast
+the names, then the families, the neutral and the primary first and the statuses and the accents
+under their labels, each with its usage on one line (a usage the whole group shares said once, under
+its label) and opened for its name, colours and usage, a status or an accent added from the +. A change is one `setColorSystem` edit and one undo step; a colour or the contrast
 is drawn on the boards while it is dragged and made once it is let go. The usage is written by an
 agent the person sends, from a prompt the editor drafts (ADR 0002). A token the system made says,
 when it is picked, that a value set there by hand is lost when the colours are made again.

@@ -735,6 +735,20 @@ const inThemes = (one: Token, themes: readonly string[]): Token => {
   };
 };
 
+/** The token preset a design system names its tokens in: the simple one when it names none. */
+export const tokenPresetOf = (ds: DesignSystem): TokenPreset =>
+  ds.tokenPreset ?? "simple";
+
+/** The names of the colour tokens the design system's colour system makes; none without one. */
+export const madeColorTokens = (ds: DesignSystem): ReadonlySet<string> =>
+  new Set(
+    ds.colorSystem
+      ? colorTokensOf(ds.colorSystem, tokenPresetOf(ds)).flatMap((g) =>
+          g.tokens.map((t) => t.name)
+        )
+      : []
+  );
+
 /**
  * The design system with its colours made from a colour system (ADR 0013), the system kept in
  * it. The groups the system before made are taken out, then every token of a name the new one
@@ -746,7 +760,7 @@ const inThemes = (one: Token, themes: readonly string[]): Token => {
 export const withColorSystem = (
   ds: DesignSystem,
   system: ColorSystem | null,
-  preset: TokenPreset = ds.tokenPreset ?? "simple"
+  preset: TokenPreset = tokenPresetOf(ds)
 ): DesignSystem | { readonly problem: string } => {
   if (system === null) {
     const { colorSystem: _forgotten, ...rest } = ds;
@@ -763,7 +777,7 @@ export const withColorSystem = (
     tokens: g.tokens.map((t) => inThemes(t, themes)),
   }));
   const before = ds.colorSystem
-    ? colorTokensOf(ds.colorSystem, ds.tokenPreset ?? "simple")
+    ? colorTokensOf(ds.colorSystem, tokenPresetOf(ds))
     : [];
   const beforeGroups = new Set(before.map((g) => g.name));
   const ours = new Set(
