@@ -300,6 +300,8 @@ const detailedColorsOf = (dials: LookDials, roles: readonly Token[]) => {
         like(roles, "color-primary", "text-color-brand"),
         like(roles, "color-destructive", "text-color-danger"),
         like(roles, "color-warning-foreground", "text-color-warning-inverse"),
+        like(roles, "color-success-foreground", "text-color-success-inverse"),
+        like(roles, "color-info-foreground", "text-color-information-inverse"),
       ],
     },
     {

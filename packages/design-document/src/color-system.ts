@@ -30,7 +30,11 @@ import {
   type TokenPreset,
 } from "@ultrapaint/contracts/token-presets";
 import { contrastRatio } from "@ultrapaint/contracts/token-value";
-import { backgroundPalettes, DEFAULT_CONTRAST } from "./color-background.ts";
+import {
+  backgroundPalettes,
+  DEFAULT_CONTRAST,
+  holdsText,
+} from "./color-background.ts";
 import {
   cssOf,
   PALETTE_STEPS,
@@ -769,9 +773,13 @@ const FAMILY_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /**
  * What keeps a colour system from making its colours, or undefined when nothing does: a family
- * named twice or not in kebab case, a second neutral or primary, a colour that does not read.
+ * named twice or not in kebab case, a second neutral or primary, a colour that does not read, a
+ * background text cannot read on, a family named as a role.
  */
-export const colorSystemProblem = (system: ColorSystem): string | undefined => {
+export const colorSystemProblem = (system: ColorSystem): string | undefined =>
+  namingProblem(system) ?? colourProblem(system) ?? clashProblem(system);
+
+const namingProblem = (system: ColorSystem): string | undefined => {
   const names = new Set<string>();
   for (const family of system.families) {
     if (!FAMILY_NAME.test(family.name)) {
@@ -787,14 +795,35 @@ export const colorSystemProblem = (system: ColorSystem): string | undefined => {
       return `a colour system has one ${kind} family`;
     }
   }
+  return undefined;
+};
+
+const colourProblem = (system: ColorSystem): string | undefined => {
   const palettes = palettesOf(system);
   if (system.method === "background" && palettes.size === 0) {
     return `the background ${system.background ?? ""} is no colour`;
+  }
+  if (system.method === "background" && !holdsText(system.background ?? "")) {
+    return `text cannot read on the background ${system.background ?? ""}: pick a lighter or darker one`;
   }
   const unread = system.families.find((f) => !palettes.has(f.name));
   return unread
     ? `the colour ${unread.color} of ${unread.name} is no colour`
     : undefined;
+};
+
+/** A family named as a role (accent, muted, ring…) would overwrite that role's token. */
+const clashProblem = (system: ColorSystem): string | undefined => {
+  for (const preset of ["simple", "detailed"] as const) {
+    const seen = new Set<string>();
+    for (const t of colorTokensOf(system, preset).flatMap((g) => g.tokens)) {
+      if (seen.has(t.name)) {
+        return `a family's name makes ${t.name}, which another role makes: rename the family`;
+      }
+      seen.add(t.name);
+    }
+  }
+  return undefined;
 };
 
 const DARK = "dark";
