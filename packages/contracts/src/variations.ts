@@ -31,9 +31,36 @@ export const pageVariantId = (name: string): string =>
 /** A set's first variation while it is in use: its tree is the document's. */
 export const ORIGINAL = { id: ORIGINAL_ID, name: "Original" } as const;
 
+/**
+ * A round's **distance** (ADR 0021), the person's Start from: where its takes start. `this`, a
+ * copy changed in place; `different`, a copy whose layout each take changes; `fresh`, an empty
+ * copy drawn from the content brief, in a chat never given the original. Absent means `this`.
+ */
+export const VariationDistance = Schema.Literals([
+  "this",
+  "different",
+  "fresh",
+]);
+export type VariationDistance = typeof VariationDistance.Type;
+
+/**
+ * What a Fresh round's takes keep of the design system (ADR 0021): all of it (`system`, the
+ * default), or the brand only (`brand`): its colours, typeface and logo, spacing, radius, sizes
+ * and density their own.
+ */
+export const VariationKeep = Schema.Literals(["system", "brand"]);
+export type VariationKeep = typeof VariationKeep.Type;
+
 /** One way to draw a thing. */
 export const Variation = Schema.Struct({
+  /**
+   * Where the round that made it started, when further than this design: Make more on its thing
+   * goes on from there (ADR 0021).
+   */
+  distance: Schema.optional(VariationDistance),
   id: Schema.String,
+  /** What that round's takes kept, when the brand only. */
+  keep: Schema.optional(VariationKeep),
   name: Schema.String,
   /** Its tree, the thing's id at its root; absent for the one in use, which is the document's. */
   tree: Schema.optional(DesignNode),
@@ -78,24 +105,11 @@ export const VariationTarget = Schema.Struct({
 export type VariationTarget = typeof VariationTarget.Type;
 
 /**
- * A round's **distance** (ADR 0021), the person's Start from: where its takes start. `this`, a
- * copy changed in place; `different`, a copy whose layout each take changes; `fresh`, an empty
- * copy drawn from the content brief, in a chat never given the original. Absent means `this`.
+ * Whether a round on a node of this type can start further than this design: a page, a
+ * container or an instance can; a take of a text is its words, and an image's its picture.
  */
-export const VariationDistance = Schema.Literals([
-  "this",
-  "different",
-  "fresh",
-]);
-export type VariationDistance = typeof VariationDistance.Type;
-
-/**
- * What a Fresh round's takes keep of the design system (ADR 0021): all of it (`system`, the
- * default), or the brand only (`brand`): its colours, typeface and logo, spacing, radius, sizes
- * and density their own.
- */
-export const VariationKeep = Schema.Literals(["system", "brand"]);
-export type VariationKeep = typeof VariationKeep.Type;
+export const startsFurther = (type: string): boolean =>
+  type !== "text" && type !== "image";
 
 /** Why a round cannot start as asked, or null when it can: a keep goes only with a fresh start. */
 export const startRefusal = ({

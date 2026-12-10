@@ -23,6 +23,8 @@ import {
   pageVariantId,
   VARIATIONS_EXTENSION,
   type Variation,
+  type VariationDistance,
+  type VariationKeep,
   type VariationSet,
   type VariationSets,
   type VariationsList,
@@ -116,8 +118,13 @@ export interface VariationEdited extends Omit<OpsApplied, "root"> {
   readonly tree: DesignNode;
 }
 
-/** An agent's take: its name, what it varied, and its tree, the thing's id at its root. */
+/**
+ * An agent's take: its name, what it varied, its tree, the thing's id at its root, and where its
+ * round started when further than this design.
+ */
 export interface Take {
+  readonly distance?: VariationDistance | undefined;
+  readonly keep?: VariationKeep | undefined;
   readonly name: string;
   readonly tree: DesignNode;
   readonly varied?: string | undefined;
@@ -437,6 +444,10 @@ export class VariationsService extends Context.Service<
                   name: take.name,
                   tree: take.tree,
                   ...(take.varied !== undefined && { varied: take.varied }),
+                  // This design and the whole system are what a take without them means.
+                  ...(take.distance !== undefined &&
+                    take.distance !== "this" && { distance: take.distance }),
+                  ...(take.keep === "brand" && { keep: take.keep }),
                 },
               ],
             },

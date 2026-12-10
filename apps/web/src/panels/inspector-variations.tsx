@@ -35,6 +35,7 @@ import { reportError } from "../state/project.ts";
 import {
   clearVariations,
   deleteVariation,
+  lastRoundOf,
   newVariation,
   openVariations,
   renameVariation,
@@ -177,8 +178,13 @@ const SetMenu = ({ thing }: { thing: Thing }) => (
       }
     />
     <DropdownMenuContent align="end">
-      {/* Ask an agent's popover on the thing, set to make more: another round in a new chat. */}
-      <DropdownMenuItem onClick={() => requestAsk()}>
+      {/*
+       * Ask an agent's popover on the thing, set to make more: another round in a new chat, from
+       * where its last round started (a Fresh one's in that round's chat).
+       */}
+      <DropdownMenuItem
+        onClick={() => requestAsk(lastRoundOf(targetOf(thing)))}
+      >
         Make more…
       </DropdownMenuItem>
       <DropdownMenuItem

@@ -29,6 +29,7 @@ import { followServer } from "../state/server-data.ts";
 import {
   closeVariations,
   drawnIn,
+  lastRoundOf,
   loadVariations,
   openVariations,
   showPageVariation,
@@ -621,6 +622,57 @@ describe("an agent's takes on the thing (ADR 0021)", () => {
 
   const drawn = (kind: string) =>
     document.querySelectorAll(`[data-take="${kind}"]`).length;
+
+  it("keeps where the thing's last round started, and its chat, once the server forgets it, for Make more", () => {
+    show();
+    act(() =>
+      fakeApi.emit("variationRounds", [
+        {
+          ...round([{ state: "working" }], "take_2", "thread_2"),
+          distance: "fresh",
+          keep: "brand",
+        },
+      ])
+    );
+    act(() => fakeApi.emit("variationRounds", []));
+    expect(lastRoundOf({ doc: HOME, node: "title" })).toEqual({
+      distance: "fresh",
+      keep: "brand",
+      thread: "thread_2",
+    });
+  });
+
+  it("takes where the thing's last round started from its newest take, no round seen since the editor opened", () => {
+    act(() =>
+      fakeApi.emit("variations", {
+        doc: HOME,
+        sets: {
+          title: {
+            inUse: "original",
+            variations: [
+              { id: "original", name: "Original" },
+              {
+                distance: "fresh",
+                id: "v2",
+                keep: "brand",
+                name: "Quiet",
+                tree: heading("Notes"),
+              },
+            ],
+          },
+        },
+      })
+    );
+    expect(lastRoundOf({ doc: HOME, node: "title" })).toEqual({
+      distance: "fresh",
+      keep: "brand",
+    });
+  });
+
+  it("starts Make more from this design on a thing whose newest take says no distance", () => {
+    act(() => fakeApi.emit("variations", { doc: HOME, sets: SETS }));
+    expect(lastRoundOf({ doc: HOME, node: "title" })).toEqual({});
+  });
 
   it("lays out those still coming after the others, and says how many more are coming", () => {
     show();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   pageVariantId,
+  startsFurther,
   takeNameOf,
   targetOfRef,
   variationRefOf,
@@ -16,6 +17,15 @@ describe("a take's name (ADR 0021)", () => {
     // A dot of a name's own is no separator.
     expect(takeNameOf("Café·Bar")).toEqual({ name: "Café·Bar" });
     expect(takeNameOf("Editorial · ")).toEqual({ name: "Editorial" });
+  });
+});
+
+describe("where a round on a thing can start (ADR 0021)", () => {
+  it("is further than this design on a page, a container or an instance, never a text or an image", () => {
+    expect(
+      ["page", "column", "row", "group", "instance"].map(startsFurther)
+    ).toEqual([true, true, true, true, true]);
+    expect(["text", "image"].map(startsFurther)).toEqual([false, false]);
   });
 });
 

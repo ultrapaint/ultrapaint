@@ -356,6 +356,46 @@ inProject(
     })
 );
 
+inProject(
+  "a take handed in keeps where its round started, so Make more goes on from there",
+  () =>
+    Effect.gen(function* () {
+      const { copies, threadId } = yield* turnOf(
+        "root 1 start=fresh keep=brand"
+      );
+      yield* callTool(
+        EditorTools,
+        "rename_page",
+        { name: "Quiet · Calm", route: copies[0] ?? "" },
+        threadId
+      );
+      const sets = yield* inProjectOf(
+        Effect.flatMap(VariationsService, (v) => v.sets(HOME))
+      );
+      assert.deepInclude(sets.root?.variations.at(-1), {
+        distance: "fresh",
+        keep: "brand",
+        name: "Quiet",
+      });
+    })
+);
+
+inProject(
+  "a take of this design says no distance, as one from before distances",
+  () =>
+    Effect.gen(function* () {
+      const { copies, threadId } = yield* variationsTurn;
+      yield* handIn(copies[0] ?? "", threadId, "Hi", "Warm · Tone");
+      const sets = yield* inProjectOf(
+        Effect.flatMap(VariationsService, (v) => v.sets(HOME))
+      );
+      const take = sets.heading?.variations.at(-1);
+      assert.strictEqual(take?.name, "Warm");
+      assert.notProperty(take, "distance");
+      assert.notProperty(take, "keep");
+    })
+);
+
 inProject("a fresh round's copies hold the thing emptied, its id alone", () =>
   Effect.gen(function* () {
     const { copies } = yield* turnOf("root 2 start=fresh");
