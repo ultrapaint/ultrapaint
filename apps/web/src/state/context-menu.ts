@@ -20,6 +20,8 @@ export type MenuTarget =
   | { kind: "page"; pageId: string; at?: Point }
   /** The empty canvas, at a point of the canvas. */
   | { kind: "canvas"; at: Point }
+  /** The points of a vector opened for them (ADR 0027). */
+  | { kind: "points"; frame: string; nodeId: string }
   /** A canvas of the list in the Pages panel. */
   | { kind: "canvasEntry"; canvasId: string }
   | { kind: "comment"; commentId: string }

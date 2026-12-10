@@ -861,6 +861,33 @@ export const canvasEntries = (f: CanvasFacts): Entry<CanvasAction>[] =>
     commandItem("tool:group", "Group tool"),
   ]);
 
+// ---- The points of an open vector ----
+
+export type PointsAction = CommandAction;
+
+interface PointsFacts {
+  /** The vector has a corner drawn rounded. */
+  rounded: boolean;
+  /** A selected point is a rounded corner. */
+  sameRadius: boolean;
+  /** Some curve of it draws a rounded corner a point could. */
+  turnable: boolean;
+}
+
+export const pointsEntries = (f: PointsFacts): Entry<PointsAction>[] =>
+  tidy<PointsAction>([
+    commandItem("selectRoundedCorners", "Select rounded corners", {
+      disabled: !f.rounded,
+    }),
+    commandItem("selectSameRadius", "Select corners with this radius", {
+      disabled: !f.sameRadius,
+    }),
+    separator,
+    commandItem("turnIntoCorners", "Turn into rounded corners", {
+      disabled: !f.turnable,
+    }),
+  ]);
+
 // ---- Comments ----
 
 export type CommentAction =

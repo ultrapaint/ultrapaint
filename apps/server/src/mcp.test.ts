@@ -2098,6 +2098,44 @@ describe("the tools for documents", () => {
   );
 
   inAProject(
+    "turns a flattened vector's rounded corners back into points with a radius (ADR 0027)",
+    () =>
+      Effect.gen(function* () {
+        yield* tool("apply_operations", {
+          ops: [
+            inserted({
+              height: 40,
+              id: "chip",
+              position: "absolute",
+              radius: 8,
+              shape: { kind: "rectangle" },
+              type: "vector",
+              width: 80,
+            }),
+          ],
+          route: "/home",
+        });
+        yield* tool("apply_operations", {
+          ops: [
+            { id: "chip", op: "flatten" },
+            { id: "chip", op: "cornersFromCurves" },
+          ],
+          route: "/home",
+        });
+        const chip = (yield* tool("read_page", {
+          node: "chip",
+          route: "/home",
+        })).document as { paths?: { corners?: object; d: string }[] };
+        assert.deepStrictEqual(chip.paths, [
+          {
+            corners: { "0": 8, "1": 8, "2": 8, "3": 8 },
+            d: "M0 0L80 0L80 40L0 40Z",
+          },
+        ]);
+      })
+  );
+
+  inAProject(
     "refuses a vector whose path data does not read, naming the vector and the path (ADR 0027)",
     () =>
       Effect.gen(function* () {

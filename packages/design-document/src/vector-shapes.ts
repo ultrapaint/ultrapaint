@@ -88,6 +88,25 @@ export const shapePath = (
 const length = (p: Point) => Math.hypot(p.x, p.y);
 
 /**
+ * Whether a radius rounds point `i` of a subpath: a corner between two straight segments, not an
+ * open end, in a subpath of three points or more. Any other point is drawn as it is.
+ */
+export const isRoundable = (
+  anchors: readonly Pick<Anchor, "in" | "out">[],
+  i: number,
+  closed: boolean
+): boolean => {
+  const n = anchors.length;
+  const a = anchors[i];
+  const prev = anchors[(i - 1 + n) % n];
+  const next = anchors[(i + 1) % n];
+  if (!(a && prev && next) || n < 3 || (!closed && (i === 0 || i === n - 1))) {
+    return false;
+  }
+  return !(a.in || a.out || prev.out || next.in);
+};
+
+/**
  * The subpaths with each sharp corner between two straight segments rounded by the radius
  * `radiusOf` gives its point (by its index across the subpaths), at most what half of the shorter
  * segment leaves room for. A point with a handle, and an open path's ends, keep their shape.
@@ -104,8 +123,7 @@ export const roundCorners = (
       const r = radiusOf(index + i);
       const prev = s.anchors[(i - 1 + n) % n] as Anchor;
       const next = s.anchors[(i + 1) % n] as Anchor;
-      const end = !s.closed && (i === 0 || i === n - 1);
-      if (r <= 0 || end || n < 3 || a.in || a.out || prev.out || next.in) {
+      if (r <= 0 || !isRoundable(s.anchors, i, s.closed)) {
         out.push(a);
         return;
       }

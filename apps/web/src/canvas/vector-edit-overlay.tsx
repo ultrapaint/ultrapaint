@@ -13,15 +13,19 @@ import {
   useRef,
 } from "react";
 import { useInv } from "../state/camera.ts";
+import { showMenu } from "../state/context-menu.ts";
 import { nodeIn, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { unionOf } from "./boxes.ts";
+import { UNZOOM } from "./camera.ts";
 import { BRAND } from "./drag-overlay.tsx";
 import { HandleMark, PointMark } from "./pen-overlay.tsx";
 import { isFollowing } from "./pointer-gesture.ts";
+import { CANVAS_TAG } from "./selection-chrome.tsx";
 import {
   doubleClickVectorEdit,
   leaveVectorEdit,
+  pointForMenu,
   pressVectorEdit,
   reloadIfChanged,
   SEGMENT_REACH,
@@ -29,6 +33,7 @@ import {
   useVectorEdit,
 } from "./vector-edit.ts";
 import {
+  cornerLabels,
   type EditLayer,
   handlesShown,
   keyOf,
@@ -157,6 +162,12 @@ const EditSurface = ({ frame, nodeId }: { frame: string; nodeId: string }) => {
     e.stopPropagation();
     doubleClickVectorEdit(toLocal(e));
   };
+  const onContextMenu = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pointForMenu(toLocal(e));
+    showMenu({ frame, kind: "points", nodeId }, { x: e.clientX, y: e.clientY });
+  };
 
   const capture = captureOf(layers, tool === "move", inv);
   const segment = tool === "paint" ? null : hoveredSegment(layers, hover, inv);
@@ -165,94 +176,130 @@ const EditSurface = ({ frame, nodeId }: { frame: string; nodeId: string }) => {
   const penStart =
     fromLayer && fromPoint ? toFrame(fromLayer, fromPoint) : null;
   return (
-    <svg
-      aria-hidden="true"
-      className="absolute top-0 left-0 z-40 overflow-visible"
-      height={1}
-      onDoubleClick={onDoubleClick}
-      onPointerDown={onPointerDown}
-      onPointerLeave={() => useVectorEdit.setState({ hover: null })}
-      onPointerMove={onPointerMove}
-      ref={ref}
-      style={{ cursor: CURSOR[tool], pointerEvents: "none" }}
-      width={1}
-    >
-      <rect
-        fill="transparent"
-        height={capture.height}
-        style={{ pointerEvents: "all" }}
-        width={capture.width}
-        x={capture.x}
-        y={capture.y}
-      />
-      <g style={{ pointerEvents: "none" }}>
-        {pathsInFrame(layers).map((p) => (
-          <path
-            d={p.d}
-            fill="none"
-            key={`${p.layer}.${p.path}`}
-            stroke={BRAND}
-            strokeWidth={inv}
-          />
-        ))}
-        {segment ? (
-          <path
-            d={segment}
-            fill="none"
-            stroke={BRAND}
-            strokeWidth={2.5 * inv}
-          />
-        ) : null}
-        {penStart && hover ? (
-          <line
-            stroke={BRAND}
-            strokeDasharray={`${4 * inv} ${3 * inv}`}
-            strokeWidth={inv}
-            x1={penStart.x}
-            x2={hover.x}
-            y1={penStart.y}
-            y2={hover.y}
-          />
-        ) : null}
-        {handlesShown(layers, selected).map((h) => (
-          <HandleMark
-            faint={h.faint}
-            from={h.from}
-            inv={inv}
-            key={`${keyOf(h.ref)}.${h.which}`}
-            to={h.to}
-          />
-        ))}
-        {layers.flatMap((l, layer) =>
-          l.paths.flatMap((p, path) =>
-            p.subpaths.flatMap((s, sub) =>
-              s.anchors.map((a, anchor) => {
-                const key = keyOf({ anchor, layer, path, sub });
-                return (
-                  <PointMark
-                    at={toFrame(l, a)}
-                    inv={inv}
-                    key={key}
-                    on={selected.has(key)}
-                  />
-                );
-              })
+    <>
+      <svg
+        aria-hidden="true"
+        className="absolute top-0 left-0 z-40 overflow-visible"
+        height={1}
+        onContextMenu={onContextMenu}
+        onDoubleClick={onDoubleClick}
+        onPointerDown={onPointerDown}
+        onPointerLeave={() => useVectorEdit.setState({ hover: null })}
+        onPointerMove={onPointerMove}
+        ref={ref}
+        style={{ cursor: CURSOR[tool], pointerEvents: "none" }}
+        width={1}
+      >
+        <rect
+          fill="transparent"
+          height={capture.height}
+          style={{ pointerEvents: "all" }}
+          width={capture.width}
+          x={capture.x}
+          y={capture.y}
+        />
+        <g style={{ pointerEvents: "none" }}>
+          {pathsInFrame(layers).map((p) => (
+            <path
+              d={p.d}
+              fill="none"
+              key={`${p.layer}.${p.path}`}
+              stroke={BRAND}
+              strokeWidth={inv}
+            />
+          ))}
+          {segment ? (
+            <path
+              d={segment}
+              fill="none"
+              stroke={BRAND}
+              strokeWidth={2.5 * inv}
+            />
+          ) : null}
+          {penStart && hover ? (
+            <line
+              stroke={BRAND}
+              strokeDasharray={`${4 * inv} ${3 * inv}`}
+              strokeWidth={inv}
+              x1={penStart.x}
+              x2={hover.x}
+              y1={penStart.y}
+              y2={hover.y}
+            />
+          ) : null}
+          {handlesShown(layers, selected).map((h) => (
+            <HandleMark
+              faint={h.faint}
+              from={h.from}
+              inv={inv}
+              key={`${keyOf(h.ref)}.${h.which}`}
+              to={h.to}
+            />
+          ))}
+          {layers.flatMap((l, layer) =>
+            l.paths.flatMap((p, path) =>
+              p.subpaths.flatMap((s, sub) =>
+                s.anchors.map((a, anchor) => {
+                  const key = keyOf({ anchor, layer, path, sub });
+                  return (
+                    <PointMark
+                      at={toFrame(l, a)}
+                      inv={inv}
+                      key={key}
+                      on={selected.has(key)}
+                    />
+                  );
+                })
+              )
             )
-          )
-        )}
-        {marquee ? (
-          <rect
-            fill={BRAND}
-            fillOpacity={0.08}
-            height={marquee.height}
-            stroke={BRAND}
-            strokeWidth={inv}
-            width={marquee.width}
-            x={marquee.x}
-            y={marquee.y}
-          />
-        ) : null}
-      </g>
-    </svg>
+          )}
+          {marquee ? (
+            <rect
+              fill={BRAND}
+              fillOpacity={0.08}
+              height={marquee.height}
+              stroke={BRAND}
+              strokeWidth={inv}
+              width={marquee.width}
+              x={marquee.x}
+              y={marquee.y}
+            />
+          ) : null}
+        </g>
+      </svg>
+      <RadiusLabels inv={inv} layers={layers} selected={selected} />
+    </>
   );
 };
+
+/** The radius of each rounded corner, out from it; where two would overlap, a selected one stays. */
+const RadiusLabels = ({
+  inv,
+  layers,
+  selected,
+}: {
+  inv: number;
+  layers: readonly EditLayer[];
+  selected: ReadonlySet<string>;
+}) => (
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute top-0 left-0 z-40"
+  >
+    {cornerLabels(layers, selected, 1 / inv).map((l) => (
+      <div
+        className="absolute flex h-0 w-0 items-center justify-center"
+        data-corner-radius={l.key}
+        key={l.key}
+        style={{ left: l.x, top: l.y }}
+      >
+        <span
+          className={CANVAS_TAG}
+          style={{ background: BRAND, transform: UNZOOM }}
+        >
+          {l.text}
+        </span>
+      </div>
+    ))}
+  </div>
+);

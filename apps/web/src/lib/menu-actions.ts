@@ -18,6 +18,12 @@ import { canvasPoint } from "../canvas/drag.ts";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { layersUnder } from "../canvas/hit-test.ts";
 import { sendComment } from "../canvas/send-to-agent.tsx";
+import {
+  cornersToTurn,
+  roundedCornersOf,
+  sameRadiusCorners,
+  useVectorEdit,
+} from "../canvas/vector-edit.ts";
 import { pickComponent } from "../components/component-picker.tsx";
 import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 import { askLinkUrl } from "../components/link-field.tsx";
@@ -110,7 +116,9 @@ import {
   nodeEntries,
   type PageAction,
   type Pictured,
+  type PointsAction,
   pageEntries,
+  pointsEntries,
   type ThreadAction,
   threadEntries,
 } from "./menu-model.ts";
@@ -178,6 +186,7 @@ interface Actions extends Record<MenuTarget["kind"], unknown> {
   component: ComponentAction;
   node: NodeAction;
   page: PageAction;
+  points: PointsAction;
   thread: ThreadAction;
 }
 
@@ -458,6 +467,20 @@ export const menuFor = (target: MenuTarget): MenuEntry[] | null => {
           target: insertTarget()?.name ?? null,
         })
       );
+    case "points": {
+      const { target: open } = useVectorEdit.getState();
+      return open?.frame === target.frame && open.nodeId === target.nodeId
+        ? bind(
+            "points",
+            target,
+            pointsEntries({
+              rounded: roundedCornersOf().size > 0,
+              sameRadius: sameRadiusCorners().size > 0,
+              turnable: cornersToTurn().turned > 0,
+            })
+          )
+        : null;
+    }
     case "thread": {
       const entries = threadMenu(target.threadId, target.inList);
       return entries && bind("thread", target, entries);
@@ -970,6 +993,8 @@ export const runMenuAction = (action: MenuAction): unknown => {
       return runCanvasEntry(action.target, action.act);
     case "canvas":
       return runCanvas(action.target, action.act);
+    case "points":
+      return runCommand(action.act.id);
     case "comment":
       return runComment(action.target, action.act);
     case "component":

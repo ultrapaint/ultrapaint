@@ -21,8 +21,14 @@ import { flattens } from "@ultrapaint/design-document/vector-draw";
 import { useShapeKind } from "../canvas/create-tool.ts";
 import { endPen, undoPenPoint } from "../canvas/pen-tool.ts";
 import {
+  cornersToTurn,
   editSelectedVector,
   isEditingVector,
+  roundedCornersOf,
+  sameRadiusCorners,
+  selectCornersWithRadius,
+  selectRoundedCorners,
+  turnCurvesIntoCorners,
   vectorEditKey,
 } from "../canvas/vector-edit.ts";
 import { openShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -760,6 +766,33 @@ const keyOnlyCommands = (): CommandSpec[] => [
     },
     scope: "canvas",
     title: "Flatten",
+  },
+  {
+    group: "Selection",
+    id: "selectRoundedCorners",
+    keywords: "vector points radius",
+    offered: () => isEditingVector() && roundedCornersOf().size > 0,
+    run: selectRoundedCorners,
+    scope: "canvas",
+    title: "Select rounded corners",
+  },
+  {
+    group: "Selection",
+    id: "selectSameRadius",
+    keywords: "vector points rounded corners",
+    offered: () => isEditingVector() && sameRadiusCorners().size > 0,
+    run: selectCornersWithRadius,
+    scope: "canvas",
+    title: "Select corners with this radius",
+  },
+  {
+    group: "Selection",
+    id: "turnIntoCorners",
+    keywords: "vector curves radius flatten",
+    offered: () => isEditingVector() && cornersToTurn().turned > 0,
+    run: turnCurvesIntoCorners,
+    scope: "canvas",
+    title: "Turn into rounded corners",
   },
   {
     also: ["delete", "mod+backspace"],

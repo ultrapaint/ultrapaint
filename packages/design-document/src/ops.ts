@@ -24,6 +24,7 @@ import {
   isRecord,
   walk,
 } from "./tree.ts";
+import { cornersFromCurves } from "./vector-corners.ts";
 import {
   pathsOfVector,
   sizeOf,
@@ -783,6 +784,25 @@ export const applyOps = (
     );
   };
 
+  /** A vector's curves that draw rounded corners made corner points with a radius again (ADR 0027). */
+  const cornersFromCurvesOp = (
+    op: Extract<DocOp, { op: "cornersFromCurves" }>
+  ) => {
+    const { node, siblings, index } = locate(op.id);
+    if (node.type !== "vector") {
+      fail(`only a vector has corners: ${node.id} is a ${node.type}`);
+    }
+    const vector = node as unknown as VectorNode;
+    if (vector.shape || vector.combine) {
+      fail(`${node.id} is a shape or combined: flatten it first`);
+    }
+    siblings.splice(
+      index,
+      1,
+      cloneJson(cornersFromCurves(vector, op.points).node) as unknown as Draft
+    );
+  };
+
   /**
    * A layer of an instance (ADR 0015) is changed as the instance's instance override of it: `set`
    * laid over it (or its `at`'s breakpoint), `null` giving a field back to the main component, an
@@ -961,6 +981,9 @@ export const applyOps = (
       case "flatten":
         flattenOp(op);
         break;
+      case "cornersFromCurves":
+        cornersFromCurvesOp(op);
+        break;
       default:
         break;
     }
@@ -1004,7 +1027,8 @@ export const touchedBy = (
       op.op === "update" ||
       op.op === "setProps" ||
       op.op === "move" ||
-      op.op === "remove"
+      op.op === "remove" ||
+      op.op === "cornersFromCurves"
     ) {
       // A layer of an instance is changed on its instance (ADR 0015).
       const layer = present.has(op.id) ? null : instanceLayerOf(op.id);
