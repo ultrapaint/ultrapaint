@@ -1,6 +1,6 @@
 # Delivery
 
-Settings for [`/up-deliver`](../../.agents/skills/up-deliver/SKILL.md). Its `## Settings`
+Settings for [`/up-orchestrate`](../../.agents/skills/up-orchestrate/SKILL.md). Its `## Settings`
 section defines each one.
 
 ## Ready signal

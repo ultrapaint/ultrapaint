@@ -4,7 +4,7 @@ description: Ask what to do with a request, and get walked through it. The route
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.9.0
+  version: 0.10.0
 ---
 
 # EP
@@ -51,8 +51,8 @@ Done when you can name the issue this work came from or say it has none, name wh
 | An idea to keep, not to build now — "save it as an idea" | A draft in the board's Ideas stage ([`BOARD.md`](./BOARD.md) `board_idea`). Ends in the draft, not a PR |
 | "Check the board", "update the statuses" | [Checking the board](./BOARD.md#checking-the-board). Ends in a report of every card moved, not a PR |
 | A release to cut — the merged changes are ready to ship together | `/up-release`. Ends in a published version, not a PR of the work |
-| Several stories marked to start, or named together | `/up-deliver` — the coordinator walks them in sequence or starts a worker per story, and prints where each one stands |
-| A session to learn from — one that went slow or wrong, or the stories a `/up-deliver` run parked | `/up-retro`, which the user types. Ends in ranked proposals, and a story or a branch for each one they accept |
+| Several stories marked to start, or named together | `/up-orchestrate` — the coordinator walks them in sequence or starts a worker per story, and prints where each one stands |
+| A session to learn from — one that went slow or wrong, or the stories a `/up-orchestrate` run parked | `/up-retro`, which the user types. Ends in ranked proposals, and a story or a branch for each one they accept |
 
 Where two rows fit, the unsettled decisions choose: decisions that turn on each other, and the request is an idea to grill; a few or none, and it is a feature to build, with the questions asked on the way. `/up-triage` after `/up-to-story` is quick — a story written to the bar earns its ready label in one pass — and it keeps the labels with the one skill that owns them.
 
@@ -117,7 +117,7 @@ Read what the thread points at first — the issue, the branch — so you know w
 
 <!-- upstream: mattpocock/skills skills/in-progress/claude-handoff/SKILL.md -->
 
-Where this session has a tool that starts an agent thread — the one `/up-deliver`'s **Orchestration** setting names, or another the harness offers — offer to start the fresh agent now, with the document as its brief. On the user's yes, start it, pass the document's path, and give its link in the report.
+Where this session has a tool that starts an agent thread — the one `/up-orchestrate`'s **Orchestration** setting names, or another the harness offers — offer to start the fresh agent now, with the document as its brief. On the user's yes, start it, pass the document's path, and give its link in the report.
 
 Report in § 5's shape — the path, or why none was needed, the thread you started, and the next step — then stop.
 
@@ -125,13 +125,14 @@ Done when a fresh agent with only the document and the links in it could continu
 
 ## Vocabulary
 
-Every `up-*` skill on a route uses these five terms, and this is where they are defined.
+Every `up-*` skill on a route uses these six terms, and this is where they are defined.
 
-- **Open question** — a call about the work that is the user's: one you made *for* them — a trade-off you resolved on their behalf, a placement you would defend either way, an option they picked before you saw how it rendered, a line you drew around the work — or one you left *to* them, such as whether the work crosses a line the request drew. Every call you put to the user about the work is one, wherever you first wrote it; only whether a finding under **Found in passing** becomes a story waits for the merge. It reaches the user before whatever ships the work. With a PR, it goes in your reply and in the PR body while the diff is open, and `/up-babysit` holds the merge until it has an answer. Without one — a commit straight to the default branch — ask in your reply and hold the push until the user answers. After the ship it costs a whole PR to act on, so the same words read as commentary rather than a choice.
+- **Open question** — a call about the work that is the user's: one you made *for* them — a trade-off you resolved on their behalf, a placement you would defend either way, an option they picked before you saw how it rendered, a line you drew around the work — or one you left *to* them, such as whether the work crosses a line the request drew. Every call you put to the user about the work is one, wherever you first wrote it. A finding under **Found in passing** is settled before the merge too (below). It reaches the user before whatever ships the work. With a PR, it goes in your reply and in the PR body while the diff is open, and `/up-babysit` holds the merge until it has an answer. Without one — a commit straight to the default branch — ask in your reply and hold the push until the user answers. After the ship it costs a whole PR to act on, so the same words read as commentary rather than a choice.
 - **Sibling** — the same defect at a site the request did not name. It always raises an open question: whether it rides along is the user's scope call.
 - **Small fix** — a fix that lands on the branch even when the branch did not cause the defect: it fixes a defect, adds no behaviour, needs no decision from the user, and fits in one commit the branch's own gate validates. It goes in as its own commit, and the PR body names it.
 - **Security gap** — a way past auth, a permission, a limit or a secret, or a check meant to stop one that lets it through, in a file the branch changes. It always raises an open question, like a sibling: whether its fix rides along is the user's call.
-- **Found in passing** — the PR body's heading for every finding larger than a small fix that can wait until after the merge: one that would be its own story either way. A part of the story the work leaves out is an open question instead, even a part that would make a story of its own: leaving it out is a line drawn around the work. The change's own follow-through cannot wait — what it leaves stale or half-done, such as a list, a doc or a caller naming what it changed — because acting on it after the merge costs a second PR for the same change. It lands on the branch as a commit, or, where a line drawn around the work leaves it out, it is an open question. The user decides whether it becomes a story — under `/up-deliver`, first reading it in the report after the merge — and until they do, it holds the end of the run (`/up-ship` § 3). Off a branch, the finding goes in your reply before the push.
+- **Found in passing** — the PR body's heading for every finding larger than a small fix that would be its own story either way. A part of the story the work leaves out is an open question instead, even a part that would make a story of its own: leaving it out is a line drawn around the work. The change's own follow-through belongs to the change — what it leaves stale or half-done, such as a list, a doc or a caller naming what it changed, and a missing test, a second name or a copied check in code the branch wrote — because acting on it after the merge costs a second PR for the same change. It lands on the branch as a commit, or, where a line drawn around the work leaves it out, it is an open question. The user **settles** each finding before the merge: **fix it here**, on this branch, **a follow-up PR**, **a story**, or **drop it**. Ask first whether to settle them **As you recommend**, even when there is only one: list every finding with your recommendation in that one question, and make **As you recommend** its first option. On any other answer, ask about each finding one at a time (`## Working rules`). Off a branch, the finding goes in your reply before the push.
+- **As you recommend** — the answer that settles every finding under **Found in passing** at once, each by your recommendation. It comes from the user, from the prompt that started the run, or ahead of time from the **Found in passing** setting. Group related findings into one fix, one PR or one story. A fix here lands as a commit before the merge. After the merge, take each follow-up PR from the updated default branch through `/up-to-pr` and `/up-ship`, one at a time, in this checkout. File each story through `/up-to-story`, and set the **Ready signal** on it (`/up-orchestrate` `## Settings`) where the project has one: this answer is the user's mark. Name each new PR and story in your report, so the `/up-orchestrate` coordinator queues and lists them.
 
 A finding earns a durable home in exactly four cases: the user asked for one, it becomes a story on the tracker, it is a decision that earns an ADR ([`DECISIONS.md`](./DECISIONS.md)), or it is context the project's agent files genuinely lack. Otherwise a new file or a new section is work nobody requested, nobody reviewed, and nobody maintains.
 
@@ -179,7 +180,7 @@ With **Another tracker**, every step that names a `gh issue` command does the sa
 
 With a board, [`BOARD.md`](./BOARD.md) is how the skills keep it. Without one, they skip every board step.
 
-With **None**, the project tracks no issues, and nobody asks again. A skill that looks an issue up searches nothing and says no tracker was searched, even where `gh repo view` finds a repo. The skills skip every label and board step. **Labels** is never asked, and neither are `/up-deliver`'s settings, because it does not run. A skill whose job is an issue says in its own steps what it does instead: `/up-to-story` prints the story, and a route through `/up-triage` skips it and builds from the printed story.
+With **None**, the project tracks no issues, and nobody asks again. A skill that looks an issue up searches nothing and says no tracker was searched, even where `gh repo view` finds a repo. The skills skip every label and board step. **Labels** is never asked, and neither are `/up-orchestrate`'s settings, because it does not run. A skill whose job is an issue says in its own steps what it does instead: `/up-to-story` prints the story, and a route through `/up-triage` skips it and builds from the printed story.
 
 **Naming an issue in prose.** Every `up-*` skill names an issue with the prefix in chat replies, reports, issue and PR bodies, and commit bodies. A form the tracker parses keeps the tracker's own syntax: on GitHub, `Closes #<n>`, `Part of #<n>` and `Refines #<n>` keep `#`, because GitHub closes the issue or writes the backlink from them, and an `EP-` string would be inert text. In a chat reply, a report or a PR body, an issue is a **link**, and its first mention carries its title in bold — `[EP-42](<url>) **"<title>"**` — read from the tracker, never from memory. Later mentions are the bare link. A fixed-width table that already has a title column is exempt.
 
@@ -254,9 +255,20 @@ Topic `checkout`. Question: *Which kinds of checkout does the work happen in, an
 | Option | Follow-up | Recommend when |
 | --- | --- | --- |
 | **This checkout** | — | The project is worked in one clone that switches branches in place (`git worktree list` shows one) |
-| **These kinds** | One row per kind: how to recognise it (a path, a directory name), its setup command, and its cleanup once the work merged — switch back to the default branch, or commands, whether the user chooses among them, and when a command runs without a choice. Then which kind a worker started in parallel gets (`/up-deliver`) | The project works in worktrees, numbered clones, or a tool that prepares them |
+| **These kinds** | One row per kind: how to recognise it (a path, a directory name), its setup command, and its cleanup once the work merged — switch back to the default branch, or commands, whether the user chooses among them, and when a command runs without a choice. Then which kind a worker started in parallel gets (`/up-orchestrate`) | The project works in worktrees, numbered clones, or a tool that prepares them |
 
 Under **This checkout**, setup is a fresh branch off the default branch, and cleanup switches back to the default branch, pulls it, and deletes the merged branch locally and remotely.
+
+### Found in passing
+
+Topic `delivery`. Question: *Who settles the findings under Found in passing before the merge?*
+
+| Option | Follow-up | Recommend when |
+| --- | --- | --- |
+| **Ask me** | — | Default: you settle the findings in one question before each merge. Under `/up-orchestrate`, the worker asks it on the PR and parks |
+| **As you recommend** | — | You trust the agent's calls on findings, and want `/up-orchestrate` to ship without a stop for them |
+
+The prompt that starts a run overrides the setting for that run, such as `/up-orchestrate as you recommend`. The `/up-orchestrate` coordinator passes that choice on in each worker's brief. A skill reads this setting when it is set and never asks for it: unset, it is **Ask me**.
 
 ### Releases
 

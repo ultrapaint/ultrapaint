@@ -3,7 +3,7 @@ name: up-implement
 description: Builds one story on one branch — test-first, validated, reviewed, committed. Use when an issue is ready to build.
 metadata:
   pack: epicparty/skills
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # Implement
@@ -16,9 +16,9 @@ The story is the spec. Where it and your judgement disagree, the story wins unti
 
 Fetch the issue **and its comments** — the comments often carry decisions the body never got. The tracker is the **Tracker** setting when the settings home has one, or GitHub when `gh repo view` finds the repo. Where the work arrived with no issue, say so and build from what the conversation settled.
 
-Check this checkout before anything runs, the way `/up-deliver`'s worker § 1 does — clean, at `origin/<default>` — on the default branch, or a fresh branch with no commits past it, or the story's own pushed branch when resuming a parked story — and set up for its kind per the **Checkout** setting where it is set. A checkout that fails is somebody's work: stop, name what fails, and change nothing. A worker `/up-deliver` started has done this already.
+Check this checkout before anything runs, the way `/up-orchestrate`'s worker § 1 does — clean, at `origin/<default>` — on the default branch, or a fresh branch with no commits past it, or the story's own pushed branch when resuming a parked story — and set up for its kind per the **Checkout** setting where it is set. A checkout that fails is somebody's work: stop, name what fails, and change nothing. A worker `/up-orchestrate` started has done this already.
 
-Then, with an issue, claim it the way `/up-deliver`'s [worker § 2](../up-deliver/SKILL.md#2-claim-it) does — a claim comment read back, then the assignee and the Building stage — **before** cutting the branch: the claim comment is what holds the story against other workers. A worker that loses the race stops here, and one `/up-deliver` started has claimed already. Without an issue there is nothing to claim. Run directly, the user's request is the go-ahead: claim the story from whatever stage it is in. Hold it to the Ready bar ([`STORIES.md`](../up-to-story/STORIES.md) `## Ready`) all the same — a gap is an **open question** you raise before building, not a reason to stop.
+Then, with an issue, claim it the way `/up-orchestrate`'s [worker § 2](../up-orchestrate/SKILL.md#2-claim-it) does — a claim comment read back, then the assignee and the Building stage — **before** cutting the branch: the claim comment is what holds the story against other workers. A worker that loses the race stops here, and one `/up-orchestrate` started has claimed already. Without an issue there is nothing to claim. Run directly, the user's request is the go-ahead: claim the story from whatever stage it is in. Hold it to the Ready bar ([`STORIES.md`](../up-to-story/STORIES.md) `## Ready`) all the same — a gap is an **open question** you raise before building, not a reason to stop.
 
 Done when you can state the outcome, the seams, and the test level the story named.
 
@@ -26,9 +26,9 @@ Done when you can state the outcome, the seams, and the test level the story nam
 
 Name it per `/up`'s [`GIT.md`](../up/GIT.md) `## Naming an issue, a PR and a branch`. The type follows the issue's type label where the **Labels** setting defines a type axis and the label names a Conventional Commit type — `fix`, `refactor`, `chore` — and the change otherwise: a label such as `feature` or `improvement` is `feat` when the change adds behaviour, `fix` when it repairs it. Where the change contradicts the label — a defect fix labelled a chore — the change decides, and the hand-off names the mismatch. The scope follows the issue's title — from the **Scopes** vocabulary where the project has one.
 
-Branch off the default branch unless the user asked to stack this on another. With an issue, link the branch to it: on GitHub, create it with `gh issue develop <n> --name <branch> --base <default> --checkout`; on another tracker, comment its name on the issue. The link is how `/up-deliver` finds a branch before its PR exists. Without an issue, create it with `git switch -c <branch> origin/<default>`.
+Branch off the default branch unless the user asked to stack this on another. With an issue, link the branch to it: on GitHub, create it with `gh issue develop <n> --name <branch> --base <default> --checkout`; on another tracker, comment its name on the issue. The link is how `/up-orchestrate` finds a branch before its PR exists. Without an issue, create it with `git switch -c <branch> origin/<default>`.
 
-**Resuming a parked story**, the branch exists: stay on it, read its commits, and continue at the step its park comment records (`/up-deliver` [Park, do not wait](../up-deliver/SKILL.md#park-do-not-wait)) — or, with no record, at the first step whose Done-when the branch does not meet yet.
+**Resuming a parked story**, the branch exists: stay on it, read its commits, and continue at the step its park comment records (`/up-orchestrate` [Park, do not wait](../up-orchestrate/SKILL.md#park-do-not-wait)) — or, with no record, at the first step whose Done-when the branch does not meet yet.
 
 Done when you are on a fresh branch named to the standard, cut from an up-to-date base — or back on a resumed story's branch.
 
@@ -84,9 +84,9 @@ Done when the check passes, or its failure is understood and fixed rather than w
 
 Read the **Recap** setting at the settings home, when it is set. Unset or **None**, go on to § 8. Otherwise run [`/up-recap`](../up-recap/SKILL.md) on the branch, with what the diff cannot tell it: the coverage map, the check's result, and every open question, small fix and finding so far. It writes the page from the diff and shows it to the user.
 
-Under **Write it and wait**, the user's answer decides: **Go on** is § 8; **Change something** returns to § 5 with the change, as new or amended map rows, then runs § 6 and this step again. A worker `/up-deliver` started never waits.
+Under **Write it and wait**, the user's answer decides: **Go on** is § 8; **Change something** returns to § 5 with the change, as new or amended map rows, then runs § 6 and this step again. A worker `/up-orchestrate` started never waits.
 
-Done when the setting is off, or the user has the page — and, under **Write it and wait** outside a `/up-deliver` worker, has said go on.
+Done when the setting is off, or the user has the page — and, under **Write it and wait** outside a `/up-orchestrate` worker, has said go on.
 
 ## 8. Prove it
 
