@@ -17,7 +17,11 @@ import type {
   TextStyleSetting,
   TextStyleStep,
 } from "@ultrapaint/contracts/design-system";
-import { defaultTheme, themesOf } from "@ultrapaint/contracts/themes";
+import {
+  defaultTheme,
+  themesOf,
+  valueInTheme,
+} from "@ultrapaint/contracts/themes";
 import {
   tokenKindOf,
   tokenOf,
@@ -142,13 +146,16 @@ const ThemeValue = ({
   };
   const isColor = tokenKindOf(name) === "color";
   const shown = typed?.text ?? own ?? "";
+  // A value that is another token is drawn as the colour it ends at in this theme.
+  const drawn =
+    valueInTheme(ds, name, theme, { follow: true }) ?? (shown || fallback);
   return (
     <Row label={theme.charAt(0).toUpperCase() + theme.slice(1)}>
       {isColor ? (
         // The picker covers the swatch: a click anywhere on it opens the picker.
         <span
           className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25"
-          style={{ background: shown || fallback }}
+          style={{ background: drawn }}
         >
           <Tooltip>
             <TooltipTrigger
@@ -160,7 +167,7 @@ const ThemeValue = ({
                   onBlur={commit}
                   onChange={(e) => type(e.target.value)}
                   type="color"
-                  value={pickerHex(shown || fallback)}
+                  value={pickerHex(drawn)}
                 />
               }
             />

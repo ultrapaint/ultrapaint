@@ -272,4 +272,24 @@ describe("a token the colour system made", () => {
     expect(says("color-primary-700")).toBe(true);
     expect(says("color-brand")).toBe(false);
   });
+
+  it("draws a role that points at a step as the step's colour", async () => {
+    const ds: DesignSystem = {
+      ...emptyDesignSystem(),
+      colors: [
+        {
+          name: "Blue",
+          tokens: [
+            { name: "color-blue-600", value: "#2563eb" },
+            { name: "color-primary", value: "var(--color-blue-600)" },
+          ],
+        },
+      ],
+    };
+    await load(ds);
+    container = document.createElement("div");
+    mounted = createRoot(container);
+    act(() => mounted.render(<TokenInspector ds={ds} name="color-primary" />));
+    expect(field("color-primary in light")?.value).toBe("#2563eb");
+  });
 });
