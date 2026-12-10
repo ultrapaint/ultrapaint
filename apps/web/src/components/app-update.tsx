@@ -146,7 +146,9 @@ const UpdateDetails = ({ update }: { update: AppUpdate }) => {
                   {release.date ? ` · ${dayOf(release.date)}` : ""}
                 </h3>
               ) : null}
-              <Markdown className="font-body">{release.notes}</Markdown>
+              <Markdown className="font-body" trusted>
+                {release.notes}
+              </Markdown>
             </section>
           ))}
         </div>
