@@ -36,6 +36,7 @@ import { cn } from "@/lib/cn";
 import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
+import { ShimmerText } from "../components/shimmer-text.tsx";
 import { isOpenQuestion } from "../lib/answers.ts";
 import { isRunPlan } from "../lib/design-run.ts";
 import {
@@ -134,7 +135,9 @@ const WorkGroup = ({
       <Disclosure>
         <ChevronRight className={disclosureChevron} />
         {/* The working line under the thread spins for the turn; the group only shimmers. */}
-        <span className={cn("truncate", active && "text-shimmer")}>{text}</span>
+        <ShimmerText className="truncate" on={active}>
+          {text}
+        </ShimmerText>
         {failed > 0 && (
           <span className="shrink-0 text-destructive">· {failed} failed</span>
         )}
@@ -605,7 +608,7 @@ export const Item = ({
         <Collapsible>
           <Disclosure>
             <ChevronRight className={disclosureChevron} />
-            <span className={cn(streaming && "text-shimmer")}>Thinking</span>
+            <ShimmerText on={streaming}>Thinking</ShimmerText>
           </Disclosure>
           <CollapsibleContent className="mt-0.5 mb-1 ml-[7px] select-text border-l pl-2.5 text-muted-foreground">
             <Markdown streaming={streaming}>{item.text}</Markdown>

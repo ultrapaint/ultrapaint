@@ -62,8 +62,18 @@ frame holds its memory. `pnpm bench:canvas` measures all of it against a running
 
 The canvas's ground (`canvas-ground.tsx`) is a compositor layer of its own at rest, so a change
 outside it (a streamed chat line, a key in the composer) repaints a layer without the frames. The
-ground itself never moves, so its pictures stay sharp. Containment and a layer per frame were
-measured and gained nothing or cost more.
+ground itself never moves, so its pictures stay sharp. Containment, a layer per frame and a layer
+of the chat panel's own were measured and gained nothing or cost more. So did cutting a still frame
+to its box (`overflow: hidden`): a key in any field has the browser sort the whole page into layers
+again, and the frames' scrollers made that sort twice as long, but cut, the frames are painted with
+the moving layer, and a pan paints about a fifth more.
+
+What shows the editor at work moves by transforms alone (`ShimmerText`): a bright copy of the text
+seen through a soft window, both slid by the compositor. A light moved through the text's
+background had the whole page painted again every frame, the fitted canvas's pieces with it: with
+four chats streaming, rendering took a third less of the main thread on the fitted canvas and a
+quarter less away from it. The fitted canvas still costs half as much again to render, its share
+of every key's sort into layers.
 
 A frame of the page canvas (a page's, a variation's beside it) is still while it is a picture
 (`FrameShown.still`, the host's `data-ed-still`, opened with `stillAsPicture`): out of interact

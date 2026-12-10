@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { ShimmerText } from "../components/shimmer-text.tsx";
 import { formatDuration } from "../lib/thread-work.ts";
 
 /** Eight rays that light up in turn, the whole mark turning slowly. */
@@ -65,7 +66,7 @@ export const WorkingIndicator = ({
       role="status"
     >
       <WorkingMark />
-      <span className="min-w-0 truncate text-shimmer">{label}</span>
+      <ShimmerText className="min-w-0 truncate">{label}</ShimmerText>
       {elapsed ? (
         <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
           {elapsed}
