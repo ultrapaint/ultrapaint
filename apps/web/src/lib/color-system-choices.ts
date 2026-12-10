@@ -38,7 +38,21 @@ const ACCENTS = [
 /** The page's colour a system starts from when it switches to the background method. */
 const LIGHT_PAGE = "#ffffff";
 
-/** The system with one family changed; a field changed to undefined is taken off. */
+/** The family with `change` made; an optional field changed to undefined is taken off. */
+const changedFamily = (
+  family: ColorFamily,
+  change: Partial<ColorFamily>
+): ColorFamily => {
+  const { chroma, darkColor, usage, ...rest } = { ...family, ...change };
+  return {
+    ...rest,
+    ...(chroma === undefined ? {} : { chroma }),
+    ...(darkColor === undefined ? {} : { darkColor }),
+    ...(usage === undefined ? {} : { usage }),
+  };
+};
+
+/** The system with one family changed; an optional field changed to undefined is taken off. */
 export const withFamily = (
   system: ColorSystem,
   name: string,
@@ -46,13 +60,7 @@ export const withFamily = (
 ): ColorSystem => ({
   ...system,
   families: system.families.map((f) =>
-    f.name === name
-      ? (Object.fromEntries(
-          Object.entries({ ...f, ...change }).filter(
-            ([, value]) => value !== undefined
-          )
-        ) as unknown as ColorFamily)
-      : f
+    f.name === name ? changedFamily(f, change) : f
   ),
 });
 

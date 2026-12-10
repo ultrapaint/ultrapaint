@@ -11,7 +11,7 @@ import {
 } from "@ultrapaint/design-document/color-system";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startPrompt } from "../lib/start-thread.ts";
 import { draftEdits, useDesignSystem } from "../state/design-system.ts";
 import { fakeApi } from "../testing/fake-api.ts";
@@ -80,12 +80,16 @@ const click = (name: string) =>
     found.click();
   });
 
+/** A family's row, as it reads closed or open. */
+const familyRow = (name: string) =>
+  [...container.querySelectorAll("button[aria-expanded]")].find((b) =>
+    b.textContent?.startsWith(name)
+  );
+
 /** Opens a family's row, as a click on its name does. */
 const openFamily = (name: string) =>
   act(() =>
-    [...container.querySelectorAll("button[aria-expanded]")]
-      .find((b) => b.textContent?.startsWith(name))
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    familyRow(name)?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
   );
 
 const field = (label: string) =>
@@ -93,8 +97,8 @@ const field = (label: string) =>
     `[aria-label="${label}"]`
   );
 
-/** Types into a field, then leaves it, as a person does. */
-const typeAndLeave = (label: string, text: string) =>
+/** Types into a field, and leaves it unless `stay`, as a person does. */
+const typeAndLeave = (label: string, text: string, stay = false) =>
   act(() => {
     const el = field(label);
     if (!el) {
@@ -103,7 +107,9 @@ const typeAndLeave = (label: string, text: string) =>
     const proto = Object.getPrototypeOf(el) as object;
     Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, text);
     el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    if (!stay) {
+      el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    }
   });
 
 /** The ops of the last edit sent, once it has been. */
@@ -122,17 +128,22 @@ const load = async (ds: DesignSystem) => {
   await useDesignSystem.getState().load();
 };
 
-beforeEach(() => {
-  fakeApi.reset();
-  vi.mocked(startPrompt).mockClear();
-});
-
 afterEach(() => {
   act(() => mounted.unmount());
   container.remove();
   draftEdits(null);
   useDesignSystem.setState(initialDesignSystem, true);
+  fakeApi.reset();
+  vi.mocked(startPrompt).mockClear();
 });
+
+/** The design system with the seeds' colour system, loaded and its panel shown. */
+const showSeeds = async () => {
+  const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
+  await load(ds);
+  show(ds);
+  return ds;
+};
 
 describe("the colour system, before there is one", () => {
   it("makes the colours from the template chosen, the hand-made ones said to stay", async () => {
@@ -152,12 +163,14 @@ describe("the colour system, before there is one", () => {
 });
 
 describe("the colour system's choices", () => {
-  it("asks for the scale from seeds, and for a background and a contrast from one", async () => {
-    const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
-    await load(ds);
-    show(ds);
+  it("asks for the scale from seeds, and for no background", async () => {
+    await showSeeds();
     expect(button("Mixed")).toBeDefined();
     expect(field("Background")).toBeNull();
+  });
+
+  it("starts a background from a white page and the usual contrast", async () => {
+    await showSeeds();
     click("Background");
     expect(await sentOps()).toEqual([
       {
@@ -192,28 +205,61 @@ describe("the colour system's choices", () => {
     expect(field("primary's colour in dark")).toBeNull();
   });
 
-  it("names a family's kind only where its name does not say it", async () => {
-    const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
+  it("draws a colour while it is typed, and makes nothing until it is left", async () => {
+    await showSeeds();
+    openFamily("primary");
+    typeAndLeave("primary's colour", "#ff0000", true);
+    const drawn = useDesignSystem.getState().designSystem?.colorSystem;
+    expect(drawn?.families.at(1)?.color).toBe("#ff0000");
+    expect(fakeApi.calls.some((c) => c.method === "designSystem.edit")).toBe(
+      false
+    );
+  });
+});
+
+describe("the colour system's families", () => {
+  it("lists the statuses under their label, and no label for kinds it has none of", async () => {
+    await showSeeds();
+    const labels = [...container.querySelectorAll("h4")].map(
+      (h) => h.textContent
+    );
+    expect(labels).toEqual(["Statuses"]);
+  });
+
+  it("shows a family's usage on one line under its name while it is closed", async () => {
+    await showSeeds();
+    expect(familyRow("danger")?.textContent).toBe(
+      "dangerErrors and what destroys data."
+    );
+    openFamily("danger");
+    expect(familyRow("danger")?.textContent).toBe("danger");
+  });
+
+  it("says a usage all the accents share once, under their label", async () => {
+    const accent = (name: string) => ({
+      color: "#0ea5e9",
+      kind: "accent" as const,
+      name,
+      usage: "Tags and charts.",
+    });
+    const ds = {
+      ...emptyDesignSystem(),
+      colorSystem: {
+        ...SEEDS,
+        families: [...SEEDS.families, accent("blue"), accent("teal")],
+      },
+    };
     await load(ds);
     show(ds);
-    const row = (name: string) =>
-      [...container.querySelectorAll("button[aria-expanded]")].find((b) =>
-        b.textContent?.startsWith(name)
-      )?.textContent;
-    expect(row("neutral")).toBe("neutral");
-    expect(row("danger")).toBe("dangerStatus");
+    expect(container.textContent?.split("Tags and charts.").length).toBe(2);
+    expect(familyRow("blue")?.textContent).toBe("blue");
   });
 });
 
 describe("a family of the colour system", () => {
-  it("keeps its usage written, and forgets it emptied", async () => {
-    const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
-    await load(ds);
-    show(ds);
+  it("forgets its usage emptied", async () => {
+    await showSeeds();
     openFamily("danger");
-    expect(field("When to use danger")?.value).toBe(
-      "Errors and what destroys data."
-    );
     typeAndLeave("When to use danger", "  ");
     const [danger] = SEEDS.families.slice(2);
     expect(await sentOps()).toEqual([
@@ -230,16 +276,39 @@ describe("a family of the colour system", () => {
     ]);
   });
 
-  it("removes a status, never the neutral or the primary", async () => {
-    const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
-    await load(ds);
-    show(ds);
-    openFamily("neutral");
-    openFamily("primary");
-    expect(button("Remove neutral")).toBeUndefined();
-    expect(button("Remove primary")).toBeUndefined();
+  it("stays open once renamed", async () => {
+    const ds = await showSeeds();
     openFamily("danger");
-    click("Remove danger");
+    typeAndLeave("danger's name", "error");
+    await sentOps();
+    const [neutral, primary, danger] = SEEDS.families;
+    const renamed = {
+      ...ds,
+      colorSystem: {
+        ...SEEDS,
+        families: [
+          neutral,
+          primary,
+          { ...danger, name: "error" },
+        ] as ColorSystem["families"],
+      },
+    };
+    act(() => mounted.render(<ColorSystemInspector ds={renamed} />));
+    expect(field("error's name")?.value).toBe("error");
+  });
+
+  it("takes its dark colour from the light one until it has its own", async () => {
+    await showSeeds();
+    openFamily("danger");
+    const dark = field("danger's colour in dark");
+    expect(dark?.value).toBe("");
+    expect(dark?.placeholder).toBe("As light");
+  });
+
+  it("removes a status", async () => {
+    await showSeeds();
+    openFamily("danger");
+    click("Remove family");
     expect(await sentOps()).toEqual([
       {
         op: "setColorSystem",
@@ -248,11 +317,23 @@ describe("a family of the colour system", () => {
     ]);
   });
 
+  it("never removes the neutral or the primary", async () => {
+    await showSeeds();
+    openFamily("neutral");
+    expect(button("Remove family")).toBeUndefined();
+    openFamily("primary");
+    expect(button("Remove family")).toBeUndefined();
+  });
+
   it("drafts the usage for an agent in a new chat, never sending it", async () => {
-    const ds = { ...emptyDesignSystem(), colorSystem: SEEDS };
-    await load(ds);
-    show(ds);
-    click("Write the usage with an agent");
+    await showSeeds();
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Write the usage with an agent"]'
+        )
+        ?.click()
+    );
     expect(startPrompt).toHaveBeenCalledWith(USAGE_PROMPT);
   });
 });
@@ -261,13 +342,13 @@ describe("a token the colour system made", () => {
   it("says a value set by hand is lost when the colours are made again", async () => {
     const ds = withColorSystem(HAND, SEEDS) as DesignSystem;
     await load(ds);
+    container = document.createElement("div");
+    mounted = createRoot(container);
     const says = (name: string) => {
-      container = document.createElement("div");
-      mounted = createRoot(container);
       act(() => mounted.render(<TokenInspector ds={ds} name={name} />));
-      const text = container.textContent ?? "";
-      act(() => mounted.unmount());
-      return text.includes("The colour system made it");
+      return (container.textContent ?? "").includes(
+        "The colour system made it"
+      );
     };
     expect(says("color-primary-700")).toBe(true);
     expect(says("color-brand")).toBe(false);

@@ -3,10 +3,11 @@
  * the few choices the design system's colours are made from, each change making them again on
  * the boards. Without a system, a template to start from and the button that makes the colours.
  * With one: the template, the method and what it needs (the page's colour and the contrast, or
- * the scale and how colourful), what is written (the steps with roles, or the roles alone) and
- * how the roles are named, then the families, each opened for its name, colours and usage. A
- * colour or the contrast is drawn while it is dragged (`draftEdits`) and made once it is let go,
- * one undo step a change.
+ * the scale and how vivid), which tokens are written (the steps with roles, or the roles alone)
+ * and how the roles are named, then the families, the neutral and the primary first and the
+ * statuses and accents under their labels, each with its usage on one line and opened for its
+ * name, colours and usage. A colour or the contrast is drawn while it is dragged (`draftEdits`)
+ * and made once it is let go, one undo step a change.
  */
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import {
@@ -18,9 +19,11 @@ import {
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import type { TokenPreset } from "@ultrapaint/contracts/token-presets";
-import { hexOf, parseColor } from "@ultrapaint/contracts/token-value";
 import { DEFAULT_CONTRAST } from "@ultrapaint/design-document/color-background";
-import { colorTemplate } from "@ultrapaint/design-document/color-system";
+import {
+  colorTemplate,
+  tokenPresetOf,
+} from "@ultrapaint/design-document/color-system";
 import { ChevronRight, Ellipsis, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +35,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
@@ -42,9 +50,10 @@ import {
   withNewFamily,
   withoutFamily,
 } from "../lib/color-system-choices.ts";
+import { pickerHex } from "../lib/picker-hex.ts";
 import { startPrompt } from "../lib/start-thread.ts";
 import { commitEdits, draftEdits } from "../state/design-system.ts";
-import { Row, Section } from "./inspector-fields.tsx";
+import { Row, Section, SectionAction } from "./inspector-fields.tsx";
 
 /** What each template is called, and what it starts with. */
 export const TEMPLATES: Record<
@@ -78,20 +87,6 @@ const TEMPLATE_OPTIONS = COLOR_TEMPLATES.map((value) => ({
 /** The lowest and highest contrast a background takes. */
 const CONTRAST = { max: 100, min: 15 } as const;
 
-/** What a family is, beside a name that does not say it. */
-const KIND_LABELS: Record<ColorFamily["kind"], string> = {
-  accent: "Accent",
-  neutral: "Neutral",
-  primary: "Primary",
-  status: "Status",
-};
-
-/** A colour as the picker takes it: `#rrggbb`, or black for what is no colour. */
-const pickerHex = (css: string | undefined) => {
-  const color = css ? parseColor(css) : null;
-  return color ? hexOf(color).slice(0, 7) : "#000000";
-};
-
 const edit = (
   system: ColorSystem | null,
   tokenPreset?: TokenPreset
@@ -105,6 +100,12 @@ const edit = (
 const make = (system: ColorSystem, tokenPreset?: TokenPreset) =>
   commitEdits([edit(system, tokenPreset)]);
 
+/** Makes the colours from a template, its families and its names. */
+const makeTemplate = (template: ColorTemplate) => {
+  const chosen = colorTemplate(template);
+  make(chosen.system, chosen.tokenPreset);
+};
+
 /** Draws the colours `system` makes on the boards, until they are made or let go. */
 const preview = (system: ColorSystem) => draftEdits([edit(system)]);
 
@@ -114,21 +115,21 @@ export const USAGE_PROMPT =
 
 /**
  * A colour: its swatch, a picker over it, and its value typed. Drawn while it is picked or
- * typed, made on leaving it; Escape lets a typed value go.
+ * typed, made on leaving it; Escape lets a typed value go. Without a value of its own, the
+ * colour it takes from the light theme is drawn faded and named "As light".
  */
 const ColorChoice = ({
-  disabled,
+  inherits,
   label,
   onPreview,
   onSet,
-  placeholder,
   value,
 }: {
-  disabled?: boolean;
+  /** The light theme's colour it takes while it has none of its own. */
+  inherits?: string;
   label: string;
   onPreview: (color: string) => void;
   onSet: (color: string) => void;
-  placeholder?: string;
   value: string | undefined;
 }) => {
   const [typed, setTyped] = useState<string | null>(null);
@@ -150,26 +151,22 @@ const ColorChoice = ({
   return (
     <>
       <span
-        className={cn(
-          "relative size-7 shrink-0 overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25",
-          disabled ? "opacity-50" : "cursor-pointer"
-        )}
-        style={{ background: shown || placeholder }}
+        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25"
+        style={{ background: shown || inherits }}
       >
+        {shown ? null : <span className="absolute inset-0 bg-background/60" />}
         <input
           aria-label={`Pick ${label}`}
-          className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-          disabled={disabled}
+          className="absolute inset-0 cursor-pointer opacity-0"
           onBlur={commit}
           onChange={(e) => type(e.target.value)}
           type="color"
-          value={pickerHex(shown || placeholder)}
+          value={pickerHex(shown || inherits)}
         />
       </span>
       <Input
         aria-label={label}
         className="h-7 font-body"
-        disabled={disabled}
         onBlur={commit}
         onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
@@ -180,7 +177,7 @@ const ColorChoice = ({
             draftEdits(null);
           }
         }}
-        placeholder={placeholder}
+        placeholder={inherits === undefined ? undefined : "As light"}
         value={shown}
       />
     </>
@@ -231,23 +228,30 @@ const ContrastSlider = ({ system }: { system: ColorSystem }) => {
 
 /** The system's own choices: its template, its method and what it needs, what it writes. */
 const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
-  const preset = ds.tokenPreset ?? "simple";
+  const preset = tokenPresetOf(ds);
   return (
     <Section
       action={
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                aria-label="Colour system: more"
-                className="size-6 text-muted-foreground"
-                size="icon"
-                variant="ghost"
-              >
-                <Ellipsis />
-              </Button>
-            }
-          />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      aria-label="Colour system: more"
+                      className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                      size="icon-sm"
+                      variant="ghost"
+                    />
+                  }
+                />
+              }
+            >
+              <Ellipsis />
+            </TooltipTrigger>
+            <TooltipContent>More</TooltipContent>
+          </Tooltip>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuItem onClick={() => commitEdits([edit(null)])}>
               Edit the colours by hand
@@ -260,10 +264,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       <Row label="Template">
         <OptionSelect
           aria-label="Template"
-          onChange={(value) => {
-            const chosen = colorTemplate(value as ColorTemplate);
-            make(chosen.system, chosen.tokenPreset);
-          }}
+          onChange={(value) => makeTemplate(value as ColorTemplate)}
           options={TEMPLATE_OPTIONS}
           value={system.template}
         />
@@ -314,9 +315,9 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
               value={system.scale ?? "mixed"}
             />
           </Row>
-          <Row label="Colour">
+          <Row label="Vividness">
             <Segmented
-              aria-label="Colour"
+              aria-label="Vividness"
               onChange={(chroma) => make({ ...system, chroma })}
               options={[
                 {
@@ -335,9 +336,9 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
           </Row>
         </>
       )}
-      <Row label="Writes">
+      <Row label="Tokens">
         <Segmented
-          aria-label="Writes"
+          aria-label="Tokens"
           onChange={(layout) => make({ ...system, layout })}
           options={[
             { label: "Steps and roles", value: "steps" },
@@ -365,26 +366,33 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
   );
 };
 
-/** A family's row, opened for its name, its colours and its usage. */
+/** A family's row, its usage on one line under its name, opened for its name, colours and usage. */
 const FamilyRow = ({
   family,
+  onOpen,
+  open,
   system,
+  usageShown,
 }: {
   family: ColorFamily;
+  /** Opens the family of a name, or none. */
+  onOpen: (name: string | null) => void;
+  open: boolean;
   system: ColorSystem;
+  /** Whether its usage is on its row: not when its group shows the usage they all share. */
+  usageShown: boolean;
 }) => {
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
   const [usage, setUsage] = useState<string | null>(null);
-  const change = (patch: Partial<ColorFamily>) =>
+  const changed = (patch: Partial<ColorFamily>) =>
     withFamily(system, family.name, patch);
   // From a background the neutral is the page's colour: the Background above sets it.
   const fromPage = system.method === "background" && family.kind === "neutral";
   const seeds = system.method === "seeds";
   const removable = family.kind === "status" || family.kind === "accent";
   return (
-    <div className="flex flex-col">
-      <div className="flex h-8 items-center gap-2">
+    <div className={cn("flex flex-col", open && "pb-4")}>
+      <div className="flex min-h-8 items-center gap-2 py-0.5">
         <span
           className="size-5 shrink-0 rounded-sm shadow-[inset_0_0_0_1px_var(--color-input)]"
           style={{
@@ -393,18 +401,20 @@ const FamilyRow = ({
         />
         <button
           aria-expanded={open}
-          className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
-          onClick={() => setOpen(!open)}
+          className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+          onClick={() => onOpen(open ? null : family.name)}
           type="button"
         >
-          <CutText className="min-w-0 flex-1 truncate font-body-medium">
-            {family.name}
-          </CutText>
-          {family.name === family.kind ? null : (
-            <span className="shrink-0 font-body-small text-muted-foreground">
-              {KIND_LABELS[family.kind]}
-            </span>
-          )}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <CutText className="truncate font-body-medium">
+              {family.name}
+            </CutText>
+            {family.usage && usageShown && !open ? (
+              <CutText className="truncate font-body-small text-muted-foreground">
+                {family.usage}
+              </CutText>
+            ) : null}
+          </span>
           <ChevronRight
             className={cn(
               "size-4 shrink-0 text-muted-foreground transition-transform duration-150",
@@ -414,7 +424,7 @@ const FamilyRow = ({
         </button>
       </div>
       {open ? (
-        <div className="flex flex-col gap-1 pb-2">
+        <div className="flex flex-col gap-1">
           <Row label="Name">
             <Input
               aria-label={`${family.name}'s name`}
@@ -422,7 +432,8 @@ const FamilyRow = ({
               onBlur={() => {
                 const next = name?.trim();
                 if (next && next !== family.name) {
-                  make(change({ name: next }));
+                  onOpen(next);
+                  make(changed({ name: next }));
                 }
                 setName(null);
               }}
@@ -439,8 +450,8 @@ const FamilyRow = ({
             <Row label="Colour">
               <ColorChoice
                 label={`${family.name}'s colour`}
-                onPreview={(color) => preview(change({ color }))}
-                onSet={(color) => make(change({ color }))}
+                onPreview={(color) => preview(changed({ color }))}
+                onSet={(color) => make(changed({ color }))}
                 value={family.color}
               />
             </Row>
@@ -448,16 +459,12 @@ const FamilyRow = ({
           {seeds ? (
             <Row label="Dark">
               <ColorChoice
+                inherits={family.color}
                 label={`${family.name}'s colour in dark`}
-                onPreview={(darkColor) => preview(change({ darkColor }))}
+                onPreview={(darkColor) => preview(changed({ darkColor }))}
                 onSet={(darkColor) =>
-                  make(
-                    darkColor
-                      ? change({ darkColor })
-                      : change({ darkColor: undefined })
-                  )
+                  make(changed({ darkColor: darkColor || undefined }))
                 }
-                placeholder={family.color}
                 value={family.darkColor}
               />
             </Row>
@@ -468,9 +475,7 @@ const FamilyRow = ({
               className="min-h-14 resize-none font-body"
               onBlur={() => {
                 if (usage !== null && usage.trim() !== (family.usage ?? "")) {
-                  make(
-                    change({ usage: usage.trim() ? usage.trim() : undefined })
-                  );
+                  make(changed({ usage: usage.trim() || undefined }));
                 }
                 setUsage(null);
               }}
@@ -481,13 +486,13 @@ const FamilyRow = ({
           </Row>
           {removable ? (
             <Button
-              className="self-end text-muted-foreground"
+              className="mt-1 self-end"
               onClick={() => make(withoutFamily(system, family.name))}
               size="sm"
-              variant="ghost"
+              variant="destructive"
             >
               <Trash2 />
-              Remove {family.name}
+              Remove family
             </Button>
           ) : null}
         </div>
@@ -496,55 +501,109 @@ const FamilyRow = ({
   );
 };
 
-/** The families, the neutral and the primary first, a status or an accent added from the +. */
-const Families = ({ system }: { system: ColorSystem }) => (
-  <Section
-    action={
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label="Add a family"
-              className="size-6 text-muted-foreground"
-              size="icon"
-              variant="ghost"
-            >
-              <Plus />
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem
-            onClick={() => make(withNewFamily(system, "status"))}
+/** The groups the families are listed in: the neutral and the primary first, unlabelled. */
+const FAMILY_GROUPS = [
+  { kinds: ["neutral", "primary"], label: null },
+  { kinds: ["status"], label: "Statuses" },
+  { kinds: ["accent"], label: "Accents" },
+] as const satisfies readonly {
+  kinds: readonly ColorFamily["kind"][];
+  label: string | null;
+}[];
+
+/**
+ * The families, the neutral and the primary first, then the statuses and the accents under
+ * their labels; a status or an accent added from the +, their usage drafted for an agent.
+ */
+const Families = ({ system }: { system: ColorSystem }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <Section
+      action={
+        <>
+          <SectionAction
+            onClick={() => startPrompt(USAGE_PROMPT)}
+            tooltip="Write the usage with an agent"
           >
-            Add a status
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => make(withNewFamily(system, "accent"))}
-          >
-            Add an accent
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    }
-    title="Families"
-  >
-    <div className="flex flex-col">
-      {system.families.map((family) => (
-        <FamilyRow family={family} key={family.name} system={system} />
-      ))}
-    </div>
-    <Button
-      className="mt-1 self-start text-muted-foreground"
-      onClick={() => startPrompt(USAGE_PROMPT)}
-      size="sm"
-      variant="ghost"
+            <Sparkles />
+          </SectionAction>
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label="Add a family"
+                        className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                        size="icon-sm"
+                        variant="ghost"
+                      />
+                    }
+                  />
+                }
+              >
+                <Plus />
+              </TooltipTrigger>
+              <TooltipContent>Add a family</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                onClick={() => make(withNewFamily(system, "status"))}
+              >
+                Add a status
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => make(withNewFamily(system, "accent"))}
+              >
+                Add an accent
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      }
+      title="Families"
     >
-      <Sparkles />
-      Write the usage with an agent
-    </Button>
-  </Section>
-);
+      {FAMILY_GROUPS.map(({ kinds, label }) => {
+        const families = system.families.filter((f) =>
+          (kinds as readonly string[]).includes(f.kind)
+        );
+        // A usage every family of a labelled group shares is said once, under its label.
+        const first = families[0]?.usage;
+        const shared =
+          label &&
+          families.length > 1 &&
+          families.every((f) => f.usage === first)
+            ? first
+            : undefined;
+        return families.length > 0 ? (
+          <div className="flex flex-col" key={label ?? "main"}>
+            {label ? (
+              <div className="flex flex-col pt-3 pb-1">
+                <h4 className="font-body-small-medium">{label}</h4>
+                {shared ? (
+                  <p className="font-body-small text-muted-foreground">
+                    {shared}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {families.map((family) => (
+              <FamilyRow
+                family={family}
+                key={family.name}
+                onOpen={setOpen}
+                open={open === family.name}
+                system={system}
+                usageShown={!shared}
+              />
+            ))}
+          </div>
+        ) : null;
+      })}
+    </Section>
+  );
+};
 
 /** A design system's colours made by hand: a template to make them from instead. */
 const Start = ({ ds }: { ds: DesignSystem }) => {
@@ -566,10 +625,7 @@ const Start = ({ ds }: { ds: DesignSystem }) => {
       </Row>
       <Button
         className="mt-1 self-end"
-        onClick={() => {
-          const chosen = colorTemplate(template);
-          make(chosen.system, chosen.tokenPreset);
-        }}
+        onClick={() => makeTemplate(template)}
         size="sm"
         variant="secondary"
       >
