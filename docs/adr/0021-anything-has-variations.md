@@ -36,7 +36,8 @@ renamed, moved and deleted with its page.
 
 Variations are made from places that exist: Ask an agent's popover (a count of 2 to 4, also opened
 by Make variations…), or the inspector's +, which copies the one in use by hand. The popover starts
-a `Variations` task in a new chat in front, a listed prompt site (ADR 0002). One agent makes every
+a `Variations` task in a new chat in front (a Fresh round's Make more in the round's own chat), a
+listed prompt site (ADR 0002). One agent makes every
 take, each in a working copy the page list, the layout and the history never read, so the turn's
 history point holds only what was handed in. No MCP tool is added, and the review loop never runs
 on a Variations turn.
@@ -64,7 +65,10 @@ it lives. A picture the person attaches is theirs to give. The agent can
 still open the file from its shell; that is accepted, the task forbidding it. Fresh also has
 `keep`: `system` (the default) or `brand`, which frees spacing, radius and density and leaves
 values outside the system for the checks to name. `/variations` reads both as `start=` and
-`keep=` words; a round keeps them, so Try again and Make more go on at the same distance.
+`keep=` words; a round keeps them, and each take its round's in the set (none at This design),
+so Try again and Make more go on at the same distance, a Fresh round's in its own chat once the
+editor saw it. Ask an agent offers Start from, and Keep at Fresh, beside the
+count for one page, container or instance, remembered in the browser as the count is.
 
 ## Variations are chosen beside their page, and choosing writes only on Use this
 

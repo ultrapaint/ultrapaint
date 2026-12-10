@@ -43,6 +43,32 @@ describe("asking for variations", () => {
   });
 });
 
+describe("asking a Fresh round's chat for more", () => {
+  const fresh = { distance: "fresh", keep: "system" } as const;
+
+  it("asks in that chat", async () => {
+    fakeApi.respond("threads.prompt", () => undefined as never);
+    await askForVariations(hero, 2, "", "Hero", fresh, "thread_9");
+    expect(fakeApi.calls.map((c) => c.method)).toEqual(["threads.prompt"]);
+    expect(fakeApi.calls[0]?.input).toMatchObject({ threadId: "thread_9" });
+  });
+
+  it("gives way to a new chat when that chat cannot take it", async () => {
+    fakeApi.respond("threads.prompt", ({ threadId }: { threadId: string }) => {
+      if (threadId === "thread_9") {
+        throw new Error("no such chat");
+      }
+      return undefined as never;
+    });
+    await askForVariations(hero, 2, "", "Hero", fresh, "thread_9");
+    expect(
+      fakeApi.calls
+        .filter((c) => c.method === "threads.prompt")
+        .map((c) => (c.input as { threadId: string }).threadId)
+    ).toEqual(["thread_9", "thread_1"]);
+  });
+});
+
 describe("trying again", () => {
   it("asks the round's chat for its failed takes, from where the round started", async () => {
     const sent: string[] = [];

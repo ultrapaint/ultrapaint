@@ -23,6 +23,7 @@ import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
 import type { Page } from "@ultrapaint/contracts/pages";
 import {
   startRefusal,
+  startsFurther,
   type TakeState,
   takeNameOf,
   type VariationDistance,
@@ -128,8 +129,7 @@ const roundOf = (round: Round): VariationRound => ({
 
 /** Why a round cannot start from where it asks to, or null when it can. */
 const startRefused = (thing: DesignNode, request: RoundRequest) =>
-  (request.distance ?? "this") !== "this" &&
-  (thing.type === "text" || thing.type === "image")
+  (request.distance ?? "this") !== "this" && !startsFurther(thing.type)
     ? `${nodeLabel(thing)} is a ${thing.type}: its takes start from this design (leave start= out)`
     : startRefusal(request);
 
@@ -484,6 +484,8 @@ export class VariationRounds extends Context.Service<
           });
         }
         const variation = yield* variations.addTake(round.target, {
+          distance: round.distance,
+          keep: round.keep,
           name,
           tree,
           varied,

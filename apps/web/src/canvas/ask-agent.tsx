@@ -3,16 +3,12 @@
  * over what is selected, an icon until the pointer is on it. Pressed, it opens a popover to ask
  * for a change, which starts a chat of its own with the selection attached; the person typed and
  * sent the prompt, so it runs (ADR 0002). Under its field, the Variations control asks for 2, 3
- * or 4 takes on one element instead of One change, the field then saying what should vary
+ * or 4 takes on one element instead of One change, the field then saying what should vary, and
+ * Start from (with Keep at Fresh) where they start, for a page, a container or an instance
  * (ADR 0021). For one element a chat was started on, the popover opens that chat; adding the
  * selection to the open chat is the chat button's beside it (ADR 0019).
  */
-import {
-  ArrowUp,
-  ChevronDown,
-  MessageSquareText,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUp, MessageSquareText, Sparkles } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -21,14 +17,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
@@ -40,17 +28,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import {
-  composerBox,
-  composerText,
-  trayTrigger,
-} from "../components/composer-style.ts";
+import { composerBox, composerText } from "../components/composer-style.ts";
+import { StartFromControls } from "../components/start-from-controls.tsx";
+import { TrayChoice } from "../components/tray-choice.tsx";
 import {
   askForVariations,
   askTaken,
+  chooseStart,
   chooseTakes,
   freshAsk,
   ONE_CHANGE,
+  type StartFrom,
+  THIS_DESIGN,
   useAsk,
 } from "../lib/ask-variations.ts";
 import { chatLinkOf } from "../lib/chat-link.ts";
@@ -170,10 +159,10 @@ const ChatRows = ({
   );
 };
 
-const TAKES = [ONE_CHANGE, 2, 3, 4] as const;
-
-const takesLabel = (takes: number) =>
-  takes === ONE_CHANGE ? "One change" : String(takes);
+const TAKES = [ONE_CHANGE, 2, 3, 4].map((n) => ({
+  label: n === ONE_CHANGE ? "One change" : String(n),
+  value: String(n),
+}));
 
 /** Under the field: One change, or how many variations to make (ADR 0021). */
 const VariationsControl = ({
@@ -186,73 +175,75 @@ const VariationsControl = ({
   onChange: (takes: number) => void;
   takes: number;
 }) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger
-      render={
-        <Button
-          aria-label={`Variations: ${takesLabel(takes)}`}
-          className={trayTrigger}
-          variant="ghost"
-        />
-      }
-    >
-      Variations
-      <span className="truncate text-foreground">{takesLabel(takes)}</span>
-      <ChevronDown
-        className="size-3.5 shrink-0 opacity-70"
-        data-icon="inline-end"
-      />
-    </DropdownMenuTrigger>
-    <DropdownMenuContent
-      align="start"
-      className="w-auto min-w-32"
-      finalFocus={field}
-    >
-      <DropdownMenuRadioGroup
-        onValueChange={(value: string) => onChange(Number(value))}
-        value={String(takes)}
-      >
-        {TAKES.map((n) => (
-          <DropdownMenuRadioItem closeOnClick key={n} value={String(n)}>
-            {takesLabel(n)}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuContent>
-  </DropdownMenu>
+  <TrayChoice
+    field={field}
+    name="Variations"
+    onChange={(n) => onChange(Number(n))}
+    options={TAKES}
+    value={String(takes)}
+  />
 );
 
+/** The send button's words: a change, or how many takes from where, in which chat. */
+const sendLabelOf = (
+  varying: boolean,
+  takes: number,
+  { distance }: StartFrom,
+  inRoundChat: boolean
+) => {
+  if (!varying) {
+    return "Send in a new chat";
+  }
+  const kind = distance === "this" ? "" : `${distance} `;
+  const takesWord = takes === ONE_CHANGE ? "variation" : "variations";
+  const where = inRoundChat ? "in the round's chat" : "in a new chat";
+  return `Make ${takes} ${kind}${takesWord} ${where}`;
+};
+
 /**
- * The prompt: Enter sends, Shift+Enter breaks the line, Escape closes. With Variations set, Enter
- * asks for that many takes, the field saying what should vary or, empty, leaving it to the agent.
+ * The prompt: Enter sends, Shift+Enter breaks the line, Escape closes. With Variations set, or
+ * Start from past this design, Enter asks for that many takes, the field saying what should vary
+ * or, empty, leaving it to the agent. A Make more on a Fresh round asks in that round's chat while
+ * it is still Fresh.
  */
 const AskField = ({
   close,
+  further,
   subject,
   targets,
 }: {
   close: () => void;
+  /** Whether a round on the selection can start further than this design: one page, container or instance. */
+  further: boolean;
   /** What the change is to, as the placeholder says it: an element's name, "3 elements". */
   subject: string;
   targets: readonly Selection[];
 }) => {
   const [text, setText] = useState("");
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  // Opened by Make variations… or Make more…, at their count; else at the one chosen last.
+  // Opened by Make variations… or Make more…, at their count and start; else as left last.
+  const [ask] = useState(() => freshAsk());
   const [takes, setTakes] = useState(
-    () => freshAsk()?.takes ?? useAsk.getState().takes
+    () => ask?.takes ?? useAsk.getState().takes
+  );
+  const [chosen, setStart] = useState(
+    () => ask?.start ?? useAsk.getState().start
   );
   // The ask is taken once its popover has its count: a chrome drawn later opens nothing.
   useEffect(() => askTaken(), []);
   const [only] = targets;
-  const varying = targets.length === 1 && takes > ONE_CHANGE;
+  const start = further ? chosen : THIS_DESIGN;
+  const varying =
+    targets.length === 1 &&
+    (takes > ONE_CHANGE || start.distance !== THIS_DESIGN.distance);
+  const roundChat = start.distance === "fresh" ? ask?.thread : undefined;
   const canSend = varying || text.trim() !== "";
   const send = () => {
     if (!canSend) {
       return;
     }
     if (varying && only) {
-      askForVariations(targetOf(only), takes, text, subject);
+      askForVariations(targetOf(only), takes, text, subject, start, roundChat);
     } else {
       askInNewChat(targets, text);
     }
@@ -267,9 +258,7 @@ const AskField = ({
   const label = varying
     ? `What should vary in ${subject}, or leave it to the agent`
     : `Ask for a change to ${subject}`;
-  const sendLabel = varying
-    ? `Make ${takes} variations in a new chat`
-    : "Send in a new chat";
+  const sendLabel = sendLabelOf(varying, takes, start, roundChat !== undefined);
   return (
     <div className={composerBox}>
       <textarea
@@ -283,16 +272,28 @@ const AskField = ({
         rows={1}
         value={text}
       />
-      <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
+      <div className="flex items-end justify-between gap-2 px-1.5 pb-1.5">
         {targets.length === 1 ? (
-          <VariationsControl
-            field={fieldRef}
-            onChange={(n) => {
-              setTakes(n);
-              chooseTakes(n);
-            }}
-            takes={takes}
-          />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-0.5">
+            <VariationsControl
+              field={fieldRef}
+              onChange={(n) => {
+                setTakes(n);
+                chooseTakes(n);
+              }}
+              takes={takes}
+            />
+            {further ? (
+              <StartFromControls
+                field={fieldRef}
+                onChange={(next) => {
+                  setStart(next);
+                  chooseStart(next);
+                }}
+                start={chosen}
+              />
+            ) : null}
+          </div>
         ) : (
           <span />
         )}
@@ -326,11 +327,14 @@ const AskField = ({
  * popover is up.
  */
 export const AskAgent = ({
+  further = false,
   onOpenChange,
   open,
   subject,
   targets,
 }: {
+  /** Whether a round on the selection can start further than this design (`startsFurther`). */
+  further?: boolean;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   subject: string;
@@ -371,7 +375,12 @@ export const AskAgent = ({
         // Away from the selection, which the button sits left of: the element stays in view.
         side="left"
       >
-        <AskField close={close} subject={subject} targets={targets} />
+        <AskField
+          close={close}
+          further={further}
+          subject={subject}
+          targets={targets}
+        />
         <ChatRows close={close} targets={targets} />
       </PopoverContent>
     </Popover>

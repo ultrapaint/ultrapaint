@@ -962,7 +962,8 @@ refactor and the board view left.
   under it ("52 Hug × 15 Hug", `sizeLabel`); a stack's **spacing bands**, which drag its gap and
   padding (ADR 0024); and the agent's ✦ button on its top-left edge
   while the pointer is over it, which opens **Ask an agent** (`ask-agent`): a prompt sent in a
-  new chat with the selection attached. Under it, the **chat button** (`chat-button`, ADR 0019)
+  new chat with the selection attached, or a round of variations (Start from on one page,
+  container or instance, a Fresh round's Make more going to the round's own chat). Under it, the **chat button** (`chat-button`, ADR 0019)
   adds the selection to the open chat, or takes it out once it is in. A click with the **chat
   key** (S held, on every platform; `click-keys`' `addsToChat`, ADR 0019) does the same for the
   element under the pointer, which shows its chat button lit while the key is held. Only what is added

@@ -12,6 +12,7 @@
 
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Rect } from "@ultrapaint/contracts/preview";
+import { startsFurther } from "@ultrapaint/contracts/variations";
 import { resolveAtBreakpoint } from "@ultrapaint/design-document/breakpoints";
 import {
   findLayer,
@@ -187,12 +188,15 @@ const useChatKeyOver = (frameId: string) => {
  */
 const AskSlot = ({
   ask,
+  further = false,
   held = false,
   shown,
   subject,
   targets,
 }: {
   ask: ReturnType<typeof useAskShown>["ask"];
+  /** Whether a round on the one element can start further than this design. */
+  further?: boolean;
   held?: boolean;
   shown: boolean;
   subject: string;
@@ -207,6 +211,7 @@ const AskSlot = ({
       style={UNZOOMED}
     >
       <AskAgent
+        further={further}
         onOpenChange={ask.onOpenChange}
         open={ask.open}
         subject={subject}
@@ -531,6 +536,7 @@ const ElementChrome = ({
       <SizeTag color={color} frameId={frameId} label={sizeLabel(rect, node)} />
       <AskSlot
         ask={ask}
+        further={startsFurther(node.type)}
         held={held}
         shown={shown}
         subject={nodeLabel(node)}
@@ -583,6 +589,7 @@ const RootChrome = ({
       />
       <AskSlot
         ask={ask}
+        further={startsFurther(node.type)}
         held={held}
         shown={shown}
         subject={nodeLabel(node)}

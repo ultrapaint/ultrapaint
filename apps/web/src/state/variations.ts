@@ -84,6 +84,11 @@ interface VariationsStore {
   /** The variations of every document of the canvas open, and of the components, by document. */
   readonly byDoc: Readonly<Record<string, VariationSets>>;
   readonly canvas: string | null;
+  /**
+   * The last round seen on each thing (`doc#node`), kept once the server forgets it: where Make
+   * more starts from, in which chat (ADR 0021).
+   */
+  readonly lastRounds: Readonly<Record<string, LastRound>>;
   readonly open: OpenVariations | null;
   /**
    * How far each frame in the way of the open variations is drawn to the right, by frame, while
@@ -94,9 +99,52 @@ interface VariationsStore {
   readonly rounds: readonly VariationRound[];
 }
 
+/** Where a thing's last round started from, and the chat it ran in. */
+export type LastRound = Pick<VariationRound, "distance" | "keep" | "thread">;
+
+const thingKey = (doc: string, node: string) => `${doc}#${node}`;
+
+/** `rounds` kept as each thing's last, over `kept`: the later of two on one thing wins. */
+const withLastRounds = (
+  kept: VariationsStore["lastRounds"],
+  rounds: readonly VariationRound[]
+) => {
+  const lastRounds = { ...kept };
+  for (const { distance, doc, keep, node, thread } of rounds) {
+    lastRounds[thingKey(doc, node)] = {
+      thread,
+      ...(distance !== undefined && { distance }),
+      ...(keep !== undefined && { keep }),
+    };
+  }
+  return lastRounds;
+};
+
+/**
+ * Where a thing's last round started from: the round the editor saw since it was opened, with its
+ * chat, else the newest take of its set, which keeps its round's distance and Keep.
+ */
+export const lastRoundOf = (
+  target: VariationTarget
+): Partial<LastRound> | undefined => {
+  const { byDoc, lastRounds } = useVariations.getState();
+  const seen = lastRounds[thingKey(target.doc, target.node)];
+  if (seen !== undefined) {
+    return seen;
+  }
+  const newest = byDoc[target.doc]?.[target.node]?.variations.at(-1);
+  return newest === undefined || newest.id === ORIGINAL_ID
+    ? undefined
+    : {
+        ...(newest.distance !== undefined && { distance: newest.distance }),
+        ...(newest.keep !== undefined && { keep: newest.keep }),
+      };
+};
+
 export const useVariations = create<VariationsStore>(() => ({
   byDoc: {},
   canvas: null,
+  lastRounds: {},
   open: null,
   room: {},
   rounds: [],
@@ -140,7 +188,10 @@ const settled = (round: VariationRound | undefined) =>
  */
 const takeRounds = (rounds: readonly VariationRound[]) => {
   const before = useVariations.getState().rounds;
-  useVariations.setState({ rounds });
+  useVariations.setState({
+    lastRounds: withLastRounds(useVariations.getState().lastRounds, rounds),
+    rounds,
+  });
   if (useVariations.getState().open !== null) {
     return;
   }
@@ -158,6 +209,7 @@ const variationsData = follow({
     listedCanvas = canvas;
     useVariations.setState({
       byDoc: Object.fromEntries(documents.map((d) => [d.doc, d.sets])),
+      lastRounds: withLastRounds(useVariations.getState().lastRounds, rounds),
       rounds,
     });
     openAskedVariation();
