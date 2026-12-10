@@ -13,6 +13,14 @@ on `main`, never after every merge.
   `chore: release v<version>`, rebase-merged once `check` passes; the workflow releases the version
   `main` holds and pushes only its tag. `main` takes commits only through a PR (ADR 0026), the
   workflow's included.
+- **The highlights:** the same commit adds the version's section to `CHANGELOG.md`, `## v<version>`
+  first under the title, holding one to five highlights, each `- **Name.** One sentence.` of what
+  a person can now do. Draft them from `node scripts/release-notes.ts draft <previous tag>
+  origin/main` (the `feat:` and `fix:` commits that change the app) and the PRs merged since
+  (`gh pr list --state merged --search "merged:>=<previous tag's date>"`), choosing what matters
+  most to a designer; the person edits them in the PR, and merging it approves them. Check the
+  section with `node scripts/release-notes.ts check <version>`: the workflow runs the same check
+  before it tags, and refuses a missing or malformed section (ADR 0006).
 - **The tag:** `v<version>`, such as `v0.1.5`. The batch is the commits since the last one
   (`git describe --tags --abbrev=0`).
 - **What publishes:** a draft GitHub release with the command's package (`pnpm pack:local`), then

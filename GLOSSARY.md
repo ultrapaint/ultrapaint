@@ -1223,9 +1223,12 @@ refactor and the board view left.
 - **App update**: a newer release of the desktop app, once there is something to do about it:
   a restart into the release it downloaded, or a download by hand where this copy cannot replace
   itself (`Platform.update`, the desktop's `Updater`, `updates.ts`; the editor's `app-update.tsx`,
-  ADR 0006). Its **release notes** are what comes before the release's install mark. Ultrapaint
-  Dev's is `main` ahead of its checkout: the commits it lacks, pulled on a restart (`pull`), or
-  why it cannot be (`manual`: changes not committed, another branch, commits of its own; ADR 0005).
+  ADR 0006). Its **release notes** are what comes before the release's install mark: the
+  release's **highlights** (one to five, each a bold name and one sentence, from its section of
+  `CHANGELOG.md`), how many more fixes and improvements it brings, and a link to all its changes
+  on GitHub. Ultrapaint Dev's App update is `main` ahead of its checkout: the commits it lacks,
+  pulled on a restart (`pull`), or why it cannot be (`manual`: changes not committed, another
+  branch, commits of its own; ADR 0005).
 - **Ultrapaint Dev**: the desktop app run from a checkout of Ultrapaint (`pnpm desktop:dev`, and on a
   Mac its own `Ultrapaint Dev.app`, which that command makes in the checkout), beside the release (ADR
   0005; `Edition` in `edition.ts`). Its own name, data folder (first filled with the release's
