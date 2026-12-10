@@ -224,7 +224,13 @@ accent as the primary, the danger, warning and success statuses, and its contras
 Appearance: Paper (a warm off-white and ultramarine, 35, the default), Graphite, Moss, Clay and
 Tide, or Custom, the person's own six, which starts as a copy of the look they were on. An accent
 picked before looks existed, or Increase contrast turned on, is kept as a Custom look on Paper's
-backgrounds. The browser makes both themes' roles as the person changes them, and draws them over
+backgrounds. A look is kept at one of three scopes, picked above the looks: **Me everywhere**, the
+person's in every project (`preferences.appearance`); **Me in this project**, the person's in one
+project (`editorColors:<repo>` in their profile's preferences); and **Everyone in this project**,
+the project's for each person who opens it (`editorColors` in `ultrapaint.config.json`). The person's
+own for the project wins, then the project's, then the person's everywhere, then Paper
+(`lookInForce`, `state/project-looks.ts`). Each scope shows and edits its own look; one that is not
+in force says which is. The browser makes both themes' roles as the person changes them, and draws them over
 `apps/web/src/theme.css`, which holds Paper only: `pnpm --filter @ultrapaint/web theme` writes
 it, and a test keeps it equal to what the system makes. The browser keeps the last colours it drew and draws them again
 before the editor's code loads, so a reload starts in the person's colours. `styles.css` keeps

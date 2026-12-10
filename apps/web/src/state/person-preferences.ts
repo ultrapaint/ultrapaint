@@ -21,6 +21,7 @@ import {
 } from "./preferences.ts";
 import { IGNORED_PREFIX, idsOf, usePersonalIgnores } from "./problems.ts";
 import { reportError } from "./project.ts";
+import { LOOK_PREFIX, usePersonalLooks } from "./project-looks.ts";
 import { type SendKey, useSendKey } from "./send-key.ts";
 import { follow } from "./server-data.ts";
 import { type ThemePreference, useTheme } from "./theme.ts";
@@ -151,15 +152,20 @@ export const followPersonPreferences = () => {
       taking = true;
       try {
         // A project's ignored problems are each under a name of their own (ADR 0016).
+        // So is the look the person picked for one project (ADR 0013).
         const ignored: Record<string, readonly string[]> = {};
+        const looks: Record<string, unknown> = {};
         for (const [name, value] of Object.entries(profile.preferences ?? {})) {
           if (name.startsWith(IGNORED_PREFIX)) {
             ignored[name.slice(IGNORED_PREFIX.length)] = idsOf(value);
+          } else if (name.startsWith(LOOK_PREFIX)) {
+            looks[name.slice(LOOK_PREFIX.length)] = value;
           } else if (!changed.has(name)) {
             KEPT[name]?.take(value);
           }
         }
         usePersonalIgnores.getState().take(ignored);
+        usePersonalLooks.getState().take(looks);
       } finally {
         taking = false;
       }

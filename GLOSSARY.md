@@ -1117,7 +1117,8 @@ refactor and the board view left.
   the root as data attributes (ADR 0004; `state/preferences.ts`): the **look** (a background,
   an accent and a **contrast** from 20 to 100 for light and three for dark, which make the
   chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or the
-  person's own, the **custom look**), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
+  person's own, the **custom look**; kept at a **scope**: Me everywhere, Me in this project or
+  Everyone in this project, `state/project-looks.ts`), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
   **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,

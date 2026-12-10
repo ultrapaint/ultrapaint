@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { followPersonPreferences } from "./person-preferences.ts";
 import { DEFAULT_PREFERENCES, usePreferences } from "./preferences.ts";
+import { usePersonalLooks } from "./project-looks.ts";
 import { useSendKey } from "./send-key.ts";
 import { followServer } from "./server-data.ts";
 import { useTheme } from "./theme.ts";
@@ -102,6 +103,23 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
     expect(saves().at(-1)).toMatchObject({
       appearance: { chatGrouping: "none" },
     });
+  });
+
+  it("takes the looks the person picked for one project, each under its project's name (ADR 0013)", async () => {
+    fakeApi.respond("profile.get", () => ({
+      preferences: {
+        "editorColors:/a": { look: "clay" },
+        "editorColors:/b": { look: "plaid" },
+      },
+    }));
+    start();
+    await vi.waitFor(() =>
+      expect(usePersonalLooks.getState().byProject["/a"]).toEqual({
+        customLook: null,
+        look: "clay",
+      })
+    );
+    expect(usePersonalLooks.getState().byProject["/b"]).toBeNull();
   });
 
   it("drops what it can't read", async () => {

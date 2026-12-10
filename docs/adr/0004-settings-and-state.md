@@ -59,7 +59,9 @@ a component) is a section of its own, Canvas. A search finds any setting (`SETTI
 The person's preferences (theme, send key, the canvas's grid and comments, Appearance, changed
 shortcuts) are kept in `profile.json`'s `preferences`, not the browser alone: in the desktop app
 each project's editor is a page on its own port with its own storage. The browser keeps a copy that
-draws them before the server answers.
+draws them before the server answers. The editor's colours may also be kept for one project:
+the person's own, under `editorColors:<repo>` in their preferences, or the project's for everyone,
+in its configuration file (ADR 0013).
 
 ## A shortcut is the person's to change
 
