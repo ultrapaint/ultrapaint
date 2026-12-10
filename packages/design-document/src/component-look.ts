@@ -22,12 +22,15 @@ import type {
   Declarations,
   DeclaredValue,
 } from "@ultrapaint/contracts/node-style";
+import { ROLE_FALLBACKS } from "@ultrapaint/contracts/token-presets";
 import { ITEMS, JUSTIFY, type StyleContext } from "./css.ts";
 
 /** A system component's look as it is drawn: its file's fields, with what the catalogue says of it. */
 export interface ComponentLook {
   /** Style fields every instance starts from, per part. */
   readonly base: PartStyles;
+  /** The role each of its colour variables reads, by the variable's name (ADR 0013). */
+  readonly colors?: Readonly<Record<string, string>> | undefined;
   readonly component: string;
   /** The member each variant axis starts in when an instance does not say. */
   readonly defaults: Readonly<Record<string, string>>;
@@ -402,10 +405,43 @@ const variantStateRules = (
   );
 
 /**
- * A look's rules, each later one winning over an earlier one as specific: the base, the variant
- * members, the states, the states in a member, and disabled last, its own in a member after it.
+ * A look's colour variables, each reading its role on the component and in its portals, so each
+ * theme an instance sits in gives it its own value; a role a system may lack mixed meanwhile from
+ * roles it has (`ROLE_FALLBACKS`).
+ */
+/** A colour variable's name and a role's: a file's own names reach the stylesheet only as these. */
+const COLOR_NAME = /^[a-z][a-z0-9-]*$/;
+
+const colorRules = (look: ComponentLook, ctx: StyleContext): string[] => {
+  const roleCss = (role: string): string => {
+    const fallback = ROLE_FALLBACKS[role];
+    return ctx.resolver.valueOf(role) === undefined && fallback !== undefined
+      ? `var(--${role}, ${fallback})`
+      : ctx.resolver.css(`$${role}`);
+  };
+  const rule = ruleOf(
+    [
+      attribute(COMPONENT_ATTRIBUTE, "", look.component),
+      attribute(PORTAL_ATTRIBUTE, "", look.component),
+    ],
+    Object.fromEntries(
+      Object.entries(look.colors ?? {}).flatMap(([variable, role]) =>
+        COLOR_NAME.test(variable) && COLOR_NAME.test(role)
+          ? [[`--${variable}`, roleCss(role)]]
+          : []
+      )
+    )
+  );
+  return rule ? [rule] : [];
+};
+
+/**
+ * A look's rules, each later one winning over an earlier one as specific: its colour variables,
+ * the base, the variant members, the states, the states in a member, and disabled last, its own
+ * in a member after it.
  */
 const lookRules = (look: ComponentLook, ctx: StyleContext): string[] => [
+  ...colorRules(look, ctx),
   ...rulesOf(look, look.base, [{ host: "", target: "" }], ctx),
   ...Object.entries(look.variants).flatMap(([axis, members]) =>
     Object.entries(members).flatMap(([member, styles]) =>
@@ -553,7 +589,7 @@ const membersIn = (
  * axes' members, the looks in the order the canvas lays them, a later one's property winning
  * over an earlier one's as its rule does. An axis the instance does not set is in the member the
  * last look starts it in, in every look, as the canvas marks it (ADR 0015). A state, a hover or
- * an open, is not at rest.
+ * an open, is not at rest. A colour variable is written as the role it points at (ADR 0013).
  */
 export const restingDeclarations = (
   looks: readonly ComponentLook[],
@@ -575,6 +611,20 @@ export const restingDeclarations = (
       if (style) {
         Object.assign(out, partDeclarations(style));
       }
+    }
+  }
+  // A colour variable is the component's own: the code reads the role it points at.
+  const colors: Record<string, string> = Object.assign(
+    {},
+    ...looks.map((l) => l.colors)
+  );
+  for (const [property, value] of Object.entries(out)) {
+    const role =
+      typeof value === "string" && value.startsWith("$")
+        ? colors[value.slice(1)]
+        : undefined;
+    if (role !== undefined) {
+      out[property] = `$${role}`;
     }
   }
   return out;

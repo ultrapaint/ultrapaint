@@ -28,6 +28,7 @@ export const DETAILED_ROLES: Readonly<Record<string, string>> = {
   "color-card-foreground": "text-color-default",
   "color-destructive": "background-color-danger-bold",
   "color-destructive-foreground": "text-color-inverse",
+  "color-destructive-hover": "background-color-danger-bold-hovered",
   "color-foreground": "text-color-default",
   "color-info": "background-color-information-bold",
   "color-info-foreground": "text-color-inverse",
@@ -38,11 +39,27 @@ export const DETAILED_ROLES: Readonly<Record<string, string>> = {
   "color-popover-foreground": "text-color-default",
   "color-primary": "background-color-brand-bold",
   "color-primary-foreground": "text-color-on-brand",
+  "color-primary-hover": "background-color-brand-bold-hovered",
   "color-ring": "border-color-focus",
   "color-secondary": "background-color-neutral",
   "color-secondary-foreground": "text-color-default",
+  "color-secondary-hover": "background-color-neutral-hovered",
   "color-success": "background-color-success-bold",
   "color-success-foreground": "text-color-inverse",
   "color-warning": "background-color-warning-bold",
   "color-warning-foreground": "text-color-warning-inverse",
+};
+
+/**
+ * The roles a design system may not have that the system components read for a state, each drawn
+ * meanwhile as a mix of roles it has (ADR 0013): a colour system makes them, a hand-made system
+ * may not. Read where the role is, so each theme mixes its own.
+ */
+export const ROLE_FALLBACKS: Readonly<Record<string, string>> = {
+  "color-destructive-hover":
+    "color-mix(in oklab, var(--color-destructive) 88%, black)",
+  "color-primary-hover":
+    "color-mix(in oklab, var(--color-primary) 88%, var(--color-background))",
+  "color-secondary-hover":
+    "color-mix(in oklab, var(--color-secondary) 85%, var(--color-foreground))",
 };

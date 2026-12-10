@@ -403,7 +403,8 @@ describe("the design as the source, and its link to the code (ADR 0013–0030)",
         if (file?.origin !== "system") {
           return;
         }
-        assert.strictEqual(file.base.root?.fill, "$color-primary");
+        assert.strictEqual(file.base.root?.fill, "$button-fill");
+        assert.strictEqual(file.colors?.["button-fill"], "color-primary");
 
         // The design changes the look.
         yield* client["components.change"]({

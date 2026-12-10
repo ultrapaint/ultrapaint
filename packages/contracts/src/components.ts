@@ -168,6 +168,12 @@ export type AxisMembers = typeof AxisMembers.Type;
 const lookFields = {
   /** Style fields every instance starts from, per part. */
   base: PartStyles,
+  /**
+   * The role each of its colour variables reads, by the variable's name (`button-fill-hover`:
+   * `color-primary-hover`, ADR 0013): what its parts' colours name, so it follows any colour
+   * system, and one pointed at another role recolours every part that reads it.
+   */
+  colors: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** What each slot holds when an instance gives it nothing, by the slot's name. */
   content: Schema.optional(
     Schema.Record(Schema.String, Schema.Array(DesignNode))
@@ -343,6 +349,15 @@ export const ComponentChange = Schema.Union([
     place: LookPlace,
     slot: Schema.String,
     style: PartStyle,
+  }),
+  /**
+   * One colour variable of a system component's look pointed at a role (ADR 0013); back to the
+   * role its default look gives it with null.
+   */
+  Schema.Struct({
+    op: Schema.Literal("setColor"),
+    role: Schema.NullOr(Schema.String),
+    variable: Schema.String,
   }),
   /** An optional part of a system component's look left out, or shown again. */
   Schema.Struct({

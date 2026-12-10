@@ -36,7 +36,10 @@ import type { Page } from "@ultrapaint/contracts/pages";
 import type { TokenDiff } from "@ultrapaint/contracts/sync";
 import { describeDiff, diffTrees } from "@ultrapaint/design-document/diff";
 import { serialise } from "@ultrapaint/design-document/factories";
-import { tokensIn, tokensUsed } from "@ultrapaint/design-document/tokens";
+import {
+  componentTokensIn,
+  tokensUsed,
+} from "@ultrapaint/design-document/tokens";
 import { plural } from "@ultrapaint/shared/text";
 import {
   Clock,
@@ -169,7 +172,7 @@ const usesOf = (snapshot: Implemented, ctx: TokenContext): Set<string> => {
   const { component } = snapshot;
   return component.origin === "app"
     ? tokensUsed(component.tree, ctx.designSystem, ctx.components)
-    : tokensIn(component);
+    : componentTokensIn(component);
 };
 
 /** The tokens a design relies on that wait for the code, sorted. */

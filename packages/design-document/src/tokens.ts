@@ -185,6 +185,25 @@ const fieldTokensIn = (
 };
 
 /**
+ * The tokens a component's file names: a system component's colour variables as the roles they
+ * point at (`$button-fill` read as `color-primary`, ADR 0013), its other values as `tokensIn`
+ * reads them.
+ */
+export const componentTokensIn = (
+  file: ComponentFile,
+  into: Set<string> = new Set()
+): Set<string> => {
+  if (file.origin === "app" || file.colors === undefined) {
+    return tokensIn(file, into);
+  }
+  const { colors, ...rest } = file;
+  for (const name of tokensIn(rest)) {
+    addToken(colors[name] ?? name, into);
+  }
+  return into;
+};
+
+/**
  * The tokens a design relies on (ADR 0013): those its nodes name, those of the text styles its
  * texts are set in, those of the system components' looks the project owns that it places, and
  * those of the app components it places, their trees included. What the code's own classes use is
@@ -221,7 +240,7 @@ export const tokensUsed = (
       const file = byKind.get(key);
       if (file && !seen.has(key)) {
         seen.add(key);
-        tokensIn(file, used);
+        componentTokensIn(file, used);
         if (file.origin === "app") {
           visit(file.tree);
         }

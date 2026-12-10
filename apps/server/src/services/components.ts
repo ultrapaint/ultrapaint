@@ -63,6 +63,8 @@ const labelOf = (name: string, made: ComponentChange) => {
   switch (made.op) {
     case "setStyle":
       return `Change ${name}'s ${made.slot === ROOT_SLOT ? "look" : made.slot} at ${placeLabel(made.place)}`;
+    case "setColor":
+      return `Point ${name}'s ${made.variable} at ${made.role ?? "its default"}`;
     case "setHidden":
     case "setContent":
     case "setItem":

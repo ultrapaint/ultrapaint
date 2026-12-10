@@ -146,8 +146,9 @@ inProject(
           button?.base.root?.height,
           button?.base.root?.radius,
           button?.base.root?.fill,
+          button?.colors?.["button-fill"],
         ],
-        ["3rem", "9999px", "$color-primary"]
+        ["3rem", "9999px", "$button-fill", "color-primary"]
       );
     })
 );

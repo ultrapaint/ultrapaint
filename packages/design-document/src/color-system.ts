@@ -185,6 +185,7 @@ const simpleRoles = (
             "color-secondary-foreground",
             text(neutral, 1000, surfaces, TEXT.body)
           ),
+          role("color-secondary-hover", at(neutral, 300)),
           role("color-muted", at(neutral, 100), "Quiet fills"),
           role(
             "color-muted-foreground",

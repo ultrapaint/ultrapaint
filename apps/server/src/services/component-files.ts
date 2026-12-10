@@ -45,6 +45,7 @@ import {
   systemComponentOf,
   systemMetaIn,
 } from "@ultrapaint/system-components/catalogue";
+import { defaultLookOf } from "@ultrapaint/system-components/defaults";
 import { Schema } from "effect";
 
 const decodeComponent = Schema.decodeUnknownResult(ComponentFile);
@@ -756,6 +757,7 @@ export const changedComponent = (
     case "setUsage":
       return withUsage(file, change.usage);
     case "setStyle":
+    case "setColor":
     case "setHidden":
     case "setContent":
     case "setItem":
@@ -811,7 +813,7 @@ const withKey = <V>(
 };
 
 /** A system component's file with `key` set to `value`, or taken out when it is undefined. */
-const withField = <K extends "content" | "hidden" | "item">(
+const withField = <K extends "colors" | "content" | "hidden" | "item">(
   file: SystemComponentFile,
   key: K,
   value: SystemComponentFile[K] | undefined
@@ -820,6 +822,36 @@ const withField = <K extends "content" | "hidden" | "item">(
   return (
     value === undefined ? rest : { ...rest, [key]: value }
   ) as SystemComponentFile;
+};
+
+/** A colour variable's name and a role's (ADR 0013). */
+const COLOR_NAME = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * One colour variable of a look pointed at a role (ADR 0013), refused where the component's
+ * default look has no such variable or the role is no token's name; null points it back at the
+ * role the default look gives it.
+ */
+const withColor = (
+  file: SystemComponentFile,
+  { role, variable }: Extract<ComponentChange, { op: "setColor" }>
+): Changed<SystemComponentFile> => {
+  const variables = Object.keys(defaultLookOf(file.name)?.colors ?? {});
+  if (!variables.includes(variable)) {
+    return {
+      problem: `${file.name} has no colour variable ${variable}; ${theyAre("colour variables", variables)}`,
+    };
+  }
+  if (role !== null && !COLOR_NAME.test(role)) {
+    return {
+      problem: `${JSON.stringify(role)} is no token's name: a colour variable reads a colour token, as color-primary`,
+    };
+  }
+  return withField(
+    file,
+    "colors",
+    withKey(file.colors, variable, role ?? undefined)
+  );
 };
 
 /**
@@ -869,7 +901,8 @@ const withPartStyle = (
 
 /**
  * One thing of a system component's look changed, the rest as the file has it: a part's style at
- * a place, an optional part left out or shown, a slot's content, the items' template.
+ * a place, a colour variable's role, an optional part left out or shown, a slot's content, the
+ * items' template.
  */
 const looked = (
   file: SystemComponentFile,
@@ -878,6 +911,7 @@ const looked = (
     {
       op:
         | "setStyle"
+        | "setColor"
         | "setHidden"
         | "setContent"
         | "setItem"
@@ -897,6 +931,9 @@ const looked = (
   }
   if (change.op === "setStyle" && builtIn) {
     return withPartStyle(file, builtIn, change);
+  }
+  if (change.op === "setColor") {
+    return withColor(file, change);
   }
   const part = change.op === "setHidden" ? change.part : change.slot;
   const parts = partsOf(file);
@@ -1033,6 +1070,7 @@ const changedApp = (
         | "removeNote"
         | "setUsage"
         | "setStyle"
+        | "setColor"
         | "setHidden"
         | "setContent"
         | "setItem"

@@ -196,7 +196,28 @@ is drawn on the boards while it is dragged and made once it is let go. The usage
 agent the person sends, from a prompt the editor drafts (ADR 0002). A token the system made says,
 when it is picked, that a value set there by hand is lost when the colours are made again.
 
+A system component's parts read **colour variables** of its own (`$button-fill`,
+`$select-item-fill-highlighted`), each named for the component and the part it colours, never a
+role. Its look's `colors` points each variable at a role (`button-fill`: `color-primary`), and
+`lookCss` declares the pointings on the component's root and its portalled parts, so a nested
+theme resolves them where they are drawn. The default layer always declares the default
+pointings; a project's file overrides them, the copy of a default carrying them, so a file made
+before the variables, whose parts read the roles, keeps drawing. Every variable points at a role
+each template makes, or at a hover role the system may not make (`color-primary-hover`,
+`color-destructive-hover`, `color-secondary-hover`), which falls back to a mix of the roles it
+steps from (`ROLE_FALLBACKS`). The `setColor` change points one variable at another token, or
+back at the default's role with null, for the editor and agents alike; a name that is not one of
+the component's variables, or a role that is not a token's name, is refused. The code export
+writes each variable as the role it points at, and a component reads the tokens its variables
+point at. The look's inspector lists the variables read at the picked place, each a field over
+the colour tokens.
+
+What a colour system's change cannot carry on its own (an app component's colours, the product's
+code) is brought onto the roles by an agent the person sends, from a prompt the colour system's
+inspector drafts (ADR 0002).
+
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
-WCAG ratios, and roles that differ by method, which would make a design drawn on one method break on
-the other. The cost: the token groups a colour system makes are its own, so a hand edit to one is
+WCAG ratios; roles that differ by method, which would make a design drawn on one method break on
+the other; and parts that read the roles straight, which would recolour every component that
+reads a role when one component's part is meant to change. The cost: the token groups a colour system makes are its own, so a hand edit to one is
 lost when the system makes them again.
