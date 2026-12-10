@@ -9,8 +9,9 @@
  * Every role that is read reads, whichever method made the palettes: a text role takes the first
  * step from its own towards the strongest that reaches its contrast on every surface it sits on,
  * and a fill the step nearest 700 that its ink reads on at 4.5:1, its hover the next one. An ink
- * is whichever of white and the light theme's darkest text reads better on its fill. A family's
- * usage is its main role's description. The templates are where a colour system starts from.
+ * is whichever of white and the light theme's darkest text reads better on its fill. Every role
+ * has a description: what it is, then its family's usage. The templates are where a colour system
+ * starts from.
  * Pure.
  */
 import type {
@@ -146,9 +147,18 @@ const USAGE: Readonly<Record<string, string>> = {
     "What needs a look soon but has not failed. Not for errors, or for decoration.",
 };
 
-/** A family's main role's description: its usage, or the template's for its name. */
-const describe = (family: ColorFamily) =>
+/** A family's usage: its own, or the template's for its name. */
+const usageOf = (family: ColorFamily) =>
   family.usage ?? (family.kind === "accent" ? undefined : USAGE[family.name]);
+
+/** A family's main role's description: its usage. */
+const describe = (family: ColorFamily) => usageOf(family);
+
+/** A family's other role: what it is, then the family's usage. */
+const describeAs = (family: ColorFamily, what: string) => {
+  const usage = usageOf(family);
+  return usage === undefined ? what : `${what}. ${usage}`;
+};
 
 const spots = (family: string, steps: readonly PaletteStep[]): Spot[] =>
   steps.map((step) => ({ family, step }));
@@ -173,19 +183,26 @@ const simpleRoles = (
           role("color-card", at(neutral, 50), "Cards and panels"),
           role(
             "color-card-foreground",
-            text(neutral, 1000, surfaces, TEXT.body)
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text on cards and panels"
           ),
           role("color-popover", at(neutral, 50), "Menus and popovers"),
           role(
             "color-popover-foreground",
-            text(neutral, 1000, surfaces, TEXT.body)
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text in menus and popovers"
           ),
           role("color-secondary", at(neutral, 200), "Secondary actions"),
           role(
             "color-secondary-foreground",
-            text(neutral, 1000, surfaces, TEXT.body)
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text on secondary actions"
           ),
-          role("color-secondary-hover", at(neutral, 300)),
+          role(
+            "color-secondary-hover",
+            at(neutral, 300),
+            "Secondary actions under the pointer"
+          ),
           role("color-muted", at(neutral, 100), "Quiet fills"),
           role(
             "color-muted-foreground",
@@ -200,7 +217,8 @@ const simpleRoles = (
           role("color-accent", at(neutral, 300), "Hovered rows and items"),
           role(
             "color-accent-foreground",
-            text(neutral, 1000, surfaces, TEXT.body)
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text on hovered rows and items"
           ),
           role(
             "color-border",
@@ -217,8 +235,16 @@ const simpleRoles = (
       ? []
       : [
           role("color-primary", fill(primary.name), describe(primary)),
-          role("color-primary-foreground", ink(primary.name)),
-          role("color-primary-hover", hover(primary.name)),
+          role(
+            "color-primary-foreground",
+            ink(primary.name),
+            describeAs(primary, "Text and icons on the primary fill")
+          ),
+          role(
+            "color-primary-hover",
+            hover(primary.name),
+            describeAs(primary, "The primary fill under the pointer")
+          ),
           role(
             "color-primary-subtle",
             at(primary.name, 200),
@@ -253,10 +279,26 @@ const simpleFamilyRoles =
     const name = `color-${family.kind === "status" ? statusName(family.name, "simple") : family.name}`;
     return [
       role(name, fill(family.name), describe(family)),
-      role(`${name}-foreground`, ink(family.name)),
-      role(`${name}-hover`, hover(family.name)),
-      role(`${name}-subtle`, at(family.name, 200)),
-      role(`${name}-text`, familyText(family.name, neutral)),
+      role(
+        `${name}-foreground`,
+        ink(family.name),
+        describeAs(family, `Text and icons on the ${family.name} fill`)
+      ),
+      role(
+        `${name}-hover`,
+        hover(family.name),
+        describeAs(family, `The ${family.name} fill under the pointer`)
+      ),
+      role(
+        `${name}-subtle`,
+        at(family.name, 200),
+        describeAs(family, `A quiet ${family.name} fill`)
+      ),
+      role(
+        `${name}-text`,
+        familyText(family.name, neutral),
+        describeAs(family, `${titleOf(family.name)} text`)
+      ),
     ];
   };
 
@@ -299,13 +341,17 @@ const detailedRoles = (
             at(neutral, 300),
             "Hovered rows and items"
           ),
-          role("background-color-neutral-bold", at(neutral, 700)),
+          role(
+            "background-color-neutral-bold",
+            at(neutral, 700),
+            "Bold neutral fills"
+          ),
           role(
             "border-color-default",
             at(neutral, 400),
             "Rules and the edges of cards"
           ),
-          role("border-color-bold", at(neutral, 600)),
+          role("border-color-bold", at(neutral, 600), "Firm edges"),
           role(
             "border-color-input",
             at(neutral, 600),
@@ -315,26 +361,46 @@ const detailedRoles = (
     ...(primary === undefined
       ? []
       : [
-          role("text-color-brand", text(primary.name, 900, page, TEXT.quiet)),
+          role(
+            "text-color-brand",
+            text(primary.name, 900, page, TEXT.quiet),
+            describeAs(primary, "Text in the primary colour")
+          ),
           role(
             "text-color-link",
             text(primary.name, 900, page, TEXT.quiet),
             "Links"
           ),
-          role("text-color-on-brand", ink(primary.name)),
+          role(
+            "text-color-on-brand",
+            ink(primary.name),
+            describeAs(primary, "Text and icons on the primary fill")
+          ),
           role(
             "background-color-brand-bold",
             fill(primary.name),
             describe(primary)
           ),
-          role("background-color-brand-bold-hovered", hover(primary.name)),
-          role("background-color-brand-subtle", at(primary.name, 200)),
+          role(
+            "background-color-brand-bold-hovered",
+            hover(primary.name),
+            describeAs(primary, "The primary fill under the pointer")
+          ),
+          role(
+            "background-color-brand-subtle",
+            at(primary.name, 200),
+            describeAs(primary, "A quiet primary fill")
+          ),
           role(
             "background-color-selected",
             at(primary.name, 100),
             "Selected rows and items"
           ),
-          role("border-color-brand", fill(primary.name)),
+          role(
+            "border-color-brand",
+            fill(primary.name),
+            describeAs(primary, "Edges in the primary colour")
+          ),
           role("border-color-focus", fill(primary.name), "The focus ring"),
         ]),
   ];
@@ -349,16 +415,36 @@ const detailedFamilyRoles =
         ? `accent-${family.name}`
         : statusName(family.name, "detailed");
     return [
-      role(`text-color-${name}`, familyText(family.name, neutral)),
-      role(`text-color-${name}-inverse`, ink(family.name)),
+      role(
+        `text-color-${name}`,
+        familyText(family.name, neutral),
+        describeAs(family, `${titleOf(family.name)} text`)
+      ),
+      role(
+        `text-color-${name}-inverse`,
+        ink(family.name),
+        describeAs(family, `Text and icons on the ${family.name} fill`)
+      ),
       role(
         `background-color-${name}-bold`,
         fill(family.name),
         describe(family)
       ),
-      role(`background-color-${name}-bold-hovered`, hover(family.name)),
-      role(`background-color-${name}-subtle`, at(family.name, 200)),
-      role(`border-color-${name}`, fill(family.name)),
+      role(
+        `background-color-${name}-bold-hovered`,
+        hover(family.name),
+        describeAs(family, `The ${family.name} fill under the pointer`)
+      ),
+      role(
+        `background-color-${name}-subtle`,
+        at(family.name, 200),
+        describeAs(family, `A quiet ${family.name} fill`)
+      ),
+      role(
+        `border-color-${name}`,
+        fill(family.name),
+        describeAs(family, `Edges in ${family.name}`)
+      ),
     ];
   };
 

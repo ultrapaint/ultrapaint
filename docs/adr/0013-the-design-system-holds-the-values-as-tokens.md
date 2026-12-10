@@ -173,8 +173,9 @@ body text, 4.5:1 for secondary text and links, 3:1 for placeholders), and a fill
 700 its ink reads on at 4.5:1, its hover the next step. An ink is whichever of white and the
 darkest text reads better on its fill. From a background, the surfaces stop where the strongest
 text would no longer read on them at 7:1, however high the contrast. A family's **usage** says
-when to use its colour and when not, and becomes its main role's description, which is how agents
-read it. A **template** (`colorTemplate`) only fills in the choices; any choice can then be changed
+when to use its colour and when not, and is how agents read it: it is its main role's description,
+and every other role of the family says what it is (its fill under the pointer, the text on it, a
+quiet fill) and then the usage, so an agent that picks `color-destructive-hover` reads it too. A **template** (`colorTemplate`) only fills in the choices; any choice can then be changed
 on its own.
 
 The design system keeps its colour system as `colorSystem`, and the `setColorSystem` edit
