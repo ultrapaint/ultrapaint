@@ -404,13 +404,14 @@ const variantStateRules = (
     )
   );
 
+/** A colour variable's name and a role's: a file's own names reach the stylesheet only as these. */
+const COLOR_NAME = /^[a-z][a-z0-9-]*$/;
+
 /**
  * A look's colour variables, each reading its role on the component and in its portals, so each
  * theme an instance sits in gives it its own value; a role a system may lack mixed meanwhile from
  * roles it has (`ROLE_FALLBACKS`).
  */
-/** A colour variable's name and a role's: a file's own names reach the stylesheet only as these. */
-const COLOR_NAME = /^[a-z][a-z0-9-]*$/;
 
 const colorRules = (look: ComponentLook, ctx: StyleContext): string[] => {
   const roleCss = (role: string): string => {

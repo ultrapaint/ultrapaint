@@ -179,6 +179,40 @@ describe("component tokens", () => {
     });
   });
 
+  it("reads a colour variable as the role it points at, in each member and state", () => {
+    expect(
+      componentEntries([
+        {
+          ...button,
+          base: { root: { color: "$icon-button-text" } },
+          colors: {
+            "icon-button-fill": "color-primary",
+            "icon-button-fill-hover": "color-primary-hover",
+            "icon-button-text": "color-ink",
+          },
+          states: { hover: { root: { fill: "$icon-button-fill-hover" } } },
+          variants: {
+            variant: {
+              danger: { root: { fill: "$color-danger" } },
+              default: { root: { fill: "$icon-button-fill" } },
+            },
+          },
+        },
+      ])
+    ).toEqual({
+      "icon-button": {
+        backgroundColor: "$color-primary",
+        textColor: "$color-ink",
+      },
+      "icon-button-danger": {
+        backgroundColor: "$color-danger",
+        textColor: "$color-ink",
+      },
+      "icon-button-danger-hover": { backgroundColor: "$color-primary-hover" },
+      "icon-button-hover": { backgroundColor: "$color-primary-hover" },
+    });
+  });
+
   it("writes padding the same on every side as one length, and leaves out one that is not", () => {
     expect(
       componentEntries([

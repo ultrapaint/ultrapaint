@@ -697,9 +697,10 @@ const withLaterMembers = (
 
 /**
  * A system component's file as it is drawn: its fields, with its parts from the catalogue, the
- * member each axis starts in as the file's members make it (ADR 0015), and the later members it
- * does not style as the default look draws them (ADR 0015). Undefined for a name that is no
- * system component.
+ * member each axis starts in as the file's members make it (ADR 0015), the later members it
+ * does not style as the default look draws them (ADR 0015), and the role each colour variable
+ * points at, the default look's where the file points none (ADR 0013). Undefined for a name that
+ * is no system component.
  */
 export const lookOf = (
   file: SystemComponentFile
@@ -710,7 +711,7 @@ export const lookOf = (
   }
   return {
     base: file.base,
-    colors: file.colors,
+    colors: { ...defaultLookOf(file.name)?.colors, ...file.colors },
     component: file.name,
     defaults: Object.fromEntries(
       Object.entries(systemMetaIn(meta, file).variants).flatMap(

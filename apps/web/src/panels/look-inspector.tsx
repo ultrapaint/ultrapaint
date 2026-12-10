@@ -786,9 +786,9 @@ const LookColors = ({
 }) => {
   const ds = useDesignSystem((s) => s.designSystem);
   const defaults = defaultLookOf(file.name)?.colors ?? {};
-  const colors: Record<string, string> = { ...defaults, ...file.colors };
   const member = place.variant?.member;
   const look = lookOf(file);
+  const colors = look?.colors ?? {};
   const variables = look
     ? variablesAt(look, place).filter((v) => v in colors)
     : [];
@@ -1047,10 +1047,7 @@ export const LookInspector = ({
   const preview = (next: PartStyle | null) =>
     draftStyle(next && { component: name, place, slot, style: next });
 
-  const roles: Record<string, string> = {
-    ...fallback?.colors,
-    ...file.colors,
-  };
+  const roles = lookOf(file)?.colors ?? {};
   const variables: Variables = {
     options: Object.entries(roles).map(([variable, role]) => ({
       description: role.replace(COLOR_PREFIX, ""),
