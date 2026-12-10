@@ -5,6 +5,7 @@
  * colours may be kept for this project instead, the person's or everyone's. The designs keep their
  * own look, and the canvas's behaviour is Settings › Canvas.
  */
+import { Check } from "lucide-react";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,8 @@ import { NumberSlider } from "../components/number-slider.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import {
   EDITOR_CONTRAST,
+  type EditorColor,
+  editorColors,
   LOOKS,
   type Look,
   type LookTheme,
@@ -41,32 +44,41 @@ import { setLookFor } from "../state/project-looks.ts";
 import { type ThemePreference, useTheme } from "../state/theme.ts";
 import { Group, Row } from "./settings-group.tsx";
 
-/** A drawing of the editor in one theme: its two cards beside a page on the canvas. */
-const Editor = ({ dark }: { dark: boolean }) => (
+/**
+ * A drawing of the editor in one theme, in the colours in force: its two cards beside a page on
+ * the canvas, the first line of the left card the chosen row in the accent.
+ */
+const Editor = ({
+  colors,
+}: {
+  colors: Readonly<Record<EditorColor, string>>;
+}) => (
   <div
-    className={cn(
-      "flex h-full min-w-0 flex-1 gap-1 p-1.5",
-      dark ? "bg-[oklch(0.165_0.004_70)]" : "bg-[oklch(0.945_0.004_80)]"
-    )}
+    className="flex h-full min-w-0 flex-1 gap-1 p-1.5"
+    style={{ background: colors.muted }}
   >
     {[9, 6].map((width, i) => (
       <div
         className={cn(
           "flex flex-col gap-1 rounded-[3px] p-1",
-          dark ? "bg-[oklch(0.235_0.004_70)]" : "bg-[oklch(0.995_0.001_80)]",
           i === 1 && "order-3"
         )}
         key={width}
-        style={{ width: `${width * 4}px` }}
+        style={{
+          background: colors.card,
+          boxShadow: `inset 0 0 0 1px ${colors.border}`,
+          width: `${width * 4}px`,
+        }}
       >
-        {[1, 0.6, 0.8].map((w) => (
+        {[1, 0.6, 0.8].map((w, line) => (
           <span
-            className={cn(
-              "h-[3px] rounded-full",
-              dark ? "bg-[oklch(0.4_0.004_70)]" : "bg-[oklch(0.85_0.004_70)]"
-            )}
+            className="h-[3px] rounded-full"
             key={w}
-            style={{ width: `${w * 100}%` }}
+            style={{
+              background:
+                i === 0 && line === 0 ? colors.primary : colors.border,
+              width: `${w * 100}%`,
+            }}
           />
         ))}
       </div>
@@ -76,6 +88,17 @@ const Editor = ({ dark }: { dark: boolean }) => (
     </div>
   </div>
 );
+
+/** The editor's colours in each theme, for the look in force. */
+const useColorsInForce = () => {
+  const look = usePreferences((s) => s.look);
+  const customLook = usePreferences((s) => s.customLook);
+  const looks = useProjectLooks();
+  return useMemo(
+    () => editorColors(lookInForce({ customLook, look }, looks)),
+    [customLook, look, looks]
+  );
+};
 
 const THEMES: readonly { label: string; value: ThemePreference }[] = [
   { label: "System", value: "system" },
@@ -89,6 +112,7 @@ const THEMES: readonly { label: string; value: ThemePreference }[] = [
  */
 const ThemeCards = () => {
   const preference = useTheme((s) => s.preference);
+  const colors = useColorsInForce();
   const pick = (value: ThemePreference) => useTheme.getState().set(value);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -135,8 +159,8 @@ const ThemeCards = () => {
               )}
             >
               <span className="flex flex-1 overflow-hidden rounded-md">
-                {value === "dark" ? null : <Editor dark={false} />}
-                {value === "light" ? null : <Editor dark />}
+                {value === "dark" ? null : <Editor colors={colors.light} />}
+                {value === "light" ? null : <Editor colors={colors.dark} />}
               </span>
             </span>
             <span className="flex items-center gap-2 px-0.5 font-body-medium">
@@ -162,18 +186,36 @@ const ThemeCards = () => {
   );
 };
 
-/** A theme of a look as a round swatch: its page, the accent a dot on it. */
-const LookSwatch = ({ theme }: { theme: LookTheme }) => (
-  <span
-    className="flex size-8 items-center justify-center rounded-full shadow-[inset_0_0_0_1px_var(--color-border)]"
-    style={{ background: theme.background }}
-  >
-    <span
-      className="size-3 rounded-full"
-      style={{ background: theme.accent }}
-    />
-  </span>
-);
+/**
+ * A theme of a look as a round swatch: its page, lit by its accent from one side, light from the
+ * top right and dark from the bottom left, so the two read as a pair. Without a theme, an empty
+ * circle: Custom before it has colours of its own.
+ */
+const LookSwatch = ({
+  dark,
+  theme,
+}: {
+  dark: boolean;
+  theme: LookTheme | null;
+}) => {
+  if (theme === null) {
+    return (
+      <span className="size-11 rounded-full border border-input border-dashed" />
+    );
+  }
+  const at = dark ? "28% 78%" : "72% 22%";
+  return (
+    <span className="relative size-11 overflow-hidden rounded-full">
+      <span
+        className="absolute inset-0 scale-110 blur-[3px]"
+        style={{
+          background: `radial-gradient(circle at ${at} in oklab, ${theme.accent} 0%, color-mix(in oklab, ${theme.accent} 66%, transparent) 28%, transparent 60%), ${theme.background}`,
+        }}
+      />
+      <span className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-border ring-inset" />
+    </span>
+  );
+};
 
 /** Where a look is kept, as the picker names it. */
 const SCOPES: readonly { label: string; value: LookScope }[] = [
@@ -209,15 +251,16 @@ const LookCards = ({
   onPick,
   setting,
 }: {
-  /** What Custom shows: the scope's own colours, or those it would start from. */
-  custom: Look;
+  /** What Custom shows: the scope's own colours, or none before it has them. */
+  custom: Look | null;
   onPick: (choice: LookChoice) => void;
   setting: LookSetting | null;
 }) => {
-  const cards: readonly { id: LookChoice; label: string; look: Look }[] = [
-    ...LOOKS,
-    { id: "custom", label: "Custom", look: custom },
-  ];
+  const cards: readonly {
+    id: LookChoice;
+    label: string;
+    look: Look | null;
+  }[] = [...LOOKS, { id: "custom", label: "Custom", look: custom }];
   const chosenAt = cards.findIndex((c) => c.id === setting?.look);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -247,7 +290,7 @@ const LookCards = ({
           <button
             aria-checked={chosen}
             className={cn(
-              "flex min-w-0 flex-col items-center gap-2 rounded-lg border px-3 pt-3 pb-2 outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+              "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card text-left outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
               chosen
                 ? "border-primary ring-1 ring-primary"
                 : "hover:border-input-hover"
@@ -260,11 +303,21 @@ const LookCards = ({
             tabIndex={chosen || (chosenAt < 0 && i === 0) ? 0 : -1}
             type="button"
           >
-            <span aria-hidden className="flex gap-1.5">
-              <LookSwatch theme={shown.light} />
-              <LookSwatch theme={shown.dark} />
+            <span aria-hidden className="flex h-18 items-center gap-2 px-3">
+              <LookSwatch dark={false} theme={shown?.light ?? null} />
+              <LookSwatch dark theme={shown?.dark ?? null} />
             </span>
-            <span className="font-body-medium">{label}</span>
+            <span className="flex h-9 items-center justify-between gap-2 px-3 font-body-medium">
+              <span className="truncate">{label}</span>
+              {chosen ? (
+                <span
+                  aria-hidden
+                  className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                >
+                  <Check className="size-3" strokeWidth={2.5} />
+                </span>
+              ) : null}
+            </span>
           </button>
         );
       })}
@@ -412,7 +465,11 @@ const ColourRows = () => {
               )}
             </div>
           ) : null}
-          <LookCards custom={custom} onPick={pick} setting={setting} />
+          <LookCards
+            custom={setting?.customLook ?? null}
+            onPick={pick}
+            setting={setting}
+          />
         </div>
       </Row>
       {setting?.look === "custom" && setting.customLook
