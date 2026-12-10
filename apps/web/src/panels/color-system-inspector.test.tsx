@@ -16,6 +16,7 @@ import { startPrompt } from "../lib/start-thread.ts";
 import { draftEdits, useDesignSystem } from "../state/design-system.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import {
+  COMPONENTS_PROMPT,
   ColorSystemInspector,
   USAGE_PROMPT,
 } from "./color-system-inspector.tsx";
@@ -335,6 +336,19 @@ describe("a family of the colour system", () => {
         ?.click()
     );
     expect(startPrompt).toHaveBeenCalledWith(USAGE_PROMPT);
+  });
+
+  it("drafts the components' update for an agent in a new chat, never sending it", async () => {
+    await showSeeds();
+    act(() =>
+      [...container.querySelectorAll("button")]
+        .find((b) => b.textContent?.trim() === "Update components")
+        ?.click()
+    );
+    expect(startPrompt).toHaveBeenCalledWith(COMPONENTS_PROMPT);
+    expect(fakeApi.calls.some((c) => c.method.startsWith("threads."))).toBe(
+      false
+    );
   });
 });
 
