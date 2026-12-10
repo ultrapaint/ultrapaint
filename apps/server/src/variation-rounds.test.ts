@@ -46,17 +46,14 @@ const inProject = <A, E>(
 const inProjectOf = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
   Effect.flatMap(OpenProject, (project) => project.use(effect));
 
-/**
- * Two takes on the home page's heading asked for in a new chat: the agent's turn, and the
- * working copies its task names.
- */
-const variationsTurn = Effect.gen(function* () {
+/** A round asked for in a new chat by `/variations` with these words: the agent's turn, and the working copies its task names. */
+const turnOf = Effect.fnUntraced(function* (words: string) {
   const threads = yield* ThreadSessions;
   const agents = yield* ScriptedAgents;
   const { id: threadId } = yield* threads.create();
   yield* promptThread({
     attachments: [],
-    text: `/variations ${HOME}#heading 2 the tone`,
+    text: `/variations ${HOME}#${words}`,
     threadId,
   });
   const agent = yield* agents.next;
@@ -65,6 +62,22 @@ const variationsTurn = Effect.gen(function* () {
   const copies = [...task.matchAll(COPY_RE)].map((m) => m[1] ?? "");
   return { agent, copies, task, threadId, turn };
 });
+
+/** Two takes on the home page's heading, its tone to vary. */
+const variationsTurn = turnOf("heading 2 the tone");
+
+/** The node with this id in a working copy, as its file holds it. */
+const nodeInCopy = Effect.fnUntraced(function* (copy: string, id: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const { repo } = yield* ProjectFixture;
+  const doc = JSON.parse(yield* fs.readFileString(path.join(repo, copy))) as {
+    readonly root: DesignNode;
+  };
+  return findNode(doc.root, id);
+});
+
+/** The rounds the server tells the editor of. */
+const roundsNow = inProjectOf(Effect.flatMap(VariationRounds, (r) => r.list));
 
 /** The agent's take in a copy: the heading's words changed, then the copy named. */
 const handIn = Effect.fnUntraced(function* (
@@ -281,5 +294,124 @@ inProject(
       );
       assert.strictEqual(thread.status, "idle");
       assert.isFalse(items.some((i) => i.kind === "review"));
+    })
+);
+
+inProject(
+  "every round plans one direction per take before the first, each named",
+  () =>
+    Effect.gen(function* () {
+      for (const words of [
+        "root 2",
+        "root 2 start=different",
+        "root 2 start=fresh",
+      ]) {
+        const { task } = yield* turnOf(words);
+        assert.include(task, "First plan 2 directions, one per take", words);
+        assert.include(task, "name its direction's name", words);
+      }
+    })
+);
+
+inProject(
+  "a round of this design is today's: the page copied as it is, no brief, no distance kept",
+  () =>
+    Effect.gen(function* () {
+      const { copies, task } = yield* turnOf("root 2");
+      assert.notInclude(task, "Start from:");
+      assert.notInclude(task, "Texts, in reading order:");
+      const root = yield* nodeInCopy(copies[0] ?? "", "root");
+      assert.strictEqual(root?.type === "page" && root.children.length, 1);
+      const [round] = yield* roundsNow;
+      assert.isUndefined(round?.distance);
+    })
+);
+
+inProject(
+  "a round from a different layout asks each take for another layout, with the thing's content brief",
+  () =>
+    Effect.gen(function* () {
+      const { task } = yield* turnOf("root 2 start=different");
+      assert.include(task, "Start from: a different layout.");
+      assert.include(task, 'Texts, in reading order:\n- heading 1: "Hello"');
+      assert.include(task, "Today's layout, to avoid: a column of heading 1.");
+    })
+);
+
+inProject(
+  "a round from a different layout changes a copy of today's page, and keeps its distance",
+  () =>
+    Effect.gen(function* () {
+      const { copies } = yield* turnOf("root 2 start=different");
+      assert.isNotNull(yield* nodeInCopy(copies[0] ?? "", "heading"));
+      const [round] = yield* roundsNow;
+      assert.strictEqual(round?.distance, "different");
+    })
+);
+
+inProject("a fresh round's copies hold the thing emptied, its id alone", () =>
+  Effect.gen(function* () {
+    const { copies } = yield* turnOf("root 2 start=fresh");
+    for (const copy of copies) {
+      assert.deepStrictEqual(yield* nodeInCopy(copy, "root"), {
+        children: [],
+        id: "root",
+        type: "page",
+      });
+    }
+  })
+);
+
+inProject(
+  "a fresh round's task gives the brief, asks for the job first and forbids the original",
+  () =>
+    Effect.gen(function* () {
+      const { task } = yield* turnOf("root 2 start=fresh");
+      assert.include(task, "Start from: a fresh start.");
+      assert.include(task, 'heading 1: "Hello"');
+      assert.include(task, "what the thing is for and who uses it");
+      assert.include(task, "every text, image, component, link and state");
+      assert.include(task, "Do not read the original by any tool or file");
+      assert.include(task, "within the design system");
+      assert.notInclude(task, "Keep the brand");
+    })
+);
+
+inProject(
+  "a fresh round keeping the brand frees what the system holds but its colours, typeface and logo",
+  () =>
+    Effect.gen(function* () {
+      const { task } = yield* turnOf("root 2 start=fresh keep=brand airier");
+      assert.include(task, "Keep the brand: its colour tokens");
+      assert.include(task, "What should vary: airier");
+      const [round] = yield* roundsNow;
+      assert.deepInclude(round, { distance: "fresh", keep: "brand" });
+    })
+);
+
+/** A fresh round asked of the server for the home page's heading. */
+const freshRoundOfHeading = Effect.gen(function* () {
+  const { id: thread } = yield* Effect.flatMap(ThreadSessions, (t) =>
+    t.create()
+  );
+  return yield* inProjectOf(
+    Effect.flatMap(VariationRounds, (r) =>
+      r.start({
+        count: 2,
+        distance: "fresh",
+        target: { doc: HOME, node: "heading" },
+        thread,
+      })
+    )
+  );
+});
+
+inProject(
+  "a take on a text starts from this design: a round of it from further away is refused",
+  () =>
+    Effect.gen(function* () {
+      const refused = yield* Effect.flip(freshRoundOfHeading);
+      assert.include(refused.message, "its takes start from this design");
+      assert.deepStrictEqual(yield* roundsNow, []);
     })
 );

@@ -49,7 +49,7 @@ planned takes are seen still to look alike.
 
 A design in view gets copied, and an instruction not to copy it does not stop that; a picture
 pulls hardest. So a round has a distance (`distance`: `this`, `different`, `fresh`), offered as
-Start from on pages and containers:
+Start from on pages, containers and instances (a text's or an image's takes are of this design):
 
 - **This design**: each take is a copy changed in place.
 - **Different**: a copy too, but each must change the layout and what leads it.
@@ -58,8 +58,9 @@ Start from on pages and containers:
   word props, links, states) plus one line on today's layout, named as what to avoid.
 
 A Fresh round runs in a new chat that has never seen the original: its working copy holds the
-node's id, type and size alone, and `read_page` and `get_screenshot` refuse the original page to
-that chat for as long as it lives. A picture the person attaches is theirs to give. The agent can
+node's id, type and size alone (an instance becomes a column, its component being today's design
+too), and `read_page` and `get_screenshot` refuse the original page to that chat for as long as
+it lives. A picture the person attaches is theirs to give. The agent can
 still open the file from its shell; that is accepted, the task forbidding it. Fresh also has
 `keep`: `system` (the default) or `brand`, which frees spacing, radius and density and leaves
 values outside the system for the checks to name. `/variations` reads both as `start=` and

@@ -1781,6 +1781,19 @@ describe("the editor's tools in what an agent is told", () => {
     Usage: [{ _tag: "Usage" }],
     Variations: [
       { _tag: "Variations", count: 2, target: "home.page.json#heading" },
+      {
+        _tag: "Variations",
+        count: 2,
+        distance: "different",
+        target: "home.page.json#root",
+      },
+      {
+        _tag: "Variations",
+        count: 2,
+        distance: "fresh",
+        keep: "brand",
+        target: "home.page.json#root",
+      },
     ],
   };
 
@@ -2067,6 +2080,8 @@ describe("the editor's tools in what an agent is told", () => {
           "/sync figma",
           "/sync design",
           "/variations home.page.json#heading 2",
+          "/variations home.page.json#root 2 start=different",
+          "/variations home.page.json#root 2 start=fresh keep=brand",
         ]);
         assert.deepStrictEqual(
           [...before, ...after].flatMap((r) =>
