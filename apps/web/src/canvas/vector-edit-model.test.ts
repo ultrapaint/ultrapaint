@@ -1,21 +1,27 @@
 import type { VectorNode } from "@ultrapaint/contracts/document";
+import { pathsOfVector } from "@ultrapaint/design-document/vector-draw";
 import { describe, expect, it } from "vitest";
 import {
   addPoint,
+  cornerLabels,
+  cornersWithRadius,
   cutSegment,
   deletePoints,
   dragHandle,
   extendFrom,
   handlesShown,
+  isRadiusOff,
   keyOf,
   layerOf,
   movePoints,
   pointsInside,
+  roundedCorners,
   segmentAt,
   selectedPointsText,
   setHandleMode,
   setRadius,
   toggleSmooth,
+  turnIntoCorners,
   writeLayer,
 } from "./vector-edit-model.ts";
 
@@ -210,5 +216,115 @@ describe("adding, cutting and selecting points (ADR 0027)", () => {
         y: -10,
       })
     ).toEqual([point(1), point(2)]);
+  });
+});
+
+describe("a vector's rounded corners (ADR 0027)", () => {
+  /** A square whose corners are 4, 4, 9 and none. */
+  const square = layerOf(
+    {
+      ...triangle,
+      paths: [{ corners: { "2": 9, "3": 0 }, d: "M0 0L100 0L100 100L0 100Z" }],
+      radius: 4,
+    },
+    box
+  );
+
+  it("knows each corner's radius, its own over the vector's, and a sharp one has none", () => {
+    expect(roundedCorners([square])).toEqual(
+      new Set([point(0), point(1), point(2)])
+    );
+  });
+
+  it("selects the corners with a selected corner's radius, within half a pixel", () => {
+    const near = setRadius([square], new Set([point(1)]), 4.4);
+    expect(cornersWithRadius(near, new Set([point(0)]))).toEqual(
+      new Set([point(0), point(1)])
+    );
+    expect(cornersWithRadius([square], new Set([point(3)]))).toEqual(new Set());
+  });
+
+  it("sets one radius on corners of mixed radii", () => {
+    const [set] = setRadius([square], new Set([point(0), point(2)]), 6);
+    expect(set && writeLayer(set)).toMatchObject({
+      paths: [{ corners: { "0": 6, "2": 6, "3": 0 } }],
+    });
+  });
+
+  const arch = layerOf(
+    {
+      ...triangle,
+      paths: [{ d: "M0 50C0 20 20 0 50 0C80 0 100 20 100 50L50 100Z" }],
+    },
+    box
+  );
+
+  it("sets a radius only on the selected points it rounds", () => {
+    const [set] = setRadius([arch], new Set([point(1), point(3)]), 6);
+    expect(set && writeLayer(set)).toMatchObject({
+      paths: [{ corners: { "3": 6 } }],
+    });
+  });
+
+  it("turns the radius off on a point next to a curve, not on a corner", () => {
+    expect(isRadiusOff([arch], new Set([point(1)]))).toBe(true);
+    expect(isRadiusOff([arch], new Set([point(1), point(3)]))).toBe(false);
+    expect(isRadiusOff([arch], new Set())).toBe(false);
+  });
+
+  it("labels each rounded corner with its radius, out from the corner", () => {
+    const labels = cornerLabels([square], new Set(), 1);
+    expect(labels.map((l) => l.text)).toEqual(["4", "4", "9"]);
+    const [first] = labels;
+    expect(first?.x).toBeLessThan(0);
+    expect(first?.y).toBeLessThan(0);
+  });
+
+  it("keeps the selected corner's label where two labels meet", () => {
+    // An outline inside another, 2 pixels in: their labels meet, and the selected one's stays.
+    const frame = layerOf(
+      {
+        ...triangle,
+        paths: [{ d: "M0 0L100 0L100 100L0 100ZM2 2L98 2L98 98L2 98Z" }],
+        radius: 4,
+      },
+      box
+    );
+    const inner = keyOf({ anchor: 0, layer: 0, path: 0, sub: 1 });
+    expect(
+      cornerLabels([frame], new Set([inner]), 1).map((l) => l.key)
+    ).toEqual([inner, point(1), point(2), point(3)]);
+  });
+
+  const flat = pathsOfVector(
+    {
+      ...triangle,
+      paths: undefined,
+      radius: 12,
+      shape: { kind: "rectangle" },
+    },
+    { bakeCorners: true }
+  );
+
+  it("turns a flattened rectangle's curves back into its corners, selecting them", () => {
+    const turned = turnIntoCorners([layerOf(flat, box)], new Set());
+    expect(turned.turned).toBe(4);
+    expect(turned.selected).toEqual(
+      new Set([point(0), point(1), point(2), point(3)])
+    );
+    const [layer] = turned.layers;
+    expect(layer && writeLayer(layer)).toMatchObject({
+      paths: [
+        {
+          corners: { "0": 12, "1": 12, "2": 12, "3": 12 },
+          d: "M0 0L100 0L100 100L0 100Z",
+        },
+      ],
+    });
+  });
+
+  it("turns only the curve of a selected point when one is selected", () => {
+    const one = turnIntoCorners([layerOf(flat, box)], new Set([point(3)]));
+    expect(one.turned).toBe(1);
   });
 });

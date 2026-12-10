@@ -103,6 +103,34 @@ describe("combining vectors", () => {
   });
 });
 
+describe("turning curves into rounded corners", () => {
+  it("gives a flattened rounded square its corners back, in one operation", () => {
+    const flat = applyOps(
+      onCanvas({ ...square("a", 0, 0, 100), radius: 16 }),
+      [{ id: "a", op: "flatten" }],
+      options()
+    );
+    const { root } = applyOps(
+      flat.root,
+      [{ id: "a", op: "cornersFromCurves" }],
+      options()
+    );
+    const [path] = (findNode(root, "a") as VectorNode).paths ?? [];
+    expect(path?.d).toBe("M0 0L100 0L100 100L0 100Z");
+    expect(path?.corners).toEqual({ "0": 16, "1": 16, "2": 16, "3": 16 });
+  });
+
+  it("is refused on a shape, which has its radius already", () => {
+    expect(() =>
+      applyOps(
+        onCanvas(square("a", 0, 0, 100)),
+        [{ id: "a", op: "cornersFromCurves" }],
+        options()
+      )
+    ).toThrow("a is a shape or combined: flatten it first");
+  });
+});
+
 describe("a vector's path data", () => {
   it("is refused when it does not read, naming the vector and the path", () => {
     const run = () =>

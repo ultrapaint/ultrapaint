@@ -252,7 +252,10 @@ refactor and the board view left.
   paths. Its **stroke** is the line drawn along its paths (`stroke`, `strokeWidth`, its align,
   cap and join), unlike a box's **border**, which follows the box. **Edit mode** opens one for
   its points: an **anchor** with its handles, a **corner** or **smooth** point, rounded by its own
-  radius in `corners`.
+  radius in `corners` when both its segments are straight. While its points are edited, each
+  rounded corner shows its radius in a **radius label**; **Select rounded corners** and **Select
+  corners with this radius** select them by radius, and **Turn into rounded corners**
+  (`cornersFromCurves` for agents) makes curves that draw a rounded corner a corner point again.
   _Avoid_: shape layer, boolean group, icon node.
 - **Blur behind**: a box's `backdropBlur`, how much what is behind it is blurred where its fill
   lets it through (frosted glass): a **blur** token (`$blur-md`, of the token table's `blur`

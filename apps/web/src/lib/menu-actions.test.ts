@@ -13,6 +13,8 @@ import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf, canvasOfDoc } from "@ultrapaint/design-document/tree";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorFrame } from "../canvas/editor-frame.ts";
+import { commitLayers, useVectorEdit } from "../canvas/vector-edit.ts";
+import { layersOf, setRadius } from "../canvas/vector-edit-model.ts";
 import { useAgents } from "../state/agents.ts";
 import {
   openBoard,
@@ -1136,6 +1138,7 @@ const EVERY_ACTION = {
     variations: true,
     zoomTo: true,
   },
+  points: { command: true },
   thread: {
     delete: true,
     follow: true,
@@ -1204,6 +1207,8 @@ const everyTarget = (): MenuTarget[] => [
   { kind: "component", make: () => text("made"), name: "Promo" },
   { kind: "component", make: () => text("made"), name: "Button" },
   { inList: true, kind: "thread", threadId: "t1" },
+  // The points of the vector opened for them (ADR 0027).
+  LOGO_POINTS,
 ];
 
 const CONTACT = "contact.page.json";
@@ -1395,6 +1400,101 @@ describe("Copy as PNG (ADR 0010)", () => {
   });
 });
 
+const LOGO_POINTS: MenuTarget = {
+  frame: CANVAS,
+  kind: "points",
+  nodeId: "logo",
+};
+
+/** The logo opened for its points, as a square whose corners are rounded by 6. */
+const openLogo = () =>
+  useVectorEdit.setState({
+    layers: layersOf(
+      {
+        height: 24,
+        id: "logo",
+        paths: [{ d: "M0 0L24 0L24 24L0 24Z" }],
+        radius: 6,
+        type: "vector",
+        width: 24,
+      },
+      { height: 24, width: 24, x: 0, y: 0 }
+    ),
+    selected: new Set(),
+    target: { frame: CANVAS, nodeId: "logo" },
+  });
+
+/** Closes the logo, its points and selection with it. */
+const closeLogo = () =>
+  useVectorEdit.setState(useVectorEdit.getInitialState(), true);
+
+describe("the points menu (ADR 0027)", () => {
+  beforeEach(setUp);
+
+  it("offers to select the rounded corners, and those of a selected corner's radius", ({
+    onTestFinished,
+  }) => {
+    openLogo();
+    onTestFinished(closeLogo);
+    expect(labels(menuFor(LOGO_POINTS) ?? undefined)).toEqual([
+      "Select rounded corners",
+      "Select corners with this radius",
+      "separator",
+      "Turn into rounded corners",
+    ]);
+  });
+
+  it("offers only what it can do: nothing selected has a radius, and no curve draws a corner", ({
+    onTestFinished,
+  }) => {
+    openLogo();
+    onTestFinished(closeLogo);
+    expect(
+      itemsOf(menuFor(LOGO_POINTS) ?? []).map(
+        (e) => "disabled" in e && e.disabled
+      )
+    ).toEqual([false, true, true]);
+  });
+
+  it("selects the rounded corners", async ({ onTestFinished }) => {
+    openLogo();
+    onTestFinished(closeLogo);
+    const [all] = itemsOf(menuFor(LOGO_POINTS) ?? []);
+    await runMenuAction((all as Extract<MenuEntry, { kind: "item" }>).action);
+    expect(useVectorEdit.getState().selected.size).toBe(4);
+  });
+
+  it("is not there for a vector that is not open", () => {
+    expect(menuFor(LOGO_POINTS)).toBeNull();
+  });
+});
+
+describe("setting a corner radius (ADR 0027)", () => {
+  beforeEach(setUp);
+
+  it("sets one radius on corners of mixed radii in one undo step", async ({
+    onTestFinished,
+  }) => {
+    openLogo();
+    onTestFinished(closeLogo);
+    const { layers } = useVectorEdit.getState();
+    const mixed = setRadius(layers, new Set(["0.0.0.0"]), 2);
+    const every = new Set(["0.0.0.0", "0.0.0.1", "0.0.0.2", "0.0.0.3"]);
+    await commitLayers(setRadius(mixed, every, 9), "Round the corners");
+    expect(sent("documents.apply")).toHaveLength(1);
+    expect(lastEdit()).toMatchObject({
+      label: "Round the corners",
+      ops: [
+        {
+          id: "logo",
+          op: "update",
+          set: { paths: [{ corners: { "0": 9, "1": 9, "2": 9, "3": 9 } }] },
+        },
+      ],
+    });
+  });
+});
+
 describe("every action", () => {
   it("is in a menu, and runs", async ({ onTestFinished }) => {
     // What the home page has under the right-clicked point: the title, in the hero.
@@ -1403,6 +1503,8 @@ describe("every action", () => {
       .mockReturnValue(["home", "hero", "title"]);
     onTestFinished(() => hit.mockRestore());
     setUpForEvery();
+    openLogo();
+    onTestFinished(closeLogo);
     const seen = new Map<string, MenuAction>();
     for (const target of everyTarget()) {
       for (const item of itemsOf(menuFor(target) ?? [])) {

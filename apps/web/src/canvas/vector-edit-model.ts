@@ -7,6 +7,10 @@
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { VectorNode, VectorPath } from "@ultrapaint/contracts/document";
 import {
+  cornersFromCurves,
+  type PathPoint,
+} from "@ultrapaint/design-document/vector-corners";
+import {
   enclosesPoint,
   pathsOfVector,
   sizeOf,
@@ -29,6 +33,7 @@ import {
   withHandleMode,
   writePath,
 } from "@ultrapaint/design-document/vector-path";
+import { isRoundable } from "@ultrapaint/design-document/vector-shapes";
 
 /** A point with the radius of its corner, its own over the vector's. */
 export interface EditPoint extends Anchor {
@@ -50,6 +55,8 @@ export interface EditLayer {
   readonly box: Box;
   readonly nodeId: string;
   readonly paths: readonly EditPath[];
+  /** The vector's own radius, for each corner without one. */
+  readonly radius?: number | undefined;
   readonly viewBox: Box;
 }
 
@@ -100,6 +107,7 @@ export const layerOf = (node: VectorNode, box: Box): EditLayer => {
     box,
     nodeId: node.id,
     paths: (plain.paths ?? []).map(editPathOf),
+    ...(typeof node.radius === "number" && { radius: node.radius }),
     viewBox: viewBoxOf(plain),
   };
 };
@@ -448,14 +456,20 @@ export const handlesShown = (
   });
 };
 
-/** The corner radius of the points of `keys`; null takes the vector's back. */
+/**
+ * The corner radius of the points of `keys` a radius rounds, so a point next to a curve keeps
+ * none; null takes the vector's back.
+ */
 export const setRadius = (
   layers: readonly EditLayer[],
   keys: ReadonlySet<string>,
   radius: number | null
 ): EditLayer[] =>
   mapPoints(layers, (a, key) => {
-    if (!keys.has(key)) {
+    if (
+      !keys.has(key) ||
+      (radius !== null && !radiusRounds(layers, refOf(key)))
+    ) {
       return a;
     }
     const { radius: _old, ...rest } = a;
@@ -833,3 +847,187 @@ export const selectedPointsText = (
       ];
     })
     .join("\n");
+
+/** Whether a radius rounds the point: a corner between two straight segments, not an open end. */
+export const radiusRounds = (layers: readonly EditLayer[], r: PointRef) => {
+  const s = layers[r.layer]?.paths[r.path]?.subpaths[r.sub];
+  return s !== undefined && isRoundable(s.anchors, r.anchor, s.closed);
+};
+
+/** The radius a point is drawn with: its own, else its vector's; 0 when a radius does not round it. */
+export const cornerRadius = (layers: readonly EditLayer[], r: PointRef) =>
+  radiusRounds(layers, r)
+    ? (pointAt(layers, r)?.radius ?? layers[r.layer]?.radius ?? 0)
+    : 0;
+
+/** Every corner drawn rounded, as `keyOf` writes them. */
+export const roundedCorners = (layers: readonly EditLayer[]): Set<string> =>
+  new Set(
+    allPoints(layers)
+      .filter(({ ref }) => cornerRadius(layers, ref) > 0)
+      .map(({ ref }) => keyOf(ref))
+  );
+
+/** How far apart two radii may be and still be the same one, in pixels. */
+const SAME_RADIUS = 0.5;
+
+/**
+ * Every corner drawn with the radius of a selected rounded corner, within half a pixel; empty when
+ * no selected point is a rounded corner.
+ */
+export const cornersWithRadius = (
+  layers: readonly EditLayer[],
+  selected: ReadonlySet<string>
+): Set<string> => {
+  const radii = [...selected]
+    .map((k) => cornerRadius(layers, refOf(k)))
+    .filter((r) => r > 0);
+  return new Set(
+    [...roundedCorners(layers)].filter((k) => {
+      const r = cornerRadius(layers, refOf(k));
+      return radii.some((own) => Math.abs(own - r) <= SAME_RADIUS);
+    })
+  );
+};
+
+/** Whether a radius rounds none of the selected points: each is next to a curve or an open end. */
+export const isRadiusOff = (
+  layers: readonly EditLayer[],
+  selected: ReadonlySet<string>
+) =>
+  selected.size > 0 &&
+  [...selected].every((k) => !radiusRounds(layers, refOf(k)));
+
+/** A rounded corner's radius as the canvas labels it, its middle a point of the frame. */
+export interface CornerLabel {
+  readonly key: string;
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** How far a label sits out from its corner, and how big it is, in pixels of the screen. */
+const LABEL_OFFSET = 14;
+const LABEL_HEIGHT = 16;
+const LABEL_CHAR = 6.5;
+const LABEL_PADDING = 10;
+
+const labelWidth = (text: string) => text.length * LABEL_CHAR + LABEL_PADDING;
+
+/**
+ * A label for each rounded corner, out from the corner along the line that halves it, at `zoom`.
+ * Where two would overlap, the one kept is a selected corner's, else the one met first.
+ */
+export const cornerLabels = (
+  layers: readonly EditLayer[],
+  selected: ReadonlySet<string>,
+  zoom: number
+): CornerLabel[] => {
+  const corners = [...roundedCorners(layers)].sort(
+    (a, b) => Number(selected.has(b)) - Number(selected.has(a))
+  );
+  const placed: CornerLabel[] = [];
+  const overlaps = (a: CornerLabel, b: CornerLabel) =>
+    Math.abs(a.x - b.x) * zoom <
+      (labelWidth(a.text) + labelWidth(b.text)) / 2 &&
+    Math.abs(a.y - b.y) * zoom < LABEL_HEIGHT;
+  for (const key of corners) {
+    const r = refOf(key);
+    const layer = layers[r.layer];
+    const s = layer?.paths[r.path]?.subpaths[r.sub];
+    if (!(layer && s)) {
+      continue;
+    }
+    const n = s.anchors.length;
+    const at = toFrame(layer, s.anchors[r.anchor] as Point);
+    const unit = (p: EditPoint) => {
+      const q = toFrame(layer, p);
+      const l = Math.hypot(q.x - at.x, q.y - at.y) || 1;
+      return { x: (q.x - at.x) / l, y: (q.y - at.y) / l };
+    };
+    const u = unit(s.anchors[(r.anchor - 1 + n) % n] as EditPoint);
+    const v = unit(s.anchors[(r.anchor + 1) % n] as EditPoint);
+    const inward = { x: u.x + v.x, y: u.y + v.y };
+    const l = Math.hypot(inward.x, inward.y) || 1;
+    const label: CornerLabel = {
+      key,
+      text: String(rounded(cornerRadius(layers, r))),
+      x: at.x - (inward.x / l) * (LABEL_OFFSET / zoom),
+      y: at.y - (inward.y / l) * (LABEL_OFFSET / zoom),
+    };
+    if (!placed.some((p) => overlaps(p, label))) {
+      placed.push(label);
+    }
+  }
+  return placed;
+};
+
+/** A point's index across its path's subpaths, as path data counts it. */
+const indexInPath = (layers: readonly EditLayer[], r: PointRef) =>
+  (layers[r.layer]?.paths[r.path]?.subpaths ?? [])
+    .slice(0, r.sub)
+    .reduce((n, s) => n + s.anchors.length, 0) + r.anchor;
+
+/** The point at an index across a path's subpaths. */
+const refAt = (layer: EditLayer, li: number, p: PathPoint): PointRef => {
+  let rest = p.point;
+  const subpaths = layer.paths[p.path]?.subpaths ?? [];
+  for (const [sub, s] of subpaths.entries()) {
+    if (rest < s.anchors.length) {
+      return { anchor: rest, layer: li, path: p.path, sub };
+    }
+    rest -= s.anchors.length;
+  }
+  return { anchor: 0, layer: li, path: p.path, sub: 0 };
+};
+
+/**
+ * Each curve that draws a rounded corner within half a pixel turned into a corner point with its
+ * radius: those with a selected point on them, or every one when no point is selected. The
+ * corners made are what is selected after.
+ */
+export const turnIntoCorners = (
+  layers: readonly EditLayer[],
+  selected: ReadonlySet<string>
+): { layers: EditLayer[]; selected: Set<string>; turned: number } => {
+  const made = new Set<string>();
+  let turned = 0;
+  const next = layers.map((layer, li) => {
+    const asked =
+      selected.size === 0
+        ? undefined
+        : [...selected]
+            .map(refOf)
+            .filter((r) => r.layer === li)
+            .map((r) => ({ path: r.path, point: indexInPath(layers, r) }));
+    if (asked?.length === 0) {
+      return layer;
+    }
+    const written = writeLayer(layer);
+    const result = cornersFromCurves(
+      {
+        height: layer.box.height,
+        id: layer.nodeId,
+        paths: written.paths as unknown as VectorPath[],
+        ...(layer.radius !== undefined && { radius: layer.radius }),
+        type: "vector",
+        viewBox: written.viewBox as string,
+        width: layer.box.width,
+      },
+      asked
+    );
+    if (result.turned === 0) {
+      return layer;
+    }
+    turned += result.turned;
+    const after = {
+      ...layerOf(result.node, layer.box),
+      viewBox: layer.viewBox,
+    };
+    for (const p of result.points) {
+      made.add(keyOf(refAt(after, li, p)));
+    }
+    return after;
+  });
+  return { layers: next, selected: made, turned };
+};

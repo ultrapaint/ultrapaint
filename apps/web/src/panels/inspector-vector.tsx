@@ -21,18 +21,23 @@ import {
   handleModeOf,
 } from "@ultrapaint/design-document/vector-path";
 import { Layers2, Minus, Plus } from "lucide-react";
+import { useMemo } from "react";
+import { Button } from "@/components/ui/button";
 import {
   commitLayers,
   setPointsMode,
+  turnCurvesIntoCorners,
   useVectorEdit,
 } from "../canvas/vector-edit.ts";
 import {
   type EditLayer,
+  isRadiusOff,
   placePoints,
   pointAt,
   refOf,
   setRadius,
   toFrame,
+  turnIntoCorners,
 } from "../canvas/vector-edit-model.ts";
 import { IconButton } from "../components/icon-button.tsx";
 import { COMBINE_ICONS } from "../components/node-icon.tsx";
@@ -432,6 +437,10 @@ const PointsSection = ({
   const selected = useVectorEdit((s) => s.selected);
   const free = useVectorEdit((s) => s.free);
   const rect = useEditor((s) => s.rects[frame]?.[node.id]);
+  const turnable = useMemo(
+    () => editing && turnIntoCorners(layers, selected).turned > 0,
+    [editing, layers, selected]
+  );
   if (!(editing && rect) || selected.size === 0) {
     return null;
   }
@@ -466,6 +475,9 @@ const PointsSection = ({
     }
   };
   const many = selected.size > 1;
+  const off = isRadiusOff(layers, selected);
+  const radiusPlaceholder =
+    radius === MIXED ? "Mixed" : String(node.radius ?? 0);
   return (
     <Section title={many ? `${selected.size} points` : "Point"}>
       <Row label="Position">
@@ -496,6 +508,7 @@ const PointsSection = ({
       </Row>
       <Row label="Radius">
         <NumberField
+          disabled={off}
           label="R"
           min={0}
           onCommit={(v) =>
@@ -505,11 +518,26 @@ const PointsSection = ({
             )
           }
           optional
-          placeholder={radius === MIXED ? "Mixed" : String(node.radius ?? 0)}
-          title="Corner radius, over the vector's"
-          value={typeof radius === "number" ? radius : undefined}
+          placeholder={off ? "–" : radiusPlaceholder}
+          title={
+            off
+              ? "Only a corner between two straight segments is rounded"
+              : "Corner radius, over the vector's"
+          }
+          value={off || typeof radius !== "number" ? undefined : radius}
         />
       </Row>
+      {turnable ? (
+        <Row>
+          <Button
+            onClick={() => turnCurvesIntoCorners()}
+            size="sm"
+            variant="outline"
+          >
+            Turn into rounded corners
+          </Button>
+        </Row>
+      ) : null}
     </Section>
   );
 };

@@ -12,6 +12,7 @@ import {
   type HandleMode,
   type Point,
 } from "@ultrapaint/design-document/vector-path";
+import { toast } from "sonner";
 import { create } from "zustand";
 import {
   applyEdits,
@@ -26,6 +27,7 @@ import {
   addPoint,
   allPoints,
   bendSegment,
+  cornersWithRadius,
   cutSegment,
   deletePoints,
   dragHandle,
@@ -41,6 +43,7 @@ import {
   pathAround,
   pointsInside,
   pullHandles,
+  roundedCorners,
   type SegmentHit,
   segmentAt,
   setHandleMode,
@@ -49,6 +52,7 @@ import {
   startSubpath,
   toFrame,
   toggleSmooth,
+  turnIntoCorners,
   writeLayer,
 } from "./vector-edit-model.ts";
 
@@ -220,6 +224,56 @@ export const reloadIfChanged = () => {
       selected: new Set(),
     });
   }
+};
+
+/** The corners of the open vector drawn rounded. */
+export const roundedCornersOf = () =>
+  roundedCorners(useVectorEdit.getState().layers);
+
+/** Selects `corners` in the open vector; false when there are none. */
+const selectCorners = (corners: Set<string>): boolean => {
+  if (corners.size === 0) {
+    return false;
+  }
+  useVectorEdit.setState({ selected: corners });
+  return true;
+};
+
+/** Selects every corner of the open vector drawn rounded; false when it has none. */
+export const selectRoundedCorners = () => selectCorners(roundedCornersOf());
+
+/** The corners drawn with a selected corner's radius, within half a pixel. */
+export const sameRadiusCorners = () => {
+  const { layers, selected } = useVectorEdit.getState();
+  return cornersWithRadius(layers, selected);
+};
+
+/** Selects the corners drawn with a selected corner's radius; false when none is selected. */
+export const selectCornersWithRadius = () => selectCorners(sameRadiusCorners());
+
+/** What Turn into rounded corners would do now: to the selected points' curves, else all. */
+export const cornersToTurn = () => {
+  const { layers, selected } = useVectorEdit.getState();
+  return turnIntoCorners(layers, selected);
+};
+
+/**
+ * Turns each curve that draws a rounded corner into a corner point with its radius, as one undo
+ * step, and says how many it turned; false when none does.
+ */
+export const turnCurvesIntoCorners = (): boolean => {
+  const { layers, selected, turned } = cornersToTurn();
+  if (turned === 0) {
+    return false;
+  }
+  useVectorEdit.setState({ layers, selected });
+  commitLayers(layers, "Turn into rounded corners");
+  toast(
+    turned === 1
+      ? "Turned 1 curve into a rounded corner"
+      : `Turned ${turned} curves into rounded corners`
+  );
+  return true;
 };
 
 export const setEditTool = (tool: EditTool) => {
@@ -611,4 +665,16 @@ export const doubleClickVectorEdit = (p: Point) => {
     return;
   }
   leaveVectorEdit();
+};
+
+/**
+ * A right-click on the open vector: the point under it is selected first, unless it already is,
+ * so the menu's actions take the point that was clicked.
+ */
+export const pointForMenu = (p: Point) => {
+  const { layers, selected } = useVectorEdit.getState();
+  const point = pointUnder(layers, p);
+  if (point && !selected.has(keyOf(point))) {
+    useVectorEdit.setState({ selected: new Set([keyOf(point)]) });
+  }
 };

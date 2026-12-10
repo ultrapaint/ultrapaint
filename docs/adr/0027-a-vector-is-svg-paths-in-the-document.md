@@ -23,8 +23,12 @@ read is kept as written and drawn, but not edited.
 A rectangle, ellipse, line, polygon or star drawn with its tool is a vector with a `shape` (its
 kind, a polygon's sides, a star's points and ratio) and no `paths`: it is drawn from its box, so
 resizing it keeps it a rectangle and the inspector edits its sides or points. Moving one of its
-points makes it its paths, for good. `radius` rounds every sharp corner of a vector; a path's
-`corners` sets one point's radius over it, by the point's index in `d` counted across subpaths.
+points makes it its paths, for good. `radius` rounds every corner of a vector between two
+straight segments; a path's `corners` sets one point's radius over it, by the point's index in `d`
+counted across subpaths. A point next to a curve is drawn as it is, so its corner is never rounded
+twice, and the radius stays round when the vector is resized. Flattening a rounded corner writes it
+as a curve; the editor never turns curves back into corners on its own, so a vector drawn before
+keeps its look.
 
 ## Combining keeps its shapes, and flattening makes them paths
 
@@ -61,6 +65,16 @@ click outside or another selection leaves. The Pen tool draws a new vector anywh
 or in a frame: a click a corner, a drag a smooth point, the first point closing it into a filled
 shape.
 
+In edit mode every rounded corner shows its radius on the canvas, out from the corner; where two
+labels would overlap, the selected corner's stays. The Radius field is off on a point next to a
+curve, the reason on hover; on corners of mixed radii it sets one radius as one undo step. *Select
+corners with this radius* selects the corners within half a pixel of a selected corner's radius,
+and *Select rounded corners* every rounded one. *Turn into rounded corners* turns the curves that
+draw a rounded corner (the selected points', else the whole vector's) back into a corner point with
+its radius, only where the drawing moves less than half a pixel, as one undo step, and says how
+many it turned; the inspector shows it under Radius only when it would turn one. The three are in
+edit mode's context menu and the command palette, not in the toolbar.
+
 ## SVG comes in as vectors, or stays a picture and says why
 
 An SVG image becomes vectors by *Edit as vector*, fitted to the image's box as the image drew it,
@@ -82,5 +96,8 @@ it goes somewhere the design system is not. The code a design gives writes a vec
 
 There is no tool for vectors: an agent inserts a vector with its path data through
 `apply_operations`, and uses `combine` and `flatten` like any other operation, as its description
-lists them and the document format describes the vector. An ask made while points are selected carries them, by path and index, so
-"round this corner" names the point.
+lists them and the document format describes the vector. `cornersFromCurves` turns a flattened
+vector's corners drawn as curves back into points with a radius, as *Turn into rounded corners*
+does, on the points it names or every one; the document format describes it with `corners`. An
+ask made while points are selected carries them, by path and index, so "round this corner" names
+the point.

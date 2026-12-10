@@ -41,6 +41,7 @@ export const stepFor = (
 
 export const NumberField = ({
   className,
+  disabled = false,
   fine,
   label,
   max,
@@ -54,6 +55,8 @@ export const NumberField = ({
   value,
 }: {
   className?: string;
+  /** Off: nothing typed or scrubbed; `title` says why. */
+  disabled?: boolean;
   /** The Alt step and the precision a value is kept at; a tenth of `step` when absent. */
   fine?: number;
   /** The scrub handle before the value: a letter or an icon. */
@@ -122,6 +125,7 @@ export const NumberField = ({
     <div
       className={cn(
         "flex h-7 min-w-0 flex-1 items-center rounded-md border border-input bg-muted font-body transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover",
+        disabled && "opacity-50 hover:border-input",
         className
       )}
       title={title}
@@ -129,7 +133,10 @@ export const NumberField = ({
       {/* A drag on the label scrubs; the keyboard steps from the field itself. */}
       <span
         aria-hidden
-        className="flex h-full shrink-0 cursor-ew-resize touch-none select-none items-center pr-1 pl-2 text-muted-foreground"
+        className={cn(
+          "flex h-full shrink-0 touch-none select-none items-center pr-1 pl-2 text-muted-foreground",
+          !disabled && "cursor-ew-resize"
+        )}
         data-scrub
         onPointerCancel={() => {
           drag.current = null;
@@ -137,6 +144,9 @@ export const NumberField = ({
         }}
         onPointerDown={(e) => {
           e.preventDefault();
+          if (disabled) {
+            return;
+          }
           e.currentTarget.setPointerCapture?.(e.pointerId);
           drag.current = { reached: base(), x: e.clientX };
         }}
@@ -170,6 +180,7 @@ export const NumberField = ({
       <input
         aria-label={title}
         className="h-full w-full min-w-0 bg-transparent pr-1 tabular-nums outline-none placeholder:text-muted-foreground"
+        disabled={disabled}
         inputMode="decimal"
         onBlur={commitTyped}
         onChange={(e) => setTyped(e.target.value)}

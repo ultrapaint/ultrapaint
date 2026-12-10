@@ -429,7 +429,7 @@ export type ShapeKind = typeof ShapeKind.Type;
 export interface VectorPath {
   /**
    * Corner radii by the point's index in `d` (counted across its subpaths from 0), over the
-   * vector's `radius`.
+   * vector's `radius`. Only a point between two straight segments is rounded.
    */
   readonly corners?: { readonly [point: string]: number } | undefined;
   readonly d: string;
@@ -753,7 +753,7 @@ const vectorPaint = {
   radius: Schema.optional(
     Schema.Finite.annotate({
       description:
-        "Rounds every sharp corner of its paths by this many pixels, kept round when the vector is resized; a path's `corners` set a point's own.",
+        "Rounds each point of its paths between two straight segments by this many pixels, kept round when the vector is resized; a path's `corners` set a point's own. A curve is drawn as it is. To even a mark, give alike corners one radius: this one, with no `corners` of their own.",
     })
   ),
   stroke: Schema.optional(Color),
@@ -767,7 +767,12 @@ const vectorPaint = {
 };
 
 const VectorPathSchema = Schema.Struct({
-  corners: Schema.optional(Schema.Record(Schema.String, Schema.Finite)),
+  corners: Schema.optional(
+    Schema.Record(Schema.String, Schema.Finite).annotate({
+      description:
+        'A point\'s own radius in pixels, over the vector\'s radius, by its index in d (across its subpaths from 0): {"2": 8}. Rounds only a point between two straight segments. Corners drawn as curves (flattened, or from an SVG) are made points with a radius again by the operation {op:"cornersFromCurves", id, points?:[{path, point}]}: each curve that draws a round corner within half a pixel, of those points or of the whole vector.',
+    })
+  ),
   d: Schema.String.annotate({
     description:
       'SVG path data: "M0 0L24 0L24 24Z". Lines, cubic and quadratic curves and arcs.',
@@ -962,6 +967,18 @@ export const DocOp = Schema.Union([
   }),
   /** Replaces a vector by one vector of the paths it draws: a combined one's result, a shape's paths. */
   Schema.Struct({ id: Schema.String, op: Schema.Literal("flatten") }),
+  /**
+   * Turns each curve of a vector's paths that draws a rounded corner, within half a pixel, back
+   * into a corner point with its radius in the path's `corners`: those with one of `points` on
+   * them, else all of them. Every other curve is left as it was.
+   */
+  Schema.Struct({
+    id: Schema.String,
+    op: Schema.Literal("cornersFromCurves"),
+    points: Schema.optional(
+      Schema.Array(Schema.Struct({ path: Schema.Int, point: Schema.Int }))
+    ),
+  }),
 ]);
 export type DocOp = typeof DocOp.Type;
 
