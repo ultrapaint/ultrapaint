@@ -1,9 +1,9 @@
 /**
  * The editor's own colours (ADR 0013), made the way a design system's are from a background: the
- * page's colour, the primary and a contrast make every role. A look gives the light theme and the
- * dark one each their own three: one of the looks the editor offers, or the person's own, from
+ * page's colour, the primary and a contrast make every role. A colour preset gives the light theme and the
+ * dark one each their own three: one of the colour presets the editor offers, or the person's own, from
  * Settings › Appearance, made in the browser as they change (`state/preferences.ts`). `theme.css`
- * holds the default look, written by `pnpm --filter @ultrapaint/web theme`; a test holds the two
+ * holds the default colour preset, written by `pnpm --filter @ultrapaint/web theme`; a test holds the two
  * equal. The canvas's own colours (a selection, an agent, the boards) are not made here: they are
  * the canvas's language, never the panels'.
  */
@@ -43,34 +43,35 @@ type Theme = "light" | "dark";
 const THEMES = ["light", "dark"] as const;
 
 /** One theme's three choices: the page's colour, the accent (the primary) and the contrast. */
-export interface LookTheme {
+export interface ColorPresetTheme {
   readonly accent: string;
   readonly background: string;
   readonly contrast: number;
 }
 
 /** The editor's colours: each theme's three choices. */
-export type Look = Readonly<Record<Theme, LookTheme>>;
+export type ColorPreset = Readonly<Record<Theme, ColorPresetTheme>>;
 
-/** The looks the editor offers, each named for its colours. */
-export type LookId = "paper" | "graphite" | "moss" | "clay" | "tide";
+/** The colour presets the editor offers, each named for its colours. */
+export type ColorPresetId = "paper" | "graphite" | "moss" | "clay" | "tide";
 
-const both = (light: LookTheme, dark: Omit<LookTheme, "contrast">): Look => ({
+const both = (
+  light: ColorPresetTheme,
+  dark: Omit<ColorPresetTheme, "contrast">
+): ColorPreset => ({
   dark: { ...dark, contrast: light.contrast },
   light,
 });
 
 const ULTRAMARINE = "oklch(53% 0.21 263)";
 
-export const LOOKS: readonly {
-  readonly id: LookId;
+export const COLOR_PRESETS: readonly {
+  readonly id: ColorPresetId;
   readonly label: string;
-  readonly look: Look;
+  readonly colorPreset: ColorPreset;
 }[] = [
   {
-    id: "paper",
-    label: "Paper",
-    look: both(
+    colorPreset: both(
       {
         accent: ULTRAMARINE,
         background: "oklch(99% 0.002 75)",
@@ -78,11 +79,11 @@ export const LOOKS: readonly {
       },
       { accent: ULTRAMARINE, background: "oklch(17.5% 0.002 75)" }
     ),
+    id: "paper",
+    label: "Paper",
   },
   {
-    id: "graphite",
-    label: "Graphite",
-    look: both(
+    colorPreset: both(
       {
         accent: "oklch(21% 0.006 60)",
         background: "oklch(98.5% 0 0)",
@@ -90,11 +91,11 @@ export const LOOKS: readonly {
       },
       { accent: "oklch(93% 0.003 80)", background: "oklch(16% 0 0)" }
     ),
+    id: "graphite",
+    label: "Graphite",
   },
   {
-    id: "moss",
-    label: "Moss",
-    look: both(
+    colorPreset: both(
       {
         accent: "oklch(50% 0.13 150)",
         background: "oklch(97.8% 0.014 150)",
@@ -102,11 +103,11 @@ export const LOOKS: readonly {
       },
       { accent: "oklch(66% 0.14 155)", background: "oklch(21% 0.022 160)" }
     ),
+    id: "moss",
+    label: "Moss",
   },
   {
-    id: "clay",
-    label: "Clay",
-    look: both(
+    colorPreset: both(
       {
         accent: "oklch(54% 0.16 45)",
         background: "oklch(98% 0.014 60)",
@@ -114,11 +115,11 @@ export const LOOKS: readonly {
       },
       { accent: "oklch(68% 0.15 45)", background: "oklch(21% 0.02 45)" }
     ),
+    id: "clay",
+    label: "Clay",
   },
   {
-    id: "tide",
-    label: "Tide",
-    look: both(
+    colorPreset: both(
       {
         accent: "oklch(50% 0.1 195)",
         background: "oklch(97.8% 0.012 230)",
@@ -126,30 +127,33 @@ export const LOOKS: readonly {
       },
       { accent: "oklch(68% 0.11 200)", background: "oklch(21% 0.024 240)" }
     ),
+    id: "tide",
+    label: "Tide",
   },
 ];
 
-export const DEFAULT_LOOK: LookId = "paper";
+export const DEFAULT_COLOR_PRESET: ColorPresetId = "paper";
 
-/** A look the editor offers, by its id; the default's for any other. */
-export const lookOf = (id: string): Look =>
-  (LOOKS.find((l) => l.id === id) ?? LOOKS[0])?.look as Look;
+/** A colour preset the editor offers, by its id; the default's for any other. */
+export const colorPresetOf = (id: string): ColorPreset =>
+  (COLOR_PRESETS.find((l) => l.id === id) ?? COLOR_PRESETS[0])
+    ?.colorPreset as ColorPreset;
 
 /** A colour the editor reads: kept as it was written, else none. */
 const colorOf = (value: unknown): string | null =>
   typeof value === "string" && parseColor(value.trim()) ? value.trim() : null;
 
 /**
- * A look from what was kept: each theme's choices checked, any that is not one taken from the
- * default look. None when nothing kept is a look.
+ * A colour preset from what was kept: each theme's choices checked, any that is not one taken from the
+ * default colour preset. None when nothing kept is a colour preset.
  */
-export const keptLookOf = (value: unknown): Look | null => {
+export const keptColorPresetOf = (value: unknown): ColorPreset | null => {
   if (!value || typeof value !== "object") {
     return null;
   }
   const kept = value as Record<string, unknown>;
-  const fallback = lookOf(DEFAULT_LOOK);
-  const themeOf = (theme: Theme): LookTheme => {
+  const fallback = colorPresetOf(DEFAULT_COLOR_PRESET);
+  const themeOf = (theme: Theme): ColorPresetTheme => {
     const t = (kept[theme] ?? {}) as Record<string, unknown>;
     return {
       accent: colorOf(t.accent) ?? fallback[theme].accent,
@@ -166,8 +170,8 @@ const STATUSES: readonly ColorFamily[] = [
   { color: "oklch(60% 0.16 150)", kind: "status", name: "success" },
 ];
 
-/** The colour system one theme of a look is made from. */
-export const editorColorSystem = (t: LookTheme): ColorSystem => ({
+/** The colour system one theme of a colour preset is made from. */
+export const editorColorSystem = (t: ColorPresetTheme): ColorSystem => ({
   background: t.background,
   contrast: t.contrast,
   families: [
@@ -229,7 +233,7 @@ const made = new Map<string, EditorColors>();
  * both themes, the background's own and its twin; the theme asked for is taken. A dark theme
  * given a light page is drawn in the page's dark twin.
  */
-const colorsIn = (t: LookTheme, theme: Theme): EditorColors => {
+const colorsIn = (t: ColorPresetTheme, theme: Theme): EditorColors => {
   const key = `${theme} ${t.background} ${t.accent} ${t.contrast}`;
   const kept = made.get(key);
   if (kept) {
@@ -264,12 +268,12 @@ const colorsIn = (t: LookTheme, theme: Theme): EditorColors => {
   return colors;
 };
 
-/** Every colour variable of the editor in each theme, for a look. */
+/** Every colour variable of the editor in each theme, for a colour preset. */
 export const editorColors = (
-  look: Look
+  colorPreset: ColorPreset
 ): Readonly<Record<Theme, EditorColors>> => ({
-  dark: colorsIn(look.dark, "dark"),
-  light: colorsIn(look.light, "light"),
+  dark: colorsIn(colorPreset.dark, "dark"),
+  light: colorsIn(colorPreset.light, "light"),
 });
 
 /** Where each theme's colours are declared: on the root and under `.dark`. */
@@ -297,20 +301,20 @@ const block = (selector: string, colors: EditorColors) => {
   return `${selector} {\n${lines.join("\n")}\n}\n`;
 };
 
-/** Every colour variable of the editor for a look, as a stylesheet. */
+/** Every colour variable of the editor for a colour preset, as a stylesheet. */
 export const editorColorsCss = (
-  look: Look,
+  colorPreset: ColorPreset,
   selectors: ThemeSelectors = PERSON_SELECTORS
 ): string => {
-  const colors = editorColors(look);
+  const colors = editorColors(colorPreset);
   return THEMES.map((theme) => block(selectors[theme], colors[theme])).join(
     "\n"
   );
 };
 
-/** `theme.css`: the default look, before the person's preferences. */
+/** `theme.css`: the default colour preset, before the person's preferences. */
 export const editorThemeCss = (): string =>
   [
     "/* Made from the editor's colour system by lib/editor-theme.ts: `pnpm --filter @ultrapaint/web theme` writes it again. */\n",
-    editorColorsCss(lookOf(DEFAULT_LOOK), DEFAULT_SELECTORS),
+    editorColorsCss(colorPresetOf(DEFAULT_COLOR_PRESET), DEFAULT_SELECTORS),
   ].join("\n");

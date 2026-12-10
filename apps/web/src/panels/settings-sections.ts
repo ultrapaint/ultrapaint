@@ -149,10 +149,10 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: "Theme",
   },
   {
-    id: "look",
+    id: "color-preset",
     section: "appearance",
     terms:
-      "colour color theme palette accent primary background contrast custom accessibility readable project team everyone me",
+      "colour color preset theme palette accent primary background contrast custom accessibility readable project team everyone me",
     title: "Colours",
   },
   {

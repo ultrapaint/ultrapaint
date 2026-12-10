@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { followPersonPreferences } from "./person-preferences.ts";
 import { DEFAULT_PREFERENCES, usePreferences } from "./preferences.ts";
-import { usePersonalLooks } from "./project-looks.ts";
+import { usePersonalColorPresets } from "./project-color-presets.ts";
 import { useSendKey } from "./send-key.ts";
 import { followServer } from "./server-data.ts";
 import { useTheme } from "./theme.ts";
@@ -49,14 +49,18 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
   it("takes what the profile holds as the editor starts, in a page that kept nothing", async () => {
     fakeApi.respond("profile.get", () => ({
       preferences: {
-        appearance: { agentsAtWork: "calm", look: "moss", textSize: "large" },
+        appearance: {
+          agentsAtWork: "calm",
+          colorPreset: "moss",
+          textSize: "large",
+        },
         sendKey: "modEnter",
         theme: "dark",
       },
     }));
     start();
     await vi.waitFor(() => expect(useTheme.getState().preference).toBe("dark"));
-    expect(usePreferences.getState().look).toBe("moss");
+    expect(usePreferences.getState().colorPreset).toBe("moss");
     expect(usePreferences.getState().textSize).toBe("large");
     expect(usePreferences.getState().agentsAtWork).toBe("calm");
     expect(useSendKey.getState().sendKey).toBe("modEnter");
@@ -80,11 +84,11 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(useTheme.getState().preference).toBe("light");
     expect(saves()).toEqual([{ theme: "light" }]);
-    usePreferences.getState().set("look", "clay");
+    usePreferences.getState().set("colorPreset", "clay");
     usePreferences.getState().set("textSize", "small");
     await vi.advanceTimersByTimeAsync(1000);
     expect(saves().at(-1)).toMatchObject({
-      appearance: { look: "clay", textSize: "small" },
+      appearance: { colorPreset: "clay", textSize: "small" },
       theme: "light",
     });
     expect(saves()).toHaveLength(2);
@@ -105,30 +109,30 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
     });
   });
 
-  it("takes the looks the person picked for one project, each under its project's name (ADR 0013)", async () => {
+  it("takes the colorPresets the person picked for one project, each under its project's name (ADR 0013)", async () => {
     fakeApi.respond("profile.get", () => ({
       preferences: {
-        "editorColors:/a": { look: "clay" },
-        "editorColors:/b": { look: "plaid" },
+        "editorColors:/a": { colorPreset: "clay" },
+        "editorColors:/b": { colorPreset: "plaid" },
       },
     }));
     start();
     await vi.waitFor(() =>
-      expect(usePersonalLooks.getState().byProject["/a"]).toEqual({
-        customLook: null,
-        look: "clay",
+      expect(usePersonalColorPresets.getState().byProject["/a"]).toEqual({
+        colorPreset: "clay",
+        customColorPreset: null,
       })
     );
-    expect(usePersonalLooks.getState().byProject["/b"]).toBeNull();
+    expect(usePersonalColorPresets.getState().byProject["/b"]).toBeNull();
   });
 
   it("drops what it can't read", async () => {
     fakeApi.respond("profile.get", () => ({
-      preferences: { appearance: { look: "plaid" }, theme: 3 },
+      preferences: { appearance: { colorPreset: "plaid" }, theme: 3 },
     }));
     start();
     await vi.advanceTimersByTimeAsync(10);
     expect(useTheme.getState().preference).toBe("system");
-    expect(usePreferences.getState().look).toBe("paper");
+    expect(usePreferences.getState().colorPreset).toBe("paper");
   });
 });

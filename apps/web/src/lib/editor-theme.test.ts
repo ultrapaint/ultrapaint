@@ -2,18 +2,18 @@ import { readFileSync } from "node:fs";
 import { contrastRatio } from "@ultrapaint/contracts/token-value";
 import { describe, expect, it } from "vitest";
 import {
+  COLOR_PRESETS,
+  type ColorPreset,
+  colorPresetOf,
   EDITOR_CONTRAST,
   editorColors,
   editorColorsCss,
   editorThemeCss,
-  LOOKS,
-  type Look,
-  lookOf,
 } from "./editor-theme.ts";
 
 /** Paper at one contrast in both themes. */
-const paperAt = (contrast: number): Look => {
-  const paper = lookOf("paper");
+const paperAt = (contrast: number): ColorPreset => {
+  const paper = colorPresetOf("paper");
   return {
     dark: { ...paper.dark, contrast },
     light: { ...paper.light, contrast },
@@ -67,14 +67,14 @@ describe("the editor's colours", () => {
   });
 
   it("are written over theme.css's by the person's, whichever comes first", () => {
-    const css = editorColorsCss(lookOf("tide"));
+    const css = editorColorsCss(colorPresetOf("tide"));
     expect(css).toContain("html:root:not(.dark) {");
     expect(css).toContain("html:root.dark {");
   });
 
-  it("make every look's text read in three levels, its accent the primary with its text readable on it", () => {
-    for (const { look } of LOOKS) {
-      for (const c of Object.values(editorColors(look))) {
+  it("make every colorPreset's text read in three levels, its accent the primary with its text readable on it", () => {
+    for (const { colorPreset } of COLOR_PRESETS) {
+      for (const c of Object.values(editorColors(colorPreset))) {
         const on = (text: string) => contrastRatio(text, c.background) ?? 0;
         expect(on(c.foreground)).toBeGreaterThanOrEqual(10);
         expect(on(c["muted-foreground"])).toBeGreaterThanOrEqual(4.5);
@@ -88,7 +88,7 @@ describe("the editor's colours", () => {
   });
 
   it("draw a dark theme given a light page in the page's dark twin", () => {
-    const paper = lookOf("paper");
+    const paper = colorPresetOf("paper");
     const { dark } = editorColors({
       ...paper,
       dark: { ...paper.dark, background: paper.light.background },
