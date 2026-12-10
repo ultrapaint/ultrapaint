@@ -34,8 +34,24 @@ updates through electron-updater; a deb, or a copy that cannot replace itself, i
 hand, saying why. About says only what its own check found (`UpdateCheck`): "Up to date" never
 stands for a check that failed or never ran.
 
-A release's notes end at `<!-- install -->`: what comes before is what the app shows, written by
-`scripts/release-notes.ts` from the `feat:` and `fix:` commits since the last release.
+## A release's notes are its highlights, from CHANGELOG.md, checked before tagging
+
+A release's notes end at `<!-- install -->`: what comes before is what the app's update card
+shows, and the GitHub release above its install instructions. It is the version's section of
+`CHANGELOG.md`, one to five highlights of a bold name and one sentence each, then two lines the
+workflow writes: "Plus N more fixes and improvements." (the `feat:` and `fix:` commits that change
+the app, less the highlights, left out at none) and "N changes since v<previous>", linked to the
+comparison of the two tags. The agent that raises the version drafts the section in the release
+pull request from `scripts/release-notes.ts draft` and the pull requests merged since; the
+maintainer edits it there, and merging approves it. The workflow checks the section's shape as it
+reads the version, before it tags, and refuses a version whose section is missing or out of shape:
+there is no fallback to the commit list, which reads as a wall nobody reads, and a release
+published before the highlights keeps its notes.
+
+Not a line from every `feat:` pull request (parallel branches conflict on one file, and it lists
+rather than chooses), nor text typed into the workflow or edited on the draft release (unreviewed,
+and kept nowhere), nor free Markdown or a structured file the workflow renders (the card's shape
+would depend on who drafts it, or need a format of its own).
 
 ## The command is published to npm as `ultrapaint`
 

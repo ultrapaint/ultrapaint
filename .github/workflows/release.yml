@@ -46,12 +46,18 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # The version, and its highlights in CHANGELOG.md, checked before anything is tagged: a
+      # release never ships without them (ADR 0006).
       - name: Read the version
         id: version
         run: |
           version=$(node -p "require('./package.json').version")
           if git rev-parse --verify --quiet "refs/tags/v$version" >/dev/null; then
             echo "::error::v$version is already released; raise package.json's version in a PR first"
+            exit 1
+          fi
+          if ! problems=$(node scripts/release-notes.ts check "$version" 2>&1); then
+            while IFS= read -r problem; do echo "::error::$problem"; done <<< "$problems"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -83,12 +89,13 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         # A draft until the desktop app is attached: nothing updates to a release without it.
         # The package twice: by its version, and as `ultrapaint.tgz`, which `releases/latest/download/`
-        # always finds. The notes: what the release brings, from the commits since the previous
-        # one, which the desktop app shows (ADR 0006); after the install mark, how to install it.
+        # always finds. The notes: the version's highlights from CHANGELOG.md, then how many more
+        # changes it holds and a link to them all, which the desktop app shows (ADR 0006); after
+        # the install mark, how to install it.
         run: |
           cp "dist/ultrapaint-$VERSION.tgz" dist/ultrapaint.tgz
           previous=$(git describe --tags --abbrev=0 "v$VERSION^" 2>/dev/null || true)
-          node scripts/release-notes.ts "$previous" "v$VERSION" > "$RUNNER_TEMP/notes.md"
+          node scripts/release-notes.ts notes "$previous" "v$VERSION" > "$RUNNER_TEMP/notes.md"
           cat >> "$RUNNER_TEMP/notes.md" <<NOTES
 
           **The command** needs Node.js 24 or newer. Run it in any repository with \`npx ultrapaint\`, or install it:
