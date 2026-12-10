@@ -145,23 +145,18 @@ const chooseVariant = (value: string) => {
 };
 
 describe("a system component's colour variables, in its look (ADR 0013)", () => {
-  it("lists the variables every variant reads, its default member's with them, each showing the role it points at", () => {
-    expect(rows()).toEqual([
-      ["Text", "accent"],
+  it("lists every variable of the component, whichever variant is picked, each showing the role it points at", () => {
+    const all = [
       ["Fill", "primary"],
+      ["Text", "accent"],
       ["Fill hover", "color-primary-hover"],
-    ]);
-  });
-
-  it("lists a member's own variables when that member is picked, named without it", () => {
+      ["Destructive fill", "color-destructive"],
+      ["Destructive text", "color-destructive-foreground"],
+    ];
+    expect(rows().slice(0, 5)).toEqual(all);
+    expect(rows().map(([label]) => label)).toContain("Outline border");
     chooseVariant("variant=outline");
-    expect(rows().map(([label]) => label)).toEqual([
-      "Border",
-      "Text",
-      "Fill",
-      "Text hover",
-      "Fill hover",
-    ]);
+    expect(rows().slice(0, 5)).toEqual(all);
   });
 
   it("points a variable at the token picked, for every part that reads it", () => {
@@ -207,12 +202,12 @@ describe("a colour field of a system component's look (ADR 0013)", () => {
 });
 
 describe("a colour variable's label", () => {
-  it("leaves out the component's name and the member's", () => {
-    expect(
-      variableLabel("radio-group-border-checked", "RadioGroup", undefined)
-    ).toBe("Border checked");
-    expect(
-      variableLabel("button-outline-fill-hover", "Button", "outline")
-    ).toBe("Fill hover");
+  it("leaves out the component's name", () => {
+    expect(variableLabel("radio-group-border-checked", "RadioGroup")).toBe(
+      "Border checked"
+    );
+    expect(variableLabel("button-outline-fill-hover", "Button")).toBe(
+      "Outline fill hover"
+    );
   });
 });
