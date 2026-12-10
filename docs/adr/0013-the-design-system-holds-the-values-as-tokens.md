@@ -218,12 +218,15 @@ code) is brought onto the roles by an agent the person sends, from a prompt the 
 inspector drafts (ADR 0002).
 
 The editor's own colours are made the same way, by a colour system of its own on the Linear
-template (`apps/web/src/lib/editor-theme.ts`): a warm off-white background, the person's accent
-as the primary, the danger, warning and success statuses, and the person's contrast, 35 unless
-they move it, from 20 to 100 (Settings › Appearance). The browser makes both themes' roles from
-the two as the person changes them, and draws them over `apps/web/src/theme.css`, which holds the
-default accent at 35 only: `pnpm --filter @ultrapaint/web theme` writes it, and a test keeps it
-equal to what the system makes. The browser keeps the last colours it drew and draws them again
+template (`apps/web/src/lib/editor-theme.ts`), once for each theme: the theme's background, its
+accent as the primary, the danger, warning and success statuses, and its contrast, from 20 to
+100. The three for light and the three for dark are a **look**, picked under Colours in Settings ›
+Appearance: Paper (a warm off-white and ultramarine, 35, the default), Graphite, Moss, Clay and
+Tide, or Custom, the person's own six, which starts as a copy of the look they were on. An accent
+picked before looks existed, or Increase contrast turned on, is kept as a Custom look on Paper's
+backgrounds. The browser makes both themes' roles as the person changes them, and draws them over
+`apps/web/src/theme.css`, which holds Paper only: `pnpm --filter @ultrapaint/web theme` writes
+it, and a test keeps it equal to what the system makes. The browser keeps the last colours it drew and draws them again
 before the editor's code loads, so a reload starts in the person's colours. `styles.css` keeps
 only the canvas's own colours. The chrome's text has three levels, the foreground,
 `muted-foreground` and `faint-foreground`, each its role's colour rather than an opacity of

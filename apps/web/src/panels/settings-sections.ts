@@ -149,10 +149,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: "Theme",
   },
   {
-    id: "accent",
+    id: "look",
     section: "appearance",
-    terms: "colour color primary highlight",
-    title: "Accent",
+    terms:
+      "colour color theme palette accent primary background contrast custom accessibility readable",
+    title: "Colours",
   },
   {
     id: "grid",
@@ -183,12 +184,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     section: "appearance",
     terms: "font size zoom larger smaller",
     title: "Text size",
-  },
-  {
-    id: "contrast",
-    section: "appearance",
-    terms: "accessibility increase muted text borders edges readable",
-    title: "Contrast",
   },
   {
     id: "motion",
