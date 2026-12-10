@@ -59,13 +59,19 @@ const open = (
   const body = host.shadowRoot?.querySelector(
     `[${BODY_ATTRIBUTE}]`
   ) as HTMLElement;
-  /** The editor draws the frame; `code` is what its renderer does meanwhile. */
-  const draw = (code: Parameters<typeof page>[0]) => {
+  /**
+   * The editor draws the frame, a page's or a node's on the canvas (`fit`); `code` is what its
+   * renderer does meanwhile.
+   */
+  const draw = (
+    code: Parameters<typeof page>[0],
+    mode: "fit" | "page" = "page"
+  ) => {
     page(code);
     runtime.render({
       defaults: { theme },
       designSystem: null,
-      mode: "page",
+      mode,
       renderId: 1,
       root: null,
     });
@@ -97,6 +103,19 @@ describe("a still frame (ADR 0008)", () => {
     runtime.show({ interactive: true, still: false });
     expect(host.hasAttribute("data-ed-still")).toBe(true);
   });
+
+  it("does not scroll while it is a picture, and scrolls again once it is not still", () => {
+    const { host, runtime } = open("still", "light", { still: true });
+    expect(getComputedStyle(host).overflow).toBe("hidden");
+    runtime.show({ interactive: true, still: false });
+    expect(getComputedStyle(host).overflow).toBe("auto");
+  });
+
+  it("shows all it draws as a node on the canvas, even while still", () => {
+    const { draw, host } = open("node", "light", { still: true });
+    draw(() => undefined, "fit");
+    expect(getComputedStyle(host).overflow).toBe("visible");
+  });
 });
 
 const key = (target: EventTarget) =>
@@ -118,15 +137,8 @@ describe("a frame's body", () => {
   });
 
   it("is its content's size in a frame drawn at its content's size", () => {
-    const { body, runtime } = open("a", "light");
-    page(() => undefined);
-    runtime.render({
-      defaults: { theme: "light" },
-      designSystem: null,
-      mode: "fit",
-      renderId: 1,
-      root: null,
-    });
+    const { body, draw } = open("a", "light");
+    draw(() => undefined, "fit");
     const style = getComputedStyle(body);
     expect(style.display).toBe("block");
     expect(style.minHeight).toBe("0");
