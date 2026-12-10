@@ -172,14 +172,22 @@ export const Row = ({
   children,
   fields,
   label,
+  top = false,
 }: {
   children: ReactNode;
   /** The node's fields the row sets, marked where the instance overrides them (ADR 0015). */
   fields?: readonly string[];
   label?: string;
+  /** The label on the field's first line, for a field of several lines. */
+  top?: boolean;
 }) => (
-  <div className="grid min-h-7 grid-cols-[72px_minmax(0,1fr)] items-center gap-x-2">
-    <div className="flex min-w-0 items-center gap-0.5">
+  <div
+    className={cn(
+      "grid min-h-7 grid-cols-[72px_minmax(0,1fr)] gap-x-2",
+      top ? "items-start" : "items-center"
+    )}
+  >
+    <div className={cn("flex min-w-0 items-center gap-0.5", top && "h-7")}>
       <CutText className="truncate font-body-small text-muted-foreground">
         {label}
       </CutText>
