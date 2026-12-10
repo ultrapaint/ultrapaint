@@ -9,7 +9,10 @@ import {
   type TaskRequest,
   taskPurpose,
 } from "@ultrapaint/contracts/tasks";
-import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
+import type {
+  PromptAttachment,
+  ThreadPurpose,
+} from "@ultrapaint/contracts/threads";
 import { api } from "../state/connection.ts";
 import { setDraft } from "../state/drafts.ts";
 import { showLeftPanel } from "../state/panels.ts";
@@ -56,24 +59,38 @@ export const startTask = (request: TaskRequest) =>
 /** Opens a thread with `/init` in its composer, for the user to send. */
 export const startInit = () => startTask({ _tag: "Init" });
 
+/** What a task run for the person carries beside its command, and the chat it was sent from. */
+export interface RunOptions {
+  /** What the person attached, sent with the task as context. */
+  readonly attachments?: readonly PromptAttachment[];
+  /** The chat the person sent it from, which gets a line linking to the new one (ADR 0021). */
+  readonly from?: string;
+}
+
 /**
  * Runs a task at once in a new chat named `title`, opened in the left panel: what the editor
  * starts for the person rather than drafts for them, as making the design system from the code
  * (ADR 0007). The chat stays in the Agents list to read back and continue. A task the chat could
- * not be sent is left in its composer, as its command, for the person to send again.
+ * not be sent is left in its composer, as its command, for the person to send again. The new
+ * chat, or null when none could be made.
  */
-export const runTask = async (request: TaskRequest, title: string) => {
+export const runTask = async (
+  request: TaskRequest,
+  title: string,
+  { attachments = [], from }: RunOptions = {}
+): Promise<string | null> => {
   let chat: string | null = null;
   try {
     const purpose = taskPurpose(request);
     const thread = await api().request("threads.create", {
+      ...(from !== undefined && { from }),
       ...(purpose === "implement" && { purpose }),
       title,
     });
     chat = thread.id;
     await showLeftPanel({ chat: thread });
     await api().request("threads.prompt", {
-      attachments: [],
+      attachments: [...attachments],
       text: commandOf(request),
       threadId: thread.id,
     });
@@ -83,21 +100,23 @@ export const runTask = async (request: TaskRequest, title: string) => {
       setDraft(chat, (current) => current || commandOf(request));
     }
   }
+  return chat;
 };
 
 /**
  * Runs a task at once in a chat already there, opened in the left panel: what the person pressed
- * for a chat that has its context, as Try again on a variation that failed (ADR 0021). A chat at
- * work takes it when its turn is over.
+ * for a chat that has its context, as Try again on a variation that failed (ADR 0021), or sent
+ * from its composer with what they attached. A chat at work takes it when its turn is over.
  */
 export const runTaskIn = async (
   threadId: string,
-  request: TaskRequest
+  request: TaskRequest,
+  attachments: readonly PromptAttachment[] = []
 ): Promise<boolean> => {
   try {
     await showLeftPanel({ chat: threadId });
     await api().request("threads.prompt", {
-      attachments: [],
+      attachments: [...attachments],
       text: commandOf(request),
       threadId,
     });

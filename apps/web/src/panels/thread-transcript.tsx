@@ -483,6 +483,31 @@ const Plan = ({ item }: { item: PlanItem }) => (
 );
 
 /**
+ * A line across the thread: an agent switched to, or a chat started from this one (a Fresh
+ * round's, ADR 0021), which the line opens while the chat is there.
+ */
+const StatusLine = ({ chat, text }: { chat?: string; text: string }) => {
+  const known = useAgents((s) => s.threads.some((t) => t.id === chat));
+  return (
+    <Marker className="py-1" variant="separator">
+      <MarkerContent>
+        {chat !== undefined && known ? (
+          <button
+            className="rounded-sm underline decoration-muted-foreground/40 underline-offset-3 outline-none transition-colors duration-100 hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => openChat(chat)}
+            type="button"
+          >
+            {text}
+          </button>
+        ) : (
+          text
+        )}
+      </MarkerContent>
+    </Marker>
+  );
+};
+
+/**
  * Which chat sent a prompt (ADR 0002), at the prompt's right: its title opens it, or, when that
  * chat was deleted, says the title it had.
  */
@@ -599,11 +624,7 @@ export const Item = ({
     case "question":
       return isOpenQuestion(item) ? null : <QuestionRecord item={item} />;
     case "status":
-      return (
-        <Marker className="py-1" variant="separator">
-          <MarkerContent>{item.text}</MarkerContent>
-        </Marker>
-      );
+      return <StatusLine chat={item.chat} text={item.text} />;
     // The end of a turn is laid out by the thread, which knows when the turn began.
     case "turn_end":
       return null;

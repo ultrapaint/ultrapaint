@@ -32,6 +32,7 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useId,
   useMemo,
@@ -63,8 +64,15 @@ import { composerBox, composerText } from "../components/composer-style.ts";
 import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
+import { type StartFrom, takesForMore } from "../lib/ask-variations.ts";
 import { pastedImages, sizeLabel } from "../lib/attach-files.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
+import {
+  sendRounds,
+  sendsRounds,
+  useChatStart,
+  useRoundCount,
+} from "../lib/chat-rounds.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import { chordLabel } from "../lib/keys.ts";
 import { threadView } from "../lib/thread-view.ts";
@@ -232,6 +240,12 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const stopping = isStopping(thread.status);
   const answering = useAnswering(thread.id);
   const menu = useCommandMenu(thread, text, setText, answering === null);
+  // At Different or Fresh a prompt is rounds of variations on what it attaches (ADR 0021); an
+  // edited queued prompt stays a prompt.
+  const start = useChatStart(thread);
+  const asRounds = !editing && sendsRounds(start, text);
+  const chipRounds = useRoundCount(chips);
+  const roundCount = asRounds ? chipRounds : 0;
 
   // While the agent works, what is sent goes into its turn or waits in the thread's queue, as the
   // send key does, or the other way with `alternate` (ADR 0019). A queued prompt being edited is
@@ -244,6 +258,10 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     const editedId = edit?.id;
     lastAlternate.current = alternate;
     if (busy) {
+      return;
+    }
+    if (asRounds) {
+      await sendAsRounds(sent);
       return;
     }
     if (!sent.trim()) {
@@ -269,6 +287,32 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           : null
       );
       await sendOrUpdate(sent, attachments, sentChips, alternate, editedId);
+    } catch (error) {
+      failedWith(error);
+    }
+    setBusy(false);
+  };
+
+  // The prompt as rounds, its words what should vary (they may be left to the agent); with
+  // nothing to vary attached, the caret goes back to the prompt. Cleared once every round went.
+  const sendAsRounds = async (sent: string) => {
+    if (roundCount === 0) {
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setFailed(null);
+    const sentChips = chips;
+    try {
+      const shot = await collectAttachments(
+        [],
+        attachShot && page ? { frameId: shotFrame, name: page.name } : null
+      );
+      if (await sendRounds(thread, start, sent, sentChips, shot)) {
+        setText((current) => (current === sent ? "" : current));
+        clearChips(thread.id, sentChips);
+        setAttachShot(false);
+      }
     } catch (error) {
       failedWith(error);
     }
@@ -461,10 +505,11 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               ) : (
                 <SendButtons
                   busy={busy}
-                  canSend={Boolean(text.trim())}
+                  canSend={asRounds || Boolean(text.trim())}
                   editing={editing}
                   onSend={send}
                   onStop={cancel}
+                  rounds={asRounds ? { count: roundCount, start } : undefined}
                   running={running}
                   stopping={stopping}
                 />
@@ -472,7 +517,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             </div>
           </div>
         </FileDropBox>
-        <ComposerTray thread={thread} />
+        <ComposerTray field={field} thread={thread} />
       </div>
     </div>
   );
@@ -800,6 +845,26 @@ const useModifierHeld = () => {
 };
 
 /**
+ * What Send makes at Different or Fresh (ADR 0021): "Make 3 different variations of each", in
+ * this chat or a new one; what to attach while there is nothing to vary.
+ */
+const roundsLabelOf = ({ count, start }: RoundsToSend) => {
+  if (count === 0) {
+    return "Attach a page or a container to vary";
+  }
+  const takes = takesForMore();
+  const of = count > 1 ? " of each" : "";
+  const fresh = start.distance === "fresh";
+  return `Make ${takes} ${fresh ? "fresh" : "different"} variations${of} ${fresh ? "in a new chat" : "in this chat"}`;
+};
+
+/** The rounds a prompt is sent as: how many things it varies, and where they start from. */
+interface RoundsToSend {
+  readonly count: number;
+  readonly start: StartFrom;
+}
+
+/**
  * Send; while the agent works, Stop, and beside it Send now or Queue once there is something to
  * send (ADR 0019): what the send key does, the other a ⌘-click or the other chord away, the label
  * turning while ⌘ is held. Update while a queued prompt is being edited. One button at the
@@ -813,6 +878,7 @@ const SendButtons = ({
   editing,
   onSend,
   onStop,
+  rounds,
   running,
   stopping,
 }: {
@@ -821,6 +887,8 @@ const SendButtons = ({
   editing: boolean;
   onSend: (alternate: boolean) => void;
   onStop: () => void;
+  /** Set while Send makes rounds of variations rather than sending the prompt. */
+  rounds: RoundsToSend | undefined;
   running: boolean;
   /** The turn is being stopped: Queue is all there is. */
   stopping: boolean;
@@ -828,23 +896,17 @@ const SendButtons = ({
   const followUp = useSendKey((s) => s.followUp);
   const sendKey = useSendKey((s) => s.sendKey);
   const held = useModifierHeld();
-  const following = running && !editing && !stopping;
+  const following = running && !editing && !stopping && rounds === undefined;
   const now = following && held ? otherFollowUp(followUp) : followUp;
-  let label = "Send";
-  let icon = <ArrowUp />;
-  if (editing) {
-    label = "Update queued prompt";
-    icon = <Check />;
-  } else if (following) {
-    label = now === "steer" ? "Send now" : "Queue";
-    icon = now === "steer" ? <ArrowUp /> : <ListPlus />;
-  } else if (running) {
-    label = "Queue";
-    icon = <ListPlus />;
-  }
-  if (busy) {
-    icon = <Spinner />;
-  }
+  const nothingToVary = rounds?.count === 0;
+  const { icon: resting, label } = sendLookOf({
+    editing,
+    following,
+    now,
+    rounds,
+    running,
+  });
+  const icon = busy ? <Spinner /> : resting;
   return (
     <>
       {running ? <StopButton onStop={onStop} /> : null}
@@ -855,6 +917,9 @@ const SendButtons = ({
               <Button
                 aria-busy={busy}
                 aria-label={label}
+                // Disabled while there is nothing to vary, and still focusable to say what to attach.
+                disabled={nothingToVary}
+                focusableWhenDisabled={nothingToVary}
                 onClick={(e) => onSend(following && (e.metaKey || e.ctrlKey))}
                 size="icon"
               />
@@ -863,7 +928,7 @@ const SendButtons = ({
             {icon}
           </TooltipTrigger>
           <TooltipContent>
-            {label} <SendKeyHint />
+            {label} {nothingToVary ? null : <SendKeyHint />}
             {following ? (
               <span className="block text-muted-foreground">
                 {otherFollowUp(followUp) === "steer" ? "Send now" : "Queue"}{" "}
@@ -875,6 +940,37 @@ const SendButtons = ({
       )}
     </>
   );
+};
+
+/** What Send says and shows: the rounds it makes, the edit it updates, or how the prompt goes. */
+const sendLookOf = ({
+  editing,
+  following,
+  now,
+  rounds,
+  running,
+}: {
+  editing: boolean;
+  following: boolean;
+  now: FollowUp;
+  rounds: RoundsToSend | undefined;
+  running: boolean;
+}): { icon: ReactNode; label: string } => {
+  if (rounds) {
+    return { icon: <ArrowUp />, label: roundsLabelOf(rounds) };
+  }
+  if (editing) {
+    return { icon: <Check />, label: "Update queued prompt" };
+  }
+  if (following) {
+    return now === "steer"
+      ? { icon: <ArrowUp />, label: "Send now" }
+      : { icon: <ListPlus />, label: "Queue" };
+  }
+  if (running) {
+    return { icon: <ListPlus />, label: "Queue" };
+  }
+  return { icon: <ArrowUp />, label: "Send" };
 };
 
 const chipTitle = (chip: Chip) => {

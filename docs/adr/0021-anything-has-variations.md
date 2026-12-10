@@ -70,6 +70,16 @@ so Try again and Make more go on at the same distance, a Fresh round's in its ow
 editor saw it. Ask an agent offers Start from, and Keep at Fresh, beside the
 count for one page, container or instance, remembered in the browser as the count is.
 
+A design chat's composer tray offers Start from too, per chat while the editor is open, This design
+by default. This design sends the prompt as ever. At Different or Fresh, Send makes a round on
+each page, container and instance attached (a text, an image or a file goes with them as
+context), the words being what should vary, and its label names the count, the distance and where
+they go; with nothing of the kind attached it is disabled and says what to attach. Different
+rounds run in this chat. Fresh rounds run in one new chat in front, and this chat keeps a line
+that opens it (`threads.create`'s `from`, a `status` item's `chat`). A Fresh chat offers This
+design and Fresh, never Different, which would show it the original. A slash command is sent as
+typed.
+
 ## Variations are chosen beside their page, and choosing writes only on Use this
 
 There is one way to choose, for every kind of thing: the canvas lays the variations out beside the
