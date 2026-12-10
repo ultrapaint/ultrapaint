@@ -54,7 +54,7 @@ describe("the settings' search", () => {
     for (const id of ["grid", "comments", "scroll-wheel", "component-click"]) {
       expect(sectionOf(id)).toBe("canvas");
     }
-    expect(sectionOf("contrast")).toBe("appearance");
+    expect(sectionOf("look")).toBe("appearance");
   });
 
   it("names each setting once, in a section that exists", () => {

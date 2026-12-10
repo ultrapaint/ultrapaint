@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { EDITOR_CONTRAST, editorColorsCss } from "../lib/editor-theme.ts";
+import { editorColorsCss, type Look, lookOf } from "../lib/editor-theme.ts";
 import {
   type AgentsAtWork,
   agentSweeps,
   applyPreferences,
   DEFAULT_PREFERENCES,
+  lookNow,
   type Motion,
   readPreferences,
 } from "./preferences.ts";
@@ -20,12 +21,12 @@ describe("the person's preferences", () => {
     expect(
       readPreferences(
         JSON.stringify({
-          accent: "teal",
+          look: "moss",
           motion: "sideways",
           textSize: "large",
         })
       )
-    ).toEqual({ ...DEFAULT_PREFERENCES, accent: "teal", textSize: "large" });
+    ).toEqual({ ...DEFAULT_PREFERENCES, look: "moss", textSize: "large" });
   });
 
   it("keep how the chat list is grouped, By state when nothing or an unknown grouping was kept", () => {
@@ -48,34 +49,77 @@ describe("the person's preferences", () => {
     ).toBe("animated");
   });
 
-  it("keep a contrast from the slider's range, an older Increase contrast as the contrast it drew", () => {
-    const contrastOf = (contrast: unknown) =>
-      readPreferences(JSON.stringify({ contrast })).contrast;
-    expect(DEFAULT_PREFERENCES.contrast).toBe(EDITOR_CONTRAST.default);
-    expect(contrastOf(52)).toBe(52);
-    expect(contrastOf(true)).toBe(70);
-    expect(contrastOf(false)).toBe(EDITOR_CONTRAST.default);
-    expect(contrastOf(EDITOR_CONTRAST.min - 1)).toBe(EDITOR_CONTRAST.default);
-    expect(contrastOf(EDITOR_CONTRAST.max + 1)).toBe(EDITOR_CONTRAST.default);
+  it("draw Paper until another look is picked, and the person's own under Custom", () => {
+    expect(DEFAULT_PREFERENCES.look).toBe("paper");
+    expect(lookNow(DEFAULT_PREFERENCES)).toEqual(lookOf("paper"));
+    expect(lookNow({ customLook: null, look: "custom" })).toEqual(
+      lookOf("paper")
+    );
+    const own: Look = {
+      dark: { accent: "#7c3aed", background: "#101014", contrast: 50 },
+      light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
+    };
+    expect(lookNow({ customLook: own, look: "custom" })).toEqual(own);
+    expect(lookNow({ customLook: own, look: "moss" })).toEqual(lookOf("moss"));
   });
 
-  it("draw the text size and motion on the root, and the colours the accent and contrast make", () => {
-    const root = document.documentElement;
-    applyPreferences(
-      { ...DEFAULT_PREFERENCES, accent: "graphite", contrast: 60 },
-      root
+  it("keep the person's own look, each colour and contrast checked, the default's for one it can't read", () => {
+    const kept = readPreferences(
+      JSON.stringify({
+        customLook: {
+          dark: { accent: "plaid", background: "#101014", contrast: 500 },
+          light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
+        },
+        look: "custom",
+      })
     );
+    const paper = lookOf("paper");
+    expect(kept.look).toBe("custom");
+    expect(kept.customLook).toEqual({
+      dark: {
+        accent: paper.dark.accent,
+        background: "#101014",
+        contrast: paper.dark.contrast,
+      },
+      light: { accent: "#6d28d9", background: "#fafaff", contrast: 40 },
+    });
+    expect(readPreferences(JSON.stringify({ look: "custom" })).look).toBe(
+      "paper"
+    );
+  });
+
+  it("make an older accent or Increase contrast the person's own look, on Paper's backgrounds", () => {
+    const paper = lookOf("paper");
+    const teal = readPreferences(JSON.stringify({ accent: "teal" }));
+    expect(teal.look).toBe("custom");
+    expect(teal.customLook?.light).toEqual({
+      ...paper.light,
+      accent: "oklch(50% 0.1 195)",
+    });
+    const more = readPreferences(JSON.stringify({ contrast: true }));
+    expect(more.customLook?.light.contrast).toBe(70);
+    expect(more.customLook?.dark.contrast).toBe(70);
+    expect(
+      readPreferences(
+        JSON.stringify({ accent: "ultramarine", contrast: false })
+      )
+    ).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it("draw the text size and motion on the root, and the colours the look makes", () => {
+    const root = document.documentElement;
+    applyPreferences({ ...DEFAULT_PREFERENCES, look: "graphite" }, root);
     expect(root.dataset).toMatchObject({
       motion: "system",
       textSize: "default",
     });
-    const css = editorColorsCss("graphite", 60);
+    const css = editorColorsCss(lookOf("graphite"));
     expect(document.getElementById("editor-colors")?.textContent).toBe(css);
     expect(localStorage.getItem("ultrapaint:editor-colors")).toBe(css);
     applyPreferences(DEFAULT_PREFERENCES, root);
     expect(document.querySelectorAll("#editor-colors")).toHaveLength(1);
     expect(document.getElementById("editor-colors")?.textContent).toBe(
-      editorColorsCss("ultramarine", EDITOR_CONTRAST.default)
+      editorColorsCss(lookOf("paper"))
     );
   });
 

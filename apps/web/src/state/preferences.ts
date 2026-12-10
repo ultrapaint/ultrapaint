@@ -1,21 +1,25 @@
 /**
  * The person's own preferences for how the editor looks and behaves, in every project: kept in
  * the browser, as the theme and the send key are, and drawn on the document's root as data
- * attributes the stylesheet reads, the accent and the contrast as the colours they make. They
- * colour and size the editor's chrome only; the designs on the canvas keep their own look.
+ * attributes the stylesheet reads, the look as the colours it makes. They colour and size the
+ * editor's chrome only; the designs on the canvas keep their own look.
  */
 import { Notifications as NotificationsChoice } from "@ultrapaint/contracts/settings";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { CHAT_GROUPINGS, type ChatGrouping } from "../lib/chat-groups.ts";
 import {
-  EDITOR_CONTRAST,
+  DEFAULT_LOOK,
   editorColorsCss,
-  editorContrastOf,
+  keptLookOf,
+  LOOKS,
+  type Look,
+  type LookId,
+  lookOf,
 } from "../lib/editor-theme.ts";
 
-/** The editor's accent: what is acted on, a checked control, the focus ring (DESIGN.md). */
-export type Accent = "ultramarine" | "teal" | "green" | "orange" | "graphite";
+/** The editor's colours: one of the looks it offers, or the person's own. */
+export type LookChoice = LookId | "custom";
 export type TextSize = "small" | "default" | "large";
 export type Motion = "system" | "reduced" | "full";
 /** How an agent's work is marked on the canvas: a light passing through it, or a still outline. */
@@ -31,39 +35,31 @@ export type ScrollWheel = "pan" | "zoom";
 export type Notifications = typeof NotificationsChoice.Type;
 
 export interface Preferences {
-  accent: Accent;
   agentsAtWork: AgentsAtWork;
   /** How the chat list groups its chats (ADR 0019): by state by default. */
   chatGrouping: ChatGrouping;
   componentClick: ComponentClick;
-  /** How far text, edges and fills stand from the page (`EDITOR_CONTRAST`). */
-  contrast: number;
+  /** The person's own look, each theme's background, accent and contrast: none until made. */
+  customLook: Look | null;
   /**
    * A chat shows every step its agent takes, as the agent reports them, rather than each turn's
    * card with its steps folded (ADR 0019).
    */
   everyStep: boolean;
+  look: LookChoice;
   motion: Motion;
   notifications: Notifications;
   scrollWheel: ScrollWheel;
   textSize: TextSize;
 }
 
-export const ACCENTS: readonly { label: string; value: Accent }[] = [
-  { label: "Ultramarine", value: "ultramarine" },
-  { label: "Teal", value: "teal" },
-  { label: "Green", value: "green" },
-  { label: "Orange", value: "orange" },
-  { label: "Graphite", value: "graphite" },
-];
-
 export const DEFAULT_PREFERENCES: Preferences = {
-  accent: "ultramarine",
   agentsAtWork: "animated",
   chatGrouping: "state",
   componentClick: "open",
-  contrast: EDITOR_CONTRAST.default,
+  customLook: null,
   everyStep: false,
+  look: DEFAULT_LOOK,
   motion: "system",
   notifications: "off",
   scrollWheel: "pan",
@@ -71,51 +67,98 @@ export const DEFAULT_PREFERENCES: Preferences = {
 };
 
 const KEY = "ultrapaint:preferences";
-/** The colours the accent and the contrast make, kept for `index.html` to draw before this code. */
+/** The colours the look makes, kept for `index.html` to draw before this code. */
 const COLORS_KEY = "ultrapaint:editor-colors";
 /** The stylesheet they are drawn in, `index.html`'s when it drew them first. */
 const COLORS_ID = "editor-colors";
-/** The contrast an older version's Increase contrast stood for. */
-const MORE_CONTRAST = 70;
 
-type Choices = Omit<Preferences, "contrast">;
+type Choices = Omit<Preferences, "customLook">;
 
 const CHOICES: { [K in keyof Choices]: readonly Choices[K][] } = {
-  accent: ACCENTS.map((a) => a.value),
   agentsAtWork: ["animated", "calm"],
   chatGrouping: CHAT_GROUPINGS.map((g) => g.value),
   componentClick: ["open", "insert"],
   everyStep: [false, true],
+  look: [...LOOKS.map((l) => l.id), "custom"],
   motion: ["system", "reduced", "full"],
   notifications: NotificationsChoice.literals,
   scrollWheel: ["pan", "zoom"],
   textSize: ["small", "default", "large"],
 };
 
+/** The primaries of an older version's accents, light and dark. */
+const OLDER_ACCENTS: Readonly<Record<string, readonly [string, string]>> = {
+  graphite: ["oklch(21% 0.006 60)", "oklch(93% 0.003 80)"],
+  green: ["oklch(50% 0.13 150)", "oklch(50% 0.13 150)"],
+  orange: ["oklch(54% 0.16 45)", "oklch(54% 0.16 45)"],
+  teal: ["oklch(50% 0.1 195)", "oklch(50% 0.1 195)"],
+};
+
+/** The contrast an older version's Increase contrast stood for. */
+const MORE_CONTRAST = 70;
+
+/**
+ * An older version's accent and Increase contrast, as the person's own look on the default's
+ * backgrounds: none when they were the defaults.
+ */
+const olderLookOf = (parsed: Record<string, unknown>): Look | null => {
+  const accents =
+    typeof parsed.accent === "string"
+      ? OLDER_ACCENTS[parsed.accent]
+      : undefined;
+  const contrast = parsed.contrast === true ? MORE_CONTRAST : undefined;
+  if (!(accents || contrast !== undefined)) {
+    return null;
+  }
+  const base = lookOf(DEFAULT_LOOK);
+  return keptLookOf({
+    dark: {
+      ...base.dark,
+      accent: accents?.[1] ?? base.dark.accent,
+      contrast: contrast ?? base.dark.contrast,
+    },
+    light: {
+      ...base.light,
+      accent: accents?.[0] ?? base.light.accent,
+      contrast: contrast ?? base.light.contrast,
+    },
+  });
+};
+
 /**
  * Preferences from what was kept (the browser's or the profile's), each value checked against its
- * choices: anything else is the default. A contrast an older version kept as Increase contrast
- * on is the contrast it drew.
+ * choices: anything else is the default. An older version's accent or Increase contrast becomes
+ * the person's own look.
  */
 export const preferencesOf = (value: unknown): Preferences => {
   const parsed: Record<string, unknown> =
     value && typeof value === "object"
       ? (value as Record<string, unknown>)
       : {};
-  const out = {
+  const out: Preferences = {
     ...DEFAULT_PREFERENCES,
-    contrast: editorContrastOf(
-      parsed.contrast === true ? MORE_CONTRAST : parsed.contrast
-    ),
+    customLook: keptLookOf(parsed.customLook),
   };
   for (const key of Object.keys(CHOICES) as (keyof Choices)[]) {
     const kept = parsed[key];
     if ((CHOICES[key] as readonly unknown[]).includes(kept)) {
-      (out as Record<string, unknown>)[key] = kept;
+      (out as unknown as Record<string, unknown>)[key] = kept;
     }
+  }
+  const older = parsed.look === undefined ? olderLookOf(parsed) : null;
+  if (older) {
+    out.look = "custom";
+    out.customLook = older;
+  }
+  if (out.look === "custom" && !out.customLook) {
+    out.look = DEFAULT_LOOK;
   }
   return out;
 };
+
+/** The look the preferences draw: the person's own under Custom, else the one picked. */
+export const lookNow = (p: Pick<Preferences, "customLook" | "look">): Look =>
+  p.look === "custom" && p.customLook ? p.customLook : lookOf(p.look);
 
 /** What the browser kept, as text: unreadable, the defaults. */
 export const readPreferences = (raw: string | null): Preferences => {
@@ -136,35 +179,18 @@ const stored = (): Preferences => {
   }
 };
 
-const madeColors = new Map<string, string>();
-
-/** The colours an accent and a contrast make, each pair made once per visit. */
-export const colorsCssOf = (accent: Accent, contrast: number) => {
-  const key = `${accent} ${contrast}`;
-  let css = madeColors.get(key);
-  if (css === undefined) {
-    css = editorColorsCss(accent, contrast);
-    madeColors.set(key, css);
-  }
-  return css;
-};
-
 /**
- * Draws the colours an accent and a contrast make over `theme.css`'s, without keeping them: a
- * contrast as it is dragged.
+ * Draws the colours a look makes over `theme.css`'s, without keeping them: a contrast as it is
+ * dragged, a colour as it is picked.
  */
-export const drawColors = (
-  accent: Accent,
-  contrast: number,
-  doc: Document = document
-) => {
+export const drawColors = (look: Look, doc: Document = document) => {
   let sheet = doc.getElementById(COLORS_ID);
   if (!sheet) {
     sheet = doc.createElement("style");
     sheet.id = COLORS_ID;
     doc.head.append(sheet);
   }
-  const css = colorsCssOf(accent, contrast);
+  const css = editorColorsCss(look);
   if (sheet.textContent !== css) {
     sheet.textContent = css;
   }
@@ -173,7 +199,7 @@ export const drawColors = (
 
 /**
  * Draws the preferences: the text size and motion on the root, where the stylesheet reads them,
- * and the colours the accent and the contrast make, kept for the next start's first paint.
+ * and the colours the look makes, kept for the next start's first paint.
  * Agents at work is not drawn: the canvas's overlays read it (`useAgentSweeps`).
  */
 export const applyPreferences = (
@@ -182,7 +208,7 @@ export const applyPreferences = (
 ) => {
   root.dataset.textSize = p.textSize;
   root.dataset.motion = p.motion;
-  const css = drawColors(p.accent, p.contrast, root.ownerDocument);
+  const css = drawColors(lookNow(p), root.ownerDocument);
   try {
     localStorage.setItem(COLORS_KEY, css);
   } catch {
@@ -200,12 +226,12 @@ interface PreferencesStore extends Preferences {
 }
 
 const valuesOf = (s: PreferencesStore): Preferences => ({
-  accent: s.accent,
   agentsAtWork: s.agentsAtWork,
   chatGrouping: s.chatGrouping,
   componentClick: s.componentClick,
-  contrast: s.contrast,
+  customLook: s.customLook,
   everyStep: s.everyStep,
+  look: s.look,
   motion: s.motion,
   notifications: s.notifications,
   scrollWheel: s.scrollWheel,

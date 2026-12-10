@@ -41,6 +41,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { ColorField } from "../components/color-field.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
@@ -51,7 +52,6 @@ import {
   withNewFamily,
   withoutFamily,
 } from "../lib/color-system-choices.ts";
-import { pickerHex } from "../lib/picker-hex.ts";
 import { startPrompt } from "../lib/start-thread.ts";
 import { commitEdits, draftEdits } from "../state/design-system.ts";
 import { Row, Section, SectionAction } from "./inspector-fields.tsx";
@@ -120,77 +120,6 @@ export const COMPONENTS_PROMPT =
 /** The prompt that has an agent write each family's usage, for the person to send. */
 export const USAGE_PROMPT =
   "Write the usage of each family of the design system's colour system: for each, a sentence or two on when to use its colour and when not, from how the product's pages and components use it. Keep every other choice of the colour system as it is.";
-
-/**
- * A colour: its swatch, a picker over it, and its value typed. Drawn while it is picked or
- * typed, made on leaving it; Escape lets a typed value go. Without a value of its own, the
- * colour it takes from the light theme is drawn faded and named "As light".
- */
-const ColorChoice = ({
-  inherits,
-  label,
-  onPreview,
-  onSet,
-  value,
-}: {
-  /** The light theme's colour it takes while it has none of its own. */
-  inherits?: string;
-  label: string;
-  onPreview: (color: string) => void;
-  onSet: (color: string) => void;
-  value: string | undefined;
-}) => {
-  const [typed, setTyped] = useState<string | null>(null);
-  const shown = typed ?? value ?? "";
-  const commit = () => {
-    if (typed !== null && typed.trim() !== (value ?? "")) {
-      onSet(typed.trim());
-    } else {
-      draftEdits(null);
-    }
-    setTyped(null);
-  };
-  const type = (color: string) => {
-    setTyped(color);
-    if (CSS.supports("color", color)) {
-      onPreview(color);
-    }
-  };
-  return (
-    <>
-      <span
-        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25"
-        style={{ background: shown || inherits }}
-      >
-        {shown ? null : <span className="absolute inset-0 bg-background/60" />}
-        <input
-          aria-label={`Pick ${label}`}
-          className="absolute inset-0 cursor-pointer opacity-0"
-          onBlur={commit}
-          onChange={(e) => type(e.target.value)}
-          type="color"
-          value={pickerHex(shown || inherits)}
-        />
-      </span>
-      <Input
-        aria-label={label}
-        className="h-7 font-body"
-        onBlur={commit}
-        onChange={(e) => type(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.currentTarget.blur();
-          } else if (e.key === "Escape") {
-            setTyped(null);
-            draftEdits(null);
-          }
-        }}
-        placeholder={inherits === undefined ? undefined : "As light"}
-        value={shown}
-      />
-    </>
-  );
-};
 
 /** The contrast from a background: a track drawn as it is dragged, made once it is let go. */
 const ContrastSlider = ({ system }: { system: ColorSystem }) => {
@@ -277,8 +206,9 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       {system.method === "background" ? (
         <>
           <Row label="Background">
-            <ColorChoice
+            <ColorField
               label="Background"
+              onCancel={() => draftEdits(null)}
               onPreview={(background) => preview({ ...system, background })}
               onSet={(background) => make({ ...system, background })}
               value={system.background}
@@ -442,8 +372,9 @@ const FamilyRow = ({
           </Row>
           {fromPage ? null : (
             <Row label="Colour">
-              <ColorChoice
+              <ColorField
                 label={`${family.name}'s colour`}
+                onCancel={() => draftEdits(null)}
                 onPreview={(color) => preview(changed({ color }))}
                 onSet={(color) => make(changed({ color }))}
                 value={family.color}
@@ -452,9 +383,10 @@ const FamilyRow = ({
           )}
           {seeds ? (
             <Row label="Dark">
-              <ColorChoice
+              <ColorField
                 inherits={family.color}
                 label={`${family.name}'s colour in dark`}
+                onCancel={() => draftEdits(null)}
                 onPreview={(darkColor) => preview(changed({ darkColor }))}
                 onSet={(darkColor) =>
                   make(changed({ darkColor: darkColor || undefined }))

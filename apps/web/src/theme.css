@@ -44,7 +44,7 @@
   --primary: oklch(53% 0.21 263);
   --primary-foreground: oklch(100% 0 0);
   --ring: oklch(53% 0.21 263);
-  --secondary: oklch(26.3% 0.002 75);
+  --secondary: oklch(26.2% 0.002 75);
   --secondary-foreground: oklch(92.4% 0.002 75);
   --success: oklch(60.3% 0.16 150);
   --warning: oklch(64.5% 0.133 80);

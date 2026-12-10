@@ -6,9 +6,19 @@ import {
   editorColors,
   editorColorsCss,
   editorThemeCss,
+  LOOKS,
+  type Look,
+  lookOf,
 } from "./editor-theme.ts";
 
-const ACCENTS = ["ultramarine", "teal", "green", "orange", "graphite"] as const;
+/** Paper at one contrast in both themes. */
+const paperAt = (contrast: number): Look => {
+  const paper = lookOf("paper");
+  return {
+    dark: { ...paper.dark, contrast },
+    light: { ...paper.light, contrast },
+  };
+};
 
 describe("the editor's colours", () => {
   it("are the stylesheet the colour system makes", () => {
@@ -25,7 +35,7 @@ describe("the editor's colours", () => {
       EDITOR_CONTRAST.default,
       EDITOR_CONTRAST.max,
     ]) {
-      for (const c of Object.values(editorColors("ultramarine", contrast))) {
+      for (const c of Object.values(editorColors(paperAt(contrast)))) {
         const on = (text: string) => contrastRatio(text, c.background) ?? 0;
         expect(on(c.foreground)).toBeGreaterThanOrEqual(10);
         expect(on(c["muted-foreground"])).toBeGreaterThanOrEqual(4.5);
@@ -39,8 +49,8 @@ describe("the editor's colours", () => {
   });
 
   it("read firmer at a higher contrast", () => {
-    const low = editorColors("ultramarine", EDITOR_CONTRAST.default);
-    const high = editorColors("ultramarine", 70);
+    const low = editorColors(paperAt(EDITOR_CONTRAST.default));
+    const high = editorColors(paperAt(70));
     for (const theme of ["light", "dark"] as const) {
       for (const role of [
         "muted-foreground",
@@ -57,21 +67,34 @@ describe("the editor's colours", () => {
   });
 
   it("are written over theme.css's by the person's, whichever comes first", () => {
-    const css = editorColorsCss("teal", 60);
+    const css = editorColorsCss(lookOf("tide"));
     expect(css).toContain("html:root:not(.dark) {");
     expect(css).toContain("html:root.dark {");
   });
 
-  it("take each accent as the primary, its text readable on it", () => {
-    for (const accent of ACCENTS) {
-      for (const c of Object.values(
-        editorColors(accent, EDITOR_CONTRAST.default)
-      )) {
+  it("make every look's text read in three levels, its accent the primary with its text readable on it", () => {
+    for (const { look } of LOOKS) {
+      for (const c of Object.values(editorColors(look))) {
+        const on = (text: string) => contrastRatio(text, c.background) ?? 0;
+        expect(on(c.foreground)).toBeGreaterThanOrEqual(10);
+        expect(on(c["muted-foreground"])).toBeGreaterThanOrEqual(4.5);
+        expect(on(c["faint-foreground"])).toBeGreaterThanOrEqual(3);
         expect(
           contrastRatio(c["primary-foreground"], c.primary)
         ).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(c.ring, c.background)).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+
+  it("draw a dark theme given a light page in the page's dark twin", () => {
+    const paper = lookOf("paper");
+    const { dark } = editorColors({
+      ...paper,
+      dark: { ...paper.dark, background: paper.light.background },
+    });
+    expect(contrastRatio(dark.background, "#000")).toBeLessThan(
+      contrastRatio(dark.background, "#fff") ?? 0
+    );
   });
 });

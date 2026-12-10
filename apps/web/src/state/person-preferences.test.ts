@@ -48,14 +48,14 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
   it("takes what the profile holds as the editor starts, in a page that kept nothing", async () => {
     fakeApi.respond("profile.get", () => ({
       preferences: {
-        appearance: { accent: "teal", agentsAtWork: "calm", textSize: "large" },
+        appearance: { agentsAtWork: "calm", look: "moss", textSize: "large" },
         sendKey: "modEnter",
         theme: "dark",
       },
     }));
     start();
     await vi.waitFor(() => expect(useTheme.getState().preference).toBe("dark"));
-    expect(usePreferences.getState().accent).toBe("teal");
+    expect(usePreferences.getState().look).toBe("moss");
     expect(usePreferences.getState().textSize).toBe("large");
     expect(usePreferences.getState().agentsAtWork).toBe("calm");
     expect(useSendKey.getState().sendKey).toBe("modEnter");
@@ -79,11 +79,11 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(useTheme.getState().preference).toBe("light");
     expect(saves()).toEqual([{ theme: "light" }]);
-    usePreferences.getState().set("accent", "orange");
-    usePreferences.getState().set("contrast", 60);
+    usePreferences.getState().set("look", "clay");
+    usePreferences.getState().set("textSize", "small");
     await vi.advanceTimersByTimeAsync(1000);
     expect(saves().at(-1)).toMatchObject({
-      appearance: { accent: "orange", contrast: 60 },
+      appearance: { look: "clay", textSize: "small" },
       theme: "light",
     });
     expect(saves()).toHaveLength(2);
@@ -106,11 +106,11 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
 
   it("drops what it can't read", async () => {
     fakeApi.respond("profile.get", () => ({
-      preferences: { appearance: { accent: "plaid" }, theme: 3 },
+      preferences: { appearance: { look: "plaid" }, theme: 3 },
     }));
     start();
     await vi.advanceTimersByTimeAsync(10);
     expect(useTheme.getState().preference).toBe("system");
-    expect(usePreferences.getState().accent).toBe("ultramarine");
+    expect(usePreferences.getState().look).toBe("paper");
   });
 });

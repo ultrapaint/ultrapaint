@@ -1,29 +1,32 @@
 /**
- * Settings › Appearance: how the editor's own interface looks, its theme, accent and contrast,
- * its text size, its motion and how an agent's work is marked. The person's, in every project,
+ * Settings › Appearance: how the editor's own interface looks, its theme and its colours (a look,
+ * each theme's background, accent and contrast), its text size, its motion and how an agent's
+ * work is marked. The person's, in every project,
  * kept in the browser and drawn at once; the designs keep their own look, and the canvas's
  * behaviour is Settings › Canvas.
  */
-import { Check } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/cn";
+import { ColorField } from "../components/color-field.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { EDITOR_CONTRAST } from "../lib/editor-theme.ts";
 import {
-  ACCENTS,
-  type Accent,
+  EDITOR_CONTRAST,
+  LOOKS,
+  type Look,
+  type LookTheme,
+} from "../lib/editor-theme.ts";
+import {
   type AgentsAtWork,
   DEFAULT_PREFERENCES,
   drawColors,
+  type LookChoice,
+  lookNow,
   type Motion,
   type Preferences,
+  preferencesNow,
   type TextSize,
   usePreferences,
 } from "../state/preferences.ts";
@@ -151,79 +154,165 @@ const ThemeCards = () => {
   );
 };
 
-/** The swatch's colour: each accent's primary as the light theme draws it (lib/editor-theme.ts). */
-const SWATCH: Record<Accent, string> = {
-  graphite: "bg-foreground",
-  green: "bg-[oklch(0.5_0.13_150)]",
-  orange: "bg-[oklch(0.54_0.16_45)]",
-  teal: "bg-[oklch(0.5_0.1_195)]",
-  ultramarine: "bg-[oklch(0.53_0.21_263)]",
+/** A theme of a look as a round swatch: its page, the accent a dot on it. */
+const LookSwatch = ({ theme }: { theme: LookTheme }) => (
+  <span
+    className="flex size-8 items-center justify-center rounded-full shadow-[inset_0_0_0_1px_var(--color-border)]"
+    style={{ background: theme.background }}
+  >
+    <span
+      className="size-3 rounded-full"
+      style={{ background: theme.accent }}
+    />
+  </span>
+);
+
+/** Makes Custom the look: the person's own, or, the first time, a copy of the one they were on. */
+const pickLook = (choice: LookChoice) => {
+  const now = preferencesNow();
+  usePreferences.getState().setAll({
+    ...now,
+    customLook:
+      choice === "custom" && !now.customLook ? lookNow(now) : now.customLook,
+    look: choice,
+  });
 };
 
-/** The accents as swatches, the chosen one checked; each named by its tooltip. */
-const AccentSwatches = () => {
-  const accent = usePreferences((s) => s.accent);
+/**
+ * The looks as cards, each its light and its dark swatch over its name, Custom the last: seen
+ * before it is picked. A radio group: the arrows move between them.
+ */
+const LookCards = () => {
+  const { customLook, look } = usePreferences();
+  const cards: readonly { id: LookChoice; label: string; look: Look }[] = [
+    ...LOOKS,
+    {
+      id: "custom",
+      label: "Custom",
+      look: customLook ?? lookNow({ customLook, look }),
+    },
+  ];
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (step === undefined) {
+      return;
+    }
+    e.preventDefault();
+    const at = cards.findIndex((c) => c.id === look);
+    const next = cards[(at + step + cards.length) % cards.length];
+    if (next) {
+      pickLook(next.id);
+      e.currentTarget.parentElement
+        ?.querySelector<HTMLElement>(`[data-look-card=${next.id}]`)
+        ?.focus();
+    }
+  };
   return (
-    <div aria-label="Accent" className="flex gap-2" role="radiogroup">
-      {ACCENTS.map(({ label, value }) => {
-        const chosen = value === accent;
+    <div
+      aria-label="Colours"
+      className="grid grid-cols-3 gap-3"
+      role="radiogroup"
+    >
+      {cards.map(({ id, label, look: shown }) => {
+        const chosen = id === look;
         return (
-          <Tooltip key={value}>
-            <TooltipTrigger
-              render={
-                // biome-ignore lint/a11y/useSemanticElements: a swatch, as a radio named by its tooltip
-                <button
-                  aria-checked={chosen}
-                  aria-label={label}
-                  className={cn(
-                    "flex size-6 items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-sidebar focus-visible:ring-2 focus-visible:ring-ring",
-                    SWATCH[value],
-                    chosen && "ring-2 ring-foreground/40"
-                  )}
-                  onClick={() => usePreferences.getState().set("accent", value)}
-                  role="radio"
-                  type="button"
-                />
-              }
-            >
-              {chosen ? (
-                <Check
-                  className={cn(
-                    "size-3.5",
-                    value === "graphite" ? "text-background" : "text-white"
-                  )}
-                />
-              ) : null}
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-          </Tooltip>
+          // biome-ignore lint/a11y/useSemanticElements: a picture of the look, as a radio
+          <button
+            aria-checked={chosen}
+            className={cn(
+              "flex min-w-0 flex-col items-center gap-2 rounded-lg border px-3 pt-3 pb-2 outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+              chosen
+                ? "border-primary ring-1 ring-primary"
+                : "hover:border-input-hover"
+            )}
+            data-look-card={id}
+            key={id}
+            onClick={() => pickLook(id)}
+            onKeyDown={onKeyDown}
+            role="radio"
+            tabIndex={chosen ? 0 : -1}
+            type="button"
+          >
+            <span aria-hidden className="flex gap-1.5">
+              <LookSwatch theme={shown.light} />
+              <LookSwatch theme={shown.dark} />
+            </span>
+            <span className="font-body-medium">{label}</span>
+          </button>
         );
       })}
     </div>
   );
 };
 
-/** The contrast, the editor redrawn as it is dragged and the value kept once it is let go. */
-const ContrastSlider = () => {
-  const { accent, contrast } = usePreferences();
+const THEME_LABELS = { dark: "Dark", light: "Light" } as const;
+
+/**
+ * One theme of the person's own look: its background, its accent and its contrast, each drawn as
+ * it is picked or dragged and kept once it is let go.
+ */
+const CustomTheme = ({ theme }: { theme: "light" | "dark" }) => {
+  const customLook = usePreferences((s) => s.customLook);
   const [dragged, setDragged] = useState<number | null>(null);
+  if (!customLook) {
+    return null;
+  }
+  const own = customLook[theme];
+  const lookWith = (change: Partial<LookTheme>): Look => ({
+    ...customLook,
+    [theme]: { ...own, ...change },
+  });
+  const preview = (change: Partial<LookTheme>) => drawColors(lookWith(change));
+  const keep = (change: Partial<LookTheme>) =>
+    usePreferences.getState().set("customLook", lookWith(change));
+  const cancel = () => drawColors(lookNow(preferencesNow()));
+  const name = THEME_LABELS[theme].toLowerCase();
   return (
-    <NumberSlider
-      aria-label="Contrast"
-      className="w-full"
-      max={EDITOR_CONTRAST.max}
-      min={EDITOR_CONTRAST.min}
-      onCommit={(value) => {
-        setDragged(null);
-        usePreferences.getState().set("contrast", value);
-      }}
-      onDrag={(value) => {
-        setDragged(value);
-        drawColors(accent, value);
-      }}
-      surface="sidebar"
-      value={dragged ?? contrast}
-    />
+    <div className="grid @xl:grid-cols-3 gap-3">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label>Background</Label>
+        <div className="flex items-center gap-2">
+          <ColorField
+            label={`Background in ${name}`}
+            onCancel={cancel}
+            onPreview={(background) => preview({ background })}
+            onSet={(background) => keep({ background })}
+            value={own.background}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label>Accent</Label>
+        <div className="flex items-center gap-2">
+          <ColorField
+            label={`Accent in ${name}`}
+            onCancel={cancel}
+            onPreview={(accent) => preview({ accent })}
+            onSet={(accent) => keep({ accent })}
+            value={own.accent}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label>Contrast</Label>
+        <NumberSlider
+          aria-label={`Contrast in ${name}`}
+          className="h-7"
+          max={EDITOR_CONTRAST.max}
+          min={EDITOR_CONTRAST.min}
+          onCommit={(contrast) => {
+            setDragged(null);
+            keep({ contrast });
+          }}
+          onDrag={(contrast) => {
+            setDragged(contrast);
+            preview({ contrast });
+          }}
+          surface="sidebar"
+          value={dragged ?? own.contrast}
+        />
+      </div>
+    </div>
   );
 };
 
@@ -251,22 +340,26 @@ export const AppearanceSection = () => {
           <ThemeCards />
         </Row>
         <Row
-          description="What you act on: the main button, a switch on, the focus ring."
-          onReset={resetOf("accent", preferences.accent)}
-          setting="accent"
-          title="Accent"
+          description="A background, an accent and a contrast for light and for dark."
+          layout="below"
+          onReset={resetOf("look", preferences.look)}
+          setting="look"
+          title="Colours"
         >
-          <AccentSwatches />
+          <LookCards />
         </Row>
-        <Row
-          description="How far text, edges and fills stand from the background."
-          layout="field"
-          onReset={resetOf("contrast", preferences.contrast)}
-          setting="contrast"
-          title="Contrast"
-        >
-          <ContrastSlider />
-        </Row>
+        {preferences.look === "custom"
+          ? (["light", "dark"] as const).map((theme) => (
+              <Row
+                key={theme}
+                layout="below"
+                setting={`look-${theme}`}
+                title={THEME_LABELS[theme]}
+              >
+                <CustomTheme theme={theme} />
+              </Row>
+            ))
+          : null}
       </Group>
       <Group>
         <Row
