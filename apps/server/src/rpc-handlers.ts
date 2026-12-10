@@ -317,8 +317,8 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
         thread(threadId, (s) => s.answer(itemId, answers), commandId),
       "threads.cancel": ({ commandId, threadId }) =>
         thread(threadId, (s) => s.cancel, commandId),
-      "threads.create": ({ agentId, purpose, title }) =>
-        threads.create({ agentId, purpose, title }),
+      "threads.create": ({ agentId, from, purpose, title }) =>
+        threads.create({ agentId, from, purpose, title }),
       "threads.decline": ({ commandId, itemId, threadId }) =>
         thread(threadId, (s) => s.cards.decline(itemId), commandId),
       "threads.delete": ({ threadId }) => threads.delete(threadId),

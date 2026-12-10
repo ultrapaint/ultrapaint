@@ -37,6 +37,29 @@ describe("the chat list's actions", () => {
     })
   );
 
+  inProject.effect(
+    "leaves a line that opens a chat in the chat it was started from (ADR 0021)",
+    () =>
+      Effect.gen(function* () {
+        const { client, threadId } = yield* aChat;
+        const started = yield* client["threads.create"]({
+          from: threadId,
+          title: "Fresh variations of Home",
+        });
+        const line = (yield* client["threads.items"]({ threadId })).at(-1);
+        assert.deepInclude(line, {
+          chat: started.id,
+          kind: "status",
+          text: "Fresh variations of Home in a new chat",
+        });
+        // The new chat starts with nothing of its own.
+        assert.lengthOf(
+          yield* client["threads.items"]({ threadId: started.id }),
+          0
+        );
+      })
+  );
+
   inProject.effect("refuses to settle or rename a chat there is not", () =>
     Effect.gen(function* () {
       const { client } = yield* TestEnv;

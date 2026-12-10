@@ -889,6 +889,8 @@ export const ThreadItem = Schema.Union([
   }),
   Schema.Struct({
     at: Schema.Number,
+    /** The chat the line links to: one started from this chat, as a Fresh round's (ADR 0021). */
+    chat: Schema.optional(Schema.String),
     id: Schema.String,
     kind: Schema.Literal("status"),
     /** The agent the thread was switched to, when that is what the line says. */

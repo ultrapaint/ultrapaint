@@ -1595,6 +1595,11 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
 /** What a new thread is made with: its agent, what it is for and its title, each optional. */
 interface NewThread {
   readonly agentId?: string | undefined;
+  /**
+   * The chat the person started it from, which gets a line linking to it (ADR 0021): where the
+   * person was, where `startedBy` is the chat whose agent started it.
+   */
+  readonly from?: string | undefined;
   readonly purpose?: ThreadPurpose | undefined;
   /** The chat whose agent starts this one (ADR 0002). */
   readonly startedBy?: ChatSender | undefined;
@@ -1668,7 +1673,7 @@ export class ThreadSessions extends Context.Service<
       const create = Effect.fn("ThreadSessions.create")(function* (
         options: NewThread = {}
       ) {
-        const { agentId, purpose, startedBy, title } = options;
+        const { agentId, from, purpose, startedBy, title } = options;
         const known = yield* agents.list;
         const defaults = yield* preferences.defaults;
         const agent =
@@ -1698,6 +1703,16 @@ export class ThreadSessions extends Context.Service<
         };
         // Nothing is started: the first prompt brings the agent up.
         yield* store.add(thread);
+        // The chat it was started from says where it went, as a line that opens it.
+        if (from !== undefined && (yield* store.get(from))) {
+          yield* store.push(from, {
+            at: now,
+            chat: thread.id,
+            id: yield* makeId("item"),
+            kind: "status",
+            text: `${thread.title} in a new chat`,
+          });
+        }
         return thread;
       });
 

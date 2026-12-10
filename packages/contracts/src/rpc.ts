@@ -743,6 +743,11 @@ const requestRpcs = [
     /** Without an agent, the chat's default one. */
     payload: {
       agentId: Schema.optional(Schema.String),
+      /**
+       * The chat the person started it from, which gets a line linking to it: a Fresh round sent
+       * from a design chat's composer (ADR 0021).
+       */
+      from: Schema.optional(Schema.String),
       /** `design` when absent (ADR 0017). */
       purpose: Schema.optional(ThreadPurpose),
       title: Schema.optional(Schema.String),
