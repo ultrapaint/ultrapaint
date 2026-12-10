@@ -151,3 +151,33 @@ steps (`textStyleAt`), the text's fields, then the text's `at`. Detaching copies
 text; attaching clears the text's own size and line height at every breakpoint, in one undo step.
 `apply_operations` warns of a size set over a style (`styleOverrides`). `DESIGN.md`'s front matter
 keeps a style's own settings; its prose states the steps. Weight, family and tracking do not step.
+
+## The colours are made from a colour system's few choices
+
+A design system's colours can be made by a **colour system** (contracts' `color-system`) instead of
+token by token: its families (the neutral, the primary, the statuses, the accents), a **method**
+and a **layout**. From **seeds**, each family's colour is stepped into twelve steps, 0 to 1000 with
+700 the seed, the light ones locked to one lightness across hues so a yellow and a blue background
+match, on a **scale** that mixes towards white and black or sets the steps evenly apart in
+lightness (design-document's `color-palettes`). From a **background**, the page's colour, the
+primary and a contrast make every step, solved by WCAG ratios, and the other theme is made as its
+twin (`color-background`). Every step is held inside the Display P3 gamut at its own lightness.
+The **steps** layout writes the palettes and roles that point at their steps; **roles** writes the
+roles alone, each with its light and dark colour.
+
+One table says which step of which family each role is (`colorTokensOf`), so both methods name the
+same roles, in the token preset's names, and every role the system components read is there.
+Every role that is read reads, whichever method made the steps: a text role takes the first step
+from its own towards the strongest that reaches its contrast on every surface it sits on (7:1 for
+body text, 4.5:1 for secondary text and links, 3:1 for placeholders), and a fill the step nearest
+700 its ink reads on at 4.5:1, its hover the next step. An ink is whichever of white and the
+darkest text reads better on its fill. From a background, the surfaces stop where the strongest
+text would no longer read on them at 7:1, however high the contrast. A family's **usage** says
+when to use its colour and when not, and becomes its main role's description, which is how agents
+read it. A **template** (`colorTemplate`) only fills in the choices; any choice can then be changed
+on its own.
+
+Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
+WCAG ratios, and roles that differ by method, which would make a design drawn on one method break on
+the other. The cost: the token groups a colour system makes are its own, so a hand edit to one is
+lost when the system makes them again.

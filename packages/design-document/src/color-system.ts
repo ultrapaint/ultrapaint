@@ -1,0 +1,673 @@
+/**
+ * A colour system's tokens (ADR 0013): the palettes its method makes, and the roles a design reads
+ * named by the design system's token preset, simple (`color-primary`) or detailed
+ * (`background-color-brand-bold`). One table says which step of which family each role is, so
+ * both methods name the same roles. With the `steps` layout the palettes are written as tokens
+ * (`color-blue-700`) and each role points at its step (`var(--color-blue-700)`); with `roles`,
+ * each role holds its step's colour in light and dark.
+ *
+ * Every role that is read reads, whichever method made the palettes: a text role takes the first
+ * step from its own towards the strongest that reaches its contrast on every surface it sits on,
+ * and a fill the step nearest 700 that its ink reads on at 4.5:1, its hover the next one. An ink
+ * is whichever of white and the light theme's darkest text reads better on its fill. A family's
+ * usage is its main role's description. The templates are where a colour system starts from.
+ * Pure.
+ */
+import type {
+  ColorFamily,
+  ColorSystem,
+  ColorTemplate,
+} from "@ultrapaint/contracts/color-system";
+import type { Token, TokenGroup } from "@ultrapaint/contracts/design-system";
+import {
+  DETAILED_GROUPS,
+  type TokenPreset,
+} from "@ultrapaint/contracts/token-presets";
+import { contrastRatio } from "@ultrapaint/contracts/token-value";
+import { backgroundPalettes, DEFAULT_CONTRAST } from "./color-background.ts";
+import {
+  cssOf,
+  PALETTE_STEPS,
+  type Palette,
+  type PaletteStep,
+  seedPalettes,
+  type Theme,
+} from "./color-palettes.ts";
+
+/**
+ * Each family's palette, light and dark, by its name, as the system's method makes them; none
+ * when the background is not a colour this reads.
+ */
+export const palettesOf = (
+  system: ColorSystem
+): ReadonlyMap<string, Palette> =>
+  system.method === "background"
+    ? (backgroundPalettes(
+        system.families,
+        system.background ?? "#ffffff",
+        system.contrast ?? DEFAULT_CONTRAST
+      ) ?? new Map())
+    : seedPalettes(system.families, {
+        ...(system.chroma ? { chroma: system.chroma } : {}),
+        ...(system.scale ? { scale: system.scale } : {}),
+      });
+
+/** A palette's step as a token's name: `color-blue-700`. */
+export const stepName = (family: string, step: PaletteStep): string =>
+  `color-${family}-${step}`;
+
+/** One family's step. */
+interface Spot {
+  readonly family: string;
+  readonly step: PaletteStep;
+}
+
+/** What a text role reads at, at least, on each step it sits on. */
+interface Reads {
+  readonly on: readonly Spot[];
+  readonly target: number;
+}
+
+/**
+ * Where a role's colour comes from: a family's step, a text step that must read, a family's
+ * fill or its hover, or the ink that reads on a family's fill.
+ */
+type Source =
+  | (Spot & { readonly reads?: Reads })
+  | { readonly fill: string; readonly hover: boolean }
+  | { readonly ink: string };
+
+interface Role {
+  readonly description?: string;
+  readonly name: string;
+  readonly source: Source;
+}
+
+/** The contrast each kind of text reads at, at least (WCAG 2). */
+const TEXT = { body: 7, faint: 3, quiet: 4.5 } as const;
+/** What an ink reads at on its fill, at least. */
+const INK_CONTRAST = 4.5;
+/** The steps a fill may take, nearest the seed's first. */
+const FILL_STEPS = [700, 800, 600, 900, 500, 1000] as const;
+/** The neutral steps text sits on: the page, raised surfaces, quiet fills and hovered rows. */
+const SURFACE_STEPS = [0, 50, 100, 200, 300] as const;
+
+const at = (family: string, step: PaletteStep): Source => ({ family, step });
+const text = (
+  family: string,
+  step: PaletteStep,
+  on: readonly Spot[],
+  target: number
+): Source => ({ family, reads: { on, target }, step });
+const fill = (family: string): Source => ({ fill: family, hover: false });
+const hover = (family: string): Source => ({ fill: family, hover: true });
+const ink = (family: string): Source => ({ ink: family });
+
+const role = (name: string, source: Source, description?: string): Role => ({
+  name,
+  source,
+  ...(description === undefined ? {} : { description }),
+});
+
+/** The name a status takes in each preset, where it is not the family's own. */
+const STATUS_NAMES: Readonly<
+  Record<string, { readonly detailed?: string; readonly simple?: string }>
+> = {
+  danger: { simple: "destructive" },
+  info: { detailed: "information" },
+};
+
+const statusName = (family: string, preset: TokenPreset) =>
+  STATUS_NAMES[family]?.[preset] ?? family;
+
+/** When to use each family the templates give, and when not to. */
+const USAGE: Readonly<Record<string, string>> = {
+  accent:
+    "Tells things apart in tags, avatars and chart series; means nothing. Not for statuses or actions.",
+  danger:
+    "Errors, failures and actions that destroy data. Not for warnings, or to draw the eye.",
+  discovery:
+    "Something new to try: onboarding and new features. Not for a status that needs action.",
+  highlight:
+    "What is featured or picked for the person: a badge, a callout. Not for a status, or on every item.",
+  info: "Notices and tips. Not for links or the main action.",
+  neutral: "Pages, surfaces, edges and text.",
+  primary:
+    "The main action, the selection and the focus ring: one main action a view. Not for decoration.",
+  progress:
+    "Work under way: syncing, in review, running. Not for done, which is success.",
+  success: "Done and healthy states. Not for the main action, or to mean go.",
+  warning:
+    "What needs a look soon but has not failed. Not for errors, or for decoration.",
+};
+
+/** A family's main role's description: its usage, or the template's for its name. */
+const describe = (family: ColorFamily) =>
+  family.usage ?? (family.kind === "accent" ? undefined : USAGE[family.name]);
+
+const spots = (family: string, steps: readonly PaletteStep[]): Spot[] =>
+  steps.map((step) => ({ family, step }));
+
+/** The simple roles of the neutral and primary families: shadcn's, and a few more. */
+const simpleRoles = (
+  neutral: string | undefined,
+  primary: ColorFamily | undefined
+): Role[] => {
+  const surfaces = neutral === undefined ? [] : spots(neutral, SURFACE_STEPS);
+  const page = neutral === undefined ? [] : spots(neutral, [0, 50]);
+  return [
+    ...(neutral === undefined
+      ? []
+      : [
+          role("color-background", at(neutral, 0), "The page"),
+          role(
+            "color-foreground",
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text"
+          ),
+          role("color-card", at(neutral, 50), "Cards and panels"),
+          role(
+            "color-card-foreground",
+            text(neutral, 1000, surfaces, TEXT.body)
+          ),
+          role("color-popover", at(neutral, 50), "Menus and popovers"),
+          role(
+            "color-popover-foreground",
+            text(neutral, 1000, surfaces, TEXT.body)
+          ),
+          role("color-secondary", at(neutral, 200), "Secondary actions"),
+          role(
+            "color-secondary-foreground",
+            text(neutral, 1000, surfaces, TEXT.body)
+          ),
+          role("color-muted", at(neutral, 100), "Quiet fills"),
+          role(
+            "color-muted-foreground",
+            text(neutral, 900, surfaces, TEXT.quiet),
+            "Secondary text"
+          ),
+          role(
+            "color-faint-foreground",
+            text(neutral, 600, surfaces, TEXT.faint),
+            "Placeholders and disabled text"
+          ),
+          role("color-accent", at(neutral, 300), "Hovered rows and items"),
+          role(
+            "color-accent-foreground",
+            text(neutral, 1000, surfaces, TEXT.body)
+          ),
+          role(
+            "color-border",
+            at(neutral, 400),
+            "Rules and the edges of cards"
+          ),
+          role(
+            "color-input",
+            at(neutral, 600),
+            "The edges of fields and checkboxes"
+          ),
+        ]),
+    ...(primary === undefined
+      ? []
+      : [
+          role("color-primary", fill(primary.name), describe(primary)),
+          role("color-primary-foreground", ink(primary.name)),
+          role("color-primary-hover", hover(primary.name)),
+          role(
+            "color-primary-subtle",
+            at(primary.name, 200),
+            "Selected rows and items"
+          ),
+          role(
+            "color-link",
+            text(primary.name, 900, page, TEXT.quiet),
+            "Links"
+          ),
+          role("color-ring", fill(primary.name), "The focus ring"),
+        ]),
+  ];
+};
+
+/** The text of a family: on the page and on its own quiet fill. */
+const familyText = (family: string, neutral: string | undefined): Source =>
+  text(
+    family,
+    900,
+    [
+      ...(neutral === undefined ? [] : spots(neutral, [0])),
+      { family, step: 200 },
+    ],
+    TEXT.quiet
+  );
+
+/** A status's or an accent's simple roles: `color-success`, its ink, hover, quiet fill, text. */
+const simpleFamilyRoles =
+  (neutral: string | undefined) =>
+  (family: ColorFamily): Role[] => {
+    const name = `color-${family.kind === "status" ? statusName(family.name, "simple") : family.name}`;
+    return [
+      role(name, fill(family.name), describe(family)),
+      role(`${name}-foreground`, ink(family.name)),
+      role(`${name}-hover`, hover(family.name)),
+      role(`${name}-subtle`, at(family.name, 200)),
+      role(`${name}-text`, familyText(family.name, neutral)),
+    ];
+  };
+
+/** The detailed roles of the neutral and primary families, by property and meaning. */
+const detailedRoles = (
+  neutral: string | undefined,
+  primary: ColorFamily | undefined
+): Role[] => {
+  const surfaces = neutral === undefined ? [] : spots(neutral, SURFACE_STEPS);
+  const page = neutral === undefined ? [] : spots(neutral, [0, 50]);
+  return [
+    ...(neutral === undefined
+      ? []
+      : [
+          role(
+            "text-color-default",
+            text(neutral, 1000, surfaces, TEXT.body),
+            "Text"
+          ),
+          role(
+            "text-color-subtle",
+            text(neutral, 900, surfaces, TEXT.quiet),
+            "Secondary text"
+          ),
+          role(
+            "text-color-subtlest",
+            text(neutral, 600, surfaces, TEXT.faint),
+            "Placeholders and disabled text"
+          ),
+          role("background-color-default", at(neutral, 0), "The page"),
+          role("background-color-raised", at(neutral, 50), "Cards and panels"),
+          role(
+            "background-color-overlay",
+            at(neutral, 50),
+            "Menus and popovers"
+          ),
+          role("background-color-neutral", at(neutral, 100), "Quiet fills"),
+          role(
+            "background-color-neutral-hovered",
+            at(neutral, 300),
+            "Hovered rows and items"
+          ),
+          role("background-color-neutral-bold", at(neutral, 700)),
+          role(
+            "border-color-default",
+            at(neutral, 400),
+            "Rules and the edges of cards"
+          ),
+          role("border-color-bold", at(neutral, 600)),
+          role(
+            "border-color-input",
+            at(neutral, 600),
+            "The edges of fields and checkboxes"
+          ),
+        ]),
+    ...(primary === undefined
+      ? []
+      : [
+          role("text-color-brand", text(primary.name, 900, page, TEXT.quiet)),
+          role(
+            "text-color-link",
+            text(primary.name, 900, page, TEXT.quiet),
+            "Links"
+          ),
+          role("text-color-on-brand", ink(primary.name)),
+          role(
+            "background-color-brand-bold",
+            fill(primary.name),
+            describe(primary)
+          ),
+          role("background-color-brand-bold-hovered", hover(primary.name)),
+          role("background-color-brand-subtle", at(primary.name, 200)),
+          role(
+            "background-color-selected",
+            at(primary.name, 100),
+            "Selected rows and items"
+          ),
+          role("border-color-brand", fill(primary.name)),
+          role("border-color-focus", fill(primary.name), "The focus ring"),
+        ]),
+  ];
+};
+
+/** A status's or an accent's detailed roles: `background-color-danger-bold` and the rest. */
+const detailedFamilyRoles =
+  (neutral: string | undefined) =>
+  (family: ColorFamily): Role[] => {
+    const name =
+      family.kind === "accent"
+        ? `accent-${family.name}`
+        : statusName(family.name, "detailed");
+    return [
+      role(`text-color-${name}`, familyText(family.name, neutral)),
+      role(`text-color-${name}-inverse`, ink(family.name)),
+      role(
+        `background-color-${name}-bold`,
+        fill(family.name),
+        describe(family)
+      ),
+      role(`background-color-${name}-bold-hovered`, hover(family.name)),
+      role(`background-color-${name}-subtle`, at(family.name, 200)),
+      role(`border-color-${name}`, fill(family.name)),
+    ];
+  };
+
+/** The text on bold fills, a detailed system's `text-color-inverse`: the ink of danger's. */
+const inverseRole = (families: readonly ColorFamily[]): Role[] => {
+  const on =
+    families.find((f) => f.name === "danger") ??
+    families.find((f) => f.kind === "primary");
+  return on
+    ? [role("text-color-inverse", ink(on.name), "Text on bold fills")]
+    : [];
+};
+
+const titleOf = (name: string) =>
+  name
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+const WHITE = "oklch(100% 0 0)";
+/** The dark ink when there is no neutral family to take the darkest text from. */
+const DARK_INK = "oklch(18% 0 0)";
+
+const token = (
+  name: string,
+  light: string,
+  dark: string,
+  description?: string
+): Token => ({
+  ...(description === undefined ? {} : { description }),
+  name,
+  value: light,
+  ...(dark === light ? {} : { values: { dark } }),
+});
+
+const ratio = (a: string, b: string) => contrastRatio(a, b) ?? 0;
+
+/** The step after a fill's, its hover; the one before when the fill is the last. */
+const hoverStep = (step: PaletteStep): PaletteStep => {
+  const i = PALETTE_STEPS.indexOf(step);
+  return PALETTE_STEPS[i + 1] ?? PALETTE_STEPS[i - 1] ?? step;
+};
+
+/**
+ * The colour system's colour tokens, in groups: with the `steps` layout a group for each
+ * family's palette first; then the roles, in `Semantic`, `Status` and `Accents` for the simple
+ * preset, and in the detailed preset's `Text`, `Background` and `Border`. The light theme's
+ * colour is each token's value and the dark's its `dark` value.
+ */
+export const colorTokensOf = (
+  system: ColorSystem,
+  preset: TokenPreset
+): TokenGroup[] => {
+  const palettes = palettesOf(system);
+  const families = system.families.filter((f) => palettes.has(f.name));
+  const neutral = families.find((f) => f.kind === "neutral");
+  const primary = families.find((f) => f.kind === "primary");
+  const colorOf = (family: string, step: PaletteStep, theme: Theme) => {
+    const palette = palettes.get(family);
+    return palette ? cssOf(palette[theme][step]) : "";
+  };
+  // The darkest text there is, the ink on a light fill in either theme.
+  const darkInk = neutral ? colorOf(neutral.name, 1000, "light") : DARK_INK;
+  const inkFor = (color: string) =>
+    ratio(WHITE, color) >= ratio(darkInk, color) ? WHITE : darkInk;
+  const inkReads = (color: string) => ratio(inkFor(color), color);
+
+  const fillStep = (family: string, theme: Theme): PaletteStep => {
+    const reads = (step: PaletteStep) => inkReads(colorOf(family, step, theme));
+    return (
+      FILL_STEPS.find((step) => reads(step) >= INK_CONTRAST) ??
+      FILL_STEPS.reduce((best, step) =>
+        reads(step) > reads(best) ? step : best
+      )
+    );
+  };
+  const textStep = (
+    { family, reads, step }: Spot & { readonly reads?: Reads },
+    theme: Theme
+  ): PaletteStep => {
+    if (!reads) {
+      return step;
+    }
+    const on = reads.on.map((s) => colorOf(s.family, s.step, theme));
+    const readable = (candidate: PaletteStep) => {
+      const color = colorOf(family, candidate, theme);
+      return on.every((under) => ratio(color, under) >= reads.target);
+    };
+    return PALETTE_STEPS.find((s) => s >= step && readable(s)) ?? 1000;
+  };
+  const spotOf = (
+    source: Exclude<Source, { ink: string }>,
+    theme: Theme
+  ): Spot => {
+    if ("fill" in source) {
+      const step = fillStep(source.fill, theme);
+      return {
+        family: source.fill,
+        step: source.hover ? hoverStep(step) : step,
+      };
+    }
+    return { family: source.family, step: textStep(source, theme) };
+  };
+
+  const steps = system.layout === "steps";
+  const valueAt = (source: Source, theme: Theme) => {
+    if ("ink" in source) {
+      return inkFor(colorOf(source.ink, fillStep(source.ink, theme), theme));
+    }
+    const { family, step } = spotOf(source, theme);
+    return steps
+      ? `var(--${stepName(family, step)})`
+      : colorOf(family, step, theme);
+  };
+  const tokenOf = (r: Role) =>
+    token(
+      r.name,
+      valueAt(r.source, "light"),
+      valueAt(r.source, "dark"),
+      r.description
+    );
+
+  const statuses = families.filter((f) => f.kind === "status");
+  const accents = families.filter((f) => f.kind === "accent");
+  const roleGroups: TokenGroup[] =
+    preset === "detailed"
+      ? (() => {
+          const roles = [
+            ...detailedRoles(neutral?.name, primary),
+            ...inverseRole(families),
+            ...[...statuses, ...accents].flatMap(
+              detailedFamilyRoles(neutral?.name)
+            ),
+          ];
+          return DETAILED_GROUPS.map((g) => ({
+            name: g.name,
+            tokens: roles
+              .filter((r) => r.name.startsWith(g.prefix))
+              .map(tokenOf),
+          }));
+        })()
+      : [
+          {
+            name: "Semantic",
+            tokens: simpleRoles(neutral?.name, primary).map(tokenOf),
+          },
+          {
+            name: "Status",
+            tokens: statuses
+              .flatMap(simpleFamilyRoles(neutral?.name))
+              .map(tokenOf),
+          },
+          {
+            name: "Accents",
+            tokens: accents
+              .flatMap(simpleFamilyRoles(neutral?.name))
+              .map(tokenOf),
+          },
+        ];
+
+  const paletteGroups: TokenGroup[] = steps
+    ? families.map((f) => ({
+        name: titleOf(f.name),
+        tokens: PALETTE_STEPS
+          // The page's backgrounds are the neutral palette's alone.
+          .filter((step) => f.kind === "neutral" || step >= 100)
+          .map((step) =>
+            token(
+              stepName(f.name, step),
+              colorOf(f.name, step, "light"),
+              colorOf(f.name, step, "dark")
+            )
+          ),
+      }))
+    : [];
+  return [...paletteGroups, ...roleGroups].filter((g) => g.tokens.length > 0);
+};
+
+const seeded = (
+  kind: ColorFamily["kind"],
+  name: string,
+  color: string,
+  chroma?: number
+): ColorFamily => {
+  const usage = USAGE[kind === "accent" ? "accent" : name];
+  return {
+    ...(chroma === undefined ? {} : { chroma }),
+    color,
+    kind,
+    name,
+    ...(usage === undefined ? {} : { usage }),
+  };
+};
+
+/** Five statuses from seeds, each as colourful as suits it. */
+const SEED_STATUSES = [
+  seeded("status", "danger", "oklch(60% 0.274 25)", 80),
+  seeded("status", "warning", "oklch(80% 0.189 65)", 100),
+  seeded("status", "success", "oklch(60% 0.256 145)", 75),
+  seeded("status", "info", "oklch(65% 0.209 250)", 100),
+  seeded("status", "discovery", "oklch(60% 0.297 305)", 85),
+];
+
+/** Two more statuses, for work under way and what is featured. */
+const MORE_STATUSES = [
+  seeded("status", "progress", "oklch(65% 0.14 190)", 80),
+  seeded("status", "highlight", "oklch(65% 0.25 350)", 85),
+];
+
+/** Ten accents, light and quiet: nine around the wheel and a grey. */
+const SEED_ACCENTS = [
+  ...[
+    ["blue", 250],
+    ["teal", 180],
+    ["green", 145],
+    ["lime", 120],
+    ["yellow", 95],
+    ["orange", 55],
+    ["red", 25],
+    ["magenta", 345],
+    ["purple", 305],
+  ].map(([name, hue]) =>
+    seeded("accent", String(name), `oklch(80% 0.1 ${hue})`, 45)
+  ),
+  seeded("accent", "gray", "oklch(80% 0 0)", 0),
+];
+
+const SEED_NEUTRAL = seeded("neutral", "neutral", "oklch(50% 0 0)", 0);
+
+export interface ColorTemplateChoice {
+  readonly system: ColorSystem;
+  /** How the template names its roles: the design system's token preset. */
+  readonly tokenPreset: TokenPreset;
+}
+
+/**
+ * Where a colour system starts from. **EpicParty**: palettes from seeds on the mixed scale,
+ * simple roles that point at them, seven statuses and ten accents. **Detailed**: five statuses
+ * and the accents in even steps of lightness, the roles named by property and meaning. **Three
+ * inputs**: roles alone, from the background, the primary and the contrast. **Custom**: a
+ * neutral and a primary to start from. Every choice can be changed after.
+ */
+export const colorTemplate = (template: ColorTemplate): ColorTemplateChoice => {
+  switch (template) {
+    case "epicparty":
+      return {
+        system: {
+          chroma: "max",
+          families: [
+            SEED_NEUTRAL,
+            seeded("primary", "primary", "oklch(65% 0.209 250)", 100),
+            ...SEED_STATUSES,
+            ...MORE_STATUSES,
+            ...SEED_ACCENTS,
+          ],
+          layout: "steps",
+          method: "seeds",
+          scale: "mixed",
+          template,
+        },
+        tokenPreset: "simple",
+      };
+    case "detailed":
+      return {
+        system: {
+          chroma: "max",
+          families: [
+            SEED_NEUTRAL,
+            seeded("primary", "primary", "oklch(55% 0.2 262)", 100),
+            ...SEED_STATUSES,
+            ...SEED_ACCENTS,
+          ],
+          layout: "steps",
+          method: "seeds",
+          scale: "even",
+          template,
+        },
+        tokenPreset: "detailed",
+      };
+    case "three-inputs":
+      return {
+        system: {
+          background: "oklch(99% 0.002 270)",
+          contrast: DEFAULT_CONTRAST,
+          families: [
+            seeded("neutral", "neutral", "oklch(99% 0.002 270)"),
+            seeded("primary", "primary", "oklch(55% 0.2 270)"),
+            seeded("status", "danger", "oklch(58% 0.21 27)"),
+            seeded("status", "warning", "oklch(80% 0.16 80)"),
+            seeded("status", "success", "oklch(60% 0.16 150)"),
+            seeded("status", "info", "oklch(60% 0.17 255)"),
+          ],
+          layout: "roles",
+          method: "background",
+          template,
+        },
+        tokenPreset: "simple",
+      };
+    default: {
+      // Custom: a template added to the list and not here fails to type, as it is no "custom".
+      const custom: "custom" = template;
+      return {
+        system: {
+          chroma: "max",
+          families: [
+            seeded("neutral", "neutral", "oklch(50% 0.01 260)", 10),
+            seeded("primary", "primary", "oklch(55% 0.2 262)", 100),
+          ],
+          layout: "steps",
+          method: "seeds",
+          scale: "mixed",
+          template: custom,
+        },
+        tokenPreset: "simple",
+      };
+    }
+  }
+};

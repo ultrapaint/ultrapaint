@@ -1,0 +1,368 @@
+import {
+  COLOR_TEMPLATES,
+  type ColorSystem,
+} from "@ultrapaint/contracts/color-system";
+import type { TokenGroup } from "@ultrapaint/contracts/design-system";
+import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
+import { contrastRatio, isColor } from "@ultrapaint/contracts/token-value";
+import { describe, expect, it } from "vitest";
+import { maxChroma, oklchOf } from "./color-palettes.ts";
+import { colorTemplate, colorTokensOf } from "./color-system.ts";
+
+const tokensOf = (groups: readonly TokenGroup[]) =>
+  groups.flatMap((g) => g.tokens);
+const named = (groups: readonly TokenGroup[], name: string) => {
+  const found = tokensOf(groups).find((t) => t.name === name);
+  if (!found) {
+    throw new Error(`no ${name}`);
+  }
+  return found;
+};
+
+const VAR = /^var\(--(.+)\)$/;
+const STEP = /-\d+$/;
+const WHEN_NOT = /\. Not /;
+const TEXT_SUFFIX = /-text$/;
+/** How far a colour written to three places may sit past the gamut's edge. */
+const ROUNDING = 0.002;
+
+/** Every role the system components read, by its simple name. */
+const SYSTEM_ROLES = Object.keys(DETAILED_ROLES);
+
+const epicparty = colorTemplate("epicparty").system;
+const threeInputs = colorTemplate("three-inputs").system;
+
+const THEMES = ["light", "dark"] as const;
+
+/** Each template's system, and the background method at each contrast on a light and a dark page. */
+const SYSTEMS: readonly (readonly [string, ColorSystem])[] = [
+  ...COLOR_TEMPLATES.map(
+    (t) => [t, { ...colorTemplate(t).system, layout: "roles" }] as const
+  ),
+  ...["#ffffff", "#1b1d24"].flatMap((background) =>
+    [15, 30, 60, 100].map(
+      (contrast) =>
+        [
+          `background ${background} at ${contrast}`,
+          {
+            background,
+            contrast,
+            families: epicparty.families,
+            layout: "roles",
+            method: "background",
+            template: "custom",
+          },
+        ] as const
+    )
+  ),
+];
+
+/** A role's colour in a theme. */
+const colorIn =
+  (groups: readonly TokenGroup[], theme: (typeof THEMES)[number]) =>
+  (name: string) => {
+    const t = named(groups, name);
+    return theme === "light" ? t.value : (t.values?.dark ?? t.value);
+  };
+
+describe("colorTokensOf", () => {
+  it("gives every role the system components read, in simple names", () => {
+    for (const system of [epicparty, threeInputs]) {
+      const names = new Set(
+        tokensOf(colorTokensOf(system, "simple")).map((t) => t.name)
+      );
+      for (const role of SYSTEM_ROLES) {
+        expect(names, role).toContain(role);
+      }
+    }
+  });
+
+  it("gives every token a detailed system's roles are, in its Text, Background and Border", () => {
+    const groups = colorTokensOf(epicparty, "detailed");
+    const names = new Set(tokensOf(groups).map((t) => t.name));
+    for (const token of Object.values(DETAILED_ROLES)) {
+      expect(names, token).toContain(token);
+    }
+    const roleGroups = groups.filter((g) =>
+      ["Text", "Background", "Border"].includes(g.name)
+    );
+    expect(roleGroups.map((g) => g.name)).toEqual([
+      "Text",
+      "Background",
+      "Border",
+    ]);
+    expect(
+      roleGroups
+        .find((g) => g.name === "Text")
+        ?.tokens.every((t) => t.name.startsWith("text-color-"))
+    ).toBe(true);
+  });
+
+  it("names a status as each preset does: danger is destructive, info is information", () => {
+    const simple = colorTokensOf(epicparty, "simple");
+    const detailed = colorTokensOf(epicparty, "detailed");
+    expect(named(simple, "color-destructive")).toBeDefined();
+    expect(named(simple, "color-info")).toBeDefined();
+    expect(named(detailed, "background-color-danger-bold")).toBeDefined();
+    expect(named(detailed, "background-color-information-bold")).toBeDefined();
+  });
+
+  it("with steps, writes each family's palette and points each role at its step", () => {
+    const groups = colorTokensOf(epicparty, "simple");
+    const neutral = groups.find((g) => g.name === "Neutral");
+    expect(neutral?.tokens.map((t) => t.name)).toContain("color-neutral-0");
+    expect(
+      groups.find((g) => g.name === "Primary")?.tokens.map((t) => t.name)
+    ).toEqual(
+      [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000].map(
+        (s) => `color-primary-${s}`
+      )
+    );
+    expect(named(groups, "color-background").value).toBe(
+      "var(--color-neutral-0)"
+    );
+    expect(named(groups, "color-primary").value).toBe(
+      "var(--color-primary-700)"
+    );
+    const declared = new Set(tokensOf(groups).map((t) => t.name));
+    const aliases = tokensOf(groups).filter((t) => VAR.test(t.value));
+    expect(aliases.length).toBeGreaterThan(20);
+    for (const t of aliases) {
+      expect(declared, t.name).toContain(t.value.replace(VAR, "$1"));
+    }
+  });
+
+  it("with roles alone, writes no palette and gives each role its colour in light and dark", () => {
+    const groups = colorTokensOf({ ...epicparty, layout: "roles" }, "simple");
+    expect(tokensOf(groups).some((t) => STEP.test(t.name))).toBe(false);
+    const background = named(groups, "color-background");
+    expect(isColor(background.value)).toBe(true);
+    expect(isColor(background.values?.dark ?? "")).toBe(true);
+    expect(background.values?.dark).not.toBe(background.value);
+  });
+
+  it("names the same roles whichever method makes the colours", () => {
+    const { families } = epicparty;
+    const bySeeds = colorTokensOf({ ...epicparty, layout: "roles" }, "simple");
+    const byBackground = colorTokensOf(
+      {
+        background: "#ffffff",
+        families,
+        layout: "roles",
+        method: "background",
+        template: "custom",
+      },
+      "simple"
+    );
+    expect(tokensOf(byBackground).map((t) => t.name)).toEqual(
+      tokensOf(bySeeds).map((t) => t.name)
+    );
+  });
+
+  it("puts the ink that reads better on each fill", () => {
+    const groups = colorTokensOf({ ...epicparty, layout: "roles" }, "simple");
+    for (const [fill, ink] of [
+      ["color-primary", "color-primary-foreground"],
+      ["color-warning", "color-warning-foreground"],
+    ] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        const value = (name: string) => {
+          const t = named(groups, name);
+          return theme === "light" ? t.value : (t.values?.dark ?? t.value);
+        };
+        const chosen = contrastRatio(value(ink), value(fill)) ?? 0;
+        for (const other of ["oklch(100% 0 0)", value("color-foreground")]) {
+          expect(chosen).toBeGreaterThanOrEqual(
+            (contrastRatio(other, value(fill)) ?? 0) - 1e-9
+          );
+        }
+      }
+    }
+  });
+
+  it("reads every text role on every surface it sits on, in both themes", () => {
+    for (const [label, system] of SYSTEMS) {
+      const groups = colorTokensOf(system, "simple");
+      for (const theme of THEMES) {
+        const color = colorIn(groups, theme);
+        const read = (fg: string, bg: string) =>
+          contrastRatio(color(fg), color(bg)) ?? 0;
+        for (const surface of [
+          "color-background",
+          "color-card",
+          "color-muted",
+          "color-secondary",
+          "color-accent",
+        ]) {
+          const at = `${label}, ${theme}, on ${surface}`;
+          expect(read("color-foreground", surface), at).toBeGreaterThanOrEqual(
+            7
+          );
+          expect(
+            read("color-muted-foreground", surface),
+            at
+          ).toBeGreaterThanOrEqual(4.5);
+          expect(
+            read("color-faint-foreground", surface),
+            at
+          ).toBeGreaterThanOrEqual(3);
+        }
+        for (const page of ["color-background", "color-card"]) {
+          expect(
+            read("color-link", page),
+            `${label}, ${theme}, on ${page}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("reads each family's ink on its fill, and its text on the page and its quiet fill", () => {
+    for (const [label, system] of SYSTEMS) {
+      const groups = colorTokensOf(system, "simple");
+      const names = tokensOf(groups).map((t) => t.name);
+      const fills = names.filter(
+        (n) => names.includes(`${n}-foreground`) && names.includes(`${n}-hover`)
+      );
+      const texts = names.filter((n) => n.endsWith("-text"));
+      expect(fills.length, label).toBeGreaterThan(0);
+      for (const theme of THEMES) {
+        const color = colorIn(groups, theme);
+        const read = (fg: string, bg: string) =>
+          contrastRatio(color(fg), color(bg)) ?? 0;
+        for (const fill of fills) {
+          expect(
+            read(`${fill}-foreground`, fill),
+            `${label}, ${theme}, ${fill}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const text of texts) {
+          const family = text.replace(TEXT_SUFFIX, "");
+          for (const under of ["color-background", `${family}-subtle`]) {
+            expect(
+              read(text, under),
+              `${label}, ${theme}, ${text} on ${under}`
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps every colour inside the Display P3 gamut, but for its rounding", () => {
+    for (const [label, system] of SYSTEMS) {
+      for (const t of tokensOf(colorTokensOf(system, "simple"))) {
+        for (const value of [t.value, t.values?.dark ?? t.value]) {
+          const color = oklchOf(value);
+          expect(color, value).not.toBeNull();
+          if (color) {
+            expect(color.c, `${label}: ${t.name} ${value}`).toBeLessThanOrEqual(
+              maxChroma(color.l, color.h, "display-p3") + ROUNDING
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it("gives every status and accent a fill, its ink, hover, quiet fill and text", () => {
+    const names = new Set(
+      tokensOf(colorTokensOf(epicparty, "simple")).map((t) => t.name)
+    );
+    for (const name of ["color-destructive", "color-blue"]) {
+      for (const suffix of ["", "-foreground", "-hover", "-subtle", "-text"]) {
+        expect(names).toContain(`${name}${suffix}`);
+      }
+    }
+  });
+
+  it("gives every status and accent an inverse text in a detailed system", () => {
+    const names = new Set(
+      tokensOf(colorTokensOf(epicparty, "detailed")).map((t) => t.name)
+    );
+    expect(names).toContain("text-color-danger-inverse");
+    expect(names).toContain("text-color-accent-blue-inverse");
+  });
+
+  it("describes a family's main role with its usage", () => {
+    const system: ColorSystem = {
+      ...epicparty,
+      families: epicparty.families.map((f) =>
+        f.name === "danger" ? { ...f, usage: "Only for errors." } : f
+      ),
+    };
+    expect(
+      named(colorTokensOf(system, "simple"), "color-destructive").description
+    ).toBe("Only for errors.");
+    expect(
+      named(colorTokensOf(system, "detailed"), "background-color-danger-bold")
+        .description
+    ).toBe("Only for errors.");
+  });
+});
+
+describe("colorTemplate", () => {
+  it("gives each template's groups, in both themes", () => {
+    const groupsOf = (template: (typeof COLOR_TEMPLATES)[number]) => {
+      const { system, tokenPreset } = colorTemplate(template);
+      return colorTokensOf(system, tokenPreset);
+    };
+    const epic = groupsOf("epicparty");
+    expect(epic.map((g) => g.name)).toEqual([
+      "Neutral",
+      "Primary",
+      "Danger",
+      "Warning",
+      "Success",
+      "Info",
+      "Discovery",
+      "Progress",
+      "Highlight",
+      ...["Blue", "Teal", "Green", "Lime", "Yellow"],
+      ...["Orange", "Red", "Magenta", "Purple", "Gray"],
+      "Semantic",
+      "Status",
+      "Accents",
+    ]);
+    expect(
+      groupsOf("detailed")
+        .map((g) => g.name)
+        .slice(-3)
+    ).toEqual(["Text", "Background", "Border"]);
+    expect(groupsOf("three-inputs").map((g) => g.name)).toEqual([
+      "Semantic",
+      "Status",
+    ]);
+    for (const template of COLOR_TEMPLATES) {
+      for (const t of tokensOf(groupsOf(template))) {
+        expect(isColor(t.value) || VAR.test(t.value), t.name).toBe(true);
+        expect(
+          t.values === undefined ||
+            isColor(t.values.dark ?? "") ||
+            VAR.test(t.values.dark ?? ""),
+          t.name
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("names a detailed template's roles in the detailed preset", () => {
+    expect(colorTemplate("detailed").tokenPreset).toBe("detailed");
+    expect(colorTemplate("epicparty").tokenPreset).toBe("simple");
+  });
+
+  it("makes the three-input template's colours from the background", () => {
+    expect(colorTemplate("three-inputs").system.method).toBe("background");
+    expect(colorTemplate("three-inputs").system.layout).toBe("roles");
+  });
+
+  it("writes when to use each status and accent, and when not to", () => {
+    const families = colorTemplate("epicparty").system.families.filter(
+      (f) => f.kind === "status" || f.kind === "accent"
+    );
+    expect(families.length).toBeGreaterThan(10);
+    for (const f of families) {
+      expect(f.usage, f.name).toMatch(WHEN_NOT);
+    }
+  });
+});
