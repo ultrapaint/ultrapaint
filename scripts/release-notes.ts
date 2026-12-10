@@ -31,7 +31,7 @@ const HIGHLIGHT_RE = /^- \*\*(.*?)\*\*(.*)$/;
 /** A sentence ends at its last character, and nowhere before it with another sentence after. */
 const SENTENCE_RE = /^[^\s].*\.$/;
 const HEADING_RE = /^#{1,2} /;
-const SECOND_SENTENCE_RE = /[.!?]["”’)]?\s+[A-Z]/;
+const SECOND_SENTENCE_RE = /[.!?]["”’)]?\s+[A-Z0-9]/;
 /** Abbreviations whose full stop ends no sentence: "e.g. Auto layout" is one. */
 const ABBREVIATION_RE = /\b(e\.g|i\.e|etc|vs)\./g;
 const FIX_IT = "add or fix it in the release pull request";
@@ -80,6 +80,9 @@ export const draftOf = (commits: readonly Commit[]) => {
 const problemOf = (line: string, version: string) => {
   const match: RegExpExecArray | null = HIGHLIGHT_RE.exec(line);
   const where = `"${line}" in v${version}'s section`;
+  if (line.includes(INSTALL_MARK)) {
+    return `${where}: a highlight never holds ${INSTALL_MARK}, where the update card cuts the notes`;
+  }
   if (!match) {
     return `"${line}" is not a highlight: each is a list item of a bold name and one sentence, "- **Name.** One sentence."`;
   }

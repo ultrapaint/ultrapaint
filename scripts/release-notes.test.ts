@@ -128,6 +128,7 @@ test("a highlight without a bold name, or without one sentence, is refused, nami
     "- **Pictures.**",
     "- **Pictures.** Paste pictures",
     "- **Pictures.** Paste pictures. Drop them too.",
+    "- **Retry.** Try again. 3 retries are available.",
   ]) {
     assert.match(
       problemsWith(line).join("\n"),
@@ -139,6 +140,15 @@ test("a highlight without a bold name, or without one sentence, is refused, nami
       "- **Pictures.** Paste pictures.\n\nAnd a paragraph of its own."
     ).join("\n"),
     literally('"And a paragraph of its own." is not a highlight')
+  );
+});
+
+test("a highlight holding the install mark is refused", () => {
+  assert.match(
+    problemsWith(`- **Marks.** Show ${INSTALL_MARK} in the preview.`).join(
+      "\n"
+    ),
+    literally(`a highlight never holds ${INSTALL_MARK}`)
   );
 });
 
