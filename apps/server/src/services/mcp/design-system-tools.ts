@@ -45,10 +45,14 @@ import {
 const ITEMS =
   "An item of items is a label or { label, image }. Its image is drawn in the image node of the look's item template (setItem: { tree, label, image }), keeping that node's tint: an icon in the product's colour.";
 
-/** A look's style places: what an agent reads before it sets a part's whole style at one. */
+/**
+ * A look's style places, and the role each of its colour variables reads, the default look's for
+ * those the file does not point: what an agent reads before it changes one.
+ */
 const drawnLook = (look: SystemComponentFile | undefined) =>
   look && {
     base: look.base,
+    colors: { ...defaultLookOf(look.name)?.colors, ...look.colors },
     states: look.states,
     variants: look.variants,
     ...(look.variantStates && { variantStates: look.variantStates }),

@@ -129,7 +129,7 @@ const REMOVE_MEMBER = `{op:"removeMember", axis, member}`;
  * writes them: what the briefing and a task list, so the tool's own description stays short
  * (ADR 0017).
  */
-const LOOK_CHANGES = `${SET_STYLE}, {op:"setHidden", part, hidden},
+const LOOK_CHANGES = `${SET_STYLE}, {op:"setColor", variable, role}, {op:"setHidden", part, hidden},
    {op:"setContent", slot, nodes}, {op:"setItem", item}, ${ADD_MEMBER}, ${REMOVE_MEMBER}`;
 
 /** The changes it takes of an app component's properties and slots, and of either's look. */
@@ -280,8 +280,9 @@ then make it one there with {op:"makeComponent", ids, name}.
 ${handoffCall("change")}, target component:<Name> and change one of ${LOOK_CHANGES}.
 ${TOOLS.get_component} answers its parts (? those it may leave out), its states and its look: a style is
 the part's whole style at its place (the base, a variant member, a state, or a state in a member),
-so start from what the look has there. A part, a member or a state it lacks is refused with the
-ones it has. A first change starts its file from the default look; each change is one undo step,
+so start from what the look has there. Its parts' colours are its own variables ($button-fill), each
+reading the colour role its colors name: point one at another role with setColor, role null for the
+default's. A part, a member or a state it lacks is refused with the ones it has. A first change starts its file from the default look; each change is one undo step,
 drawn on every instance at once.`,
   changeMembers: `through ${handoffCall("change")}, target component:<Name>: ${ADD_MEMBER} or
    ${REMOVE_MEMBER}`,

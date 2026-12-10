@@ -39,8 +39,9 @@ layout, text or image node is an element, not a component.
 A system component's file styles its parts (`root` or a `data-slot`) at its base, per variant
 member and per state, with layout per part, `content` drawn in a slot an instance leaves empty,
 optional parts left out (`hidden`, only parts the catalogue marks optional), and an `item`
-template for Select and Menu. `lookCss` writes it unlayered over the default layer, so it wins
-over the defaults without `!important`; a portalled part is found through `data-ed-p`. What a
+template for Select and Menu, and the role each of its colour variables points at (`colors`,
+ADR 0013). `lookCss` writes it unlayered over the default layer, so it wins over the defaults
+without `!important`; a portalled part is found through `data-ed-p`. What a
 look cannot say (positioning, animations, a focus outline) stays written by hand in `look.ts`.
 
 **The structure rule**: a system component's behavioural parts (a trigger, a popup, the items, a

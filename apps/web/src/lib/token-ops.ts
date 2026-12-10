@@ -21,7 +21,10 @@ import {
 } from "@ultrapaint/contracts/themes";
 import { shortName, tokenOf } from "@ultrapaint/contracts/token-table";
 import { RAMP_STEPS, rampOf, shadeOf } from "@ultrapaint/design-document/ramp";
-import { tokensIn } from "@ultrapaint/design-document/tokens";
+import {
+  componentTokensIn,
+  tokensIn,
+} from "@ultrapaint/design-document/tokens";
 import { childrenOf } from "@ultrapaint/design-document/tree";
 
 /** A token's own value in a theme, as it is written; undefined where it takes the default's. */
@@ -255,7 +258,7 @@ export const usesOf = (
       return count > 0 ? [{ count, kind: "page", name: page.name }] : [];
     }),
     ...given.components
-      .filter((c) => tokensIn(c).has(name))
+      .filter((c) => componentTokensIn(c).has(name))
       .map((c): TokenUse => ({ count: 1, kind: "component", name: c.name })),
     ...styles.map((s): TokenUse => ({ count: 1, kind: "style", name: s.name })),
   ];

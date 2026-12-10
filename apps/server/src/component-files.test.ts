@@ -358,6 +358,43 @@ describe("a change to any component's file", () => {
     });
   });
 
+  it("points a colour variable at a role and back at the default's, refusing one the look lacks and a role that is no token's name", () => {
+    const pointed = changedComponent(CARD, {
+      op: "setColor",
+      role: "color-secondary",
+      variable: "card-fill",
+    });
+    expect(pointed).toEqual({
+      ...CARD,
+      colors: { "card-fill": "color-secondary" },
+    });
+    expect(
+      changedComponent(pointed as SystemComponentFile, {
+        op: "setColor",
+        role: null,
+        variable: "card-fill",
+      })
+    ).toEqual(CARD);
+    expect(
+      changedComponent(CARD, {
+        op: "setColor",
+        role: "color-primary",
+        variable: "nope",
+      })
+    ).toEqual({
+      problem: expect.stringContaining(
+        "Card has no colour variable nope; its colour variables are"
+      ),
+    });
+    expect(
+      changedComponent(CARD, {
+        op: "setColor",
+        role: "red; background: url(x)",
+        variable: "card-fill",
+      })
+    ).toEqual({ problem: expect.stringContaining("is no token's name") });
+  });
+
   it("gives a slot its content when empty, or takes it away, the rest of the look as the file has it", () => {
     const given = changedComponent(CARD, {
       nodes: [label],

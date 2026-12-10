@@ -67,13 +67,19 @@ refactor and the board view left.
   roles pointing at them or the **roles** alone; and the **template** it started from
   (`colorTemplate`). `colorTokensOf` makes its token groups in the token preset's names.
   _Avoid_: palette generator, colour assistant, theme generator.
-- **Role**: a token the system components draw with (`color-primary`, `color-ring`,
-  `radius-md`): system-components' `SYSTEM_ROLES`, the neutral palette's colours and the radii the
-  default looks read. `/init` gives each the product's token that plays it, as a `var()` of it,
-  or the person's answer (ADR 0007); one it does not give keeps the default look's value. The
-  **status roles** (`color-warning`, `color-success`, `color-info`, each with its `-foreground`,
-  `STATUS_COLORS`) are the ones Badge's statuses draw with; Problems names one a placed member
-  needs that the design system lacks (ADR 0015).
+- **Colour variable**: a colour a system component's parts read, named for the component and the
+  part (`button-fill`, `select-item-fill-highlighted`), which its look's `colors` points at a
+  **role** (ADR 0013): the default look's pointing unless the project's file changes it with
+  `setColor`. A hover role the colour system may not make falls back to a mix of the roles it
+  steps from (contracts' `ROLE_FALLBACKS`).
+  _Avoid_: component token, component role, slot colour.
+- **Role**: a token the system components draw with, a colour through their **colour variables**
+  (`color-primary`, `color-ring`, `radius-md`): system-components' `SYSTEM_ROLES`, the neutral
+  palette's colours and the radii the default looks read. `/init` gives each the product's token
+  that plays it, as a `var()` of it, or the person's answer (ADR 0007); one it does not give keeps
+  the default look's value. The **status roles** (`color-warning`, `color-success`, `color-info`,
+  each with its `-foreground`, `STATUS_COLORS`) are the ones Badge's statuses draw with; Problems
+  names one a placed member needs that the design system lacks (ADR 0015).
   _Avoid_: role token, semantic token.
 - **Foundations**: the design system's values as the Design system place lists them (ADR 0016):
   Color, Typography, Spacing, Radius, Elevation, Motion and Breakpoints, each shown only when the

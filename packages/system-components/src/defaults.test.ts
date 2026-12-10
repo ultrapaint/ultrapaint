@@ -1,10 +1,19 @@
+import { COLOR_TEMPLATES } from "@ultrapaint/contracts/color-system";
 import { SystemComponentFile } from "@ultrapaint/contracts/components";
 import {
   DEFAULT_BLURS,
   type DesignSystem,
 } from "@ultrapaint/contracts/design-system";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
+import {
+  DETAILED_ROLES,
+  ROLE_FALLBACKS,
+} from "@ultrapaint/contracts/token-presets";
 import { contrastRatio } from "@ultrapaint/contracts/token-value";
+import {
+  colorTemplate,
+  colorTokensOf,
+} from "@ultrapaint/design-document/color-system";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_COMPONENTS, systemComponentOf } from "./catalogue.ts";
@@ -16,6 +25,19 @@ import {
   STATUS_COLORS,
   SYSTEM_COMPONENTS_CSS,
 } from "./look.ts";
+
+const STATUS_ROLE = /^color-(destructive|warning|success|info)(-|$)/;
+const DIALOG_FILL = /^[^}]*--dialog-fill: var\(--color-background\)/;
+
+/** `RadioGroup` → `radio-group`: the start of a component's colour variables. */
+const kebab = (name: string) =>
+  name.replace(/[a-z][A-Z]/g, (m) => `${m[0]}-${m[1]}`).toLowerCase();
+
+/** The role a part's colour reads: `$button-fill` → `$color-primary`, through the look's variables. */
+const roleOf = (component: string, value: string | undefined) =>
+  value === undefined
+    ? undefined
+    : `$${defaultLookOf(component)?.colors?.[value.slice(1)] ?? value.slice(1)}`;
 
 describe("the default look", () => {
   it("is a valid system component's file for each, styling only its parts and axes", () => {
@@ -62,10 +84,9 @@ describe("the default look", () => {
 
   it("reads back as it is written, and a file from before states in a member still reads", () => {
     const button = defaultLookOf("Button") ?? emptySystemComponent("Button");
-    expect(button.variantStates?.variant?.outline?.hover?.root).toEqual({
-      color: "$color-accent-foreground",
-      fill: "$color-accent",
-    });
+    const hover = button.variantStates?.variant?.outline?.hover?.root;
+    expect(roleOf("Button", hover?.color)).toBe("$color-accent-foreground");
+    expect(roleOf("Button", hover?.fill)).toBe("$color-accent");
     const json = JSON.parse(
       JSON.stringify(Schema.encodeSync(SystemComponentFile)(button))
     );
@@ -94,7 +115,7 @@ describe("the default look", () => {
     expect(outlineHover).toBeGreaterThan(-1);
     expect(disabled).toBeGreaterThan(outlineHover);
     expect(SYSTEM_COMPONENTS_CSS).toContain(
-      "background-color: color-mix(in oklab, var(--color-primary) 88%, var(--color-background))"
+      "--button-fill-hover: var(--color-primary-hover, color-mix(in oklab, var(--color-primary) 88%, var(--color-background)))"
     );
     expect(SYSTEM_COMPONENTS_CSS).not.toContain('[data-variant="outline"]');
   });
@@ -104,17 +125,84 @@ describe("the default look", () => {
       '[data-ed-p="Dialog"] [data-slot="dialog"]'
     );
     expect(SYSTEM_COMPONENTS_CSS).toContain(
-      "background-color: var(--color-primary)"
+      "--button-fill: var(--color-primary)"
+    );
+    expect(SYSTEM_COMPONENTS_CSS).toContain(
+      "background-color: var(--button-fill)"
     );
   });
 
-  it("names as roles every colour and radius the default looks read, with what each is for", () => {
-    const read = new Set(
-      JSON.stringify(SYSTEM_DEFAULTS).match(/\$(?:color|radius)-[a-z0-9-]+/g)
+  it("colours every part through a variable of its component's, declared on it and on its portal", () => {
+    for (const file of SYSTEM_DEFAULTS) {
+      const read = JSON.stringify([
+        file.base,
+        file.states,
+        file.variants,
+        file.variantStates ?? {},
+      ]);
+      // A part reads no role itself: its colour is the component's to point.
+      expect(read.match(/\$color-[a-z0-9-]+/g) ?? []).toEqual([]);
+      for (const variable of Object.keys(file.colors ?? {})) {
+        expect(variable.startsWith(`${kebab(file.name)}-`)).toBe(true);
+        expect(read).toContain(variable);
+      }
+    }
+    const dialog = SYSTEM_COMPONENTS_CSS.indexOf(
+      '[data-ed-c="Dialog"],\n[data-ed-p="Dialog"] {'
     );
+    expect(dialog).toBeGreaterThan(-1);
+    expect(SYSTEM_COMPONENTS_CSS.slice(dialog)).toMatch(DIALOG_FILL);
+  });
+
+  it("points every colour variable at a role each template's system makes, in its preset's names", () => {
+    const pointed = new Set(
+      SYSTEM_DEFAULTS.flatMap((f) => Object.values(f.colors ?? {}))
+    );
+    for (const template of COLOR_TEMPLATES) {
+      const { system, tokenPreset } = colorTemplate(template);
+      const made = new Set(
+        colorTokensOf(system, tokenPreset).flatMap((g) =>
+          g.tokens.map((t) => t.name)
+        )
+      );
+      // A system with no status family yet, the custom one's, reads the default look's statuses.
+      const statuses = system.families.some((f) => f.kind === "status");
+      const missing = [...pointed].filter(
+        (role) =>
+          !(
+            made.has(
+              tokenPreset === "detailed" ? (DETAILED_ROLES[role] ?? role) : role
+            ) ||
+            (!statuses && STATUS_ROLE.test(role))
+          )
+      );
+      expect({ missing, template }).toEqual({ missing: [], template });
+    }
+    expect(colorTemplate("custom").system.families.map((f) => f.kind)).toEqual([
+      "neutral",
+      "primary",
+    ]);
+    for (const role of pointed) {
+      if (STATUS_ROLE.test(role) && !(role in ROLE_FALLBACKS)) {
+        expect(SYSTEM_COMPONENTS_CSS).toContain(`--${role}: `);
+      }
+    }
+  });
+
+  it("names as roles every colour and radius the default looks read, with what each is for", () => {
+    const read = new Set([
+      ...(JSON.stringify(SYSTEM_DEFAULTS).match(/\$radius-[a-z0-9-]+/g) ?? []),
+      ...SYSTEM_DEFAULTS.flatMap((f) =>
+        Object.values(f.colors ?? {}).map((role) => `$${role}`)
+      ),
+    ]);
     const roles = SYSTEM_ROLES.map((r) => r.name);
+    // A hover role the default look leaves out is mixed meanwhile from the roles it has.
     expect(
-      [...read].filter((token) => !roles.includes(token.slice(1)))
+      [...read].filter(
+        (token) =>
+          !(roles.includes(token.slice(1)) || token.slice(1) in ROLE_FALLBACKS)
+      )
     ).toEqual([]);
     expect(roles).toEqual(
       expect.arrayContaining(["color-primary", "radius-md"])
@@ -160,14 +248,19 @@ describe("the default look", () => {
 
   it("edges what opens over the page with one line, a popup as a dialog and a toast", () => {
     expect(
-      [
-        defaultLookOf("Menu")?.base["menu-popup"],
-        defaultLookOf("Select")?.base["select-popup"],
-        defaultLookOf("Popover")?.base.popover,
-        defaultLookOf("Dialog")?.base.dialog,
-        defaultLookOf("Toast")?.base.root,
-      ].map((part) => part?.border)
-    ).toEqual(new Array(5).fill({ color: "$color-border", width: "1px" }));
+      (
+        [
+          ["Menu", defaultLookOf("Menu")?.base["menu-popup"]],
+          ["Select", defaultLookOf("Select")?.base["select-popup"]],
+          ["Popover", defaultLookOf("Popover")?.base.popover],
+          ["Dialog", defaultLookOf("Dialog")?.base.dialog],
+          ["Toast", defaultLookOf("Toast")?.base.root],
+        ] as const
+      ).map(([name, part]) => [
+        roleOf(name, part?.border?.color),
+        part?.border?.width,
+      ])
+    ).toEqual(new Array(5).fill(["$color-border", "1px"]));
   });
 
   it("styles a part's own state where Base UI puts it, on the part", () => {
@@ -226,9 +319,15 @@ describe("Badge's status members (UP-252)", () => {
   it("draws each status filled with its role and set in its foreground, borderless", () => {
     for (const status of STATUSES) {
       const rule = ruleOf(SYSTEM_COMPONENTS_CSS, status);
-      expect(rule).toContain(`background-color: var(--color-${status})`);
-      expect(rule).toContain(`color: var(--color-${status}-foreground)`);
+      expect(rule).toContain(`background-color: var(--badge-${status}-fill)`);
+      expect(rule).toContain(`color: var(--badge-${status}-text)`);
       expect(rule).not.toContain("border");
+      expect(SYSTEM_COMPONENTS_CSS).toContain(
+        `--badge-${status}-fill: var(--color-${status});`
+      );
+      expect(SYSTEM_COMPONENTS_CSS).toContain(
+        `--badge-${status}-text: var(--color-${status}-foreground);`
+      );
     }
   });
 
@@ -265,10 +364,10 @@ describe("Badge's status members (UP-252)", () => {
     };
     const css = designCss([taken], null);
     expect(ruleOf(css, "warning")).toContain(
-      "background-color: var(--color-warning)"
+      "background-color: var(--badge-warning-fill)"
     );
     expect(ruleOf(css, "success")).toContain(
-      "background-color: var(--color-success)"
+      "background-color: var(--badge-success-fill)"
     );
     expect(ruleOf(css, "info")).toContain("background-color: #0000ff");
     // A member it had before keeps its own say: one it leaves unstyled draws as its base.
@@ -288,17 +387,13 @@ describe("the Radio group's default look (UP-250)", () => {
   });
 
   it("draws the checked circle and its dot in the primary role, its edge in the input's, its focus in the ring's", () => {
-    expect(look?.base.radio?.border).toEqual({
-      color: "$color-input",
-      width: "1px",
-    });
-    expect(look?.base["radio-indicator"]?.fill).toBe("$color-primary");
-    expect(look?.states.checked?.radio?.border).toEqual({
-      color: "$color-primary",
-    });
-    expect(look?.states.focus?.radio?.border).toEqual({
-      color: "$color-ring",
-    });
+    const role = (value: string | undefined) => roleOf("RadioGroup", value);
+    expect(role(look?.base.radio?.border?.color)).toBe("$color-input");
+    expect(role(look?.base["radio-indicator"]?.fill)).toBe("$color-primary");
+    expect(role(look?.states.checked?.radio?.border?.color)).toBe(
+      "$color-primary"
+    );
+    expect(role(look?.states.focus?.radio?.border?.color)).toBe("$color-ring");
     expect(SYSTEM_COMPONENTS_CSS).toContain(
       '[data-ed-c="RadioGroup"] [data-slot="radio"][data-checked]'
     );
