@@ -597,12 +597,12 @@ export const ThreadList = () => {
       ) : (
         <>
           <div className="px-2 pb-1">
-            <div className="flex h-7 items-center gap-1.5 rounded-md border border-transparent bg-muted pr-0.5 pl-2 text-muted-foreground transition-colors duration-100 hover:border-input has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/25">
+            <div className="flex h-control items-center gap-1.5 rounded-md border border-transparent bg-muted pr-0.5 pl-2 text-muted-foreground transition-colors duration-100 hover:border-input-hover has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-1 has-[input:focus-visible]:ring-ring">
               <label className="flex min-w-0 flex-1 items-center gap-1.5">
                 <Search className="size-3.5 shrink-0" />
                 <input
                   aria-label="Search chats"
-                  className="min-w-0 flex-1 bg-transparent font-body text-foreground outline-none placeholder:text-muted-foreground"
+                  className="min-w-0 flex-1 bg-transparent font-field text-foreground outline-none placeholder:text-muted-foreground"
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Escape" && query) {

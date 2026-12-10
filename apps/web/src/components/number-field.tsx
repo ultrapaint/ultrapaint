@@ -124,10 +124,11 @@ export const NumberField = ({
   return (
     <div
       className={cn(
-        "flex h-7 min-w-0 flex-1 items-center rounded-md border border-input bg-muted font-body transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover",
-        disabled && "opacity-50 hover:border-input",
+        "flex h-control min-w-0 flex-1 items-center rounded-md border border-transparent bg-muted font-field transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover",
+        disabled && "opacity-50 hover:border-transparent",
         className
       )}
+      data-slot="number-field"
       title={title}
     >
       {/* A drag on the label scrubs; the keyboard steps from the field itself. */}

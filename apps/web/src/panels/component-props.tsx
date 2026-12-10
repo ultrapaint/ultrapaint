@@ -189,7 +189,7 @@ const NumberControl = ({
   return (
     <Input
       aria-label={name}
-      className="font-body tabular-nums"
+      className="tabular-nums"
       onBlur={onBlur}
       onChange={onChange}
       onKeyDown={blurOnEnter}
@@ -234,7 +234,6 @@ const TextControl = ({
   return (
     <Input
       aria-label={name}
-      className="font-body"
       onBlur={onBlur}
       onChange={onChange}
       onKeyDown={onKeyDown}
@@ -315,7 +314,6 @@ const ListControl = ({
   return (
     <Input
       aria-label={name}
-      className="font-body"
       onBlur={onBlur}
       onChange={onChange}
       onKeyDown={onKeyDown}

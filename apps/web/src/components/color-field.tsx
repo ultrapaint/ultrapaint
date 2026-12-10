@@ -58,7 +58,6 @@ export const ColorField = ({
       </span>
       <Input
         aria-label={label}
-        className="h-7 font-body"
         onBlur={commit}
         onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {

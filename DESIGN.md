@@ -192,7 +192,11 @@ tokens are tracked 0, and a small heading is set apart from the text by weight, 
 - `font-heading-xxsmall` 12/16 at 600.
 - `font-body-large` 16/24: a page's lead, where there is one.
 - `font-body` 14/20: everything read.
-- `font-body-medium` 14/20 at 500: control text (buttons, tabs, menu items), names in a list.
+- `font-control` 13/18 at 500: control text (a button's, a tab's, a toggle's, a segmented
+  item's, a menu item's). `font-field` 13/18 at 400: the value a field, a select or an option
+  holds. Both sit under the 14px floor for interface text on purpose: 13 in a 28px control
+  leaves the room around its text a dense editor's controls have.
+- `font-body-medium` 14/20 at 500: names in a list, a word set apart in running text.
 - `font-body-semibold` 14/20 at 600: bold in running text, a table's header.
 - `font-body-small` 12/16: what qualifies its neighbour: a size, a route, a time, a hint, a
   description, an inspector row's label, a menu's group label.
@@ -209,7 +213,7 @@ names is `font-body-small` muted, quieter than the names it groups.
 
 ## Layout
 
-A 4px scale. Controls 28px (24 small, 32 large), list rows 28px, menu rows 28px, panel headers 44px.
+A 4px scale. Controls 28px (24 small, 32 large: `h-control`, `h-control-sm`, `h-control-lg`), list rows 28px, menu rows 28px, panel headers 44px.
 Panel padding 8px around rows, 16px for text: a panel's title starts on its rows' text edge. A
 section's title stands 24px further from the group above it than rows do from each other. A divider
 in a bar is a short rule centred on the bar's line. The Components panel's groups, whose titles
@@ -245,11 +249,10 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 - Button: `default` (ultramarine) for the one action a view is for; `secondary` for a quieter filled
   action; `outline` beside a primary; `ghost` for toolbar and panel actions (the most common);
   `destructive` for delete, apart from the others.
-- A text field, a text area and a select are filled ({colors.muted}) and edged in {colors.input},
-  a quiet line about 1.4:1 on {colors.card} in both themes, never held to 3:1: the fill, the value
-  and the chevron say it is a field. On hover a step darker, {colors.input-hover} (about 2:1); on focus a 2px solid
-  edge in {colors.ring} (the border and a 1px ring), the one part held to 3:1. A composer or a
-  search that sits in a panel's chrome stays borderless until hovered.
+- A text field, a text area, a select and a number field are filled ({colors.muted}) with no
+  edge at rest, in every surface: the fill, the value and the chevron say it is a field. On hover
+  an edge in {colors.input-hover} (about 2:1); on focus a 2px solid edge in {colors.ring} (the
+  border and a 1px ring), the one part held to 3:1.
 - Tabs: a segmented control (muted track, raised chip) to switch views inside a card.
 - Tooltips: a short name and the keys. One that has more to say than a name (why a control is
   off, where a value comes from, what a status means) says it in a sentence or two, the
@@ -259,7 +262,7 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   checkbox's focus is a 2px ring 2px off it.
 - A diff's added lines are the foreground on {colors.accent}; removed ones {colors.destructive} on
   its 10% tint; context muted.
-- A select in a form row is the default select, filled and edged as a field, never a quiet value
+- A select in a form row is the default select, filled as a field, never a quiet value
   and chevron; it and a field there are 13rem wide, on the row's right edge. A path, or a list of
   paths (one field each, with its remove and an Add after them), fills the row's control column.
 - A settings dialog lists its sections under small muted labels of whose they are (You, the

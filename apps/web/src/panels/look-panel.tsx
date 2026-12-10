@@ -75,7 +75,6 @@ const BrandColour = ({ brand }: { brand: string }) => {
       </span>
       <Input
         aria-label="Brand colour"
-        className="h-7"
         onBlur={() => setTyped(null)}
         onChange={(e) => {
           const next = e.target.value.trim();
@@ -199,7 +198,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
         Or describe it to an agent
       </label>
       <FileDropBox
-        className="flex flex-col rounded-md border border-transparent bg-muted transition-colors duration-100 hover:border-input has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/25"
+        className="flex flex-col rounded-md border border-transparent bg-muted transition-colors duration-100 hover:border-input-hover has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring"
         hint="Drop to add a picture"
         onFiles={add}
       >

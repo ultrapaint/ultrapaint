@@ -364,7 +364,7 @@ export const TextInput = ({
   return multiline ? (
     <Textarea
       {...common}
-      className="min-h-16 resize-none font-body"
+      className="min-h-16 resize-none"
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -375,7 +375,6 @@ export const TextInput = ({
   ) : (
     <Input
       {...common}
-      className="font-body"
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {

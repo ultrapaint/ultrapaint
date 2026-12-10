@@ -365,7 +365,7 @@ const ReviewModelsPicker = ({
             <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               aria-label="Add a model"
-              className="h-7 pl-7"
+              className="pl-7"
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Add a model"
               value={query}
@@ -505,7 +505,7 @@ const GoalRow = ({
           {score === undefined ? null : (
             <Input
               aria-label="Score, out of 100"
-              className="h-7 w-16 text-right"
+              className="w-16 text-right"
               inputMode="numeric"
               onBlur={() => {
                 const n = Math.round(Number(draft));

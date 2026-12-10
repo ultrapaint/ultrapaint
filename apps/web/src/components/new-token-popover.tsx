@@ -60,7 +60,6 @@ export const NewTokenPopover = ({
         <Input
           aria-label="The new token's name"
           autoFocus
-          className="h-7"
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             // The Enter that ends a composition (an IME's) is the composition's.

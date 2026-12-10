@@ -758,9 +758,9 @@ const LayerContent = ({
     case "image":
       // A picture is no colour: it shows no off-system dot (ADR 0009).
       return (
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
+        <div className="flex h-control min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
           <LayerSwatch layer={layer} onChange={onChange} open={open}>
-            <span className="min-w-0 truncate font-body">
+            <span className="min-w-0 truncate font-field">
               {fileName(layer.src).split("/").at(-1)}
             </span>
           </LayerSwatch>
@@ -768,9 +768,9 @@ const LayerContent = ({
       );
     case "gradient":
       return (
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
+        <div className="flex h-control min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
           <LayerSwatch layer={layer} onChange={onChange} open={open}>
-            <span className="min-w-0 truncate font-body">
+            <span className="min-w-0 truncate font-field">
               {layer.stops.map((s) => colorName(s.color)).join(" → ")}
             </span>
           </LayerSwatch>

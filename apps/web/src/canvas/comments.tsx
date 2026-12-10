@@ -621,7 +621,7 @@ const ReplyInput = ({ commentId }: { commentId: string }) => {
       <Textarea
         aria-label="Reply"
         autoFocus
-        className="max-h-32 min-h-8 py-1.5 pr-9 font-body"
+        className="max-h-32 min-h-8 py-1.5 pr-9"
         onChange={onChange}
         onKeyDown={onKeyDown}
         placeholder="Reply"

@@ -141,7 +141,7 @@ function ComboboxItem({
   return (
     <ComboboxPrimitive.Item
       className={cn(
-        "relative flex min-h-7 w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-body outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "relative flex min-h-control w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-field outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       data-slot="combobox-item"
@@ -225,7 +225,7 @@ function ComboboxChips({
   return (
     <ComboboxPrimitive.Chips
       className={cn(
-        "flex min-h-7 flex-wrap items-center gap-1 rounded-md border border-transparent bg-muted bg-clip-padding px-2 py-0.5 font-body transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 hover:border-input has-aria-invalid:border-destructive has-data-[slot=combobox-chip]:px-1 has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40",
+        "flex min-h-control flex-wrap items-center gap-1 rounded-md border border-transparent bg-muted bg-clip-padding px-2 py-0.5 font-field transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover has-aria-invalid:border-destructive has-data-[slot=combobox-chip]:px-1 has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40",
         className
       )}
       data-slot="combobox-chips"
