@@ -177,6 +177,15 @@ when to use its colour and when not, and becomes its main role's description, wh
 read it. A **template** (`colorTemplate`) only fills in the choices; any choice can then be changed
 on its own.
 
+The design system keeps its colour system as `colorSystem`, and the `setColorSystem` edit
+(`withColorSystem`) is the one way it changes, from the editor or an agent: the groups and tokens
+the system made before are taken out and the new ones made in their place, first, while the
+groups and tokens made by hand stay, a hand token in a group of the same name after the made
+ones. With a theme named dark the made colours go to it and the others to the rest, and a dark
+theme is added when the design system has none. A system whose names are not kebab case or
+repeat, with more than one neutral or primary, or with a colour that does not read, is refused.
+Null forgets the system and keeps its colours, to be edited by hand from then on.
+
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
 WCAG ratios, and roles that differ by method, which would make a design drawn on one method break on
 the other. The cost: the token groups a colour system makes are its own, so a hand edit to one is

@@ -1,7 +1,7 @@
 /**
  * The design system changed by the editor's operations (ADR 0016, B8), applied in order: a
  * token's value in a theme, its description, a token added, taken out or moved, a colour group
- * added or renamed, a text style set or taken out. Pure, on the server for `designSystem.edit`
+ * added or renamed, a text style set or taken out, the colours made from a colour system. Pure, on the server for `designSystem.edit`
  * and in the editor for the value drawn while it is typed. An operation that does not fit the
  * design system is a problem naming it; nothing of the list is applied then.
  */
@@ -24,6 +24,7 @@ import {
   withTokenChanges,
 } from "@ultrapaint/contracts/token-table";
 import type { TokenChange } from "@ultrapaint/contracts/tokens";
+import { withColorSystem } from "./color-system.ts";
 
 /** A design system with the operations made, or what the first one that did not fit says. */
 export type Edited = DesignSystem | { readonly problem: string };
@@ -39,6 +40,8 @@ const named = (op: DesignSystemEdit): string => {
       return `${op.name}${op.theme ? ` in ${op.theme}` : ""}`;
     case "setTextStyle":
       return op.style.name;
+    case "setColorSystem":
+      return "the colour system";
     default:
       return op.name;
   }
@@ -244,6 +247,15 @@ const removeToken = (
     : problem(op, "the design system has no such token");
 };
 
+/** The colours made from a colour system, or the system forgotten and the colours kept. */
+const setColorSystem = (
+  ds: DesignSystem,
+  op: Extract<DesignSystemEdit, { op: "setColorSystem" }>
+): Edited => {
+  const edited = withColorSystem(ds, op.system, op.tokenPreset);
+  return "problem" in edited ? problem(op, edited.problem) : edited;
+};
+
 /** A design system with one operation made. */
 const applyEdit = (ds: DesignSystem, op: DesignSystemEdit): Edited => {
   switch (op.op) {
@@ -260,6 +272,8 @@ const applyEdit = (ds: DesignSystem, op: DesignSystemEdit): Edited => {
     case "addGroup":
     case "renameGroup":
       return editGroup(ds, op);
+    case "setColorSystem":
+      return setColorSystem(ds, op);
     default:
       return editTextStyle(ds, op);
   }
@@ -360,6 +374,10 @@ export const editLabel = (ops: readonly DesignSystemEdit[]): string => {
       return `Change the text style ${op.style.name}`;
     case "removeTextStyle":
       return `Remove the text style ${op.name}`;
+    case "setColorSystem":
+      return op.system === null
+        ? "Edit the colours by hand"
+        : "Make the colours from the colour system";
     default:
       return "Change the design system";
   }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
+import { colorTemplate } from "@ultrapaint/design-document/color-system";
 import { parse } from "@ultrapaint/design-md/parse";
 import {
   type Context,
@@ -369,6 +370,60 @@ describe("write_design_system, DESIGN.md or a few tokens alone", () => {
           PRIMARY
         );
       })
+  );
+
+  toolTest(
+    "makes the colours from a colour system, and gives the system as a part of its own",
+    () =>
+      Effect.gen(function* () {
+        yield* imported;
+        const { edits } = yield* tool("get_document_format", {
+          kind: "design-system",
+        });
+        assert.include(JSON.stringify(edits), "setColorSystem");
+        const { system } = colorTemplate("custom");
+        yield* tool("write_design_system", {
+          edits: [{ op: "setColorSystem", system }],
+        });
+        const after = yield* designSystemNow;
+        assert.strictEqual(
+          tokenOf(after, "color-primary")?.value,
+          "var(--color-primary-700)"
+        );
+        const { designSystem } = yield* tool("read_design_system", {
+          part: "colorSystem",
+        });
+        assert.deepStrictEqual(designSystem as unknown, {
+          colorSystem: system,
+        });
+        assert.strictEqual(
+          (yield* journal).undoLabel,
+          "Make the colours from the colour system"
+        );
+      })
+  );
+
+  toolTest("refuses a colour system whose colour does not read", () =>
+    Effect.gen(function* () {
+      const { system } = colorTemplate("custom");
+      const why = yield* refusedLeavesUndo(
+        refusal("write_design_system", {
+          edits: [
+            {
+              op: "setColorSystem",
+              system: {
+                ...system,
+                families: system.families.map((f) => ({
+                  ...f,
+                  color: "var(--nope)",
+                })),
+              },
+            },
+          ],
+        })
+      );
+      assert.include(why, "is no colour");
+    })
   );
 
   /** The undo journal's label, unchanged by a refused write. */

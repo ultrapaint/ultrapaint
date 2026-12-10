@@ -4,6 +4,7 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
 import { describe, expect, it } from "vitest";
+import { colorTemplate } from "./color-system.ts";
 import {
   applyEdits,
   type Edited,
@@ -290,6 +291,107 @@ describe("applyEdits", () => {
   });
 });
 
+describe("setColorSystem", () => {
+  const custom = colorTemplate("custom").system;
+  const groupNames = (d: DesignSystem) => d.colors.map((g) => g.name);
+  const names = (d: DesignSystem) =>
+    d.colors.flatMap((g) => g.tokens.map((t) => t.name));
+
+  it("makes the colours and keeps the system, the made groups first and the hand-made after", () => {
+    const made = ok(applyEdits(ds, [{ op: "setColorSystem", system: custom }]));
+    expect(made.colorSystem).toEqual(custom);
+    expect(groupNames(made)).toEqual([
+      "Neutral",
+      "Primary",
+      "Semantic",
+      "primary",
+    ]);
+    // A hand-made group of a made group's name keeps its own tokens, after the made ones.
+    expect(
+      made.colors.find((g) => g.name === "Semantic")?.tokens.at(-1)?.name
+    ).toBe("color-ink");
+    expect(tokenOf(made, "color-primary")?.value).toBe(
+      "var(--color-primary-700)"
+    );
+  });
+
+  it("puts the dark colours in the theme named dark, and adds one when there is none", () => {
+    const light: DesignSystem = { ...ds, themes: ["light"] };
+    const made = ok(
+      applyEdits(light, [{ op: "setColorSystem", system: custom }])
+    );
+    expect(made.themes).toEqual(["light", "dark"]);
+    const background = tokenOf(made, "color-neutral-0");
+    expect(background?.values?.dark).toBeDefined();
+    expect(background?.values?.dark).not.toBe(background?.value);
+  });
+
+  it("puts the dark colours in the default theme when the default is dark", () => {
+    const darkFirst: DesignSystem = { ...ds, themes: ["dark", "light"] };
+    const made = ok(
+      applyEdits(darkFirst, [{ op: "setColorSystem", system: custom }])
+    );
+    const lightFirst = ok(
+      applyEdits(ds, [{ op: "setColorSystem", system: custom }])
+    );
+    const token = tokenOf(made, "color-neutral-0");
+    const other = tokenOf(lightFirst, "color-neutral-0");
+    expect(token?.value).toBe(other?.values?.dark);
+    expect(token?.values?.light).toBe(other?.value);
+  });
+
+  it("takes out what the system before made when it makes the colours again", () => {
+    const epicparty = colorTemplate("epicparty").system;
+    const first = ok(
+      applyEdits(ds, [{ op: "setColorSystem", system: epicparty }])
+    );
+    expect(names(first)).toContain("color-danger-700");
+    const again = ok(
+      applyEdits(first, [{ op: "setColorSystem", system: custom }])
+    );
+    expect(names(again)).not.toContain("color-danger-700");
+    expect(groupNames(again)).not.toContain("Danger");
+    expect(names(again)).toContain("color-ink");
+    expect(names(again)).toContain("color-primary-500");
+  });
+
+  it("names the roles in the preset given, and keeps it", () => {
+    const made = ok(
+      applyEdits(ds, [
+        { op: "setColorSystem", system: custom, tokenPreset: "detailed" },
+      ])
+    );
+    expect(made.tokenPreset).toBe("detailed");
+    expect(names(made)).toContain("background-color-brand-bold");
+    expect(names(made)).not.toContain("color-primary");
+  });
+
+  it("forgets the system and keeps its colours with null", () => {
+    const made = ok(applyEdits(ds, [{ op: "setColorSystem", system: custom }]));
+    const kept = ok(applyEdits(made, [{ op: "setColorSystem", system: null }]));
+    expect(kept.colorSystem).toBeUndefined();
+    expect(kept.colors).toEqual(made.colors);
+  });
+
+  it("refuses a family named twice, a second primary and a colour that does not read", () => {
+    const [neutral, primary] = custom.families;
+    if (!(neutral && primary)) {
+      throw new Error("custom has a neutral and a primary");
+    }
+    for (const families of [
+      [neutral, primary, { ...primary, kind: "status" as const }],
+      [neutral, primary, { ...primary, name: "brand" }],
+      [neutral, { ...primary, color: "var(--brand)" }],
+      [neutral, { ...primary, name: "Brand" }],
+    ]) {
+      const edited = applyEdits(ds, [
+        { op: "setColorSystem", system: { ...custom, families } },
+      ]);
+      expect("problem" in edited, JSON.stringify(families.at(-1))).toBe(true);
+    }
+  });
+});
+
 describe("editsOf", () => {
   it("makes another side's changes the editor's operations, a token not listed added", () => {
     expect(
@@ -348,5 +450,12 @@ describe("editLabel", () => {
         { name: "b", op: "setValue", value: "2" },
       ])
     ).toBe("Change 2 tokens");
+    const { system } = colorTemplate("custom");
+    expect(editLabel([{ op: "setColorSystem", system }])).toBe(
+      "Make the colours from the colour system"
+    );
+    expect(editLabel([{ op: "setColorSystem", system: null }])).toBe(
+      "Edit the colours by hand"
+    );
   });
 });

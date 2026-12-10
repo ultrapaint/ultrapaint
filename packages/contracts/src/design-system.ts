@@ -8,6 +8,7 @@
  * (`--color-primary` in Tailwind v4).
  */
 import { Schema } from "effect";
+import { ColorSystem } from "./color-system.ts";
 import { SyncBaseline } from "./sync.ts";
 import { TokenPreset } from "./token-presets.ts";
 import { DEFAULT_SPACING_BASE } from "./token-table.ts";
@@ -211,6 +212,11 @@ export const DesignSystem = Schema.Struct({
    * `name` and `name@theme`.
    */
   codeSync: Schema.optional(DocumentBaseline),
+  /**
+   * The few choices its colours were made from (ADR 0013), when a colour system made them: the
+   * colour groups it makes are its own, made again whenever a choice changes.
+   */
+  colorSystem: Schema.optional(ColorSystem),
   colors: Schema.Array(TokenGroup),
   /** What `DESIGN.md` and the design system last agreed on (ADR 0014). */
   designMd: Schema.optional(DocumentBaseline),

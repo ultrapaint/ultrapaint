@@ -7,9 +7,11 @@
  * Renaming a token, which rewrites the pages and the code, and gradient tokens are not here yet.
  */
 import { Schema } from "effect";
+import { ColorSystem } from "./color-system.ts";
 import { ComponentChange } from "./components.ts";
 import { TextStyle } from "./design-system.ts";
 import { DocumentEdit } from "./document.ts";
+import { TokenPreset } from "./token-presets.ts";
 
 export const DesignSystemEdit = Schema.Union([
   /**
@@ -59,6 +61,16 @@ export const DesignSystemEdit = Schema.Union([
   /** A text style set as given, in the place of the one of its name or after the others. */
   Schema.Struct({ op: Schema.Literal("setTextStyle"), style: TextStyle }),
   Schema.Struct({ name: Schema.String, op: Schema.Literal("removeTextStyle") }),
+  /**
+   * The colours made from a colour system (ADR 0013): the colour groups the one before made are
+   * taken out and the new one's made, in the token preset given or the design system's. Null
+   * keeps the colours as they are and lets them be edited by hand.
+   */
+  Schema.Struct({
+    op: Schema.Literal("setColorSystem"),
+    system: Schema.NullOr(ColorSystem),
+    tokenPreset: Schema.optional(TokenPreset),
+  }),
 ]);
 export type DesignSystemEdit = typeof DesignSystemEdit.Type;
 
