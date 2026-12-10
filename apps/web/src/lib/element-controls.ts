@@ -52,6 +52,12 @@ export const controlsOf = (
         more: [],
         shown: [token("tint"), token("radius")],
       };
+    // A vector's paint (ADR 0027); its radius is a number of pixels, never a token.
+    case "vector":
+      return {
+        more: [],
+        shown: [token("fill"), token("stroke")],
+      };
     case "group":
       return {
         more: [],

@@ -12,12 +12,15 @@ import type { HtmlConversion } from "@ultrapaint/html-import/convert";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { placementAt, placeOfDrop } from "../canvas/drag.ts";
+import { pastePoint } from "../canvas/items.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
+import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { nodeIn, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import {
   actedOn,
+  allSelected,
   deleteNodes,
   insertNodes,
   insertNodesAt,
@@ -133,6 +136,11 @@ export const onCopyEvent = (e: ClipboardEvent, cut: boolean) => {
   return true;
 };
 
+/** Neither an element nor a frame is selected: a click on the canvas let go of everything. */
+const nothingSelected = () =>
+  allSelected().length === 0 &&
+  settledPicks(useCanvasPicks.getState()).length === 0;
+
 /**
  * Markup's layers pasted where the Library would insert, as one undo step, then the toast saying
  * how many landed and what they did not carry (ADR 0010); nothing landed, it says why.
@@ -145,8 +153,12 @@ const landMarkup = async ({ nodes, warnings }: HtmlConversion) => {
     return;
   }
   useClipboard.setState({ nodes });
-  const created = await pasteInto(undefined, nodes);
-  if (created.length === 0) {
+  // A drawing with nothing selected lands where the pointer is (ADR 0027); markup goes into the page.
+  const drawing = nodes.every((n) => n.type === "vector");
+  const point = drawing && nothingSelected() ? pastePoint() : null;
+  if (point) {
+    await pasteAt(point, nodes);
+  } else if ((await pasteInto(undefined, nodes)).length === 0) {
     toast("Nothing to paste", {
       description: "Select a page or an element to paste into.",
     });

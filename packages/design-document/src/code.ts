@@ -64,6 +64,7 @@ import {
 import { fillSlots, slotLayoutOf } from "./slots.ts";
 import { hasRuns, runsOf } from "./text-runs.ts";
 import { childrenOf, findNode, isRecord, nodeLabel, walk } from "./tree.ts";
+import { type SvgElement, vectorSvg } from "./vector-svg.ts";
 
 const INDENT = "  ";
 /** Past this width an opening tag puts each attribute on a line of its own. */
@@ -596,6 +597,7 @@ export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
   "wbr",
 ]);
 const UPPER_RE = /[A-Z]/g;
+const HYPHEN_WORD_RE = /-([a-z])/g;
 const LINE_BREAK_RE = /\r?\n/g;
 
 /** Text as a JSX child: as it is, or as a string expression when JSX would read it otherwise. */
@@ -628,12 +630,18 @@ const cssText = (style: Style) =>
     )
     .join("; ");
 
+/** SVG's `stroke-width` is `strokeWidth` in JSX; `aria-` and `data-` names stay as they are. */
+const jsxName = (name: string) =>
+  name.startsWith("aria-") || name.startsWith("data-")
+    ? name
+    : name.replace(HYPHEN_WORD_RE, (_, c: string) => c.toUpperCase());
+
 const jsxAttribute = (a: Attribute): string => {
   switch (a.kind) {
     case "classes":
       return jsxString("className", a.value);
     case "string":
-      return jsxString(a.name, a.value);
+      return jsxString(jsxName(a.name), a.value);
     case "flag":
       return a.name;
     case "expression":
@@ -851,6 +859,9 @@ const contentOf = (node: DesignNode): string => {
       return `${node.src}\0${node.alt ?? ""}`;
     case "instance":
       return JSON.stringify([node.props ?? null, node.text ?? null]);
+    case "vector":
+      // What it draws follows its size and paint, which a breakpoint may set.
+      return JSON.stringify(vectorSvg(node, String));
     default:
       return "";
   }
@@ -953,6 +964,16 @@ const showing = (
       ]);
     case "instance":
       return linked(node, w, w.instance(node, w, styles, classes));
+    case "vector": {
+      const svg = vectorSvg(node, w.styles.resolver.css);
+      return linked(node, w, [
+        element(
+          "svg",
+          [...svgAttributes(svg), ...classAttribute(classes)],
+          svg.children.map(svgChild)
+        ),
+      ]);
+    }
     default: {
       // A container that is a link is the anchor itself, so it keeps its place in the layout.
       const attributes = node.link
@@ -967,6 +988,15 @@ const showing = (
     }
   }
 };
+
+const svgAttributes = (e: SvgElement): Attribute[] =>
+  Object.entries(e.attributes).map(([name, value]) =>
+    stringAttribute(name, value)
+  );
+
+/** An element of a vector's drawing (`vectorSvg`) as markup. */
+const svgChild = (e: SvgElement): Child =>
+  element(e.tag, svgAttributes(e), e.children.map(svgChild));
 
 /** An instance in JSX: the application's component, its props as attributes. */
 const jsxInstance: Writing["instance"] = (node, w, _styles, classes) => {

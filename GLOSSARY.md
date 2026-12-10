@@ -226,7 +226,7 @@ refactor and the board view left.
   width, style }`) or **side by side** (`{ style, top, right, bottom, left }`), as padding is a
   length or its sides; a side left out has none, and the style is the box's. Sides that all
   agree are written as one border. In code, a side is its own classes (`border-b`,
-  `border-b-<colour>`). _Avoid_: stroke, divider, edge.
+  `border-b-<colour>`). _Avoid_: stroke (a vector's line), divider, edge.
 - **Fill layer**: one of the layers a box's `fill` is read as (ADR 0009; design-document's
   `fill`), the top one first: a **colour**, a **gradient**, an **image** (ADR 0009: its file, a
   path in the canvas, and its **fit**, cover, contain or fill, centred and drawn once), or, for a
@@ -244,6 +244,16 @@ refactor and the board view left.
   and the Effects section shows a row per shadow. In code, one shadow is its utility and several
   are one arbitrary `shadow-[…]` in their order.
   _Avoid_: shadow layers, shadow stack.
+- **Vector**: a node of SVG paths (ADR 0027; contracts' `VectorNode`, design-document's
+  `vector-path` and `vector-draw`): `paths` in path data, each with paint of its own over the
+  vector's, scaled from its `viewBox` into its box. A **shape** (rectangle, ellipse, line,
+  polygon, star) is drawn from its box until its points are edited; a **combined** vector is its
+  `children` combined by `combine` (union, subtract, intersect, exclude) and **flattened** into
+  paths. Its **stroke** is the line drawn along its paths (`stroke`, `strokeWidth`, its align,
+  cap and join), unlike a box's **border**, which follows the box. **Edit mode** opens one for
+  its points: an **anchor** with its handles, a **corner** or **smooth** point, rounded by its own
+  radius in `corners`.
+  _Avoid_: shape layer, boolean group, icon node.
 - **Blur behind**: a box's `backdropBlur`, how much what is behind it is blurred where its fill
   lets it through (frosted glass): a **blur** token (`$blur-md`, of the token table's `blur`
   kind, listed in the design system's `blurs`) or a length. A design system that lists no blurs

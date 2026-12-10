@@ -46,6 +46,7 @@ import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { Swatch, useColorOf, useTokenOptions } from "../lib/token-options.tsx";
 import {
   AddOrRemove,
+  allOf,
   EachSide,
   NodeValueField,
   nullIfMixed,
@@ -59,6 +60,7 @@ import {
   useReveal,
 } from "./inspector-fields.tsx";
 import { FillSection } from "./inspector-fill.tsx";
+import { VectorPaintSections } from "./inspector-vector.tsx";
 
 /** The opacities an opacity field offers, a node's and a component's look's alike. */
 export const OPACITY_OPTIONS: readonly StyleOption[] = [
@@ -674,8 +676,15 @@ export const AppearanceSection = ({
 }) => (
   <>
     <LookSection nodes={nodes} />
-    <FillSection nodes={nodes} />
-    <BorderSection nodes={nodes} />
+    {/* A vector's paint is its paths', not a box's fill and border (ADR 0027). */}
+    {allOf(nodes, "vector") ? (
+      <VectorPaintSections nodes={nodes} />
+    ) : (
+      <>
+        <FillSection nodes={nodes} />
+        <BorderSection nodes={nodes} />
+      </>
+    )}
     <EffectsSection nodes={nodes} />
   </>
 );

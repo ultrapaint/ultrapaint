@@ -8,6 +8,7 @@ import type {
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setPastePoint } from "../canvas/items.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -291,5 +292,54 @@ describe("pasting markup on the canvas (ADR 0010)", () => {
       "Nothing to paste",
       { description: "Select a page or an element to paste into." },
     ]);
+  });
+});
+
+/** A mark as a design tool copies it: SVG markup as plain text, with a hole made even–odd. */
+const COPIED_SVG = `<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" d="M0 0H48V48H0ZM12 12V36H36V12Z" fill="#1A1A1A"/>
+</svg>`;
+
+describe("pasting SVG (ADR 0027)", () => {
+  it("pastes SVG a design tool copied as one vector, at its size and with its hole, into the selected container", async () => {
+    select({ frame: HOME, nodeId: "list" });
+    const { toasted } = await paste({ "text/plain": COPIED_SVG });
+    const { node, op } = inserted();
+    expect(op).toMatchObject({ op: "insert", parent: "list" });
+    expect(node).toMatchObject({
+      fill: "#1A1A1A",
+      height: 48,
+      paths: [
+        {
+          d: "M0 0L48 0L48 48L0 48ZM12 12L12 36L36 36L36 12Z",
+          fillRule: "evenodd",
+        },
+      ],
+      type: "vector",
+      width: 48,
+    });
+    expect(toasted?.[0]).toBe("Pasted 1 layer");
+  });
+
+  it("lands on the canvas where the pointer is when nothing is selected, a page open or not", async ({
+    onTestFinished,
+  }) => {
+    setPastePoint(() => ({ x: 4000, y: 4000 }));
+    onTestFinished(() => setPastePoint(null));
+    useEditor.setState({ activePage: HOME, selection: null });
+    await paste({ "text/plain": COPIED_SVG });
+    const op = applied()[0]?.edits[0]?.ops[0] as
+      | { node: DesignNode }
+      | undefined;
+    expect(op?.node).toMatchObject({ type: "vector", x: 4000, y: 4000 });
+  });
+  it("still pastes HTML into the open page when nothing is selected, wherever the pointer is", async ({
+    onTestFinished,
+  }) => {
+    setPastePoint(() => ({ x: 4000, y: 4000 }));
+    onTestFinished(() => setPastePoint(null));
+    useEditor.setState({ activePage: HOME, selection: null });
+    await paste({ "text/html": "<p>Hello</p>" });
+    expect(applied()[0]?.edits[0]?.doc).toBe(HOME);
   });
 });

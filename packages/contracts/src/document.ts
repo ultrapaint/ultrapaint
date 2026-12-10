@@ -397,6 +397,87 @@ export interface ImageNode extends BoxFields {
   readonly type: "image";
 }
 
+/** How a vector's stroke sits on its outline: astride it, within it, or outside it. */
+export const StrokeAlign = Schema.Literals(["center", "inside", "outside"]);
+export type StrokeAlign = typeof StrokeAlign.Type;
+export const StrokeCap = Schema.Literals(["butt", "round", "square"]);
+export type StrokeCap = typeof StrokeCap.Type;
+export const StrokeJoin = Schema.Literals(["miter", "round", "bevel"]);
+export type StrokeJoin = typeof StrokeJoin.Type;
+/** Which parts of a path that crosses itself are inside it. */
+export const FillRule = Schema.Literals(["nonzero", "evenodd"]);
+export type FillRule = typeof FillRule.Type;
+/** How a combined vector makes one shape of its shapes (ADR 0027). */
+export const CombineOperation = Schema.Literals([
+  "union",
+  "subtract",
+  "intersect",
+  "exclude",
+]);
+export type CombineOperation = typeof CombineOperation.Type;
+/** A shape a vector is drawn as until its points are edited (ADR 0027). */
+export const ShapeKind = Schema.Literals([
+  "rectangle",
+  "ellipse",
+  "line",
+  "polygon",
+  "star",
+]);
+export type ShapeKind = typeof ShapeKind.Type;
+
+/** One path of a vector: SVG path data, with paint of its own over the vector's. */
+export interface VectorPath {
+  /**
+   * Corner radii by the point's index in `d` (counted across its subpaths from 0), over the
+   * vector's `radius`.
+   */
+  readonly corners?: { readonly [point: string]: number } | undefined;
+  readonly d: string;
+  readonly fill?: string | undefined;
+  readonly fillRule?: FillRule | undefined;
+  readonly stroke?: string | undefined;
+  readonly strokeWidth?: number | undefined;
+}
+
+export interface VectorShape {
+  readonly kind: ShapeKind;
+  /** A star's points. */
+  readonly points?: number | undefined;
+  /** A star's inner radius over its outer one. */
+  readonly ratio?: number | undefined;
+  /** A polygon's sides. */
+  readonly sides?: number | undefined;
+}
+
+/**
+ * A drawing (ADR 0027): paths in SVG path data, scaled from `viewBox` into the box. `fill` is the
+ * paint of its paths, not a background, and `radius` rounds each sharp corner. A shape is drawn from
+ * `shape` until its points are edited; a combined vector is its `children` combined by `combine`.
+ */
+export interface VectorNode extends BoxFields {
+  readonly at?:
+    | AtBreakpoints<
+        Partial<
+          Omit<VectorNode, Fixed | "combine" | "paths" | "shape" | "viewBox">
+        >
+      >
+    | undefined;
+  /** Vectors, placed by their x, y, width and height in the view box, when `combine` is set. */
+  readonly children?: readonly DesignNode[] | undefined;
+  readonly combine?: CombineOperation | undefined;
+  readonly paths?: readonly VectorPath[] | undefined;
+  readonly shape?: VectorShape | undefined;
+  readonly stroke?: string | undefined;
+  readonly strokeAlign?: StrokeAlign | undefined;
+  readonly strokeCap?: StrokeCap | undefined;
+  readonly strokeDash?: readonly number[] | undefined;
+  readonly strokeJoin?: StrokeJoin | undefined;
+  readonly strokeWidth?: number | undefined;
+  readonly type: "vector";
+  /** `"x y width height"`: the drawing's own space; `0 0 width height` when absent. */
+  readonly viewBox?: string | undefined;
+}
+
 export interface InstanceNode extends BoxFields {
   /** Props set at a breakpoint are laid over the node's own, one by one. */
   readonly at?: AtBreakpoints<OverrideOf<InstanceNode>> | undefined;
@@ -438,6 +519,7 @@ export type DesignNode =
   | StackNode
   | TextNode
   | ImageNode
+  | VectorNode
   | InstanceNode;
 
 const boxFields = {
@@ -661,6 +743,73 @@ const ImageNodeSchema = Schema.Struct({
   type: Schema.Literal("image"),
 });
 
+const vectorPaint = {
+  fill: Schema.optional(
+    Color.annotate({
+      description:
+        'The paint of its paths (SVG fill), not a background: a token such as "$color-primary", a CSS colour, or "none". Unset, they take the text colour.',
+    })
+  ),
+  radius: Schema.optional(
+    Schema.Finite.annotate({
+      description:
+        "Rounds every sharp corner of its paths by this many pixels, kept round when the vector is resized; a path's `corners` set a point's own.",
+    })
+  ),
+  stroke: Schema.optional(Color),
+  strokeAlign: Schema.optional(StrokeAlign),
+  strokeCap: Schema.optional(StrokeCap),
+  strokeDash: Schema.optional(Schema.Array(Schema.Finite)),
+  strokeJoin: Schema.optional(StrokeJoin),
+  strokeWidth: Schema.optional(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+  ),
+};
+
+const VectorPathSchema = Schema.Struct({
+  corners: Schema.optional(Schema.Record(Schema.String, Schema.Finite)),
+  d: Schema.String.annotate({
+    description:
+      'SVG path data: "M0 0L24 0L24 24Z". Lines, cubic and quadratic curves and arcs.',
+  }),
+  fill: Schema.optional(Color),
+  fillRule: Schema.optional(FillRule),
+  stroke: Schema.optional(Color),
+  strokeWidth: Schema.optional(Schema.Finite),
+});
+
+const vectorAt = { ...boxOverride, ...vectorPaint };
+
+const VectorNodeSchema = Schema.Struct({
+  ...boxFields,
+  ...vectorPaint,
+  at: atBreakpoints(vectorAt),
+  children: Schema.optional(children),
+  combine: Schema.optional(
+    CombineOperation.annotate({
+      description:
+        "Makes one shape of its children, which are vectors placed by x, y, width and height in its view box: union, subtract (the first minus the rest), intersect, exclude.",
+    })
+  ),
+  paths: Schema.optional(Schema.Array(VectorPathSchema)),
+  shape: Schema.optional(
+    Schema.Struct({
+      kind: ShapeKind,
+      points: Schema.optional(
+        Schema.Int.check(Schema.isBetween({ maximum: 60, minimum: 3 }))
+      ),
+      ratio: Schema.optional(
+        Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 0 }))
+      ),
+      sides: Schema.optional(
+        Schema.Int.check(Schema.isBetween({ maximum: 60, minimum: 3 }))
+      ),
+    })
+  ),
+  type: Schema.Literal("vector"),
+  viewBox: Schema.optional(Schema.String),
+});
+
 const instanceFields = {
   props: Schema.optional(Schema.Record(Schema.String, Json)),
   text: Schema.optional(Schema.String),
@@ -687,6 +836,7 @@ export const DesignNode: Schema.Codec<DesignNode> = Schema.Union([
   StackNodeSchema,
   TextNodeSchema,
   ImageNodeSchema,
+  VectorNodeSchema,
   InstanceNodeSchema,
 ]).annotate({
   identifier: "DesignNode",
@@ -718,6 +868,7 @@ export const NODE_FIELDS: { readonly [T in DesignNode["type"]]: NodeFields } = {
   page: fieldsOf(PageNodeSchema.fields, pageAt),
   row: fieldsOf(StackNodeSchema.fields, stackAt),
   text: fieldsOf(TextNodeSchema.fields, textAt),
+  vector: fieldsOf(VectorNodeSchema.fields, vectorAt),
 };
 
 /** Contents of a page file. */
@@ -800,6 +951,17 @@ export const DocOp = Schema.Union([
     node: DesignNode,
     op: Schema.Literal("replace"),
   }),
+  /**
+   * Combines sibling vectors into a new vector where the first of them was (ADR 0027), drawn in
+   * the first one's paint: they become its children, placed by their x, y, width and height.
+   */
+  Schema.Struct({
+    ids: Schema.Array(Schema.String).check(Schema.isMinLength(2)),
+    op: Schema.Literal("combine"),
+    operation: CombineOperation,
+  }),
+  /** Replaces a vector by one vector of the paths it draws: a combined one's result, a shape's paths. */
+  Schema.Struct({ id: Schema.String, op: Schema.Literal("flatten") }),
 ]);
 export type DocOp = typeof DocOp.Type;
 

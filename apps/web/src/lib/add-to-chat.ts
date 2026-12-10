@@ -6,6 +6,8 @@
  */
 import type { BoardAttachment, Thread } from "@ultrapaint/contracts/threads";
 import { useMemo } from "react";
+import { useVectorEdit } from "../canvas/vector-edit.ts";
+import { selectedPointsText } from "../canvas/vector-edit-model.ts";
 import { useAgents } from "../state/agents.ts";
 import {
   addChip,
@@ -28,6 +30,7 @@ import { usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
 import { boardChipOf } from "./board-chip.ts";
 import { isAttached } from "./chat-link.ts";
+import { textChip } from "./file-chips.ts";
 import { reveal } from "./reveal.ts";
 import { createThread } from "./start-thread.ts";
 
@@ -58,12 +61,37 @@ export const addToChat = (
   options: { readonly newThread?: boolean } = {}
 ) =>
   addChipsToChat(
-    listOf(selection).flatMap((s) => {
-      const chip = chipOfSelection(s);
-      return chip ? [chip] : [];
-    }),
+    [
+      ...listOf(selection).flatMap((s) => {
+        const chip = chipOfSelection(s);
+        return chip ? [chip] : [];
+      }),
+      ...pointsChipOf(listOf(selection)),
+    ],
     options
   );
+
+/**
+ * The points selected in the vector being edited, as a text chip beside the vector's, when that
+ * vector is among what is added: "round these corners" is about exactly them (ADR 0027).
+ */
+const pointsChipOf = (selection: readonly Selection[]) => {
+  const { layers, selected, target } = useVectorEdit.getState();
+  const editing =
+    target !== null &&
+    selection.some(
+      (s) => s.frame === target.frame && s.nodeId === target.nodeId
+    );
+  const text = editing ? selectedPointsText(layers, selected) : "";
+  return text === ""
+    ? []
+    : [
+        textChip(
+          "Selected points",
+          `Points selected in edit mode, by path and index in the path's \`d\`, in the view box:\n${text}\n`
+        ),
+      ];
+};
 
 /** Chips to the open thread's composer, or a new thread's; a board's pick goes this way. */
 export const addChipsToChat = async (

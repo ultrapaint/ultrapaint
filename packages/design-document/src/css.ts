@@ -542,18 +542,9 @@ export const ORIGIN_CSS: Readonly<Record<Origin, string>> = {
  * whether the node is shown at all.
  */
 const appearanceDeclared = (node: DesignNode): Declared => {
-  const out: Declared = {};
-  const tint = node.type === "image" ? node.tint : undefined;
-  // A tinted image is its shape filled with the tint: the file is the mask (`maskOf`).
-  const fill = tint ?? node.fill;
-  if (fill !== undefined) {
-    out.background = fill;
-  }
+  const out: Declared = paintDeclared(node);
   if (node.border) {
     Object.assign(out, borderDeclared(node.border));
-  }
-  if (node.radius !== undefined) {
-    out.borderRadius = node.radius;
   }
   if (node.shadow !== undefined) {
     out.boxShadow = node.shadow;
@@ -576,6 +567,30 @@ const appearanceDeclared = (node: DesignNode): Declared => {
   if (node.origin !== undefined) {
     out.transformOrigin = ORIGIN_CSS[node.origin];
   }
+  if (node.hidden) {
+    out.display = "none";
+  }
+  return out;
+};
+
+/**
+ * The box's fill and corners, and how an image fills it. A vector's fill paints its paths and its
+ * radius rounds their corners (`vectorSvg`), so its box takes neither.
+ */
+const paintDeclared = (node: DesignNode): Declared => {
+  const out: Declared = {};
+  if (node.type === "vector") {
+    return out;
+  }
+  const tint = node.type === "image" ? node.tint : undefined;
+  // A tinted image is its shape filled with the tint: the file is the mask (`maskOf`).
+  const fill = tint ?? node.fill;
+  if (fill !== undefined) {
+    out.background = fill;
+  }
+  if (node.radius !== undefined) {
+    out.borderRadius = node.radius;
+  }
   if (node.type === "image" && tint === undefined) {
     out.objectFit = node.fit ?? "cover";
   }
@@ -583,9 +598,6 @@ const appearanceDeclared = (node: DesignNode): Declared => {
     out.maskPosition = "center";
     out.maskRepeat = "no-repeat";
     out.maskSize = MASK_SIZE[node.fit ?? "contain"] ?? "contain";
-  }
-  if (node.hidden) {
-    out.display = "none";
   }
   return out;
 };
@@ -640,6 +652,9 @@ export const baseStyle = (node: DesignNode): Style => {
       return node.tint === undefined
         ? { ...style, display: "block", maxWidth: "100%" }
         : style;
+    case "vector":
+      // A stroke on the outline reaches past the box.
+      return { ...style, display: "block", overflow: "visible" };
     default:
       return style;
   }
@@ -732,5 +747,5 @@ export const tagOf = (node: DesignNode): string => {
   if (node.type === "image") {
     return node.tint === undefined ? "img" : "span";
   }
-  return "div";
+  return node.type === "vector" ? "svg" : "div";
 };

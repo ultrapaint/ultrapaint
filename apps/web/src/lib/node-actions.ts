@@ -14,7 +14,11 @@
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
-import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
+import type {
+  CombineOperation,
+  DesignNode,
+  DocOp,
+} from "@ultrapaint/contracts/document";
 import { detachedOf } from "@ultrapaint/design-document/app-components";
 import { isBorderSides } from "@ultrapaint/design-document/border";
 import {
@@ -36,6 +40,7 @@ import {
 } from "@ultrapaint/design-document/instance-layers";
 import { foldOps, wrapperOf } from "@ultrapaint/design-document/page-root";
 import {
+  COMBINE_LABELS,
   canvasDocOf,
   childrenOf,
   idsOf,
@@ -43,6 +48,7 @@ import {
   isPlaced,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
+import { flattens } from "@ultrapaint/design-document/vector-draw";
 import { promptDialog } from "../components/dialogs.tsx";
 import {
   pickedRoots,
@@ -1108,6 +1114,60 @@ export const wrapNodes = async (
     selectLanded(first.doc, first.frame, result.created.slice(0, 1));
   }
 };
+
+/** Whether each target is a node standing on the canvas, by its own frame: all side by side there. */
+const looseOnCanvas = (targets: readonly Selection[]) =>
+  targets.every((t) => {
+    const ref = frameRefOf(t.frame);
+    return ref.kind === "node" && ref.node === t.nodeId;
+  });
+
+/** Whether the selection is two vectors or more side by side, which combine into one. */
+export const canCombine = (targets: readonly Selection[] = actedOn()) => {
+  const found = nodesOf(targets);
+  return (
+    found.length > 1 &&
+    found.every((f) => f.node.type === "vector") &&
+    (areSiblings(targets) || looseOnCanvas(targets))
+  );
+};
+
+/** Makes one vector of the selected ones, where the first of them was (ADR 0027). */
+export const combineSelection = async (operation: CombineOperation) => {
+  const targets = actedOn();
+  if (!canCombine(targets)) {
+    return;
+  }
+  const found = nodesOf(targets);
+  const [first] = found;
+  if (!first || found.some((f) => f.doc !== first.doc)) {
+    return;
+  }
+  const result = await applyEdits(
+    [
+      {
+        doc: first.doc,
+        ops: [{ ids: found.map((f) => f.node.id), op: "combine", operation }],
+      },
+    ],
+    COMBINE_LABELS[operation]
+  );
+  if (result) {
+    selectLanded(first.doc, first.frame, result.created.slice(0, 1));
+  }
+};
+
+/** Replaces each selected vector by one of the paths it draws, its corners baked in (ADR 0027). */
+export const flattenSelection = () =>
+  applyToEach(
+    actedOn().filter((t) => {
+      const [found] = nodesOf([t]);
+      return found !== undefined && flattens(found.node);
+    }),
+    (node) => [{ id: node.id, op: "flatten" }],
+    "Flatten",
+    true
+  );
 
 /**
  * Changes a colour the selection uses to `to` everywhere it is used (Colours used): each use where

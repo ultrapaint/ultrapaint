@@ -16,7 +16,15 @@ import {
   type WorkspaceMemory,
 } from "./workspace-memory.ts";
 
-export type Mode = "select" | "group" | "text" | "interact" | "pan" | "comment";
+export type Mode =
+  | "select"
+  | "group"
+  | "text"
+  | "shape"
+  | "pen"
+  | "interact"
+  | "pan"
+  | "comment";
 
 /**
  * What the app is for right now: working on the canvas, with an agent and the inspector, or

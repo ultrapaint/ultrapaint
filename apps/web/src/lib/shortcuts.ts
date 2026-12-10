@@ -8,6 +8,8 @@ import { childrenOf } from "@ultrapaint/design-document/tree";
 import { useEffect } from "react";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { cancelGesture } from "../canvas/frame-gesture.ts";
+import { endPen } from "../canvas/pen-tool.ts";
+import { vectorEditKey } from "../canvas/vector-edit.ts";
 import { clampZoom, nextView, setView, viewportSize } from "../state/camera.ts";
 import { clearCanvasPicks } from "../state/canvas-picks.ts";
 import { useComments } from "../state/comments.ts";
@@ -125,6 +127,8 @@ export const dismiss = () => {
  */
 export const stepBack = (): boolean =>
   cancelGesture() ||
+  endPen() ||
+  vectorEditKey("Escape") ||
   variationsKey("Escape") ||
   leaveIsolation() ||
   dismiss() ||

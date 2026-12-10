@@ -1,10 +1,12 @@
 import type { Rect } from "@ultrapaint/contracts/preview";
 import { nodeLabel } from "@ultrapaint/design-document/tree";
+import { writePath } from "@ultrapaint/design-document/vector-path";
+import { shapePath } from "@ultrapaint/design-document/vector-shapes";
 import type { ReactNode } from "react";
 import { useInv } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useEditor } from "../state/editor.ts";
-import { boxOf, isCreateTool, useCreate } from "./create-tool.ts";
+import { boxOf, isCreateTool, useCreate, useShapeKind } from "./create-tool.ts";
 import {
   type DragPicture,
   landingPoint,
@@ -14,7 +16,7 @@ import {
 } from "./drag.ts";
 
 /** The canvas's own blue: what is dragged or drawn is what will be selected. */
-const BRAND = "var(--selection)";
+export const BRAND = "var(--selection)";
 
 /**
  * Above every frame: a node placed on the canvas is lifted over the pages (and an open comment
@@ -178,8 +180,8 @@ const NewOnCanvas = ({
 };
 
 /**
- * What the Group and Text tools will do: where a press would put the new node, and the group
- * being drawn with its size.
+ * What the Group, Text and Shape tools will do: where a press would put the new node, and the
+ * group or the shape being drawn with its size.
  */
 export const CreateOverlay = () => {
   const inv = useInv();
@@ -187,10 +189,17 @@ export const CreateOverlay = () => {
   const drop = useCreate((s) => s.drop);
   const from = useCreate((s) => s.from);
   const to = useCreate((s) => s.to);
+  const keys = useCreate((s) => s.keys);
+  const kind = useShapeKind((s) => s.kind);
   if (!isCreateTool(mode)) {
     return null;
   }
-  const drawn = mode === "group" && from && to ? boxOf(from, to) : null;
+  const drawn = mode !== "text" && from && to ? boxOf(from, to, keys) : null;
+  const shown =
+    drawn !== null &&
+    (mode === "shape" && kind === "line"
+      ? drawn.width + drawn.height > 0
+      : drawn.width > 0 && drawn.height > 0);
   return (
     <div
       className="pointer-events-none absolute top-0 left-0"
@@ -200,24 +209,73 @@ export const CreateOverlay = () => {
       {drop?.kind === "into" && drop.line && (
         <Line inv={inv} rect={drop.line} />
       )}
-      {drawn && drawn.width > 0 && drawn.height > 0 ? (
+      {shown && drawn ? (
         <div
           className="absolute"
           style={{
-            background: "color-mix(in srgb, var(--selection) 8%, transparent)",
             height: drawn.height,
             left: drawn.x,
-            outline: `${1.5 * inv}px solid ${BRAND}`,
             top: drawn.y,
             width: drawn.width,
+            ...(mode === "group" && {
+              background:
+                "color-mix(in srgb, var(--selection) 8%, transparent)",
+              outline: `${1.5 * inv}px solid ${BRAND}`,
+            }),
           }}
         >
+          {mode === "shape" && from && to ? (
+            <ShapeOutline
+              box={drawn}
+              inv={inv}
+              kind={kind}
+              rises={(to.x - from.x) * (to.y - from.y) < 0}
+            />
+          ) : null}
           <Tag inv={inv}>
             {Math.round(drawn.width)} × {Math.round(drawn.height)}
           </Tag>
         </div>
       ) : null}
     </div>
+  );
+};
+
+/** The shape being drawn, as an outline in the canvas's blue. */
+const ShapeOutline = ({
+  box,
+  inv,
+  kind,
+  rises,
+}: {
+  box: { height: number; width: number };
+  inv: number;
+  kind: Parameters<typeof shapePath>[0]["kind"];
+  rises: boolean;
+}) => {
+  const path = shapePath({ kind }, box.width, box.height);
+  const d =
+    kind === "line" && rises
+      ? `M0 ${box.height}L${box.width} 0`
+      : writePath([path]);
+  return (
+    <svg
+      aria-hidden="true"
+      className="absolute inset-0 overflow-visible"
+      height={Math.max(box.height, 1)}
+      width={Math.max(box.width, 1)}
+    >
+      <path
+        d={d}
+        fill={
+          kind === "line"
+            ? "none"
+            : "color-mix(in srgb, var(--selection) 8%, transparent)"
+        }
+        stroke={BRAND}
+        strokeWidth={1.5 * inv}
+      />
+    </svg>
   );
 };
 

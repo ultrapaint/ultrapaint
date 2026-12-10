@@ -1,8 +1,12 @@
 /**
  * Images pasted or dropped on the canvas: saved into the shared assets, and shown by an image
- * node placed where they were dropped, the next one to the right of the one before.
+ * node placed where they were dropped, the next one to the right of the one before. An SVG file
+ * lands as a vector, editable at once, and as an image only when it cannot be one (ADR 0027).
  */
 
+import type { DesignNode } from "@ultrapaint/contracts/document";
+import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import { importSvg } from "@ultrapaint/design-document/svg-import";
 import { insertNodesAt } from "../lib/node-actions.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { api } from "../state/connection.ts";
@@ -12,6 +16,8 @@ import { ensureEditable } from "../state/setup.ts";
 
 /** Widest an image lands at, in canvas units; a screenshot would otherwise cover everything. */
 const MAX_IMAGE_WIDTH = 480;
+
+const SVG_EXTENSION_RE = /\.svg$/i;
 
 const base64Of = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -36,6 +42,38 @@ const sizeOf = async (file: File) => {
   }
 };
 
+/** Where on the canvas a paste lands when nothing is selected: the pointer, else the view's centre. */
+let pastePointOf: (() => { x: number; y: number }) | null = null;
+
+/** The canvas says where a paste lands while it is mounted. */
+export const setPastePoint = (of: (() => { x: number; y: number }) | null) => {
+  pastePointOf = of;
+};
+
+export const pastePoint = () => pastePointOf?.() ?? null;
+
+/** An SVG file as a vector at most `MAX_IMAGE_WIDTH` wide, or null when it stays an image. */
+const vectorOf = async (file: File): Promise<DesignNode | null> => {
+  if (file.type !== "image/svg+xml") {
+    return null;
+  }
+  const imported = importSvg(await file.text(), makeIdGenerator());
+  if (!imported.ok) {
+    return null;
+  }
+  const { node } = imported;
+  const width = typeof node.width === "number" ? node.width : 0;
+  const height = typeof node.height === "number" ? node.height : 0;
+  const scale = width > MAX_IMAGE_WIDTH ? MAX_IMAGE_WIDTH / width : 1;
+  return scale === 1
+    ? node
+    : {
+        ...node,
+        height: Math.round(height * scale),
+        width: MAX_IMAGE_WIDTH,
+      };
+};
+
 /** Files a drop or a paste carries that the canvas shows as images. */
 export const imageFiles = (files: FileList | readonly File[] | null) =>
   Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -54,6 +92,21 @@ export const addImages = async (
   for (const file of files) {
     try {
       // biome-ignore lint/performance/noAwaitInLoops: each image is placed beside the last.
+      const vector = await vectorOf(file);
+      if (vector) {
+        await insertNodesAt(
+          { at: placeOnCanvas({ x, y: at.y }), kind: "canvas" },
+          [
+            {
+              ...vector,
+              name: vector.name ?? file.name.replace(SVG_EXTENSION_RE, ""),
+            },
+          ],
+          "Add a vector"
+        );
+        x += (typeof vector.width === "number" ? vector.width : 0) + 40;
+        continue;
+      }
       const [data, natural] = await Promise.all([base64Of(file), sizeOf(file)]);
       const scale = Math.min(1, MAX_IMAGE_WIDTH / natural.width);
       const width = Math.round(natural.width * scale);

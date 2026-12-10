@@ -20,6 +20,7 @@ import type {
   DesignNode,
   InstanceNode,
   TextNode,
+  VectorNode,
 } from "@ultrapaint/contracts/document";
 import { expandAppInstance } from "@ultrapaint/design-document/app-components";
 import {
@@ -48,6 +49,11 @@ import { layerIdOf } from "@ultrapaint/design-document/instance-layers";
 import { fillSlots, slotLayoutOf } from "@ultrapaint/design-document/slots";
 import { hasRuns, runsOf } from "@ultrapaint/design-document/text-runs";
 import { childrenOf } from "@ultrapaint/design-document/tree";
+import { operandBoxes } from "@ultrapaint/design-document/vector-draw";
+import {
+  type SvgElement,
+  vectorSvg,
+} from "@ultrapaint/design-document/vector-svg";
 import {
   type Drawing,
   type Mounted,
@@ -74,6 +80,7 @@ import {
   type ReactNode,
   startTransition,
   useContext,
+  useId,
   useLayoutEffect,
   useMemo,
   useSyncExternalStore,
@@ -378,6 +385,9 @@ const NodeView = memo(function NodeDrawn({
       style: { ...style, ...maskOf(scope.assetUrl(node.src)) },
     });
   }
+  if (node.type === "vector") {
+    return createElement(VectorView, { common, node });
+  }
   if (node.type === "image") {
     return createElement("img", {
       ...common,
@@ -395,6 +405,57 @@ const NodeView = memo(function NodeDrawn({
     )
   );
 });
+
+/** An SVG attribute as React names it: `stroke-width` is `strokeWidth`. */
+const reactName = (name: string) =>
+  name.replace(HYPHEN_WORD, (_, c: string) => c.toUpperCase());
+const HYPHEN_WORD = /-([a-z])/g;
+
+const svgElement = (e: SvgElement, key?: number): ReactNode =>
+  createElement(
+    e.tag,
+    {
+      key,
+      ...Object.fromEntries(
+        Object.entries(e.attributes).map(([name, value]) => [
+          reactName(name),
+          value,
+        ])
+      ),
+    },
+    ...e.children.map((child, i) => svgElement(child, i))
+  );
+
+/**
+ * A vector, as the SVG it draws (ADR 0027). Its clips and masks are named for this drawing, so a
+ * page drawn in two frames keeps each frame's own. A combined vector's shapes are each a
+ * transparent box over their place, so the canvas finds and measures them under their result: the
+ * hit test lets every element take the pointer, and an unfilled one would take it on its edge alone.
+ */
+function VectorView({
+  common,
+  node,
+}: {
+  common: Record<string, unknown>;
+  node: VectorNode;
+}): ReactNode {
+  const scope = useContext(ScopeContext) as Scope;
+  const id = useId();
+  const svg = vectorSvg(node, scope.styles.resolver.css, `${node.id}${id}`);
+  return createElement(
+    "svg",
+    { ...common, ...svg.attributes },
+    ...svg.children.map((child, i) => svgElement(child, i)),
+    ...operandBoxes(node).map(({ box, id: operand }) =>
+      createElement("rect", {
+        ...box,
+        fill: "transparent",
+        key: operand,
+        [scope.nodeAttribute]: operand,
+      })
+    )
+  );
+}
 
 /**
  * The props a look finds a system component's instance by: its own, and, for an axis it does not

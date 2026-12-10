@@ -1,13 +1,17 @@
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
+import type { ShapeKind } from "@ultrapaint/contracts/document";
 import {
   type ElementId,
   newInstance,
 } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import {
   ArrowDown,
   ArrowRight,
+  Check,
   ChevronDown,
+  Circle,
   Command as CommandIcon,
   Component,
   Grid3x3,
@@ -17,10 +21,18 @@ import {
   MessageCircle,
   Moon,
   MousePointer2,
+  PaintBucket,
+  PenTool,
+  Pentagon,
   Plus,
   Pointer,
   Scan,
+  Scissors,
+  Slash,
+  Spline,
+  Square,
   SquareDashed,
+  Star,
   Sun,
   Type,
   ZoomIn,
@@ -72,8 +84,87 @@ import { useIsolation } from "../state/isolation.ts";
 import { useKeybindings } from "../state/keybindings.ts";
 import { useSurface } from "../state/surface.ts";
 import { ActionsBar } from "./actions-bar.tsx";
+import { useShapeKind } from "./create-tool.ts";
 import { TOOL } from "./tool-style.ts";
 import { UndoRedo } from "./undo-redo.tsx";
+import {
+  type EditTool,
+  leaveVectorEdit,
+  setEditTool,
+  useVectorEdit,
+} from "./vector-edit.ts";
+
+/** The shapes the Shape tool draws, as its menu lists them; those with a key name its command. */
+const SHAPES: readonly {
+  command?: string;
+  icon: React.ReactNode;
+  kind: ShapeKind;
+}[] = [
+  { command: "tool:rectangle", icon: <Square />, kind: "rectangle" },
+  { command: "tool:ellipse", icon: <Circle />, kind: "ellipse" },
+  { command: "tool:line", icon: <Slash />, kind: "line" },
+  { icon: <Pentagon />, kind: "polygon" },
+  { icon: <Star />, kind: "star" },
+];
+
+const shapeOf = (kind: ShapeKind) =>
+  SHAPES.find((s) => s.kind === kind) ?? SHAPES[0];
+
+/** The Shape tool's icon: the shape it draws now. */
+const ShapeIcon = () => {
+  const kind = useShapeKind((s) => s.kind);
+  return <>{shapeOf(kind)?.icon}</>;
+};
+
+const ShapeTooltip = () => {
+  const kind = useShapeKind((s) => s.kind);
+  const shape = shapeOf(kind);
+  return (
+    <>
+      {shape ? SHAPE_LABELS[shape.kind] : null}{" "}
+      {shape?.command ? <CommandKeys id={shape.command} /> : null}
+    </>
+  );
+};
+
+/** Which shape the Shape tool draws, in a plain menu beside it; picking one picks the tool. */
+const ShapeMenu = () => {
+  const kind = useShapeKind((s) => s.kind);
+  const pick = (next: ShapeKind) => {
+    useShapeKind.setState({ kind: next });
+    useEditor.getState().setMode("shape");
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label="Shapes"
+            className="h-9 w-4 rounded-md px-0 text-muted-foreground data-popup-open:bg-accent"
+            size="icon"
+            variant="ghost"
+          />
+        }
+      >
+        <ChevronDown className="size-3!" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44" side="top">
+        <DropdownMenuGroup>
+          {SHAPES.map((s) => (
+            <DropdownMenuItem key={s.kind} onClick={() => pick(s.kind)}>
+              {s.icon}
+              {SHAPE_LABELS[s.kind]}
+              {s.command ? (
+                <DropdownMenuShortcut>{keysOf(s.command)}</DropdownMenuShortcut>
+              ) : null}
+              {s.kind === kind ? <Check className="ml-auto" /> : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 /** `label` names the tool for a screen reader, as the tooltip names it on screen. */
 const modes: {
@@ -111,6 +202,22 @@ const modes: {
       </>
     ),
     value: "text",
+  },
+  {
+    icon: <ShapeIcon />,
+    label: "Shape",
+    tooltip: <ShapeTooltip />,
+    value: "shape",
+  },
+  {
+    icon: <PenTool />,
+    label: "Pen",
+    tooltip: (
+      <>
+        Pen <CommandKeys id="tool:pen" />
+      </>
+    ),
+    value: "pen",
   },
   {
     icon: <Pointer />,
@@ -431,6 +538,90 @@ const ActionsButton = () => (
   </IconButton>
 );
 
+const PRESSED =
+  "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground";
+
+const ModeItem = ({ mode }: { mode: (typeof modes)[number] }) => (
+  <>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <ToggleGroupItem
+            aria-label={mode.label}
+            className={cn(TOOL, PRESSED)}
+            value={mode.value}
+          >
+            {mode.icon}
+          </ToggleGroupItem>
+        }
+      />
+      <TooltipContent side="top">{mode.tooltip}</TooltipContent>
+    </Tooltip>
+    {mode.value === "shape" ? <ShapeMenu /> : null}
+  </>
+);
+
+/** The tools of a vector opened for its points (ADR 0027), in the place of the canvas's. */
+const EDIT_TOOLS: readonly {
+  icon: React.ReactNode;
+  label: string;
+  tool: EditTool;
+}[] = [
+  { icon: <MousePointer2 />, label: "Move points", tool: "move" },
+  { icon: <PenTool />, label: "Pen: add points", tool: "pen" },
+  { icon: <Spline />, label: "Bend", tool: "bend" },
+  {
+    icon: <PaintBucket />,
+    label: "Paint bucket: fill or empty an area",
+    tool: "paint",
+  },
+  { icon: <Scissors />, label: "Cut a segment", tool: "cut" },
+];
+
+const onEditToolChange = (next: readonly unknown[]) => {
+  const tool = next[0] as EditTool | undefined;
+  if (tool) {
+    setEditTool(tool);
+  }
+};
+
+const EditTools = () => {
+  const tool = useVectorEdit((s) => s.tool);
+  return (
+    <>
+      <ToggleGroup
+        onValueChange={onEditToolChange}
+        spacing={0.5}
+        value={[tool]}
+      >
+        {EDIT_TOOLS.map((t) => (
+          <Tooltip key={t.tool}>
+            <TooltipTrigger
+              render={
+                <ToggleGroupItem
+                  aria-label={t.label}
+                  className={cn(TOOL, PRESSED)}
+                  value={t.tool}
+                >
+                  {t.icon}
+                </ToggleGroupItem>
+              }
+            />
+            <TooltipContent side="top">{t.label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </ToggleGroup>
+      <Button
+        className="ml-0.5 h-9 rounded-lg px-3"
+        onClick={() => leaveVectorEdit()}
+        variant="ghost"
+      >
+        Done
+      </Button>
+    </>
+  );
+};
+
 const Tools = () => {
   // Holding Space pans for as long as it is held; the strip shows the tool in effect.
   const effective = useEditor((s) => (s.spacePan ? "pan" : s.mode));
@@ -442,6 +633,7 @@ const Tools = () => {
     (s) => s.isolated !== null && frameRefOf(s.isolated.frame).kind === "board"
   );
   const shown = modes.filter((m) => surface.modes.includes(m.value));
+  const editingPoints = useVectorEdit((s) => s.target !== null);
 
   return (
     <div
@@ -455,31 +647,19 @@ const Tools = () => {
           <ToolbarDivider />
         </>
       )}
-      <ToggleGroup
-        onValueChange={onModeChange}
-        spacing={0.5}
-        value={[effective]}
-      >
-        {shown.map((m) => (
-          <Tooltip key={m.value}>
-            <TooltipTrigger
-              render={
-                <ToggleGroupItem
-                  aria-label={m.label}
-                  className={cn(
-                    TOOL,
-                    "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground"
-                  )}
-                  value={m.value}
-                >
-                  {m.icon}
-                </ToggleGroupItem>
-              }
-            />
-            <TooltipContent side="top">{m.tooltip}</TooltipContent>
-          </Tooltip>
-        ))}
-      </ToggleGroup>
+      {editingPoints ? (
+        <EditTools />
+      ) : (
+        <ToggleGroup
+          onValueChange={onModeChange}
+          spacing={0.5}
+          value={[effective]}
+        >
+          {shown.map((m) => (
+            <ModeItem key={m.value} mode={m} />
+          ))}
+        </ToggleGroup>
+      )}
       <ToolbarDivider />
       <ActionsButton />
       {onBoard ? <ThemeSwitch /> : null}

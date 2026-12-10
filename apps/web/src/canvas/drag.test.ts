@@ -154,6 +154,7 @@ describe("dropAt", () => {
     frameId: "p1",
     node,
     parent: list,
+    vectors: false,
   });
 
   it("drops beside a node that holds nothing, on the side the pointer is", () => {
@@ -263,6 +264,66 @@ describe("dropAt", () => {
   });
 });
 
+describe("a drop among a combined vector's shapes (ADR 0027)", () => {
+  const shape = (id: string, x: number): DesignNode => ({
+    height: 100,
+    id,
+    paths: [{ d: "M0 0L100 0L100 100Z" }],
+    type: "vector",
+    width: 100,
+    x,
+    y: 0,
+  });
+  const combined: DesignNode = {
+    children: [shape("a", 0), shape("b", 60)],
+    combine: "subtract",
+    height: 100,
+    id: "mark",
+    type: "vector",
+    width: 160,
+  };
+  const over = (vectors: boolean) => ({
+    exclude: ["a"],
+    frame: { ...frame, x: 1000, y: 500 },
+    frameId: "p1",
+    node: shape("b", 60),
+    parent: combined,
+    vectors,
+  });
+
+  it("places a shape moved among them where it is let go, as a group places its layers", () => {
+    vi.spyOn(frameOf("p1"), "measure").mockReturnValue({
+      b: rect(60, 0, 100, 100),
+      mark: rect(0, 0, 160, 100),
+    });
+    expect(dropAt(over(true), 1100, 550)).toMatchObject({
+      group: { origin: { x: 1000, y: 500 } },
+      index: 0,
+      parent: "mark",
+    });
+  });
+
+  it("places a shape let go over the combined vector itself, as a group does", () => {
+    vi.spyOn(frameOf("p1"), "measure").mockReturnValue({
+      mark: rect(0, 0, 160, 100),
+    });
+    expect(
+      dropAt({ ...over(true), node: combined, parent: null }, 1100, 550)
+    ).toMatchObject({ group: { origin: { x: 1000, y: 500 } }, parent: "mark" });
+    expect(
+      dropAt({ ...over(false), node: combined, parent: null }, 1100, 550)
+    ).toBeNull();
+  });
+
+  it("takes nothing among them but vectors", () => {
+    vi.spyOn(frameOf("p1"), "measure").mockReturnValue({
+      b: rect(60, 0, 100, 100),
+      mark: rect(0, 0, 160, 100),
+    });
+    expect(dropAt(over(false), 1100, 550)).toBeNull();
+  });
+});
+
 describe("a drop in a group (ADR 0009)", () => {
   const measured = (rects: Record<string, Rect>) =>
     vi.spyOn(frameOf("p1"), "measure").mockReturnValue(rects);
@@ -284,6 +345,7 @@ describe("a drop in a group (ADR 0009)", () => {
     frameId: "p1",
     node,
     parent,
+    vectors: false,
   });
 
   it("places what lands beside a group's child in the group, outlined, at no line", () => {

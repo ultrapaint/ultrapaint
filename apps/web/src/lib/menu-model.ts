@@ -146,6 +146,9 @@ export type NodeAction =
   | { kind: "copyCode"; format: CodeFormat }
   /** A picture of the outermost of those it acts on, cut out as one, put on the clipboard (ADR 0010). */
   | { kind: "copyPng"; scale: PngScale }
+  /** A vector as SVG markup on the clipboard, or saved as a `.svg` file (ADR 0027). */
+  | { kind: "copySvg" }
+  | { kind: "saveSvg" }
   | { kind: "comment" }
   | { kind: "makeApp" }
   /** An app component's instance: its component edited in place, or the instance detached from it (ADR 0015). */
@@ -384,10 +387,22 @@ const copyAsOf = <A>(
  */
 const copyAsEntry = (f: NodeFacts): Entry<NodeAction> =>
   copyAsOf<NodeAction>(
-    [f.frame.kind !== "board" && f.layer !== true && copyCodeEntry],
+    [
+      f.frame.kind !== "board" && f.layer !== true && copyCodeEntry,
+      // A vector copies as the SVG it draws (ADR 0027).
+      f.node.type === "vector" &&
+        f.count === 1 &&
+        item({ kind: "copySvg" }, "SVG"),
+    ],
     f.hidden,
     f.pictured
   );
+
+/** A vector saved as a `.svg` file (ADR 0027). */
+const saveSvgEntry = (f: NodeFacts): Entry<NodeAction> | false =>
+  f.node.type === "vector" &&
+  f.count === 1 &&
+  item({ kind: "saveSvg" }, "Save as SVG…");
 
 /**
  * What a node's frame gives it: its code to view, a comment and an app component made of it on
@@ -494,6 +509,7 @@ export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] => {
       }),
     !layer && item({ kind: "rename" }, "Rename…", one),
     ...(layer ? [copyAsEntry(f)] : frameEntries(f)),
+    saveSvgEntry(f),
     ...instanceEntries(f),
     linkEntries(f),
     f.parentSelectable &&
