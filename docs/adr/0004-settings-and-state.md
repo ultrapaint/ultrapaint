@@ -52,8 +52,9 @@ The cost: a refused value stays in the form, not in force, and Undo is offered o
 ## Settings are grouped by whose they are, and found by a search
 
 The dialog lists its sections under **You**, **Project** and **This computer**
-(`settings-sections.ts`), so a person sees what is shared before changing it. A search finds any setting
-(`SETTINGS_INDEX`).
+(`settings-sections.ts`), so a person sees what is shared before changing it. Appearance holds
+the editor's own interface; how the canvas behaves (the grid, comments, the scroll wheel, a click on
+a component) is a section of its own, Canvas. A search finds any setting (`SETTINGS_INDEX`).
 
 The person's preferences (theme, send key, the canvas's grid and comments, Appearance, changed
 shortcuts) are kept in `profile.json`'s `preferences`, not the browser alone: in the desktop app

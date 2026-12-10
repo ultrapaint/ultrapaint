@@ -48,6 +48,15 @@ describe("the settings' search", () => {
     expect(searchSettings("  ")).toEqual([]);
   });
 
+  it("finds the canvas's settings in Canvas, apart from how the editor looks", () => {
+    const sectionOf = (id: string) =>
+      SETTINGS_INDEX.find((e) => e.id === id)?.section;
+    for (const id of ["grid", "comments", "scroll-wheel", "component-click"]) {
+      expect(sectionOf(id)).toBe("canvas");
+    }
+    expect(sectionOf("contrast")).toBe("appearance");
+  });
+
   it("names each setting once, in a section that exists", () => {
     const ids = SETTINGS_INDEX.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

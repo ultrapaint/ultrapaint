@@ -54,6 +54,7 @@ import {
   SkillsGroup,
 } from "./settings-agents.tsx";
 import { AppearanceSection } from "./settings-appearance.tsx";
+import { CanvasSection } from "./settings-canvas.tsx";
 import { FoldersGroup } from "./settings-folders.tsx";
 import { GeneralSection } from "./settings-general.tsx";
 import { Group, PathList, Row, RowMessage, Status } from "./settings-group.tsx";
@@ -1211,6 +1212,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       </>
     ),
     appearance: <AppearanceSection />,
+    canvas: <CanvasSection />,
     chats: (
       <>
         <ChatDefaultsGroup />
