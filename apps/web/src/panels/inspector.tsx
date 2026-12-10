@@ -35,11 +35,21 @@ import type * as React from "react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
+import {
+  editImageAsVector,
+  isSvgSource,
+  useVectorRefusal,
+} from "../lib/edit-as-vector.ts";
 import {
   deleteSelection,
   duplicateSelection,
@@ -111,6 +121,7 @@ import { BehaviourSection, ThemeRow, ViewsRow } from "./inspector-page.tsx";
 import { SlotsSection } from "./inspector-slots.tsx";
 import { TextSection } from "./inspector-text.tsx";
 import { VariationsSection } from "./inspector-variations.tsx";
+import { VectorSections } from "./inspector-vector.tsx";
 
 export const Inspector = () => {
   const inspected = useInspected();
@@ -174,7 +185,12 @@ export const Inspector = () => {
             <InstanceSection frame={frame} nodes={nodes} />
           )}
           {allOf(nodes, "text") && <TextSection frame={frame} nodes={nodes} />}
-          {allOf(nodes, "image") && <ImageSection nodes={nodes} />}
+          {allOf(nodes, "image") && (
+            <ImageSection frame={frame} nodes={nodes} />
+          )}
+          {allOf(nodes, "vector") && (
+            <VectorSections frame={frame} nodes={nodes} />
+          )}
           {allStacks(nodes) && <LayoutSection nodes={nodes} />}
           {/* A layer of an instance is placed in its main component (ADR 0015). */}
           {!layer && <PositionSection frame={frame} nodes={nodes} />}
@@ -607,7 +623,46 @@ const InstanceSection = ({
 
 // ---- Image ----
 
-const ImageSection = ({ nodes }: { nodes: readonly ImageNode[] }) => {
+/** Opens an SVG image as vectors; unavailable, with why, when its SVG cannot become one. */
+const EditAsVector = ({
+  frame,
+  image,
+}: {
+  frame: string;
+  image: ImageNode;
+}) => {
+  const refusal = useVectorRefusal(image.src);
+  const button = (
+    <Button
+      className="flex-1"
+      disabled={refusal !== null}
+      onClick={() => editImageAsVector(frame, image)}
+      size="sm"
+      variant="ghost"
+    >
+      Edit as vector
+    </Button>
+  );
+  if (refusal === null) {
+    return button;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="flex flex-1" />}>
+        {button}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{refusal}</TooltipContent>
+    </Tooltip>
+  );
+};
+
+const ImageSection = ({
+  frame,
+  nodes,
+}: {
+  frame?: string;
+  nodes: readonly ImageNode[];
+}) => {
   const input = useRef<HTMLInputElement>(null);
   const canvas = useEditor((s) => s.canvas);
   const upload = async (file: File | undefined) => {
@@ -652,6 +707,14 @@ const ImageSection = ({ nodes }: { nodes: readonly ImageNode[] }) => {
           type="file"
         />
       </Row>
+      {/* An SVG image is opened as vectors, its paths edited where it is (ADR 0027). */}
+      {frame !== undefined &&
+      nodes.length === 1 &&
+      isSvgSource(nodes[0]?.src) ? (
+        <Row>
+          <EditAsVector frame={frame} image={nodes[0] as ImageNode} />
+        </Row>
+      ) : null}
       <Row fields={["alt"]} label="Alt">
         <TextInput
           onChange={(v) => set("alt", v)}

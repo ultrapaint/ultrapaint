@@ -247,6 +247,7 @@ describe("the list", () => {
         "cut",
         "layers:fold",
         "layers:walk",
+        "nudgePoints",
         "paste",
         "selectDepth",
         "selectSibling",

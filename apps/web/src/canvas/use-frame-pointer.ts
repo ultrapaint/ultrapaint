@@ -66,6 +66,7 @@ import {
   putBackGesture,
 } from "./pointer-gesture.ts";
 import { holdsFree } from "./snap.ts";
+import { enterVectorEdit } from "./vector-edit.ts";
 
 /** Where a pointer event was, on the element it was heard on. */
 export type PointerAt = Pick<
@@ -323,6 +324,11 @@ export const useFramePointer = ({
     if (id && node?.type === "text") {
       selectId(id);
       frameOf(frameId).editText(id);
+    }
+    // A vector opens for its points (ADR 0027).
+    if (id && node?.type === "vector") {
+      selectId(id);
+      enterVectorEdit(frameId, id);
     }
   };
 

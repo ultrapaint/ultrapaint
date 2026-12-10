@@ -50,7 +50,9 @@ import { CreateOverlay, DragOverlay } from "./drag-overlay.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { Frame } from "./frame.tsx";
 import { beginFrameGesture, cancelGesture } from "./frame-gesture.ts";
-import { addImages, imageFiles } from "./items.ts";
+import { addImages, imageFiles, setPastePoint } from "./items.ts";
+import { PenOverlay } from "./pen-overlay.tsx";
+import { endPen, hoverPen, pressPen } from "./pen-tool.ts";
 import {
   followPointer,
   isFollowing,
@@ -98,19 +100,27 @@ export const Canvas = () => {
         return;
       }
       e.preventDefault();
+      addImages(images, pasteHere());
+    };
+    // A paste with nothing selected lands where the pointer is, else at the view's centre.
+    const pasteHere = () => {
       const el = ref.current;
-      const at =
+      return (
         lastPointer.current ??
         (el
           ? canvasPoint(
               el.getBoundingClientRect().left + el.clientWidth / 2,
               el.getBoundingClientRect().top + el.clientHeight / 2
             )
-          : { x: 0, y: 0 });
-      addImages(images, at);
+          : { x: 0, y: 0 })
+      );
     };
+    setPastePoint(pasteHere);
     window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
+    return () => {
+      setPastePoint(null);
+      window.removeEventListener("paste", onPaste);
+    };
   }, []);
 
   // A component from the Library, or image files from the desktop.
@@ -176,9 +186,12 @@ export const Canvas = () => {
     };
   }, []);
 
-  // Leaving the Group or Text tool leaves nothing of it on the canvas, nor its drawing following
-  // the pointer.
+  // Leaving the Group, Text or Shape tool leaves nothing of it on the canvas, nor its drawing
+  // following the pointer; leaving the Pen ends its path where it is.
   useEffect(() => {
+    if (mode !== "pen") {
+      endPen(false, true);
+    }
     if (!isCreateTool(mode)) {
       if (useCreate.getState().from) {
         putBackGesture();
@@ -196,9 +209,10 @@ export const Canvas = () => {
   );
 
   /**
-   * The Group and Text tools draw what they make; the select tool draws a marquee from a press
-   * on nothing (`canvas-marquee.tsx`), which picks the frames it touches: each followed from the
-   * press to the release (`pointer-gesture.ts`, ADR 0024). The comment tool starts a comment on
+   * The Group, Text and Shape tools draw what they make, the Pen a path point by point; the
+   * select tool draws a marquee from a press on nothing (`canvas-marquee.tsx`), which picks the
+   * frames it touches: each followed from the press to the release (`pointer-gesture.ts`, ADR
+   * 0024). The comment tool starts a comment on
    * the canvas itself where it is pressed on nothing (ADR 0024); a press anywhere else is the
    * ground's.
    */
@@ -217,12 +231,24 @@ export const Canvas = () => {
       const tool = mode;
       followPointer(e, {
         cancel: cancelCreate,
-        move: (ev) => moveCreate(ev.clientX, ev.clientY, holdsFree(ev)),
+        move: (ev) =>
+          moveCreate(ev.clientX, ev.clientY, holdsFree(ev), {
+            centre: ev.altKey,
+            equal: ev.shiftKey,
+          }),
         up: () => endCreate(tool),
       });
       beginCreate(e.clientX, e.clientY, holdsFree(e));
       // Kept from the frames under the pointer while it draws: their hover would show.
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.button === 0 && mode === "pen") {
+      e.preventDefault();
+      if (ensureEditable()) {
+        pressPen(e, holdsFree(e));
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      }
       return;
     }
     if (e.button === 0 && mode === "select" && e.target === e.currentTarget) {
@@ -237,6 +263,9 @@ export const Canvas = () => {
     lastPointer.current = canvasPoint(e.clientX, e.clientY);
     if (!panning && isCreateTool(mode) && !spacePan && !isFollowing()) {
       hoverCreate(e.clientX, e.clientY);
+    }
+    if (!panning && mode === "pen" && !spacePan && !isFollowing()) {
+      hoverPen(e.clientX, e.clientY, holdsFree(e));
     }
   };
 
@@ -266,7 +295,8 @@ export const Canvas = () => {
     <CanvasGround
       background="page"
       cursor={
-        (mode === "group" && "cursor-crosshair [&_*]:cursor-crosshair!") ||
+        ((mode === "group" || mode === "shape" || mode === "pen") &&
+          "cursor-crosshair [&_*]:cursor-crosshair!") ||
         (mode === "text" && "cursor-text [&_*]:cursor-text!")
       }
       groundCursor={mode === "comment" ? commentCursor : undefined}
@@ -321,6 +351,7 @@ export const Canvas = () => {
       <DragOverlay />
       <SnapOverlay />
       <CreateOverlay />
+      <PenOverlay />
       <CanvasMarquee />
     </CanvasGround>
   );

@@ -1,6 +1,10 @@
 import { drawnAtWidths } from "@ultrapaint/contracts/canvas-layout";
 import type { DesignNode, TextRun } from "@ultrapaint/contracts/document";
-import type { Page, ViewportPreset } from "@ultrapaint/contracts/pages";
+import type {
+  Page,
+  PageDefaults,
+  ViewportPreset,
+} from "@ultrapaint/contracts/pages";
 import type { Rect } from "@ultrapaint/contracts/preview";
 import {
   findLayer,
@@ -77,6 +81,7 @@ import { usePreview } from "./preview-module.ts";
 import { HeldChatChrome, SelectionChrome } from "./selection-chrome.tsx";
 import { type PointerAt, useFramePointer } from "./use-frame-pointer.ts";
 import { CHOOSING_LIFT, VariationPreviewChrome } from "./variation-preview.tsx";
+import { VectorEditOverlay } from "./vector-edit-overlay.tsx";
 import { askWordsLink } from "./words-link.tsx";
 
 /**
@@ -183,6 +188,15 @@ export const useWatchedRects = (
   useEffect(() => () => frameOf(frameId).watchRects([]), [frameId]);
 };
 
+/** A vector on the canvas is drawn on nothing, like a picture: the canvas's page fill left out (ADR 0027). */
+const drawnOnNothing = (defaults: PageDefaults | undefined) => {
+  if (defaults?.fill === undefined) {
+    return defaults;
+  }
+  const { fill: _fill, ...rest } = defaults;
+  return rest;
+};
+
 /**
  * A stylesheet of the frame's own (a Stage's dimming) goes with what drew the frame: once that is
  * gone, the frame is drawn without it at once, on screen or not, so that no picture of the page
@@ -233,7 +247,14 @@ export const Frame = memo(
     });
     const designSystem = useDesignSystem((s) => s.designSystem);
     // The canvas's defaults in the frame's own theme: a view's, else its page's (ADR 0011).
-    const defaults = useFrameDefaults(frameId);
+    const canvasDefaults = useFrameDefaults(frameId);
+    const defaults = useMemo(
+      () =>
+        isNode && drawnRoot?.type === "vector"
+          ? drawnOnNothing(canvasDefaults)
+          : canvasDefaults,
+      [isNode, drawnRoot?.type, canvasDefaults]
+    );
     const held = useEditor((s) => s.held[frameId]);
     const heldSize = useHeldSizes((s) => s.byFrame[frameId]);
     // The card is in one frame alone: the one the comment was left in (ADR 0024).
@@ -405,6 +426,7 @@ export const Frame = memo(
         <FrameComments frameId={frameId} />
 
         <SelectionChrome frame={frame} frameId={frameId} isNode={isNode} />
+        <VectorEditOverlay frameId={frameId} />
         <HeldChatChrome frameId={frameId} />
         <MeasureOverlay frameId={frameId} />
         <VariationPreviewChrome frame={frame} frameId={frameId} />

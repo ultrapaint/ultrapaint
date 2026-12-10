@@ -16,6 +16,7 @@ import type {
 } from "@ultrapaint/contracts/document";
 import type { ClassReader } from "@ultrapaint/contracts/node-style";
 import { type IdGenerator, idPrefix } from "@ultrapaint/design-document/ids";
+import { importSvg } from "@ultrapaint/design-document/svg-import";
 import {
   type RunFields,
   settleRuns,
@@ -72,7 +73,6 @@ const LEFT_OUT: Readonly<Record<string, "form" | "media" | "svg">> = {
   object: "media",
   progress: "form",
   select: "form",
-  svg: "svg",
   textarea: "form",
   video: "media",
 };
@@ -520,6 +520,20 @@ export const convertHtml = (
   ): Converted | null =>
     node === null ? null : { absolute: isAbsolute(own), node, own };
 
+  /** Inline SVG drawn as vectors (ADR 0027); one that cannot be is left out, and said. */
+  function svgNode(
+    element: Element,
+    own: ElementStyle,
+    parent: Layout
+  ): DesignNode | null {
+    const imported = importSvg(element.outerHTML, next);
+    if (!imported.ok) {
+      warn("svg");
+      return null;
+    }
+    return { ...fields.box(own, parent), ...imported.node };
+  }
+
   /** An element as the node it is by the rules; null for one shown as nothing, or left out. */
   function elementNode(
     element: Element,
@@ -547,6 +561,9 @@ export const convertHtml = (
     }
     if (tag === "img") {
       return withStyle(own, imageNode(element, own, parent));
+    }
+    if (tag === "svg") {
+      return withStyle(own, svgNode(element, own, parent));
     }
     const settings = inherit(around, own);
     const words =

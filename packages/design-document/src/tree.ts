@@ -7,9 +7,11 @@
 import type { ComponentSlot } from "@ultrapaint/contracts/catalogue";
 import { componentTakesChildren } from "@ultrapaint/contracts/catalogue";
 import type {
+  CombineOperation,
   ContainerNode,
   DesignNode,
   GroupNode,
+  ShapeKind,
 } from "@ultrapaint/contracts/document";
 
 /** File extension of a page, with its dots. */
@@ -56,14 +58,16 @@ export const childrenOf = (node: DesignNode): readonly DesignNode[] => {
   if (isContainer(node)) {
     return node.children;
   }
-  return node.type === "instance"
+  return node.type === "instance" || node.type === "vector"
     ? (node.children ?? NO_CHILDREN)
     : NO_CHILDREN;
 };
 
-/** Whether a node may take children: containers, and instances. */
+/** Whether a node may take children: containers, instances, and a combined vector its shapes. */
 export const acceptsChildren = (node: DesignNode) =>
-  isContainer(node) || node.type === "instance";
+  isContainer(node) ||
+  node.type === "instance" ||
+  (node.type === "vector" && node.combine !== undefined);
 
 /**
  * Whether something may be put inside a node in the editor: a container always, an instance
@@ -149,6 +153,24 @@ const TYPE_LABELS: Record<DesignNode["type"], string> = {
   page: "Page",
   row: "Row",
   text: "Text",
+  vector: "Vector",
+};
+
+/** What each way of combining vectors is called: a combined vector's label, its undo step and its button. */
+export const COMBINE_LABELS: Record<CombineOperation, string> = {
+  exclude: "Exclude",
+  intersect: "Intersect",
+  subtract: "Subtract",
+  union: "Union",
+};
+
+/** What each shape is called: a shape's label, its new node's name and its tool. */
+export const SHAPE_LABELS: Record<ShapeKind, string> = {
+  ellipse: "Ellipse",
+  line: "Line",
+  polygon: "Polygon",
+  rectangle: "Rectangle",
+  star: "Star",
 };
 
 /** What the layers panel calls a node: its name, else what it is and what it says. */
@@ -168,6 +190,11 @@ export const nodeLabel = (node: DesignNode): string => {
         : node.component;
     case "image":
       return node.alt ? `Image "${shorten(node.alt, 20)}"` : "Image";
+    case "vector":
+      if (node.combine) {
+        return COMBINE_LABELS[node.combine];
+      }
+      return node.shape ? SHAPE_LABELS[node.shape.kind] : "Vector";
     default:
       return TYPE_LABELS[node.type];
   }

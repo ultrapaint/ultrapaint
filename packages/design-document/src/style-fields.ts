@@ -42,6 +42,14 @@ const KINDS = {
     "textWrap",
     "lines",
   ],
+  vector: [
+    "stroke",
+    "strokeWidth",
+    "strokeAlign",
+    "strokeCap",
+    "strokeJoin",
+    "strokeDash",
+  ],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Each type's kind: a page's too, for every type to have one, though the editor copies none. */
@@ -53,6 +61,7 @@ const KIND_OF: { readonly [T in Type]: keyof typeof KINDS } = {
   page: "stack",
   row: "stack",
   text: "text",
+  vector: "vector",
 };
 
 /** The style fields of a node of this type. */

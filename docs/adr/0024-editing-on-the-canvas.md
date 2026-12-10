@@ -13,7 +13,8 @@ nothing edits a value; the panel comes back with the selection or by its toggle.
 only by direct manipulation: an element's corner gives it a fixed width and height at the view's
 breakpoint (its **held size**, `node-sizing`, saved as one "Resize" edit; Fill and Hug are set
 back in the inspector, and edges do not resize), and a stack's spacing bands drag its gap and
-padding (below).
+padding (below). A vector opened for its points drags them on the canvas, and the inspector
+edits the selected points (ADR 0027).
 
 ## The chrome names nothing on the canvas but a page
 

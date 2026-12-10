@@ -72,6 +72,8 @@ const MODES: readonly Mode[] = [
   "select",
   "group",
   "text",
+  "shape",
+  "pen",
   "interact",
   "pan",
   "comment",

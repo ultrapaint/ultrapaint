@@ -975,3 +975,29 @@ describe("an instance's prop named as an attribute of the markup", () => {
     );
   });
 });
+
+describe("a vector", () => {
+  it("is written as inline SVG, its paths painted, its box's classes without a background", () => {
+    const logo: DesignNode = {
+      fill: "#111",
+      height: 16,
+      id: "v",
+      paths: [{ d: "M0 0L16 16", fillRule: "evenodd" }],
+      radius: 4,
+      type: "vector",
+      viewBox: "0 0 16 16",
+      width: 16,
+    };
+    const code = toCode(logo, writer, { parent: "row" });
+    expect(code).toBe(`<svg
+  overflow="visible"
+  viewBox="0 0 16 16"
+  className="width:16 flexShrink:0 height:16"
+>
+  <path d="M0 0L16 16" fill="#111" fillRule="evenodd" />
+</svg>`);
+    expect(toHtml(logo, writer, { parent: "row" })).toContain(
+      '<path d="M0 0L16 16" fill="#111" fill-rule="evenodd"></path>'
+    );
+  });
+});

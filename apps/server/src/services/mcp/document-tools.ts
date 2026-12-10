@@ -264,6 +264,7 @@ const ApplyOperations = Tool.make("apply_operations", {
 {op:"wrap", ids, type:"row"|"column"|"group"}, {op:"unwrap", id}, {op:"duplicate", id}
 {op:"replace", ids, node}
 {op:"makeComponent", ids, name}, alone: siblings made an app component
+{op:"combine", ids, operation}: sibling vectors as one by union, subtract, intersect or exclude; {op:"flatten", id}
 "inst/layer" is a layer of an app instance: update, setProps, remove (hides) override that instance alone
 Inserting into an instance showing "text" makes the text its first child. Numbers are pixels, "$name" a token, else CSS. Size an instance with width, height, padding, never className. expectedHash (read_page's) refuses a changed page. "copies": ids it had to change.`,
   failure: ToolFailure,

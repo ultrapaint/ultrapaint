@@ -240,7 +240,18 @@ const setUp = () => {
         type: "page",
       }),
       [CANVAS]: stateOf(CANVAS, {
-        children: [{ ...text("note"), x: 2000, y: 1500 }],
+        children: [
+          { ...text("note"), x: 2000, y: 1500 },
+          {
+            height: 24,
+            id: "logo",
+            paths: [{ d: "M0 0L24 0L24 24Z" }],
+            type: "vector",
+            width: 24,
+            x: 2100,
+            y: 1500,
+          },
+        ],
         id: "canvas",
         type: "group",
       }),
@@ -1073,6 +1084,7 @@ const EVERY_ACTION = {
     copyPng: true,
     copyRef: true,
     copyStyle: true,
+    copySvg: true,
     cut: true,
     delete: true,
     detach: true,
@@ -1087,6 +1099,7 @@ const EVERY_ACTION = {
     paste: true,
     pasteStyle: true,
     rename: true,
+    saveSvg: true,
     selectLayerUnder: true,
     selectParent: true,
     swap: true,
@@ -1172,6 +1185,8 @@ const everyTarget = (): MenuTarget[] => [
   { at: { x: 10, y: 10 }, frame: HOME, kind: "node", nodeId: "title" },
   nodeAt(HOME, "hero"),
   nodeAt(HOME, "promo"),
+  // A vector, which copies and saves as SVG (ADR 0027).
+  nodeAt(CANVAS, "logo"),
   homePage,
   { kind: "page", pageId: ABOUT },
   // Kept as an exploration, which no code draws (ADR 0017).
@@ -1256,6 +1271,31 @@ describe("Copy as code (ADR 0010)", () => {
       method: "code.write",
     });
     expect(await navigator.clipboard.readText()).toBe("<p>title</p>");
+  });
+});
+
+describe("Copy as SVG (ADR 0027)", () => {
+  it("puts a vector's SVG file, sized as it is drawn, on the clipboard", async () => {
+    setUp();
+    const svg = submenu(nodeAt(CANVAS, "logo"), "copyAs")?.entries.find(
+      (e) => e.kind === "item" && e.label === "SVG"
+    );
+    expect(svg).toMatchObject({ action: { act: { kind: "copySvg" } } });
+    await runMenuAction((svg as Extract<MenuEntry, { kind: "item" }>).action);
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(copied).toContain('width="24"');
+    expect(copied).toContain('d="M0 0L24 0L24 24Z"');
+  });
+
+  it("offers SVG on a vector only", () => {
+    setUp();
+    const copyAs = (target: MenuTarget) =>
+      submenu(target, "copyAs")?.entries.map((e) =>
+        e.kind === "item" ? e.label : e.kind
+      );
+    expect(copyAs(nodeAt(HOME, "title"))).not.toContain("SVG");
+    expect(copyAs(nodeAt(CANVAS, "logo"))).toContain("SVG");
   });
 });
 

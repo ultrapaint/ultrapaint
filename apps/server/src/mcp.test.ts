@@ -774,7 +774,8 @@ describe("the editor's MCP server, over the wire", () => {
         // characters before they were cut again with the schemas' defaults (ADR 0015);
         // raise this only for a tool that earns it. Raised from 13,600 for `chats` (ADR 0002),
         // about 450 characters, the one way a chat starts and drives another; to 14,110 for
-        // write_design_system's `patterns` (ADR 0014), the product's behaviour saved as its look is.
+        // write_design_system's `patterns` (ADR 0014), the product's behaviour saved as its look is;
+        // to 14,230 for combine and flatten (ADR 0027), the one way an agent joins shapes into a mark.
         const visible = listed.result.tools.map((t) =>
           JSON.stringify({
             description: t.description,
@@ -783,7 +784,7 @@ describe("the editor's MCP server, over the wire", () => {
           })
         );
         const total = visible.join("").length;
-        assert.isBelow(total, 14_110, `the tools take ${total} characters`);
+        assert.isBelow(total, 14_230, `the tools take ${total} characters`);
         // An optional parameter is a plain property, not a union with null, and a number is a
         // number, not also the strings "NaN" and "Infinity".
         for (const t of listed.result.tools) {
@@ -2030,6 +2031,88 @@ describe("the tools for documents", () => {
             route: "/home",
           }),
           "tv is not a breakpoint"
+        );
+      })
+  );
+
+  /** Two overlapping squares an agent wrote in path data, in a group on /home, combined by union. */
+  const unitedSquares = Effect.gen(function* () {
+    const square = (id: string, x: number) => ({
+      height: 20,
+      id,
+      paths: [{ d: "M0 0L20 0L20 20L0 20Z" }],
+      position: "absolute",
+      type: "vector",
+      width: 20,
+      x,
+      y: 0,
+    });
+    yield* tool("apply_operations", {
+      ops: [
+        inserted({
+          children: [square("left", 0), square("right", 10)],
+          id: "mark",
+          position: "absolute",
+          type: "group",
+        }),
+      ],
+      route: "/home",
+    });
+    const { created } = yield* tool("apply_operations", {
+      ops: [{ ids: ["left", "right"], op: "combine", operation: "union" }],
+      route: "/home",
+    });
+    return created[0] ?? "";
+  });
+
+  inAProject(
+    "combines the vectors an agent writes into one holding them as its children (ADR 0027)",
+    () =>
+      Effect.gen(function* () {
+        const combined = yield* unitedSquares;
+        const read = (yield* tool("read_page", {
+          node: combined,
+          route: "/home",
+        })).document as { children?: unknown[]; combine?: string };
+        assert.strictEqual(read.combine, "union");
+        assert.lengthOf(read.children ?? [], 2);
+      })
+  );
+
+  inAProject(
+    "flattens a combined vector into the one path it draws (ADR 0027)",
+    () =>
+      Effect.gen(function* () {
+        const combined = yield* unitedSquares;
+        yield* tool("apply_operations", {
+          ops: [{ id: combined, op: "flatten" }],
+          route: "/home",
+        });
+        const flat = (yield* tool("read_page", {
+          node: combined,
+          route: "/home",
+        })).document as { children?: unknown; paths?: { d: string }[] };
+        assert.isUndefined(flat.children);
+        assert.lengthOf(flat.paths ?? [], 1);
+      })
+  );
+
+  inAProject(
+    "refuses a vector whose path data does not read, naming the vector and the path (ADR 0027)",
+    () =>
+      Effect.gen(function* () {
+        assert.include(
+          yield* refusal("apply_operations", {
+            ops: [
+              inserted({
+                id: "broken",
+                paths: [{ d: "M0 0L" }],
+                type: "vector",
+              }),
+            ],
+            route: "/home",
+          }),
+          "vector broken, path 0: expected a number"
         );
       })
   );

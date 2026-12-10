@@ -46,6 +46,8 @@ export const idPrefix = (type: string): string => {
       return "r";
     case "text":
       return "t";
+    case "vector":
+      return "v";
     default:
       return "n";
   }

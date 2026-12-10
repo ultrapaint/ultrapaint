@@ -1,11 +1,12 @@
 /**
  * Markup on the clipboard, read as layers in the paste's order ADR 0010 gives: image files left to
  * the canvas, then `text/plain` that is markup, then `text/html`; JSX and a code editor's
- * highlighting make none. The classes are read as Tailwind's whatever the project's style system.
+ * highlighting make none. SVG markup, as a design tool copies a layer, is one vector (ADR 0027). The classes are read as Tailwind's whatever the project's style system.
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import { importSvg, isSvgMarkup } from "@ultrapaint/design-document/svg-import";
 import { childrenOf } from "@ultrapaint/design-document/tree";
 import {
   convertHtml,
@@ -60,6 +61,15 @@ export const markupOn = (
     kind: "layers",
   });
   const plain = data.getData("text/plain").trim();
+  const vector = isSvgMarkup(plain)
+    ? importSvg(plain, makeIdGenerator())
+    : null;
+  if (vector?.ok) {
+    return {
+      conversion: { nodes: [vector.node], warnings: [] },
+      kind: "layers",
+    };
+  }
   if (plain.startsWith("<")) {
     if (isJsx(plain)) {
       return { kind: "jsx" };

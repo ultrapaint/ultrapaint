@@ -9,9 +9,9 @@ is written, and how its fills, words, borders, positions and transforms are said
 What a person designs is boxes in rows and columns, text, images and instances of the design
 system's components; a coding agent turns that into the application's own code. So a page is a
 document the tool owns, `.page.json`, whose nodes are `page`, `group` (a plain container), `row`
-and `column` (flex containers), `text`, `image` (a file in the canvas's `assets/`) and `instance`
-(a component of the design system, named by `component` and `from`, configured by `props`, drawn
-with the repository's real component). Every node has a stable `id` and the same box fields
+and `column` (flex containers), `text`, `image` (a file in the canvas's `assets/`), `vector` (SVG
+paths, ADR 0027) and `instance` (a component of the design system, named by `component` and
+`from`, configured by `props`, drawn with the repository's real component). Every node has a stable `id` and the same box fields
 (`width` and `height` as pixels, `fill` or `hug`, bounds, `padding`, `fill`, `border`, `radius`,
 `shadow`, `opacity`, `hidden`, `link`). A value is a number of pixels, plain CSS, or a token
 (`"$color-primary"`, ADR 0013).
@@ -28,7 +28,7 @@ converts a TSX page to a document.
 ## Every change is an operation on documents
 
 A change is an operation (`insert`, `remove`, `move`, `update`, `setProps`, `wrap`, `unwrap`,
-`duplicate`, …) applied by one pure implementation in `@ultrapaint/design-document`. An action
+`duplicate`, `combine`, `flatten` (ADR 0027), …) applied by one pure implementation in `@ultrapaint/design-document`. An action
 spanning several documents is one request and one undo step. Agents use the same operations over
 MCP (`apply_operations`), or write the file, which the server validates and reports on. A history
 dropped by a change outside the editor says so (`invalidated: { history, reason }`), and the editor

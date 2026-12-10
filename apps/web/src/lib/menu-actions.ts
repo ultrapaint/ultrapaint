@@ -92,6 +92,7 @@ import {
 } from "./component-actions.ts";
 import { copyCode } from "./copy-code.ts";
 import { copyPng } from "./copy-png.ts";
+import { copySvg, saveSvg } from "./copy-svg.ts";
 import { exportScreens } from "./export-screens.ts";
 import { linkToPage } from "./links.ts";
 import {
@@ -623,6 +624,10 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
       return copyCode(sel, act.format);
     case "copyPng":
       return copyPng(sel, act.scale);
+    case "copySvg":
+      return copySvg(sel);
+    case "saveSvg":
+      return saveSvg(sel);
     case "comment":
       return commentOn(sel, target.at);
     case "makeApp":

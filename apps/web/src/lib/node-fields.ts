@@ -132,6 +132,14 @@ export const TOKEN_FIELDS = {
   ),
   radius: tokenValue("radius", "radius", "radius", (node) => node.radius),
   shadow: tokenValue("shadow", "shadow", "shadow", (node) => node.shadow),
+  // A vector's stroke, along its paths.
+  stroke: tokenValue(
+    "stroke",
+    "stroke",
+    "color",
+    (node) => (node.type === "vector" ? node.stroke : undefined),
+    "border"
+  ),
   // A tint colours the image's box.
   tint: tokenValue(
     "tint",

@@ -425,10 +425,27 @@ describe("pasting HTML as layers", () => {
   });
 
   it("pastes nothing from markup in which nothing could be carried, and says why", () => {
-    expect(paste("<svg><circle r='4'></circle></svg>")).toEqual({
+    expect(paste("<svg><text>Logo</text></svg>")).toEqual({
       nodes: [],
       warnings: [expect.objectContaining({ count: 1, kind: "svg" })],
     });
+  });
+
+  it("draws an inline SVG as a vector", () => {
+    const { nodes, warnings } = paste(
+      `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M0 0H16V16Z" fill="#111"/></svg>`
+    );
+    expect(warnings).toEqual([]);
+    expect(nodes).toMatchObject([
+      {
+        fill: "#111",
+        height: 16,
+        paths: [{ d: "M0 0L16 0L16 16Z" }],
+        type: "vector",
+        viewBox: "0 0 16 16",
+        width: 16,
+      },
+    ]);
   });
 
   it("keeps a button's look and says its behaviour is not carried", () => {

@@ -9,6 +9,7 @@ import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf, canvasOfDoc } from "@ultrapaint/design-document/tree";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { endDrag, useDrag } from "../canvas/drag.ts";
+import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComponents } from "../state/components.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -17,6 +18,7 @@ import { select, selectMany } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { pasteInto } from "./clipboard.ts";
 import {
+  combineSelection,
   deleteSelection,
   duplicateSelection,
   insertNodesAt,
@@ -1025,5 +1027,71 @@ describe("the tree changed", () => {
     const [copy] = selected();
     expect(copy?.frame).toBe(PHONE);
     expect(copy?.nodeId).not.toBe("title");
+  });
+});
+
+/** A square vector of side 10 at a point. */
+const square = (id: string, x: number, y: number): DesignNode =>
+  ({
+    height: 10,
+    id,
+    paths: [{ d: "M0 0L10 0L10 10L0 10Z" }],
+    type: "vector",
+    width: 10,
+    x,
+    y,
+  }) as DesignNode;
+
+describe("combining vectors (ADR 0027)", () => {
+  it("combines vectors standing on the canvas, picked together by their frames, into one selected there", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [CANVAS]: stateOf(CANVAS, {
+          children: [square("a", 0, 0), square("b", 5, 5)],
+          id: "canvas",
+          type: "group",
+        }),
+      },
+    }));
+    useCanvasPicks.setState({ drawing: false, ids: ["node:a", "node:b"] });
+    await combineSelection("subtract");
+    expect(applied()).toEqual([
+      {
+        edits: [
+          {
+            doc: CANVAS,
+            ops: [{ ids: ["a", "b"], op: "combine", operation: "subtract" }],
+          },
+        ],
+        label: "Subtract",
+      },
+    ]);
+    const [combined] = selected();
+    expect(combined?.frame).toBe(`node:${combined?.nodeId}`);
+  });
+
+  it("combines vectors side by side in a page, selected together", async () => {
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [ABOUT]: stateOf(ABOUT, {
+          children: [square("a", 0, 0), square("b", 5, 5)],
+          id: "about",
+          type: "page",
+        }),
+      },
+    }));
+    selectMany([
+      { frame: ABOUT, nodeId: "a" },
+      { frame: ABOUT, nodeId: "b" },
+    ]);
+    await combineSelection("union");
+    expect(applied()[0]?.edits).toEqual([
+      {
+        doc: ABOUT,
+        ops: [{ ids: ["a", "b"], op: "combine", operation: "union" }],
+      },
+    ]);
   });
 });

@@ -9,8 +9,22 @@
  * The keys here are the defaults: the person may give a command others (`state/keybindings.ts`,
  * ADR 0004), and whatever matches or shows keys reads them through `keysNow` and `chordsNow`.
  */
+
+import type {
+  CombineOperation,
+  ShapeKind,
+} from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
 import type { Thread } from "@ultrapaint/contracts/threads";
+import { COMBINE_LABELS, SHAPE_LABELS } from "@ultrapaint/design-document/tree";
+import { flattens } from "@ultrapaint/design-document/vector-draw";
+import { useShapeKind } from "../canvas/create-tool.ts";
+import { endPen, undoPenPoint } from "../canvas/pen-tool.ts";
+import {
+  editSelectedVector,
+  isEditingVector,
+  vectorEditKey,
+} from "../canvas/vector-edit.ts";
 import { openShortcutSheet } from "../components/shortcut-sheet.tsx";
 import type { LayerItem } from "../panels/layer-tree.ts";
 import { shellPlatform } from "../platform.ts";
@@ -52,11 +66,16 @@ import {
 } from "./menu-actions.ts";
 import type { Item } from "./menu-model.ts";
 import {
+  actedOn,
+  canCombine,
+  combineSelection,
   deleteSelection,
   duplicateSelection,
+  flattenSelection,
   INSERTED_ELEMENTS,
   insertElement,
   insertTarget,
+  nodesOf,
   setHidden,
   setLocked,
   wrapSelection,
@@ -247,6 +266,18 @@ const onCanvas = () => editor().workspace === "design";
 /** A key that acts on what is selected or pressed in: the Actions bar has nothing to run. */
 const keyOnly = () => false;
 
+/** Each way of combining vectors and the key that, with ⌥⇧, combines them so. */
+const COMBINE_KEYS: readonly (readonly [CombineOperation, string])[] = [
+  ["union", "u"],
+  ["subtract", "s"],
+  ["intersect", "i"],
+  ["exclude", "e"],
+];
+
+/** Whether a selected vector draws something other than its own paths, as flattening needs. */
+const selectionFlattens = () =>
+  nodesOf(actedOn()).some((f) => flattens(f.node));
+
 /**
  * Picks a tool of the canvas; commenting shows the comments too. The presentation is clicked through
  * or commented on: C goes in and out of commenting there, as its button in the bar does. The tool
@@ -314,6 +345,7 @@ const tools: readonly { keys: string; title: string; tool: Mode }[] = [
   { keys: "v", title: "Select", tool: "select" },
   { keys: "g", title: "Group: draw a container", tool: "group" },
   { keys: "t", title: "Text", tool: "text" },
+  { keys: "p", title: "Pen: draw a path", tool: "pen" },
   {
     keys: "i",
     title: "Use components: press their buttons, open their menus",
@@ -322,6 +354,26 @@ const tools: readonly { keys: string; title: string; tool: Mode }[] = [
   { keys: "h", title: "Pan, or hold Space", tool: "pan" },
   { keys: "c", title: "Comment", tool: "comment" },
 ];
+
+/** The shapes drawn with the Shape tool, each with its key. */
+const shapes: readonly { keys: string; kind: ShapeKind }[] = [
+  { keys: "r", kind: "rectangle" },
+  { keys: "o", kind: "ellipse" },
+  { keys: "l", kind: "line" },
+];
+
+const shapeCommand = (s: (typeof shapes)[number]): CommandSpec => ({
+  group: "Tools",
+  id: `tool:${s.kind}`,
+  keys: [s.keys],
+  offered: onCanvas,
+  run: () => {
+    useShapeKind.setState({ kind: s.kind });
+    pickTool("shape");
+  },
+  scope: "canvas",
+  title: SHAPE_LABELS[s.kind],
+});
 
 const workspaceTitles: Record<Workspace, string> = {
   design: "Canvas",
@@ -675,6 +727,40 @@ const keyOnlyCommands = (): CommandSpec[] => [
     scope: "canvas",
     title: "Wrap in a column",
   },
+  ...COMBINE_KEYS.map(
+    ([operation, key]): CommandSpec => ({
+      group: "Selection",
+      id: `combine:${operation}`,
+      keys: [`alt+shift+${key}`],
+      keywords: "boolean vector shape logo",
+      offered: () => onCanvas() && canCombine(),
+      run: () => {
+        if (!canCombine()) {
+          return false;
+        }
+        combineSelection(operation);
+        return true;
+      },
+      scope: "canvas",
+      title: `Combine: ${COMBINE_LABELS[operation]}`,
+    })
+  ),
+  {
+    group: "Selection",
+    id: "flatten",
+    keys: ["mod+e"],
+    keywords: "vector outline path",
+    offered: () => onCanvas() && selectionFlattens(),
+    run: () => {
+      if (!selectionFlattens()) {
+        return false;
+      }
+      flattenSelection();
+      return true;
+    },
+    scope: "canvas",
+    title: "Flatten",
+  },
   {
     also: ["delete", "mod+backspace"],
     group: "Selection",
@@ -683,7 +769,15 @@ const keyOnlyCommands = (): CommandSpec[] => [
     offered: keyOnly,
     // Frames picked together on the canvas go together, and a page selected by its name goes
     // with its file: undo brings any of them back, so nothing asks first.
-    run: () => {
+    run: (pressed) => {
+      // The Pen's last point, or the points of a vector opened for them: never the vector.
+      if (undoPenPoint()) {
+        return true;
+      }
+      if (isEditingVector()) {
+        vectorEditKey(pressed === "Delete" ? "Delete" : "Backspace");
+        return true;
+      }
       if (useCanvasPicks.getState().ids.length > 1) {
         deleteCanvasPicks();
         return true;
@@ -704,8 +798,16 @@ const keyOnlyCommands = (): CommandSpec[] => [
     keys: ["enter"],
     offered: keyOnly,
     // Enter uses the variation in the preview while a thing's variations are open (ADR 0021).
-    run: () => variationsKey("Enter") || editSelectedText(),
+    // The Pen's path ends there, a vector opened for its points closes, and a vector selected
+    // opens for them (ADR 0027).
+    run: () =>
+      variationsKey("Enter") ||
+      endPen() ||
+      vectorEditKey("Enter") ||
+      editSelectedText() ||
+      editSelectedVector(),
     scope: "canvas",
+    sheetTitle: "Edit the text, or the points of a vector",
     title: "Edit the text",
   },
   {
@@ -726,7 +828,9 @@ const keyOnlyCommands = (): CommandSpec[] => [
     id: "selectSibling",
     keys: ["arrowup", "arrowdown"],
     offered: keyOnly,
-    run: (pressed) => walkSelection(pressed ?? ""),
+    // The points selected in a vector opened for them move instead (ADR 0027).
+    run: (pressed) =>
+      vectorEditKey(pressed ?? "") || walkSelection(pressed ?? ""),
     scope: "canvas",
     title: "Select the previous or next element",
   },
@@ -738,9 +842,26 @@ const keyOnlyCommands = (): CommandSpec[] => [
     offered: keyOnly,
     // While a thing's variations are open, ← and → move its preview through them (ADR 0021).
     run: (pressed) =>
-      variationsKey(pressed ?? "") || walkSelection(pressed ?? ""),
+      variationsKey(pressed ?? "") ||
+      vectorEditKey(pressed ?? "") ||
+      walkSelection(pressed ?? ""),
     scope: "canvas",
     title: "Select the parent or the first child",
+  },
+  {
+    fixed: true,
+    group: "Selection",
+    id: "nudgePoints",
+    keys: [
+      "shift+arrowup",
+      "shift+arrowdown",
+      "shift+arrowleft",
+      "shift+arrowright",
+    ],
+    offered: keyOnly,
+    run: (pressed) => vectorEditKey(pressed ?? "", true),
+    scope: "canvas",
+    title: "Move the points selected ten pixels",
   },
   {
     // On the canvas only, which has no field: a focused row of a panel gets the browser's own
@@ -762,6 +883,7 @@ export const commandList = (): readonly CommandSpec[] => {
   built ??= [
     ...panelCommands(),
     ...tools.map(toolCommand),
+    ...shapes.map(shapeCommand),
     {
       group: "Tools",
       id: "toggleComments",

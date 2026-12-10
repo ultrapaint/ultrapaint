@@ -8,6 +8,7 @@ import type {
   DesignNode,
   DocOp,
   TextRun,
+  VectorNode,
 } from "@ultrapaint/contracts/document";
 import { settleBorder } from "./border.ts";
 import { FIXED_FIELDS } from "./breakpoints.ts";
@@ -23,6 +24,12 @@ import {
   isRecord,
   walk,
 } from "./tree.ts";
+import {
+  pathsOfVector,
+  sizeOf,
+  unreadablePaths,
+  writeViewBox,
+} from "./vector-draw.ts";
 
 export class DocumentOpError extends Error {
   constructor(message: string) {
@@ -344,6 +351,35 @@ const unplaceUnlessGroup = (node: Draft) => {
 const clampIndex = (index: number | undefined, length: number) =>
   index === undefined || index < 0 || index > length ? length : index;
 
+/**
+ * Every vector's path data reads, and only a combined vector holds nodes, all of them vectors
+ * (ADR 0027): what is refused before a document is saved, naming the vector and its path.
+ */
+const checkVectors = (root: DesignNode) => {
+  for (const node of walk(root)) {
+    if (node.type !== "vector") {
+      continue;
+    }
+    const [unreadable] = unreadablePaths(node);
+    if (unreadable) {
+      fail(`vector ${node.id}, ${unreadable}`);
+    }
+    if (node.children && node.children.length > 0) {
+      if (!node.combine) {
+        fail(
+          `vector ${node.id} holds nodes but combines nothing: give it "combine"`
+        );
+      }
+      const other = node.children.find((c) => c.type !== "vector");
+      if (other) {
+        fail(
+          `vector ${node.id} combines vectors only: ${other.id} is a ${other.type}`
+        );
+      }
+    }
+  }
+};
+
 export const applyOps = (
   root: DesignNode,
   ops: readonly DocOp[],
@@ -652,6 +688,102 @@ export const applyOps = (
   };
 
   /**
+   * Sibling vectors made the shapes of a new combined vector (ADR 0027), where the first of them
+   * was, in its paint: each placed in it by where it was, the combined vector's box around them.
+   */
+  const combineOp = (op: Extract<DocOp, { op: "combine" }>) => {
+    const located = [...new Set(op.ids)].map(locate);
+    const [first] = located;
+    if (!first || located.length < 2) {
+      return fail("combining takes two vectors or more");
+    }
+    if (located.some((l) => l.parent !== first.parent)) {
+      fail("only vectors side by side in the same parent can be combined");
+    }
+    for (const l of located) {
+      if (l.node.type !== "vector") {
+        fail(`only vectors are combined: ${l.node.id} is a ${l.node.type}`);
+      }
+    }
+    const { parent, siblings } = first;
+    const ordered = [...located].sort((a, b) => a.index - b.index);
+    const boxes = ordered.map((l) => {
+      const size = sizeOf(l.node as unknown as VectorNode);
+      return { ...size, x: Number(l.node.x ?? 0), y: Number(l.node.y ?? 0) };
+    });
+    const minX = Math.min(...boxes.map((b) => b.x));
+    const minY = Math.min(...boxes.map((b) => b.y));
+    const width = Math.max(...boxes.map((b) => b.x + b.width)) - minX;
+    const height = Math.max(...boxes.map((b) => b.y + b.height)) - minY;
+    const bottom = (ordered[0] as { node: Draft }).node;
+    const children = ordered.map((l, i) => {
+      const box = boxes[i] as {
+        height: number;
+        width: number;
+        x: number;
+        y: number;
+      };
+      return {
+        ...l.node,
+        height: box.height,
+        width: box.width,
+        x: box.x - minX,
+        y: box.y - minY,
+      };
+    });
+    for (const l of ordered.toReversed()) {
+      siblings.splice(siblings.indexOf(l.node), 1);
+    }
+    const paint = Object.fromEntries(
+      [
+        "fill",
+        "stroke",
+        "strokeWidth",
+        "strokeAlign",
+        "strokeCap",
+        "strokeJoin",
+        "strokeDash",
+      ].flatMap((key) =>
+        bottom[key] === undefined ? [] : [[key, bottom[key]]]
+      )
+    );
+    const combined: Draft = {
+      ...paint,
+      children,
+      combine: op.operation,
+      height: Math.round(height * 1000) / 1000,
+      id: next(idPrefix("vector")),
+      type: "vector",
+      viewBox: writeViewBox({ height, width, x: 0, y: 0 }),
+      width: Math.round(width * 1000) / 1000,
+    };
+    place(
+      combined,
+      parent,
+      onCanvas(parent) || parent.type === "group"
+        ? { x: minX, y: minY }
+        : undefined
+    );
+    siblings.splice((ordered[0] as { index: number }).index, 0, combined);
+    created.push(combined.id);
+  };
+
+  /** A vector replaced by one vector of the paths it draws, its corners baked in (ADR 0027). */
+  const flattenOp = (op: Extract<DocOp, { op: "flatten" }>) => {
+    const { node, siblings, index } = locate(op.id);
+    if (node.type !== "vector") {
+      fail(`only a vector is flattened: ${node.id} is a ${node.type}`);
+    }
+    siblings.splice(
+      index,
+      1,
+      cloneJson(
+        pathsOfVector(node as unknown as VectorNode, { bakeCorners: true })
+      ) as unknown as Draft
+    );
+  };
+
+  /**
    * A layer of an instance (ADR 0015) is changed as the instance's instance override of it: `set`
    * laid over it (or its `at`'s breakpoint), `null` giving a field back to the main component, an
    * instance override left empty taken out.
@@ -823,6 +955,12 @@ export const applyOps = (
       case "replace":
         replaceOp(op);
         break;
+      case "combine":
+        combineOp(op);
+        break;
+      case "flatten":
+        flattenOp(op);
+        break;
       default:
         break;
     }
@@ -840,6 +978,7 @@ export const applyOps = (
   if (!isContainer(draft as unknown as DesignNode)) {
     fail("the root of a document must stay a container");
   }
+  checkVectors(draft as unknown as DesignNode);
   // Through JSON once more: a field an operation cleared is gone, not `undefined`.
   return {
     copies,

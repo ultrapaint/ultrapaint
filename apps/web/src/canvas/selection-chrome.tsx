@@ -70,6 +70,7 @@ import {
   spacingTargets,
   stackOf,
 } from "./spacing-bands.ts";
+import { useVectorEdit } from "./vector-edit.ts";
 
 const CORNERS: readonly Corner[] = ["nw", "ne", "sw", "se"];
 
@@ -651,7 +652,9 @@ export const SelectionChrome = ({
   const breakpoint = useFrameBreakpoint(frameId);
   const breakpoints = useBreakpoints();
   const inMain = useEditsMain(frameId);
-  if (!(madeHere && own && leadId !== null)) {
+  // A vector opened for its points shows them instead.
+  const editing = useVectorEdit((s) => s.target?.frame === frameId);
+  if (!(madeHere && own && leadId !== null) || editing) {
     return null;
   }
   const root = resolveAtBreakpoint(own, breakpoints, breakpoint);

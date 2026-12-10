@@ -329,6 +329,8 @@ interface Spot {
   readonly frameId: string;
   readonly node: DesignNode;
   readonly parent: DesignNode | null;
+  /** Whether all that is dragged are vectors, which alone go among a combined vector's shapes. */
+  readonly vectors: boolean;
 }
 
 /**
@@ -342,13 +344,24 @@ const edgeOf = (node: DesignNode, holds: boolean) => {
   return node.type === "instance" ? 0.3 : 0.2;
 };
 
+/** Whether a node is a combined vector, whose shapes are placed in it as a group's layers are. */
+const combines = (node: DesignNode | null) =>
+  node?.type === "vector" && node.combine !== undefined;
+
+/**
+ * Whether what lands on a node is placed in it where it lands: a group, and a combined vector
+ * when what lands is vectors (ADR 0027).
+ */
+const placesWhereLanded = (node: DesignNode | null, vectors: boolean) =>
+  node?.type === "group" || (vectors && combines(node));
+
 /** The drop one node offers: beside it near its edges, else inside it when it holds others. */
 export const dropAt = (
   spot: Spot,
   px: number,
   py: number
 ): PlacingDrop | null => {
-  const { exclude, frame, frameId, node, parent } = spot;
+  const { exclude, frame, frameId, node, parent, vectors } = spot;
   const holds = holdsChildren(node);
   const inner = holds
     ? childrenOf(node).filter((c) => !exclude.includes(c.id))
@@ -356,7 +369,11 @@ export const dropAt = (
   const siblings = parent
     ? childrenOf(parent).filter((c) => !exclude.includes(c.id))
     : [];
-  const inGroup = parent?.type === "group" ? parent : null;
+  // A combined vector takes nothing beside its shapes but vectors (ADR 0027).
+  if (combines(parent) && !vectors) {
+    return null;
+  }
+  const inGroup = placesWhereLanded(parent, vectors) ? parent : null;
   // The siblings too: which way they run is read off where they are drawn.
   const ids = new Set(
     [node, ...inner, ...siblings, ...(inGroup ? [inGroup] : [])].map(
@@ -369,7 +386,7 @@ export const dropAt = (
     return null;
   }
   const r = offset(own, frame);
-  if (node.type === "group" && holds) {
+  if (placesWhereLanded(node, vectors)) {
     // A group takes what lands anywhere on it, placed where it lands.
     return placingIn(frameId, node, r, exclude);
   }
@@ -421,6 +438,9 @@ const placementIn = (
   }
   const doc = docOfFrame(frameId, s.canvas);
   const exclude = draggedIn(dragged, doc);
+  const vectors =
+    dragged.kind === "node" &&
+    nodesDragged(dragged).every((d) => d.node.type === "vector");
   const chain = frameOf(frameId).hitTest(px - frame.x, py - frame.y);
   // A layer of an instance takes nothing dropped (ADR 0015): its instance does, in its slot.
   const innermost = chain.findLast((id) => !isLayerOf(root, id)) ?? root.id;
@@ -435,6 +455,7 @@ const placementIn = (
       frameId,
       node: path[i] as DesignNode,
       parent: (path[i - 1] as DesignNode | undefined) ?? null,
+      vectors,
     };
     // The innermost that takes the drop wins.
     const drop = dropAt(at, px, py);
