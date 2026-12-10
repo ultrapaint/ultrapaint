@@ -95,8 +95,17 @@ export const screenshotTool = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const writeAtomic = makeWriteAtomic(fs, path);
-  const { canvasOf, documents, pagesOf, project, themesKnown, where } =
-    yield* makeLookup;
+  const {
+    canvasOf,
+    documents,
+    pagesOf,
+    project,
+    readable,
+    themesKnown,
+    where,
+    withheld,
+    withheldWhy,
+  } = yield* makeLookup;
   const sources = yield* makeSourcePageLookup;
   const { host, webDist } = yield* ServerConfig;
   const listening = yield* ListenPort;
@@ -234,7 +243,10 @@ export const screenshotTool = Effect.gen(function* () {
         "saveTo writes whole pages: leave out node and loose"
       );
     }
-    const page = given.route === undefined ? null : (yield* where(given)).page;
+    const page =
+      given.route === undefined
+        ? null
+        : (yield* readable(yield* where(given))).page;
     const canvas = page?.canvas ?? (yield* canvasOf(given.canvas));
     const { pages } = yield* reported(pagesOf);
     const layout = yield* reported(
@@ -289,8 +301,16 @@ export const screenshotTool = Effect.gen(function* () {
         Effect.orElseSucceed(() => false)
       );
     const written: string[] = [];
-    const missed: string[] = [];
-    for (const { screen, theme: drawnIn } of screens) {
+    // A Fresh round's original is not drawn for its chat (ADR 0021), and named as not drawn.
+    const withheldDocs = yield* withheld;
+    const isWithheld = (asked: (typeof screens)[number]) =>
+      withheldDocs.has(asked.screen.page.id);
+    const missed = screens
+      .filter(isWithheld)
+      .map(({ screen }) => `${screen.file}: ${withheldWhy(screen.page.file)}`);
+    for (const { screen, theme: drawnIn } of screens.filter(
+      (asked) => !isWithheld(asked)
+    )) {
       const file = yield* inFolder(screen.file);
       if (yield* someoneElses(file)) {
         missed.push(
@@ -334,7 +354,7 @@ export const screenshotTool = Effect.gen(function* () {
     ...given
   }: typeof GetScreenshot.parametersSchema.Type) {
     yield* themesKnown([theme]);
-    const at = yield* where(given);
+    const at = yield* readable(yield* where(given));
     yield* sources.worked(at);
     return at.page === null
       ? yield* drawOnCanvas(at, width, theme)

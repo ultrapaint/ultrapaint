@@ -477,6 +477,31 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         // telling: the editor still draws the failed takes. Neither may fail the turn's end.
         Effect.ignore
       );
+    /**
+     * A Fresh round the task began (ADR 0021): its original is withheld from this chat from now
+     * on, kept with the thread so a restarted server withholds it too.
+     */
+    const withholdOriginals = Effect.fnUntraced(function* (thread: Thread) {
+      const made = yield* project
+        .use(
+          Effect.map(Effect.serviceOption(VariationRounds), (rounds) =>
+            rounds._tag === "Some"
+              ? [...rounds.value.withheldFrom(threadId)]
+              : []
+          )
+        )
+        // A project closed meanwhile began no round.
+        .pipe(Effect.catchTag("NotConfigured", () => Effect.succeed([])));
+      const known = thread.withheld ?? [];
+      const added = made.filter((doc) => !known.includes(doc));
+      if (added.length > 0) {
+        yield* store.update(
+          threadId,
+          { withheld: [...known, ...added] },
+          { news: false }
+        );
+      }
+    });
     const turn = makeTurn(threadId, {
       // The turn's takes, then its point of the history, whichever way it ended.
       ended: Effect.andThen(
@@ -856,6 +881,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         blocks[0] = { text: task, type: "text" };
       }
       const now = (yield* store.get(threadId)) ?? thread;
+      yield* withholdOriginals(now);
       const reviewed = yield* reviews.enabled(threadId);
       let briefedNow = false;
       if (!session.briefed) {
