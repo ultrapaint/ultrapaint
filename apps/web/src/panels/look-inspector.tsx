@@ -24,7 +24,6 @@ import {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
 import { tokensOfKind } from "@ultrapaint/contracts/token-table";
-import type { ComponentLook } from "@ultrapaint/design-document/component-look";
 import {
   BASE,
   type Inherited,
@@ -720,78 +719,30 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
   );
 };
 
-const TOKEN_READ = /\$([a-z][a-z0-9-]*)/g;
 const COLOR_PREFIX = /^color-/;
 const CAPITAL = /(?<!^)([A-Z])/g;
 
-/** The token names the styles read, each once. */
-const readIn = (...styles: unknown[]) =>
-  [...JSON.stringify(styles).matchAll(TOKEN_READ)].map((m) => m[1] ?? "");
-
-/**
- * The colour variables a look reads at a place, each once: every variant (and its default
- * member) reads the base's, its states' and the default members' own; another member its own,
- * or the base's when it colours nothing of its own (a size).
- */
-export const variablesAt = (look: ComponentLook, place: LookPlace) => {
-  const own = (axis: string, member: string) =>
-    readIn(look.variants[axis]?.[member], look.variantStates?.[axis]?.[member]);
-  const base = [
-    ...readIn(look.base, look.states),
-    ...Object.entries(look.defaults).flatMap(([axis, member]) =>
-      own(axis, member)
-    ),
-  ];
-  const mine = place.variant
-    ? own(place.variant.axis, place.variant.member)
-    : [];
-  const read =
-    !place.variant ||
-    look.defaults[place.variant.axis] === place.variant.member ||
-    mine.length === 0
-      ? base
-      : mine;
-  return [...new Set(read)];
-};
-
-/** A colour variable's name as its row's label: `button-outline-fill-hover` is "Fill hover". */
-export const variableLabel = (
-  variable: string,
-  component: string,
-  member: string | undefined
-) => {
+/** A colour variable's name as its row's label: `button-outline-fill-hover` is "Outline fill hover". */
+export const variableLabel = (variable: string, component: string) => {
   const prefix = component.replace(CAPITAL, "-$1").toLowerCase();
-  let rest = variable.startsWith(`${prefix}-`)
+  const rest = variable.startsWith(`${prefix}-`)
     ? variable.slice(prefix.length + 1)
     : variable;
-  if (member && rest.startsWith(`${member}-`)) {
-    rest = rest.slice(member.length + 1);
-  }
   const words = rest.replaceAll("-", " ");
   return `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;
 };
 
 /**
- * The component's colour variables at the picked place (ADR 0013), each a field over the colour
- * tokens showing the role it reads: picking a token points the variable at it, for every part
- * that reads it, and clearing it puts the default's role back. A detailed system shows a role as
- * the detailed token it is. A member that reads no colour of its own (a size) shows the base's.
+ * Every colour variable of the component (ADR 0013), whichever place is picked, each a field over
+ * the colour tokens showing the role it reads: picking a token points the variable at it, for
+ * every part that reads it, and clearing it puts the default's role back. A detailed system shows
+ * a role as the detailed token it is.
  */
-const LookColors = ({
-  file,
-  place,
-}: {
-  file: SystemComponentFile;
-  place: LookPlace;
-}) => {
+const LookColors = ({ file }: { file: SystemComponentFile }) => {
   const ds = useDesignSystem((s) => s.designSystem);
   const defaults = defaultLookOf(file.name)?.colors ?? {};
-  const member = place.variant?.member;
-  const look = lookOf(file);
-  const colors = look?.colors ?? {};
-  const variables = look
-    ? variablesAt(look, place).filter((v) => v in colors)
-    : [];
+  const colors = lookOf(file)?.colors ?? {};
+  const variables = Object.keys(colors);
   if (variables.length === 0) {
     return null;
   }
@@ -822,7 +773,7 @@ const LookColors = ({
     <Section title="Colours">
       {variables.map((variable) => {
         const role = colors[variable] ?? "";
-        const label = variableLabel(variable, file.name, member);
+        const label = variableLabel(variable, file.name);
         const pointed =
           file.colors?.[variable] !== undefined &&
           file.colors[variable] !== defaults[variable];
@@ -1051,7 +1002,7 @@ export const LookInspector = ({
   const variables: Variables = {
     options: Object.entries(roles).map(([variable, role]) => ({
       description: role.replace(COLOR_PREFIX, ""),
-      label: variableLabel(variable, name, undefined),
+      label: variableLabel(variable, name),
       value: `$${variable}`,
     })),
     roles,
@@ -1067,7 +1018,7 @@ export const LookInspector = ({
         style={style}
         variables={variables}
       />
-      <LookColors file={file} place={place} />
+      <LookColors file={file} />
       {systemComponentOf(name)?.slots.some(
         (s) => s.optional || s.holds !== undefined
       ) || systemComponentOf(name)?.templatedItems ? (

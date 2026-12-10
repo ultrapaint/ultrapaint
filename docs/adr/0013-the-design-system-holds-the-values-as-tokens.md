@@ -214,8 +214,8 @@ back at the default's role with null, which the file then names, for the editor 
 alike; a name that is not one of the component's variables, or a role that is not a token's
 name, is refused. The code export and DESIGN.md's component tokens write each variable as the
 role it points at, and a component reads the tokens its variables point at. The look's inspector
-lists the variables read at the picked place, each a field over the colour tokens, and its colour
-fields offer the variables by name.
+lists every variable of the component, whichever place is picked, each a field over the colour
+tokens, and its colour fields offer the variables by name.
 
 What a colour system's change cannot carry on its own (an app component's colours, the product's
 code) is brought onto the roles by an agent the person sends, from a prompt the colour system's
