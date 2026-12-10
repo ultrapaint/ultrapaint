@@ -1,12 +1,17 @@
 import type { VectorNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import {
+  addPoint,
+  cutSegment,
   deletePoints,
   dragHandle,
+  extendFrom,
   handlesShown,
   keyOf,
   layerOf,
   movePoints,
+  pointsInside,
+  segmentAt,
   selectedPointsText,
   setHandleMode,
   setRadius,
@@ -152,5 +157,58 @@ describe("editing a vector's points (ADR 0027)", () => {
       "mirror"
     );
     expect(anchorOf(set, 1)?.in).toEqual({ x: 40, y: 0 });
+  });
+});
+
+describe("adding, cutting and selecting points (ADR 0027)", () => {
+  /** The top edge of the triangle, pressed at its middle. */
+  const topEdge = () => {
+    const hit = segmentAt([layerOf(triangle, box)], { x: 50, y: 1 }, 4);
+    if (!hit) {
+      throw new Error("the top edge is not under the pointer");
+    }
+    return hit;
+  };
+
+  it("puts a point on the segment the Pen clicks, and selects it", () => {
+    const { layers, point: added } = addPoint(
+      [layerOf(triangle, box)],
+      topEdge()
+    );
+    expect(added.anchor).toBe(1);
+    expect(layers[0] && writeLayer(layers[0])).toMatchObject({
+      paths: [{ d: "M0 0L50 0L100 0L100 100Z" }],
+    });
+  });
+
+  it("opens a closed path where the Cut tool cuts it", () => {
+    const [cut] = cutSegment([layerOf(triangle, box)], topEdge());
+    expect(cut && writeLayer(cut)).toMatchObject({
+      paths: [{ d: "M100 0L100 100L0 0" }],
+    });
+  });
+
+  it("goes on from an open path's end with the Pen", () => {
+    const line: VectorNode = { ...triangle, paths: [{ d: "M0 0L100 0" }] };
+    const { layers, point: on } = extendFrom(
+      [layerOf(line, box)],
+      { anchor: 1, layer: 0, path: 0, sub: 0 },
+      { x: 100, y: 100 }
+    );
+    expect(on.anchor).toBe(2);
+    expect(layers[0] && writeLayer(layers[0])).toMatchObject({
+      paths: [{ d: "M0 0L100 0L100 100" }],
+    });
+  });
+
+  it("selects the points a marquee covers", () => {
+    expect(
+      pointsInside([layerOf(triangle, box)], {
+        height: 120,
+        width: 20,
+        x: 90,
+        y: -10,
+      })
+    ).toEqual([point(1), point(2)]);
   });
 });
