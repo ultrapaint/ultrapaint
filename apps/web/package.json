@@ -7,6 +7,7 @@
     "build": "vite build",
     "dev": "vite",
     "test": "vitest run --maxWorkers=50%",
+    "theme": "node scripts/theme.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

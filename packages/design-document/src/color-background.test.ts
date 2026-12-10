@@ -96,6 +96,13 @@ describe("backgroundPalettes", () => {
     expect(read(high[900], high[0])).toBeGreaterThan(read(low[900], low[0]));
   });
 
+  it("keeps the quiet fill as far from a dark card as from a light page", () => {
+    const { dark, light } = palettesOn("oklch(99% 0.002 75)").neutral;
+    const onCard = Math.abs(dark[100].l - dark[50].l);
+    const onPage = Math.abs(light[100].l - light[0].l);
+    expect(onCard).toBeCloseTo(onPage, 3);
+  });
+
   it("makes each family's fill one its ink reads on, its ink the page's darkest text or white", () => {
     for (const contrast of [15, 100]) {
       const { neutral, primary, warning } = palettesOn("#ffffff", contrast);
