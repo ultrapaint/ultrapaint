@@ -1,8 +1,8 @@
 # Delivery
 
-Settings for [`/up-orchestrate`](../../.agents/skills/up-orchestrate/SKILL.md), whose
-`## Settings` section defines **Ready signal** and **Orchestration**. **Found in passing** is
-defined in [`/up`](../../.agents/skills/up/SKILL.md) `## Settings`.
+Settings for [`/up-orchestrate`](../../.agents/skills/up-orchestrate/SKILL.md) and the other
+`up-*` skills that deliver a story. The `## Settings` section of each skill that reads one
+defines it.
 
 ## Ready signal
 
@@ -16,5 +16,4 @@ Parallel threads the coordinator starts: one T3 worktree thread per story with T
 
 ## Found in passing
 
-**As you recommend**: the agent settles each finding under Found in passing as it recommends,
-and the merge does not stop for them.
+As you recommend.
