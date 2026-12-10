@@ -217,6 +217,17 @@ What a colour system's change cannot carry on its own (an app component's colour
 code) is brought onto the roles by an agent the person sends, from a prompt the colour system's
 inspector drafts (ADR 0002).
 
+The editor's own colours are made the same way, by a colour system of its own on the Linear
+template (`apps/web/src/lib/editor-theme.ts`): a warm off-white background, the person's accent
+as the primary, the danger, warning and success statuses, and a contrast of 45, or 70 under
+Increase contrast. `pnpm --filter @ultrapaint/web theme` writes its roles into
+`apps/web/src/theme.css` for each theme, accent and contrast, and a test keeps the file equal to
+what the system makes; `styles.css` keeps only the canvas's own colours. The chrome's text has
+three levels, the foreground, `muted-foreground` and `faint-foreground`, each its role's colour
+rather than an opacity of another. A field's edge is a quiet neutral step at rest and the 3:1
+step under the pointer. On a dark theme, the quiet steps stand past the raised surface, so a
+field or a hovered row on a card stands as far from the card as it does from a light page.
+
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
 WCAG ratios; roles that differ by method, which would make a design drawn on one method break on
 the other; and parts that read the roles straight, which would recolour every component that

@@ -106,7 +106,9 @@ const blend = (a: Oklch, b: Oklch, share: number): Oklch => {
 
 /**
  * How far each quiet neutral step stands from the background, in OKLCH lightness at contrast
- * 30, towards the text; the raised surface (50) goes the other way, lighter in both themes.
+ * 30, towards the text; the raised surface (50) is lighter in both themes. On a dark theme that
+ * is the text's way too, so the quiet steps start past it: a field or a hovered row on a card
+ * stands as far from the card as it does on a light one.
  */
 const NEUTRAL_STEPS = {
   100: 0.025,
@@ -193,7 +195,9 @@ const neutralRun = (
   const toward = theme === "light" ? -1 : 1;
   const surface = (l: number) =>
     readableSurface(atLightness(background, l), background, theme);
-  const away = (dl: number) => surface(background.l + toward * dl * factor);
+  const past = theme === "dark" ? RAISED.dark : 0;
+  const away = (dl: number) =>
+    surface(background.l + toward * (dl + past) * factor);
   const raised = surface(background.l + RAISED[theme] * factor);
   // Text reads on every surface it sits on, from the page to the hovered row (300).
   const surfaces = [background, raised, away(NEUTRAL_STEPS[300])];

@@ -458,7 +458,7 @@ const PlanMark = ({
       <span className="size-1.5 rounded-full bg-foreground" />
     </span>
   ) : (
-    <Circle className="size-3.5 text-muted-foreground/60" />
+    <Circle className="size-3.5 text-faint-foreground" />
   );
 };
 

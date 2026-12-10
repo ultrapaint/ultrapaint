@@ -73,9 +73,7 @@ const STEP_WORDS: Record<RunStep["status"], string> = {
 };
 
 const StepMark = ({ status }: { status: RunStep["status"] }) => {
-  let mark = (
-    <Circle aria-hidden className="size-3.5 text-muted-foreground/60" />
-  );
+  let mark = <Circle aria-hidden className="size-3.5 text-faint-foreground" />;
   if (status === "completed") {
     mark = <Check aria-hidden className="size-3.5 text-muted-foreground" />;
   } else if (status === "stopped") {
