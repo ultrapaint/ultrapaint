@@ -3,6 +3,7 @@ import {
   type ColorSystem,
 } from "@ultrapaint/contracts/color-system";
 import {
+  type DesignSystem,
   emptyDesignSystem,
   type TokenGroup,
 } from "@ultrapaint/contracts/design-system";
@@ -13,7 +14,9 @@ import { maxChroma, oklchOf } from "./color-palettes.ts";
 import {
   colorTemplate,
   colorTokensOf,
+  handEditedColorTokens,
   madeColorTokens,
+  withColorSystem,
 } from "./color-system.ts";
 
 const tokensOf = (groups: readonly TokenGroup[]) =>
@@ -402,5 +405,50 @@ describe("madeColorTokens", () => {
 
   it("names none without a colour system", () => {
     expect(madeColorTokens(emptyDesignSystem()).size).toBe(0);
+  });
+});
+
+describe("handEditedColorTokens", () => {
+  const made = withColorSystem(emptyDesignSystem(), epicparty);
+  if ("problem" in made) {
+    throw new Error(made.problem);
+  }
+  /** `made` with one token's value set by hand. */
+  const edited = (
+    name: string,
+    patch: { value?: string; values?: Record<string, string> }
+  ): DesignSystem => ({
+    ...made,
+    colors: made.colors.map((g) => ({
+      ...g,
+      tokens: g.tokens.map((t) => (t.name === name ? { ...t, ...patch } : t)),
+    })),
+  });
+
+  it("names none while every token is as the system made it", () => {
+    expect(handEditedColorTokens(made)).toEqual([]);
+  });
+
+  it("names a token whose light or dark value was set by hand", () => {
+    expect(
+      handEditedColorTokens(edited("color-primary", { value: "#ff0000" }))
+    ).toEqual(["color-primary"]);
+    expect(
+      handEditedColorTokens(
+        edited("color-destructive", { values: { dark: "#00ff00" } })
+      )
+    ).toEqual(["color-destructive"]);
+  });
+
+  it("names no hand-made token, nor any without a colour system", () => {
+    const hand = {
+      ...made,
+      colors: [
+        ...made.colors,
+        { name: "Brand", tokens: [{ name: "color-brand", value: "#ff0" }] },
+      ],
+    };
+    expect(handEditedColorTokens(hand)).toEqual([]);
+    expect(handEditedColorTokens(emptyDesignSystem())).toEqual([]);
   });
 });

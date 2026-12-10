@@ -6,9 +6,10 @@
  * the scale and how vivid), which tokens are written (the steps with roles, or the roles alone)
  * and how the roles are named, then the families, the neutral and the primary first and the
  * statuses and accents under their labels, each with its usage on one line and opened for its
- * name, colours and usage, and the components brought onto the colours by an agent's draft. A
- * colour or the contrast is drawn while it is dragged (`draftEdits`) and made once it is let go,
- * one undo step a change.
+ * name, colours and usage, and the components brought onto the colours by an agent's draft. Every
+ * choice is drawn on the boards and kept (`proposeColors`), a colour or the contrast as it is
+ * dragged, until Apply makes them all as one undo step, said first to take back the values set by
+ * hand on the tokens the system made, or Discard lets them go.
  */
 import {
   COLOR_TEMPLATES,
@@ -17,15 +18,14 @@ import {
   type ColorTemplate,
 } from "@ultrapaint/contracts/color-system";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
-import type { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
-import type { TokenPreset } from "@ultrapaint/contracts/token-presets";
 import { DEFAULT_CONTRAST } from "@ultrapaint/design-document/color-background";
 import {
   colorTemplate,
+  handEditedColorTokens,
   tokenPresetOf,
 } from "@ultrapaint/design-document/color-system";
 import { ChevronRight, Ellipsis, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -53,7 +53,16 @@ import {
   withoutFamily,
 } from "../lib/color-system-choices.ts";
 import { startPrompt } from "../lib/start-thread.ts";
-import { commitEdits, draftEdits } from "../state/design-system.ts";
+import {
+  applyColors,
+  discardColors,
+  drawColors,
+  type PendingColors,
+  proposeColors,
+  redrawColors,
+  usePendingColors,
+} from "../state/color-system-draft.ts";
+import { commitEdits, useDesignSystem } from "../state/design-system.ts";
 import { Row, Section, SectionAction } from "./inspector-fields.tsx";
 
 /** What each template is called, and what it starts with. */
@@ -88,27 +97,22 @@ const TEMPLATE_OPTIONS = COLOR_TEMPLATES.map((value) => ({
 /** The lowest and highest contrast a background takes. */
 const CONTRAST = { max: 100, min: 15 } as const;
 
-const edit = (
-  system: ColorSystem | null,
-  tokenPreset?: TokenPreset
-): DesignSystemEdit => ({
-  op: "setColorSystem",
-  system,
-  ...(tokenPreset ? { tokenPreset } : {}),
-});
-
-/** Makes the colours from `system`, one undo step. */
-const make = (system: ColorSystem, tokenPreset?: TokenPreset) =>
-  commitEdits([edit(system, tokenPreset)]);
-
-/** Makes the colours from a template, its families and its names. */
-const makeTemplate = (template: ColorTemplate) => {
+/** Chooses a template, its families and its names, drawn until it is applied. */
+const chooseTemplate = (template: ColorTemplate) => {
   const chosen = colorTemplate(template);
-  make(chosen.system, chosen.tokenPreset);
+  proposeColors({
+    system: chosen.system,
+    tokenPreset: chosen.tokenPreset ?? "simple",
+  });
 };
 
-/** Draws the colours `system` makes on the boards, until they are made or let go. */
-const preview = (system: ColorSystem) => draftEdits([edit(system)]);
+/** Keeps `system` as the choice, in the names chosen, drawn until it is applied. */
+const choose = (colors: PendingColors, system: ColorSystem) =>
+  proposeColors({ ...colors, system });
+
+/** Draws `system` while it is dragged or typed, keeping nothing. */
+const preview = (colors: PendingColors, system: ColorSystem) =>
+  drawColors({ ...colors, system });
 
 /**
  * What an agent is asked to bring onto the colours made: what reads them and does not follow
@@ -122,7 +126,8 @@ export const USAGE_PROMPT =
   "Write the usage of each family of the design system's colour system: for each, a sentence or two on when to use its colour and when not, from how the product's pages and components use it. Keep every other choice of the colour system as it is.";
 
 /** The contrast from a background: a track drawn as it is dragged, made once it is let go. */
-const ContrastSlider = ({ system }: { system: ColorSystem }) => {
+const ContrastSlider = ({ colors }: { colors: PendingColors }) => {
+  const { system } = colors;
   const contrast = system.contrast ?? DEFAULT_CONTRAST;
   const [dragged, setDragged] = useState<number | null>(null);
   return (
@@ -134,14 +139,14 @@ const ContrastSlider = ({ system }: { system: ColorSystem }) => {
       onCommit={(value) => {
         setDragged(null);
         if (value === contrast) {
-          draftEdits(null);
+          redrawColors();
         } else {
-          make({ ...system, contrast: value });
+          choose(colors, { ...system, contrast: value });
         }
       }}
       onDrag={(value) => {
         setDragged(value);
-        preview({ ...system, contrast: value });
+        preview(colors, { ...system, contrast: value });
       }}
       surface="popover"
       value={dragged ?? contrast}
@@ -150,8 +155,8 @@ const ContrastSlider = ({ system }: { system: ColorSystem }) => {
 };
 
 /** The system's own choices: its template, its method and what it needs, what it writes. */
-const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
-  const preset = tokenPresetOf(ds);
+const Choices = ({ colors }: { colors: PendingColors }) => {
+  const { system, tokenPreset: preset } = colors;
   return (
     <Section
       action={
@@ -176,7 +181,12 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
             <TooltipContent>More</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem onClick={() => commitEdits([edit(null)])}>
+            <DropdownMenuItem
+              onClick={() => {
+                usePendingColors.setState({ pending: null });
+                commitEdits([{ op: "setColorSystem", system: null }]);
+              }}
+            >
               Edit the colours by hand
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -187,7 +197,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       <Row label="Template">
         <OptionSelect
           aria-label="Template"
-          onChange={(value) => makeTemplate(value as ColorTemplate)}
+          onChange={(value) => chooseTemplate(value as ColorTemplate)}
           options={TEMPLATE_OPTIONS}
           value={system.template}
         />
@@ -195,7 +205,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       <Row label="Made from">
         <Segmented
           aria-label="Made from"
-          onChange={(method) => make(withMethod(system, method))}
+          onChange={(method) => choose(colors, withMethod(system, method))}
           options={[
             { label: "Seeds", value: "seeds" },
             { label: "Background", value: "background" },
@@ -208,14 +218,16 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
           <Row label="Background">
             <ColorField
               label="Background"
-              onCancel={() => draftEdits(null)}
-              onPreview={(background) => preview({ ...system, background })}
-              onSet={(background) => make({ ...system, background })}
+              onCancel={redrawColors}
+              onPreview={(background) =>
+                preview(colors, { ...system, background })
+              }
+              onSet={(background) => choose(colors, { ...system, background })}
               value={system.background}
             />
           </Row>
           <Row label="Contrast">
-            <ContrastSlider system={system} />
+            <ContrastSlider colors={colors} />
           </Row>
         </>
       ) : (
@@ -223,7 +235,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
           <Row label="Steps">
             <Segmented
               aria-label="Steps"
-              onChange={(scale) => make({ ...system, scale })}
+              onChange={(scale) => choose(colors, { ...system, scale })}
               options={[
                 {
                   label: "Mixed",
@@ -242,7 +254,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
           <Row label="Vividness">
             <Segmented
               aria-label="Vividness"
-              onChange={(chroma) => make({ ...system, chroma })}
+              onChange={(chroma) => choose(colors, { ...system, chroma })}
               options={[
                 {
                   label: "Full",
@@ -263,7 +275,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       <Row label="Tokens">
         <Segmented
           aria-label="Tokens"
-          onChange={(layout) => make({ ...system, layout })}
+          onChange={(layout) => choose(colors, { ...system, layout })}
           options={[
             { label: "Steps and roles", value: "steps" },
             { label: "Roles", value: "roles" },
@@ -274,7 +286,7 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
       <Row label="Names">
         <Segmented
           aria-label="Names"
-          onChange={(next) => make(system, next)}
+          onChange={(tokenPreset) => proposeColors({ system, tokenPreset })}
           options={[
             { label: "Simple", title: "color-primary", value: "simple" },
             {
@@ -292,22 +304,24 @@ const Choices = ({ ds, system }: { ds: DesignSystem; system: ColorSystem }) => {
 
 /** A family's row, its usage on one line under its name, opened for its name, colours and usage. */
 const FamilyRow = ({
+  colors,
   family,
   onOpen,
   open,
-  system,
   usageShown,
 }: {
+  colors: PendingColors;
   family: ColorFamily;
   /** Opens the family of a name, or none. */
   onOpen: (name: string | null) => void;
   open: boolean;
-  system: ColorSystem;
   /** Whether its usage is on its row: not when its group shows the usage they all share. */
   usageShown: boolean;
 }) => {
   const [name, setName] = useState<string | null>(null);
   const [usage, setUsage] = useState<string | null>(null);
+  const { system } = colors;
+  const make = (next: ColorSystem) => choose(colors, next);
   const changed = (patch: Partial<ColorFamily>) =>
     withFamily(system, family.name, patch);
   // From a background the neutral is the page's colour: the Background above sets it.
@@ -374,8 +388,8 @@ const FamilyRow = ({
             <Row label="Colour">
               <ColorField
                 label={`${family.name}'s colour`}
-                onCancel={() => draftEdits(null)}
-                onPreview={(color) => preview(changed({ color }))}
+                onCancel={redrawColors}
+                onPreview={(color) => preview(colors, changed({ color }))}
                 onSet={(color) => make(changed({ color }))}
                 value={family.color}
               />
@@ -386,8 +400,10 @@ const FamilyRow = ({
               <ColorField
                 inherits={family.color}
                 label={`${family.name}'s colour in dark`}
-                onCancel={() => draftEdits(null)}
-                onPreview={(darkColor) => preview(changed({ darkColor }))}
+                onCancel={redrawColors}
+                onPreview={(darkColor) =>
+                  preview(colors, changed({ darkColor }))
+                }
                 onSet={(darkColor) =>
                   make(changed({ darkColor: darkColor || undefined }))
                 }
@@ -441,8 +457,9 @@ const FAMILY_GROUPS = [
  * The families, the neutral and the primary first, then the statuses and the accents under
  * their labels; a status or an accent added from the +, their usage drafted for an agent.
  */
-const Families = ({ system }: { system: ColorSystem }) => {
+const Families = ({ colors }: { colors: PendingColors }) => {
   const [open, setOpen] = useState<string | null>(null);
+  const { system } = colors;
   return (
     <Section
       action={
@@ -475,12 +492,12 @@ const Families = ({ system }: { system: ColorSystem }) => {
             </Tooltip>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem
-                onClick={() => make(withNewFamily(system, "status"))}
+                onClick={() => choose(colors, withNewFamily(system, "status"))}
               >
                 Add a status
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => make(withNewFamily(system, "accent"))}
+                onClick={() => choose(colors, withNewFamily(system, "accent"))}
               >
                 Add an accent
               </DropdownMenuItem>
@@ -516,11 +533,11 @@ const Families = ({ system }: { system: ColorSystem }) => {
             ) : null}
             {families.map((family) => (
               <FamilyRow
+                colors={colors}
                 family={family}
                 key={family.name}
                 onOpen={setOpen}
                 open={open === family.name}
-                system={system}
                 usageShown={!shared}
               />
             ))}
@@ -551,7 +568,7 @@ const Start = ({ ds }: { ds: DesignSystem }) => {
       </Row>
       <Button
         className="mt-1 self-end"
-        onClick={() => makeTemplate(template)}
+        onClick={() => chooseTemplate(template)}
         size="sm"
         variant="secondary"
       >
@@ -584,16 +601,62 @@ const Components = () => (
 );
 
 /**
- * The Colour foundation's colour system: its choices and families and what updates the
- * components onto them, or a template to start.
+ * The choices not applied yet: Apply makes them as one undo step, said first to take back the
+ * values set by hand on the tokens the system made, and Discard lets them go.
  */
-export const ColorSystemInspector = ({ ds }: { ds: DesignSystem }) =>
-  ds.colorSystem ? (
+const ApplyBar = () => {
+  const saved = useDesignSystem((s) => s.saved);
+  const edited = useMemo(
+    () => (saved ? handEditedColorTokens(saved).length : 0),
+    [saved]
+  );
+  return (
+    <div className="flex flex-col gap-2 border-b bg-muted/50 px-3 py-3">
+      <p className="font-body-small text-muted-foreground">
+        Drawn on the boards, not applied yet.
+        {edited > 0 ? (
+          <span className="text-foreground">
+            {` Apply replaces ${edited} ${edited === 1 ? "value" : "values"} you set by hand.`}
+          </span>
+        ) : null}
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button onClick={discardColors} size="sm" variant="ghost">
+          Discard
+        </Button>
+        <Button onClick={() => applyColors()} size="sm">
+          Apply
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * The Colour foundation's colour system: the choices not applied yet, its choices and families
+ * and what updates the components onto them, or a template to start.
+ */
+export const ColorSystemInspector = ({ ds }: { ds: DesignSystem }) => {
+  const pending = usePendingColors((s) => s.pending);
+  // Choices kept while the inspector was closed are drawn again, another edit having let them go.
+  useEffect(() => {
+    if (usePendingColors.getState().pending) {
+      redrawColors();
+    }
+  }, []);
+  const colors =
+    pending ??
+    (ds.colorSystem
+      ? { system: ds.colorSystem, tokenPreset: tokenPresetOf(ds) }
+      : null);
+  return colors ? (
     <>
-      <Choices ds={ds} system={ds.colorSystem} />
-      <Families system={ds.colorSystem} />
+      {pending ? <ApplyBar /> : null}
+      <Choices colors={colors} />
+      <Families colors={colors} />
       <Components />
     </>
   ) : (
     <Start ds={ds} />
   );
+};
