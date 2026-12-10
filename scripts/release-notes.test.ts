@@ -129,6 +129,8 @@ test("a highlight without a bold name, or without one sentence, is refused, nami
     "- **Pictures.** Paste pictures",
     "- **Pictures.** Paste pictures. Drop them too.",
     "- **Retry.** Try again. 3 retries are available.",
+    "- **Pictures.** Paste pictures. **Drop files** too.",
+    "- **Pictures.** Paste _pictures._ [Drop them](https://example.com) too.",
   ]) {
     assert.match(
       problemsWith(line).join("\n"),
