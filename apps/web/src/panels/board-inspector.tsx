@@ -44,6 +44,7 @@ import { showMenu } from "../state/context-menu.ts";
 import { commitEdits, useDesignSystem } from "../state/design-system.ts";
 import { AppInspector } from "./app-inspector.tsx";
 import { ComponentImplementation } from "./code-implementation.tsx";
+import { ColorSystemInspector } from "./color-system-inspector.tsx";
 import { GuidelineEditor } from "./guideline-editor.tsx";
 import { InspectedKey } from "./inspector-fields.tsx";
 import { LookInspector } from "./look-inspector.tsx";
@@ -194,6 +195,7 @@ const SystemBody = ({
       <p className="border-b px-3 py-3 font-body-small text-muted-foreground">
         Select a token on the boards to edit it.
       </p>
+      {open.item === "color" ? <ColorSystemInspector ds={ds} /> : null}
       <FoundationActions ds={ds} item={open.item} />
     </>
   );

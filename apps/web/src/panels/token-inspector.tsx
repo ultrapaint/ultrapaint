@@ -29,6 +29,7 @@ import {
   breakpointsOf,
   upTo,
 } from "@ultrapaint/design-document/breakpoints";
+import { colorTokensOf } from "@ultrapaint/design-document/color-system";
 import { shadeOf } from "@ultrapaint/design-document/ramp";
 import { textStyleAt } from "@ultrapaint/design-document/text-styles";
 import {
@@ -393,6 +394,30 @@ const RampSection = ({ ds, name }: { ds: DesignSystem; name: string }) => {
   );
 };
 
+/**
+ * Says that the colour system made the token, so a value set here by hand is lost when the
+ * colours are made again (ADR 0013); nothing for a token made by hand.
+ */
+const MadeBySystem = ({ ds, name }: { ds: DesignSystem; name: string }) => {
+  const made = useMemo(
+    () =>
+      ds.colorSystem
+        ? new Set(
+            colorTokensOf(ds.colorSystem, ds.tokenPreset ?? "simple").flatMap(
+              (g) => g.tokens.map((t) => t.name)
+            )
+          )
+        : null,
+    [ds.colorSystem, ds.tokenPreset]
+  );
+  return made?.has(name) ? (
+    <p className="font-body-small text-muted-foreground">
+      The colour system made it: a value set here is lost when its colours are
+      made again.
+    </p>
+  ) : null;
+};
+
 export const TokenInspector = ({
   ds,
   name,
@@ -416,6 +441,7 @@ export const TokenInspector = ({
   return (
     <>
       <Section title="Value">
+        <MadeBySystem ds={ds} name={name} />
         {themes.map((theme) => (
           <ThemeValue ds={ds} key={theme} name={name} theme={theme} />
         ))}

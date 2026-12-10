@@ -186,6 +186,15 @@ theme is added when the design system has none. A system whose names are not keb
 repeat, with more than one neutral or primary, or with a colour that does not read, is refused.
 Null forgets the system and keeps its colours, to be edited by hand from then on.
 
+In the editor, the colour system's choices sit in the Colour foundation's inspector with nothing
+picked, under the boards that draw what they make (ADR 0017): without a system, a template and the
+button that makes the colours; with one, the template, the method and what it needs, the layout and
+the names, then the families, each opened for its name, colours and usage, a status or an accent
+added from the +. A change is one `setColorSystem` edit and one undo step; a colour or the contrast
+is drawn on the boards while it is dragged and made once it is let go. The usage is written by an
+agent the person sends, from a prompt the editor drafts (ADR 0002). A token the system made says,
+when it is picked, that a value set there by hand is lost when the colours are made again.
+
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
 WCAG ratios, and roles that differ by method, which would make a design drawn on one method break on
 the other. The cost: the token groups a colour system makes are its own, so a hand edit to one is
