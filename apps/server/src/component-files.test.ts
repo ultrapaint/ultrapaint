@@ -358,23 +358,34 @@ describe("a change to any component's file", () => {
     });
   });
 
-  it("points a colour variable at a role and back at the default's, refusing one the look lacks and a role that is no token's name", () => {
-    const pointed = changedComponent(CARD, {
-      op: "setColor",
-      role: "color-secondary",
-      variable: "card-fill",
-    });
-    expect(pointed).toEqual({
+  it("points a colour variable at a role", () => {
+    expect(
+      changedComponent(CARD, {
+        op: "setColor",
+        role: "color-secondary",
+        variable: "card-fill",
+      })
+    ).toEqual({ ...CARD, colors: { "card-fill": "color-secondary" } });
+  });
+
+  it("points a colour variable back at the default look's role, which the file then names", () => {
+    const pointed = {
       ...CARD,
       colors: { "card-fill": "color-secondary" },
-    });
+    };
     expect(
-      changedComponent(pointed as SystemComponentFile, {
+      changedComponent(pointed, {
         op: "setColor",
         role: null,
         variable: "card-fill",
       })
-    ).toEqual(CARD);
+    ).toEqual({
+      ...CARD,
+      colors: { "card-fill": defaultLookOf("Card")?.colors?.["card-fill"] },
+    });
+  });
+
+  it("refuses a colour variable the component's look lacks", () => {
     expect(
       changedComponent(CARD, {
         op: "setColor",
@@ -386,6 +397,9 @@ describe("a change to any component's file", () => {
         "Card has no colour variable nope; its colour variables are"
       ),
     });
+  });
+
+  it("refuses a role that is no token's name", () => {
     expect(
       changedComponent(CARD, {
         op: "setColor",

@@ -206,11 +206,12 @@ before the variables, whose parts read the roles, keeps drawing. Every variable 
 each template makes, or at a hover role the system may not make (`color-primary-hover`,
 `color-destructive-hover`, `color-secondary-hover`), which falls back to a mix of the roles it
 steps from (`ROLE_FALLBACKS`). The `setColor` change points one variable at another token, or
-back at the default's role with null, for the editor and agents alike; a name that is not one of
-the component's variables, or a role that is not a token's name, is refused. The code export
-writes each variable as the role it points at, and a component reads the tokens its variables
-point at. The look's inspector lists the variables read at the picked place, each a field over
-the colour tokens.
+back at the default's role with null, which the file then names, for the editor and agents
+alike; a name that is not one of the component's variables, or a role that is not a token's
+name, is refused. The code export and DESIGN.md's component tokens write each variable as the
+role it points at, and a component reads the tokens its variables point at. The look's inspector
+lists the variables read at the picked place, each a field over the colour tokens, and its colour
+fields offer the variables by name.
 
 What a colour system's change cannot carry on its own (an app component's colours, the product's
 code) is brought onto the roles by an agent the person sends, from a prompt the colour system's
@@ -219,5 +220,5 @@ inspector drafts (ADR 0002).
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
 WCAG ratios; roles that differ by method, which would make a design drawn on one method break on
 the other; and parts that read the roles straight, which would recolour every component that
-reads a role when one component's part is meant to change. The cost: the token groups a colour system makes are its own, so a hand edit to one is
-lost when the system makes them again.
+reads a role when one component's part is meant to change. The cost: the token groups a colour
+system makes are its own, so a hand edit to one is lost when the system makes them again.

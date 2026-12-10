@@ -395,7 +395,7 @@ export type LookLike = Pick<
   ComponentLook,
   "base" | "component" | "defaults" | "variants"
 > &
-  Partial<Pick<ComponentLook, "states" | "variantStates">>;
+  Partial<Pick<ComponentLook, "colors" | "states" | "variantStates">>;
 
 /**
  * The component tokens of the system components whose look the project owns (ADRs 0014 and 0015):
@@ -419,9 +419,19 @@ export const componentEntries = (
 /** One look's entries: as it starts, each other colour variant, each state, each other size. */
 const entriesOf = (look: LookLike): Record<string, Record<string, string>> => {
   const key = kebab(look.component);
+  /** A part's fields with each colour variable read as the role it points at (ADR 0013). */
+  const tokensOf = (style: PartStyle) =>
+    Object.fromEntries(
+      Object.entries(tokensOfStyle(style)).map(([prop, value]) => {
+        const role = isToken(value)
+          ? look.colors?.[tokenName(value)]
+          : undefined;
+        return [prop, role === undefined ? value : `$${role}`];
+      })
+    );
   /** The root's fields with each axis at its default, or at the member `choice` names. */
   const rootFor = (choice: Readonly<Record<string, string>>) =>
-    tokensOfStyle(
+    tokensOf(
       Object.assign(
         {},
         look.base[ROOT_SLOT],
@@ -456,7 +466,7 @@ const entriesOf = (look: LookLike): Record<string, Record<string, string>> => {
   }
   /** What a state changes in a colour member: the state's root fields, the member's own over them. */
   const stateFor = (state: string, member: string | undefined) =>
-    tokensOfStyle({
+    tokensOf({
       ...look.states?.[state]?.[ROOT_SLOT],
       ...(colorAxis !== undefined && member !== undefined
         ? look.variantStates?.[colorAxis]?.[member]?.[state]?.[ROOT_SLOT]

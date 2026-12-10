@@ -57,6 +57,7 @@ const button = (): SystemComponentFile => {
 };
 
 const initialBoard = useBoard.getState();
+const initialComponents = useComponents.getState();
 const initialDesignSystem = useDesignSystem.getState();
 
 let mounted: Root;
@@ -83,6 +84,7 @@ afterEach(() => {
   act(() => mounted.unmount());
   container.remove();
   useBoard.setState(initialBoard, true);
+  useComponents.setState(initialComponents, true);
   useDesignSystem.setState(initialDesignSystem, true);
 });
 

@@ -830,13 +830,15 @@ const COLOR_NAME = /^[a-z][a-z0-9-]*$/;
 /**
  * One colour variable of a look pointed at a role (ADR 0013), refused where the component's
  * default look has no such variable or the role is no token's name; null points it back at the
- * role the default look gives it.
+ * role the default look gives it, written in the file so that it names the role of each variable
+ * it reads.
  */
 const withColor = (
   file: SystemComponentFile,
   { role, variable }: Extract<ComponentChange, { op: "setColor" }>
 ): Changed<SystemComponentFile> => {
-  const variables = Object.keys(defaultLookOf(file.name)?.colors ?? {});
+  const defaults = defaultLookOf(file.name)?.colors ?? {};
+  const variables = Object.keys(defaults);
   if (!variables.includes(variable)) {
     return {
       problem: `${file.name} has no colour variable ${variable}; ${theyAre("colour variables", variables)}`,
@@ -850,7 +852,7 @@ const withColor = (
   return withField(
     file,
     "colors",
-    withKey(file.colors, variable, role ?? undefined)
+    withKey(file.colors, variable, role ?? defaults[variable])
   );
 };
 

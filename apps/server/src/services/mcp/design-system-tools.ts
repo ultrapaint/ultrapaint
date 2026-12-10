@@ -16,7 +16,7 @@ import { Pattern } from "@ultrapaint/contracts/patterns";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
-import { defaultLookOf } from "@ultrapaint/system-components/defaults";
+import { defaultLookOf, lookOf } from "@ultrapaint/system-components/defaults";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { CodeSide } from "../code-side.ts";
@@ -52,7 +52,7 @@ const ITEMS =
 const drawnLook = (look: SystemComponentFile | undefined) =>
   look && {
     base: look.base,
-    colors: { ...defaultLookOf(look.name)?.colors, ...look.colors },
+    colors: lookOf(look)?.colors,
     states: look.states,
     variants: look.variants,
     ...(look.variantStates && { variantStates: look.variantStates }),
