@@ -573,6 +573,22 @@ export const toOklch = (
 export const inSrgbGamut = (color: Color): boolean =>
   unclampedSrgb(color).every((n) => n >= -1e-4 && n <= 1 + 1e-4);
 
+const LINEAR_SRGB_TO_LINEAR_P3: Matrix = [
+  [0.822_461_968_9, 0.177_538_031_1, 0],
+  [0.033_194_198_9, 0.966_805_801_1, 0],
+  [0.017_082_630_9, 0.072_397_440_1, 0.910_519_929],
+];
+
+/**
+ * Whether a colour is drawn as it is on a Display P3 screen, within a hair of its edges: the
+ * wider gamut most screens now show, which takes colours sRGB cannot.
+ */
+export const inDisplayP3Gamut = (color: Color): boolean =>
+  times(
+    LINEAR_SRGB_TO_LINEAR_P3,
+    each(unclampedSrgb(color), srgbToLinear)
+  ).every((n) => n >= -1e-4 && n <= 1 + 1e-4);
+
 /** A colour's CSS in its own space's function: `rgb()` for sRGB, `color()` for a predefined one. */
 export const printColor = (color: Color): string => {
   const num = (n: number) => formatNumber(n, 6);

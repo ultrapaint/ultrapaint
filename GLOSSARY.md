@@ -57,6 +57,16 @@ refactor and the board view left.
   Tailwind v4's per-property namespaces (`--text-color-subtle`): contracts' `token-presets`, its
   `DETAILED_ROLES` saying which detailed token each role the system components read is.
   _Avoid_: semantic layer, token style.
+- **Colour system**: the few choices a design system's colours are made from (ADR 0013), contracts'
+  `color-system`: **families** (the neutral, the primary, a **status** such as danger or warning,
+  an **accent** for tags and charts, not the `color-accent` role, which is the hovered row), each
+  with a colour and a **usage**, when to use it and when not; a **method**, from **seeds** (each
+  family stepped into a palette of **steps** 0 to 1000 on a **scale**, mixed or even,
+  design-document's `color-palettes`) or from a **background** (every step from the page's colour,
+  the primary and a **contrast**, `color-background`); a **layout**, the palettes' steps with
+  roles pointing at them or the **roles** alone; and the **template** it started from
+  (`colorTemplate`). `colorTokensOf` makes its token groups in the token preset's names.
+  _Avoid_: palette generator, colour assistant, theme generator.
 - **Role**: a token the system components draw with (`color-primary`, `color-ring`,
   `radius-md`): system-components' `SYSTEM_ROLES`, the neutral palette's colours and the radii the
   default looks read. `/init` gives each the product's token that plays it, as a `var()` of it,
