@@ -71,18 +71,14 @@ describe("combining two paths of 200 points", () => {
     const of = curves ? "cubic curves" : "lines";
     for (const operation of OPERATIONS) {
       // Each run moves the second shape a little, as dragging it does, so none is drawn from a
-      // kept combination. Cubic curves take about 35 ms, two frames: the engine tests each
-      // curve against its neighbours, which touch it where they meet.
-      const frames = curves ? 3 : 1;
-      it(`${operation}s two of ${of} in under ${frames === 1 ? "a frame" : `${frames} frames`}`, async ({
-        bench,
-      }) => {
+      // kept combination.
+      it(`${operation}s two of ${of} in under a frame`, async ({ bench }) => {
         let step = 0;
         const result = await bench(`${operation}, ${of}`, () => {
           step += 1;
           drawVector(combined(operation, curves, { at: 70 + step / 1000 }));
         }).run({ time: 100 });
-        expect(result.latency.mean).toBeLessThan(FRAME * frames);
+        expect(result.latency.mean).toBeLessThan(FRAME);
       });
     }
   }

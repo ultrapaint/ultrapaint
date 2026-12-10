@@ -1,5 +1,8 @@
 import type { VectorNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
+import curvedCombinations from "./fixtures/curved-combinations.json" with {
+  type: "json",
+};
 import {
   drawVector,
   fillsPoint,
@@ -16,6 +19,14 @@ import {
   segmentsOf,
 } from "./vector-path.ts";
 
+/** Each outline of path data as one closed polyline, each segment sampled `steps` times. */
+const polylines = (d: string, steps = 32): Point[][] =>
+  (parsePath(d) as Subpath[]).map((s) =>
+    segmentsOf({ ...s, closed: true }).flatMap(([a, b]) =>
+      Array.from({ length: steps }, (_, i) => pointOnSegment(a, b, i / steps))
+    )
+  );
+
 /** Whether a point is filled by path data under a fill rule, its curves sampled finely. */
 const fills = (
   d: string,
@@ -24,22 +35,57 @@ const fills = (
 ) => {
   let winding = 0;
   let crossings = 0;
-  for (const s of parsePath(d) as Subpath[]) {
-    for (const [a, b] of segmentsOf({ ...s, closed: true })) {
-      for (let i = 0; i < 64; i += 1) {
-        const p0 = pointOnSegment(a, b, i / 64);
-        const p1 = pointOnSegment(a, b, (i + 1) / 64);
-        if (p0.y <= p.y !== p1.y <= p.y) {
-          const x = p0.x + ((p.y - p0.y) / (p1.y - p0.y)) * (p1.x - p0.x);
-          if (x > p.x) {
-            crossings += 1;
-            winding += p1.y > p0.y ? 1 : -1;
-          }
+  for (const line of polylines(d, 64)) {
+    line.forEach((p0, i) => {
+      const p1 = line[(i + 1) % line.length] as Point;
+      if (p0.y <= p.y !== p1.y <= p.y) {
+        const x = p0.x + ((p.y - p0.y) / (p1.y - p0.y)) * (p1.x - p0.x);
+        if (x > p.x) {
+          crossings += 1;
+          winding += p1.y > p0.y ? 1 : -1;
         }
       }
-    }
+    });
   }
   return rule === "evenodd" ? crossings % 2 === 1 : winding !== 0;
+};
+
+/** How far a point is from the straight line between `a` and `b`. */
+const distanceToLine = (p: Point, a: Point, b: Point) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t =
+    length === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length)
+        );
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+};
+
+/** How far the farthest point of either outline is from the other outline. */
+const farthestApart = (d0: string, d1: string) => {
+  const from = (points: Point[][], to: Point[][]) =>
+    Math.max(
+      0,
+      ...points
+        .flat()
+        .map((p) =>
+          Math.min(
+            ...to.map((line) =>
+              Math.min(
+                ...line.map((a, i) =>
+                  distanceToLine(p, a, line[(i + 1) % line.length] as Point)
+                )
+              )
+            )
+          )
+        )
+    );
+  const [lines0, lines1] = [polylines(d0), polylines(d1)];
+  return Math.max(from(lines0, lines1), from(lines1, lines0));
 };
 
 const disc = (id: string, x: number, y: number, size: number): VectorNode => ({
@@ -215,6 +261,13 @@ describe("combining", () => {
     expect(fills(path?.d ?? "", band, "evenodd")).toBe(true);
     expect(fills(path?.d ?? "", centre, "evenodd")).toBe(false);
   });
+
+  // `drawn` is each combination as the boolean engine draws it without `patches/`.
+  for (const { drawn, name, node } of curvedCombinations) {
+    it(`${name} as the unpatched engine does, within half a pixel`, () => {
+      expect(farthestApart(d(node as VectorNode), drawn)).toBeLessThan(0.5);
+    });
+  }
 
   it("turns a shape into its paths, keeping its radius live", () => {
     const opened = pathsOfVector(
