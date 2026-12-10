@@ -52,7 +52,9 @@ img[data-ed-skeleton] { opacity: 0.35; }
  * A still frame (what a picture is taken of, and a frame of the page canvas while it is a
  * picture, ADR 0008) finishes its animations at once and cuts its transitions: an animation that
  * never ends would have the browser composite apart what overlaps it, at every change anywhere in
- * the editor. The shimmer of a node an agent is rewriting moves even so.
+ * the editor. The shimmer of a node an agent is rewriting moves even so. It is cut to its box and
+ * does not scroll, keeping where it was scrolled: a frame that scrolls is a layer of its own, which
+ * the browser sorts again at every key typed anywhere in the editor.
  *
  * The reset is a layer of its own, the frames' first: every later rule on the page's root (the
  * system components' layer, the design's tokens) wins over it as it would over the browser's defaults.
@@ -68,6 +70,9 @@ const BASE_CSS = `
   scrollbar-width: none;
   contain: strict;
   container: ${FRAME_CONTAINER} / size;
+}
+:host([data-ed-still]) {
+  overflow: hidden;
 }
 :host([data-ed-fit]) {
   overflow: visible;

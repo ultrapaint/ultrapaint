@@ -63,25 +63,29 @@ frame holds its memory. `pnpm bench:canvas` measures all of it against a running
 The canvas's ground (`canvas-ground.tsx`) is a compositor layer of its own at rest, so a change
 outside it (a streamed chat line, a key in the composer) repaints a layer without the frames. The
 ground itself never moves, so its pictures stay sharp. Containment, a layer per frame and a layer
-of the chat panel's own were measured and gained nothing or cost more. So did cutting a still frame
-to its box (`overflow: hidden`): a key in any field has the browser sort the whole page into layers
-again, and the frames' scrollers made that sort twice as long, but cut, the frames are painted with
-the moving layer, and a pan paints about a fifth more.
+of the chat panel's own were measured and gained nothing or cost more.
+
+A still frame is cut to its box (`overflow: hidden`). A key in any field has the browser sort the
+whole page into layers again, and a frame that scrolls is a layer of its own in that sort: cut,
+each sort takes two fifths less time, and with four chats streaming the fitted canvas renders a
+tenth faster. Panning, zooming and drawing a page after a jump to it measured the same, within
+their noise.
 
 What shows the editor at work moves by transforms alone (`ShimmerText`): a bright copy of the text
 seen through a soft window, both slid by the compositor. A light moved through the text's
 background had the whole page painted again every frame, the fitted canvas's pieces with it: with
 four chats streaming, rendering took a third less of the main thread on the fitted canvas and a
-quarter less away from it. The fitted canvas still costs half as much again to render, its share
-of every key's sort into layers.
+quarter less away from it. The fitted canvas still costs two fifths more to render, its share of
+every key's sort into layers.
 
 A frame of the page canvas (a page's, a variation's beside it) is still while it is a picture
-(`FrameShown.still`, the host's `data-ed-still`, opened with `stillAsPicture`): out of interact
-mode its animations finish at once and its transitions are cut. A running animation makes the
-browser composite apart everything that may overlap it, a cost paid at every change anywhere in
-the editor. The cost accepted: a design's animation moves only in interact mode, the presentation
-and the boards, and one without a forwards fill shows as if it had none; switching interact mode
-restyles every frame once. The shimmer of a node an agent is rewriting moves everywhere.
+(`FrameShown.still`, the host's `data-ed-still`, opened with `stillAsPicture`): out of interact mode
+its animations finish at once, its transitions are cut and it does not scroll, keeping where it was
+scrolled. A running animation makes the browser composite apart everything that may overlap it, a
+cost paid at every change anywhere in the editor. The cost accepted: a design's animation moves only
+in interact mode, the presentation and the boards, and one without a forwards fill shows as if it
+had none; switching interact mode restyles every frame once. The shimmer of a node an agent is
+rewriting moves everywhere.
 
 ## A picture is drawn in the editor, by snapdom, in a background tab too
 
