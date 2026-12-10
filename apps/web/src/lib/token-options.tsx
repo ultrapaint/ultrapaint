@@ -8,6 +8,7 @@ import {
   type DesignSystem,
   type Token,
 } from "@ultrapaint/contracts/design-system";
+import { defaultTheme, valueInTheme } from "@ultrapaint/contracts/themes";
 import {
   SPACING_STEPS,
   shortName,
@@ -160,7 +161,10 @@ export const useTokenOptions = (kind: FieldTokenKind) =>
     kind
   );
 
-/** The colour a value stands for, for its swatch: a token's recorded value, or the CSS. */
+/**
+ * The colour a value stands for, for its swatch: a token's value in the design's first theme,
+ * the colour it ends at when it is another token (a role pointing at a step), or the CSS.
+ */
 export const useColorOf = (value: unknown): string | undefined => {
   const ds = useDesignSystem((s) => s.designSystem);
   if (typeof value !== "string") {
@@ -170,5 +174,8 @@ export const useColorOf = (value: unknown): string | undefined => {
     return value;
   }
   const name = value.slice(1);
-  return tokensOfKind(ds, "color").find((t) => t.name === name)?.value;
+  if (!(ds && tokensOfKind(ds, "color").some((t) => t.name === name))) {
+    return undefined;
+  }
+  return valueInTheme(ds, name, defaultTheme(ds), { follow: true });
 };

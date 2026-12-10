@@ -22,6 +22,9 @@ import {
   type SystemComponentFile,
 } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
+import { tokensOfKind } from "@ultrapaint/contracts/token-table";
+import type { ComponentLook } from "@ultrapaint/design-document/component-look";
 import {
   BASE,
   type Inherited,
@@ -29,7 +32,7 @@ import {
   styleAt,
 } from "@ultrapaint/design-document/look-places";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
-import { defaultLookOf } from "@ultrapaint/system-components/defaults";
+import { defaultLookOf, lookOf } from "@ultrapaint/system-components/defaults";
 import { X } from "lucide-react";
 import type * as React from "react";
 import { useMemo, useState } from "react";
@@ -67,6 +70,7 @@ import {
   useBoard,
 } from "../state/board.ts";
 import { changeFile, useComponents } from "../state/components.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { boardFrameOf } from "../state/frame-ref.ts";
 import { commitStyle, draftStyle } from "../state/look.ts";
 import { Notes } from "./component-notes.tsx";
@@ -87,7 +91,48 @@ const partsOf = (name: string) =>
 const inheritedText = (inherited: Inherited | undefined) =>
   inherited ? `${String(inherited.value)} (${inherited.from})` : "Not set";
 
-/** One style field of a part, over the design system's tokens: a row's control, unlabelled. */
+/**
+ * A system component's colour variables as a colour field offers them (ADR 0013): each named as
+ * its row in Colours, and the role it points at, by the variable's name.
+ */
+interface Variables {
+  readonly options: readonly StyleOption[];
+  readonly roles: Readonly<Record<string, string>>;
+}
+
+/** What a field offers: a kind's tokens, an opacity's steps, an order nothing. */
+const optionsOf = (
+  kind: FieldTokenKind | "opacity" | "order",
+  tokens: readonly StyleOption[],
+  variables: Variables | undefined
+): readonly StyleOption[] => {
+  if (kind === "opacity") {
+    return OPACITY_OPTIONS;
+  }
+  if (kind === "order") {
+    return [];
+  }
+  return kind === "color" && variables
+    ? [...variables.options, ...tokens]
+    : tokens;
+};
+
+/** A value as its swatch draws it: a colour variable as the role it points at. */
+const throughVariables = (
+  value: JsonValue | undefined,
+  variables: Variables | undefined
+) => {
+  const role =
+    typeof value === "string" && value.startsWith("$")
+      ? variables?.roles[value.slice(1)]
+      : undefined;
+  return role === undefined ? value : `$${role}`;
+};
+
+/**
+ * One style field of a part, over the design system's tokens: a row's control, unlabelled. A
+ * colour field offers the component's colour variables first, a variable drawn as its role.
+ */
 const Field = ({
   colors,
   half = false,
@@ -98,6 +143,7 @@ const Field = ({
   onChange,
   onPreview,
   value,
+  variables,
 }: {
   /** What a colour field colours: the namespace of a new token in a detailed system. */
   colors?: ColorRole;
@@ -114,17 +160,20 @@ const Field = ({
   /** The value gone through or typed, drawn before it is committed; undefined once none is. */
   onPreview?: ((value: JsonValue | undefined) => void) | undefined;
   value: JsonValue | undefined;
+  /** A system component's colour variables, which a colour field offers first. */
+  variables?: Variables | undefined;
 }) => {
   const tokens = useTokenOptions(
     kind === "opacity" || kind === "order" ? "spacing" : kind
   );
-  let options: readonly StyleOption[] = tokens;
-  if (kind === "opacity") {
-    options = OPACITY_OPTIONS;
-  } else if (kind === "order") {
-    options = [];
-  }
-  const color = useColorOf(value ?? inherited?.value);
+  const options = optionsOf(kind, tokens, variables);
+  const color = useColorOf(
+    throughVariables(value ?? inherited?.value, variables)
+  );
+  const inheritedLabel =
+    inherited &&
+    (options.find((o) => o.value === inherited.value)?.label ??
+      displayOf(inherited.value));
   let leading: React.ReactNode;
   if (kind === "color") {
     leading = <Swatch color={color} />;
@@ -148,7 +197,7 @@ const Field = ({
       onChange={onChange}
       {...(onPreview && { onPreview })}
       options={options}
-      placeholder={inherited ? displayOf(inherited.value) : "Not set"}
+      placeholder={inheritedLabel ?? "Not set"}
       title={
         inherited && value === undefined
           ? `${label}: ${inheritedText(inherited)}`
@@ -265,11 +314,13 @@ const SlotFields = ({
   onChange,
   onPreview,
   style,
+  variables,
 }: {
   inherited: Readonly<Record<string, Inherited>>;
   onChange: (style: PartStyle) => void;
   onPreview?: (style: PartStyle | null) => void;
   style: PartStyle;
+  variables?: Variables;
 }) => {
   /** A field's handlers, from what its value makes of the style. */
   const field = (make: (value: JsonValue) => PartStyle) => ({
@@ -304,6 +355,7 @@ const SlotFields = ({
             kind="color"
             label="Fill"
             value={style.fill}
+            variables={variables}
             {...set("fill")}
           />
         </Row>
@@ -315,6 +367,7 @@ const SlotFields = ({
             kind="color"
             label="Border colour"
             value={style.border?.color}
+            variables={variables}
             {...border("color")}
           />
           <Field
@@ -362,6 +415,7 @@ const SlotFields = ({
             kind="color"
             label="Text colour"
             value={style.color}
+            variables={variables}
             {...set("color")}
           />
         </Row>
@@ -666,6 +720,137 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
   );
 };
 
+const TOKEN_READ = /\$([a-z][a-z0-9-]*)/g;
+const COLOR_PREFIX = /^color-/;
+const CAPITAL = /(?<!^)([A-Z])/g;
+
+/** The token names the styles read, each once. */
+const readIn = (...styles: unknown[]) =>
+  [...JSON.stringify(styles).matchAll(TOKEN_READ)].map((m) => m[1] ?? "");
+
+/**
+ * The colour variables a look reads at a place, each once: every variant (and its default
+ * member) reads the base's, its states' and the default members' own; another member its own,
+ * or the base's when it colours nothing of its own (a size).
+ */
+export const variablesAt = (look: ComponentLook, place: LookPlace) => {
+  const own = (axis: string, member: string) =>
+    readIn(look.variants[axis]?.[member], look.variantStates?.[axis]?.[member]);
+  const base = [
+    ...readIn(look.base, look.states),
+    ...Object.entries(look.defaults).flatMap(([axis, member]) =>
+      own(axis, member)
+    ),
+  ];
+  const mine = place.variant
+    ? own(place.variant.axis, place.variant.member)
+    : [];
+  const read =
+    !place.variant ||
+    look.defaults[place.variant.axis] === place.variant.member ||
+    mine.length === 0
+      ? base
+      : mine;
+  return [...new Set(read)];
+};
+
+/** A colour variable's name as its row's label: `button-outline-fill-hover` is "Fill hover". */
+export const variableLabel = (
+  variable: string,
+  component: string,
+  member: string | undefined
+) => {
+  const prefix = component.replace(CAPITAL, "-$1").toLowerCase();
+  let rest = variable.startsWith(`${prefix}-`)
+    ? variable.slice(prefix.length + 1)
+    : variable;
+  if (member && rest.startsWith(`${member}-`)) {
+    rest = rest.slice(member.length + 1);
+  }
+  const words = rest.replaceAll("-", " ");
+  return `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;
+};
+
+/**
+ * The component's colour variables at the picked place (ADR 0013), each a field over the colour
+ * tokens showing the role it reads: picking a token points the variable at it, for every part
+ * that reads it, and clearing it puts the default's role back. A detailed system shows a role as
+ * the detailed token it is. A member that reads no colour of its own (a size) shows the base's.
+ */
+const LookColors = ({
+  file,
+  place,
+}: {
+  file: SystemComponentFile;
+  place: LookPlace;
+}) => {
+  const ds = useDesignSystem((s) => s.designSystem);
+  const defaults = defaultLookOf(file.name)?.colors ?? {};
+  const colors: Record<string, string> = { ...defaults, ...file.colors };
+  const member = place.variant?.member;
+  const look = lookOf(file);
+  const variables = look
+    ? variablesAt(look, place).filter((v) => v in colors)
+    : [];
+  if (variables.length === 0) {
+    return null;
+  }
+  const detailed = ds?.tokenPreset === "detailed";
+  const shown = (role: string) => {
+    const token = DETAILED_ROLES[role];
+    return detailed &&
+      token !== undefined &&
+      tokensOfKind(ds, "color").some((t) => t.name === token)
+      ? token
+      : role;
+  };
+  const point = (variable: string, value: JsonValue) => {
+    if (value === null || value === "") {
+      return changeFile(file, { op: "setColor", role: null, variable });
+    }
+    if (typeof value !== "string" || !value.startsWith("$")) {
+      toast.message("A colour variable reads a colour token: pick one.");
+      return;
+    }
+    return changeFile(file, {
+      op: "setColor",
+      role: value.slice(1),
+      variable,
+    });
+  };
+  return (
+    <Section title="Colours">
+      {variables.map((variable) => {
+        const role = colors[variable] ?? "";
+        const label = variableLabel(variable, file.name, member);
+        const pointed =
+          file.colors?.[variable] !== undefined &&
+          file.colors[variable] !== defaults[variable];
+        return (
+          <Row key={variable} label={label}>
+            <Field
+              kind="color"
+              label={`${label}: ${variable}`}
+              onChange={(value) => point(variable, value)}
+              value={`$${shown(role)}`}
+            />
+            {pointed ? (
+              <IconButton
+                className="text-muted-foreground"
+                onClick={() => point(variable, null)}
+                size="icon-sm"
+                tooltip={`Back to ${shown(defaults[variable] ?? "")}`}
+              >
+                <X />
+              </IconButton>
+            ) : null}
+          </Row>
+        );
+      })}
+    </Section>
+  );
+};
+
 /** The component's file when the project has one: its look, else none (its default look). */
 const useSystemFile = (name: string) =>
   useComponents((s) => {
@@ -862,6 +1047,19 @@ export const LookInspector = ({
   const preview = (next: PartStyle | null) =>
     draftStyle(next && { component: name, place, slot, style: next });
 
+  const roles: Record<string, string> = {
+    ...fallback?.colors,
+    ...file.colors,
+  };
+  const variables: Variables = {
+    options: Object.entries(roles).map(([variable, role]) => ({
+      description: role.replace(COLOR_PREFIX, ""),
+      label: variableLabel(variable, name, undefined),
+      value: `$${variable}`,
+    })),
+    roles,
+  };
+
   return (
     <>
       {placeFields(true)}
@@ -870,7 +1068,9 @@ export const LookInspector = ({
         onChange={commit}
         onPreview={preview}
         style={style}
+        variables={variables}
       />
+      <LookColors file={file} place={place} />
       {systemComponentOf(name)?.slots.some(
         (s) => s.optional || s.holds !== undefined
       ) || systemComponentOf(name)?.templatedItems ? (

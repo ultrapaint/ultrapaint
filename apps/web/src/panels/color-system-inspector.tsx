@@ -6,8 +6,9 @@
  * the scale and how vivid), which tokens are written (the steps with roles, or the roles alone)
  * and how the roles are named, then the families, the neutral and the primary first and the
  * statuses and accents under their labels, each with its usage on one line and opened for its
- * name, colours and usage. A colour or the contrast is drawn while it is dragged (`draftEdits`)
- * and made once it is let go, one undo step a change.
+ * name, colours and usage, and the components brought onto the colours by an agent's draft. A
+ * colour or the contrast is drawn while it is dragged (`draftEdits`) and made once it is let go,
+ * one undo step a change.
  */
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import {
@@ -110,6 +111,13 @@ const makeTemplate = (template: ColorTemplate) => {
 const preview = (system: ColorSystem) => draftEdits([edit(system)]);
 
 /** The prompt that has an agent write each family's usage, for the person to send. */
+/**
+ * What an agent is asked to bring onto the colours made: what reads them and does not follow
+ * them on its own, the system components following through their colour variables.
+ */
+export const COMPONENTS_PROMPT =
+  "Bring the project's components onto the design system's colour system. In each system component whose look a project file changes, point every colour at the role whose job it is: a part's colour reads one of the component's colour variables, and a variable points at a role with setColor. In each app component, set every colour to the role's token in place of a raw colour or a token the colour system no longer makes. Then make the components in the product's code read the same roles. Keep every other choice as it is, and the colour system too.";
+
 export const USAGE_PROMPT =
   "Write the usage of each family of the design system's colour system: for each, a sentence or two on when to use its colour and when not, from how the product's pages and components use it. Keep every other choice of the colour system as it is.";
 
@@ -635,12 +643,38 @@ const Start = ({ ds }: { ds: DesignSystem }) => {
   );
 };
 
-/** The Colour foundation's colour system: its choices and families, or a template to start. */
+/**
+ * What reads the colours beyond the system components, which follow them through their colour
+ * variables: the project's own components and its code, brought onto them by an agent.
+ */
+const Components = () => (
+  <Section title="Components">
+    <p className="font-body-small text-muted-foreground">
+      The system's components follow the roles on their own. Your components and
+      code are brought onto them by an agent.
+    </p>
+    <Button
+      className="mt-1 self-end"
+      onClick={() => startPrompt(COMPONENTS_PROMPT)}
+      size="sm"
+      variant="secondary"
+    >
+      <Sparkles />
+      Update components
+    </Button>
+  </Section>
+);
+
+/**
+ * The Colour foundation's colour system: its choices and families and what updates the
+ * components onto them, or a template to start.
+ */
 export const ColorSystemInspector = ({ ds }: { ds: DesignSystem }) =>
   ds.colorSystem ? (
     <>
       <Choices ds={ds} system={ds.colorSystem} />
       <Families system={ds.colorSystem} />
+      <Components />
     </>
   ) : (
     <Start ds={ds} />
