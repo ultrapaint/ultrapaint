@@ -12,7 +12,7 @@ import {
 } from "@ultrapaint/contracts/components";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
+import { detailedTokenOf } from "@ultrapaint/contracts/token-presets";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import type { ComponentLook } from "@ultrapaint/design-document/component-look";
 import { walk } from "@ultrapaint/design-document/tree";
@@ -42,7 +42,7 @@ const TOKEN_READ = /\$([a-z][a-z0-9-]*)/g;
 const roleTest = (ds: DesignSystem, names: ReadonlySet<string>) => {
   const detailed = ds.tokenPreset === "detailed";
   return (role: string) => {
-    const token = DETAILED_ROLES[role];
+    const token = detailedTokenOf(role, names);
     return (
       names.has(role) || (detailed && token !== undefined && names.has(token))
     );

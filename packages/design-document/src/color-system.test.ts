@@ -12,6 +12,7 @@ import { contrastRatio, isColor } from "@ultrapaint/contracts/token-value";
 import { describe, expect, it } from "vitest";
 import { maxChroma, oklchOf } from "./color-palettes.ts";
 import {
+  colorSystemProblem,
   colorTemplate,
   colorTokensOf,
   handEditedColorTokens,
@@ -64,6 +65,40 @@ const SYSTEMS: readonly (readonly [string, ColorSystem])[] = [
           },
         ] as const
     )
+  ),
+  ...(
+    [
+      // A grey fill whose white ink a lighter hover would lose.
+      ["a grey primary", "#ffffff", "oklch(50% 0 0)", "oklch(60% 0.2 25)"],
+      // Seeds past the Display P3 gamut, on a page past it too.
+      [
+        "seeds past P3",
+        "oklch(96% 0.3 145)",
+        "oklch(80% 0.5 145)",
+        "oklch(60% 0.5 25)",
+      ],
+      // A near-black danger and a white info, whose inks differ.
+      ["inks that differ", "#ffffff", "oklch(55% 0.2 265)", "oklch(20% 0 0)"],
+    ] as const
+  ).map(
+    ([label, background, primary, danger]) =>
+      [
+        label,
+        {
+          background,
+          contrast: 100,
+          families: [
+            { color: background, kind: "neutral", name: "neutral" },
+            { color: primary, kind: "primary", name: "primary" },
+            { color: danger, kind: "status", name: "danger" },
+            { color: "#ffffff", kind: "status", name: "info" },
+            { color: "oklch(70% 0.17 150)", kind: "status", name: "success" },
+          ],
+          layout: "roles",
+          method: "background",
+          template: "custom",
+        },
+      ] as const
   ),
 ];
 
@@ -241,10 +276,14 @@ describe("colorTokensOf", () => {
         const read = (fg: string, bg: string) =>
           contrastRatio(color(fg), color(bg)) ?? 0;
         for (const fill of fills) {
-          expect(
-            read(`${fill}-foreground`, fill),
-            `${label}, ${theme}, ${fill}`
-          ).toBeGreaterThanOrEqual(4.5);
+          const unders =
+            system.method === "background" ? [fill, `${fill}-hover`] : [fill];
+          for (const under of unders) {
+            expect(
+              read(`${fill}-foreground`, under),
+              `${label}, ${theme}, ${fill}-foreground on ${under}`
+            ).toBeGreaterThanOrEqual(4.5);
+          }
         }
         for (const text of texts) {
           const family = text.replace(TEXT_SUFFIX, "");
@@ -282,6 +321,27 @@ describe("colorTokensOf", () => {
     for (const name of ["color-destructive", "color-blue"]) {
       for (const suffix of ["", "-foreground", "-hover", "-subtle", "-text"]) {
         expect(names).toContain(`${name}${suffix}`);
+      }
+    }
+  });
+
+  it("reads each status's own ink on its fill in a detailed system", () => {
+    for (const [label, system] of SYSTEMS) {
+      const groups = colorTokensOf(system, "detailed");
+      const names = new Set(tokensOf(groups).map((t) => t.name));
+      for (const status of ["destructive", "info", "success", "warning"]) {
+        const fill = DETAILED_ROLES[`color-${status}`] ?? "";
+        const ink = DETAILED_ROLES[`color-${status}-foreground`] ?? "";
+        if (!(names.has(fill) && names.has(ink))) {
+          continue;
+        }
+        for (const theme of THEMES) {
+          const color = colorIn(groups, theme);
+          expect(
+            contrastRatio(color(ink), color(fill)) ?? 0,
+            `${label}, ${theme}, ${ink} on ${fill}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   });
@@ -388,6 +448,39 @@ describe("colorTemplate", () => {
     for (const f of families) {
       expect(f.usage, f.name).toMatch(WHEN_NOT);
     }
+  });
+});
+
+describe("colorSystemProblem", () => {
+  const custom = (background: string, extra: ColorSystem["families"] = []) =>
+    ({
+      background,
+      families: [
+        { color: background, kind: "neutral", name: "neutral" },
+        { color: "oklch(55% 0.2 265)", kind: "primary", name: "primary" },
+        ...extra,
+      ],
+      layout: "roles",
+      method: "background",
+      template: "custom",
+    }) satisfies ColorSystem;
+
+  it("refuses a background in the middle, where text reads at under 7:1", () => {
+    expect(colorSystemProblem(custom("oklch(57% 0 0)"))).toContain(
+      "text cannot read on the background"
+    );
+    expect(colorSystemProblem(custom("#ffffff"))).toBeUndefined();
+    expect(colorSystemProblem(custom("#1b1d24"))).toBeUndefined();
+  });
+
+  it("refuses a family named as a role it would overwrite", () => {
+    expect(
+      colorSystemProblem(
+        custom("#ffffff", [
+          { color: "oklch(70% 0.15 200)", kind: "accent", name: "accent" },
+        ])
+      )
+    ).toContain("color-accent");
   });
 });
 

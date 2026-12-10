@@ -17,7 +17,10 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { themeSelector } from "@ultrapaint/contracts/themes";
-import { DETAILED_ROLES } from "@ultrapaint/contracts/token-presets";
+import {
+  DETAILED_ROLES,
+  detailedTokenOf,
+} from "@ultrapaint/contracts/token-presets";
 import {
   allTokens,
   lineHeightName,
@@ -260,11 +263,12 @@ export const tokensUsed = (
  */
 const roleAliases = (ds: DesignSystem, names: ReadonlySet<string>) =>
   ds.tokenPreset === "detailed"
-    ? Object.entries(DETAILED_ROLES).flatMap(([role, token]) =>
-        names.has(token) && !names.has(role)
+    ? Object.keys(DETAILED_ROLES).flatMap((role) => {
+        const token = detailedTokenOf(role, names);
+        return token !== undefined && names.has(token) && !names.has(role)
           ? [`  ${variableOf(role)}: var(${variableOf(token)});`]
-          : []
-      )
+          : [];
+      })
     : [];
 
 /**

@@ -76,9 +76,7 @@ describe("a look made from the dials", () => {
             ? [`color-${status}`, `color-${status}-foreground`]
             : [
                 `background-color-${status === "info" ? "information" : status}-bold`,
-                status === "warning"
-                  ? "text-color-warning-inverse"
-                  : "text-color-inverse",
+                `text-color-${status === "info" ? "information" : status}-inverse`,
               ];
         for (const theme of ["light", "dark"]) {
           expect(

@@ -48,6 +48,23 @@ const atLightness = (color: Oklch, l: number): Oklch => {
   };
 };
 
+/** A colour as colourful as Display P3 draws it at most: one inside keeps its chroma. */
+const inP3 = (color: Oklch): Oklch => ({
+  ...color,
+  c: Math.min(color.c, maxChroma(color.l, color.h, "display-p3")),
+});
+
+/**
+ * Whether the strongest text, black or white, reads on a background at the body contrast. A page
+ * in the middle, where neither does, holds no palette whose text reads on every surface.
+ */
+export const holdsText = (background: string): boolean => {
+  const page = oklchOf(background);
+  return page
+    ? Math.max(ratio(BLACK, page), ratio(WHITE, page)) >= BODY_CONTRAST
+    : false;
+};
+
 const SEARCH_STEPS = 20;
 
 /**
@@ -254,6 +271,17 @@ const fillOf = (anchor: Oklch, dark: Oklch): Oklch => {
   );
 };
 
+/**
+ * A fill's hover: `dl` further in lightness, the theme's way, unless its ink would then read
+ * under the ink contrast; then as far the other way, away from the ink.
+ */
+const hoverOf = (fill: Oklch, ink: Oklch, dl: number): Oklch => {
+  const hover = atLightness(fill, fill.l + dl);
+  return ratio(ink, hover) >= INK_CONTRAST
+    ? hover
+    : atLightness(fill, fill.l - dl);
+};
+
 const familyRun = (
   anchor: Oklch,
   background: Oklch,
@@ -274,7 +302,7 @@ const familyRun = (
   return {
     ...quiet,
     700: fill,
-    800: atLightness(fill, fill.l + toward * HOVER_STEP * factor),
+    800: hoverOf(fill, inkOn(fill, ink), toward * HOVER_STEP * factor),
     900: solve(
       anchor,
       background.l,
@@ -314,10 +342,11 @@ export const backgroundPalettes = (
   background: string,
   contrast = DEFAULT_CONTRAST
 ): ReadonlyMap<string, Palette> | null => {
-  const page = oklchOf(background);
-  if (!page) {
+  const read = oklchOf(background);
+  if (!read) {
     return null;
   }
+  const page = inP3(read);
   const own = themeOf(page);
   const backgrounds: Record<Theme, Oklch> =
     own === "light"
@@ -335,11 +364,13 @@ export const backgroundPalettes = (
       palettes.set(family.name, neutral);
       continue;
     }
-    const light = oklchOf(family.color);
-    if (!light) {
+    const given = oklchOf(family.color);
+    if (!given) {
       continue;
     }
-    const dark = (family.darkColor && oklchOf(family.darkColor)) || light;
+    const light = inP3(given);
+    const givenDark = family.darkColor && oklchOf(family.darkColor);
+    const dark = givenDark ? inP3(givenDark) : light;
     palettes.set(family.name, {
       dark: familyRun(dark, backgrounds.dark, "dark", contrast, ink),
       light: familyRun(light, backgrounds.light, "light", contrast, ink),

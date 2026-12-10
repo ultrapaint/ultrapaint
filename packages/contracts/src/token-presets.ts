@@ -31,7 +31,7 @@ export const DETAILED_ROLES: Readonly<Record<string, string>> = {
   "color-destructive-hover": "background-color-danger-bold-hovered",
   "color-foreground": "text-color-default",
   "color-info": "background-color-information-bold",
-  "color-info-foreground": "text-color-inverse",
+  "color-info-foreground": "text-color-information-inverse",
   "color-input": "border-color-input",
   "color-muted": "background-color-neutral",
   "color-muted-foreground": "text-color-subtle",
@@ -45,9 +45,31 @@ export const DETAILED_ROLES: Readonly<Record<string, string>> = {
   "color-secondary-foreground": "text-color-default",
   "color-secondary-hover": "background-color-neutral-hovered",
   "color-success": "background-color-success-bold",
-  "color-success-foreground": "text-color-inverse",
+  "color-success-foreground": "text-color-success-inverse",
   "color-warning": "background-color-warning-bold",
   "color-warning-foreground": "text-color-warning-inverse",
+};
+
+/**
+ * A detailed token a system made before it existed may lack, and the one it reads meanwhile: a
+ * status's own text on its fill, once the text on every bold fill.
+ */
+export const DETAILED_FALLBACKS: Readonly<Record<string, string>> = {
+  "text-color-information-inverse": "text-color-inverse",
+  "text-color-success-inverse": "text-color-inverse",
+};
+
+/** The detailed token a role is in a system with these tokens: its own, else its fallback. */
+export const detailedTokenOf = (
+  role: string,
+  names: ReadonlySet<string>
+): string | undefined => {
+  const token = DETAILED_ROLES[role];
+  if (token === undefined || names.has(token)) {
+    return token;
+  }
+  const fallback = DETAILED_FALLBACKS[token];
+  return fallback !== undefined && names.has(fallback) ? fallback : token;
 };
 
 /**
