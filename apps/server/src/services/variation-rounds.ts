@@ -12,7 +12,9 @@
  *
  * A round starts from this design, a different layout or a fresh start (its distance). At
  * Different and Fresh the task carries the thing's content brief; at Fresh each copy holds the
- * thing emptied, its id, type and size alone, so the take is drawn from the brief.
+ * thing emptied, its id, type and size alone, so the take is drawn from the brief. The chat a
+ * Fresh round runs in is then a Fresh chat: the original, its page with the page's states, is
+ * withheld from it (`withheldFrom`, kept on the thread as `withheld`).
  */
 import { familyOf } from "@ultrapaint/contracts/canvas-layout";
 import { componentOfDoc } from "@ultrapaint/contracts/components";
@@ -199,6 +201,12 @@ export class VariationRounds extends Context.Service<
     readonly turnEnded: (
       thread: string
     ) => Effect.Effect<{ readonly asked: number; readonly failed: number }>;
+    /**
+     * The originals of the Fresh rounds made for a thread since the server started, each the
+     * thing's page with the page's states, or the canvas's nodes or component tree it is in: what
+     * the thread then keeps withheld from its tools (`Thread.withheld`).
+     */
+    readonly withheldFrom: (thread: string) => ReadonlySet<string>;
   }
 >()("ultrapaint/server/VariationRounds") {
   static readonly layer = Layer.effect(
@@ -214,10 +222,27 @@ export class VariationRounds extends Context.Service<
       const dir = path.join(paths.designsDir, WORKING_COPIES_DIR);
 
       let rounds: Round[] = [];
+      /** Each Fresh chat's originals, kept once its rounds are forgotten. */
+      const withheld = new Map<string, Set<string>>();
       /** The copies being handed in now. */
       const handing = new Set<Copy>();
 
       const cannot = (message: string) => new Conflict({ message });
+
+      /** The thread made a Fresh round of a thing: its original is withheld from it from now on. */
+      const withhold = (
+        thread: string,
+        doc: string,
+        page: Page | null,
+        listed: readonly Page[]
+      ) => {
+        const docs = withheld.get(thread) ?? new Set<string>();
+        docs.add(doc);
+        for (const member of page === null ? [] : familyOf(listed, page)) {
+          docs.add(member.id);
+        }
+        withheld.set(thread, docs);
+      };
 
       // Copies a server stopped mid-turn left behind belong to no round.
       yield* fs
@@ -384,6 +409,9 @@ export class VariationRounds extends Context.Service<
           thread: input.thread,
           vary: input.vary,
         };
+        if (distance === "fresh") {
+          withhold(input.thread, target.doc, page, list.pages);
+        }
         // Its failed takes are asked for again by this round (Try again); its others are in.
         rounds = [
           ...rounds.filter(
@@ -505,6 +533,7 @@ export class VariationRounds extends Context.Service<
         list: Effect.sync(() => rounds.map(roundOf)),
         start,
         turnEnded,
+        withheldFrom: (thread) => withheld.get(thread) ?? new Set(),
       });
     })
   );

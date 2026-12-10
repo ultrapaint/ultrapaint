@@ -210,7 +210,10 @@ const ReadPage = Tool.make("read_page", {
     more: Schema.optional(Schema.Number),
     /** Said when a tree too big to give whole is given as its outline. */
     outline: Schema.optional(Schema.String),
-    /** The files of the canvas's pages a match could not read, and so did not search. */
+    /**
+     * The files of the canvas's pages a match could not read, or may not (a Fresh round's
+     * original, in its chat), and so did not search.
+     */
     skipped: Schema.optional(Schema.Array(Schema.String)),
     /** The theme the page is drawn in (ADR 0011): its own, else its canvas's; absent for none. */
     theme: Schema.optional(Schema.String),
@@ -370,8 +373,16 @@ const breakpointsNamedIn = (ops: readonly DocOp[]): string[] => [
 export const DocumentToolsLive = DocumentTools.toLayer(
   Effect.gen(function* () {
     const events = yield* EventBus;
-    const { canvasOf, documents, pagesOf, project, treeWhere, where } =
-      yield* makeLookup;
+    const {
+      canvasOf,
+      documents,
+      pagesOf,
+      project,
+      readable,
+      treeWhere,
+      where,
+      withheld,
+    } = yield* makeLookup;
     const sources = yield* makeSourcePageLookup;
 
     /** Shows the calling thread's work on the nodes it changed; a take's on its thing (ADR 0021). */
@@ -687,7 +698,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         }),
       });
       if (route !== undefined) {
-        const at = yield* where({ canvas, route });
+        const at = yield* readable(yield* where({ canvas, route }));
         const state = yield* documents((d) => d.get(at.doc));
         if (state.problem !== undefined) {
           return yield* missing(
@@ -704,14 +715,19 @@ export const DocumentToolsLive = DocumentTools.toLayer(
       }
       const id = yield* canvasOf(canvas);
       const beside = yield* where({ canvas: id, loose: true });
-      const searched = [
+      const withheldDocs = yield* withheld;
+      const inCanvas = [
         ...pages
           .filter((p) => p.canvas === id)
           .map((p) => ({ doc: p.id, file: p.file, page: pageName(p) })),
         { doc: beside.doc, file: beside.file, page: null },
       ];
+      // A Fresh round's original is not searched in its chat (ADR 0021), and named as passed by.
+      const searched = inCanvas.filter(({ doc }) => !withheldDocs.has(doc));
+      const skipped = inCanvas.flatMap(({ doc, file }) =>
+        withheldDocs.has(doc) ? [file] : []
+      );
       const found: ReturnType<typeof hitsIn> = [];
-      const skipped: string[] = [];
       for (const { doc, file, page } of searched) {
         // A page that is not valid, or whose file went since the pages were listed, is passed by
         // and named, as list_pages passes one by; a failure to read the storage fails the call.
@@ -916,7 +932,9 @@ export const DocumentToolsLive = DocumentTools.toLayer(
             "say which page with `route`, or pass `match` to search the canvas for a value"
           );
         }
-        const at = yield* treeWhere({ canvas, node, route, variation });
+        const at = yield* readable(
+          yield* treeWhere({ canvas, node, route, variation })
+        );
         yield* sources.worked(at);
         const read = yield* treeRead(at, depth);
         return at.page === null

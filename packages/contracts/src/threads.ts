@@ -463,6 +463,12 @@ export const Thread = Schema.Struct({
    */
   toldSkills: Schema.optional(Schema.Array(Schema.String)),
   updatedAt: Schema.Number,
+  /**
+   * The documents this chat's tools do not read (ADR 0021): the original of each Fresh round made
+   * in it, its page with the page's states, or the canvas's nodes or component tree it is in. A
+   * chat with any is a Fresh chat, for as long as it lives.
+   */
+  withheld: Schema.optional(Schema.Array(Schema.String)),
 });
 export type Thread = typeof Thread.Type;
 

@@ -350,9 +350,10 @@ refactor and the board view left.
   - A round's **distance** is where its takes start (ADR 0021; a text's or an image's are always
     This design), the person's **Start from**: **This design** (a copy changed in place),
     **Different** (a copy whose layout each take changes) or **Fresh** (an empty copy drawn from
-    the content brief alone, in a new chat that is never given the original). A Fresh round's
-    **Keep** says what of the design system its takes keep: the **design system**, or the **brand only** (colours,
-    typeface, logo). Each take follows a **direction** the agent names in its plan before the
+    the content brief alone, in a new chat that is never given the original). That chat is a
+    **Fresh chat** for as long as it lives: `read_page` and `get_screenshot` refuse it the
+    original (the thread's `withheld`). A Fresh round's **Keep** says what of the design system
+    its takes keep: the **design system**, or the **brand only** (colours, typeface, logo). Each take follows a **direction** the agent names in its plan before the
     first take: a different layout model or main thing, or another answer to what should vary.
   - The **content brief** is a page, container or instance as words, written by the server for
     a Different or Fresh round (design-document's `contentBrief`): the page it is on and its URL,

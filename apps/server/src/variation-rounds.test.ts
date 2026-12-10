@@ -12,11 +12,18 @@ import { OpenProject, type ProjectServices } from "./project.ts";
 import { DocumentService } from "./services/documents.ts";
 import { EditService } from "./services/edit.ts";
 import { EditorTools } from "./services/mcp/route.ts";
+import { GetScreenshot } from "./services/mcp/screenshot.ts";
 import { PagesService } from "./services/pages.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
+import { ThreadStore } from "./services/threads/thread-store.ts";
 import { VariationRounds } from "./services/variation-rounds.ts";
 import { VariationsService } from "./services/variations.ts";
-import { callTool, ProjectFixture, ProjectTest } from "./testing/project.ts";
+import {
+  callRawTool,
+  callTool,
+  ProjectFixture,
+  ProjectTest,
+} from "./testing/project.ts";
 import { ScriptedAgents } from "./testing/scripted-agents.ts";
 import { promptThread, threadWhen } from "./testing/threads.ts";
 import { turnEnded } from "./testing/turns.ts";
@@ -413,5 +420,187 @@ inProject(
       const refused = yield* Effect.flip(freshRoundOfHeading);
       assert.include(refused.message, "its takes start from this design");
       assert.deepStrictEqual(yield* roundsNow, []);
+    })
+);
+
+/** What a tool answered by hand said, in words. */
+const wordsOf = (answer: unknown) =>
+  JSON.stringify(
+    typeof answer === "object" && answer !== null && "content" in answer
+      ? answer.content
+      : answer
+  );
+
+const WITHHELD = "is withheld from this chat";
+
+inProject("a fresh round's chat reads its working copies", () =>
+  Effect.gen(function* () {
+    const { copies, threadId } = yield* turnOf("root 1 start=fresh");
+    const [copy = ""] = copies;
+    const { document } = yield* callTool(
+      EditorTools,
+      "read_page",
+      { route: copy },
+      threadId
+    );
+    assert.deepInclude(document, {
+      root: { children: [], id: "root", type: "page" },
+    });
+  })
+);
+
+inProject(
+  "a fresh round's chat is refused the original while its round runs, by node reference too",
+  () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* turnOf("root 1 start=fresh");
+      const read = yield* Effect.flip(
+        callTool(
+          EditorTools,
+          "read_page",
+          { route: `${HOME}#heading` },
+          threadId
+        )
+      );
+      assert.include(read.message, WITHHELD);
+    })
+);
+
+/** A chat whose fresh round of the home page has ended. */
+const freshChat = Effect.gen(function* () {
+  const { threadId, turn } = yield* turnOf("root 1 start=fresh");
+  yield* turn.end();
+  yield* threadWhen(threadId, turnEnded);
+  return threadId;
+});
+
+inProject("a fresh round's chat keeps its original as withheld", () =>
+  Effect.gen(function* () {
+    const threadId = yield* freshChat;
+    const thread = yield* Effect.flatMap(ThreadStore, (t) => t.get(threadId));
+    assert.deepStrictEqual(thread?.withheld, [HOME]);
+  })
+);
+
+inProject(
+  "a fresh round's chat is refused the original's tree, its round over",
+  () =>
+    Effect.gen(function* () {
+      const threadId = yield* freshChat;
+      const read = yield* Effect.flip(
+        callTool(EditorTools, "read_page", { route: HOME }, threadId)
+      );
+      assert.include(read.message, `designs/${HOME} ${WITHHELD}`);
+      assert.include(read.message, "drawn from the content brief");
+    })
+);
+
+inProject("a fresh round's chat reads the project's other pages", () =>
+  Effect.gen(function* () {
+    const threadId = yield* freshChat;
+    const about = yield* inProjectOf(
+      Effect.flatMap(PagesService, (p) =>
+        p.create("", { name: "About", route: "/about" })
+      )
+    );
+    const { document } = yield* callTool(
+      EditorTools,
+      "read_page",
+      { route: about.id },
+      threadId
+    );
+    assert.deepInclude(document, {
+      root: { children: [], id: "root", type: "page" },
+    });
+  })
+);
+
+inProject("a fresh round's chat is refused the original's picture", () =>
+  Effect.gen(function* () {
+    const threadId = yield* freshChat;
+    const shot = yield* callRawTool(
+      GetScreenshot,
+      { route: HOME },
+      { thread: threadId }
+    );
+    assert.include(wordsOf(shot), WITHHELD);
+  })
+);
+
+inProject(
+  "a fresh round's chat searches past the original, named skipped",
+  () =>
+    Effect.gen(function* () {
+      const threadId = yield* freshChat;
+      const searched = yield* callTool(
+        EditorTools,
+        "read_page",
+        { match: "Hello" },
+        threadId
+      );
+      assert.deepInclude(searched, {
+        matches: [],
+        skipped: [`designs/${HOME}`],
+      });
+    })
+);
+
+inProject(
+  "a fresh round's original stays readable to the other chats and to agents from outside",
+  () =>
+    Effect.gen(function* () {
+      yield* turnOf("root 1 start=fresh");
+      const { id: other } = yield* Effect.flatMap(ThreadSessions, (t) =>
+        t.create()
+      );
+      for (const thread of [other, undefined]) {
+        const { document } = yield* callTool(
+          EditorTools,
+          "read_page",
+          { route: HOME },
+          thread
+        );
+        assert.include(JSON.stringify(document), '"Hello"');
+        const shot = yield* callRawTool(
+          GetScreenshot,
+          { route: HOME },
+          {
+            ...(thread !== undefined && { thread }),
+          }
+        );
+        assert.notInclude(wordsOf(shot), WITHHELD);
+      }
+    })
+);
+
+inProject(
+  "a chat whose rounds start from this design or a different layout reads the original",
+  () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* turnOf("root 1 start=different");
+      const { document } = yield* callTool(
+        EditorTools,
+        "read_page",
+        { route: HOME },
+        threadId
+      );
+      assert.include(JSON.stringify(document), '"Hello"');
+    })
+);
+
+inProject(
+  "a chat keeps its originals withheld from what it stores, a restarted server's rounds gone",
+  () =>
+    Effect.gen(function* () {
+      const { id: threadId } = yield* Effect.flatMap(ThreadSessions, (t) =>
+        t.create()
+      );
+      yield* Effect.flatMap(ThreadStore, (t) =>
+        t.update(threadId, { withheld: [HOME] })
+      );
+      const read = yield* Effect.flip(
+        callTool(EditorTools, "read_page", { route: HOME }, threadId)
+      );
+      assert.include(read.message, WITHHELD);
     })
 );

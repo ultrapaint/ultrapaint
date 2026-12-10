@@ -27,8 +27,10 @@ import { DocumentService } from "../documents.ts";
 import { IN_CANVAS_RE, pageMissed, pageTargetNamed } from "../page-names.ts";
 import { PagesService } from "../pages.ts";
 import { RepoPaths } from "../repo-paths.ts";
+import { ThreadStore } from "../threads/thread-store.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { VariationsService } from "../variations.ts";
+import { CallingThread } from "./access.ts";
 import { missing, reported } from "./tool-helpers.ts";
 
 /**
@@ -186,6 +188,7 @@ export const nodeIdOf = (text: string) =>
  */
 export const makeLookup = Effect.gen(function* () {
   const project = yield* OpenProject;
+  const threads = yield* ThreadStore;
 
   const pagesOf = project.use(Effect.flatMap(PagesService, (p) => p.list));
 
@@ -507,6 +510,28 @@ export const makeLookup = Effect.gen(function* () {
     f: (service: DocumentService["Service"]) => Effect.Effect<A, E>
   ) => reported(project.use(Effect.flatMap(DocumentService, f)));
 
+  /**
+   * The documents the calling thread is not given (ADR 0021): the originals of the Fresh rounds
+   * made in it. None for an agent from outside.
+   */
+  const withheld = Effect.gen(function* () {
+    const thread = yield* CallingThread;
+    const stored =
+      thread === undefined ? undefined : yield* threads.get(thread);
+    return new Set(stored?.withheld);
+  });
+
+  /** Why a document is withheld from a Fresh round's chat, as its tools refuse it. */
+  const withheldWhy = (file: string) =>
+    `${file} is withheld from this chat: it is the original of a fresh round made here, whose takes are drawn from the content brief in its task, never from the original's tree or picture`;
+
+  /** Where a tool reads, refused when it is withheld from the calling thread (`withheld`). */
+  const readable = Effect.fnUntraced(function* <W extends Where>(at: W) {
+    return (yield* withheld).has(at.doc)
+      ? yield* missing(withheldWhy(at.file))
+      : at;
+  });
+
   const pagesService = <A, E extends { readonly message: string }>(
     f: (service: PagesService["Service"]) => Effect.Effect<A, E>
   ) => reported(project.use(Effect.flatMap(PagesService, f)));
@@ -542,8 +567,11 @@ export const makeLookup = Effect.gen(function* () {
     pagesService,
     pageWhere,
     project,
+    readable,
     themesKnown,
     treeWhere,
     where,
+    withheld,
+    withheldWhy,
   };
 });
