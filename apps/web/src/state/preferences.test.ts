@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
+import { EDITOR_CONTRAST, editorColorsCss } from "../lib/editor-theme.ts";
 import {
   type AgentsAtWork,
   agentSweeps,
@@ -47,20 +48,35 @@ describe("the person's preferences", () => {
     ).toBe("animated");
   });
 
-  it("are drawn on the root, where the stylesheet reads them", () => {
-    const root = document.createElement("html");
+  it("keep a contrast from the slider's range, an older Increase contrast as the contrast it drew", () => {
+    const contrastOf = (contrast: unknown) =>
+      readPreferences(JSON.stringify({ contrast })).contrast;
+    expect(DEFAULT_PREFERENCES.contrast).toBe(EDITOR_CONTRAST.default);
+    expect(contrastOf(52)).toBe(52);
+    expect(contrastOf(true)).toBe(70);
+    expect(contrastOf(false)).toBe(EDITOR_CONTRAST.default);
+    expect(contrastOf(EDITOR_CONTRAST.min - 1)).toBe(EDITOR_CONTRAST.default);
+    expect(contrastOf(EDITOR_CONTRAST.max + 1)).toBe(EDITOR_CONTRAST.default);
+  });
+
+  it("draw the text size and motion on the root, and the colours the accent and contrast make", () => {
+    const root = document.documentElement;
     applyPreferences(
-      { ...DEFAULT_PREFERENCES, accent: "graphite", contrast: true },
+      { ...DEFAULT_PREFERENCES, accent: "graphite", contrast: 60 },
       root
     );
     expect(root.dataset).toMatchObject({
-      accent: "graphite",
-      contrast: "more",
       motion: "system",
       textSize: "default",
     });
+    const css = editorColorsCss("graphite", 60);
+    expect(document.getElementById("editor-colors")?.textContent).toBe(css);
+    expect(localStorage.getItem("ultrapaint:editor-colors")).toBe(css);
     applyPreferences(DEFAULT_PREFERENCES, root);
-    expect(root.dataset.contrast).toBeUndefined();
+    expect(document.querySelectorAll("#editor-colors")).toHaveLength(1);
+    expect(document.getElementById("editor-colors")?.textContent).toBe(
+      editorColorsCss("ultramarine", EDITOR_CONTRAST.default)
+    );
   });
 
   it("leave Agents at work off the root: the canvas's overlays read it", () => {

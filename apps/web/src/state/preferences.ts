@@ -1,13 +1,18 @@
 /**
  * The person's own preferences for how the editor looks and behaves, in every project: kept in
  * the browser, as the theme and the send key are, and drawn on the document's root as data
- * attributes the stylesheet reads. They colour and size the editor's chrome only; the designs on
- * the canvas keep their own look.
+ * attributes the stylesheet reads, the accent and the contrast as the colours they make. They
+ * colour and size the editor's chrome only; the designs on the canvas keep their own look.
  */
 import { Notifications as NotificationsChoice } from "@ultrapaint/contracts/settings";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { CHAT_GROUPINGS, type ChatGrouping } from "../lib/chat-groups.ts";
+import {
+  EDITOR_CONTRAST,
+  editorColorsCss,
+  editorContrastOf,
+} from "../lib/editor-theme.ts";
 
 /** The editor's accent: what is acted on, a checked control, the focus ring (DESIGN.md). */
 export type Accent = "ultramarine" | "teal" | "green" | "orange" | "graphite";
@@ -31,7 +36,8 @@ export interface Preferences {
   /** How the chat list groups its chats (ADR 0019): by state by default. */
   chatGrouping: ChatGrouping;
   componentClick: ComponentClick;
-  contrast: boolean;
+  /** How far text, edges and fills stand from the page (`EDITOR_CONTRAST`). */
+  contrast: number;
   /**
    * A chat shows every step its agent takes, as the agent reports them, rather than each turn's
    * card with its steps folded (ADR 0019).
@@ -56,7 +62,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   agentsAtWork: "animated",
   chatGrouping: "state",
   componentClick: "open",
-  contrast: false,
+  contrast: EDITOR_CONTRAST.default,
   everyStep: false,
   motion: "system",
   notifications: "off",
@@ -64,15 +70,21 @@ export const DEFAULT_PREFERENCES: Preferences = {
   textSize: "default",
 };
 
-// `index.html` reads the accent from it too, before this code arrives.
 const KEY = "ultrapaint:preferences";
+/** The colours the accent and the contrast make, kept for `index.html` to draw before this code. */
+const COLORS_KEY = "ultrapaint:editor-colors";
+/** The stylesheet they are drawn in, `index.html`'s when it drew them first. */
+const COLORS_ID = "editor-colors";
+/** The contrast an older version's Increase contrast stood for. */
+const MORE_CONTRAST = 70;
 
-const CHOICES: { [K in keyof Preferences]: readonly Preferences[K][] } = {
+type Choices = Omit<Preferences, "contrast">;
+
+const CHOICES: { [K in keyof Choices]: readonly Choices[K][] } = {
   accent: ACCENTS.map((a) => a.value),
   agentsAtWork: ["animated", "calm"],
   chatGrouping: CHAT_GROUPINGS.map((g) => g.value),
   componentClick: ["open", "insert"],
-  contrast: [false, true],
   everyStep: [false, true],
   motion: ["system", "reduced", "full"],
   notifications: NotificationsChoice.literals,
@@ -80,14 +92,23 @@ const CHOICES: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   textSize: ["small", "default", "large"],
 };
 
-/** Preferences from what was kept (the browser's or the profile's), each value checked against its choices: anything else is the default. */
+/**
+ * Preferences from what was kept (the browser's or the profile's), each value checked against its
+ * choices: anything else is the default. A contrast an older version kept as Increase contrast
+ * on is the contrast it drew.
+ */
 export const preferencesOf = (value: unknown): Preferences => {
   const parsed: Record<string, unknown> =
     value && typeof value === "object"
       ? (value as Record<string, unknown>)
       : {};
-  const out = { ...DEFAULT_PREFERENCES };
-  for (const key of Object.keys(CHOICES) as (keyof Preferences)[]) {
+  const out = {
+    ...DEFAULT_PREFERENCES,
+    contrast: editorContrastOf(
+      parsed.contrast === true ? MORE_CONTRAST : parsed.contrast
+    ),
+  };
+  for (const key of Object.keys(CHOICES) as (keyof Choices)[]) {
     const kept = parsed[key];
     if ((CHOICES[key] as readonly unknown[]).includes(kept)) {
       (out as Record<string, unknown>)[key] = kept;
@@ -115,21 +136,57 @@ const stored = (): Preferences => {
   }
 };
 
+const madeColors = new Map<string, string>();
+
+/** The colours an accent and a contrast make, each pair made once per visit. */
+export const colorsCssOf = (accent: Accent, contrast: number) => {
+  const key = `${accent} ${contrast}`;
+  let css = madeColors.get(key);
+  if (css === undefined) {
+    css = editorColorsCss(accent, contrast);
+    madeColors.set(key, css);
+  }
+  return css;
+};
+
 /**
- * Draws the preferences on the root, where the stylesheet reads them. Agents at work is not drawn:
- * the canvas's overlays read it (`useAgentSweeps`).
+ * Draws the colours an accent and a contrast make over `theme.css`'s, without keeping them: a
+ * contrast as it is dragged.
+ */
+export const drawColors = (
+  accent: Accent,
+  contrast: number,
+  doc: Document = document
+) => {
+  let sheet = doc.getElementById(COLORS_ID);
+  if (!sheet) {
+    sheet = doc.createElement("style");
+    sheet.id = COLORS_ID;
+    doc.head.append(sheet);
+  }
+  const css = colorsCssOf(accent, contrast);
+  if (sheet.textContent !== css) {
+    sheet.textContent = css;
+  }
+  return css;
+};
+
+/**
+ * Draws the preferences: the text size and motion on the root, where the stylesheet reads them,
+ * and the colours the accent and the contrast make, kept for the next start's first paint.
+ * Agents at work is not drawn: the canvas's overlays read it (`useAgentSweeps`).
  */
 export const applyPreferences = (
   p: Preferences,
   root: HTMLElement = document.documentElement
 ) => {
-  root.dataset.accent = p.accent;
   root.dataset.textSize = p.textSize;
   root.dataset.motion = p.motion;
-  if (p.contrast) {
-    root.dataset.contrast = "more";
-  } else {
-    delete root.dataset.contrast;
+  const css = drawColors(p.accent, p.contrast, root.ownerDocument);
+  try {
+    localStorage.setItem(COLORS_KEY, css);
+  } catch {
+    // Not kept: the next start draws the default colours until this code arrives.
   }
 };
 

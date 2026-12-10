@@ -133,7 +133,7 @@ ignored, and Show again.
 Components is one panel on every surface: the components under an Overview row, which opens the
 Library's board like any row. The elements (Row, Column, Text, Image) are offered by the tools'
 **Insert** menu, not the panel. What a click on a component does is a preference
-(`componentClick`, Settings › Appearance › Canvas): **Opens it**, its board, by default, or
+(`componentClick`, Settings › Canvas): **Opens it**, its board, by default, or
 **Inserts it** into the selection or the page. The other action sits at the row's right, shown on
 hover and keyboard focus, never a Tab stop; the row's menu keeps both. On a board view a click
 always opens, as there is no page to insert into.

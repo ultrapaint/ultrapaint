@@ -7,6 +7,7 @@ import {
   BookOpen,
   Bot,
   FolderGit2,
+  Frame,
   Info,
   Keyboard,
   type LucideIcon,
@@ -22,6 +23,7 @@ import {
 export type SectionId =
   | "general"
   | "appearance"
+  | "canvas"
   | "chats"
   | "shortcuts"
   | "nameAndIcon"
@@ -51,6 +53,7 @@ export const SECTION_GROUPS: readonly {
     sections: [
       { icon: SlidersHorizontal, id: "general", label: "General" },
       { icon: Palette, id: "appearance", label: "Appearance" },
+      { icon: Frame, id: "canvas", label: "Canvas" },
       { icon: MessageSquare, id: "chats", label: "Chats" },
       { icon: Keyboard, id: "shortcuts", label: "Shortcuts" },
     ],
@@ -153,25 +156,25 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     id: "grid",
-    section: "appearance",
+    section: "canvas",
     terms: "snap cells canvas",
     title: "Show the grid",
   },
   {
     id: "comments",
-    section: "appearance",
+    section: "canvas",
     terms: "pins notes canvas",
     title: "Show comments",
   },
   {
     id: "scroll-wheel",
-    section: "appearance",
+    section: "canvas",
     terms: "mouse zoom pan scroll",
     title: "Scroll wheel",
   },
   {
     id: "component-click",
-    section: "appearance",
+    section: "canvas",
     terms: "components library insert place open board preview",
     title: "Clicking a component",
   },
@@ -184,8 +187,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: "contrast",
     section: "appearance",
-    terms: "accessibility muted borders",
-    title: "Increase contrast",
+    terms: "accessibility increase muted text borders edges readable",
+    title: "Contrast",
   },
   {
     id: "motion",

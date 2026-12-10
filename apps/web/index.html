@@ -7,7 +7,8 @@
     <link href="/favicon.svg" rel="icon" type="image/svg+xml">
     <!--
       The theme before the editor's code arrives, the saved preference or else the system's, and
-      the saved accent, which the splash paints with (state/preferences.ts sets both from there).
+      the colours the saved accent and contrast made last time, which the splash paints with
+      (state/preferences.ts makes them again from there).
     -->
     <script>
     "use strict";
@@ -18,15 +19,12 @@
         (saved !== "light" &&
           matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", dark);
-      try {
-        const { accent } = JSON.parse(
-          localStorage.getItem("ultrapaint:preferences") ?? "{}"
-        );
-        if (typeof accent === "string") {
-          document.documentElement.dataset.accent = accent;
-        }
-      } catch {
-        // Preferences another version wrote, or none: the default accent until the editor's code.
+      const colors = localStorage.getItem("ultrapaint:editor-colors");
+      if (colors) {
+        const sheet = document.createElement("style");
+        sheet.id = "editor-colors";
+        sheet.textContent = colors;
+        document.head.append(sheet);
       }
     })();
     </script>
@@ -571,7 +569,7 @@
     // Paint while you wait from the first frame (ADR 0005): the pointer paints over this splash
     // as over React's (components/paint-layer.tsx, whose values this script, run before any
     // module, cannot import: the drying, the pause that starts a stroke, the 2 s, the frame and
-    // the stroke's width; the default accent is styles.css's). In the desktop app it lays again
+    // the stroke's width; the default accent is theme.css's). In the desktop app it lays again
     // the strokes the tab's page before this one left with the app, as they have dried since,
     // and leaves its own there; React's splash takes this layer up as it takes the frame's place
     // (`ultrapaintFirstFramePaint`), so the paint, and a stroke being laid, go on across pages.
@@ -688,7 +686,7 @@
         ctx.fillRect(0, 0, width, height);
         ctx.globalCompositeOperation = "source-over";
         if (strokes.length > 0) {
-          // The accent the head's script set from the saved preferences, once the stylesheet
+          // The primary of the colours the head's script drew from the saved ones, once a stylesheet
           // is in; the default one before.
           ctx.strokeStyle = accent();
           const laid = strokes.splice(0);

@@ -1,10 +1,11 @@
 /**
  * The editor's own colours (ADR 0013), made the way a design system's are from a background: the
  * page's colour, the primary and a contrast make every role, in the light theme and its dark
- * twin. The person's accent is the primary, and More contrast a higher contrast. `theme.css` is
- * this module's stylesheet, written by `pnpm --filter @ultrapaint/web theme`; a test holds the two
- * equal. The canvas's own colours (a selection, an agent, the boards) are not made here: they are
- * the canvas's language, never the panels'. Pure.
+ * twin. The person's accent is the primary and their contrast the system's, both from Settings ›
+ * Appearance, made in the browser as they change (`state/preferences.ts`). `theme.css` holds the
+ * default accent at the default contrast, written by `pnpm --filter @ultrapaint/web theme`; a test
+ * holds the two equal. The canvas's own colours (a selection, an agent, the boards) are not made
+ * here: they are the canvas's language, never the panels'. Pure.
  */
 import type {
   ColorFamily,
@@ -25,10 +26,21 @@ import type { Accent } from "../state/preferences.ts";
 export const EDITOR_BACKGROUND = "oklch(99% 0.002 75)";
 
 /**
- * How far surfaces, edges and text stand from the page: the foreground at 15:1 or more, muted
- * text about 7:1 and faint text about 4:1 by default; with More contrast, every level firmer.
+ * How far surfaces, edges and text stand from the page, the person's to set between `min` and
+ * `max`. At the default the foreground reads about 14:1, muted text 6.3:1 and faint text 4:1; at
+ * `min`, 11:1, 5.3:1 and 3.5:1, the lowest at which muted text still reads at 4.5:1 and faint at
+ * 3:1, with the edges still drawn.
  */
-export const EDITOR_CONTRAST = { default: 45, more: 70 } as const;
+export const EDITOR_CONTRAST = { default: 35, max: 100, min: 20 } as const;
+
+/** A contrast the editor takes: a whole number from `min` to `max`, else the default. */
+export const editorContrastOf = (value: unknown): number =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= EDITOR_CONTRAST.min &&
+  value <= EDITOR_CONTRAST.max
+    ? Math.round(value)
+    : EDITOR_CONTRAST.default;
 
 /** Each accent's primary, and its colour in the dark theme when that is another. */
 const PRIMARIES: Readonly<
@@ -42,13 +54,6 @@ const PRIMARIES: Readonly<
 };
 
 const DEFAULT_ACCENT: Accent = "ultramarine";
-const ACCENT_ORDER: readonly Accent[] = [
-  "ultramarine",
-  "teal",
-  "green",
-  "orange",
-  "graphite",
-];
 
 const STATUSES: readonly ColorFamily[] = [
   { color: "oklch(58% 0.21 27)", kind: "status", name: "danger" },
@@ -111,98 +116,86 @@ const NEUTRAL_STEPS = {
 } as const satisfies Readonly<Record<string, PaletteStep>>;
 
 type Theme = "light" | "dark";
-type Variables = Readonly<Record<string, string>>;
+const THEMES = ["light", "dark"] as const;
 
 /** A colour variable of the editor: `--background`, `--muted-foreground`. */
 export type EditorColor = keyof typeof ROLES | keyof typeof NEUTRAL_STEPS;
+type EditorColors = Readonly<Record<EditorColor, string>>;
 
-/** Every colour variable of the editor in a theme, for an accent and a contrast. */
+/** Every colour variable of the editor in each theme, for an accent and a contrast. */
 export const editorColors = (
   accent: Accent,
-  contrast: number,
-  theme: Theme
-): Readonly<Record<EditorColor, string>> => {
+  contrast: number
+): Readonly<Record<Theme, EditorColors>> => {
   const system = editorColorSystem(accent, contrast);
   const tokens = new Map<string, Token>(
     colorTokensOf(system, "simple")
       .flatMap((g) => g.tokens)
       .map((t) => [t.name, t])
   );
-  const colorOf = (role: string) => {
-    const t = tokens.get(role);
-    const value = theme === "dark" ? (t?.values?.dark ?? t?.value) : t?.value;
-    return typeof value === "string" ? value : "";
-  };
   const neutral = palettesOf(system).get("neutral");
-  // Every key of both tables, each with its colour.
-  return {
-    ...Object.fromEntries(
-      Object.entries(ROLES).map(([name, role]) => [name, colorOf(role)])
-    ),
-    ...Object.fromEntries(
-      Object.entries(NEUTRAL_STEPS).map(([name, step]) => [
-        name,
-        neutral ? cssOf(neutral[theme][step]) : "",
-      ])
-    ),
-  } as Record<EditorColor, string>;
+  const inTheme = (theme: Theme): EditorColors => {
+    const colorOf = (role: string) => {
+      const t = tokens.get(role);
+      const value = theme === "dark" ? (t?.values?.dark ?? t?.value) : t?.value;
+      return typeof value === "string" ? value : "";
+    };
+    // Every key of both tables, each with its colour.
+    return {
+      ...Object.fromEntries(
+        Object.entries(ROLES).map(([name, role]) => [name, colorOf(role)])
+      ),
+      ...Object.fromEntries(
+        Object.entries(NEUTRAL_STEPS).map(([name, step]) => [
+          name,
+          neutral ? cssOf(neutral[theme][step]) : "",
+        ])
+      ),
+    } as Record<EditorColor, string>;
+  };
+  return { dark: inTheme("dark"), light: inTheme("light") };
 };
 
-const SCHEME: Readonly<Record<Theme, string>> = {
-  dark: ":root.dark",
-  light: ":root:not(.dark)",
-};
+/** Where each theme's colours are declared: on the root and under `.dark`. */
+export interface ThemeSelectors {
+  readonly dark: string;
+  readonly light: string;
+}
 
-const block = (selector: string, variables: Variables) => {
-  const lines = Object.keys(variables)
-    .sort()
-    .map((name) => `  --${name}: ${variables[name]};`);
-  return lines.length === 0 ? "" : `${selector} {\n${lines.join("\n")}\n}\n`;
-};
-
-/** What `next` sets that `under` does not already. */
-const changed = (next: Variables, under: Variables): Variables =>
-  Object.fromEntries(
-    Object.entries(next).filter(([name, value]) => under[name] !== value)
-  );
+/** `theme.css`'s selectors, the editor's defaults. */
+const DEFAULT_SELECTORS: ThemeSelectors = { dark: ".dark", light: ":root" };
 
 /**
- * The editor's colour stylesheet: the default accent at the default contrast on the root and in
- * `.dark`, then what More contrast changes, what each other accent changes, and what each accent
- * changes with More contrast, each in each theme.
+ * The person's colours, written over `theme.css`'s: each selector outweighs the default's, so the
+ * two can sit in either order in the document.
  */
-export const editorThemeCss = (): string => {
-  const colors = (accent: Accent, more: boolean, theme: Theme) =>
-    editorColors(
-      accent,
-      more ? EDITOR_CONTRAST.more : EDITOR_CONTRAST.default,
-      theme
-    );
-  const parts = [
-    "/* Made from the editor's colour system by lib/editor-theme.ts: `pnpm --filter @ultrapaint/web theme` writes it again. */\n",
-    block(":root", colors(DEFAULT_ACCENT, false, "light")),
-    block(".dark", colors(DEFAULT_ACCENT, false, "dark")),
-  ];
-  for (const theme of ["light", "dark"] as const) {
-    const base = colors(DEFAULT_ACCENT, false, theme);
-    const more = colors(DEFAULT_ACCENT, true, theme);
-    parts.push(
-      block(`${SCHEME[theme]}[data-contrast="more"]`, changed(more, base))
-    );
-    for (const accent of ACCENT_ORDER.filter((a) => a !== DEFAULT_ACCENT)) {
-      const own = colors(accent, false, theme);
-      parts.push(
-        block(`${SCHEME[theme]}[data-accent="${accent}"]`, changed(own, base)),
-        block(
-          `${SCHEME[theme]}[data-accent="${accent}"][data-contrast="more"]`,
-          changed(colors(accent, true, theme), {
-            ...base,
-            ...changed(more, base),
-            ...changed(own, base),
-          })
-        )
-      );
-    }
-  }
-  return parts.filter((part) => part !== "").join("\n");
+export const PERSON_SELECTORS: ThemeSelectors = {
+  dark: "html:root.dark",
+  light: "html:root:not(.dark)",
 };
+
+const block = (selector: string, colors: EditorColors) => {
+  const lines = Object.entries(colors)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([name, value]) => `  --${name}: ${value};`);
+  return `${selector} {\n${lines.join("\n")}\n}\n`;
+};
+
+/** Every colour variable of the editor for an accent and a contrast, as a stylesheet. */
+export const editorColorsCss = (
+  accent: Accent,
+  contrast: number,
+  selectors: ThemeSelectors = PERSON_SELECTORS
+): string => {
+  const colors = editorColors(accent, contrast);
+  return THEMES.map((theme) => block(selectors[theme], colors[theme])).join(
+    "\n"
+  );
+};
+
+/** `theme.css`: the default accent at the default contrast, before the person's preferences. */
+export const editorThemeCss = (): string =>
+  [
+    "/* Made from the editor's colour system by lib/editor-theme.ts: `pnpm --filter @ultrapaint/web theme` writes it again. */\n",
+    editorColorsCss(DEFAULT_ACCENT, EDITOR_CONTRAST.default, DEFAULT_SELECTORS),
+  ].join("\n");

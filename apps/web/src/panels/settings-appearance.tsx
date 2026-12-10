@@ -1,30 +1,29 @@
 /**
- * Settings › Appearance: the editor's theme and accent, the canvas's grid, comments and wheel,
- * what a click on a component does, and the interface's text size, contrast, motion and how an
- * agent's work is marked. The person's, in every project, kept in the browser and drawn at once;
- * the designs keep their own look.
+ * Settings › Appearance: how the editor's own interface looks, its theme, accent and contrast,
+ * its text size, its motion and how an agent's work is marked. The person's, in every project,
+ * kept in the browser and drawn at once; the designs keep their own look, and the canvas's
+ * behaviour is Settings › Canvas.
  */
 import { Check } from "lucide-react";
 import type * as React from "react";
-import { Switch } from "@/components/ui/switch";
+import { useState } from "react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { NumberSlider } from "../components/number-slider.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { useCanvasGrid } from "../state/canvas-grid.ts";
-import { useComments } from "../state/comments.ts";
+import { EDITOR_CONTRAST } from "../lib/editor-theme.ts";
 import {
   ACCENTS,
   type Accent,
   type AgentsAtWork,
-  type ComponentClick,
   DEFAULT_PREFERENCES,
+  drawColors,
   type Motion,
   type Preferences,
-  type ScrollWheel,
   type TextSize,
   usePreferences,
 } from "../state/preferences.ts";
@@ -152,7 +151,7 @@ const ThemeCards = () => {
   );
 };
 
-/** The swatch's colour: each accent's primary as the light theme draws it (styles.css). */
+/** The swatch's colour: each accent's primary as the light theme draws it (lib/editor-theme.ts). */
 const SWATCH: Record<Accent, string> = {
   graphite: "bg-foreground",
   green: "bg-[oklch(0.5_0.13_150)]",
@@ -204,8 +203,35 @@ const AccentSwatches = () => {
   );
 };
 
+/** The contrast, the editor redrawn as it is dragged and the value kept once it is let go. */
+const ContrastSlider = () => {
+  const { accent, contrast } = usePreferences();
+  const [dragged, setDragged] = useState<number | null>(null);
+  return (
+    <NumberSlider
+      aria-label="Contrast"
+      className="w-full"
+      max={EDITOR_CONTRAST.max}
+      min={EDITOR_CONTRAST.min}
+      onCommit={(value) => {
+        setDragged(null);
+        usePreferences.getState().set("contrast", value);
+      }}
+      onDrag={(value) => {
+        setDragged(value);
+        drawColors(accent, value);
+      }}
+      surface="sidebar"
+      value={dragged ?? contrast}
+    />
+  );
+};
+
 /** A preference's reset, while it differs from its default. */
-const resetOf = <K extends keyof Preferences>(key: K, value: Preferences[K]) =>
+export const resetOf = <K extends keyof Preferences>(
+  key: K,
+  value: Preferences[K]
+) =>
   value === DEFAULT_PREFERENCES[key]
     ? undefined
     : () => usePreferences.getState().reset(key);
@@ -213,8 +239,6 @@ const resetOf = <K extends keyof Preferences>(key: K, value: Preferences[K]) =>
 export const AppearanceSection = () => {
   const preferences = usePreferences();
   const { set } = preferences;
-  const grid = useCanvasGrid((s) => s.visible);
-  const comments = useComments((s) => s.visible);
   return (
     <>
       <Group>
@@ -234,66 +258,17 @@ export const AppearanceSection = () => {
         >
           <AccentSwatches />
         </Row>
-      </Group>
-      <Group title="Canvas">
         <Row
-          description="Shows 8px cells; what you place snaps to them."
-          htmlFor="settings-grid"
-          setting="grid"
-          title="Show the grid"
+          description="How far text, edges and fills stand from the background."
+          layout="field"
+          onReset={resetOf("contrast", preferences.contrast)}
+          setting="contrast"
+          title="Contrast"
         >
-          <Switch
-            checked={grid}
-            id="settings-grid"
-            onCheckedChange={() => useCanvasGrid.getState().toggle()}
-          />
-        </Row>
-        <Row
-          description="Pins on the designs they’re left on."
-          htmlFor="settings-comments"
-          setting="comments"
-          title="Show comments"
-        >
-          <Switch
-            checked={comments}
-            id="settings-comments"
-            onCheckedChange={() => useComments.getState().toggleVisible()}
-          />
-        </Row>
-        <Row
-          description="Pinch and ⌘/Ctrl+wheel always zoom."
-          onReset={resetOf("scrollWheel", preferences.scrollWheel)}
-          setting="scroll-wheel"
-          title="Scroll wheel"
-        >
-          <Segmented<ScrollWheel>
-            aria-label="Scroll wheel"
-            onChange={(v) => set("scrollWheel", v)}
-            options={[
-              { label: "Pans", value: "pan" },
-              { label: "Zooms", value: "zoom" },
-            ]}
-            value={preferences.scrollWheel}
-          />
-        </Row>
-        <Row
-          description="In Components. The other is on the row’s right as you hover; a drag always places it."
-          onReset={resetOf("componentClick", preferences.componentClick)}
-          setting="component-click"
-          title="Clicking a component"
-        >
-          <Segmented<ComponentClick>
-            aria-label="Clicking a component"
-            onChange={(v) => set("componentClick", v)}
-            options={[
-              { label: "Opens it", value: "open" },
-              { label: "Inserts it", value: "insert" },
-            ]}
-            value={preferences.componentClick}
-          />
+          <ContrastSlider />
         </Row>
       </Group>
-      <Group title="Interface">
+      <Group>
         <Row
           description="The panels’ text. The canvas keeps its own zoom."
           onReset={resetOf("textSize", preferences.textSize)}
@@ -309,18 +284,6 @@ export const AppearanceSection = () => {
               { label: "Large", value: "large" },
             ]}
             value={preferences.textSize}
-          />
-        </Row>
-        <Row
-          description="Darker muted text and firmer edges."
-          htmlFor="settings-contrast"
-          setting="contrast"
-          title="Increase contrast"
-        >
-          <Switch
-            checked={preferences.contrast}
-            id="settings-contrast"
-            onCheckedChange={(on) => set("contrast", on)}
           />
         </Row>
         <Row

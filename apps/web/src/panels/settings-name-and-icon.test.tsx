@@ -112,7 +112,9 @@ describe("Settings › Name and icon (ADR 0005)", () => {
         "nav[aria-label='Settings sections'] button"
       ),
     ].map((b) => b.textContent);
-    expect(sections.slice(4, 6)).toEqual(["Name and icon", "Repository"]);
+    const first = sections.indexOf("Name and icon");
+    expect(sections[first - 1]).toBe("Shortcuts");
+    expect(sections[first + 1]).toBe("Repository");
   });
 
   it("saves the name when its field is left, and offers the folder's name for an empty one", async () => {

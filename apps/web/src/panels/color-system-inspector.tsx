@@ -10,7 +10,6 @@
  * colour or the contrast is drawn while it is dragged (`draftEdits`) and made once it is let go,
  * one undo step a change.
  */
-import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import {
   COLOR_TEMPLATES,
   type ColorFamily,
@@ -43,6 +42,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
+import { NumberSlider } from "../components/number-slider.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import {
@@ -196,41 +196,27 @@ const ColorChoice = ({
 const ContrastSlider = ({ system }: { system: ColorSystem }) => {
   const contrast = system.contrast ?? DEFAULT_CONTRAST;
   const [dragged, setDragged] = useState<number | null>(null);
-  const shown = dragged ?? contrast;
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <SliderPrimitive.Root
-        aria-label="Contrast"
-        className="min-w-0 flex-1"
-        max={CONTRAST.max}
-        min={CONTRAST.min}
-        onValueChange={(value) => {
-          const next = value as number;
-          setDragged(next);
-          preview({ ...system, contrast: next });
-        }}
-        onValueCommitted={(value) => {
-          setDragged(null);
-          if (value === contrast) {
-            draftEdits(null);
-          } else {
-            make({ ...system, contrast: value as number });
-          }
-        }}
-        step={1}
-        value={shown}
-      >
-        <SliderPrimitive.Control className="relative flex h-6 cursor-pointer touch-none items-center">
-          <SliderPrimitive.Track className="relative h-1 w-full rounded-full bg-foreground/15">
-            <SliderPrimitive.Indicator className="rounded-full bg-primary" />
-            <SliderPrimitive.Thumb className="size-3.5 rounded-full bg-foreground outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover" />
-          </SliderPrimitive.Track>
-        </SliderPrimitive.Control>
-      </SliderPrimitive.Root>
-      <span className="w-7 text-right font-body-small text-muted-foreground tabular-nums">
-        {shown}
-      </span>
-    </div>
+    <NumberSlider
+      aria-label="Contrast"
+      className="flex-1"
+      max={CONTRAST.max}
+      min={CONTRAST.min}
+      onCommit={(value) => {
+        setDragged(null);
+        if (value === contrast) {
+          draftEdits(null);
+        } else {
+          make({ ...system, contrast: value });
+        }
+      }}
+      onDrag={(value) => {
+        setDragged(value);
+        preview({ ...system, contrast: value });
+      }}
+      surface="popover"
+      value={dragged ?? contrast}
+    />
   );
 };
 

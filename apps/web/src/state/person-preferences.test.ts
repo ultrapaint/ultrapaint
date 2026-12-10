@@ -80,10 +80,10 @@ describe("the person's preferences in their profile (ADR 0004)", () => {
     expect(useTheme.getState().preference).toBe("light");
     expect(saves()).toEqual([{ theme: "light" }]);
     usePreferences.getState().set("accent", "orange");
-    usePreferences.getState().set("contrast", true);
+    usePreferences.getState().set("contrast", 60);
     await vi.advanceTimersByTimeAsync(1000);
     expect(saves().at(-1)).toMatchObject({
-      appearance: { accent: "orange", contrast: true },
+      appearance: { accent: "orange", contrast: 60 },
       theme: "light",
     });
     expect(saves()).toHaveLength(2);

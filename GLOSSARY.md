@@ -1114,8 +1114,9 @@ refactor and the board view left.
 - **Editor theme**: light, dark or the system's, the person's pick kept in the browser (ADR 0016;
   `state/theme.ts`); the editor's chrome only, never a design's theme.
 - **Preferences**: how the editor looks and behaves for the person, in every project, drawn on
-  the root as data attributes (ADR 0004; `state/preferences.ts`): the **accent**, the **text
-  size**, **increase contrast**, **motion**, the **scroll wheel**, **clicking a component**
+  the root as data attributes (ADR 0004; `state/preferences.ts`): the **accent** and the
+  **contrast** (from 20 to 100, 35 unless moved; the two make the chrome's colours, drawn as a
+  stylesheet, ADR 0013), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
   **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,
@@ -1124,7 +1125,7 @@ refactor and the board view left.
   `state/person-preferences.ts`), which carries them from one project's page to the next, and in
   the browser, which draws them before the server answers.
 - **Settings sections**: the dialog's pages under whose they are (ADR 0004;
-  `panels/settings-sections.ts`): **You** (General, Appearance, Chats, Shortcuts), **Project**
+  `panels/settings-sections.ts`): **You** (General, Appearance, Canvas, Chats, Shortcuts), **Project**
   (Name and icon, Repository, Design system, Review, Skills), **This computer** (Agents,
   Connections, About).
   The **settings search** finds a setting by its name or the words it is looked for by
