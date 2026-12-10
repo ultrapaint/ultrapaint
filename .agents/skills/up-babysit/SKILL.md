@@ -3,7 +3,7 @@ name: up-babysit
 description: Sweeps an open PR toward merged. Use when a PR needs watching, a red check fixed, or a merge once its gate is clear.
 metadata:
   pack: epicparty/skills
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # Babysit
@@ -57,7 +57,7 @@ Three dispositions, one per finding:
 
 - **Fix** — the finding is correct and the change serves the PR's goal, even where it grows the diff, or it is a **small fix** (`/up` `## Vocabulary`).
 - **Push back** — the finding is wrong, already handled elsewhere, or asks for work this PR never claimed. Reply in the thread with the reasoning and leave it unresolved: overruling a reviewer is the reviewer's call.
-- **Defer** — correct, but it serves another goal and is larger than a small fix. Say so in the thread reply and add it to the PR body under **Found in passing**; the user decides whether it becomes a story.
+- **Defer** — correct, but it serves another goal and is larger than a small fix. Say so in the thread reply and add it to the PR body under **Found in passing**; the user settles it before the merge.
 
 Weigh a human reviewer above a bot — bots flag style they lack the context to judge. Correctness outranks both: a bot that finds a real bug gets a fix.
 
@@ -105,7 +105,7 @@ Its findings, in review threads or PR comments, go through steps 4 and 5 like an
 
 - **Substantial** means the diff changes architecture or core logic: a module boundary, a schema or migration, auth and permissions, a shared package other code depends on, the rules of a domain flow. Copy, styling, docs and test-only changes are not substantial.
 - **Requested without asking** when the user asked for an external review, or for a deep or deeper review.
-- **Otherwise asked once.** For a substantial change, ask the user once per PR whether they want an external review, and from which reviewer when more than one is enabled. Record the answer in the PR body, so a later sweep reads it rather than asking again. A change that is not substantial gets no ask. Under [`/up-deliver`](../up-deliver/SKILL.md) nobody is there to answer, so a substantial change gets its external review without asking, within the caps.
+- **Otherwise asked once.** For a substantial change, ask the user once per PR whether they want an external review, and from which reviewer when more than one is enabled. Record the answer in the PR body, so a later sweep reads it rather than asking again. A change that is not substantial gets no ask. Under [`/up-orchestrate`](../up-orchestrate/SKILL.md) nobody is there to answer, so a substantial change gets its external review without asking, within the caps.
 - **One big review of each requested kind.** Request it once our review's findings are fixed and pushed, so it reads the shape that will merge. A later push earns another only when that push is substantial on its own — a rebase whose conflicts touched architecture or core logic, for example — and only within that kind's cap.
 - **A security review** is for a change to auth, permissions or secrets themselves, not to code beside them. Spend its cap by how sensitive the code is: a later push earns another only when it touches that code again.
 
@@ -122,8 +122,9 @@ Take a fresh read **after** your last push — a gate judged on state from befor
 - no check still running
 - no unresolved thread, and no reviewer sitting on changes-requested
 - every **open question** in the PR body has an answer — a call that is the user's is theirs to take while the diff is open, and this merge is what closes that window
-- a **one-way door** — the PR body's **Merge danger** — has the user's word. A user who started this route or this sweep, here in this session, gave it; under `/up-deliver` nobody did, so it is a [go/no-go](../up-deliver/SKILL.md#what-earns-a-gono-go): move it to an open question in the PR body, and the line above holds the gate
-- every open question is labelled as one in the PR body. Read **Found in passing** and your replies about this PR for calls filed elsewhere: a **security gap**, a **sibling**, the change's own follow-through, a part of the story the work left out, and any choice you left to the user other than whether a finding becomes a story (`/up` `## Vocabulary`). Move each one to an open question in the PR body, and the open-question line holds the gate
+- a **one-way door** — the PR body's **Merge danger** — has the user's word. A user who started this route or this sweep, here in this session, gave it; under `/up-orchestrate` nobody did, so it is a [go/no-go](../up-orchestrate/SKILL.md#what-earns-a-gono-go): move it to an open question in the PR body, and the line above holds the gate
+- every open question is labelled as one in the PR body. Read **Found in passing** and your replies about this PR for calls filed elsewhere: a **security gap**, a **sibling**, the change's own follow-through, a part of the story the work left out, and any other choice you left to the user (`/up` `## Vocabulary`). Move each one to an open question in the PR body, and the open-question line holds the gate
+- every finding under **Found in passing** is settled (`/up` `## Vocabulary`): one by one in the user's answer, or all at once by **As you recommend** — from the user's answer, the prompt that started this run, or the **Found in passing** setting. Write each settlement beside its finding in the PR body, and land the fixes it puts on this branch before you merge
 - every **automatic** reviewer has reviewed **that head SHA** — its run finished there, and not as **no review** (step 8) — and every finding it raised carries a disposition. No review there with its cap spent holds the gate: report it, and the user decides whether to merge without it
 - the requested kinds are settled (step 8), and every external review requested has landed; merging while one is still running throws away quota you spent
 - code-review findings fixed or dispositioned
@@ -150,11 +151,11 @@ A merged PR is not yet a shipped one. [`/up-ship`](../up-ship/SKILL.md) runs the
 - **The PR's history is append-only, except for a rebase onto the base.** Review fixes land as new commits, because amend and force-push move ground the reviewer is standing on. A conflict with the base is the one rewrite: rebase onto `origin/<base>` by `/up`'s [`GIT.md`](../up/GIT.md) `## Catching up with the default branch`, and never merge the base into the branch.
 - **Checks are evidence.** Make the code satisfy them, and leave workflow files, required-check settings, and `continue-on-error` flags as they are — editing the gate to pass it forfeits the only signal the PR has.
 - **Reviews get answered.** Dismissing a review or approving the PR yourself is the human's call, in every case.
-- **The story's goal is the PR's scope, and a small fix rides along.** A finding the goal needs is a fix, and so is a **small fix**. A larger finding that serves another goal is deferred under **Found in passing**, and the user decides whether it becomes a story.
+- **The story's goal is the PR's scope, and a small fix rides along.** A finding the goal needs is a fix, and so is a **small fix**. A larger finding that serves another goal is deferred under **Found in passing**, and the user settles it before the merge.
 
 ## Settings
 
-This skill reads two settings `/up` `## Settings` defines — **Full suite** at § 6 and **Merge strategy** at § 9 — and one of its own, **External reviewers** at § 8. It runs, merges and requests what they name, so it asks for each one that is missing. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
+This skill reads two settings `/up` `## Settings` defines — **Full suite** at § 6 and **Merge strategy** at § 9 — and one of its own, **External reviewers** at § 8. It runs, merges and requests what they name, so it asks for each one that is missing. A third `/up` setting, **Found in passing** at § 9, it reads when it is set and never asks for: unset, it is **Ask me**. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
 
 1. **The settings home.** The `## Agent skills` block of the root `AGENTS.md` — or `CLAUDE.md`, whichever the project has — names where `up-*` settings live and in what form. With neither file present, first ask which to create, recommending `AGENTS.md`, which most agents read. With no such line, ask the user where to keep them, the default first:
    - **`docs/agents/<topic>.md`** (default) — one Markdown file per topic, one `##` heading per setting, named as the setting. Other headings in the file are the project's own notes.

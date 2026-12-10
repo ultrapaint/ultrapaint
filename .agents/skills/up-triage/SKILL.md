@@ -3,7 +3,7 @@ name: up-triage
 description: Judges one existing issue — still viable, decided enough, labelled right — and ends in one verdict. Use when asked whether a story is still worth building, is decided enough to build, or is mislabelled.
 metadata:
   pack: epicparty/skills
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Triage
@@ -143,7 +143,7 @@ Close ruled out: the premise holds. Needs info and Split ruled out: nothing only
 
 A run that stops before § 5 — no tracker, an issue it cannot read — keeps the header with what it could read, says under `### Verdict — none` where it stopped and why, and ends with **Your turn**.
 
-Under a **Ready** verdict — or a **Settle** that leaves the story ready — **Your turn** also offers to queue it, where `/up-deliver`'s **Ready signal** is set to a board column or a label: *"Say **queue** and I move it to `Queued` so `/up-deliver` picks it up."* Without that setting, or with it at **None**, offer nothing.
+Under a **Ready** verdict — or a **Settle** that leaves the story ready — **Your turn** also offers to queue it, where `/up-orchestrate`'s **Ready signal** is set to a board column or a label: *"Say **queue** and I move it to `Queued` so `/up-orchestrate` picks it up."* Without that setting, or with it at **None**, offer nothing.
 
 Sections earn their size from the story. A `Premise — viable` line with three citations is a complete section, and an empty `Decisions` table under a `Ready` verdict says the body has nothing left to grade.
 
@@ -174,7 +174,7 @@ Nothing above wrote. When the user takes the verdict:
 - **A title change** § 4 proposed: on GitHub, `gh issue edit <n> --title`.
 - **Queue**, only on the user's explicit yes to that offer: set the **Ready signal** — move the card to its column per `/up`'s [`BOARD.md`](../up/BOARD.md), or add its label. Their yes is them queuing it; never queue on a bare **apply**.
 - **The triage note goes on the issue as a comment** — the verdict, the premise findings and the label delta — so the next agent reading the comments finds the judgement where the story lives.
-- **Every comment triage posts opens with the `**Triage note, written by an agent**` line.** It goes out under the user's own login, so the marker is what tells a reader — and [`/up-deliver`](../up-deliver/SKILL.md) § 6, which takes a comment from someone with write access as an answer — that no person wrote it.
+- **Every comment triage posts opens with the `**Triage note, written by an agent**` line.** It goes out under the user's own login, so the marker is what tells a reader — and [`/up-orchestrate`](../up-orchestrate/SKILL.md) § 6, which takes a comment from someone with write access as an answer — that no person wrote it.
 
 On GitHub, `gh issue edit <n> --add-label … --remove-label …`, `gh issue comment` and `gh issue close --comment`. On another tracker, the way the **Tracker** setting describes.
 
@@ -196,4 +196,4 @@ This skill reads three settings, all defined in `/up` `## Settings` together wit
 - **Labels** at § 4.
 - **Scopes** at § 4, read when set: without it, the title check is skipped.
 
-It also reads `/up-deliver`'s **Ready signal** at § 6 when it is set, to offer queuing a ready story, and never asks for it.
+It also reads `/up-orchestrate`'s **Ready signal** at § 6 when it is set, to offer queuing a ready story, and never asks for it.

@@ -3,7 +3,7 @@ name: up-to-pr
 description: Opens a pull request from a committed branch, carrying its suite report and issue link. Use when a branch is ready for review.
 metadata:
   pack: epicparty/skills
-  version: 0.4.0
+  version: 0.5.0
 ---
 
 # To PR
@@ -58,7 +58,7 @@ Read the **Scopes** setting when it is set, and the **Merge strategy** setting n
 - **What it does** — the change, at the level of behaviour rather than file-by-file. A reviewer reads this to know where to look. Where the change has a shape — a call path, a component tree, a file layout — show it in the smallest picture that makes the point ([`PICTURES.md`](PICTURES.md)).
 - **What to look at** — the decision you are least sure of, the trade-off you made, the file that carries the risk. This is the section that gets you a useful review instead of an approval. Label as **Open question** each call that is the user's (`/up` `## Vocabulary`) — one you made for them and would change on their word, or one you left to them; `/up-babysit` holds the merge until each has an answer, so one left unlabelled ships as decided.
 - **Merge danger** — two lines. **Door**: **two-way** when a revert undoes the merge, **one-way** when it cannot — a migration that drops or rewrites data, mail or a charge to real users, a public API or stored format others will build on in the meantime; name what makes it one-way. **Blast radius**: the one fact this change is safe because of, with its evidence, from `/up-code-review`'s Spec report, and what breaks, for whom, if that fact is false.
-- **Found in passing** — each **small fix** the branch carries, named by commit, and each larger finding left for the user to make a story of (`/up` `## Vocabulary`). Leave the heading out when there is neither.
+- **Found in passing** — each **small fix** the branch carries, named by commit, and each larger finding, for the user to settle before the merge (`/up` `## Vocabulary`). Leave the heading out when there is neither.
 - **The suite report** — the command you ran, the SHA, and the result. Say plainly when it could not run. Leave it out when CI runs the suite.
 - **The proof** — from `/up-implement`'s hand-off: each numbered user story with its evidence from the running product, each one inconclusive or still to check by hand, and a measured target's table. Where the change alters what a person sees or what a run prints, show it **before and after**: a screenshot first, where the change is visual and the environment can take one, a command's output or a test going red then green next. Leave it out when the branch has no story, such as a refactor proven by its tests.
 - **The issue link** from step 2.
@@ -81,7 +81,7 @@ Done when the PR is open, non-draft, based correctly, linked to its issue, and t
 
 - **A PR body is a summary, never a substitute.** The commits are the record that reaches the default branch; when the body is the only place something is explained, the explanation is in the wrong place.
 - **The suite report names a commit.** A report without a SHA reads as reassurance rather than evidence, and where CI does not run the suite it is the only evidence the PR has.
-- **The story's goal is the PR's scope.** Work you notice that the goal needs lands as a commit, and step 3 runs again on the new head. A **small fix** lands as a commit too, even when the goal does not need it. Anything larger goes under **Found in passing**, and the user decides whether it becomes a story. A **sibling** of the defect the branch fixes goes in the body as an **open question**, for the user to answer before the merge (`/up` `## Vocabulary`).
+- **The story's goal is the PR's scope.** Work you notice that the goal needs lands as a commit, and step 3 runs again on the new head. A **small fix** lands as a commit too, even when the goal does not need it. Anything larger goes under **Found in passing**, and the user settles it before the merge. A **sibling** of the defect the branch fixes goes in the body as an **open question**, for the user to answer before the merge (`/up` `## Vocabulary`).
 
 ## Settings
 

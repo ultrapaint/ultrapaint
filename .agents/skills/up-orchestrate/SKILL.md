@@ -1,21 +1,21 @@
 ---
-name: up-deliver
-description: Delivers the stories you marked to start — in sequence in this thread, or across parallel workers — and prints where each one stands. Run it bare to coordinate the queue, or with one issue to deliver that story.
+name: up-orchestrate
+description: Orchestrates the stories you marked to start — in sequence in this thread, or across parallel workers — and prints where each one stands. Run it bare to coordinate the queue, or with one issue to deliver that story.
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.5.0
+  version: 0.6.0
 ---
 
-# Deliver
+# Orchestrate
 
 Takes stories from ready to deployed with nobody driving each step. It has two roles, chosen by how it is run:
 
 | Run | Role |
 | --- | --- |
-| `/up-deliver` | **Coordinator** over the stories the **Ready signal** marks |
-| `/up-deliver SHOP-1 SHOP-7` — two or more issues | **Coordinator** over exactly those. Naming a story on the run is the intent, so the **Ready signal** is skipped |
-| `/up-deliver SHOP-1` — one issue | **Worker** on that story, in this checkout. It is what the coordinator starts in each thread, and what you run by hand |
+| `/up-orchestrate` | **Coordinator** over the stories the **Ready signal** marks |
+| `/up-orchestrate SHOP-1 SHOP-7` — two or more issues | **Coordinator** over exactly those. Naming a story on the run is the intent, so the **Ready signal** is skipped |
+| `/up-orchestrate SHOP-1` — one issue | **Worker** on that story, in this checkout. It is what the coordinator starts in each thread, and what you run by hand |
 
 The coordinator reconciles what is in flight, reads the queue for questions before work starts, delivers the free stories the way the **Orchestration** setting says, and prints one table. A **worker** claims one story and walks [`/up-implement`](../up-implement/SKILL.md) → [`/up-to-pr`](../up-to-pr/SKILL.md) → [`/up-ship`](../up-ship/SKILL.md).
 
@@ -31,7 +31,7 @@ Read the **Tracker**, **Ready signal**, **Orchestration** and **Checkout** setti
 One invocation is one **beat**. Under **In sequence**, the beat lasts until the queue runs dry. Under either parallel option, the beat starts what it may, prints the table and ends, and the cadence is yours:
 
 ```
-/loop 10m /up-deliver
+/loop 10m /up-orchestrate
 ```
 
 A beat carries nothing between beats. Every beat re-derives its picture from the tracker, the branches and the open PRs, so ten beats or one, a crash between them or a week, the answer is the same.
@@ -95,8 +95,8 @@ Done when every queued story is free, or named with the signal that held it.
 ### 4. Deliver, per Orchestration
 
 - **In sequence, in this thread** — before the first claim, run the worker's [§ 1 check](#1-check-this-checkout) on this checkout: a dirty checkout stops the beat before a claim, not after. Then take the first free story, run the [worker](#the-worker) on it here, then come back to step 3. Stop when nothing is free, or when a story ends with items under `/up-ship`'s **Your turn**: the checkout waits for their answers, so the run ends on its report — unless the user told this run to carry on past them, and then the checkout switches back and the items go to the run's report.
-- **Parallel threads it starts** — count the stories in flight. For each free story, up to the setting's most workers at once: [claim it](#2-claim-it) in the name of the thread it is about to start, then start that thread with the harness's thread tool, running `/up-deliver <issue>` in a checkout of the kind the **Checkout** setting gives a new story. Name each thread after its story, so the user can find it. The brief adds no cleanup of its own: the thread's end — its checkout removed, the thread settled — is [`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)'s, on an empty **Your turn** only.
-- **Parallel, started by you** — start nothing. Name each free story beside a free checkout of a kind the **Checkout** setting lists, so the user can run `/up-deliver <issue>` there.
+- **Parallel threads it starts** — count the stories in flight. For each free story, up to the setting's most workers at once: [claim it](#2-claim-it) in the name of the thread it is about to start, then start that thread with the harness's thread tool, running `/up-orchestrate <issue>` in a checkout of the kind the **Checkout** setting gives a new story. Name each thread after its story, so the user can find it. The brief carries the **Found in passing** choice the run's prompt made, where it made one (`/up` `## Settings`). The brief adds no cleanup of its own: the thread's end — its checkout removed, the thread settled — is [`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)'s, on an empty **Your turn** only.
+- **Parallel, started by you** — start nothing. Name each free story beside a free checkout of a kind the **Checkout** setting lists, so the user can run `/up-orchestrate <issue>` there.
 
 Under **Parallel threads it starts**, a harness without a thread tool falls back to **Parallel, started by you** for this beat, and says so.
 
@@ -193,7 +193,7 @@ Two things earn a question, and each has exactly one surface.
 
 **A question about the spec** → the **issue**. The story is ambiguous, contradicts itself, or never decided something the build turns on. That is a defect in the spec, so the answer belongs where the spec lives. Add the discovery label for an unmade decision or the info label for a missing fact. Never open a PR to carry a spec question: a PR is where work is reviewed, never where it is proposed.
 
-**A go/no-go on the work** → the **PR**. Take the branch to a normal reviewable PR through `/up-to-pr`, then ask in a comment on it. Nobody can answer *is this safe to run* without the diff in front of them. An **open question** in the PR body takes the same surface: `/up-babysit` holds the merge until it has an answer, so ask it on the PR when the gate stops on it, then park.
+**A go/no-go on the work** → the **PR**. Take the branch to a normal reviewable PR through `/up-to-pr`, then ask in a comment on it. Nobody can answer *is this safe to run* without the diff in front of them. An **open question** in the PR body, and a finding under **Found in passing** not yet settled, take the same surface: `/up-babysit` holds the merge until each has an answer, so ask it on the PR when the gate stops on it, then park.
 
 Either way, one comment opening with the literal line `**A worker needs a decision**`, then the single question, the options, your recommendation, and what you will do if no answer comes. That first line is how the coordinator finds the question and tells a reply from silence.
 
@@ -221,7 +221,7 @@ A parked story is resumed by whichever worker next claims it, on the story's bra
 ## Guardrails
 
 - **A worker decides how, never what.** Every implementation call is yours to make and record. What the product should do was decided in the story.
-- **You never set the Ready signal on a story the user did not mark.** That gate is the user's, and a skill that queues its own work has removed the only control the gate exists to give. The one write is the return in § 1: a story the user marked, whose claim produced nothing.
+- **You never set the Ready signal on a story the user did not mark.** That gate is the user's, and a skill that queues its own work has removed the only control the gate exists to give. Two writes are the exceptions: the return in § 1, of a story the user marked whose claim produced nothing, and a story filed under **As you recommend**, which is the user's mark (`/up` `## Vocabulary`).
 - **The tracker is the state.** Anything that exists only in this context is gone when this session ends — a decision, a park, a failure reason all get written to the issue or the PR.
 - **A dirty checkout is evidence, not a chore.** It is the one thing here you never fix.
 - **Cut from `origin/<default>` every time.** Parallel workers all aim at one moving default branch. A branch that falls into conflict with it is rebased by the `/up-babysit` sweeps that `/up-ship` runs.
@@ -230,7 +230,7 @@ A parked story is resumed by whichever worker next claims it, on the story's bra
 
 ## Settings
 
-This skill reads two settings `/up` `## Settings` defines — **Tracker** and **Checkout** — and two of its own, **Ready signal** and **Orchestration**. It claims stories and starts work, so it asks for each one that is missing. It reads **Labels** and **Scopes** at the coordinator's § 3 when they are set, and asks for **Labels** only when it is about to write a label — the discovery or info label at an escalation. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
+This skill reads two settings `/up` `## Settings` defines — **Tracker** and **Checkout** — and two of its own, **Ready signal** and **Orchestration**. It claims stories and starts work, so it asks for each one that is missing. It reads **Labels** and **Scopes** at the coordinator's § 3, and **Found in passing** at § 4, when they are set, and asks for **Labels** only when it is about to write a label — the discovery or info label at an escalation. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
 
 1. **The settings home.** The `## Agent skills` block of the root `AGENTS.md` — or `CLAUDE.md`, whichever the project has — names where `up-*` settings live and in what form. With neither file present, first ask which to create, recommending `AGENTS.md`, which most agents read. With no such line, ask the user where to keep them, the default first:
    - **`docs/agents/<topic>.md`** (default) — one Markdown file per topic, one `##` heading per setting, named as the setting. Other headings in the file are the project's own notes.
@@ -251,7 +251,7 @@ Topic `delivery`. Question: *How do you mark a story you want started now?*
 | **A label** | The label's name, such as `agent-queue` | The project has no board |
 | **None** | — | Stories are named on the run, every time |
 
-The signal says **you want this started now**, which is intent. A ready label says the story is specified well enough to build, which is a property of the story. Keep them apart, so a story can be honestly ready and still not wanted yet: a ready label is never the signal. Only a human sets the signal — a skill sets it only on their explicit yes (`/up-triage` offers it on a ready story), or returns it (§ 1) — and naming stories on the run skips it.
+The signal says **you want this started now**, which is intent. A ready label says the story is specified well enough to build, which is a property of the story. Keep them apart, so a story can be honestly ready and still not wanted yet: a ready label is never the signal. Only a human sets the signal — a skill sets it only on their explicit yes (`/up-triage` offers it on a ready story), files a story under their **As you recommend**, or returns it (§ 1) — and naming stories on the run skips it.
 
 ### Orchestration
 

@@ -13,5 +13,5 @@ One kind ([ADR 0026](../adr/0026-work-lands-through-a-pull-request-from-a-worktr
 | --- | --- | --- | --- |
 | T3 worktree | A path under `~/.t3/worktrees/ultrapaint/` | Made by T3, whose setup script runs `pnpm install --frozen-lockfile --prefer-offline`. The work's branch, named to the standard, is cut in it from `origin/main` (`git switch -c <branch> origin/main`). | Stop any `pnpm dev` this thread started, by its own process group (`kill -INT -- -<pgid>`), never by name. Delete the merged branch on GitHub. Then ask the person: **Delete the worktree** in T3, or **Keep it**. |
 
-A worker that `/up-deliver` starts in parallel gets a T3 worktree: a new thread in worktree mode
+A worker that `/up-orchestrate` starts in parallel gets a T3 worktree: a new thread in worktree mode
 from `origin/main`.

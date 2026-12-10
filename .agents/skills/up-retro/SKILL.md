@@ -1,10 +1,10 @@
 ---
 name: up-retro
-description: Looks back over a session — the current one, a named one, or the stories a /up-deliver run parked — for what would make the next one go better, and proposes each fix on the rung that holds it.
+description: Looks back over a session — the current one, a named one, or the stories a /up-orchestrate run parked — for what would make the next one go better, and proposes each fix on the rung that holds it.
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.2.1
+  version: 0.3.0
 ---
 
 # Retro
@@ -17,7 +17,7 @@ A retro reads until § 4, and every proposal is the user's to take.
 
 ## 1. Read the sessions
 
-The argument names what to look back on: a thread, a transcript, a PR, a story, or a `/up-deliver` run. With none, the current session. After a `/up-deliver` run, the stories it **parked** come first, because something went wrong there, then about one in five of the rest.
+The argument names what to look back on: a thread, a transcript, a PR, a story, or a `/up-orchestrate` run. With none, the current session. After a `/up-orchestrate` run, the stories it **parked** come first, because something went wrong there, then about one in five of the rest.
 
 Read **primary sources**: the transcript, where the harness keeps one on this machine (Claude Code under `~/.claude/projects/`, Codex under `~/.codex/sessions/`) — only the log of each session named, the current one when none is, and never another project's logs unless the user asks; the PR's checks, review threads and findings; the issue's comments; the commits. A summary of a session — a hand-off document, a report — is a secondary source: use it where it is all there is, and say so.
 

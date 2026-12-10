@@ -12,11 +12,11 @@ The skills name a board's statuses by **stage**. The **Tracker** setting maps ea
 | **Triage** | Not evaluated, or waiting on the reporter or on a decision | The board's automation on add, then projected from the labels |
 | **Backlog** | Prioritised, not started | Projected from the labels |
 | **Ready** | Fully specified | Projected from the labels |
-| **Queued** | Wanted now: a worker may claim it. Only where the **Ready signal** is this board column (`/up-deliver`) | **The user**, by hand. A skill only returns a story there (see Rules) |
-| **Building** | Being built, validated and self-reviewed on a branch | `/up-implement` § 1, or the `/up-deliver` claim |
+| **Queued** | Wanted now: a worker may claim it. Only where the **Ready signal** is this board column (`/up-orchestrate`) | **The user**, by hand. A skill only returns a story there (see Rules) |
+| **Building** | Being built, validated and self-reviewed on a branch | `/up-implement` § 1, or the `/up-orchestrate` claim |
 | **Review** | PR open, awaiting CI and review | `/up-to-pr` § 5, and the board's automation where it watches linked PRs |
 | **Shipping** | Merged; deploy running, awaiting its receipt | `/up-ship` § 1 |
-| **Parked** | Optional. A worker stopped on a question; its branch or PR holds the work | `/up-deliver`, at the park |
+| **Parked** | Optional. A worker stopped on a question; its branch or PR holds the work | `/up-orchestrate`, at the park |
 | **Done** | Closed | The board's automation on close |
 
 A board without some of these stages skips them, and the skills write nothing for a stage it lacks. Without **Parked**, a parked story keeps the stage it had, and its question label and comment are what mark it.
@@ -45,8 +45,8 @@ The triage label outranks a priority deliberately. The two co-occur on real issu
 - **When creating an issue, leave the status alone.** The automation adds the item asynchronously, so anything set in the same breath as the create races it and silently does nothing. Get the labels right instead; the board catches up on its own.
 - **When filing an idea, create a draft on the board, never an issue.** A draft is the one item you add by hand, because no automation can. An add automation may still write Triage on it, asynchronously, so `board_idea` below sets Ideas and re-reads until it holds.
 - **When labels move an issue along**, set the new stage in the same pass. By then the item exists.
-- **Only the user queues a story.** No skill puts an issue in Queued that the user did not put there. A user's explicit yes to a skill's offer — `/up-triage` offers it on a ready story — is the user queuing it. An agent that queues its own work has removed the control the gate exists to give. The one write a skill makes is a **return**: a story the user queued, whose claim produced no branch and no PR, goes back to Queued once its worker is gone (`/up-deliver` § 1). The user wanted it started, and a worker that died does not cancel that.
-- **A claim is a comment, not a status.** A status records no owner, and two workers can both write Building and both read it back. The lock is the claim comment of `/up-deliver`'s [worker § 2](../up-deliver/SKILL.md#2-claim-it), posted and read back before the branch is cut; Building is written once that claim is won, and only shows it.
+- **Only the user queues a story.** No skill puts an issue in Queued that the user did not put there. A user's explicit yes to a skill's offer — `/up-triage` offers it on a ready story — is the user queuing it. An agent that queues its own work has removed the control the gate exists to give. The one write a skill makes is a **return**: a story the user queued, whose claim produced no branch and no PR, goes back to Queued once its worker is gone (`/up-orchestrate` § 1). The user wanted it started, and a worker that died does not cancel that.
+- **A claim is a comment, not a status.** A status records no owner, and two workers can both write Building and both read it back. The lock is the claim comment of `/up-orchestrate`'s [worker § 2](../up-orchestrate/SKILL.md#2-claim-it), posted and read back before the branch is cut; Building is written once that claim is won, and only shows it.
 - **Review when the PR opens**, not after CI goes green: Review covers "PR open, awaiting CI and review", so an amber build belongs there too. The write may agree with an automation that already made it; it costs one call and covers a PR opened without a link.
 - **Shipping immediately *before* the merge**, not after. The merge closes the issue, and a close automation then writes Done; a later Shipping write would land on top of Done and stick, because that trigger is spent.
 - **Never set Done by hand**, except when reconciling: moving an issue you have just read as **closed** confirms rather than asserts. Setting Done on anything else only masks whether the issue actually closed.
@@ -66,7 +66,7 @@ The triage label outranks a priority deliberately. The two co-occur on real issu
 Read every card and move each one whose stage no longer matches what exists. Take the first rule that applies:
 
 1. **The issue is closed**: Done.
-2. **Building, Review, Shipping or Parked**: the in-flight table in [`/up-deliver`](../up-deliver/SKILL.md) `### 1. Reconcile what is in flight` — a branch, a PR, a merge.
+2. **Building, Review, Shipping or Parked**: the in-flight table in [`/up-orchestrate`](../up-orchestrate/SKILL.md) `### 1. Reconcile what is in flight` — a branch, a PR, a merge.
 3. **Triage, Backlog or Ready**: the label table above.
 4. **Queued, or a draft in Ideas**: leave it. Both are the user's own moves.
 
