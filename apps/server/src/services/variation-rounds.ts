@@ -9,27 +9,42 @@
  * The rounds are the server's while it runs, told to the editor as they change; a round whose
  * takes all came in is forgotten when its turn ends, and one with a failed take when the thing's
  * next round begins (Try again).
+ *
+ * A round starts from this design, a different layout or a fresh start (its distance). At
+ * Different and Fresh the task carries the thing's content brief; at Fresh each copy holds the
+ * thing emptied, its id, type and size alone, so the take is drawn from the brief.
  */
+import { familyOf } from "@ultrapaint/contracts/canvas-layout";
 import { componentOfDoc } from "@ultrapaint/contracts/components";
 import type { DesignNode, PageDocument } from "@ultrapaint/contracts/document";
 import { BadRequest, Conflict, NotFound } from "@ultrapaint/contracts/errors";
 import type { Page } from "@ultrapaint/contracts/pages";
 import {
+  startRefusal,
   type TakeState,
   takeNameOf,
+  type VariationDistance,
+  type VariationKeep,
   type VariationRound,
   type VariationTarget,
 } from "@ultrapaint/contracts/variations";
+import {
+  contentBrief,
+  emptiedForFresh,
+} from "@ultrapaint/design-document/content-brief";
 import { serialise } from "@ultrapaint/design-document/factories";
 import {
   canvasOfDoc,
   findNode,
   isPageFile,
+  isRecord,
+  nodeLabel,
 } from "@ultrapaint/design-document/tree";
 import { plural } from "@ultrapaint/shared/text";
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { EventBus } from "../events.ts";
 import { makeId } from "../ids.ts";
+import { messageOf } from "./document-file.ts";
 import { DocumentService } from "./documents.ts";
 import type { EditFailure } from "./edit.ts";
 import { PagesService } from "./pages.ts";
@@ -53,15 +68,22 @@ interface Copy {
 interface Round {
   readonly canvas: string;
   readonly copies: Copy[];
+  readonly distance?: VariationDistance | undefined;
   readonly id: string;
+  readonly keep?: VariationKeep | undefined;
   readonly target: VariationTarget;
   readonly thread: string;
   readonly vary?: string | undefined;
 }
 
-/** A round asked for: how many takes of which thing, in which chat, and what should vary. */
+/**
+ * A round asked for: how many takes of which thing, in which chat, from how far (this design
+ * when left out), keeping what (the system), and what should vary.
+ */
 export interface RoundRequest {
   readonly count: number;
+  readonly distance?: VariationDistance | undefined;
+  readonly keep?: VariationKeep | undefined;
   readonly target: VariationTarget;
   readonly thread: string;
   readonly vary?: string | undefined;
@@ -69,6 +91,8 @@ export interface RoundRequest {
 
 /** What a round began with: the thing, and the working copies the task names. */
 export interface RoundStart {
+  /** The thing as words, at Different and Fresh; null at this design. */
+  readonly brief: string | null;
   readonly copies: readonly {
     readonly doc: string;
     readonly file: string;
@@ -95,8 +119,56 @@ const roundOf = (round: Round): VariationRound => ({
     ...(c.variation !== undefined && { variation: c.variation }),
   })),
   thread: round.thread,
+  ...(round.distance !== undefined && { distance: round.distance }),
+  ...(round.keep !== undefined && { keep: round.keep }),
   ...(round.vary !== undefined && { vary: round.vary }),
 });
+
+/** Why a round cannot start from where it asks to, or null when it can. */
+const startRefused = (thing: DesignNode, request: RoundRequest) =>
+  (request.distance ?? "this") !== "this" &&
+  (thing.type === "text" || thing.type === "image")
+    ? `${nodeLabel(thing)} is a ${thing.type}: its takes start from this design (leave start= out)`
+    : startRefusal(request);
+
+/**
+ * The thing's content brief where it is drawn: on its page, with the states of the page's
+ * family, or in its component's main tree.
+ */
+const briefOf = (
+  thing: DesignNode,
+  doc: string,
+  page: Page | null,
+  pages: readonly Page[]
+) => {
+  if (page !== null) {
+    return contentBrief(thing, {
+      name: page.name,
+      route: page.route,
+      states: familyOf(pages, page).flatMap((p) =>
+        p.state === undefined || p.id === page.id ? [] : [p.state]
+      ),
+    });
+  }
+  const component = componentOfDoc(doc);
+  return contentBrief(thing, component === null ? null : { component });
+};
+
+/** The node with this id in a parsed tree swapped for another; the rest as it was. */
+const swapped = (tree: unknown, id: string, node: DesignNode): unknown => {
+  if (Array.isArray(tree)) {
+    return tree.map((item) => swapped(item, id, node));
+  }
+  if (!isRecord(tree)) {
+    return tree;
+  }
+  if (tree.id === id && typeof tree.type === "string") {
+    return node;
+  }
+  return Object.fromEntries(
+    Object.entries(tree).map(([key, value]) => [key, swapped(value, id, node)])
+  );
+};
 
 export class VariationRounds extends Context.Service<
   VariationRounds,
@@ -204,25 +276,39 @@ export class VariationRounds extends Context.Service<
         return null;
       };
 
-      /** What a copy holds: a page's whole page, or the thing alone in a page of its own. */
+      /**
+       * What a copy holds: a page's whole page, or the thing alone in a page of its own; at
+       * Fresh, the thing in it emptied.
+       */
       const contentFor = Effect.fnUntraced(function* (
         target: VariationTarget,
-        thing: DesignNode
+        thing: DesignNode,
+        fresh: boolean
       ) {
+        const drawn = fresh ? emptiedForFresh(thing) : thing;
         if (isPageFile(target.doc)) {
           const file = yield* paths.resolve(
             yield* documents.fileOf(target.doc)
           );
-          return yield* fs
+          const text = yield* fs
             .readFileString(file)
             .pipe(
               Effect.mapError((error) =>
                 cannot(`${target.doc} cannot be read: ${error.message}`)
               )
             );
+          if (!fresh) {
+            return text;
+          }
+          const parsed = yield* Effect.try({
+            catch: (error) =>
+              cannot(`${target.doc} is not JSON: ${messageOf(error)}`),
+            try: () => JSON.parse(text) as unknown,
+          });
+          return serialise(swapped(parsed, target.node, drawn));
         }
         const holder: PageDocument = {
-          root: { children: [thing], id: HOLDER_ID, type: "page" },
+          root: { children: [drawn], id: HOLDER_ID, type: "page" },
           version: 1,
         };
         return serialise(holder);
@@ -244,8 +330,17 @@ export class VariationRounds extends Context.Service<
             message: `${HOLDER_ID} is the working copies' own id`,
           });
         }
+        const refused = startRefused(thing, input);
+        if (refused !== null) {
+          return yield* new BadRequest({ message: refused });
+        }
+        const distance = input.distance ?? "this";
         const list = yield* pages.list;
         const page = list.pages.find((p) => p.id === target.doc) ?? null;
+        const brief =
+          distance === "this"
+            ? null
+            : briefOf(thing, target.doc, page, list.pages);
         const canvas =
           page?.canvas ??
           canvasOfDoc(target.doc) ??
@@ -253,7 +348,7 @@ export class VariationRounds extends Context.Service<
           (componentOfDoc(target.doc) === null
             ? ""
             : (list.canvases[0]?.id ?? ""));
-        const content = yield* contentFor(target, thing);
+        const content = yield* contentFor(target, thing, distance === "fresh");
         const id = yield* makeId("round");
         yield* fs.makeDirectory(dir, { recursive: true }).pipe(
           Effect.andThen(
@@ -282,7 +377,9 @@ export class VariationRounds extends Context.Service<
         const round: Round = {
           canvas,
           copies,
+          distance: input.distance,
           id,
+          keep: input.keep,
           target,
           thread: input.thread,
           vary: input.vary,
@@ -306,6 +403,7 @@ export class VariationRounds extends Context.Service<
           threadId: input.thread,
         });
         return {
+          brief,
           copies: copies.map(({ doc, file }) => ({ doc, file })),
           page,
           round: roundOf(round),

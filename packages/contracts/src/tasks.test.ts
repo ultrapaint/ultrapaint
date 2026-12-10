@@ -177,6 +177,90 @@ describe("parseCommand", () => {
     });
   });
 
+  it("reads /variations's start= and keep= after the count, in either order (ADR 0021)", () => {
+    const fresh = {
+      _tag: "Variations",
+      count: 2,
+      distance: "fresh",
+      keep: "brand",
+      target: "notes.page.json#c_1",
+      vary: "the tone",
+    };
+    expect(
+      requestOf(
+        "/variations notes.page.json#c_1 2 start=fresh keep=brand the tone"
+      )
+    ).toEqual(fresh);
+    expect(
+      requestOf(
+        "/variations notes.page.json#c_1 2 keep=brand start=fresh the tone"
+      )
+    ).toEqual(fresh);
+    expect(
+      requestOf("/variations notes.page.json#c_1 start=different")
+    ).toEqual({
+      _tag: "Variations",
+      count: 3,
+      distance: "different",
+      target: "notes.page.json#c_1",
+    });
+  });
+
+  it("reads what should vary as it is, whatever word it begins with", () => {
+    expect(
+      requestOf("/variations notes.page.json#c_1 2 different colours")
+    ).toEqual({
+      _tag: "Variations",
+      count: 2,
+      target: "notes.page.json#c_1",
+      vary: "different colours",
+    });
+    // A word of the option's form after what should vary is part of it.
+    expect(
+      requestOf("/variations notes.page.json#c_1 bolder start=fresh")
+    ).toMatchObject({ vary: "bolder start=fresh" });
+  });
+
+  it("refuses a distance it does not know", () => {
+    expect(
+      parseCommand("/variations notes.page.json#c_1 start=far")
+    ).toMatchObject({
+      _tag: "Invalid",
+      message:
+        "start=far is no distance (write start=this, start=different or start=fresh)",
+    });
+  });
+
+  it("refuses a keep it does not know", () => {
+    expect(
+      parseCommand("/variations notes.page.json#c_1 start=fresh keep=all")
+    ).toMatchObject({
+      _tag: "Invalid",
+      message:
+        "keep=all is nothing a round keeps (write keep=system or keep=brand)",
+    });
+  });
+
+  it("refuses keep= without start=fresh", () => {
+    expect(
+      parseCommand("/variations notes.page.json#c_1 keep=brand start=different")
+    ).toMatchObject({
+      _tag: "Invalid",
+      message: "keep= goes only with start=fresh",
+    });
+    expect(
+      parseCommand("/variations notes.page.json#c_1 keep=system")
+    ).toMatchObject({ _tag: "Invalid" });
+  });
+
+  it("refuses an option written twice", () => {
+    expect(
+      parseCommand(
+        "/variations notes.page.json#c_1 start=fresh start=different"
+      )
+    ).toMatchObject({ _tag: "Invalid", message: "start= is written twice" });
+  });
+
   it("leaves a prompt that is no command of the editor's as it is", () => {
     expect(parseCommand("make the header blue")).toBeNull();
     expect(parseCommand("/review the diff")).toBeNull();
@@ -239,6 +323,20 @@ describe("the slash commands", () => {
         count: 2,
         target: "component:Card#root",
         vary: "the layout",
+      },
+      {
+        _tag: "Variations",
+        count: 3,
+        distance: "different",
+        target: "notes.page.json#c_1",
+        vary: "different colours",
+      },
+      {
+        _tag: "Variations",
+        count: 4,
+        distance: "fresh",
+        keep: "brand",
+        target: "notes.page.json#c_1",
       },
     ],
   };

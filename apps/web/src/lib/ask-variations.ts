@@ -83,15 +83,24 @@ export const freshAsk = (
 /** The popover's ask taken: it is open now. */
 export const askTaken = () => useAsk.setState({ request: null });
 
-/** The task for `takes` variations of a thing, `vary` saying what should vary. */
+/** Where a round starts from and what it keeps; this design, keeping the system, when left out. */
+export type StartFrom = Pick<VariationRound, "distance" | "keep">;
+
+/**
+ * The task for `takes` variations of a thing, `vary` saying what should vary, `start` where they
+ * start from.
+ */
 export const variationsTask = (
   target: VariationTarget,
   takes: number,
-  vary: string
+  vary: string,
+  { distance, keep }: StartFrom = {}
 ): VariationsTask => ({
   _tag: "Variations",
   count: takes,
   target: variationRefOf(target),
+  ...(distance !== undefined && distance !== "this" && { distance }),
+  ...(keep !== undefined && distance === "fresh" && { keep }),
   ...(vary.trim() !== "" && { vary: vary.trim() }),
 });
 
@@ -109,7 +118,7 @@ export const askForVariations = (
  */
 const askedAgain = new Set<string>();
 
-/** Asks the round's chat again for as many takes as failed, on Try again. */
+/** Asks the round's chat again for as many takes as failed, from where it started, on Try again. */
 export const tryAgain = async (round: VariationRound) => {
   if (askedAgain.has(round.id)) {
     return;
@@ -117,7 +126,7 @@ export const tryAgain = async (round: VariationRound) => {
   askedAgain.add(round.id);
   const sent = await runTaskIn(
     round.thread,
-    variationsTask(round, takesIn(round, "failed"), round.vary ?? "")
+    variationsTask(round, takesIn(round, "failed"), round.vary ?? "", round)
   );
   if (!sent) {
     askedAgain.delete(round.id);

@@ -11,6 +11,11 @@ import { CANVAS_ID_PATTERN } from "@ultrapaint/shared/node-ref";
 import { Schema } from "effect";
 import { DefineMode, SetupStepId } from "./design-system-setup.ts";
 import type { SlashCommand, ThreadPurpose } from "./threads.ts";
+import {
+  startRefusal,
+  VariationDistance,
+  VariationKeep,
+} from "./variations.ts";
 
 /** What the user typed after a command's argument, passed on to the agent as it is. */
 const Extra = Schema.optional(Schema.String);
@@ -101,16 +106,20 @@ export type SetupStepTask = typeof SetupStepTask.Type;
 export const MAX_TAKES = 4;
 export const DEFAULT_TAKES = 3;
 
-/**
- * `/variations`: `count` takes on a thing of the canvas, kept as its variations (ADR 0021), made
- * in working copies the server prepares. The thing is `<document>#<node>` (`variationRefOf`);
- * `vary` says what should vary, and the agent picks when it is absent.
- */
 /** The command a `Variations` task is written as. */
 export const VARIATIONS_COMMAND = "variations";
 
+/**
+ * `/variations`: `count` takes on a thing of the canvas, kept as its variations (ADR 0021), made
+ * in working copies the server prepares. The thing is `<document>#<node>` (`variationRefOf`);
+ * `vary` says what should vary, and the agent picks when it is absent. `distance` is where the
+ * takes start (`start=`, This design when absent), and `keep` what a Fresh round keeps (`keep=`,
+ * only with `start=fresh`, the design system when absent).
+ */
 export const VariationsTask = Schema.TaggedStruct("Variations", {
   count: Schema.Number,
+  distance: Schema.optional(VariationDistance),
+  keep: Schema.optional(VariationKeep),
   target: Schema.String,
   vary: Schema.optional(Schema.String),
 });
@@ -198,6 +207,83 @@ const canvasOfWord = (word: string) => (word === ROOT_CANVAS ? "" : word);
 const isSetupStep = Schema.is(SetupStepId);
 const isDefineMode = Schema.is(DefineMode);
 const isSyncSource = Schema.is(SyncSource);
+const isDistance = Schema.is(VariationDistance);
+const isKeep = Schema.is(VariationKeep);
+
+const START_OPTION = "start";
+const KEEP_OPTION = "keep";
+/** A word of `/variations` that sets an option: `start=fresh`. Any other word is what should vary. */
+const OPTION_RE = new RegExp(`^(${START_OPTION}|${KEEP_OPTION})=(.*)$`);
+
+/** What a `/variations`'s options set: its count, where its takes start, what they keep. */
+interface VariationOptions {
+  readonly count?: number;
+  readonly distance?: VariationDistance;
+  readonly keep?: VariationKeep;
+}
+
+/**
+ * One word of a `/variations` read as an option, given those read before it: what it sets, why it
+ * is refused, or null when it is none and what should vary begins there.
+ */
+const optionOf = (
+  word: string,
+  read: VariationOptions
+): VariationOptions | { readonly invalid: string } | null => {
+  if (read.count === undefined && COUNT_RE.test(word)) {
+    return { count: Math.min(MAX_TAKES, Math.max(1, Number(word))) };
+  }
+  const option: RegExpExecArray | null = OPTION_RE.exec(word);
+  if (option === null) {
+    return null;
+  }
+  const [, name, value = ""] = option;
+  if (read[name === START_OPTION ? "distance" : "keep"] !== undefined) {
+    return { invalid: `${name}= is written twice` };
+  }
+  if (name === START_OPTION) {
+    return isDistance(value)
+      ? { distance: value }
+      : {
+          invalid: `start=${value} is no distance (write start=this, start=different or start=fresh)`,
+        };
+  }
+  return isKeep(value)
+    ? { keep: value }
+    : {
+        invalid: `keep=${value} is nothing a round keeps (write keep=system or keep=brand)`,
+      };
+};
+
+/**
+ * A `/variations`'s words after its thing: a count, `start=` and `keep=` in any order, then what
+ * should vary. Only a word of the `start=`/`keep=` form is an option, so what should vary may
+ * begin with any word ("different colours").
+ */
+const variationWords = (
+  argument: string
+):
+  | (VariationOptions & { readonly vary: string })
+  | { readonly invalid: string } => {
+  const words = argument.trim().split(WHITESPACE_RE).filter(Boolean);
+  let read: VariationOptions = {};
+  let at = 0;
+  for (; at < words.length; at += 1) {
+    const option = optionOf(words[at] ?? "", read);
+    if (option === null) {
+      break;
+    }
+    if ("invalid" in option) {
+      return option;
+    }
+    read = { ...read, ...option };
+  }
+  const refused = startRefusal(read);
+  if (refused !== null) {
+    return { invalid: refused };
+  }
+  return { ...read, vary: words.slice(at).join(" ") };
+};
 
 /** Canvases or pages, as `--adopt` writes them, and components too as `/update-from-code` does. */
 const targetsOf = (argument: string) =>
@@ -421,9 +507,10 @@ const COMMANDS: readonly Command[] = [
     requests: ["Sync"],
   }),
   command({
-    argument: "<document>#<node> [1-4] [what should vary]",
+    argument:
+      "<document>#<node> [1-4] [start=this|different|fresh] [keep=system|brand] [what should vary]",
     description:
-      "Take a thing on the canvas a few ways, kept as its variations to choose from: say what should vary, or let the agent pick",
+      "Take a thing on the canvas a few ways, kept as its variations to choose from: say what should vary, or let the agent pick; start from this design, a different layout or a fresh start",
     name: VARIATIONS_COMMAND,
     parse: (argument) => {
       const { first, rest } = splitWord(argument);
@@ -434,18 +521,27 @@ const COMMANDS: readonly Command[] = [
             : "it did not say what to vary",
         };
       }
-      const { first: count, rest: vary } = splitWord(rest);
-      const counted = COUNT_RE.test(count);
+      const read = variationWords(rest);
+      if ("invalid" in read) {
+        return read;
+      }
+      const { count = DEFAULT_TAKES, distance, keep, vary } = read;
       return {
         _tag: "Variations",
-        count: counted
-          ? Math.min(MAX_TAKES, Math.max(1, Number(count)))
-          : DEFAULT_TAKES,
+        count,
+        ...(distance !== undefined && { distance }),
+        ...(keep !== undefined && { keep }),
         target: first,
-        ...given("vary", counted ? vary : rest.trim()),
+        ...given("vary", vary),
       };
     },
-    print: (request) => [request.target, String(request.count), request.vary],
+    print: (request) => [
+      request.target,
+      String(request.count),
+      request.distance && `${START_OPTION}=${request.distance}`,
+      request.keep && `${KEEP_OPTION}=${request.keep}`,
+      request.vary,
+    ],
     requests: ["Variations"],
   }),
 ];

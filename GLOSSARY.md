@@ -347,19 +347,18 @@ refactor and the board view left.
   - While they are open, the frames in their way are drawn **aside**, past them, nothing written
     (the store's `room`, contracts' `roomFor`, ADR 0021), and the preview's controls start with
     the **switch in place**, which steps the preview through them as ← and → do.
-  - A round's **distance** is where a page's or a container's takes start (ADR 0021; a text's
-    or an image's are always This design), the person's **Start from**:
-    **This design** (a copy changed in place), **Different** (a copy whose layout each take
-    changes) or **Fresh** (an empty copy drawn from the content brief alone, in a new chat that is
-    never given the original). A Fresh round's **Keep** says what of
-    the design system its takes keep: the **design system**, or the **brand only** (colours,
+  - A round's **distance** is where its takes start (ADR 0021; a text's or an image's are always
+    This design), the person's **Start from**: **This design** (a copy changed in place),
+    **Different** (a copy whose layout each take changes) or **Fresh** (an empty copy drawn from
+    the content brief alone, in a new chat that is never given the original). A Fresh round's
+    **Keep** says what of the design system its takes keep: the **design system**, or the **brand only** (colours,
     typeface, logo). Each take follows a **direction** the agent names in its plan before the
     first take: a different layout model or main thing, or another answer to what should vary.
-  - The **content brief** is a page or container as words, written by the server for a
-    Different or Fresh round: the page it is on and its URL, its texts in reading order, images by their asset and alt, components with
-    their props in words, links, the page's states, and one line on today's layout as what to
-    avoid. _Avoid_ "inventory" for it: the review's inventory and the usage inventory are other
-    lists.
+  - The **content brief** is a page, container or instance as words, written by the server for
+    a Different or Fresh round (design-document's `contentBrief`): the page it is on and its URL,
+    its texts in reading order, images by their asset and alt, components with their props in
+    words, links, the page's states, and one line on today's layout as what to avoid. _Avoid_
+    "inventory" for it: the review's inventory and the usage inventory are other lists.
 - **Placed layer**: a group's child with an `x` and a `y` of its own (ADR 0009; design-document's
   `isPlaced`), drawn at that point from its group's top left (`position: absolute`, the group
   `relative`); a group's children without one stack. Only a group places: under a row, a column or

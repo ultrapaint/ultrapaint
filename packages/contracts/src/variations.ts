@@ -78,6 +78,38 @@ export const VariationTarget = Schema.Struct({
 export type VariationTarget = typeof VariationTarget.Type;
 
 /**
+ * A round's **distance** (ADR 0021), the person's Start from: where its takes start. `this`, a
+ * copy changed in place; `different`, a copy whose layout each take changes; `fresh`, an empty
+ * copy drawn from the content brief, in a chat never given the original. Absent means `this`.
+ */
+export const VariationDistance = Schema.Literals([
+  "this",
+  "different",
+  "fresh",
+]);
+export type VariationDistance = typeof VariationDistance.Type;
+
+/**
+ * What a Fresh round's takes keep of the design system (ADR 0021): all of it (`system`, the
+ * default), or the brand only (`brand`): its colours, typeface and logo, spacing, radius, sizes
+ * and density their own.
+ */
+export const VariationKeep = Schema.Literals(["system", "brand"]);
+export type VariationKeep = typeof VariationKeep.Type;
+
+/** Why a round cannot start as asked, or null when it can: a keep goes only with a fresh start. */
+export const startRefusal = ({
+  distance,
+  keep,
+}: {
+  readonly distance?: VariationDistance | undefined;
+  readonly keep?: VariationKeep | undefined;
+}): string | null =>
+  keep !== undefined && distance !== "fresh"
+    ? "keep= goes only with start=fresh"
+    : null;
+
+/**
  * Where an agent's take stands: being made in its working copy, handed in as the variation it
  * made, or failed, its copy still unnamed when the turn ended.
  */
@@ -91,7 +123,11 @@ export type TakeState = typeof TakeState.Type;
  */
 export const VariationRound = Schema.Struct({
   ...VariationTarget.fields,
+  /** Where its takes start; Try again and Make more go on from there. Absent means `this`. */
+  distance: Schema.optional(VariationDistance),
   id: Schema.String,
+  /** What a Fresh round's takes keep. Absent means `system`. */
+  keep: Schema.optional(VariationKeep),
   /** One per take asked for, in the order the copies were made. */
   takes: Schema.Array(
     Schema.Struct({

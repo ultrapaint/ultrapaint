@@ -3,7 +3,11 @@ import { commandOf } from "@ultrapaint/contracts/tasks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDrafts } from "../state/drafts.ts";
 import { fakeApi } from "../testing/fake-api.ts";
-import { askForVariations, variationsTask } from "./ask-variations.ts";
+import {
+  askForVariations,
+  tryAgain,
+  variationsTask,
+} from "./ask-variations.ts";
 
 vi.mock(
   "../state/connection.ts",
@@ -36,5 +40,45 @@ describe("asking for variations", () => {
     fakeApi.respond("threads.prompt", () => undefined as never);
     await askForVariations(hero, 3, "the headline's tone", "Hero");
     expect(useDrafts.getState().byThread).toEqual({});
+  });
+});
+
+describe("trying again", () => {
+  it("asks the round's chat for its failed takes, from where the round started", async () => {
+    const sent: string[] = [];
+    fakeApi.respond("threads.prompt", ({ text, threadId }) => {
+      sent.push(`${threadId}: ${text}`);
+      return undefined as never;
+    });
+    await tryAgain({
+      ...hero,
+      distance: "fresh",
+      id: "round_1",
+      keep: "brand",
+      takes: [{ state: "handedIn", variation: "v1" }, { state: "failed" }],
+      thread: "thread_7",
+      vary: "airier",
+    });
+    expect(sent).toEqual([
+      "thread_7: /variations home#hero 1 start=fresh keep=brand airier",
+    ]);
+  });
+});
+
+describe("the variations task", () => {
+  it("leaves out this design, and a keep away from a fresh start", () => {
+    expect(variationsTask(hero, 2, "", { distance: "this" })).toEqual({
+      _tag: "Variations",
+      count: 2,
+      target: "home#hero",
+    });
+    expect(
+      variationsTask(hero, 2, "", { distance: "different", keep: "brand" })
+    ).toEqual({
+      _tag: "Variations",
+      count: 2,
+      distance: "different",
+      target: "home#hero",
+    });
   });
 });
