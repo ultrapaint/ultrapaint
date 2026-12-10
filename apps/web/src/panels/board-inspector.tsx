@@ -10,6 +10,7 @@
  */
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { defaultTheme, valueInTheme } from "@ultrapaint/contracts/themes";
 import { tokenKindOf, tokenOf } from "@ultrapaint/contracts/token-table";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -201,11 +202,21 @@ const SystemBody = ({
   );
 };
 
-/** The picked token's colour beside its name, in the design's first theme. */
+/**
+ * The picked token's colour beside its name, in the design's first theme: what it ends at when
+ * it is another token.
+ */
 const PickSwatch = ({ picked }: { picked: Picked | null }) => {
   const color = useDesignSystem((s) =>
-    picked?.kind === "token" && tokenKindOf(picked.name) === "color"
-      ? tokenOf(s.designSystem, picked.name)?.value
+    s.designSystem &&
+    picked?.kind === "token" &&
+    tokenKindOf(picked.name) === "color"
+      ? valueInTheme(
+          s.designSystem,
+          picked.name,
+          defaultTheme(s.designSystem),
+          { follow: true }
+        )
       : undefined
   );
   return color ? (
