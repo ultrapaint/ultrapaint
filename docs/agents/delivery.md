@@ -2,7 +2,8 @@
 
 Settings for [`/up-orchestrate`](../../.agents/skills/up-orchestrate/SKILL.md) and the other
 `up-*` skills that deliver a story. The `## Settings` section of each skill that reads one
-defines it.
+defines it, and [`/up`](../../.agents/skills/up/SKILL.md) `## Settings` defines one that several
+skills share, such as **Found in passing**.
 
 ## Ready signal
 
