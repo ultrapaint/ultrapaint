@@ -31,7 +31,8 @@ const HIGHLIGHT_RE = /^- \*\*(.*?)\*\*(.*)$/;
 /** A sentence ends at its last character, and nowhere before it with another sentence after. */
 const SENTENCE_RE = /^[^\s].*\.$/;
 const HEADING_RE = /^#{1,2} /;
-const SECOND_SENTENCE_RE = /[.!?]["”’)]?\s+[A-Z0-9]/;
+/** A sentence's end, then another's start, past any Markdown or quote that opens it. */
+const SECOND_SENTENCE_RE = /[.!?]["”’)*_`]*\s+[*_`["“‘(]*[A-Z0-9]/;
 /** Abbreviations whose full stop ends no sentence: "e.g. Auto layout" is one. */
 const ABBREVIATION_RE = /\b(e\.g|i\.e|etc|vs)\./g;
 const FIX_IT = "add or fix it in the release pull request";
