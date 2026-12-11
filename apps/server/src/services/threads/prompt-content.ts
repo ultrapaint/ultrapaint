@@ -285,7 +285,8 @@ export const makePromptContent = Effect.fnUntraced(function* () {
    * conversation back, and the briefing with it if anything was ever asked: `briefed` is false.
    * A new one is told the project, then what was said before it. `reviewed`: the editor reviews
    * what the thread's turns make. `skills`: the chat's own design skills (`Thread.skills`).
-   * `confined`: its agent was launched in the sandbox (`Thread.sandboxed`).
+   * `confined`: its agent was launched in the sandbox (`Thread.sandboxed`). `started`: another
+   * chat started it (`Thread.startedBy`).
    * `told`: the design skills the briefing told, by name, the thread's record of them
    * (`Thread.toldSkills`); absent when it told nothing of them.
    */
@@ -297,7 +298,8 @@ export const makePromptContent = Effect.fnUntraced(function* () {
     text: string,
     reviewed: boolean,
     skills: readonly string[] | undefined,
-    confined: boolean
+    confined: boolean,
+    started: boolean
   ): Effect.fn.Return<{
     readonly blocks: readonly ContentBlock[];
     readonly briefed: boolean;
@@ -317,6 +319,7 @@ export const makePromptContent = Effect.fnUntraced(function* () {
           designs,
           reviewed,
           skills,
+          started,
           tools,
         })
       : undefined;
@@ -358,6 +361,7 @@ export const makePromptContent = Effect.fnUntraced(function* () {
     const note = yield* briefing.changed(now, {
       method: before.length === 0,
       reviewed,
+      started: thread.startedBy !== undefined,
       tools,
     });
     return note === undefined

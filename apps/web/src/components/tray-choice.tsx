@@ -12,7 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { trayName, trayTrigger } from "./composer-style.ts";
+import { trayTrigger } from "./composer-style.ts";
 
 /** A value of a tray choice: what it is called, and what it does when the name leaves it open. */
 export interface TrayOption<T extends string> {
@@ -48,7 +48,7 @@ export const TrayChoice = <T extends string>({
           />
         }
       >
-        <span className={trayName}>{name}</span>
+        {name}
         <span className="truncate text-foreground">{chosen}</span>
         <ChevronDown
           className="size-3.5 shrink-0 opacity-70"

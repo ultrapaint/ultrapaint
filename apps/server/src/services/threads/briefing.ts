@@ -292,25 +292,44 @@ export const reviewAnswered = (
 `;
 
 /**
- * Asked in a chat for more takes, an agent with the tools points the user at the round they start
- * (ADR 0021, ADR 0002): no tool makes one (UP-232).
+ * Asked in a chat for takes, an agent with the tools starts a round in a new chat (ADR 0021, ADR
+ * 0002): the person's words say how many, how far from this design, and what a fresh start keeps.
  */
-const MORE_TAKES = `Asked for more takes of something outside a round of variations, make none: takes come from a
-  round, which only the user starts, with Make more… in the ⋯ of its Variations section in the
-  inspector, or Make variations… in its right-click menu. Point them there, rather than drafting
-  takes on copies or writing its variations.`;
+const takesAsRounds = (
+  chats: string
+) => `Asked for takes of a page, a container or an instance (variations, options, versions, other
+  layouts, a fresh start), make none on copies: start a round, which asking for takes asks you to.
+  Start one new chat with ${chats}, titled "Variations of <its name>", and send it
+  /variations <document>#<node> <count> start=<distance> <what should vary>: the document is the
+  page's file inside designs/ (home.page.json), the node its id, the page's root for a whole page;
+  each further thing asked for is sent to that chat as its own round. The count is the one asked
+  for, at most 4, else 3. The distance is start=this for takes of this design, start=different for another
+  layout or a new structure, start=fresh for a start from scratch or without the current design,
+  then with keep=brand after it when only the brand should stay. Your reply names that chat. Asked
+  for no takes, work on the design as asked, with the design system.`;
+
+/**
+ * A chat another chat started starts none (ADR 0002), so asked for takes outside its round it
+ * points the person to the round's own menus (ADR 0021).
+ */
+const TAKES_ELSEWHERE = `Asked for takes of something outside the round this chat runs, make none: another chat
+  started this one, so it starts no chat of its own. Point the user to Make more… in the ⋯ of its
+  Variations section in the inspector, or Make variations… in its right-click menu. Asked for no
+  takes, work on the design as asked, with the design system.`;
 
 /**
  * How a design thread speaks and works in the chat (ADR 0020): an assistant at work on the
  * method, its plan the run card's steps, the editor's review loop answered where the thread is
  * `reviewed`, each decision left for the user asked on a question card before the turn ends,
  * never in its last message (ADR 0020): the editor's `ask_user`, or the agent's own question tool,
- * and, with the tools, more takes asked for only from a round (UP-232); and a change that sets a
- * rule of the product carried to every page and state that has it, or those left named (UP-247).
+ * and, with the tools, takes asked for made as a round in a new chat (ADR 0021), unless another chat
+ * `started` this one; and a change that sets a rule of the product carried to every page and
+ * state that has it, or those left named (UP-247).
  */
 const designChat = (
   reviewed: boolean,
-  ways: AgentWays
+  ways: AgentWays,
+  started: boolean
 ) => `How you work in this chat:
 - Before the first node, say your plan once, in at most three sentences: the page, its sections
   and the states each will have. Then work; don't narrate each step.
@@ -331,7 +350,7 @@ ${reviewed ? reviewAnswered(ways) : ""}- At the end, say where the result is, ea
   one question each, its options with the one you suggest first. Your last message asks nothing.
 ${
   ways.tools
-    ? `- ${MORE_TAKES}
+    ? `- ${started ? TAKES_ELSEWHERE : takesAsRounds(ways.tools.chats)}
 `
     : ""
 }`;
@@ -428,7 +447,8 @@ export class ProjectBriefing extends Context.Service<
      * `skills`: the chat's own choice (`Thread.skills`), told exactly, the project's defaults when
      * absent; a choice that names no skill there briefs the thread as one not told the design
      * skills. `confined`: the thread's agent was launched in the sandbox (`Thread.sandboxed`,
-     * ADR 0002); not said, whether an agent started now would be.
+     * ADR 0002); not said, whether an agent started now would be. `started`: another chat started
+     * it (`Thread.startedBy`), so it starts no chat of its own.
      */
     readonly text: (
       purpose: ThreadPurpose,
@@ -437,6 +457,7 @@ export class ProjectBriefing extends Context.Service<
         readonly designs?: boolean;
         readonly reviewed?: boolean;
         readonly skills?: readonly string[];
+        readonly started?: boolean;
         readonly tools?: boolean;
       }
     ) => Effect.Effect<string | undefined>;
@@ -458,6 +479,7 @@ export class ProjectBriefing extends Context.Service<
       options: {
         readonly method: boolean;
         readonly reviewed: boolean;
+        readonly started: boolean;
         readonly tools: boolean;
       }
     ) => Effect.Effect<string | undefined>;
@@ -520,7 +542,8 @@ export class ProjectBriefing extends Context.Service<
         wanted: boolean,
         reviewed: boolean,
         chosen: readonly string[] | undefined,
-        launched: boolean | undefined
+        launched: boolean | undefined,
+        started: boolean
       ) {
         const ways = agentWays(tools);
         const paths = yield* RepoPaths;
@@ -560,7 +583,7 @@ export class ProjectBriefing extends Context.Service<
 You are working in Ultrapaint, a design tool. The user sees the designs you change, live, on
 its canvas, drawn with Ultrapaint's system components in this design system's tokens and looks.
 ${roleOf(purpose, settings.designsDir, ways)}
-${designs ? `\n${designChat(reviewed, ways)}` : ""}
+${designs ? `\n${designChat(reviewed, ways, started)}` : ""}
 ${canvasesIn(settings.designsDir)}
 ${PAGES}
 It holds a tree of nodes, each with an id:
@@ -624,7 +647,12 @@ never write it; when styles are missing, send the user to Sync in the Design sys
 
       const changed = Effect.fnUntraced(function* (
         chosen: readonly string[],
-        options: { method: boolean; reviewed: boolean; tools: boolean }
+        options: {
+          method: boolean;
+          reviewed: boolean;
+          started: boolean;
+          tools: boolean;
+        }
       ) {
         const skills = yield* skillsFor(options.tools, chosen);
         if (skills.names.length === 0) {
@@ -636,7 +664,9 @@ never write it; when styles are missing, send the user to Sync in the Design sys
           skills,
           ways,
           settings.designsDir,
-          options.method ? designChat(options.reviewed, ways) : ""
+          options.method
+            ? designChat(options.reviewed, ways, options.started)
+            : ""
         );
       });
 
@@ -655,7 +685,8 @@ never write it; when styles are missing, send the user to Sync in the Design sys
               purpose === "design" && options.designs !== false,
               options.reviewed !== false,
               options.skills,
-              options.confined
+              options.confined,
+              options.started === true
             )
           ),
         told: (skills) =>

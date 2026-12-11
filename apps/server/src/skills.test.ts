@@ -406,6 +406,7 @@ describe("design skills", () => {
           yield* briefing.changed(["ultrapaint"], {
             method: true,
             reviewed: true,
+            started: false,
             tools: true,
           })
         );
@@ -419,7 +420,12 @@ describe("design skills", () => {
     () =>
       Effect.gen(function* () {
         const briefing = yield* ProjectBriefing;
-        const options = { method: false, reviewed: true, tools: true };
+        const options = {
+          method: false,
+          reviewed: true,
+          started: false,
+          tools: true,
+        };
         assert.strictEqual(yield* briefing.changed([], options), SKILLS_OFF);
 
         const own =

@@ -11,6 +11,7 @@ import { Effect, FileSystem, type Layer, type Scope } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
 import { DocumentService } from "./services/documents.ts";
 import { EditService } from "./services/edit.ts";
+import { ChatTools } from "./services/mcp/chat-tools.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { GetScreenshot } from "./services/mcp/screenshot.ts";
 import { PagesService } from "./services/pages.ts";
@@ -433,6 +434,37 @@ inProject(
       assert.include(task, "What should vary: airier");
       const [round] = yield* roundsNow;
       assert.deepInclude(round, { distance: "fresh", keep: "brand" });
+    })
+);
+
+inProject(
+  "a round a design chat's agent starts with chats runs as the Variations task in the chat it started (ADR 0021)",
+  () =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadSessions;
+      const agents = yield* ScriptedAgents;
+      const { id: parent } = yield* threads.create({ title: "Home page" });
+      const { chat } = yield* callTool(
+        ChatTools,
+        "chats",
+        {
+          action: "start",
+          prompt: `/variations ${HOME}#root 2 start=fresh keep=brand airier`,
+          title: "Variations of Home",
+        },
+        parent
+      );
+      const turn = yield* Effect.flatMap(agents.next, (a) => a.nextTurn);
+      const task = turn.texts.join("\n");
+      assert.include(task, "Start from: a fresh start.");
+      assert.include(task, "What should vary: airier");
+      assert.lengthOf([...task.matchAll(COPY_RE)], 2);
+      const [round] = yield* roundsNow;
+      assert.deepInclude(round, {
+        distance: "fresh",
+        keep: "brand",
+        thread: chat,
+      });
     })
 );
 

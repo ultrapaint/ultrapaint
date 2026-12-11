@@ -18,7 +18,7 @@ vi.mock("../state/panels.ts", () => ({ showLeftPanel: vi.fn() }));
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The chat a Fresh round was sent to from this one. */
+/** A chat started from this one. */
 const fresh: Thread = {
   agentId: "claude-code",
   createdAt: 0,

@@ -46,8 +46,9 @@ and not write the questions out.
 
 ## A chat chooses its own design skills
 
-A tray under a design chat's composer holds **Skills**, **Start from** (ADR 0021) and
-**Review**. A chat's skills are `Thread.skills` (`threads.setSkills`): `ultrapaint` and project
+A tray under a design chat's composer holds **Skills** and **Review**, on one line, each by its
+name, a value cut short rather than the line wrapping; what a prompt makes is read from its words
+(ADR 0021). A chat's skills are `Thread.skills` (`threads.setSkills`): `ultrapaint` and project
 skills by their files; null, or a choice equal to the project's defaults, is the defaults. The briefing tells exactly the chosen
 skills, and a change after it went out leads the next prompt with a note (`Thread.toldSkills` is
 what was told). **No design skill** is briefed as a chat told no design method, and sets the chat's

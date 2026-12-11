@@ -1717,6 +1717,8 @@ const NEVER_WRITE_RE =
 const SAY_SO_RE =
   /no\s+tool can do what was asked, say so in your reply, naming what, and leave the files as they are/;
 const READ_ONE_RE = /read one when a tool's answer is\s+not enough/;
+const START_ROUND_RE =
+  /Start one new chat with \S*chats\S*, titled "Variations of <its name>"/;
 /**
  * A state's page by its file, `orders@empty.page.json` or `<name>@<state>.page.json`: only the
  * editor's New state makes one (ADR 0017), and one an agent writes the tools read as a
@@ -2232,22 +2234,39 @@ describe("the briefing", () => {
   );
 
   test.effect(
-    "points a design thread asked for more takes at the round the user starts, with Make more… (UP-232)",
+    "tells a design chat asked for takes to start a round in a new chat with /variations, its distance and keep read from the words (ADR 0021)",
     () =>
       Effect.gen(function* () {
         const briefing = yield* ProjectBriefing;
         const design = (yield* briefing.text("design")) ?? "";
-        assert.include(design, "Make more… in the ⋯ of its Variations section");
-        assert.include(design, "Make variations… in its right-click menu");
-        assert.include(design, "only the user starts");
-        // A thread that implements is asked for no takes; one without the tools makes no round.
+        // One new chat, started with the chats tool and sent the round as a command.
+        assert.match(design, START_ROUND_RE);
+        assert.include(design, "/variations <document>#<node> <count>");
+        assert.include(design, "start=different");
+        assert.include(design, "start=fresh");
+        assert.include(design, "keep=brand");
+        // Asked for no takes, the chat works as asked; it no longer sends the user to a menu.
+        assert.include(design, "with the design system");
+        assert.notInclude(design, "only the user starts");
+        // The round's chat asks one chat for each further thing, at most four takes each.
+        assert.include(
+          design,
+          "each further thing asked for is sent to that chat as its own round"
+        );
+        assert.include(design, "at most 4, else 3");
+        // A chat another chat started starts none: asked for takes, it points to Make more….
+        const round = (yield* briefing.text("design", { started: true })) ?? "";
+        assert.notInclude(round, "/variations");
+        assert.include(round, "Make more…");
+        assert.include(round, "with the design system");
+        // A thread that implements is asked for no takes; one without the tools starts no chat.
         assert.notInclude(
           (yield* briefing.text("implement")) ?? "",
-          "Make more…"
+          "/variations"
         );
         assert.notInclude(
           (yield* briefing.text("design", { tools: false })) ?? "",
-          "Make more…"
+          "/variations"
         );
       }).pipe(Effect.provide(ProjectTest()), Effect.scoped)
   );

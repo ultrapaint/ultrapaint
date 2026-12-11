@@ -103,7 +103,8 @@ timeout: an agent thinking long is not stuck. The cost: a half-written file stay
 One MCP tool, `chats`: `list` and `read` take any chat of the project, since reading drives
 nothing; `start`, `send`, `wait` and `stop` act only on chats the caller started. Consent is the
 prompt: the tool says to start chats only when the user asks, with no approval card of the
-editor's. A started chat is an ordinary chat that remembers who started it (`Thread.startedBy`),
+editor's. A prompt asking a design chat for takes of a design asks for one: its round runs in a
+new chat (ADR 0021). A started chat is an ordinary chat that remembers who started it (`Thread.startedBy`),
 and a prompt one chat sends another carries its sender (`from`) and is drawn apart from the
 person's.
 
