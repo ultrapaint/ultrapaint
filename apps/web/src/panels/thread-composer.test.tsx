@@ -11,7 +11,6 @@ import type {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useChatStarts } from "../lib/chat-rounds.ts";
 import { useAgents } from "../state/agents.ts";
 import { useAnswers } from "../state/answers.ts";
 import { type Chip, useAttachments } from "../state/attachments.ts";
@@ -99,7 +98,6 @@ afterEach(() => {
   useEditor.setState({ selection: null });
   useProject.setState({ pages: [] });
   localStorage.clear();
-  useChatStarts.setState({}, true);
 });
 
 /** The design skill the tool ships, on as the project's default. */
@@ -321,6 +319,29 @@ describe("a selection that was not added (ADR 0019)", () => {
 });
 
 describe("Send", () => {
+  it("sends the prompt as typed, with the page it attaches, however it asks for takes (ADR 0021)", async () => {
+    const home: Chip = {
+      file: "designs/home.page.json",
+      kind: "page",
+      name: "Home",
+      pageId: "home",
+    };
+    act(() => useAttachments.setState({ byThread: { [idle.id]: [home] } }));
+    show(idle);
+    type("Give me 3 fresh variations of this page");
+    await act(async () => {
+      pressWith("Enter");
+      await fakeApi.requested("threads.prompt");
+    });
+    const sent = fakeApi.calls.filter((c) => c.method === "threads.prompt");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.input).toMatchObject({
+      text: "Give me 3 fresh variations of this page",
+      threadId: idle.id,
+    });
+    expect(fakeApi.calls.map((c) => c.method)).not.toContain("threads.create");
+  });
+
   it("with nothing typed sends nothing and puts the caret in the prompt", () => {
     show(idle);
     act(() => sendButton()?.click());
@@ -390,6 +411,9 @@ describe("Force stop", () => {
   });
 });
 
+/** The Review chip's words: its name, then its level. */
+const REVIEW_NAMED_RE = /^Review./;
+
 /** The labels of the buttons under `selector`, up to their colon. */
 const buttonNames = (selector: string) =>
   [...container.querySelectorAll<HTMLButtonElement>(selector)].map(
@@ -406,12 +430,18 @@ describe("the composer's bar", () => {
     ]);
   });
 
-  it("hangs a tray under it with the chat's design skills, then its review", () => {
+  it("hangs a tray under it with the chat's design skills, then its review, each by its name, and nothing else (ADR 0021)", () => {
     act(() => useSkills.setState({ loaded: true, skills: [designSkill] }));
     show(idle);
-    expect(
-      buttonNames("[data-composer-stack] > :last-child button[aria-label]")
-    ).toEqual(["Skills", "Start from", "Review"]);
+    const tray = "[data-composer-stack] > :last-child button[aria-label]";
+    expect(buttonNames(tray)).toEqual(["Skills", "Review"]);
+    const words = [...container.querySelectorAll(tray)].map(
+      (b) => b.textContent
+    );
+    expect(words).toEqual([
+      "SkillsUltrapaint",
+      expect.stringMatching(REVIEW_NAMED_RE),
+    ]);
   });
 
   it("names every chosen skill, and lists them a line each, the others' summaries a level down", async () => {
@@ -586,203 +616,5 @@ describe("an agent's question in the composer (ADR 0003)", () => {
       });
     }
     expect(answerField()?.value).toBe("2F");
-  });
-});
-
-describe("Start from in a design chat's tray (ADR 0021)", () => {
-  const page = (id: string, children: unknown[] = []) =>
-    ({ children, id: `${id}_root`, type: "page" }) as unknown as DesignNode;
-  const pageOf = (id: string) => ({
-    canvas: "",
-    file: `designs/${id}.page.json`,
-    id,
-    name: id === "home" ? "Home" : "Settings",
-    path: `${id}.page.json`,
-    route: `/${id}`,
-  });
-  const HOME: Chip = {
-    file: "designs/home.page.json",
-    kind: "page",
-    name: "Home",
-    pageId: "home",
-  };
-  const SETTINGS: Chip = { ...HOME, name: "Settings", pageId: "settings" };
-  const TITLE: Chip = {
-    component: false,
-    file: "designs/home.page.json",
-    frame: "home",
-    kind: "node",
-    name: "Title",
-    nodeId: "title",
-  };
-  const NOTE: Chip = {
-    id: "n1",
-    kind: "text",
-    name: "brief.md",
-    size: 4,
-    text: "Calm",
-  };
-
-  /** Home and Settings in the project, the chat's prompt carrying `chips`. */
-  const attach = (...chips: Chip[]) => {
-    useProject.setState({ pages: [pageOf("home"), pageOf("settings")] });
-    useDocuments.setState({
-      docs: {
-        home: {
-          doc: "home",
-          hash: "h",
-          root: page("home", [{ id: "title", text: "Hi", type: "text" }]),
-        },
-        settings: { doc: "settings", hash: "h", root: page("settings") },
-      },
-    });
-    act(() => useAttachments.setState({ byThread: { [idle.id]: chips } }));
-  };
-
-  const control = (name: string) =>
-    document
-      .querySelector(`[aria-label^="${name}:"]`)
-      ?.getAttribute("aria-label");
-
-  /** Opens the tray's control `name`, its options in a menu. */
-  const openMenu = async (name: string) => {
-    act(() =>
-      (
-        document.querySelector(`[aria-label^="${name}:"]`) as HTMLElement
-      ).click()
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-  };
-
-  /** Sets the tray's control `name`, as choosing in its menu does. */
-  const choose = async (label: string, name = "Start from") => {
-    await openMenu(name);
-    const item = offered().find((el) => el.textContent?.startsWith(label));
-    act(() => item?.click());
-  };
-
-  const offered = () => [
-    ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-  ];
-
-  const send = () =>
-    container.querySelector<HTMLButtonElement>(
-      "[data-composer] button[aria-label^='Make'], [data-composer] button[aria-label^='Send'], [data-composer] button[aria-label^='Attach a']"
-    );
-
-  const prompts = () =>
-    fakeApi.calls
-      .filter((c) => c.method === "threads.prompt")
-      .map(
-        (c) =>
-          c.input as { attachments: unknown[]; text: string; threadId: string }
-      );
-
-  beforeEach(() => {
-    fakeApi.respond("threads.prompt", () => undefined as never);
-    fakeApi.respond(
-      "threads.create",
-      () => ({ id: "t_fresh", title: "" }) as never
-    );
-  });
-
-  it("starts at This design in a new chat, and sends the prompt as it always was", async () => {
-    attach(HOME);
-    show(idle);
-    expect(control("Start from")).toBe("Start from: This design");
-    expect(control("Keep")).toBeUndefined();
-    expect(send()?.getAttribute("aria-label")).toBe("Send");
-    type("Make it calmer");
-    await act(async () => {
-      pressWith("Enter");
-      await fakeApi.requested("threads.prompt");
-    });
-    expect(prompts().map((p) => p.text)).toEqual(["Make it calmer"]);
-  });
-
-  it("sends a round on each page and container attached to this chat at Different, the words as what should vary", async () => {
-    attach(HOME, SETTINGS, NOTE);
-    show(idle);
-    await choose("Different");
-    expect(send()?.getAttribute("aria-label")).toBe(
-      "Make 3 different variations of each in this chat"
-    );
-    type("airier");
-    await act(async () => {
-      pressWith("Enter");
-      await fakeApi.requested("threads.prompt", 2);
-    });
-    expect(prompts().map((p) => [p.threadId, p.text])).toEqual([
-      [idle.id, "/variations home#home_root 3 start=different airier"],
-      [idle.id, "/variations settings#settings_root 3 start=different airier"],
-    ]);
-    // The text file goes with each round as context; the pages are what vary.
-    expect(prompts()[0]?.attachments).toEqual([
-      { kind: "text", name: "brief.md", text: "Calm" },
-    ]);
-    expect(fakeApi.calls.map((c) => c.method)).not.toContain("threads.create");
-    expect(prompt()?.value).toBe("");
-  });
-
-  it("sends Fresh rounds to a new chat in front, which this chat links to", async () => {
-    attach(HOME, SETTINGS);
-    show(idle);
-    await choose("Fresh");
-    await choose("Brand only", "Keep");
-    expect(send()?.getAttribute("aria-label")).toBe(
-      "Make 3 fresh variations of each in a new chat"
-    );
-    await act(async () => {
-      pressWith("Enter");
-      await fakeApi.requested("threads.prompt", 2);
-    });
-    expect(
-      fakeApi.calls.find((c) => c.method === "threads.create")?.input
-    ).toEqual({ from: idle.id, title: "Variations of Home and Settings" });
-    expect(prompts().map((p) => [p.threadId, p.text])).toEqual([
-      ["t_fresh", "/variations home#home_root 3 start=fresh keep=brand"],
-      [
-        "t_fresh",
-        "/variations settings#settings_root 3 start=fresh keep=brand",
-      ],
-    ]);
-  });
-
-  it("disables Send with nothing to vary attached, saying what to attach", async () => {
-    attach(TITLE, NOTE);
-    show(idle);
-    await choose("Different");
-    const button = send();
-    expect(button?.getAttribute("aria-label")).toBe(
-      "Attach a page or a container to vary"
-    );
-    expect(button?.getAttribute("aria-disabled")).toBe("true");
-    press("Enter");
-    expect(fakeApi.calls.map((c) => c.method)).not.toContain("threads.prompt");
-  });
-
-  it("keeps Start from per chat, This design in another", async () => {
-    attach(HOME);
-    show(idle);
-    await choose("Different");
-    show({ ...idle, id: "t2" });
-    expect(control("Start from")).toBe("Start from: This design");
-    show(idle);
-    expect(control("Start from")).toBe("Start from: Different");
-  });
-
-  it("offers no Different in a chat a Fresh round ran in", async () => {
-    attach(HOME);
-    show({ ...idle, withheld: ["home.page.json"] });
-    await openMenu("Start from");
-    expect(
-      offered().map((el) =>
-        ["This design", "Different", "Fresh"].find((name) =>
-          el.textContent?.startsWith(name)
-        )
-      )
-    ).toEqual(["This design", "Fresh"]);
   });
 });

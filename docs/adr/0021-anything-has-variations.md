@@ -35,7 +35,8 @@ renamed, moved and deleted with its page.
 ## One agent makes a round, in working copies, with its directions planned first
 
 Variations are made from places that exist: Ask an agent's popover (a count of 2 to 4, also opened
-by Make variations…), or the inspector's +, which copies the one in use by hand. The popover starts
+by Make variations…), a design chat asked for takes in words, or the inspector's +, which copies
+the one in use by hand. The popover starts
 a `Variations` task in a new chat in front (a Fresh round's Make more in the round's own chat), a
 listed prompt site (ADR 0002). One agent makes every
 take, each in a working copy the page list, the layout and the history never read, so the turn's
@@ -70,15 +71,17 @@ so Try again and Make more go on at the same distance, a Fresh round's in its ow
 editor saw it. Ask an agent offers Start from, and Keep at Fresh, beside the
 count for one page, container or instance, remembered in the browser as the count is.
 
-A design chat's composer tray offers Start from too, per chat while the editor is open, This design
-by default. This design sends the prompt as ever. At Different or Fresh, Send makes a round on
-each page, container and instance attached (a text, an image or a file goes with them as
-context), the words being what should vary, and its label names the count, the distance and where
-they go; with nothing of the kind attached it is disabled and says what to attach. Different
-rounds run in this chat. Fresh rounds run in one new chat in front, and this chat keeps a line
-that opens it (`threads.create`'s `from`, a `status` item's `chat`). A Fresh chat offers This
-design and Fresh, never Different, which would show it the original. A slash command is sent as
-typed.
+A design chat's agent starts a round itself when the prompt asks for takes (variations, options,
+versions, other layouts, a fresh start) of a page, container or instance: asking for takes is
+asking it to start a chat (ADR 0002). It starts one new chat with `chats` and sends it
+`/variations`, one round for each thing asked for, and reads the rest from the words: the count
+asked for, at most 4, else 3; `start=different` for another layout or a new structure,
+`start=fresh` for a start from scratch or without today's design, with `keep=brand` when only the
+brand should stay, and this design otherwise. Its reply names the chat, which its turn lists with
+Open. A chat another chat started starts none, a round's own chat among them: asked there for
+takes of something else, its agent points to Make more…. A prompt that asks for no takes is worked
+on with the design system, as ever. The composer has no Start from: the words already say what a
+setting would.
 
 ## Variations are chosen beside their page, and choosing writes only on Use this
 

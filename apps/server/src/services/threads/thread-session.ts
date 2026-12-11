@@ -894,7 +894,8 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
           input.text,
           reviewed,
           now.skills,
-          now.sandboxed === true
+          now.sandboxed === true,
+          now.startedBy !== undefined
         );
         blocks.unshift(...context.blocks);
         if (context.briefed) {

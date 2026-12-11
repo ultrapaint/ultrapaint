@@ -43,14 +43,11 @@ const KEEPS: readonly TrayOption<VariationKeep>[] = [
 
 export const StartFromControls = ({
   field,
-  offered,
   onChange,
   start,
 }: {
   /** The field the menus give the focus back to. */
   field: RefObject<HTMLTextAreaElement | null>;
-  /** The distances offered, when not all three. */
-  offered?: readonly VariationDistance[];
   onChange: (start: StartFrom) => void;
   start: StartFrom;
 }) => (
@@ -59,9 +56,7 @@ export const StartFromControls = ({
       field={field}
       name="Start from"
       onChange={(distance) => onChange({ ...start, distance })}
-      options={
-        offered ? DISTANCES.filter((d) => offered.includes(d.value)) : DISTANCES
-      }
+      options={DISTANCES}
       value={start.distance}
     />
     {start.distance === "fresh" ? (

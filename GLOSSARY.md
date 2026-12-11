@@ -701,10 +701,9 @@ refactor and the board view left.
   **steps** folded
   and named in words) and the agent's last message, its **answer**.
   **Show every step** (the person's `everyStep`) shows the transcript as the agent reported it.
-- **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker,
-  its **Start from** (`lib/chat-rounds.ts`, ADR 0021) and its Review chip. A chat's **skills**
-  are the design skills its briefing tells (`Thread.skills`, the project's defaults when absent,
-  none for **No design skill**); `toldSkills` is what was told.
+- **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and
+  its Review chip. A chat's **skills** are the design skills its briefing tells (`Thread.skills`,
+  the project's defaults when absent, none for **No design skill**); `toldSkills` is what was told.
 - **General check**: a rule written once for every screen that code decides on the document or
   the rendered page, with a threshold (ADR 0020): values **off the system** (design-document's
   `offSystemValues`: spacing off the base's steps, a raw radius, colour or type size where a

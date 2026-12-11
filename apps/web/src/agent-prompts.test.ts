@@ -15,7 +15,7 @@ const PROMPTED_BY_THE_PERSON: Record<string, string> = {
   "lib/first-prompt.ts":
     "the prompt they typed on the start screen, or sent once they chose its look",
   "lib/start-thread.ts":
-    "a button they pressed: Make from code, Ask an agent's Enter with Variations or Start from set (opened by them, or by Make variations… or Make more…, a Fresh round's Make more in its own chat), a failed variation's Try again, a design chat's Send at Different or Fresh (`runTask`, `runTaskIn`)",
+    "a button they pressed: Make from code, Ask an agent's Enter with Variations or Start from set (opened by them, or by Make variations… or Make more…, a Fresh round's Make more in its own chat), a failed variation's Try again (`runTask`, `runTaskIn`)",
   "panels/thread-composer.tsx":
     "the composer's Send, Send now or Queue, and ⌘⇧↵ on a prompt they queued (ADR 0019)",
   "panels/thread-queue.tsx": "Send now on a prompt they queued (ADR 0019)",

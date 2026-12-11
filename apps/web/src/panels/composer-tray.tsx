@@ -1,12 +1,12 @@
 /**
  * The tray under a design chat's composer (ADR 0019): how the chat works, apart from what is
- * written. The design skills it is told and where its rounds start (ADR 0021) at the start, its
- * review at the end; each a quiet text control opening its menu.
+ * written. The design skills it is told at the start, its review at the end; each a quiet text
+ * control opening its menu.
  */
 import type { Skill } from "@ultrapaint/contracts/skills";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { ChevronDown } from "lucide-react";
-import { type RefObject, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,13 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { trayName, trayTrigger } from "../components/composer-style.ts";
-import { StartFromControls } from "../components/start-from-controls.tsx";
-import {
-  chooseChatStart,
-  distancesOf,
-  useChatStart,
-} from "../lib/chat-rounds.ts";
+import { trayTrigger } from "../components/composer-style.ts";
 import { chosenSkills, chosenTitles, skillKey } from "../lib/chat-skills.ts";
 import { api } from "../state/connection.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -175,7 +169,7 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
             />
           }
         >
-          <span className={trayName}>Skills</span>
+          Skills
           <span className="truncate text-foreground">
             {chosenLabel(titles)}
           </span>
@@ -250,30 +244,14 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
 };
 
 /**
- * Under the composer, inset from its sides and hung from its lower edge: Skills, Start from (and
- * Keep at Fresh), and Review at the end, wrapping rather than cutting a value short. A thread that writes the code (`implement`) is told no
- * design skill, reviewed by no one and makes no rounds: it has no tray.
+ * Under the composer, inset from its sides and hung from its lower edge. A thread that writes the
+ * code (`implement`) is told no design skill and reviewed by no one: it has no tray.
  */
-export const ComposerTray = ({
-  field,
-  thread,
-}: {
-  /** The prompt, which the menus give the focus back to. */
-  field: RefObject<HTMLTextAreaElement | null>;
-  thread: Thread;
-}) => {
-  const start = useChatStart(thread);
-  return thread.purpose === "implement" ? null : (
-    <div className="@container/tray mx-2 flex min-h-8 min-w-0 flex-wrap items-center gap-1 rounded-b-lg border border-t-0 bg-rail px-1 py-1">
+export const ComposerTray = ({ thread }: { thread: Thread }) =>
+  thread.purpose === "implement" ? null : (
+    <div className="mx-2 flex h-8 min-w-0 items-center gap-1 rounded-b-lg border border-t-0 bg-rail px-1">
       <SkillPicker thread={thread} />
-      <StartFromControls
-        field={field}
-        offered={distancesOf(thread)}
-        onChange={(next) => chooseChatStart(thread.id, next)}
-        start={start}
-      />
       <div className="min-w-1 flex-1" />
       <ReviewChip thread={thread} />
     </div>
   );
-};
