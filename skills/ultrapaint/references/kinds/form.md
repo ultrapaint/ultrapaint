@@ -28,6 +28,8 @@ Open with it, before the first element: `references/components.md`, `references/
   how to use the field.
 - The placeholder shows an example of the format: `name@example.com`, never "Enter your email".
 - Repeated inputs of one kind (inviting several emails) share one label above the stack.
+- A detail whose use the task doesn't make plain (a date of birth on a booking, a phone number on
+  a checkout) says it in its hint: "We'll text you a reminder the day before".
 
 ## Actions
 
@@ -42,7 +44,6 @@ Open with it, before the first element: `references/components.md`, `references/
 - "Keep me signed in" and "Forgot password" share one row, one at each end.
 - The switch between flows ("Already have an account? Log in") is one centred muted line with
   the link underlined.
-- While submitting, a spinner inside the primary keeps its label and its width.
 - On a long form on a phone, the primary stays reachable, fixed to the bottom; a full-width
   button keeps the page's margins and its radius.
 
@@ -55,8 +56,23 @@ Continue follow each step's last field, so Tab reaches Continue and Enter opens 
 its first field focused; any step reopens from the stepper. The last step ends in the primary,
 which checks every step and opens the first with a problem. A form this long is never one page, even for someone who types fast.
 
+Before what can't be undone, a review shows every answer with Change beside it; Change opens its
+step and Continue returns to the review.
+
+Each step has its own address, so the browser's Back is the flow's Back and keeps every answer.
+Once a payment, booking or submission is made, its earlier steps say so and offer nothing to do
+again. A flow longer than a sitting keeps its answers across a reload.
+
+## The end of a flow
+
+A payment, order, booking or application ends on its own page: the outcome as the heading, its
+reference, what happens next and when, who to contact, and a way to keep it. Its address still
+shows it later.
+
 ## Password
 
+- Every password field has Show, the password hidden at first; no maximum length, and no
+  reminder hint to recall it by.
 - Its rules as a checklist under the field, each check filling as it is met, or a meter of four
   segments with one word ("Strong"); not both.
 
@@ -80,7 +96,8 @@ which checks every step and opens the first with a problem. A form this long is 
 - Selected: a `2px` border in the accent and a filled check in that corner; the card's fill
   stays. Unselected: the system's border and an empty circle in the same spot. Nothing else
   changes: no tint, no coloured text.
-- One option likely: it leads and is preselected.
+- One option likely: it leads, and is preselected only when it is a setting, not an answer about
+  the person.
 
 ## Check
 

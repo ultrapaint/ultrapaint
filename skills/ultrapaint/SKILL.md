@@ -1,6 +1,6 @@
 ---
 name: ultrapaint
-description: "Interface design rules. Use to design, build or review a screen, page or component; to write its words; or to make its design system: create it, or extract it from code or pictures."
+description: "Interface design rules. Use to design, build, restyle or review a UI: a screen, page or component; to write its words; or to make its design system: create it, or extract it from code or pictures."
 ---
 
 # Ultrapaint
@@ -237,7 +237,8 @@ says what the content already shows is noise: remove it, rather than shrinking o
   muted, for the running text under a title (a row's summary, a message's body), so the titles
   lead a dense screen. In one region, a level plays at most two roles; a group label outranks
   its details by weight or space.
-- A name in a dense row truncates to one line, its full value in a tooltip; messages wrap.
+- A name in a dense row truncates to one line and reads whole where the row opens; a tooltip may
+  repeat it. Messages wrap.
   Headings `text-wrap: balance`, except a headline with a set-apart phrase, broken right before
   it; descriptions `pretty`.
 - Typeset: curly quotes, `…`, an en dash for ranges, `×` for dimensions; sentence case in the
@@ -265,7 +266,8 @@ says what the content already shows is noise: remove it, rather than shrinking o
 - A status badge is the system's neutral Badge (a fill that differs from its card, foreground or
   muted text) with at most a small coloured dot inside. Status colours report status only, never
   decoration or a chart series. A category is told by its label; a hue of its own goes to the
-  one a reader must not miss (`references/color.md`).
+  one a reader must not miss. Every category keeps a hue only on a shop's ranges and in a move
+  that keys groups by hue, its label beside it (`references/color.md`).
 - Selected is the system's selected style, a neutral fill or a solid brand fill, never a pale wash
   of the accent. Hover, pressed, focus and disabled are steps of the same role; a state brings no
   new hue.
@@ -298,6 +300,7 @@ says what the content already shows is noise: remove it, rather than shrinking o
 
 - Every icon comes from the icon package the system names (Lucide when it names none), as SVG:
   never a typed character (`⌄`, `▦`, `★`, `✓`, `⋯`), an emoji or shapes drawn to stand in for one.
+  An arrow set in a link's own face (`↗`, `↳`) and a key's name in a shortcut (`⌘K`) are text.
 - One set, the system's, at its listed sizes, matched to the text beside it; stroke `1.5` beside
   regular text, `2` beside medium or semibold. An icon takes its label's colour.
 - Outline by default, filled when active. One icon per meaning across the window, and the icon
@@ -347,8 +350,9 @@ says what the content already shows is noise: remove it, rather than shrinking o
   form once used as when empty. What a choice depends on sits beside it.
 - A row's main action shows at rest, the rest in its menu, never only under the pointer. Rows that
   look alike do the same thing on click.
-- Where the allowed values are known, a picker takes them; input that can be read is accepted as
-  typed.
+- Where the allowed values are known, a picker takes them, except a date far back that the person
+  knows or copies (a birth date): three fields, day, month and year. Input that can be read is
+  accepted as typed.
 - Anything opened can be left without finishing it: Cancel, Back, Escape.
 - In a daily tool, the frequent actions have shortcuts, shown in their menu items.
 - More: `references/usability.md`, when the screen is a flow of steps or a tool used daily.
@@ -360,9 +364,20 @@ says what the content already shows is noise: remove it, rather than shrinking o
   (no fill, no value, no label in or beside it); else it is a quiet line, about `1.3–1.6:1`.
   Compute muted and faint text on tinted surfaces.
 - Colour is never the only signal: a word or an icon beside it.
-- Focus is visible. Targets are `24×24px` at least (`44×44px` on touch), reached by padding (a
-  checkbox, a chevron), never overlapping.
+- Focus is visible, as the ring, never a faint fill alone. Targets are `24×24px` at least
+  (`44×44px` on touch), reached by padding (a checkbox, a chevron), never overlapping.
 - Every field has a visible label; heading levels run in order; an informative image has alt text.
+- Focus is never lost: when the focused element goes (a removed row, a dismissed notice, a
+  control swapped for its confirmation), focus moves to what took its place, else the next item,
+  else the message that reports it. An error that stops the person takes focus (the form's error
+  summary, else its first wrong field, else the message, such as a declined payment). A dialog
+  confirming what can't be undone opens on its Cancel. A fixed bar pads the scroll area by its
+  height (`scroll-padding`), and a bottom bar the content's end too, so no focused field sits
+  under it.
+- What changes without focus moving (a toast, "Saved", a busy button's new label, a result
+  count, a total) is announced through a polite live region (`role="status"`).
+- Text a person needs (a cut name, why a button is disabled) is on the page, wrapped or whole
+  where it opens; a tooltip only repeats or adds to it.
 - A box of text has no fixed height.
 - More: `references/accessibility.md`, when you build focus, keyboard or screen reader behaviour.
 
@@ -380,9 +395,10 @@ says what the content already shows is noise: remove it, rather than shrinking o
 ### Motion
 
 - Each motion has a purpose. Only transform and opacity move, plus a clip-path for a public
-  page's reveal; width, height and position do not. Durations: hover and tabs a fade of `150ms`
-  at most, menus `150–250ms`, dialogs and sheets `200–300ms`, a public page's colour hover
-  `150–200ms`. Nothing the user does many times a minute moves.
+  page's reveal and `height` for an accordion; width and position do not, and colours fade.
+  Durations: hover and tabs a fade of `150ms` at most, menus `150–250ms`, dialogs and sheets
+  `200–300ms`, a public page's colour hover `150–200ms`. Nothing the user does many times a minute
+  moves.
 - An entrance starts at opacity `0` and `scale(0.95)`, not `scale(0)`, on
   `cubic-bezier(0.23, 1, 0.32, 1)`; a popover opens out of the control that opened it. Under
   reduced motion, loops stop.

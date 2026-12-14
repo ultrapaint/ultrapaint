@@ -114,7 +114,7 @@ each gap. A row that matches is a finding: report where it is, the row's id and 
 | --- | --- | --- |
 | U1 | A dialog, step or mode left only by finishing it | Cancel, Back, Escape, a visible exit |
 | U2 | The same action named, styled or placed two ways across screens | One label, one variant, one place |
-| U3 | Free text where the valid set is known | A picker, a select, a stepper |
+| U3 | Free text where the valid set is known, other than day, month and year fields for a date far back that the person knows or copies | A picker, a select, a stepper |
 | U4 | A format rejected that could be read | Accept it, normalise it |
 | U5 | A decision whose facts are on another screen | Bring them beside it |
 | U6 | A daily tool's frequent action with no shortcut | Give it one, shown in its menu item |

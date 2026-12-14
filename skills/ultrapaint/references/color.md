@@ -49,9 +49,11 @@ person's calendar, a step of a process) is told by its label, not a hue. A hue o
 the one category a reader must not miss (breaking, urgent, overdue); where a reader scans by
 category with no label in view (a week of several people's events), tints of one hue or greys
 come before separate hues, and separate hues only past what a label and a tint can tell, at least
-`30°` from the primary and from each other. A category keeps its mark wherever it appears, and a
-filter for a status repeats the status's dot. A change badge (↗ 1.2%) is the neutral Badge with
-its arrow; nothing in it takes a colour.
+`30°` from the primary and from each other. Two places keep a hue per category on purpose, each
+with its label beside it: a shop's ranges or flavours, as the brand's device on their tiles
+(`references/pages/shop.md`), and a move chosen to key groups by hue (`references/moves.md`). A
+category keeps its mark wherever it appears, and a filter for a status repeats the status's dot.
+A change badge (↗ 1.2%) is the neutral Badge with its arrow; nothing in it takes a colour.
 
 ## Charts
 
@@ -87,7 +89,7 @@ solid. Text on it is computed as on a photograph.
 | You see | Fix |
 | --- | --- |
 | A contrast claimed and not computed, or computed in one theme only | Compute the pair from the token values in each theme |
-| Two categories in separate hues, or a category's hue and the primary, within `30°` | Move one, or make them tints of one hue |
-| A hue for every category where a label tells them apart | The label; a hue for the one that needs attention |
+| Two categories in separate hues, or a category's hue and the primary, within `30°`, outside a shop's ranges and a move that keys groups by hue | Move one, or make them tints of one hue |
+| A hue for every category where a label tells them apart, outside a shop's ranges and a move that keys groups by hue | The label; a hue for the one that needs attention |
 | A colour logo strip beside an accent | Greyscale or monochrome |
 | Type on a bright photograph with no scrim | An overlay or a bottom scrim |

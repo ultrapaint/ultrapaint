@@ -17,8 +17,13 @@ shortcut is an extra way to it, never the only one.
 ## Getting the input right first
 
 When the allowed values are known, the person picks one (a date picker, a select, a stepper for a
-count) rather than typing and being told off. The value most people choose is filled in. Input is
-taken as typed, a phone number with spaces or a card number in groups, and tidied afterwards.
+count) rather than typing and being told off. A date near today, or one whose weekday matters,
+takes a picker, even one the person knows; a date far back that they know by heart or copy (an
+adult's birth date, a passport's issue) takes three short fields, day, month and year, the month
+taking its name too. A setting starts on the value most
+people choose. A question about the person (who they are, what they need) starts unanswered; the
+likely option may lead. Input is taken as typed, a phone number with spaces or a card number in
+groups, and tidied afterwards.
 
 ## Getting out
 

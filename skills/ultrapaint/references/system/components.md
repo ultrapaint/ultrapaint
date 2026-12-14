@@ -10,7 +10,7 @@ screen needs to say is a variant or a prop.
 
 Each component keeps the anatomy the product draws, under the name of what it is. A workspace
 switcher is an avatar, a name and a chevron, without a border; a toolbar select is a quiet button
-with its value; a stat card is an icon tile, a big number and a quiet label. A card is its data,
+with its value; a stat card is a quiet label, a big number and its change. A card is its data,
 and the whole card is the click target: not a title, a line of grey text and a button.
 
 ## Variants, sizes and states
