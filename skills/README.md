@@ -13,8 +13,8 @@ sits outside it and everything inside it is for the agent that uses the skill.
   `references/`, is named by the core, and never repeats a core line. It ends on a check table of
   what it adds. A kind's file names under its title the topic files it is opened with.
 - A value that differs by character (technical, humanistic, expressive) is stated once for each,
-  never as options to pick from. A public page's file ends with two short worked examples per
-  character, values only.
+  never as options to pick from. A public page's file ends with two short worked examples for each
+  character its kind serves, values only.
 - The skill speaks the web's terms, with none of the editor's words, and names nothing of the
   editor but its own name, `ultrapaint`. What an agent may have beyond files and a reply (a
   question tool, a reviewer that sends findings, a view at a width…) is a capability its "Where

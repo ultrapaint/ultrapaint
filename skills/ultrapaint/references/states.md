@@ -17,12 +17,18 @@ command.
 
 - A page or a region: skeletons in the shape of what is coming, at the layout's own sizes.
 - An action: a spinner inside its control, which keeps its label and its width. The screen is the
-  same screen, waiting.
+  same screen, waiting. A busy control takes the press at once (no second press) and shows its
+  indicator only once the wait passes about `400ms`; a wait that can be counted past a few
+  seconds shows its progress.
 
 ## Errors
 
 A section's error sits in the section, the page's at its top; the rest of the screen stays
 usable.
+
+A form that fails with errors in more than one field, or below the first screen, opens with a
+summary at its top: what failed ("2 answers need fixing") and each error as a link to its field,
+worded as under the field; focus moves to it. One error on a short form is the field's alone.
 
 ## Lists know their range
 
