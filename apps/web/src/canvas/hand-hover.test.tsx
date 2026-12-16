@@ -246,3 +246,13 @@ describe("the hand taken up over a page", () => {
     expect(hovered()).toBeNull();
   });
 });
+
+describe("the select layer, focused by a click", () => {
+  // It covers the whole page: a focus ring on it would outline the page in the browser's blue.
+  it("draws no focus ring around the page", () => {
+    const layer = selectLayer() as HTMLButtonElement;
+    act(() => layer.focus());
+    expect(document.activeElement).toBe(layer);
+    expect(layer.className.split(" ")).toContain("outline-none");
+  });
+});

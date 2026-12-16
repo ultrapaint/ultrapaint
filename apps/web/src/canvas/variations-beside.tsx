@@ -240,7 +240,7 @@ const VariationFrame = memo(
         <button
           aria-label={`Show ${variation.name}`}
           aria-pressed={shown}
-          className="absolute inset-0 h-full w-full cursor-default"
+          className="absolute inset-0 h-full w-full cursor-default outline-none"
           onClick={(e) => clickVariation(variation.id, e.detail)}
           onDoubleClick={(e) => pickPart(e, frameId, box.width, variation.id)}
           onPointerDown={(e) => e.stopPropagation()}

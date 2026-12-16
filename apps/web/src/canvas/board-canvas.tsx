@@ -464,7 +464,7 @@ const BoardFrame = memo(
         {selecting && !editing ? (
           <button
             aria-label={`Pick in ${name}: ${board.title}`}
-            className="absolute inset-0 h-full w-full cursor-default"
+            className="absolute inset-0 h-full w-full cursor-default outline-none"
             onClick={onClick}
             onDoubleClick={onDoubleClick}
             type="button"

@@ -266,7 +266,7 @@ const PageComments = ({
       {commenting ? (
         <button
           aria-label={`Comment on ${page.name}`}
-          className="absolute inset-0 h-full w-full"
+          className="absolute inset-0 h-full w-full outline-none"
           onClick={place}
           style={{ cursor: commentCursor }}
           type="button"
