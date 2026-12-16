@@ -456,7 +456,7 @@ const chatBounds = { ...leftBounds, defaultWidth: 340, max: 960 };
 const rightBounds = { defaultWidth: 320, max: 560, min: 240 };
 
 /** The rail's width with its hairline. */
-const RAIL_WIDTH = 44;
+const RAIL_WIDTH = 48;
 
 /**
  * The rest of the rail's card, beside the rail, floating over the canvas instead of pushing it: widening it

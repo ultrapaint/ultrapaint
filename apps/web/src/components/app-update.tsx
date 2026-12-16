@@ -215,11 +215,11 @@ export const UpdateRailItem = () => {
             render={
               <PopoverTrigger
                 aria-label={label}
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-foreground outline-none transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-foreground/6"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-foreground outline-none transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-foreground/6"
               />
             }
           >
-            <CircleFadingArrowUp className="size-[18px]" strokeWidth={1.75} />
+            <CircleFadingArrowUp className="size-5" strokeWidth={1.75} />
           </TooltipTrigger>
           <TooltipContent side="right">{label}</TooltipContent>
         </Tooltip>
