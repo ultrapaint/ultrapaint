@@ -104,7 +104,7 @@ const SwitchOptionItem = ({
   return (
     <DropdownMenuCheckboxItem
       checked={checked}
-      className="pr-2 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
+      className="pl-2 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
       onCheckedChange={onCheckedChange}
     >
       {option.name}
