@@ -91,6 +91,32 @@ dialog, menu or the settings are open (`windowScopes`). The pan ends on release 
 focus went, and when the window loses the focus or the page is hidden. H picks the Pan tool for
 good; Space pans with any tool, the Comment tool included.
 
+The canvas's tools never take the focus: a press on one is prevented and lets go of whatever had
+the focus, and Space pressed over them is stopped before a tool hears it. A tool picked by the
+mouse is then never pressed again by Space where Space does not pan (a dialog open), and a field
+left focused never takes the canvas's keys. Tab still reaches the tools, and Enter presses one.
+The menus the tools open keep their own presses and Space, which pick their items.
+
+## Select, Pan and Interact are one tool with a menu
+
+The pointer tools share one button with a caret beside it, as the shapes do: the button is the
+tool in use, else the one last used, and the menu picks another. Their keys (V, H, I) pick them as
+before. Two buttons fewer keep the tools short, and the tool in use is still the one shown.
+
+## Escape steps back, the tool last
+
+Escape puts away one thing at a time, the first that has something (`stepBack`): what the pointer
+is doing, an open comment or one being written, the selection's parent, and, once nothing is
+left, the tool: another tool than Select goes back to Select. A tooltip open when Escape is
+pressed closes and lets the key go on, so it never takes the press meant for the card or the
+selection under it.
+
+## Zoom reaches single pixels, and a pixel grid shows them
+
+The canvas zooms from 5% to 25600%. From 400% a grid of the canvas's pixels is drawn over it,
+fading in until 1600%, one cell a pixel, in `--pixel-grid`. Zoom to fit and zoom to the selection
+stop at 400%, so they never jump into single pixels.
+
 ## ⌥ measures, and measurements have a colour of their own
 
 With something selected, ⌥ held over another element in the same frame draws the distances from

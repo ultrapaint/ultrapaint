@@ -973,6 +973,9 @@ refactor and the board view left.
   0024): the key is the pan's alone while it pans, never a focused control's, and the pan ends on
   its release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the
   same hand, kept until another tool is picked.
+- **Pointer tools**: Select, Pan and Interact, one button in the canvas's tools with a caret
+  beside it (the web's `PointerTools`, ADR 0024): the button shows the one in use, else the one
+  last used, and the caret's menu picks another. Space held shows Pan in it while it pans.
 - **Selection**: the nodes of a page the user picked, which every view of the page shows, by one
   rule and changed by one module (the web's `selection`: `select`, `selectMany`,
   `toggleSelected`, `selectPage`, `selectForMenu`): a Shift-click in another view adds to it. It is in the view it was
