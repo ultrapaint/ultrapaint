@@ -76,17 +76,17 @@ const RailItem = ({
         <button
           aria-label={name}
           aria-pressed={active}
-          className="group relative flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-pressed:bg-sidebar aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-border"
+          className="group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-pressed:bg-sidebar aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-border"
           onClick={onClick}
           type="button"
         />
       }
     >
-      <Icon className={cn("size-[18px]", iconClassName)} strokeWidth={1.75} />
+      <Icon className={cn("size-5", iconClassName)} strokeWidth={1.75} />
       {dot ? (
         <span
           aria-label={dot}
-          className="absolute top-1 right-1 size-2 rounded-full bg-foreground ring-2 ring-rail"
+          className="absolute top-1.5 right-1.5 size-2 rounded-full bg-foreground ring-2 ring-rail"
           role="status"
         />
       ) : null}
@@ -170,7 +170,7 @@ export const Rail = () => {
   return (
     <nav
       aria-label="Panels"
-      className="flex min-h-0 w-11 shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0.5 pb-2 [scrollbar-width:none]"
+      className="flex min-h-0 w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0.5 pb-2 [scrollbar-width:none]"
     >
       {railTabs
         .filter((value) => value !== "changes" && value !== "problems")
@@ -187,7 +187,7 @@ export const Rail = () => {
         name="Settings"
         onClick={openSettings}
       />
-      <div className="mt-1 flex size-8 items-center justify-center">
+      <div className="mt-1 flex size-10 items-center justify-center">
         <GitUserButton />
       </div>
     </nav>
