@@ -207,9 +207,11 @@ function TooltipContent({
   }
   return (
     <TooltipPrimitive.Root
-      onOpenChange={(open) => {
-        // Escape, as Base UI's tooltip hears it.
+      onOpenChange={(open, details) => {
+        // Escape, as Base UI's tooltip hears it. A tooltip is no layer the person opened, so the
+        // key goes on to what they did open (a comment's card, a selection), which it closes too.
         if (!open) {
+          details.allowPropagation();
           close();
         }
       }}

@@ -117,13 +117,31 @@ export const dismiss = () => {
 };
 
 /**
+ * Another tool than Select put down, once nothing else is left to let go of: Escape picks Select,
+ * as Figma's does. Not in the presentation, whose commenting `dismiss` ends, nor on a surface
+ * without Select. False when Select is the tool already.
+ */
+export const backToSelect = () => {
+  const s = useEditor.getState();
+  if (
+    s.mode === "select" ||
+    s.workspace === "presentation" ||
+    !surfaceNow().modes.includes("select")
+  ) {
+    return false;
+  }
+  s.setMode("select");
+  return true;
+};
+
+/**
  * Escape: one step back from whatever is going on, the first of these that has something to put
  * away. What the pointer is doing (a frame moved or sized, a drag, a marquee, a group being drawn:
  * put back, nothing saved, the tool kept), a thing's variations open (closed, ADR 0021), an app
  * component edited in place (left), an open
  * comment or the presentation's commenting (`dismiss`), what the main area holds besides (a board's
- * pick), then the selection (its parent, or let go at the top: a page's root, the page). False when
- * none had anything, and the key is the browser's.
+ * pick), then the selection (its parent, or let go at the top: a page's root, the page), then the
+ * tool (`backToSelect`). False when none had anything, and the key is the browser's.
  */
 export const stepBack = (): boolean =>
   cancelGesture() ||
@@ -134,7 +152,8 @@ export const stepBack = (): boolean =>
   dismiss() ||
   surfaceNow().escape() ||
   clearCanvasPicks() ||
-  walkSelection("Escape");
+  walkSelection("Escape") ||
+  backToSelect();
 
 /** Where on screen a point of the canvas is. */
 const screenOf = (x: number, y: number) => {
