@@ -9,7 +9,6 @@ import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import {
   ArrowDown,
   ArrowRight,
-  Check,
   ChevronDown,
   Circle,
   Command as CommandIcon,
@@ -39,6 +38,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type * as React from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect } from "react";
+import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,8 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -127,6 +130,87 @@ const ShapeTooltip = () => {
   );
 };
 
+/** One choice of a tool's menu: its icon, its name, and the command whose keys it shows. */
+interface ToolChoice<V extends string> {
+  command?: string | undefined;
+  icon: React.ReactNode;
+  label: string;
+  value: V;
+}
+
+/**
+ * The chevron right after a tool, opening the menu of what the tool does: as narrow as the
+ * chevron, against its tool, so it reads as that tool's and not the next one's.
+ */
+const TOOL_CARET =
+  "h-9 w-3.5 rounded-md px-0 text-muted-foreground data-popup-open:bg-accent";
+
+/**
+ * A tool's menu: its choices, the one in use checked at the start of its row, where the keys at
+ * the end stay in one column. Picking one picks the tool.
+ */
+const ToolMenu = <V extends string>({
+  choices,
+  label,
+  onPick,
+  value,
+}: {
+  choices: readonly ToolChoice<V>[];
+  label: string;
+  onPick: (value: V) => void;
+  value: V;
+}) => {
+  // The items show the keys now: the person's, when they change them.
+  useKeybindings((s) => s.overrides);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={label}
+            className={TOOL_CARET}
+            size="icon"
+            variant="ghost"
+          />
+        }
+      >
+        <ChevronDown className="size-3!" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-48"
+        // Closed, it gives the focus to nothing, as a press on the tools takes none
+        // (`keepFocusOff`): Space and the tools' keys stay the canvas's.
+        finalFocus={false}
+        side="top"
+      >
+        <DropdownMenuRadioGroup
+          // The group's values are the choices' own.
+          onValueChange={(next) => onPick(next as V)}
+          value={value}
+        >
+          {choices.map((c) => (
+            <DropdownMenuRadioItem closeOnClick key={c.value} value={c.value}>
+              {c.icon}
+              {c.label}
+              {c.command ? (
+                <DropdownMenuShortcut>{keysOf(c.command)}</DropdownMenuShortcut>
+              ) : null}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+const SHAPE_CHOICES: readonly ToolChoice<ShapeKind>[] = SHAPES.map((s) => ({
+  command: s.command,
+  icon: s.icon,
+  label: SHAPE_LABELS[s.kind],
+  value: s.kind,
+}));
+
 /** Which shape the Shape tool draws, in a plain menu beside it; picking one picks the tool. */
 const ShapeMenu = () => {
   const kind = useShapeKind((s) => s.kind);
@@ -135,45 +219,26 @@ const ShapeMenu = () => {
     useEditor.getState().setMode("shape");
   };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label="Shapes"
-            className="h-9 w-4 rounded-md px-0 text-muted-foreground data-popup-open:bg-accent"
-            size="icon"
-            variant="ghost"
-          />
-        }
-      >
-        <ChevronDown className="size-3!" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-44" side="top">
-        <DropdownMenuGroup>
-          {SHAPES.map((s) => (
-            <DropdownMenuItem key={s.kind} onClick={() => pick(s.kind)}>
-              {s.icon}
-              {SHAPE_LABELS[s.kind]}
-              {s.command ? (
-                <DropdownMenuShortcut>{keysOf(s.command)}</DropdownMenuShortcut>
-              ) : null}
-              {s.kind === kind ? <Check className="ml-auto" /> : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ToolMenu
+      choices={SHAPE_CHOICES}
+      label="Shapes"
+      onPick={pick}
+      value={kind}
+    />
   );
 };
 
 /** `label` names the tool for a screen reader, as the tooltip names it on screen. */
 const modes: {
+  /** The command that picks it, whose keys its menu row shows. */
+  command?: string;
   value: Mode;
   icon: React.ReactNode;
   label: string;
   tooltip: React.ReactNode;
 }[] = [
   {
+    command: "tool:select",
     icon: <MousePointer2 />,
     label: "Select",
     tooltip: (
@@ -184,6 +249,7 @@ const modes: {
     value: "select",
   },
   {
+    command: "tool:group",
     icon: <SquareDashed />,
     label: "Group",
     tooltip: (
@@ -194,6 +260,7 @@ const modes: {
     value: "group",
   },
   {
+    command: "tool:text",
     icon: <Type />,
     label: "Text",
     tooltip: (
@@ -210,6 +277,7 @@ const modes: {
     value: "shape",
   },
   {
+    command: "tool:pen",
     icon: <PenTool />,
     label: "Pen",
     tooltip: (
@@ -220,6 +288,7 @@ const modes: {
     value: "pen",
   },
   {
+    command: "tool:interact",
     icon: <Pointer />,
     label: "Interact",
     tooltip: (
@@ -230,6 +299,7 @@ const modes: {
     value: "interact",
   },
   {
+    command: "tool:pan",
     icon: <Hand />,
     label: "Pan",
     tooltip: (
@@ -240,6 +310,7 @@ const modes: {
     value: "pan",
   },
   {
+    command: "tool:comment",
     icon: <MessageCircle />,
     label: "Comment",
     tooltip: (
@@ -541,25 +612,103 @@ const ActionsButton = () => (
 const PRESSED =
   "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground";
 
-const ModeItem = ({ mode }: { mode: (typeof modes)[number] }) => (
-  <>
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ToggleGroupItem
-            aria-label={mode.label}
-            className={cn(TOOL, PRESSED)}
-            value={mode.value}
-          >
-            {mode.icon}
-          </ToggleGroupItem>
-        }
-      />
-      <TooltipContent side="top">{mode.tooltip}</TooltipContent>
-    </Tooltip>
-    {mode.value === "shape" ? <ShapeMenu /> : null}
-  </>
+type ModeTool = (typeof modes)[number];
+
+/** A tool's button in the row, its name and keys in its tooltip. */
+const ModeButton = ({ mode }: { mode: ModeTool }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <ToggleGroupItem
+          aria-label={mode.label}
+          className={cn(TOOL, PRESSED)}
+          value={mode.value}
+        >
+          {mode.icon}
+        </ToggleGroupItem>
+      }
+    />
+    <TooltipContent side="top">{mode.tooltip}</TooltipContent>
+  </Tooltip>
 );
+
+/** A tool and the chevron of its menu, held together, a little apart from the next tool. */
+const WithMenu = ({ children }: { children: React.ReactNode }) => (
+  <span className="mr-1 flex items-center">{children}</span>
+);
+
+/** The pointer tools, in their menu's order. */
+const POINTER_MODES: readonly Mode[] = ["select", "pan", "interact"];
+
+/** The pointer tool last picked: what the pointer group's button picks again. */
+const usePointerTool = create<{ mode: Mode }>(() => ({ mode: "select" }));
+
+/** Picking a pointer tool, by its button, its menu or its keys, makes it the group's. */
+const useFollowPointerTool = () =>
+  useEffect(() => {
+    const keep = (mode: Mode) => {
+      if (POINTER_MODES.includes(mode)) {
+        usePointerTool.setState({ mode });
+      }
+    };
+    keep(useEditor.getState().mode);
+    return useEditor.subscribe((s, prev) => {
+      if (s.mode !== prev.mode) {
+        keep(s.mode);
+      }
+    });
+  }, []);
+
+/**
+ * What the pointer does, as one tool with a menu (as Figma's Move and Hand are): select, pan, use
+ * the page. The button is the one in use, or the last one picked while another tool is; one alone
+ * has no menu.
+ */
+const PointerTools = ({
+  effective,
+  shown,
+}: {
+  effective: Mode;
+  shown: readonly ModeTool[];
+}) => {
+  useFollowPointerTool();
+  const last = usePointerTool((s) => s.mode);
+  // Holding Space shows the hand here, pressed, for as long as it pans.
+  const current =
+    shown.find((m) => m.value === effective) ??
+    shown.find((m) => m.value === last) ??
+    shown[0];
+  if (!current) {
+    return null;
+  }
+  if (shown.length === 1) {
+    return <ModeButton mode={current} />;
+  }
+  const choices = POINTER_MODES.flatMap((mode) =>
+    shown.filter((m) => m.value === mode)
+  );
+  return (
+    <WithMenu>
+      <ModeButton mode={current} />
+      <ToolMenu
+        choices={choices}
+        label="Pointer tools"
+        onPick={(next) => onModeChange([next])}
+        value={current.value}
+      />
+    </WithMenu>
+  );
+};
+
+const ModeItem = ({ mode }: { mode: ModeTool }) =>
+  mode.value === "shape" ? (
+    <WithMenu>
+      <ModeButton mode={mode} />
+      <ShapeMenu />
+    </WithMenu>
+  ) : (
+    <ModeButton mode={mode} />
+  );
 
 /** The tools of a vector opened for its points (ADR 0027), in the place of the canvas's. */
 const EDIT_TOOLS: readonly {
@@ -622,6 +771,42 @@ const EditTools = () => {
   );
 };
 
+/**
+ * Whether an event happened on the tools themselves. A menu the tools open is portaled out of
+ * them, but its events still pass through their React handlers, and a menu keeps its own focus
+ * and its Space.
+ */
+const onTheTools = (e: { currentTarget: Element; target: EventTarget }) =>
+  e.target instanceof Node && e.currentTarget.contains(e.target);
+
+/**
+ * A press on the tools moves no focus to them, as Figma's tools take none: the focus left on a
+ * tool would take the keys meant for the canvas. What had it (a panel's field) lets go of it, as
+ * a press on the canvas makes it.
+ */
+const keepFocusOff = (e: ReactMouseEvent<HTMLElement>) => {
+  if (!onTheTools(e)) {
+    return;
+  }
+  e.preventDefault();
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused !== document.body) {
+    focused.blur();
+  }
+};
+
+/**
+ * Space never presses a tool: it is the hand's, held (`useSpacePan`), and where the window leaves
+ * it alone (a dialog open) it does not pick the tool that has the focus either. It is stopped
+ * before the tool hears it, since a toggle group's item clicks on a prevented Space too.
+ */
+const keepSpaceOff = (e: React.KeyboardEvent<HTMLElement>) => {
+  if (e.key === " " && onTheTools(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+};
+
 const Tools = () => {
   // Holding Space pans for as long as it is held; the strip shows the tool in effect.
   const effective = useEditor((s) => (s.spacePan ? "pan" : s.mode));
@@ -636,9 +821,13 @@ const Tools = () => {
   const editingPoints = useVectorEdit((s) => s.target !== null);
 
   return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the presses and keys are kept off the tools' buttons, which stay reachable by Tab and Enter.
     <div
       aria-label="Tools"
       className="floating pointer-events-auto flex items-center gap-0.5 p-1"
+      onKeyDownCapture={keepSpaceOff}
+      onKeyUpCapture={keepSpaceOff}
+      onMouseDown={keepFocusOff}
       role="toolbar"
     >
       {onBoard && !building ? null : (
@@ -655,9 +844,15 @@ const Tools = () => {
           spacing={0.5}
           value={[effective]}
         >
-          {shown.map((m) => (
-            <ModeItem key={m.value} mode={m} />
-          ))}
+          <PointerTools
+            effective={effective}
+            shown={shown.filter((m) => POINTER_MODES.includes(m.value))}
+          />
+          {shown
+            .filter((m) => !POINTER_MODES.includes(m.value))
+            .map((m) => (
+              <ModeItem key={m.value} mode={m} />
+            ))}
         </ToggleGroup>
       )}
       <ToolbarDivider />
