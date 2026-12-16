@@ -20,8 +20,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { platform } from "../platform.ts";
 import { Markdown } from "./markdown.tsx";
+import { RAIL_ICON, RAIL_ITEM } from "./rail-style.ts";
 
 type UpdateSource = NonNullable<ReturnType<typeof platform>["update"]>;
 
@@ -215,11 +217,14 @@ export const UpdateRailItem = () => {
             render={
               <PopoverTrigger
                 aria-label={label}
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-foreground outline-none transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-foreground/6"
+                className={cn(
+                  RAIL_ITEM,
+                  "text-foreground data-popup-open:bg-foreground/6"
+                )}
               />
             }
           >
-            <CircleFadingArrowUp className="size-5" strokeWidth={1.75} />
+            <CircleFadingArrowUp className={RAIL_ICON} strokeWidth={1.75} />
           </TooltipTrigger>
           <TooltipContent side="right">{label}</TooltipContent>
         </Tooltip>

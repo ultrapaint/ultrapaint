@@ -29,6 +29,7 @@ import { useProblems } from "../state/problems.ts";
 import { useProject } from "../state/project.ts";
 import { UpdateRailItem } from "./app-update.tsx";
 import { GitUserButton } from "./git-user.tsx";
+import { RAIL_ICON, RAIL_ITEM } from "./rail-style.ts";
 import { CommandKeys } from "./shortcut-sheet.tsx";
 
 /** `label` is the panel's title, the button's name and its tooltip. */
@@ -76,13 +77,16 @@ const RailItem = ({
         <button
           aria-label={name}
           aria-pressed={active}
-          className="group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-pressed:bg-sidebar aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-border"
+          className={cn(
+            RAIL_ITEM,
+            "group relative text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-border"
+          )}
           onClick={onClick}
           type="button"
         />
       }
     >
-      <Icon className={cn("size-5", iconClassName)} strokeWidth={1.75} />
+      <Icon className={cn(RAIL_ICON, iconClassName)} strokeWidth={1.75} />
       {dot ? (
         <span
           aria-label={dot}
