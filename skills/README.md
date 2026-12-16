@@ -21,11 +21,15 @@ sits outside it and everything inside it is for the agent that uses the skill.
   you work" names once and each step uses in those words; the briefing's `skillTerms` says what
   the editor gives for each, and its terms for the rest. A test holds both.
 - A rule holds for any product and describes the device (ADR 0022). Faces, icon packages and
-  tools the agent is told to use (Inter, Lucide, Figma) are instructions, and named.
+  tools the agent is told to use (Inter, Lucide) are instructions, and named.
+- A reference only an editor task follows (`system/figma.md`, for `/import-figma` and `/sync
+  figma`) lives in `apps/server/src/skills/editor/`, not here: the editor's copy adds it, and
+  nothing in this folder names it (ADR 0022).
 - A review category names a concern; `CATEGORY_FILES` in `packages/contracts/src/review.ts` says
   which file holds each.
 
 ## Changing it
 
-After an edit, run `pnpm -F @ultrapaint/server skills`: it writes the skill into
-`apps/server/src/skills/design.generated.ts`, and a test fails while the two differ.
+After an edit here or in `apps/server/src/skills/editor/`, run `pnpm -F @ultrapaint/server skills`:
+it writes the skill into `apps/server/src/skills/design.generated.ts`, and a test fails while the
+two differ.

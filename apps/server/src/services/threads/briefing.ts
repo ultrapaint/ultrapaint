@@ -37,6 +37,7 @@ import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { Context, Effect, Layer } from "effect";
 import { ServerConfig } from "../../config.ts";
 import { OpenProject, type ProjectServices } from "../../project.ts";
+import { FIGMA_REFERENCE } from "../../skills/index.ts";
 import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { GitService } from "../git.ts";
@@ -381,7 +382,7 @@ export const skillTerms = (
           `- A component's documentation is ${t.get_component}: its props, variants and example; replace every placeholder of its example with real content.`,
           `- A view at a width is ${t.get_screenshot} at that width; give the page views at the widths you check (${t.set_frame}'s frames: [{route, views: [390, 1440]}]). With two themes or more, a page has its own (${t.set_frame}'s theme) and a view can be in another ("390 dark"), pictured with ${t.get_screenshot}'s theme.`,
           "- A component written into the code is placed once the user runs Sync. Do not ask them to run it, and do not wait: draw now with the components the system has and, where one is missing, its parts, and say in your last message what Sync will bring in.",
-          `- From Figma, /sync figma and /import-figma run the steps; the skill's \`${skillDir}/references/system/figma.md\` decides each match.`,
+          `- From Figma, /sync figma and /import-figma run the steps; the skill's \`${skillDir}/${FIGMA_REFERENCE}\` decides each match.`,
         ]
       : [
           `- The design system's store is the files: DESIGN.md at the root of the repository, its tokens in its front matter; every token's value in every theme is in ${designsDir}/design.tokens.json.`,

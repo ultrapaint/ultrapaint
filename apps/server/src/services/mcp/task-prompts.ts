@@ -7,7 +7,9 @@
  */
 import { SETUP_STEPS } from "@ultrapaint/contracts/design-system-setup";
 import { componentTarget } from "@ultrapaint/contracts/implementation";
+import { skillUri } from "@ultrapaint/contracts/skills";
 import {
+  parseCommand,
   SyncSource,
   slashCommands,
   VARIATIONS_COMMAND,
@@ -15,6 +17,7 @@ import {
 import { Effect, Layer, Schema } from "effect";
 import { McpServer } from "effect/ai";
 import { OpenProject } from "../../project.ts";
+import { FIGMA_REFERENCE } from "../../skills/index.ts";
 import { ComponentService } from "../components.ts";
 import { FigmaImportService } from "../figma-import.ts";
 import { PagesService } from "../pages.ts";
@@ -22,6 +25,26 @@ import { SlashCommands } from "../threads/commands.ts";
 
 /** MCP's most values to one completion. */
 const MOST = 100;
+
+/**
+ * Whether a command matches a Figma file's pieces to the design system's (`/import-figma`,
+ * `/sync figma`), which the design skill's Figma reference decides. An editor thread's briefing
+ * names it; an agent outside the editor is told it with the task.
+ */
+const matchesFigma = (command: string) => {
+  const parsed = parseCommand(command);
+  if (parsed?._tag !== "Request") {
+    return false;
+  }
+  const { request } = parsed;
+  return (
+    request._tag === "ImportFigma" ||
+    (request._tag === "Sync" && request.source === "figma")
+  );
+};
+
+/** Where an agent outside the editor reads how each Figma match is decided. */
+const FIGMA_RULES = `How each match is decided is the design skill's \`${skillUri(FIGMA_REFERENCE)}\`: read it before the first.`;
 
 /** A canvas as a command writes it: `""` for the designs directory's own. */
 const canvasWord = (id: string) => (id === "" ? '""' : id);
@@ -105,11 +128,16 @@ export const TaskPrompts = Layer.effectDiscard(
                 .slice(0, MOST)
             ),
         },
-        content: ({ argument: given }) =>
-          Effect.map(
-            commands.expand(`/${name} ${given ?? ""}`.trim(), { tools: true }),
-            (task) => task?.text ?? `/${name} ${given ?? ""}`
-          ),
+        content: ({ argument: given }) => {
+          const command = `/${name} ${given ?? ""}`.trim();
+          return Effect.map(
+            commands.expand(command, { tools: true }),
+            (task) => {
+              const text = task?.text ?? command;
+              return matchesFigma(command) ? `${text}\n\n${FIGMA_RULES}` : text;
+            }
+          );
+        },
         description,
         name,
         parameters: {

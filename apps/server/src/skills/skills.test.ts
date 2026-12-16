@@ -6,9 +6,12 @@ import { EditorTools } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
 import { agentWays } from "../services/threads/agent-ways.ts";
 import { reviewAnswered, skillTerms } from "../services/threads/briefing.ts";
+import { designSkill } from "./design.generated.ts";
 import {
   CORE_FILE,
   coreText,
+  FIGMA_REFERENCE,
+  installedSkillFiles,
   naming,
   REFERENCES_MENTION,
   referenceFiles,
@@ -16,7 +19,12 @@ import {
   skillFiles,
   skillFilesAt,
 } from "./index.ts";
-import { readSkillSource, renderSkills, SKILLS_SOURCE } from "./render.ts";
+import {
+  markdownUnder,
+  readSkillSource,
+  renderSkills,
+  SKILLS_SOURCE,
+} from "./render.ts";
 
 /** A file of the references a text names: `` `references/kinds/dialog.md` ``. */
 const MENTION_RE = /`(references\/[^`\s]+)`/g;
@@ -25,6 +33,8 @@ const ANY_MENTION_RE = /references\/[\w./-]+\.md/g;
 const CORE_HEADING_RE = /^# Ultrapaint\n/;
 const REFERENCE_PATH_RE = /^references\/[\w/-]+\.md$/;
 const FIGMA_RE = /`([^`]+\/system\/figma\.md)`/;
+const FIGMA_WORD_RE = /figma/i;
+const BOTH_RE = /both in the skill and the editor's/;
 /** A word written the way the editor's tools are named. */
 const TOOL_NAME_RE = /\b[a-z]+(?:_[a-z]+)+\b/g;
 
@@ -72,6 +82,34 @@ describe("the design skill", () => {
       "utf8"
     );
     assert.strictEqual(generated, renderSkills(readSkillSource(SKILLS_SOURCE)));
+  });
+
+  it("as published, never names Figma (ADR 0022)", () => {
+    const published = markdownUnder(SKILLS_SOURCE);
+    assert.isNotEmpty(published);
+    const mentions = published
+      .filter(([, text]) => FIGMA_WORD_RE.test(text))
+      .map(([file]) => file);
+    assert.deepStrictEqual(mentions, []);
+  });
+
+  it("as the editor has it, holds the Figma reference as one of the editor's own", () => {
+    assert.isDefined(skillFiles[FIGMA_REFERENCE]);
+    assert.isDefined(designSkill.editorReferences["system/figma.md"]);
+  });
+
+  it("installs into a repository without the editor's own references", () => {
+    const installed = installedSkillFiles().map(([file]) => file);
+    assert.include(installed, CORE_FILE);
+    assert.notInclude(installed, FIGMA_REFERENCE);
+  });
+
+  it("refuses a reference both the published skill and the editor's have", () => {
+    assert.throws(
+      () =>
+        readSkillSource(SKILLS_SOURCE, path.join(SKILLS_SOURCE, "references")),
+      BOTH_RE
+    );
   });
 
   it("is a core and its references, the core headed as the skill", () => {
@@ -191,8 +229,7 @@ describe("the design skill's terms in the editor", () => {
     }
     // Typed by hand: the linter otherwise takes the match for non-null.
     const figma: RegExpExecArray | null = FIGMA_RE.exec(terms);
-    assert.strictEqual(figma?.[1], "/cache/abc/references/system/figma.md");
-    assert.isDefined(skillFiles["references/system/figma.md"]);
+    assert.strictEqual(figma?.[1], `/cache/abc/${FIGMA_REFERENCE}`);
   });
 
   it("say what the editor gives for each capability the skill names", () => {
