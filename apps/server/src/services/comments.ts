@@ -240,6 +240,9 @@ export class CommentsService extends Context.Service<
         return yield* change(input.canvas, input.id, (comment, now) =>
           Effect.succeed({
             ...comment,
+            ...(input.agentThread !== undefined && {
+              agentThread: input.agentThread,
+            }),
             kind:
               comment.page === null ? "comment" : (input.kind ?? comment.kind),
             resolved: input.resolved ?? comment.resolved,

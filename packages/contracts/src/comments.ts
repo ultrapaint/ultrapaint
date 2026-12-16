@@ -25,6 +25,11 @@ const CommentKind = Schema.Literals(["comment", "behaviour"]);
  * is remembered too, by id and name, which is what an agent can act on.
  */
 export const Comment = Schema.Struct({
+  /**
+   * The chat it was last sent to, by a tag of @Ultrapaint or Send to an agent: a reply that tags
+   * @Ultrapaint goes on in that chat. Never sent, none.
+   */
+  agentThread: Schema.optional(Schema.String),
   /** Who wrote it: git's user name, else the display name of the user's profile. */
   author: Schema.NullOr(Schema.String),
   createdAt: Timestamp,
@@ -85,6 +90,7 @@ export type CreateCommentInput = typeof CreateCommentInput.Type;
 
 /** Only what is given changes. */
 export const UpdateCommentInput = Schema.Struct({
+  agentThread: Schema.optional(Schema.String),
   canvas: CanvasId,
   id: Schema.String,
   kind: Schema.optional(CommentKind),

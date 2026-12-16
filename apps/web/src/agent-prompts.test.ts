@@ -20,7 +20,8 @@ const PROMPTED_BY_THE_PERSON: Record<string, string> = {
     "the composer's Send, Send now or Queue, and ⌘⇧↵ on a prompt they queued (ADR 0019)",
   "panels/thread-queue.tsx": "Send now on a prompt they queued (ADR 0019)",
   "panels/thread-review.tsx": "the run card's Go on",
-  "state/comments.ts": "a comment's Send to agent",
+  "state/comments.ts":
+    "a comment's Send to agent, or a comment or reply they posted that tags @Ultrapaint",
 };
 
 const PROMPTS = /"threads\.(?:prompt|sendQueued)"/;

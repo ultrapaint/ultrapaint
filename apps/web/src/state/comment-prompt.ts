@@ -23,12 +23,15 @@ const placeOf = (comment: Comment, page: Page | undefined) => {
 
 /**
  * What an agent is told about a comment: where on the design it was left, and what it says.
- * The whole thread, or one message of it; a reply sent alone carries what it answers.
+ * The whole thread, or one message of it; a reply sent alone carries what it answers. Asked by a
+ * tag of @Ultrapaint, `answerInCanvas` is the comment's canvas: the agent answers in the comment's
+ * thread once done, which records what was asked and what was changed.
  */
 export const commentPrompt = (
   comment: Comment,
   page: Page | undefined,
-  reply?: CommentReply
+  reply?: CommentReply,
+  answerInCanvas?: string
 ) => {
   const { corner, place } = placeOf(comment, page);
   const where = [
@@ -51,6 +54,12 @@ export const commentPrompt = (
     ...where,
     "",
     ...said,
+    ...(answerInCanvas === undefined
+      ? []
+      : [
+          "",
+          `Once it is done, answer in the comment's thread with reply_to_comment (canvas ${JSON.stringify(answerInCanvas)}, id ${JSON.stringify(comment.id)}), saying what you changed.`,
+        ]),
   ].join("\n");
 };
 
