@@ -214,6 +214,8 @@ names is `font-body-small` muted, quieter than the names it groups.
 ## Layout
 
 A 4px scale. Controls 28px (24 small, 32 large: `h-control`, `h-control-sm`, `h-control-lg`), list rows 28px, menu rows 28px, panel headers 44px.
+The main controls around the canvas are larger: the rail's items 40px with a 20px icon on a 48px
+rail, the canvas's tools 36px with an 18px icon.
 Panel padding 8px around rows, 16px for text: a panel's title starts on its rows' text edge. A
 section's title stands 24px further from the group above it than rows do from each other. A divider
 in a bar is a short rule centred on the bar's line. The Components panel's groups, whose titles
@@ -237,7 +239,8 @@ a track ({colors.muted}) sits a full step over the panel.
 ## Shapes
 
 {rounded.md} (6px) for controls: buttons, fields, rows, menu items, tabs. {rounded.sm} for keys and
-checkboxes. {rounded.lg} (10px) for menus, popovers and inner cards. {rounded.xl} (12px) for the
+checkboxes. {rounded.lg} (10px) for menus, popovers and inner cards, and for the rail's items and
+the canvas's tools, the larger controls. {rounded.xl} (12px) for the
 floating cards. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches are fully round.
 
 ## Components
