@@ -852,7 +852,7 @@ const keyOnlyCommands = (): CommandSpec[] => [
     offered: keyOnly,
     run: stepBack,
     sheetTitle:
-      "Put back a drag, leave a component edited in place, let go of a comment or a pick, or select the parent",
+      "Put back a drag, leave a component edited in place, let go of a comment or a pick, select the parent, or go back to Select",
     title: "Select the parent",
   },
   {
