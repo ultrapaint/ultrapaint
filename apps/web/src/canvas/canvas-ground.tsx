@@ -98,9 +98,10 @@ export const CanvasGround = ({
   const own = useRef<HTMLDivElement>(null);
   const ref = groundRef ?? own;
   const layer = useRef<HTMLDivElement>(null);
+  const pixels = useRef<HTMLDivElement>(null);
   const pansAll = useEditor(pansAnywhere);
   const [panning, setPanning] = useState(false);
-  useCamera(ref, layer, usePattern(background));
+  useCamera(ref, layer, usePattern(background), pixels);
   useSpacePan();
   useWatchMeasureKey();
   useWatchChatKey();
@@ -250,6 +251,12 @@ export const CanvasGround = ({
       >
         {children}
       </div>
+      {/* The pixel grid, over the frames, drawn by the camera once zoomed in far. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        ref={pixels}
+      />
       {overlay}
     </div>
   );

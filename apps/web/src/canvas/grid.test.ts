@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { gridBackground, gridLevels } from "./grid.ts";
+import {
+  gridBackground,
+  gridLevels,
+  pixelGridBackground,
+  pixelGridOpacity,
+} from "./grid.ts";
 
 const opacities = (zoom: number) => gridLevels(zoom).map((l) => l.opacity);
 
@@ -40,5 +45,31 @@ describe("the grid's background", () => {
       "32px 32px, 32px 32px, 256px 256px, 256px 256px"
     );
     expect(String(style.backgroundPosition).split(", ")[0]).toBe("12.5px -3px");
+  });
+});
+
+describe("the pixel grid", () => {
+  it("is not drawn under 400%, where a pixel is too small to outline", () => {
+    expect(pixelGridOpacity(1)).toBe(0);
+    expect(pixelGridOpacity(3.99)).toBe(0);
+    expect(pixelGridBackground({ x: 0, y: 0, zoom: 2 }).backgroundImage).toBe(
+      ""
+    );
+  });
+
+  it("starts faint at 400% and grows with the zoom to full by 1600%", () => {
+    expect(pixelGridOpacity(4)).toBeCloseTo(0.25);
+    expect(pixelGridOpacity(8)).toBeCloseTo(0.625);
+    expect(pixelGridOpacity(16)).toBe(1);
+    expect(pixelGridOpacity(256)).toBe(1);
+  });
+
+  it("draws a line around every pixel of the canvas, on the view", () => {
+    const style = pixelGridBackground({ x: 7, y: -3, zoom: 16 });
+    expect(
+      String(style.backgroundImage).match(/linear-gradient/g)
+    ).toHaveLength(2);
+    expect(style.backgroundSize).toBe("16px 16px, 16px 16px");
+    expect(style.backgroundPosition).toBe("7px -3px, 7px -3px");
   });
 });
