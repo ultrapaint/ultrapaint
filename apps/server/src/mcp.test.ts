@@ -673,6 +673,36 @@ describe("the editor's MCP server, over the wire", () => {
   );
 
   onAServer(
+    "tells an agent outside the editor where the Figma matching rules are, with a Figma task only",
+    () =>
+      Effect.gen(function* () {
+        const { client, port, settings } = yield* TestEnv;
+        yield* client["settings.set"](settings);
+        const { token } = yield* client["mcp.connection"]();
+        const prompt = (name: string, argument?: string) =>
+          callMcp(port, token, {
+            method: "prompts/get",
+            params: { arguments: argument ? { argument } : {}, name },
+          }).pipe(
+            Effect.flatMap((response) =>
+              Effect.promise(
+                () =>
+                  response.json() as Promise<{
+                    result: { messages?: { content: { text: string } }[] };
+                  }>
+              )
+            ),
+            Effect.map((got) => got.result.messages?.[0]?.content.text ?? "")
+          );
+        const rules = "`skill://ultrapaint/references/system/figma.md`";
+        assert.include(yield* prompt("import-figma"), rules);
+        assert.include(yield* prompt("sync", "figma"), rules);
+        assert.notInclude(yield* prompt("sync", "design"), rules);
+        assert.notInclude(yield* prompt("implement", "/home"), rules);
+      })
+  );
+
+  onAServer(
     "offers the tasks as prompts, their argument completed from the project",
     () =>
       Effect.gen(function* () {

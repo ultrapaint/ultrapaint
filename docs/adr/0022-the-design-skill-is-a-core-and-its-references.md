@@ -13,6 +13,20 @@ replaces or extends a part of it: a product's own choices are DESIGN.md's (ADR 0
 procedures (which tools, in which order) stay task prompts in the server; the skill holds the
 judgement they share with an agent outside the editor.
 
+## The editor's own references
+
+A reference that only an editor task follows lives beside the server's skill module, in
+`apps/server/src/skills/editor/`, and is added to the skill the editor tells, writes to its cache
+and serves over MCP. `skills/ultrapaint/`, the skill published as the folder is, has none of them
+and never names them, and `skills.install` leaves them out of the copy it writes into a
+repository. The one there is `system/figma.md`, how a Figma file's variables, styles and components
+are matched to roles: `/import-figma` and `/sync figma` bring the file in, an editor thread's
+briefing names the reference beside them, and the same tasks taken as MCP prompts name it at
+`skill://ultrapaint/references/system/figma.md`. So the published skill reads only the product,
+its code and the pictures given, and an agent outside the editor builds a design system from those.
+A file in both folders stops `pnpm -F @ultrapaint/server skills` and fails the test that compares
+the generated module with its sources.
+
 ## Every rule is in the core, and depth is opened by kind
 
 `SKILL.md` holds the steps of the four jobs (a screen or page, reviewing one, the design system,
@@ -24,8 +38,8 @@ So step 2 names the screen's job, its primary action and its **kind**, and opens
 every time (`references/kinds/` for a product's screens, `references/pages/` for public pages),
 which names the two to four topic files it is opened with. Before the check, the agent opens the
 topic file of every concern the screen has (words, icons, states, surfaces…) and runs its check
-table. Every file is named by the core, one level deep, and never repeats a core line. The cost:
-the core is told whole, about 23K characters, before the first prompt.
+table. Every file of `skills/ultrapaint/` is named by the core, one level deep, and never repeats a
+core line. The cost: the core is told whole, about 23K characters, before the first prompt.
 
 `skills.briefing` says how a design thread is told it: `router`, the default, the core whole and
 the references read as it sends the agent to them; `full`, everything whole; `summaries`. The
@@ -59,9 +73,9 @@ holds its licence, otherwise the nearest free face of its character, and the use
 The character sets the dials every reference leaves open (temperature, density, shape, accent,
 type voice, imagery, tone); technical, humanistic and expressive are presets for those the user
 left open. It is read before it is asked: DESIGN.md's Overview, else the design system, the code,
-pictures, a Figma file, or the request. When nothing says it, the agent asks once, before the first
-element: decide from my request, or I'll describe it, in that order, so an unattended agent takes
-the first. The answer goes into DESIGN.md's Overview.
+pictures, or the request. When nothing says it, the agent asks once, before the first element:
+decide from my request, or I'll describe it, in that order, so an unattended agent takes the
+first. The answer goes into DESIGN.md's Overview.
 
 What the user said of the feel wins over the skill's taste defaults (a clinical product gets
 blue-grey neutrals); a picture to remake is the character. Quality does not bend: contrast, type

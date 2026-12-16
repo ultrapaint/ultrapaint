@@ -1,6 +1,6 @@
 ---
 name: ultrapaint
-description: "Interface design rules. Use to design, build or review a screen, page or component; to write its words; or to make its design system: create, extract from code or pictures, import from Figma."
+description: "Interface design rules. Use to design, build or review a screen, page or component; to write its words; or to make its design system: create it, or extract it from code or pictures."
 ---
 
 # Ultrapaint
@@ -406,13 +406,13 @@ The inventory is yours: it is not part of the report.
 
 ## Making the design system
 
-Creating one, reading one off a product's code or pictures, importing one from Figma, making or
-changing its components. A screen that needs something the system lacks says so, and the system
-is changed by this job, not by the screen.
+Creating one, reading one off a product's code or pictures, making or changing its components. A
+screen that needs something the system lacks says so, and the system is changed by this job, not
+by the screen.
 
 1. **Settle the character** (`references/character.md`).
 2. **Read what exists before deciding anything**: a product, its code or pictures,
-   `references/system/extract.md`; the Figma file the user gives, `references/system/figma.md`.
+   `references/system/extract.md`.
    What the product already decides is taken as it is, even where a rule here would choose
    otherwise; say where it breaks one.
 3. **Set the foundations** (`references/system/foundations.md`): the face, colour by role, the

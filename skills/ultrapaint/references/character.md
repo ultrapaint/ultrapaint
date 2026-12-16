@@ -5,9 +5,9 @@ or asked, then completed on seven dials and written down before the first screen
 
 ## Read it off what exists
 
-- **A product to read** (its code, its pages, pictures of it, a Figma file): its look is the
-  character. Read it off as `references/system/extract.md` says, and write it down with its
-  dials: the look sets every one.
+- **A product to read** (its code, its pages, pictures of it): its look is the character. Read
+  it off as `references/system/extract.md` says, and write it down with its dials: the look sets
+  every one.
 - **A picture to remake**: the picture is the brief. Its warmth, radius, density and face are the
   character, over any default of this skill.
 - **A request that already says it**: who it is for and how it should feel ("a calm journaling app

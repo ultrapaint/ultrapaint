@@ -1,6 +1,7 @@
 /**
- * Writes the design skill of `skills/ultrapaint/` into the server's generated module. Run after
- * editing a skill: `pnpm -F @ultrapaint/server skills`.
+ * Writes the design skill of `skills/ultrapaint/`, with the editor's own references
+ * (`src/skills/editor/`), into the server's generated module. Run after editing a skill:
+ * `pnpm -F @ultrapaint/server skills`.
  */
 import { writeFileSync } from "node:fs";
 import path from "node:path";

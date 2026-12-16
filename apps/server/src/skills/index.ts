@@ -24,14 +24,31 @@ export const CORE_FILE = "SKILL.md";
 /** The core: every rule, the steps, the table of kinds. */
 export const coreText = designSkill.router;
 
-/** Every file of the skill by its path in it: `SKILL.md` and each `references/…`. */
+/** The references of a skill by their path in it (`references/kinds/dialog.md`). */
+const inReferences = (files: Readonly<Record<string, string>>) =>
+  Object.entries(files).map(
+    ([file, text]) => [`references/${file}`, text] as const
+  );
+
+/** The editor's own references (ADR 0022), by their path in the skill: never installed. */
+const editorOnly: ReadonlySet<string> = new Set(
+  inReferences(designSkill.editorReferences).map(([file]) => file)
+);
+
+/** How each match of a Figma file's pieces to the design system is decided: the editor's own. */
+export const FIGMA_REFERENCE = "references/system/figma.md";
+
+/**
+ * Every file of the skill as the editor has it, by its path in it: `SKILL.md` and each
+ * `references/…`, the editor's own among them, in path order.
+ */
 export const skillFiles: Readonly<Record<string, string>> = {
   [CORE_FILE]: designSkill.router,
   ...Object.fromEntries(
-    Object.entries(designSkill.references).map(([file, text]) => [
-      `references/${file}`,
-      text,
-    ])
+    [
+      ...inReferences(designSkill.references),
+      ...inReferences(designSkill.editorReferences),
+    ].sort(([a], [b]) => a.localeCompare(b))
   ),
 };
 
@@ -63,13 +80,15 @@ export const skillDescription = designSkill.description;
 /**
  * The skill as a repository keeps it for agents outside the tool (`skills.install`): `SKILL.md`
  * with its front matter, by which agents choose it, and its references, named as the core names
- * them, beside it.
+ * them, beside it. The editor's own references stay out: only the editor's tasks name them.
  */
 export const installedSkillFiles = (): readonly (readonly [string, string])[] =>
-  Object.entries(skillFiles).map(([file, text]) => [
-    file,
-    file === CORE_FILE ? withFrontMatter(text) : text,
-  ]);
+  Object.entries(skillFiles)
+    .filter(([file]) => !editorOnly.has(file))
+    .map(([file, text]) => [
+      file,
+      file === CORE_FILE ? withFrontMatter(text) : text,
+    ]);
 
 /** The core with the front matter agents choose the skill by: its name and when to use it. */
 const withFrontMatter = (core: string) =>

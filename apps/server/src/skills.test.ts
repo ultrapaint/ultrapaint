@@ -1,7 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ProjectBriefing, SKILLS_OFF } from "./services/threads/briefing.ts";
-import { CORE_FILE, referenceFiles, skillFiles } from "./skills/index.ts";
+import {
+  CORE_FILE,
+  FIGMA_REFERENCE,
+  referenceFiles,
+  skillFiles,
+} from "./skills/index.ts";
 import { perTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectFixture, ProjectRpc, ProjectTest } from "./testing/project.ts";
@@ -195,12 +200,16 @@ describe("design skills", () => {
         assert.include(core, "\n# Ultrapaint\n");
         // The core names its references beside it, as the source does.
         assert.include(core, "`references/");
-        for (const file of referenceFiles) {
+        for (const file of referenceFiles.filter(
+          (f) => f !== FIGMA_REFERENCE
+        )) {
           assert.strictEqual(
             yield* fs.readFileString(path.join(at, file)),
             skillFiles[file]
           );
         }
+        // The editor's own reference stays in the editor (ADR 0022).
+        assert.isFalse(yield* fs.exists(path.join(at, FIGMA_REFERENCE)));
         assert.deepStrictEqual((yield* client["skills.list"]()).installed, [
           ".claude/skills/ultrapaint",
         ]);
