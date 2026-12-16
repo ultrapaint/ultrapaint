@@ -30,6 +30,7 @@ import { useProject } from "../state/project.ts";
 import { allFrames } from "../state/surface.ts";
 import { useDrag } from "./drag.ts";
 import { isWarm, LOADING_MAX, onPoolChange } from "./editor-frame.ts";
+import { pixelGridBackground } from "./grid.ts";
 import { framesNear, framesToShow, NEAR_MARGIN } from "./mounting.ts";
 
 interface View {
@@ -89,6 +90,16 @@ const GRID_STYLES = [
   "backgroundSize",
 ] as const;
 
+/** Draws a background onto an element, or takes it off: nothing given, every part goes. */
+const paint = (
+  el: HTMLElement,
+  drawn: Partial<Record<(typeof GRID_STYLES)[number], string | number>> = {}
+) => {
+  for (const key of GRID_STYLES) {
+    el.style[key] = String(drawn[key] ?? "");
+  }
+};
+
 /**
  * Keeps the layer of frames at the view, and the grid with it when it is shown, until the answer
  * is called. While the view moves the layer is promoted (`will-change`), so a pan or a zoom moves
@@ -100,7 +111,8 @@ const GRID_STYLES = [
 const follow = (
   canvasEl: HTMLElement,
   layerEl: HTMLElement,
-  background: Background | null
+  background: Background | null,
+  pixelsEl: HTMLElement | null
 ): (() => void) => {
   let settle: ReturnType<typeof setTimeout> | undefined;
   let drawnZoom: number | null = null;
@@ -120,10 +132,10 @@ const follow = (
       layerEl.style.setProperty("--inv", String(1 / zoom));
     }
     if (background) {
-      const drawn = background(view);
-      for (const key of GRID_STYLES) {
-        canvasEl.style[key] = String(drawn[key] ?? "");
-      }
+      paint(canvasEl, background(view));
+    }
+    if (pixelsEl) {
+      paint(pixelsEl, pixelGridBackground(view));
     }
   };
   draw(useEditor.getState().view);
@@ -156,8 +168,9 @@ const follow = (
     off();
     clearTimeout(settle);
     layerEl.style.willChange = "";
-    for (const key of GRID_STYLES) {
-      canvasEl.style[key] = "";
+    paint(canvasEl);
+    if (pixelsEl) {
+      paint(pixelsEl);
     }
   };
 };
@@ -199,7 +212,9 @@ export type Background = (view: View) => CSSProperties;
 export const useCamera = (
   canvas: RefObject<HTMLDivElement | null>,
   layer: RefObject<HTMLDivElement | null>,
-  background: Background | null
+  background: Background | null,
+  /** What draws the pixel grid over the frames, zoomed in far (`pixelGridBackground`). */
+  pixels: RefObject<HTMLDivElement | null>
 ) => {
   useLayoutEffect(() => {
     const el = canvas.current;
@@ -209,8 +224,8 @@ export const useCamera = (
     if (!(canvas.current && layer.current)) {
       return;
     }
-    return follow(canvas.current, layer.current, background);
-  }, [canvas, layer, background]);
+    return follow(canvas.current, layer.current, background, pixels.current);
+  }, [canvas, layer, background, pixels]);
 };
 
 /**

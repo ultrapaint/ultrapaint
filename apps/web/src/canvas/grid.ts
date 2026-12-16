@@ -83,3 +83,53 @@ export const dotsBackground = (view: {
     backgroundSize: `${px}px ${px}px`,
   };
 };
+
+/** The zoom the pixel grid starts at, and the one it is drawn fully from. */
+const PIXELS_FROM = 4;
+const PIXELS_FULL = 16;
+
+/** How faint the pixel grid is where it starts, as a share of its full strength. */
+const PIXELS_FAINTEST = 0.25;
+
+/**
+ * How strongly the pixel grid is drawn at `zoom`: none under 400%, where a pixel is too small for
+ * a line around it to help; from there it grows with the zoom, in even steps per doubling, to its
+ * full strength at 1600%.
+ */
+export const pixelGridOpacity = (zoom: number) => {
+  if (zoom < PIXELS_FROM) {
+    return 0;
+  }
+  const along = Math.min(
+    1,
+    Math.log2(zoom / PIXELS_FROM) / Math.log2(PIXELS_FULL / PIXELS_FROM)
+  );
+  return PIXELS_FAINTEST + (1 - PIXELS_FAINTEST) * along;
+};
+
+/**
+ * The pixel grid over the canvas at `view`: a line around every pixel of the canvas once a pixel
+ * is large on screen (`pixelGridOpacity`), drawn over the frames as well as the ground, so what a
+ * frame draws can be read pixel by pixel. Nothing under 400%.
+ */
+export const pixelGridBackground = (view: {
+  x: number;
+  y: number;
+  zoom: number;
+}): CSSProperties => {
+  const opacity = pixelGridOpacity(view.zoom);
+  if (opacity === 0) {
+    return { backgroundImage: "", backgroundPosition: "", backgroundSize: "" };
+  }
+  const line = (direction: "right" | "bottom") =>
+    `linear-gradient(to ${direction}, color-mix(in oklab, var(--pixel-grid) ${Math.round(
+      opacity * 100
+    )}%, transparent) 1px, transparent 1px)`;
+  const at = `${view.x}px ${view.y}px`;
+  const px = `${view.zoom}px ${view.zoom}px`;
+  return {
+    backgroundImage: `${line("right")}, ${line("bottom")}`,
+    backgroundPosition: `${at}, ${at}`,
+    backgroundSize: `${px}, ${px}`,
+  };
+};

@@ -110,8 +110,14 @@ const land = () => {
   }
 };
 
+/** The nearest the canvas can be looked at from: 25600%, where a pixel is 256 on screen. */
+export const MAX_ZOOM = 256;
+
+/** The nearest a fit (to the frames, to the selection) brings the canvas. */
+const FIT_MAX_ZOOM = 4;
+
 /** How near the canvas can be looked at from, and how far. */
-export const clampZoom = (z: number) => Math.min(4, Math.max(0.05, z));
+export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(0.05, z));
 
 /** What a mouse wheel's notch zooms by. */
 const NOTCH = 1.25;
@@ -245,10 +251,14 @@ const fitTo = (
   const x2 = Math.max(...boxes.map((b) => b.x + b.width));
   const y2 = Math.max(...boxes.map((b) => b.y + b.height));
   const pad = 60;
-  const zoom = clampZoom(
-    Math.min(
-      (viewport.width - pad * 2) / (x2 - x1),
-      (viewport.height - pad * 2) / (y2 - y1)
+  // A small thing fitted is shown at 400% at most: further in is asked for, never jumped to.
+  const zoom = Math.min(
+    FIT_MAX_ZOOM,
+    clampZoom(
+      Math.min(
+        (viewport.width - pad * 2) / (x2 - x1),
+        (viewport.height - pad * 2) / (y2 - y1)
+      )
     )
   );
   const view = {
