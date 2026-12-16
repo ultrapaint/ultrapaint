@@ -127,21 +127,45 @@ describe("Space held over the canvas", () => {
     expect(ground().className).not.toContain("cursor-grab");
   });
 
-  it.each<[string, Mode]>([
-    ["Pan", "select"],
-    ["Select", "text"],
-    ["Comment", "select"],
-    ["Text", "select"],
+  // The pointer tools show the one last used: it is picked first, then the tool in use.
+  it.each<[string, Mode, Mode]>([
+    ["Pan", "pan", "text"],
+    ["Select", "select", "text"],
+    ["Comment", "select", "select"],
+    ["Text", "select", "select"],
   ])(
     "pans, and does not press the %s tool that has the focus",
-    (label, mode) => {
-      useEditor.setState({ mode });
+    (label, lastPointer, mode) => {
+      act(() => useEditor.setState({ mode: lastPointer }));
+      act(() => useEditor.setState({ mode }));
       tool(label).focus();
       expect(holdSpace()).toBe(true);
       expect(useEditor.getState()).toMatchObject({ mode, spacePan: false });
       expect(useComments.getState().visible).toBe(false);
     }
   );
+
+  it("never presses the tool that has the focus where it does not pan, a dialog open", () => {
+    act(() => useEditor.setState({ mode: "text" }));
+    tool("Select").focus();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    let down: KeyboardEvent;
+    let up: KeyboardEvent;
+    try {
+      down = space("keydown");
+      up = space("keyup");
+    } finally {
+      dialog.remove();
+    }
+    expect(down.defaultPrevented).toBe(true);
+    expect(up.defaultPrevented).toBe(true);
+    expect(useEditor.getState()).toMatchObject({
+      mode: "text",
+      spacePan: false,
+    });
+  });
 
   it("is typed into a field, and never pans", () => {
     field.focus();
