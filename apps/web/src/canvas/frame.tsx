@@ -596,7 +596,9 @@ export const SelectLayer = ({
   return (
     <button
       aria-label={`Select in ${name}`}
-      className="absolute inset-0 h-full w-full cursor-default"
+      // The selection's outline shows what is picked: the browser's focus ring around the whole
+      // frame, once a key is pressed after a click, would be a second outline saying nothing.
+      className="absolute inset-0 h-full w-full cursor-default outline-none"
       onClick={onClick}
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
@@ -627,7 +629,7 @@ const CommentLayer = ({
   return (
     <button
       aria-label={`Comment on ${name}`}
-      className="absolute inset-0 h-full w-full"
+      className="absolute inset-0 h-full w-full outline-none"
       onClick={onClick}
       onContextMenu={onContextMenu}
       style={{ cursor: commentCursor }}
