@@ -255,7 +255,10 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 - A text field, a text area, a select and a number field are filled ({colors.muted}) with no
   edge at rest, in every surface: the fill, the value and the chevron say it is a field. On hover
   an edge in {colors.input-hover} (about 2:1); on focus a 2px solid edge in {colors.ring} (the
-  border and a 1px ring), the one part held to 3:1.
+  border and a 1px ring), the one part held to 3:1. A composer's box (a chat's, the start
+  screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}
+  at rest, the edge of the tray under it, since its fill is barely a step off the panel and a
+  placeholder is all it holds when empty.
 - Tabs: a segmented control (muted track, raised chip) to switch views inside a card.
 - Tooltips: a short name and the keys. One that has more to say than a name (why a control is
   off, where a value comes from, what a status means) says it in a sentence or two, the

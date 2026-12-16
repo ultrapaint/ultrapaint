@@ -3,6 +3,7 @@ import "../../testing/fake-browser.ts";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
 import { Segmented } from "../segmented.tsx";
 import { Button } from "./button.tsx";
@@ -274,5 +275,11 @@ describe("the editor's controls", () => {
 
   it.each(FIELDS)("$name shows its edge on hover", (part) => {
     expect(classesOf(part)).toContain("hover:border-input-hover");
+  });
+
+  it("keeps a composer's box edged at rest, as the tray under it is", () => {
+    const classes = composerBox.split(" ");
+    expect(classes).toContain("border-border");
+    expect(classes).not.toContain("border-transparent");
   });
 });

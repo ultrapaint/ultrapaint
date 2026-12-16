@@ -3,9 +3,13 @@
  * that rings when its text has focus, and the text inside it.
  */
 
-/** The box around the prompt and its pickers. */
+/**
+ * The box around the prompt and its pickers: edged at rest, unlike a small field, since its
+ * fill is barely a step off the panel it sits on and a placeholder alone is all it holds; the
+ * edge is the tray's under it, so the two read as one.
+ */
 export const composerBox =
-  "flex flex-col rounded-lg border border-transparent bg-muted transition-colors duration-100 hover:border-input-hover has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring";
+  "flex flex-col rounded-lg border border-border bg-muted transition-colors duration-100 hover:border-input-hover has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring";
 
 /** The composer's text: the prompt, or an answer of one's own. */
 export const composerText =
