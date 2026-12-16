@@ -929,6 +929,10 @@ refactor and the board view left.
   the frame it was left in, the page's own or one of its views (`view`); or on the canvas itself
   (`page` null), on a node beside the pages, which it moves with, or at a point of the canvas. Each
   is drawn in one place (`commentFrame`, ADR 0024). A behaviour note (ADR 0017) is a page's.
+- **Agent tag**: `@Ultrapaint` in a comment or a reply (`comment-tag`), matched in any case as a
+  whole word. Posted, the comment goes to an agent at once, as Send to an agent sends it, and the
+  agent answers in the comment's thread; the comment remembers the chat (`agentThread`), which a
+  tagged reply goes on in (ADR 0002). A behaviour note takes none.
 - **Surface**: the main area, the page canvas, a board view or a **Stage** (the web's `surface`,
   three adapters): its frames, which take a selection, its tools, rail and right panel, its
   background, the commands it offers, what a press or a drop on its ground does, and its step back

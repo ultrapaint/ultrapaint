@@ -81,7 +81,9 @@ agent is prompted for a prompt the person sent and for what that run does as the
 review's rounds (ADR 0020), the prompts they queued, the chats their prompt asked it to start.
 What the editor would have an agent do, it drafts in a new chat's composer (`startTask`) for the
 person to send; a folder's setup is suggested this way, never started. A button the person presses
-may send at once, in a chat that opens in front of them.
+may send at once, in a chat that opens in front of them. So may a comment or a reply they post
+that tags @Ultrapaint: it is their own prompt, written to the agent, and goes on in the chat the
+comment went to, queued while that chat's agent works.
 
 Every prompt site is listed with its reason, each `threads.prompt` and `threads.sendQueued` in
 `apps/web/src/agent-prompts.test.ts` and each `.prompt(` and `.steer(` in

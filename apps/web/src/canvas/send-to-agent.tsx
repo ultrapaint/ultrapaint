@@ -20,15 +20,22 @@ import {
 import { cn } from "@/lib/cn";
 import { openChat } from "../lib/thread-actions.ts";
 import { useAgents } from "../state/agents.ts";
-import { type SendTarget, sendToAgent } from "../state/comments.ts";
+import { tagsAgent } from "../state/comment-tag.ts";
+import {
+  postDraft,
+  type SendTarget,
+  sendToAgent,
+  taggedTarget,
+} from "../state/comments.ts";
 
 /** Sends a comment, or one message of it, and says where it went. */
 export const sendComment = async (
   comment: Comment,
   target: SendTarget,
-  reply: CommentReply | undefined
+  reply: CommentReply | undefined,
+  tagged = false
 ) => {
-  const thread = await sendToAgent(comment, target, reply);
+  const thread = await sendToAgent(comment, target, reply, tagged);
   if (!thread) {
     return;
   }
@@ -39,6 +46,33 @@ export const sendComment = async (
   toast.success(`Sent to ${thread.title}`, {
     action: { label: "Open chat", onClick: () => openChat(thread.id) },
   });
+};
+
+/**
+ * Posts the comment being written. One that tags @Ultrapaint is the person's own prompt, sent as
+ * they post it (ADR 0002), to a new chat; a behaviour note takes no tag, as it goes to the code
+ * when the page is implemented. A send that fails leaves the comment posted.
+ */
+export const postComment = async (
+  text: string,
+  kind: "comment" | "behaviour"
+) => {
+  const comment = await postDraft(text, kind);
+  if (comment?.kind === "comment" && tagsAgent(comment.text)) {
+    await sendComment(comment, taggedTarget(comment), undefined, true);
+  }
+  return comment;
+};
+
+/**
+ * Sends the reply just posted, the comment's last, when it tags @Ultrapaint: on in the chat the
+ * comment went to, else to a new one. A behaviour note's replies take no tag.
+ */
+export const sendTaggedReply = async (comment: Comment) => {
+  const reply = comment.replies.at(-1);
+  if (comment.kind === "comment" && reply && tagsAgent(reply.text)) {
+    await sendComment(comment, taggedTarget(comment), reply, true);
+  }
 };
 
 /**

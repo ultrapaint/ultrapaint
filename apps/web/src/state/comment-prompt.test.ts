@@ -47,6 +47,17 @@ describe("commentPrompt", () => {
     );
   });
 
+  it("asked by a tag, asks for an answer in the comment's thread", () => {
+    const prompt = commentPrompt(comment, page, undefined, "main");
+    expect(prompt).toContain("Grace: And larger");
+    expect(
+      prompt.endsWith(
+        '\n\nOnce it is done, answer in the comment\'s thread with reply_to_comment (canvas "main", id "comment_1"), saying what you changed.'
+      )
+    ).toBe(true);
+    expect(commentPrompt(comment, page)).not.toContain("reply_to_comment");
+  });
+
   it("sends a reply alone with what it answers", () => {
     const [reply] = comment.replies;
     const prompt = commentPrompt(comment, page, reply);

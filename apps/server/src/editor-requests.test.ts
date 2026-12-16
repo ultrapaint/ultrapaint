@@ -396,6 +396,14 @@ describe("the editor's requests on a project", () => {
         yield* fs.readFileString(path.join(repo, "designs/comments.json"))
       );
       assert.isTrue(saved.comments[0].resolved);
+      // The chat a tag of @Ultrapaint sent it to, which a tagged reply goes on in.
+      const sent = yield* client["comments.update"]({
+        agentThread: "thread_1",
+        canvas: "",
+        id: created.id,
+      });
+      assert.strictEqual(sent.agentThread, "thread_1");
+      assert.isTrue(sent.resolved);
       const answered = yield* client["comments.reply"]({
         canvas: "",
         id: created.id,

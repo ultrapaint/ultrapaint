@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import { confirmDialog } from "../components/dialogs.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { initialsOf } from "../lib/initials.ts";
+import { AGENT_TAG } from "../state/comment-tag.ts";
 import {
   type CommentDraft,
   type CommentLayout,
@@ -47,7 +49,6 @@ import {
   deleteReply,
   hasSpot,
   holdsCard,
-  postDraft,
   replyTo,
   startComment,
   updateComment,
@@ -58,9 +59,10 @@ import { drawnRootOf, nodeIn, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
+import { TaggedText, useAgentTag } from "./agent-tag.tsx";
 import { UNZOOM } from "./camera.ts";
 import { frameOf } from "./editor-frame.ts";
-import { SendToAgent } from "./send-to-agent.tsx";
+import { postComment, SendToAgent, sendTaggedReply } from "./send-to-agent.tsx";
 
 /** The pin's shape as a cursor: its point, bottom left, is where the comment lands. */
 const PIN_SVG =
@@ -526,7 +528,7 @@ const Card = ({ comment }: { comment: Comment }) => {
           ))}
         </div>
       ) : null}
-      <ReplyInput commentId={comment.id} />
+      <ReplyInput comment={comment} />
     </div>
   );
 };
@@ -536,7 +538,7 @@ const CommentText = ({ comment }: { comment: Comment }) =>
   comment.replies.length > 0 ? (
     <div className="group/root flex items-start gap-1.5">
       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words font-body">
-        {comment.text}
+        <TaggedText kind={comment.kind} text={comment.text} />
       </p>
       <SendToAgent
         className="hidden text-muted-foreground group-hover/root:flex aria-expanded:flex"
@@ -546,7 +548,9 @@ const CommentText = ({ comment }: { comment: Comment }) =>
       />
     </div>
   ) : (
-    <p className="whitespace-pre-wrap break-words font-body">{comment.text}</p>
+    <p className="whitespace-pre-wrap break-words font-body">
+      <TaggedText kind={comment.kind} text={comment.text} />
+    </p>
   );
 
 /** One answer in the thread, sent to an agent or deleted from its own row. */
@@ -582,31 +586,49 @@ const Reply = ({
           <Trash2 />
         </IconButton>
       </div>
-      <p className="whitespace-pre-wrap break-words font-body">{reply.text}</p>
+      <p className="whitespace-pre-wrap break-words font-body">
+        <TaggedText kind={comment.kind} text={reply.text} />
+      </p>
     </div>
   </div>
 );
 
 /**
  * Answers the thread from the card itself. Enter sends and Shift+Enter breaks the line; Escape
- * closes the card, as it does anywhere else on the canvas.
+ * closes the card, as it does anywhere else on the canvas. A reply that tags @Ultrapaint goes on
+ * in the chat the comment went to; a behaviour note's replies take no tag, as the note does not.
  */
-const ReplyInput = ({ commentId }: { commentId: string }) => {
+const ReplyInput = ({ comment }: { comment: Comment }) => {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const taggable = comment.kind === "comment";
+  const field = useRef<HTMLTextAreaElement>(null);
+  const tag = useAgentTag({
+    enabled: taggable,
+    field,
+    setText,
+    text,
+  });
   const send = async () => {
     if (!text.trim() || sending) {
       return;
     }
     setSending(true);
-    if (await replyTo(commentId, text)) {
-      setText("");
-    }
+    const answered = await replyTo(comment.id, text);
     setSending(false);
+    if (answered) {
+      setText("");
+      await sendTaggedReply(answered);
+    }
   };
-  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) =>
+  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
+    tag.onChange(e);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (tag.onKeyDown(e)) {
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       send();
@@ -619,15 +641,19 @@ const ReplyInput = ({ commentId }: { commentId: string }) => {
   return (
     <div className="relative">
       <Textarea
+        {...tag.popup}
         aria-label="Reply"
         autoFocus
         className="max-h-32 min-h-8 py-1.5 pr-9"
         onChange={onChange}
         onKeyDown={onKeyDown}
+        onSelect={tag.onSelect}
         placeholder="Reply"
+        ref={field}
         rows={1}
         value={text}
       />
+      {tag.suggestion}
       <IconButton
         className="absolute right-1 bottom-1"
         disabled={!text.trim() || sending}
@@ -670,36 +696,54 @@ const Composer = ({ onPage }: { onPage: boolean }) => {
       ) : null}
       <TextInput
         onCancel={cancel}
-        onSubmit={(text) => postDraft(text, kind)}
+        onSubmit={(text) => postComment(text, kind)}
         placeholder={
           kind === "behaviour"
             ? "Only admins can delete; disabled until the form is valid…"
-            : "Add a comment"
+            : `Add a comment, or tag ${AGENT_TAG} to make changes`
         }
         submitLabel="Post"
+        tagging={kind === "comment"}
       />
     </div>
   );
 };
 
-/** Enter submits and Shift+Enter breaks the line; Escape gives up. */
+/**
+ * Enter submits and Shift+Enter breaks the line; Escape gives up. `tagging`, it offers
+ * @Ultrapaint as `@` is typed.
+ */
 const TextInput = ({
   initial = "",
   placeholder,
   submitLabel,
   onSubmit,
   onCancel,
+  tagging = false,
 }: {
   initial?: string;
   onCancel: () => void;
   onSubmit: (text: string) => void;
   placeholder?: string;
   submitLabel: string;
+  tagging?: boolean;
 }) => {
   const [text, setText] = useState(initial);
-  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) =>
+  const field = useRef<HTMLTextAreaElement>(null);
+  const tag = useAgentTag({
+    enabled: tagging,
+    field,
+    setText,
+    text,
+  });
+  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
+    tag.onChange(e);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (tag.onKeyDown(e)) {
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       onSubmit(text);
@@ -712,14 +756,20 @@ const TextInput = ({
   };
   return (
     <div className="flex flex-col gap-1.5">
-      <Textarea
-        autoFocus
-        className="max-h-40 min-h-14"
-        onChange={onChange}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        value={text}
-      />
+      <div className="relative">
+        <Textarea
+          {...tag.popup}
+          autoFocus
+          className="max-h-40 min-h-14"
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          onSelect={tag.onSelect}
+          placeholder={placeholder}
+          ref={field}
+          value={text}
+        />
+        {tag.suggestion}
+      </div>
       <div className="flex justify-end gap-1">
         <Button onClick={onCancel} size="sm" variant="ghost">
           Cancel

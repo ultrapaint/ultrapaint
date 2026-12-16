@@ -1,3 +1,4 @@
+import { RequestError } from "@ultrapaint/client-runtime/connection";
 import type {
   Comment,
   CommentList,
@@ -217,15 +218,15 @@ const viewOfFrame = (frame: string | null) => {
 /**
  * Posts the comment being written; a behaviour note (ADR 0017) says what the code must do that
  * the design cannot show, and goes to the code when the page is implemented: a comment on the
- * canvas is never one.
+ * canvas is never one. Resolves to the comment posted, or null.
  */
 export const postDraft = async (
   text: string,
   kind: "comment" | "behaviour" = "comment"
-) => {
+): Promise<Comment | null> => {
   const { draft } = useComments.getState();
   if (!(draft && text.trim())) {
-    return;
+    return null;
   }
   const page =
     draft.pageId === null
@@ -234,7 +235,7 @@ export const postDraft = async (
           (p) => p.id === draft.pageId
         );
   if (page === undefined) {
-    return;
+    return null;
   }
   try {
     const comment = await api().request("comments.create", {
@@ -250,8 +251,10 @@ export const postDraft = async (
     });
     useComments.setState({ draft: null });
     useComments.getState().setOpen(comment.id);
+    return comment;
   } catch (error) {
     reportError(error);
+    return null;
   }
 };
 
@@ -273,17 +276,17 @@ export const updateComment = (
     })
     .catch(reportError);
 
-export const replyTo = (id: string, text: string) =>
+/** Answers a comment's thread. Resolves to the comment with its new reply last, or null. */
+export const replyTo = (id: string, text: string): Promise<Comment | null> =>
   api()
     .request("comments.reply", {
       canvas: currentCanvas(),
       id,
       text: text.trim(),
     })
-    .then(() => true)
     .catch((error) => {
       reportError(error);
-      return false;
+      return null;
     });
 
 export const deleteReply = (id: string, replyId: string) =>
@@ -392,18 +395,33 @@ export const revealComment = (comment: Comment) => {
 export type SendTarget = { threadId: string } | { newThread: true };
 
 /**
+ * Where a comment that tags @Ultrapaint goes: on in the chat it was last sent to while that chat
+ * is still there, where it waits in the queue while the agent works, else a new chat.
+ */
+export const taggedTarget = (comment: Comment): SendTarget => {
+  const { agentThread } = comment;
+  return agentThread !== undefined &&
+    useAgents.getState().threads.some((t) => t.id === agentThread)
+    ? { threadId: agentThread }
+    : { newThread: true };
+};
+
+/**
  * Sends a comment's thread, or one message of it, to an agent as a prompt. The element the
  * comment is pinned on goes along the way the chat sends the selection, or its page when it is
- * pinned on the page itself.
+ * pinned on the page itself. Sent by a tag of @Ultrapaint (`tagged`), the agent is asked to
+ * answer in the comment's thread. The comment remembers the chat, which a tagged reply goes on in.
  * Resolves to the thread it went to, or null when it could not be sent.
  */
 export const sendToAgent = async (
   comment: Comment,
   target: SendTarget,
-  reply?: CommentReply
+  reply?: CommentReply,
+  tagged = false
 ): Promise<{ id: string; title: string } | null> => {
   const page = pageOfComment(comment);
   const attachments = attachmentsOf(page ? [chipOfComment(comment, page)] : []);
+  const canvas = currentCanvas();
   try {
     const thread =
       "threadId" in target
@@ -416,12 +434,30 @@ export const sendToAgent = async (
     }
     await api().request("threads.prompt", {
       attachments,
-      text: commentPrompt(comment, page, reply),
+      text: commentPrompt(comment, page, reply, tagged ? canvas : undefined),
       threadId: thread.id,
     });
+    if (comment.agentThread !== thread.id) {
+      await api()
+        .request("comments.update", {
+          agentThread: thread.id,
+          canvas,
+          id: comment.id,
+        })
+        // Sent all the same: a tagged reply then starts a chat of its own.
+        .catch(reportError);
+    }
     return { id: thread.id, title: thread.title };
   } catch (error) {
-    reportError(error);
+    reportError(tagged ? postedButNotSent(error) : error);
     return null;
   }
+};
+
+/** A tagged comment's failed send, told as what it is: the comment stays, the agent never had it. */
+const postedButNotSent = (error: unknown) => {
+  const message = `Posted, but not sent to an agent: ${error instanceof Error ? error.message : String(error)}`;
+  return error instanceof RequestError
+    ? new RequestError(error.code, message, error.detail)
+    : new Error(message);
 };
