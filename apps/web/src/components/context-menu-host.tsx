@@ -431,7 +431,12 @@ const Entry = ({
         >
           {icon ? <Glyph icon={icon} /> : null}
           <span className="truncate">{entry.label}</span>
-          {entry.checked ? <Check className="ml-auto" /> : null}
+          {entry.checked ? (
+            // On the left, as a menu's check is, clear of the shortcut on the right.
+            <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
+              <Check />
+            </span>
+          ) : null}
           {keys ? <ContextMenuShortcut>{keys}</ContextMenuShortcut> : null}
           {entry.detail ? (
             <ContextMenuShortcut className="pl-4 tabular-nums">
@@ -448,6 +453,10 @@ const Entries = ({ entries }: { entries: readonly MenuEntry[] }) => {
   const groups = groupsOf(entries);
   const shown = groups.map(iconsShown);
   const anyIcons = shown.some(Boolean);
+  // A menu with a ticked row leaves room on the left of every row for the tick.
+  const anyChecks = entries.some(
+    (e) => e.kind === "item" && e.checked !== undefined
+  );
   return groups.map((group, g) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: a menu is drawn as it was read, group by group.
     <Fragment key={`group-${g}`}>
@@ -456,7 +465,9 @@ const Entries = ({ entries }: { entries: readonly MenuEntry[] }) => {
         <Entry
           entry={entry}
           icons={shown[g] === true}
-          inset={anyIcons && !shown[g] && entry.kind !== "label"}
+          inset={
+            ((anyIcons && !shown[g]) || anyChecks) && entry.kind !== "label"
+          }
           // biome-ignore lint/suspicious/noArrayIndexKey: two items may share a label (two canvases of one name).
           key={`${entry.kind}-${i}`}
         />
