@@ -4,7 +4,7 @@ description: Proposes a value for every setting the installed up-* skills declar
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.2.0
+  version: 0.2.1
 ---
 
 # Setup
@@ -38,8 +38,6 @@ Done when every installed skill of the pack is listed once.
 Read each skill's `## Settings` section. A skill without one has nothing to ask, and neither has a skill whose section only names settings another skill defines — `/up-to-story`, `/up-triage` and `/up-to-pr` read only the ones `/up` defines. Every `###` heading under a section is one setting, keyed by its **topic** and its heading.
 
 Two skills that declare the same topic and heading share one setting: propose it once. Where their questions or options differ, name both skills and show the difference under its row in § 5, because one of them has drifted.
-
-Compare the numbered steps at the top of each `## Settings` section that has them, too. They are copies of one procedure, so each skill runs alone. A copy that differs from the others is drift: name the skill and the step in the report.
 
 Done when every setting is listed with its topic, its heading and the skills that declare it.
 

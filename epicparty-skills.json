@@ -1,6 +1,6 @@
 {
   "prefix": "up",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "source": "@epicparty/skills",
   "agents": [
     "claude-code",
@@ -11,7 +11,7 @@
     "up-babysit": "0.7.1",
     "up-code-review": "0.2.1",
     "up-copy": "0.1.1",
-    "up-diagnose": "0.5.1",
+    "up-diagnose": "0.5.2",
     "up-explore": "0.1.1",
     "up-grill": "0.2.1",
     "up-implement": "0.7.1",
@@ -22,7 +22,7 @@
     "up-research": "0.1.1",
     "up-retro": "0.3.0",
     "up": "0.10.1",
-    "up-setup": "0.2.0",
+    "up-setup": "0.2.1",
     "up-ship": "0.5.1",
     "up-to-pr": "0.5.1",
     "up-to-story": "0.2.2",

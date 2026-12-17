@@ -3,7 +3,7 @@ name: up-diagnose
 description: Diagnoses a failure in this codebase — a bug, an error, a failing or flaky test, a slowdown — with a loop that goes red on it before any theory, then fixes it under a regression test. Use when something is broken, failing or slow, or the user asks to debug or investigate why.
 metadata:
   pack: epicparty/skills
-  version: 0.5.1
+  version: 0.5.2
 ---
 
 # Diagnose
@@ -66,7 +66,7 @@ Done when every remaining element is load-bearing — removing any one turns the
 
 ## 3. Hypothesise
 
-Write **three to five ranked hypotheses** before testing any: one hypothesis anchors on the first plausible idea. Each states the prediction that would falsify it — "If X is the cause, changing Y makes the bug disappear, and changing Z makes it worse." A hypothesis with no prediction is a vibe: sharpen it or drop it.
+Write **several ranked hypotheses** before testing any: one hypothesis anchors on the first plausible idea. When the repro already points at one cause — a stack trace into the faulty line, a bisect to one commit — one hypothesis with its prediction is enough. Each states the prediction that would falsify it — "If X is the cause, changing Y makes the bug disappear, and changing Z makes it worse." A hypothesis with no prediction is a vibe: sharpen it or drop it.
 
 Show the ranked list to the user before testing. They often re-rank it at once ("we just deployed a change to 3"), or have ruled some out already. When they are not there, proceed on your ranking.
 
