@@ -1,6 +1,6 @@
 # Run by hand, from the Actions tab on main, once a PR has raised the root package.json's version
-# (`chore: release v<version>`): main takes commits only through a PR (ADR 0026), so this tags the
-# version main already holds. It makes a draft GitHub release with the command's package
+# (`chore: release v<version>`): the version reaches main as any change does (ADR 0026), and this
+# tags the version main already holds. It makes a draft GitHub release with the command's package
 # (`pnpm pack:local`), which it publishes to npm as `ultrapaint` (ADR 0006). The desktop app
 # is then built from the tag on Linux and macOS (`pnpm desktop:build`, Apple silicon only on macOS,
 # where it is signed with the Developer ID and notarized, ADR 0006) and its installers and update feeds attached to the draft (ADR 0006). Once both are

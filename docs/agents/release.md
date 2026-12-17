@@ -11,8 +11,8 @@ on `main`, never after every merge.
 
 - **The version:** raised first in the root `package.json` by a PR of its own, one commit
   `chore: release v<version>`, rebase-merged once `check` passes; the workflow releases the version
-  `main` holds and pushes only its tag. `main` takes commits only through a PR (ADR 0026), the
-  workflow's included.
+  `main` holds and pushes only its tag, never a commit: the version reaches `main` the way any
+  change does (ADR 0026).
 - **The highlights:** the same commit adds the version's section to `CHANGELOG.md`, `## v<version>`
   first under the title, holding one to five highlights, each `- **Name.** One sentence.` of what
   a person can now do. Draft them from `node scripts/release-notes.ts draft <previous tag>

@@ -36,6 +36,8 @@ edited directly.
 A change is done when `pnpm typecheck`, `pnpm test` and `pnpm lint` pass (`pnpm format` fixes
 what lint can). Its commit message is `type: ` and the behaviour as it now is, in one sentence,
 with the ADR it follows when there is one: `feat: the design skill has two jobs (ADR 0022): …`.
+Finish the task you were given before you stop: a half-done change with a summary is worse than
+either the whole change or none.
 
 ## Agent skills
 
@@ -70,15 +72,17 @@ card in `Ideas`, never an issue.
 
 # Effect
 
-Before writing any Effect code, read `node_modules/effect/AGENTS.md` **completely**, and follow its
-links when required. For APIs it does not cover, search the source in `node_modules/effect/src`.
+Before writing any Effect code, read `node_modules/effect/AGENTS.md` to the end (about 430 lines)
+and the links it gives for the APIs you use: most Effect examples you know are Effect 3, whose
+API differs, and that file shows this version's. For APIs it does not cover, search the source in
+`node_modules/effect/src`.
 
 Effect 4 is pinned through the pnpm catalog. Bump every `effect` package in the catalog together,
 and never patch `effect`.
 
 - Imports: `import { Effect, Layer, Schema } from "effect"` and named imports from the module
-  paths (`effect/ai`, `effect/http`, `effect/rpc`, …; there is no `effect/unstable/*` since
-  4.0.0-rc.118). No namespace imports, no `Schema as S` alias.
+  paths (`effect/ai`, `effect/http`, `effect/rpc`, …; there is no `effect/unstable/*`). No
+  namespace imports, no `Schema as S` alias.
 - One file per service, kebab-case. The file holds the `Context.Service` class with a namespaced
   tag (`"ultrapaint/server/GitService"`), `static readonly layer`, and `static readonly layerTest`
   when a fake is useful. Service shapes use property signatures
@@ -92,10 +96,12 @@ and never patch `effect`.
 - Resources are scoped: child processes, watchers, sockets and agent sessions are acquired with
   `Effect.acquireRelease` or a scoped layer. Background work uses `Effect.forkScoped`. Shutdown is
   scope closure; `NodeRuntime.runMain` owns the signals.
-- A process is stopped through the handle that spawned it, never by name or pattern.
+- A process is stopped through the handle that spawned it, never by name or pattern: a name or
+  pattern matches every such process on the machine, other worktrees' editors and other threads'
+  servers included.
 - Framework packages (`packages/framework-react-vite`) are pure: synchronous and free of Effect.
-  The server reaches them only from the setup (`services/setup.ts`), which wraps their `detect`
-  and `scaffold` in Effect.
+  The server reaches them only from the setup (`apps/server/src/services/setup.ts`), which wraps
+  their `detect` and `scaffold` in Effect.
 - The storage target (`managed`, `file`, `ephemeral`) is part of `ServerConfig`. Whatever touches
   the state directory asks the `Storage` service for it at the moment of use: saving an
   ephemeral session moves it while the server runs.

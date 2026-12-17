@@ -45,13 +45,13 @@ Every task runs in a worktree of its own ([ADR 0026](adr/0026-work-lands-through
 ```
 ~/Code/ultrapaint/                      a plain folder, not a repository
   ultrapaint/                           the clone: always on main, never edited
-~/.t3/worktrees/ultrapaint/<branch>/    a task: a worktree on its own branch
+~/.t3/worktrees/ultrapaint/<thread>/    a task: a worktree on its own branch
 ```
 
 - **`~/Code/ultrapaint/ultrapaint`** is the T3 project. It stays on `main`, T3's `autoPull` keeps
   it at `origin/main`, and nobody edits it. A commit made in any worktree is in its `.git` at once.
-- **A task** is a T3 thread in worktree mode, on a `t3/<name>` branch from `origin/main`, in
-  `~/.t3/worktrees/ultrapaint/<branch>/`.
+- **A task** is a T3 thread in worktree mode, in a folder of its own under
+  `~/.t3/worktrees/ultrapaint/`, on a branch of its own ([`docs/agents/checkout.md`](agents/checkout.md)).
 - **A worktree has of its own** its `node_modules`, installed by T3's setup script
   (`pnpm install --frozen-lockfile --prefer-offline`) when the worktree is made; its port pair
   for `pnpm dev`; and its `.ultrapaint/`, the state of an editor dogfooding on it. Nothing is
