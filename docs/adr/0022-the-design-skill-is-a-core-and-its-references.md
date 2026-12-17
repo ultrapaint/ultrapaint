@@ -56,9 +56,11 @@ documentation) is a **capability**, listed once in the core's "Where you work" a
 in those words, each saying what to do without it.
 
 The briefing maps them to the editor's tools (`skillTerms`), the reviewer to the review loop only
-where it runs, and says which token naming a project uses. `apps/server/src/skills/skills.test.ts`
+where it runs, and says which token naming a project uses. The MCP server's instructions carry its
+tool lines (`SKILL_TOOL_TERMS`), so an outside agent that reads the skill from its resource saves
+the design system with `write_design_system`, not by writing a `DESIGN.md`. `apps/server/src/skills/skills.test.ts`
 holds all of it. A new thing the editor gives an agent is a capability line and a `skillTerms`
-line, never the editor's name in a step.
+line, in `SKILL_TOOL_TERMS` when a tool gives it, never the editor's name in a step.
 
 ## The rules describe the device, and recipes use free faces
 

@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { AskUser } from "../services/mcp/ask-user.ts";
-import { EditorTools } from "../services/mcp/route.ts";
+import { EditorTools, MCP_INSTRUCTIONS } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
-import { agentWays } from "../services/threads/agent-ways.ts";
+import { agentWays, SKILL_TOOL_TERMS } from "../services/threads/agent-ways.ts";
 import { reviewAnswered, skillTerms } from "../services/threads/briefing.ts";
 import { designSkill } from "./design.generated.ts";
 import {
@@ -193,6 +193,18 @@ describe("the design skill", () => {
 });
 
 describe("the design skill over MCP (ADR 0003)", () => {
+  it("tells an outside agent the skill's tool lines the editor's briefing tells, write_design_system among them (ADR 0022)", () => {
+    const terms = skillTerms(agentWays(true), "designs", "/cache/abc");
+    for (const line of SKILL_TOOL_TERMS) {
+      assert.include(MCP_INSTRUCTIONS, line);
+      assert.include(terms, line);
+    }
+    assert.include(
+      MCP_INSTRUCTIONS,
+      "Save what changed with write_design_system: DESIGN.md, edits to a few tokens, or the whole."
+    );
+  });
+
   /** Claude Code's limits for a skill from an MCP server: it drops one that passes either. */
   const FILE_LIMIT = 100 * 1024;
   const SKILL_LIMIT = 400 * 1024;
