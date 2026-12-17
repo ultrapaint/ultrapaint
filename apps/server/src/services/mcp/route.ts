@@ -17,6 +17,7 @@ import {
   handoffCall,
   ONLY_THROUGH_TOOLS,
   SET_STYLE,
+  SKILL_TOOL_TERMS,
   TOOLS,
 } from "../threads/agent-ways.ts";
 import {
@@ -162,6 +163,8 @@ too, and so does a system component's look, one part's style at a place at a tim
 ${TOOLS.get_component} has its parts and its look).
 Token values are the design system's, never a stylesheet's. Before designing,
 read the design skill, the resource ${skillUri(CORE_FILE)}: it names the references it needs.
+The design skill in these tools:
+${SKILL_TOOL_TERMS.join("\n")}
 To implement a design, ${handoffCall("list")} says what there is to implement, the drafts after
 what is ready or changed, and "read" with its target gives the task, which says the rest. What the code must do that a design
 cannot show (a permission, a validation, a call) is written down with "note", on a page's node or a

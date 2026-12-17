@@ -44,6 +44,19 @@ export const TOOLS: ToolNames = new Proxy({} as ToolNames, {
 });
 
 /**
+ * The design skill's words for what the tools give (ADR 0022): where the design system is read and
+ * saved, where the skill's one question goes, a component's documentation and a view at a width.
+ * Told with the skill in the editor's briefing, and in the MCP server's instructions to an outside
+ * agent, which would otherwise write a DESIGN.md of its own.
+ */
+export const SKILL_TOOL_TERMS: readonly string[] = [
+  `- The design system's store is ${TOOLS.read_design_system}: a summary of DESIGN.md and the tokens, then a part at a time, each value in every theme. Save what changed with ${TOOLS.write_design_system}: DESIGN.md, edits to a few tokens, or the whole.`,
+  `- A question tool is ${TOOLS.ask_user}: the one question the skill asks goes there.`,
+  `- A component's documentation is ${TOOLS.get_component}: its props, variants and example; replace every placeholder of its example with real content.`,
+  `- A view at a width is ${TOOLS.get_screenshot} at that width; give the page views at the widths you check (${TOOLS.set_frame}'s frames: [{route, views: [390, 1440]}]). With two themes or more, a page has its own (${TOOLS.set_frame}'s theme) and a view can be in another ("390 dark"), pictured with ${TOOLS.get_screenshot}'s theme.`,
+];
+
+/**
  * A pattern's shape as an agent writes one (ADR 0014): the same with the tools and without.
  */
 const PATTERN_SHAPE = `{ name (the situation as the person would say it), when (it in one sentence),

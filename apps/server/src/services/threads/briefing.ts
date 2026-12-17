@@ -47,7 +47,12 @@ import { RepoPaths } from "../repo-paths.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
-import { type AgentWays, agentWays, ownFiles } from "./agent-ways.ts";
+import {
+  type AgentWays,
+  agentWays,
+  ownFiles,
+  SKILL_TOOL_TERMS,
+} from "./agent-ways.ts";
 
 /**
  * A style by name, with its steps at the breakpoints, smallest first (ADR 0013): `Heading xl (sm:
@@ -377,10 +382,7 @@ export const skillTerms = (
     `- A transition the page plays as it shows (an entrance, a reward, steps chained by delay) is the moving node's animation: its from end, its delay, the duration and the curve, or a spring's bounce; a loop (a spinner, a pulse) is one with a repeat, keyframes are its stops (via), and parts on their own curves (a fade on an ease while it springs up) a list of animations on the one node. One played as the page is left, or when an element of the page is pressed (a toast, a menu opening, a pressed state), is an animation too, its on "leave" or {"press": "<that element's id>"}, its delay counted from it; one on hover or another gesture is a text node beside the page on the canvas, one line each: trigger, what moves, duration, curve. The page shows the end state.`,
     ...(t
       ? [
-          `- The design system's store is ${t.read_design_system}: a summary of DESIGN.md and the tokens, then a part at a time, each value in every theme. Save what changed with ${t.write_design_system}: DESIGN.md, edits to a few tokens, or the whole.`,
-          `- A question tool is ${t.ask_user}: the one question the skill asks goes there.`,
-          `- A component's documentation is ${t.get_component}: its props, variants and example; replace every placeholder of its example with real content.`,
-          `- A view at a width is ${t.get_screenshot} at that width; give the page views at the widths you check (${t.set_frame}'s frames: [{route, views: [390, 1440]}]). With two themes or more, a page has its own (${t.set_frame}'s theme) and a view can be in another ("390 dark"), pictured with ${t.get_screenshot}'s theme.`,
+          ...SKILL_TOOL_TERMS,
           "- A component written into the code is placed once the user runs Sync. Do not ask them to run it, and do not wait: draw now with the components the system has and, where one is missing, its parts, and say in your last message what Sync will bring in.",
           `- From Figma, /sync figma and /import-figma run the steps; the skill's \`${skillDir}/${FIGMA_REFERENCE}\` decides each match.`,
         ]
