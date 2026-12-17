@@ -1,5 +1,7 @@
 # Test Value
 
+**Contents:** [The four axes](#the-four-axes) · [The checks around the score](#the-checks-around-the-score) · [The rule](#the-rule) · [Naming a defect](#naming-a-defect) · [Finding a flaky test](#finding-a-flaky-test)
+
 What a test is worth, and when it should not exist. It applies at every level the **Test levels** setting names (`/up` `## Settings`). The project's own test standards say how to write a test at each level; this file says whether it should be written, kept, moved or deleted. The project's rules add to it and win where they differ.
 
 A test costs run time on every gate and attention on every change that breaks it. It earns that cost only by catching a real defect. A test that cannot catch one, or that catches only what another test already catches, is a cost with no return.

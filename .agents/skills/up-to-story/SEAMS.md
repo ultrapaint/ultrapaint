@@ -8,9 +8,9 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 
 ## Glossary
 
-Use these terms exactly — not "component", "service", "API" or "boundary". Consistent language is the whole point.
+Use these terms exactly — not "component", "service", "API" or "boundary". Consistent language is the whole point. A framework's own construct keeps its name: a React component is still a component.
 
-- **Module** — anything with an interface and an implementation. Deliberately scale-agnostic: a function, a class, a package, a slice across tiers. _Avoid_: unit, component, service.
+- **Module** — anything with an interface and an implementation. Deliberately scale-agnostic: a function, a class, a package, a slice across tiers. _Avoid_: unit, component, service, layer, wrapper.
 - **Interface** — everything a caller must know to use the module correctly: the type signature, and also invariants, ordering constraints, error modes, required configuration and performance characteristics. _Avoid_: API, signature — both name only the type-level surface.
 - **Implementation** — what is inside a module, its body of code. Distinct from **adapter**: a thing can be a small adapter with a large implementation (a Postgres repository) or a large adapter with a small implementation (an in-memory fake). Say "adapter" when the seam is the topic, "implementation" otherwise.
 - **Depth** — leverage at the interface: how much behaviour a caller, or a test, can exercise per unit of interface they have to learn. A module is **deep** when a lot of behaviour sits behind a small interface, **shallow** when the interface is nearly as complex as the implementation.

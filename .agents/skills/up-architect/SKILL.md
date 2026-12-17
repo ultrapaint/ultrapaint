@@ -3,7 +3,7 @@ name: up-architect
 description: Recommends how to architect a feature — where its seams go, which modules it extends or adds, how each is tested — or judges a design you bring. On request, scans a named area for modules worth deepening. Use when planning how something should be built, or when asked for an architecture review.
 metadata:
   pack: epicparty/skills
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Architect
@@ -14,7 +14,7 @@ It reads what the work touches, not the whole codebase. A scan for refactors hap
 
 Two vocabularies carry every recommendation:
 
-- **The architecture's** — [`SEAMS.md`](../up-to-story/SEAMS.md): module, interface, depth, seam, adapter, leverage, locality, and its principles — the deletion test, "the interface is the test surface", "one adapter is a hypothetical seam, two are a real one". Use those terms exactly; never "component", "service", "API" or "boundary" for a module — a framework's own construct, such as a React component, keeps its name.
+- **The architecture's** — [`SEAMS.md`](../up-to-story/SEAMS.md): module, interface, depth, seam, adapter, leverage, locality, and its principles — the deletion test, "the interface is the test surface", "one adapter is a hypothetical seam, two are a real one". Use those terms exactly; its [Glossary](../up-to-story/SEAMS.md#glossary) lists the words each one replaces.
 - **The domain's** — the glossary, which names the modules worth naming, and the ADRs and standards, which hold decisions this skill does not re-litigate. `/up`'s [`DECISIONS.md`](../up/DECISIONS.md) says where they live.
 
 ## 1. Frame the question

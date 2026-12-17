@@ -1,5 +1,7 @@
 # HTML report
 
+**Contents:** [Scaffold](#scaffold) · [Header](#header) · [Candidate card](#candidate-card) · [Diagram patterns](#diagram-patterns) · [Style guidance](#style-guidance) · [Top recommendation section](#top-recommendation-section) · [Tone](#tone)
+
 <!-- upstream: mattpocock/skills skills/engineering/improve-codebase-architecture/HTML-REPORT.md -->
 
 The area scan's report is a single self-contained HTML file, written where [`SKILL.md`](./SKILL.md) § 5 says. Tailwind and Mermaid both come from CDNs. Mermaid handles graph-shaped diagrams reliably; hand-built divs and inline SVG handle the more editorial visuals (mass diagrams, cross-sections). Mix the two: don't lean on Mermaid for everything, it'll start to look generic.
@@ -110,9 +112,7 @@ One larger card. Candidate name, one sentence on why, anchor link to its card. T
 
 Plain English, concise, but the architectural nouns and verbs come straight from [`SEAMS.md`](../up-to-story/SEAMS.md). Concision is not an excuse to drift.
 
-**Use exactly:** module, interface, implementation, depth, deep, shallow, seam, adapter, leverage, locality.
-
-**Never substitute:** component, service, unit (for module) · API, signature (for interface) · boundary (for seam) · layer, wrapper (for module, when you mean module).
+Use the terms of its [Glossary](../up-to-story/SEAMS.md#glossary) exactly, never the words each entry lists under _Avoid_.
 
 **Phrasings that fit the style:**
 

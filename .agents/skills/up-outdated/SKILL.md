@@ -3,7 +3,7 @@ name: up-outdated
 description: Reports which dependencies of a pnpm workspace have newer releases past the release quarantine, and what every changelog in between means for this codebase. Use when asked what is outdated, what a new release brings, or what an upgrade would involve.
 metadata:
   pack: epicparty/skills
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Outdated
@@ -47,7 +47,7 @@ Done when every scoped package has a target with its publish date, or reads as c
 
 Read every release between the current version and the target. A breaking change ships in a middle release as often as in the last one. Sources, in order: the GitHub releases (`gh release list -R <owner>/<repo>`, the repository from `pnpm view <pkg> repository.url`), the `CHANGELOG.md`, then the migration guide of each major.
 
-Fan the reading out: subagents in parallel, one per large family and one per handful of small ones, each given its packages and their version spans. Each returns, per package:
+When the update spans several families, fan the reading out: subagents in parallel, one per large family and one per handful of small ones, each given its packages and their version spans. A single family you read yourself. Each returns, per package:
 
 - **Breaking** — each change that touches our code, with the files it hits (`rg` the imports).
 - **Deprecated** — each API we call that the span deprecates, with its replacement and the files that call it.
@@ -76,6 +76,8 @@ Done when each scoped dependency is used, or listed as unused with where it is d
 ## 6. Write the report
 
 The report lives in the reply only — a later `/up-upgrade` in the same thread reads it from there, and another thread runs this skill again. It is read top-down: the highlights first, the detail by family after them. Every line holds one fact, and every version is exact, because `/up-upgrade` takes the report as its plan.
+
+The example shows the shape; its packages, versions and claims are illustrative, so a real report draws every fact from steps 2 to 5.
 
 ```markdown
 **Quarantine:** 3 days, from `minimumReleaseAge`. **Scope:** the whole workspace — 80 of 112 packages behind, 12 families.

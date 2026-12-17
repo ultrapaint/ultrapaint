@@ -4,7 +4,7 @@ description: Ask what to do with a request, and get walked through it. The route
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.10.0
+  version: 0.10.1
 ---
 
 # EP
@@ -84,10 +84,11 @@ Done when every stage is named in order, the HITL ones are flagged as needing th
 
 <!-- upstream: mattpocock/skills skills/engineering/ask-matt/PHASE-BOUNDARIES.md -->
 
-Follow the skills the route names, and keep the two rules that bind every route:
+Follow the skills the route names, and keep the three rules that bind every route:
 
 - **Context hygiene.** The questions, any grilling, and the story stay in one unbroken window, so both build on the same thinking. `/up-implement` then starts fresh from the issue. Decide what to keep at a **boundary** between stages, never inside one: mid-stage, finish it, or send the rest to a subagent. At a boundary, carry on while the next stage needs this one's reasoning verbatim and the window has room; clear when nothing here bears on what comes next; [hand off](#hand-off) when the work travels — another harness, another checkout, a colleague; otherwise compact, naming the next stage, so the summary keeps what it needs.
 - **Re-route when the work says so.** A route is a reading of the request, and the request gets clearer as you work it. An "obvious" change that opens three decisions has earned its questions, and one whose decisions turn on each other has earned a grilling; fog that burns off in exploration drops straight to `/up-to-story`. Say when you change route and why.
+- **Say where you are at each boundary.** One line as a stage ends: what it produced, and the stage that runs next.
 
 Every skill on a route reaches a skill by its name. Reading one off disk works too — following a skill you have read is the same as invoking it.
 
@@ -109,6 +110,7 @@ When a thread fills before the work reaches a durable home, write a **handoff do
 
 Read what the thread points at first — the issue, the branch — so you know what already lives somewhere durable. Where everything does, write nothing: say no handoff is needed, and name the next step.
 
+- **Date it** — open with the date and time you wrote it, and tell the next agent each claim held then and may have moved on: check a branch, a PR or an issue before acting on it.
 - **Save it outside the checkout** — the session's scratch directory where the harness names one, else the OS temporary directory (`$TMPDIR`, else `/tmp`; `%TEMP%` on Windows).
 - **Point, never copy.** An issue, a branch, a commit, an ADR or a brief already holds what it holds: reference it by URL or path.
 - **Carry what lives only in this thread** — the decisions reached, the open questions, what was tried and ruled out, and the stage the route stopped at.
@@ -125,14 +127,7 @@ Done when a fresh agent with only the document and the links in it could continu
 
 ## Vocabulary
 
-Every `up-*` skill on a route uses these six terms, and this is where they are defined.
-
-- **Open question** — a call about the work that is the user's: one you made *for* them — a trade-off you resolved on their behalf, a placement you would defend either way, an option they picked before you saw how it rendered, a line you drew around the work — or one you left *to* them, such as whether the work crosses a line the request drew. Every call you put to the user about the work is one, wherever you first wrote it. A finding under **Found in passing** is settled before the merge too (below). It reaches the user before whatever ships the work. With a PR, it goes in your reply and in the PR body while the diff is open, and `/up-babysit` holds the merge until it has an answer. Without one — a commit straight to the default branch — ask in your reply and hold the push until the user answers. After the ship it costs a whole PR to act on, so the same words read as commentary rather than a choice.
-- **Sibling** — the same defect at a site the request did not name. It always raises an open question: whether it rides along is the user's scope call.
-- **Small fix** — a fix that lands on the branch even when the branch did not cause the defect: it fixes a defect, adds no behaviour, needs no decision from the user, and fits in one commit the branch's own gate validates. It goes in as its own commit, and the PR body names it.
-- **Security gap** — a way past auth, a permission, a limit or a secret, or a check meant to stop one that lets it through, in a file the branch changes. It always raises an open question, like a sibling: whether its fix rides along is the user's call.
-- **Found in passing** — the PR body's heading for every finding larger than a small fix that would be its own story either way. A part of the story the work leaves out is an open question instead, even a part that would make a story of its own: leaving it out is a line drawn around the work. The change's own follow-through belongs to the change — what it leaves stale or half-done, such as a list, a doc or a caller naming what it changed, and a missing test, a second name or a copied check in code the branch wrote — because acting on it after the merge costs a second PR for the same change. It lands on the branch as a commit, or, where a line drawn around the work leaves it out, it is an open question. The user **settles** each finding before the merge: **fix it here**, on this branch, **a follow-up PR**, **a story**, or **drop it**. Ask first whether to settle them **As you recommend**, even when there is only one: list every finding with your recommendation in that one question, and make **As you recommend** its first option. On any other answer, ask about each finding one at a time (`## Working rules`). Off a branch, the finding goes in your reply before the push.
-- **As you recommend** — the answer that settles every finding under **Found in passing** at once, each by your recommendation. It comes from the user, from the prompt that started the run, or ahead of time from the **Found in passing** setting. Group related findings into one fix, one PR or one story. A fix here lands as a commit before the merge. After the merge, take each follow-up PR from the updated default branch through `/up-to-pr` and `/up-ship`, one at a time, in this checkout. File each story through `/up-to-story`, and set the **Ready signal** on it (`/up-orchestrate` `## Settings`) where the project has one: this answer is the user's mark. Name each new PR and story in your report, so the `/up-orchestrate` coordinator queues and lists them.
+Every `up-*` skill on a route uses six terms — **open question**, **sibling**, **small fix**, **security gap**, **Found in passing** and **As you recommend** — and [`VOCABULARY.md`](./VOCABULARY.md) defines them, with what to do with each.
 
 A finding earns a durable home in exactly four cases: the user asked for one, it becomes a story on the tracker, it is a decision that earns an ADR ([`DECISIONS.md`](./DECISIONS.md)), or it is context the project's agent files genuinely lack. Otherwise a new file or a new section is work nobody requested, nobody reviewed, and nobody maintains.
 
@@ -143,7 +138,7 @@ Every `up-*` skill works by these, in every checkout.
 - **Preserve work you did not write.** The tree may be dirty, and humans and other agents may write to it at the same time. A `git status` change after one of your commands does not prove you caused it. Before discarding any change you did not make — `git checkout --`, `git restore`, `git stash`, a reset — show that you caused it, show the diff, and ask. When in doubt, leave the tree alone.
 - **Ask the decisions one at a time; grill only a tree.** Decisions only the user can make go to them **one question at a time**, through the harness's question tool where it has one — such as Claude Code's `AskUserQuestion` — and in plain chat where it has none. The user may answer one, leave, and come back to the next one waiting. Each question stands on its own: the context it needs inside the question, since the dialog may be all the user sees, and your recommended answer as the first option. The work waits for the answers, and that is the whole exchange. [`/up-grill`](../up-grill/SKILL.md) runs only when the user asks for it, or when the decisions turn on each other so tightly that no list can be written up front — each answer would change the next questions.
 - **Do not agree by default.** A flawed premise or a non-standard approach gets corrected when you see it, not after it is built.
-- **Weigh what you propose.** Every story, fix, guard or follow-up you put to the user carries its weighing in the same message: what it buys, what it costs to build, run and keep, what it can break, and your verdict — worth it or not worth it. First check the facts the verdict turns on: how often the problem happens, and whom it reaches. Your own earlier plan, a finding you named, and work a hand-off leaves you are proposals too: weigh each one again before you act on it.
+- **Weigh what you propose.** Every story, fix, guard or follow-up you put to the user carries its weighing in the same message: what it buys, what it costs to build, run and keep, what it can break, and your verdict — worth it or not worth it. First check the facts the verdict turns on: how often the problem happens, and whom it reaches. A finding you named and work a hand-off leaves you are proposals too, until someone has weighed them.
 - **No remote.** Where `git remote` lists none, the work ends in commits on a local branch, and `origin/<default>` reads as the local default branch. A skill that pushes, opens a PR, merges or deploys stops there and says so, and the settings only those skills read — **Merge strategy**, **Full suite**, **External reviewers** and **Deploy** — are not asked.
 - **Git** — how work is committed, named, merged and caught up — is [`GIT.md`](./GIT.md).
 - **Board** — how a project board's stages are kept, where the project has one — is [`BOARD.md`](./BOARD.md).

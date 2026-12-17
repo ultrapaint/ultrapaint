@@ -4,7 +4,7 @@ description: Cuts a release of the project when its merged changes are ready to 
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.2.0
+  version: 0.2.1
 ---
 
 # Release
@@ -41,7 +41,7 @@ Done when the user has said to cut it, or to wait — and waiting ends the run.
 
 The way the setting says:
 
-- **A release pull request** (Changesets' release workflow, release-please) — read its head right before merging, and confirm it holds exactly the batch you showed: a push to the default branch can rebuild it in the seconds between. Then merge it pinned to that head, by the **Merge strategy**: `gh pr merge <n> --match-head-commit <sha>`.
+- **A release pull request** (Changesets' release workflow, release-please) — read its head right before merging, and confirm it holds exactly the batch you showed: a push to the default branch can rebuild it in the seconds between. Then merge it pinned to that head, with the flag the **Merge strategy** names — `--rebase`, `--squash` or `--merge`: `gh pr merge <n> --match-head-commit <sha> --squash`, for a squash.
 - **Tags by hand** — bump the version where the setting says, commit it, then tag that commit and push the tag.
 
 Done when the release is cut on the head you checked.

@@ -4,7 +4,7 @@ Where a decision the work makes is written down, and how the `up-*` skills read 
 
 ## Before exploring, read these
 
-- **The glossary** — `GLOSSARY.md` at the root, or a `GLOSSARY-MAP.md` that points at one glossary per context. A project that already names them `CONTEXT.md` and `CONTEXT-MAP.md` keeps those names. Read each one relevant to the topic.
+- **The glossary** — `GLOSSARY.md` at the root, or a `GLOSSARY-MAP.md` that points at one glossary per context. A project that already names them `CONTEXT.md` and `CONTEXT-MAP.md` keeps those names, where the file is a glossary of domain terms, not an agent instructions file. Read each one relevant to the topic.
 - **The ADRs** — `docs/adr/`, and in a multi-context project the context's own ADR directory beside its glossary. Read the ones that touch the area you are about to work in.
 
 Where any of these does not exist, **proceed silently**. Their absence is not a finding, and creating them upfront is work nobody asked for: they are created lazily, when a term or a decision actually gets resolved — [`/up-grill`](../up-grill/SKILL.md) writes them as a session settles them, in the formats below.

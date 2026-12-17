@@ -3,7 +3,7 @@ name: up-copy
 description: Writes or reviews user-facing copy — labels, field descriptions, buttons, errors, empty states, hero and banner text, design system pages. Use when wording a screen, a field or a message, or when asked to review copy.
 metadata:
   pack: epicparty/skills
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Copy

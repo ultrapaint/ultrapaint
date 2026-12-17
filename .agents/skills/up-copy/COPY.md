@@ -1,5 +1,7 @@
 # Copy
 
+**Contents:** [Write for the reader, not the technician](#write-for-the-reader-not-the-technician) · [Protected terms and product names](#protected-terms-and-product-names) · [One voice, tone by stakes](#one-voice-tone-by-stakes) · [Speak to "you"](#speak-to-you) · [Plain words, short lines](#plain-words-short-lines) · [Buttons start with the verb](#buttons-start-with-the-verb) · [Links say where they go](#links-say-where-they-go) · [Fields: label, description, example, fix](#fields-label-description-example-fix) · [Errors say how to fix it](#errors-say-how-to-fix-it) · [Empty states point forward](#empty-states-point-forward) · [Sentence case](#sentence-case) · [Long-form copy: hero, descriptions, banners](#long-form-copy-hero-descriptions-banners) · [Docs for practitioners](#docs-for-practitioners)
+
 Rules for every word a person reads in a product: labels, descriptions, buttons, errors, empty states, banners, hero text. The project's own copy rules — its reader, its protected terms, its languages, how a string reaches the product — are the **Copy standard** setting, and they add to these and win where they differ.
 
 ## Write for the reader, not the technician
