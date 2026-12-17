@@ -3,7 +3,7 @@ name: up-research
 description: Investigates a question against primary sources and reports the findings, publishing a large one where the project keeps its research. Use when a question needs facts from outside this repo, or the user asks for a topic researched. A failure in this code goes to /up-diagnose instead.
 metadata:
   pack: epicparty/skills
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Research
@@ -14,7 +14,7 @@ The decision belongs on the issue or in the ADR. The evidence belongs in the not
 
 ## 1. Investigate
 
-Spin up a **background agent** so you keep working while it reads. Its brief: primary sources first — official docs, source code, specs, first-party help centres — and a secondary source only where no primary exists, labelled as such. Every claim carries its source. A page that blocks fetching is cited from its search snippet and marked `(snippet)`; a claim with no source at all is marked `(unverified)`.
+When the question needs many sources, spin up a **background agent** so you keep working while it reads; one that a source or two settles, read yourself. Either way, primary sources first — official docs, source code, specs, first-party help centres — and a secondary source only where no primary exists, labelled as such. Every claim carries its source. A page that blocks fetching is cited from its search snippet and marked `(snippet)`; a claim with no source at all is marked `(unverified)`.
 
 Done when every claim in the findings has a source or a mark.
 

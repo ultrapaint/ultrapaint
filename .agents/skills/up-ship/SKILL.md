@@ -3,7 +3,7 @@ name: up-ship
 description: Takes a PR to merged, confirms the production deploy landed, and returns the checkout to a clean slate. Use when asked to ship or deploy.
 metadata:
   pack: epicparty/skills
-  version: 0.5.0
+  version: 0.5.1
 ---
 
 # Ship
@@ -20,13 +20,11 @@ Then run [`/up-babysit`](../up-babysit/SKILL.md). One invocation is one **sweep*
 
 A sweep that cannot merge ends by naming the gate condition that stopped it. Read that condition and act on it:
 
-- **Waiting on a check, a queue, or the external review the sweep requested** — wait for it, then sweep again. Sweeps are cheap; a sweep over a PR that gained nothing ends in a no-op report.
-- **Waiting on a human** — a review sitting on changes-requested, a thread you pushed back on, an **open question** the PR raised, a finding under **Found in passing** not yet settled, a question about an external review that the user has not yet answered. Report and stop. Overruling a reviewer is theirs, not yours, and so is answering the question — ship it once they have, and it costs them one word instead of one PR.
+- **Waiting on a check, a queue, or the external review the sweep requested** — wait for it with a command that returns when it ends, such as `gh pr checks <pr-number> --watch` or `gh run watch <run-id> --exit-status`, then sweep again. Sweeps are cheap; a sweep over a PR that gained nothing ends in a no-op report.
+- **Waiting on a human** — a review sitting on changes-requested, a thread you pushed back on, an **open question** the PR raised, a finding under **Found in passing** not yet settled. Report and stop. Overruling a reviewer is theirs, not yours, and so is answering the question — ship it once they have, and it costs them one word instead of one PR.
 - **Blocked on work outside the PR** — report it with what is holding it.
 
-**Where the project keeps a board, set the Shipping stage once the gate is clear and immediately *before* the merge** (`/up`'s [`BOARD.md`](../up/BOARD.md)). It covers step 2 as well as the merge, so the story stops reading as in review the moment nobody is reviewing it any more.
-
-The ordering is the whole point. The PR's closing link closes the issue **on** the merge, and a board that moves closed issues to done does it then. A shipping write landing after the merge would sit on top of that done and stay there, because the trigger is spent and never fires again. Writing first costs nothing and cannot collide.
+**Where the project keeps a board, set the Shipping stage once the gate is clear and immediately *before* the merge** (`/up`'s [`BOARD.md`](../up/BOARD.md) `## Rules` says why the order matters). It covers step 2 as well as the merge, so the story stops reading as in review the moment nobody is reviewing it any more.
 
 Done when the PR is merged, the board — where there is one — read shipping before it, or you have named the gate condition and who owns it.
 
@@ -58,7 +56,13 @@ The next task starts wherever this one left the checkout. Leave it with nothing 
 
 This step runs **only after the merge landed**. A PR still sitting at a gate has work left on its branch, and the branch is where that work happens.
 
-**The run ends only on an empty Your turn.** First carry out what **As you recommend** left for after the merge: its follow-up PRs and its stories (`/up` `## Vocabulary`). Before any cleanup, confirm the issue and the board (the last bullet of this step), then draw up the list § 4's **Your turn** closes with, less what the **Ignored items** setting matches. The cleanup itself — the user's choice among the commands, or a checkout kept for them to clean — is the end of the run, never an item on that list. **Every cleanup waits for that list to be empty**: switching back, deleting the branch, removing the checkout this session works in, and settling, closing or archiving its thread. "Nothing open", "nothing left for the user" and their like, in the **Checkout** setting or in the prompt that started this run, mean that same empty list: an item that blocks nothing still holds the end. With items on it, keep the checkout, its branch and the session as they are, and ask the user what to do with each item, one at a time (`/up` `## Working rules`), offering **ignore it every time** where the item recurs — that answer adds it to **Ignored items**. Under `/up-orchestrate`, its paragraph below says how. Act on each answer — file the story, make the change, drop the item — and once nothing is left, run the cleanup.
+**The run ends only on an empty Your turn.** In this order:
+
+1. Carry out what **As you recommend** left for after the merge: its follow-up PRs and its stories ([Vocabulary](../up/VOCABULARY.md#as-you-recommend)).
+2. Confirm the issue and the board (the last bullet of this step).
+3. Draw up the list § 4's **Your turn** closes with, less what the **Ignored items** setting matches. The cleanup itself — the user's choice among the commands, or a checkout kept for them to clean — is the end of the run, never an item on that list. "Nothing open", "nothing left for the user" and their like, in the **Checkout** setting or in the prompt that started this run, mean that list is empty: an item that blocks nothing still holds the end.
+4. With items on it, keep the checkout, its branch and the session as they are, and ask the user what to do with each item, one at a time (`/up` `## Working rules`), offering **ignore it every time** where the item recurs — that answer adds it to **Ignored items**. Act on each answer — file the story, make the change, drop the item. Under `/up-orchestrate`, its paragraph below says how.
+5. Once the list is empty, and not before, run the cleanup: switching back, deleting the branch, removing the checkout this session works in, and settling, closing or archiving its thread.
 
 Read the **Checkout** setting now, per [Settings](#settings), and find which kind of checkout this is. Then carry out that kind's cleanup:
 
@@ -72,7 +76,7 @@ Read the **Checkout** setting now, per [Settings](#settings), and find which kin
 
 - **Commands** — run them. Where the user chooses among them, ask, and run their choice **last**. Where the setting names when a command runs without a choice, and its conditions hold, run that command **last** without asking: a cleanup that removes the checkout removes the directory this session works in. A command that refuses a checkout with uncommitted or unpushed work is reported to the user, and overridden only on their word.
 
-Under [`/up-orchestrate`](../up-orchestrate/SKILL.md) nobody is there to choose, so ask nothing. A checkout the coordinator reuses for the next story switches back, and a checkout started for this story alone gets the cleanup that the setting runs without a choice, when its conditions hold — both once **Your turn** is empty. With an item on it, stop before any cleanup. Post the items as one comment on the merged PR, opening with the line `**A worker left this for you**`, then each item with your recommendation, and where you wait — the thread, or this checkout. The report names the same items, and the checkout and the thread stay for the user to answer in; under **In sequence**, the coordinator's run stops with them ([`/up-orchestrate` § 4](../up-orchestrate/SKILL.md#4-deliver-per-orchestration)). An answer — in the thread, or relayed from the PR — resumes this step. Once every item is acted on, post `**A worker settled what it left**` on the PR, then clean up. A checkout whose setting's conditions do not hold is kept as it is, and the report names it for the user to clean up.
+Under [`/up-orchestrate`](../up-orchestrate/SKILL.md) nobody is there to choose, so ask nothing. A checkout the coordinator reuses for the next story switches back, and a checkout started for this story alone gets the cleanup that the setting runs without a choice, when its conditions hold — both once **Your turn** is empty. With an item on it, post the items as one comment on the merged PR, opening with the line `**A worker left this for you**`, then each item with your recommendation, and the report names the same items. Under **In sequence**, the checkout is the run's for its next story: say on the PR that the coordinator acts on an answer there, switch back, and the run carries on ([`/up-orchestrate` § 4](../up-orchestrate/SKILL.md#4-deliver-per-orchestration)). Otherwise, stop before any cleanup: the comment also says where you wait — the thread, or this checkout — and the checkout and the thread stay for the user to answer in. An answer — in the thread, or relayed from the PR — resumes this step. Once every item is acted on, post `**A worker settled what it left**` on the PR, then clean up. A checkout whose setting's conditions do not hold is kept as it is, and the report names it for the user to clean up.
 
 Three things the commands do not tell you:
 

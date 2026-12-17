@@ -3,7 +3,7 @@ name: up-diagnose
 description: Diagnoses a failure in this codebase — a bug, an error, a failing or flaky test, a slowdown — with a loop that goes red on it before any theory, then fixes it under a regression test. Use when something is broken, failing or slow, or the user asks to debug or investigate why.
 metadata:
   pack: epicparty/skills
-  version: 0.5.0
+  version: 0.5.1
 ---
 
 # Diagnose
@@ -22,7 +22,7 @@ Where the failure has an issue — named by the user, or found by searching the 
 
 ## 1. Build a feedback loop
 
-**This is the skill.** With a **tight** pass/fail signal that goes **red** on _this_ bug, you will find the cause — bisection, hypotheses and instrumentation all just consume it. Without one, no amount of reading code will save you. Spend disproportionate effort here, and refuse to give up.
+**This is the skill.** With a **tight** pass/fail signal that goes **red** on _this_ bug, you will find the cause — bisection, hypotheses and instrumentation all just consume it. Without one, no amount of reading code will save you. Spend most of the diagnosis here, since every later phase consumes the loop, and try each way below before you conclude there is none.
 
 Ways to build one, roughly in this order:
 
@@ -90,7 +90,7 @@ Cut a branch for the fix as [`/up-implement` § 2](../up-implement/SKILL.md#2-cu
 
 **Fix where it went wrong, not where it surfaced.** Ask whether the state that set off the symptom is legitimate. Where it is — an empty list, a timeout, a user with no orders — handle it where the code broke. Where it should never exist, a **guard** at the crash site hides the bug: a null check, a retry, a caught error, a clamped value, a fallback default each turns the test green while the bad state lives on. Trace that state back to the first place the system went wrong, fix it there, and let the regression test assert the bad state is never produced. Before changing or removing a guard someone wrote, read the commit and PR that added it (`git log -S`, `git blame`): it may answer a case you have not seen. Say which of its reasons you read and which you infer.
 
-Write the regression test **before the fix**, at a **correct seam**: one where the test exercises the real bug pattern as it happens at the call site. [`TDD.md`](../up-implement/TDD.md) says what a good test is, and [`SEAMS.md`](../up-to-story/SEAMS.md) gives the seam vocabulary. The correct seam is the agreement here: a regression test needs no story to name it. A seam too shallow to replicate the chain that caused the bug — one caller where the bug needs two, a unit test that cannot reach it — gives false confidence. **No correct seam is itself the finding**: the code's shape keeps the bug from being locked down, and that goes under **Found in passing** (`/up` `## Vocabulary`), where [`/up-architect`](../up-architect/SKILL.md) can take it up.
+Write the regression test **before the fix**, at a **correct seam**: one where the test exercises the real bug pattern as it happens at the call site. [`TDD.md`](../up-implement/TDD.md) says what a good test is, and [`SEAMS.md`](../up-to-story/SEAMS.md) gives the seam vocabulary. The correct seam is the agreement here: a regression test needs no story to name it. A seam too shallow to replicate the chain that caused the bug — one caller where the bug needs two, a unit test that cannot reach it — gives false confidence. **No correct seam is itself the finding**: the code's shape keeps the bug from being locked down, and that goes under **Found in passing** ([Vocabulary](../up/VOCABULARY.md#found-in-passing)), where [`/up-architect`](../up-architect/SKILL.md) can take it up.
 
 A slowdown's regression test is a budget the suite can hold — a measured timeout or a benchmark threshold, by the project's own rules for slow tests. Where none fits, the threshold and its measurement go in the PR body.
 

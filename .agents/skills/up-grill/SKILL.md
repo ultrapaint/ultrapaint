@@ -3,14 +3,14 @@ name: up-grill
 description: Grills the user on a plan, decision or idea in rounds of questions until nothing is left assumed, writing each term and decision it settles into the glossary or an ADR. Use when the user asks to be grilled or to have an idea stress-tested, when decisions turn on each other so no list of questions can be written up front, or to pin down a domain term or record an ADR.
 metadata:
   pack: epicparty/skills
-  version: 0.2.0
+  version: 0.2.1
 ---
 
 # Grill
 
 <!-- upstream: mattpocock/skills skills/productivity/grilling/SKILL.md -->
 
-Interview the user **relentlessly** until you reach a shared understanding. Map the work as a **design tree**: every decision branches into the decisions that hang off it.
+Map the work as a **design tree**: every decision branches into the decisions that hang off it. Interview the user until every branch is settled or explicitly left open: that is the shared understanding.
 
 The decisions are the user's. Finding the facts is yours.
 
@@ -44,7 +44,7 @@ Word each question so "yes" accepts your recommendation. A fact question carries
 
 Each round reshapes the tree: settled decisions push the frontier outward and unblock what depended on them. A question that depends on another question still open in this round belongs to a later round.
 
-When a frontier question needs a fact from the environment, dispatch a subagent with a fresh context to find it rather than asking the user — or find it yourself where subagents are unavailable. Do not block on it: only the questions downstream of that fact wait, and the rest of the frontier goes out now.
+When a frontier question needs a fact from the environment, look it up rather than asking the user: yourself when one file or command answers it, through a subagent with a fresh context when it means wide reading. Ask the round once the fact is back: a question asked while it is still being looked up can change under the user, or come back in a second batch.
 
 <!-- upstream: mattpocock/skills skills/engineering/prototype/SKILL.md -->
 
@@ -56,7 +56,7 @@ When a frontier question needs a fact from the environment, dispatch a subagent 
 
 The question goes in the next round with the prototype beside it. The answer is the decision; the story names the branch so the next agent can open it.
 
-Done when the frontier is empty — every branch of the tree visited, nothing silently assumed — and the user confirms you have reached a shared understanding: list the decisions in a few lines and ask whether they capture it. Start no work on it — no story, no code — before that; the glossary and ADR writes of § 3 happen during the rounds.
+Done when the frontier is empty — every branch of the tree visited, every fact looked up, nothing silently assumed — and the user confirms you have reached a shared understanding: list the decisions in a few lines and ask whether they capture it. Start no work on it — no story, no code — before that; the glossary and ADR writes of § 3 happen during the rounds.
 
 ## 3. Hold the language, in every round
 
@@ -69,7 +69,7 @@ The words settled in a grilling outlive it. Keep them sharp while you ask:
 - **Invent scenarios.** Stress-test the relationships between concepts with concrete edge cases that force the boundaries into the open.
 - **Check the code.** When the user states how something works, check whether the code agrees, and surface a contradiction: "Your code cancels whole Orders, but you said partial cancellation is possible — which is right?"
 
-Write as you go, never batched: a resolved term goes into the glossary at once, and a decision that meets the three-part test in [`DECISIONS.md`](../up/DECISIONS.md#writing-an-adr) is offered as an ADR. Most decisions belong in the story instead, and `DECISIONS.md` says which home is which.
+Write as you go, never batched: a resolved term goes into the glossary at once, in the shape of [`GLOSSARY-FORMAT.md`](../up/GLOSSARY-FORMAT.md), and a decision that meets the three-part test in [`DECISIONS.md`](../up/DECISIONS.md#writing-an-adr) is offered as an ADR. Most decisions belong in the story instead, and `DECISIONS.md` says which home is which.
 
 A request only to pin a term or record a decision is this step alone: settle it with the user, write it, and report where it went.
 

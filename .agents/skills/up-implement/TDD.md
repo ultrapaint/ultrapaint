@@ -1,5 +1,7 @@
 # Test-first
 
+**Contents:** [What a good test is](#what-a-good-test-is) · [Seams — where tests go](#seams--where-tests-go) · [Anti-patterns](#anti-patterns) · [Rules of the loop](#rules-of-the-loop) · [Good and bad tests](#good-and-bad-tests) · [When to mock](#when-to-mock)
+
 <!-- upstream: mattpocock/skills skills/engineering/tdd/SKILL.md -->
 
 The red → green loop of [`/up-implement` § 5](./SKILL.md#5-build-it-test-first), and what makes it produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle — consult them before and during the loop, not after.
@@ -12,7 +14,7 @@ A good test fails when the behaviour a user or another system relies on breaks. 
 
 ## Seams — where tests go
 
-A **seam** is the public boundary you test at: the interface where you observe behaviour without reaching inside. Tests live at seams, never against internals.
+A **seam** is the public boundary you test at: the interface where you observe behaviour without reaching inside. Tests live at the module's external seam, never against internals; a deep module's internal seams serve only its own tests ([`SEAMS.md`](../up-to-story/SEAMS.md#principles)).
 
 **Test only at agreed seams.** The story names them — [`/up-to-story` § 3](../up-to-story/SKILL.md#3-settle-the-seams) put them to the user. A seam the story does not name is an **open question** before its first test is written: give each proposed seam a one-line note on what it catches and what it misses. Agreeing the seams up front is how testing effort lands on the critical paths and the complex logic instead of every edge case.
 
@@ -24,6 +26,7 @@ When the shape of the interface is itself in question — how deep the module is
 - **Tautological** — the test adds no verification: it restates the implementation, checks a trivial constant, or asserts what is true by construction, so it passes even when the behaviour is wrong. The common shapes: an expected value recomputed the way the code computes it (`expect(add(a, b)).toBe(a + b)`); a constant string checked for substrings of itself; a function asserted to return the value it is hardcoded to return; a snapshot of internal details that always matches the code. Expected values come from an independent source of truth: a known-good literal, a worked example, the spec.
 <!-- upstream: backnotprop/pstack skills/principle-test-behavior-not-implementation/SKILL.md -->
 
+- **Mock drift** — a boundary mock returns, raises or writes something the real dependency never would, so the test passes against behaviour that does not exist. Take the mock's behaviour from an independent source too: a recorded response, the dependency's docs or types, a contract test.
 - **Unpaired absence** — a test that asserts something never happens (no email sent, no row written, no error raised) passes just as well when the code under it never ran. Pair it with a sibling test where the same setup, one input changed, makes it happen: the pair proves the test can see the thing it says is absent.
 - **Matching the message** — an error asserted by its message text breaks on a reworded message and passes on the wrong error with similar words. Assert what callers branch on: the error's type, code or status, and the message only where a person reads it as the contract.
 - **Testing what has no logic** — a pure constant or a mapping with no logic is used, not tested: its test is a copy of it. Test the behaviour that uses it instead.
@@ -115,7 +118,7 @@ test("signup rejects an invalid email", async () => {
 
 <!-- upstream: mattpocock/skills skills/engineering/tdd/mocking.md -->
 
-Mock at **system boundaries** only: external APIs (payment, email), time and randomness, and — sometimes — the database and the file system, where the project has no test stand-in for them. Never mock your own modules or internal collaborators: anything you control is tested for real.
+Mock at **system boundaries** only: external APIs (payment, email), time and randomness, and — sometimes — the database and the file system, where the project has no test stand-in for them. Never mock your own in-process modules or internal collaborators: they are tested for real. A service of your own across a network is the exception: it sits behind a port, with an in-memory adapter in tests ([`SEAMS.md`](../up-to-story/SEAMS.md#dependencies-decide-how-a-seam-is-tested)).
 
 At a system boundary, shape the interface so it is easy to mock:
 

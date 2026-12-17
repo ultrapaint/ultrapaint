@@ -4,7 +4,7 @@ description: Orchestrates the stories you marked to start — in sequence in thi
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.6.0
+  version: 0.6.1
 ---
 
 # Orchestrate
@@ -52,11 +52,11 @@ For every in-flight story, take the first row that matches:
 | An open PR | Review |
 | A pushed branch linked to the issue (on GitHub, `gh issue develop --list <n>`), no PR | Building. Once its worker is gone, the next worker resumes it ([Park, do not wait](#park-do-not-wait)) |
 | No branch and no PR, its worker not gone | Building — the worker is still setting up. Leave it |
-| No branch and no PR, its worker gone | Nothing was built. Release the claim ([worker § 2](#2-claim-it)), and return it to the queue: restore the Ready signal the claim took off, where it took one. A story named on the run only loses its claim. That return is the one Ready signal write a skill makes. |
+| No branch and no PR, its worker gone | Nothing was built. Release the claim ([worker § 2](#2-claim-it)), and return it to the queue: restore the Ready signal the claim took off, where it took one. A story named on the run only loses its claim. That return is one of the two Ready signal writes a skill makes ([Guardrails](#guardrails)). |
 
 A worker is **gone** when it released its claim, as a park does, when the thread this coordinator started for it has ended, or, where no thread is visible, when its claim comment is more than an hour old and nothing it wrote since — a commit on the story's branch, a comment — is newer than an hour. A missing branch alone proves nothing: a worker spends its first minutes setting up its checkout and reading the story, with neither a branch nor a PR to show.
 
-The closed row moves a card to done by hand, where a board would usually do it on the close. That is safe here because the closed state **is** the confirmation, read before the write: a card closed before the board's automation existed, or written over afterwards, has no second chance to correct itself.
+The closed row moves a card to done by hand: the reconciling write `/up`'s [`BOARD.md`](../up/BOARD.md) `## Rules` allows.
 
 Say what you changed and why. A card you silently moved is a card the user cannot trust.
 
@@ -94,7 +94,7 @@ Done when every queued story is free, or named with the signal that held it.
 
 ### 4. Deliver, per Orchestration
 
-- **In sequence, in this thread** — before the first claim, run the worker's [§ 1 check](#1-check-this-checkout) on this checkout: a dirty checkout stops the beat before a claim, not after. Then take the first free story, run the [worker](#the-worker) on it here, then come back to step 3. Stop when nothing is free, or when a story ends with items under `/up-ship`'s **Your turn**: the checkout waits for their answers, so the run ends on its report — unless the user told this run to carry on past them, and then the checkout switches back and the items go to the run's report.
+- **In sequence, in this thread** — before the first claim, run the worker's [§ 1 check](#1-check-this-checkout) on this checkout: a dirty checkout stops the beat before a claim, not after. Then take the first free story, run the [worker](#the-worker) on it here, then come back to step 3. Stop when nothing is free. A story that ends with items under `/up-ship`'s **Your turn** does not stop the run: its worker posts them on the merged PR ([`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)), the checkout switches back, and the items go to the run's report. The run stops on them only where the user told it to.
 - **Parallel threads it starts** — count the stories in flight. For each free story, up to the setting's most workers at once: [claim it](#2-claim-it) in the name of the thread it is about to start, then start that thread with the harness's thread tool, running `/up-orchestrate <issue>` in a checkout of the kind the **Checkout** setting gives a new story. Name each thread after its story, so the user can find it. The brief carries the **Found in passing** choice the run's prompt made, where it made one (`/up` `## Settings`). The brief adds no cleanup of its own: the thread's end — its checkout removed, the thread settled — is [`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)'s, on an empty **Your turn** only.
 - **Parallel, started by you** — start nothing. Name each free story beside a free checkout of a kind the **Checkout** setting lists, so the user can run `/up-orchestrate <issue>` there.
 
@@ -124,7 +124,7 @@ Every column comes from the tracker and `git`, with issues named by the **Tracke
 - **Waiting on** — the concrete blocker: a named failing check, an unresolved review thread, a deploy run id. `—` means nothing is blocking and the worker is simply working.
 - **Queued** — in claim order, and every held story names its cause.
 - **Parked** and **Not ready** — the stories waiting on you, and why.
-- **Your turn** — each merged story whose worker stopped on items ([`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)): its last `**A worker left this for you**` comment on the PR has no `**A worker settled what it left**` after it. On GitHub, `gh search prs --repo <owner>/<repo> --merged --match comments '"A worker left this for you"'`. Name the PR, the count of items, and where the worker waits.
+- **Your turn** — each merged story whose worker left items ([`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)): its last `**A worker left this for you**` comment on the PR has no `**A worker settled what it left**` after it. On GitHub, `gh search prs --repo <owner>/<repo> --merged --match comments '"A worker left this for you"'`. Name the PR, the count of items, and where the worker waits — or, under **In sequence**, that the coordinator acts on the answer.
 - **Ready, not queued** — when the queue is empty, the stories at the Ready stage, so you can see what you could queue next.
 
 Recompute the ordering every beat. Stories join the queue while workers run, so an order computed once is wrong by the next beat.
@@ -136,6 +136,8 @@ Done when every in-flight story has a row whose stage, age and blocker match the
 Steering is a **comment**. It survives a crashed session, it works from every tool, and it lands where the decision belongs.
 
 Each beat, read new comments on the in-flight issues and their PRs, and on each PR under **Your turn** (§ 5). A comment that changes what a worker should do gets relayed to the worker holding that story, or waiting on it. A question counts as answered once a later comment answers it: written by a person with write access to the repository (on GitHub, `gh api repos/<owner>/<repo>/collaborators/<login>/permission`) — not a bot account, such as a review bot on the PR, and not one an agent wrote — a worker's, or a note from [`/up-triage`](../up-triage/SKILL.md), each of which opens with a bold marker line — and taking a position on the question it follows. A comment that does not — a review, a thank-you, a note about something else — is relayed where it changes the work, and the story stays parked. An answer moves that story on: drop the label the question added, where it added one, move a Parked card to the stage its branch or PR reads in § 1, and say so in the report. The next free worker resumes it from there.
+
+Under **In sequence**, no worker waits on a PR under **Your turn**: act on its answer yourself, before the next story, and post `**A worker settled what it left**` on the PR once every item there is acted on.
 
 Where a worker is reachable through the harness — a thread this coordinator started — relay immediately and say you did. Where it is not, the comment stands on the issue and the worker picks it up at its next stage boundary. Say that too, because the difference is whether your instruction lands in seconds or in twenty minutes.
 
@@ -221,7 +223,7 @@ A parked story is resumed by whichever worker next claims it, on the story's bra
 ## Guardrails
 
 - **A worker decides how, never what.** Every implementation call is yours to make and record. What the product should do was decided in the story.
-- **You never set the Ready signal on a story the user did not mark.** That gate is the user's, and a skill that queues its own work has removed the only control the gate exists to give. Two writes are the exceptions: the return in § 1, of a story the user marked whose claim produced nothing, and a story filed under **As you recommend**, which is the user's mark (`/up` `## Vocabulary`).
+- **You never set the Ready signal on a story the user did not mark.** That gate is the user's, and a skill that queues its own work has removed the only control the gate exists to give. Two writes are the exceptions: the return in § 1, of a story the user marked whose claim produced nothing, and a story filed under **As you recommend**, which is the user's mark ([Vocabulary](../up/VOCABULARY.md#as-you-recommend)).
 - **The tracker is the state.** Anything that exists only in this context is gone when this session ends — a decision, a park, a failure reason all get written to the issue or the PR.
 - **A dirty checkout is evidence, not a chore.** It is the one thing here you never fix.
 - **Cut from `origin/<default>` every time.** Parallel workers all aim at one moving default branch. A branch that falls into conflict with it is rebased by the `/up-babysit` sweeps that `/up-ship` runs.

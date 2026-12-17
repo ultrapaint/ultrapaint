@@ -37,7 +37,7 @@ One row per numbered user story, from `/up-implement` § 4's coverage map: the s
 
 ### 04 Calls made for you
 
-The section that keeps the user in the loop: every **open question** (`/up` `## Vocabulary`) the work raised — each call made on the user's behalf, and each left to them. One `.call` box each: the call as its heading, then **Why** — the alternative and why this one — and **Reverse** — what it takes to go the other way. The side line counts them. A sibling, a security gap, a mismatch with the story or its label, and a part of the story the work leaves out are calls too.
+The section that keeps the user in the loop: every **open question** ([Vocabulary](../up/VOCABULARY.md#open-question)) the work raised — each call made on the user's behalf, and each left to them. One `.call` box each: the call as its heading, then **Why** — the alternative and why this one — and **Reverse** — what it takes to go the other way. The side line counts them. A sibling, a security gap, a mismatch with the story or its label, and a part of the story the work leaves out are calls too.
 
 Always present. With none, one line: "None — the story settled every call." That line is information: it tells the user nothing was decided for them.
 
@@ -49,7 +49,7 @@ In the `<pre>`, each line is its own element: `<ins>` for an added line, `<del>`
 
 ### 06 Left out
 
-What the branch does not do that a reader might expect it to: a story or a part of one deferred, which is also a call under **Calls made for you**; a stub or a TODO; a finding **found in passing** (`/up` `## Vocabulary`); a **small fix** that rides along; a manual check still to do. One line each.
+What the branch does not do that a reader might expect it to: a story or a part of one deferred, which is also a call under **Calls made for you**; a stub or a TODO; a finding **found in passing** ([Vocabulary](../up/VOCABULARY.md#found-in-passing)); a **small fix** that rides along; a manual check still to do. One line each.
 
 Always present. With nothing, one line: "Nothing — the branch does all the story asks."
 

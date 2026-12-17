@@ -1,5 +1,7 @@
 # Board
 
+**Contents:** [Stages](#stages) · [Labels drive the status, until the work starts](#labels-drive-the-status-until-the-work-starts) · [Rules](#rules) · [When the user asks](#when-the-user-asks) · [Checking the board](#checking-the-board) · [GitHub Projects commands](#github-projects-commands)
+
 How the `up-*` skills keep a project board, where the **Tracker** setting (`/up` `## Settings`) names one. Without a board, every rule here is skipped: the labels, the branches and the PRs carry the state. The project's own rules add to these and win where they differ.
 
 ## Stages
@@ -45,11 +47,11 @@ The triage label outranks a priority deliberately. The two co-occur on real issu
 - **When creating an issue, leave the status alone.** The automation adds the item asynchronously, so anything set in the same breath as the create races it and silently does nothing. Get the labels right instead; the board catches up on its own.
 - **When filing an idea, create a draft on the board, never an issue.** A draft is the one item you add by hand, because no automation can. An add automation may still write Triage on it, asynchronously, so `board_idea` below sets Ideas and re-reads until it holds.
 - **When labels move an issue along**, set the new stage in the same pass. By then the item exists.
-- **Only the user queues a story.** No skill puts an issue in Queued that the user did not put there. A user's explicit yes to a skill's offer — `/up-triage` offers it on a ready story — is the user queuing it. An agent that queues its own work has removed the control the gate exists to give. The one write a skill makes is a **return**: a story the user queued, whose claim produced no branch and no PR, goes back to Queued once its worker is gone (`/up-orchestrate` § 1). The user wanted it started, and a worker that died does not cancel that.
+- **Only the user queues a story.** No skill puts an issue in Queued that the user did not put there. A user's explicit yes to a skill's offer — `/up-triage` offers it on a ready story — is the user queuing it. An agent that queues its own work has removed the control the gate exists to give. A skill writes Queued in two cases only, the Ready signal writes `/up-orchestrate` [Guardrails](../up-orchestrate/SKILL.md#guardrails) lists: the **return** of a story the user queued, whose claim produced no branch and no PR, once its worker is gone (`/up-orchestrate` § 1) — the user wanted it started, and a worker that died does not cancel that — and a story filed under **As you recommend**, which is the user's mark.
 - **A claim is a comment, not a status.** A status records no owner, and two workers can both write Building and both read it back. The lock is the claim comment of `/up-orchestrate`'s [worker § 2](../up-orchestrate/SKILL.md#2-claim-it), posted and read back before the branch is cut; Building is written once that claim is won, and only shows it.
 - **Review when the PR opens**, not after CI goes green: Review covers "PR open, awaiting CI and review", so an amber build belongs there too. The write may agree with an automation that already made it; it costs one call and covers a PR opened without a link.
-- **Shipping immediately *before* the merge**, not after. The merge closes the issue, and a close automation then writes Done; a later Shipping write would land on top of Done and stick, because that trigger is spent.
-- **Never set Done by hand**, except when reconciling: moving an issue you have just read as **closed** confirms rather than asserts. Setting Done on anything else only masks whether the issue actually closed.
+- **Shipping immediately *before* the merge**, not after. The merge closes the issue, and a close automation then writes Done; a later Shipping write would land on top of Done and stick, because that trigger is spent. Writing first costs nothing and cannot collide.
+- **Never set Done by hand**, except when reconciling: moving an issue you have just read as **closed** confirms rather than asserts, and a card closed before the board's automation existed, or written over afterwards, has no other way back to Done. Setting Done on anything else only masks whether the issue actually closed.
 - **Done means closed, not shipped.** A close automation fires on any close, including *not planned*. The merged PR is what says the work landed.
 - **Never hardcode the project, field or option ids.** They are regenerated whenever the board is recreated, so resolve them every time.
 
@@ -70,7 +72,7 @@ Read every card and move each one whose stage no longer matches what exists. Tak
 3. **Triage, Backlog or Ready**: the label table above.
 4. **Queued, or a draft in Ideas**: leave it. Both are the user's own moves.
 
-Never queue a story the user did not queue: the only Queued write is the return that step 2 makes. Name every card you moved, from which stage to which, and why. A card moved in silence is a card the user can no longer trust.
+Never queue a story the user did not queue: a skill's only Queued writes are the return that step 2 makes and a story filed under **As you recommend**. Name every card you moved, from which stage to which, and why. A card moved in silence is a card the user can no longer trust.
 
 ## GitHub Projects commands
 

@@ -3,7 +3,7 @@ name: up-babysit
 description: Sweeps an open PR toward merged. Use when a PR needs watching, a red check fixed, or a merge once its gate is clear.
 metadata:
   pack: epicparty/skills
-  version: 0.7.0
+  version: 0.7.1
 ---
 
 # Babysit
@@ -24,7 +24,7 @@ Done when you have the PR's number, or know the branch hasn't got one.
 
 Skip this step when the PR already exists — which is the usual case, since a sweep is normally the second thing to happen to a branch.
 
-Otherwise the branch needs a PR before there is anything to babysit. Opening one is its own job with its own rules — the title, the reviewer-facing body, the suite report, the board — and they live in [`/up-to-pr`](../up-to-pr/SKILL.md). Read `skills/to-pr/SKILL.md` and follow it, then come back with the PR number.
+Otherwise the branch needs a PR before there is anything to babysit. Opening one is its own job with its own rules — the title, the reviewer-facing body, the suite report, the board — and they live in [`/up-to-pr`](../up-to-pr/SKILL.md). Read [its skill file](../up-to-pr/SKILL.md) and follow it, then come back with the PR number.
 
 Done when the PR exists and you have its number.
 
@@ -55,7 +55,7 @@ Done when every finding points at a concrete log excerpt or diff line, or is dis
 
 Three dispositions, one per finding:
 
-- **Fix** — the finding is correct and the change serves the PR's goal, even where it grows the diff, or it is a **small fix** (`/up` `## Vocabulary`).
+- **Fix** — the finding is correct and the change serves the PR's goal, even where it grows the diff, or it is a **small fix** ([Vocabulary](../up/VOCABULARY.md#small-fix)).
 - **Push back** — the finding is wrong, already handled elsewhere, or asks for work this PR never claimed. Reply in the thread with the reasoning and leave it unresolved: overruling a reviewer is the reviewer's call.
 - **Defer** — correct, but it serves another goal and is larger than a small fix. Say so in the thread reply and add it to the PR body under **Found in passing**; the user settles it before the merge.
 
@@ -104,8 +104,7 @@ Its findings, in review threads or PR comments, go through steps 4 and 5 like an
 **A normal or security reviewer reviews only when asked, rarely, for a substantial change.** Its quota is small: the setting gives how to request each and the most reviews each one gives a PR. Our review carries most PRs; a requested one is the exception:
 
 - **Substantial** means the diff changes architecture or core logic: a module boundary, a schema or migration, auth and permissions, a shared package other code depends on, the rules of a domain flow. Copy, styling, docs and test-only changes are not substantial.
-- **Requested without asking** when the user asked for an external review, or for a deep or deeper review.
-- **Otherwise asked once.** For a substantial change, ask the user once per PR whether they want an external review, and from which reviewer when more than one is enabled. Record the answer in the PR body, so a later sweep reads it rather than asking again. A change that is not substantial gets no ask. Under [`/up-orchestrate`](../up-orchestrate/SKILL.md) nobody is there to answer, so a substantial change gets its external review without asking, within the caps.
+- **Requested without asking**, within the caps: for a substantial change, and for any change where the user asked for an external review, or for a deep or deeper review. With more than one reviewer of a kind enabled, request the first the setting lists, unless the user named another. Record the request in the PR body, so a later sweep reads it rather than requesting again. A change that is not substantial gets none unless the user asked.
 - **One big review of each requested kind.** Request it once our review's findings are fixed and pushed, so it reads the shape that will merge. A later push earns another only when that push is substantial on its own — a rebase whose conflicts touched architecture or core logic, for example — and only within that kind's cap.
 - **A security review** is for a change to auth, permissions or secrets themselves, not to code beside them. Spend its cap by how sensitive the code is: a later push earns another only when it touches that code again.
 
@@ -121,10 +120,8 @@ Take a fresh read **after** your last push — a gate judged on state from befor
 - every gating check has run **on that head SHA** and passed; a pass inherited from before your push is a **stale green**, and merging on one merges untested code
 - no check still running
 - no unresolved thread, and no reviewer sitting on changes-requested
-- every **open question** in the PR body has an answer — a call that is the user's is theirs to take while the diff is open, and this merge is what closes that window
-- a **one-way door** — the PR body's **Merge danger** — has the user's word. A user who started this route or this sweep, here in this session, gave it; under `/up-orchestrate` nobody did, so it is a [go/no-go](../up-orchestrate/SKILL.md#what-earns-a-gono-go): move it to an open question in the PR body, and the line above holds the gate
-- every open question is labelled as one in the PR body. Read **Found in passing** and your replies about this PR for calls filed elsewhere: a **security gap**, a **sibling**, the change's own follow-through, a part of the story the work left out, and any other choice you left to the user (`/up` `## Vocabulary`). Move each one to an open question in the PR body, and the open-question line holds the gate
-- every finding under **Found in passing** is settled (`/up` `## Vocabulary`): one by one in the user's answer, or all at once by **As you recommend** — from the user's answer, the prompt that started this run, or the **Found in passing** setting. Write each settlement beside its finding in the PR body, and land the fixes it puts on this branch before you merge
+- every call that is the user's has their answer, since this merge closes the window in which they can take it. Those are the PR body's **open questions**, and any such call written elsewhere, which you first move into the PR body as an open question: one in **Found in passing** or in your replies about this PR — a **security gap**, a **sibling**, the change's own follow-through, a part of the story the work left out, any other choice you left to the user ([Vocabulary](../up/VOCABULARY.md)) — and a **one-way door** under **Merge danger**. A user who started this route or this sweep, here in this session, answered the door by starting it; under `/up-orchestrate` nobody did, so it is a [go/no-go](../up-orchestrate/SKILL.md#what-earns-a-gono-go)
+- every finding under **Found in passing** is settled ([Vocabulary](../up/VOCABULARY.md#found-in-passing)): one by one in the user's answer, or all at once by **As you recommend** — from the user's answer, the prompt that started this run, or the **Found in passing** setting. Write each settlement beside its finding in the PR body, and land the fixes it puts on this branch before you merge
 - every **automatic** reviewer has reviewed **that head SHA** — its run finished there, and not as **no review** (step 8) — and every finding it raised carries a disposition. No review there with its cap spent holds the gate: report it, and the user decides whether to merge without it
 - the requested kinds are settled (step 8), and every external review requested has landed; merging while one is still running throws away quota you spent
 - code-review findings fixed or dispositioned

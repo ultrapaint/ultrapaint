@@ -3,7 +3,7 @@ name: up-recap
 description: Writes a one-page HTML recap of a branch's change — what it does, its picture, the calls made for the user, where to look — for a human to read before the change is proven. Use when the Recap setting is on, or to see what a branch changed.
 metadata:
   pack: epicparty/skills
-  version: 0.3.0
+  version: 0.3.1
 ---
 
 # Recap
@@ -18,7 +18,7 @@ An agent that builds alone leaves the user two ways to follow it: the chat, whic
 
 - **The change** — the base is `origin/<default>`, or the base the user named; the change is `git diff $(git merge-base origin/<default> HEAD)`, the working tree included, because a branch still in `/up-implement` is not committed yet — and the new files `git diff` cannot see until they are added, `git ls-files --others --exclude-standard`. Then `git diff --stat` and `git log` over the same range. The **changed files** are the stat's and the new ones together.
 - **The spec** — the issue with its comments, or what the conversation settled, and its numbered user stories.
-- **What the diff cannot say** — from the skill that called this one, or the session: the coverage map (`/up-implement` § 4), the check's result, every **open question**, **small fix** and finding **found in passing** (`/up` `## Vocabulary`), and what was left out. Typed alone with none of that in the session, read the PR body or the commits for it, and name on the page what you could not find.
+- **What the diff cannot say** — from the skill that called this one, or the session: the coverage map (`/up-implement` § 4), the check's result, every **open question**, **small fix** and finding **found in passing** ([Vocabulary](../up/VOCABULARY.md)), and what was left out. Typed alone with none of that in the session, read the PR body or the commits for it, and name on the page what you could not find.
 - **The words** — the glossary for the area, per `/up`'s [`DECISIONS.md`](../up/DECISIONS.md).
 
 Done when you can say why each changed file changed, and which test covers each numbered story.
