@@ -233,15 +233,15 @@ person's in every project (`preferences.appearance`); **Me in this project**, th
 project (`editorColors:<repo>` in their profile's preferences); and **Everyone in this project**,
 the project's for each person who opens it (`editorColors` in `ultrapaint.config.json`). The person's
 own for the project wins, then the project's, then the person's everywhere, then Paper
-(`colorPresetInForce`, `state/project-color-presets.ts`). Each scope shows and edits its own preset; one that is not
-in force says which is. The browser makes both themes' roles as the person changes them, and draws them over
-`apps/web/src/theme.css`, which holds Paper only: `pnpm --filter @ultrapaint/web theme` writes
-it, and a test keeps it equal to what the system makes. The browser keeps the last colours it drew and draws them again
-before the editor's code loads, so a reload starts in the person's colours. `styles.css` keeps
-only the canvas's own colours. The chrome's text has three levels, the foreground,
-`muted-foreground` and `faint-foreground`, each its role's colour rather than an opacity of
-another. A field's edge is a quiet neutral step at rest and the 3:1
-step under the pointer. On a dark theme, the quiet steps stand past the raised surface, so a
+(`colorPresetInForce`, `apps/web/src/state/project-color-presets.ts`). Each scope shows and edits
+its own preset; one that is not in force says which is. The browser makes both themes' roles as the
+person changes them, and draws them over `apps/web/src/theme.css`, which holds Paper only:
+`pnpm --filter @ultrapaint/web theme` writes it, and a test keeps it equal to what the system makes.
+The browser keeps the last colours it drew and draws them again before the editor's code loads, so a
+reload starts in the person's colours. `styles.css` keeps only the canvas's own colours. The
+chrome's text has three levels, the foreground, `muted-foreground` and `faint-foreground`, each its
+role's colour rather than an opacity of another. A field's edge is a quiet neutral step at rest and
+the 3:1 step under the pointer. On a dark theme, the quiet steps stand past the raised surface, so a
 field or a hovered row on a card stands as far from the card as it does from a light page.
 
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are

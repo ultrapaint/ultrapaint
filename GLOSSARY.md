@@ -163,38 +163,38 @@ refactor and the board view left.
   (`segmentPoseAt`) and the pages in view with their poses (`inViewAt`).
 - **Saved animation**: a named path through a canvas's pages that the person makes in Animations,
   a start page and the presses that follow, each `after` some milliseconds (ADR 0012;
-  `SavedAnimation` in canvas.json's `animations`, `state/saved-animations.ts`): it plays the start
-  page's entrance, then each press, and where a press's element links to a page, the leaving
-  tracks, the page change and the next page's entrance. It holds no timing of its own but when
-  each press comes, and every change to it is one undo step (`canvas.setAnimations`).
+  `SavedAnimation` in canvas.json's `animations`, `apps/web/src/state/saved-animations.ts`): it
+  plays the start page's entrance, then each press, and where a press's element links to a page, the
+  leaving tracks, the page change and the next page's entrance. It holds no timing of its own but
+  when each press comes, and every change to it is one undo step (`canvas.setAnimations`).
 - **Page change**: how the page changes when a node's link to a page of the canvas is followed,
-  its `pageChange` (ADR 0012; `contracts/animation.ts`, design-document's `page-change`,
-  `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a `direction`, or a
-  **morph**; over a `transition`, the same at every breakpoint. Played by the presentation when
-  the link is followed and in reverse going back over it, and on a saved animation's player. Set
-  in the Presentation tab's **Page change**, written by the Code tab as a View Transition or as
-  Reanimated's entering and exiting (`page-change-code`).
+  its `pageChange` (ADR 0012; `packages/contracts/src/animation.ts`, design-document's
+  `page-change`, `changeOf`, `changePoseAt`): a cut when left out, a fade, a push from a
+  `direction`, or a **morph**; over a `transition`, the same at every breakpoint. Played by the
+  presentation when the link is followed and in reverse going back over it, and on a saved
+  animation's player. Set in the Presentation tab's **Page change**, written by the Code tab as a
+  View Transition or as Reanimated's entering and exiting (`page-change-code`).
 - **Morph**: a page change that moves each element both pages share from where it was to where it
   lands, the page left fading out and the rest of the next page fading in (ADR 0012;
   design-document's `page-change`, `morphPairsOf`, `morphPoseAt`; the editor's
-  `animations/morph.ts`). The elements are paired by the link's `pairs` first (an element to one
-  of the next page, or to null for none), then by the same id, then by a name and type no other
-  element of either page has. Set per element in the Presentation tab's **Morphs into**; written
-  as a shared `view-transition-name` and Reanimated's `sharedTransitionTag`. _Avoid_: shared
-  element transition, smart animate.
+  `apps/web/src/animations/morph.ts`). The elements are paired by the link's `pairs` first (an
+  element to one of the next page, or to null for none), then by the same id, then by a name and
+  type no other element of either page has. Set per element in the Presentation tab's **Morphs
+  into**; written as a shared `view-transition-name` and Reanimated's `sharedTransitionTag`.
+  _Avoid_: shared element transition, smart animate.
 - **Track**: one element's part of an animation, its node's `animation` field, one or a list (the
-  field keeps its name, and the Design tab calls each the element's animation; ADR 0012; `contracts/animation.ts`, design-document's `animation`,
-  `animationsOf`, `tracksOf`): how the element moves into or out of its designed state when its
-  **trigger** sets it off. Two ends, `from` and `to`, with **stops**
-  between them (`via`), a `delay` from its trigger, a **repeat** and a **transition**, a spring (duration and
-  bounce, one physics for the editor, Motion and Reanimated: `springPhysics`), an ease (duration
-  and cubic-bezier curve) or instant. An end or a stop sets offsets (`x`, `y`, or `at` another
-  element's place), `scale`, `scaleX`, `scaleY`, `rotate`, `rotateX` and `rotateY` (seen
-  through the track's `perspective`), `opacity`, `width`, `height`, `radius`, `fill`,
-  `color`, `borderColor`, a **count** and `text`; it moves only the fields its ends and stops
-  set, each its designed value where an end leaves it out. Each is a row of its animation's
-  timeline (`tracksOf`), chained by delays; where two of a node's move one field, the one that
-  started last holds it.
+  field keeps its name, and the Design tab calls each the element's animation; ADR 0012;
+  `packages/contracts/src/animation.ts`, design-document's `animation`, `animationsOf`, `tracksOf`):
+  how the element moves into or out of its designed state when its **trigger** sets it off. Two
+  ends, `from` and `to`, with **stops** between them (`via`), a `delay` from its trigger, a
+  **repeat** and a **transition**, a spring (duration and bounce, one physics for the editor, Motion
+  and Reanimated: `springPhysics`), an ease (duration and cubic-bezier curve) or instant. An end or
+  a stop sets offsets (`x`, `y`, or `at` another element's place), `scale`, `scaleX`, `scaleY`,
+  `rotate`, `rotateX` and `rotateY` (seen through the track's `perspective`), `opacity`, `width`,
+  `height`, `radius`, `fill`, `color`, `borderColor`, a **count** and `text`; it moves only the
+  fields its ends and stops set, each its designed value where an end leaves it out. Each is a row
+  of its animation's timeline (`tracksOf`), chained by delays; where two of a node's move one field,
+  the one that started last holds it.
 - **Trigger**: what sets a track off, its `on` (ADR 0012; design-document's `Trigger`,
   `triggerOf`): left out, its page entering; `"leave"`, its page being left, before the next page
   shows; `{ press: <node id> }`, a press of that element of the same page, itself among them. The
@@ -341,13 +341,14 @@ refactor and the board view left.
   (`familyOf`), and which only the editor's New state makes: an agent draws a state as a page of its
   own beside the page, named for the state ("Orders, empty", UP-233); the name after a page file's `@` is its **suffix** (shared's `suffixOf`). Another way to draw a page is one of its **variations**: a **page variant**
   (`pricing@bold.page.json`, ADR 0011) is one from before ADR 0021, read as a variation and folded
-  into its page's variations (the server's `page-variants.ts`). _Avoid_ "variant" or "state" alone where a component's could
-  be meant: a component has **variants** and **interaction states** of its own.
+  into its page's variations (`apps/server/src/services/page-variants.ts`). _Avoid_ "variant" or
+  "state" alone where a component's could be meant: a component has **variants** and **interaction
+  states** of its own.
 - **Route**: the URL a page serves in its canvas's **presentation** (`canvas.json`'s `routes`, ADR
   0011), its states serving none. A route serves one page, drawn as its variations in use
   draw it (ADR 0021). The presentation shows the routes
-  alone, listed in its Routes panel (the web's `panels/routes.tsx`), and a route is shown over its
-  page's frame. A page without one is a **draft** (the web's `isDraft`): drawn and edited on the
+  alone, listed in its Routes panel (`apps/web/src/panels/routes.tsx`), and a route is shown over
+  its page's frame. A page without one is a **draft** (the web's `isDraft`): drawn and edited on the
   canvas, never in the presentation; a link to it is given a route when it is picked. _Avoid_ "URL"
   for it in the editor's words; the URL is what a route is written as.
 - **Variation**: another way to draw something on the canvas (a page, a container, a component's
@@ -357,22 +358,22 @@ refactor and the board view left.
   chosen among them laid out beside the page, with the thing in its page as the **variation
   preview** (not the editor's Preview), where choosing writes only on Use this; kept in a designs
   file beside the page (`notes.variations.json`, the server's `variations` module, the web's
-  `state/variations.ts`). Page variants are folded into it. An agent reads and changes one not in
-  use by its name, `variation` on `read_page` and `apply_operations` (ADR 0003). _Avoid_
+  `apps/web/src/state/variations.ts`). Page variants are folded into it. An agent reads and changes
+  one not in use by its name, `variation` on `read_page` and `apply_operations` (ADR 0003). _Avoid_
   "variant" for it: a component's members are its variants.
   - A **take** is one variation an agent makes on a `Variations` task (`/variations
     <document>#<node> [2-4] [start=… keep=…] [what should vary]`, ADR 0021); the takes of one request are a **round**
-    (`variation-rounds.ts`). Each take is made in a **working copy**: a page file the server
-    makes before the turn in the designs directory's `.working-copies/`, which the page list,
-    the canvas layout, the history, the undo journal and git never read (`working-copies.ts`).
-    The agent hands a take in by renaming its copy ("Editorial · Tone of the copy"), which saves
-    it into the set and removes the copy; a copy still unnamed when the turn ends is a failed
-    take, a red box with Try again.
+    (`apps/server/src/services/variation-rounds.ts`). Each take is made in a **working copy**: a
+    page file the server makes before the turn in the designs directory's `.working-copies/`, which
+    the page list, the canvas layout, the history, the undo journal and git never read
+    (`apps/server/src/services/working-copies.ts`). The agent hands a take in by renaming its copy
+    ("Editorial · Tone of the copy"), which saves it into the set and removes the copy; a copy still
+    unnamed when the turn ends is a failed take, a red box with Try again.
   - A **part** of a variation is one of its nodes, selected with a double-click beside the page
     and shown read-only in the right panel. **Use in preview** puts it in place of the preview's
     node with its id, **Add to preview** in the same place in its parent; the preview is then a
-    **mix** ("Original with Editorial's heading", `state/variation-parts.ts`), which Use this
-    puts in use as a variation of its own.
+    **mix** ("Original with Editorial's heading", `apps/web/src/state/variation-parts.ts`), which
+    Use this puts in use as a variation of its own.
   - While they are open, the frames in their way are drawn **aside**, past them, nothing written
     (the store's `room`, contracts' `roomFor`, ADR 0021), and the preview's controls start with
     the **switch in place**, which steps the preview through them as ← and → do.
@@ -412,7 +413,7 @@ refactor and the board view left.
   wrap with one node to space, a breakpoint's value that is the node's own with no smaller
   breakpoint setting it otherwise, a value already set; a layer of an instance, updated or set in
   the overrides of an instance put in, as its instance draws it, by its id on the page), reported
-  and never refused (`inert-fields.ts`).
+  and never refused (`packages/design-document/src/inert-fields.ts`).
 - **Canvas layout**: where frames go on a canvas, with one gap (contracts' `canvas-layout`): a
   new frame right after its **source page** on that page's row, the row's frames past it sliding
   right to make room in the same undo step (`anchorOf`, `placeBeside`, ADR 0021), or past every
@@ -438,8 +439,8 @@ refactor and the board view left.
   every ten minutes, and before anything else writes. A **version** is a point the person named.
   A point's pages before and after are a `PageChange`; one opened on the canvas is a `PointView`.
   The editor follows the points and the pending edits as the server publishes them (`history`,
-  `history.pending`; `state/history.ts`). A snapshot (ADR 0011) and a checkpoint (ADR 0018) are
-  what versions and turns' points were before; the ones kept were brought in as `imported`
+  `history.pending`; `apps/web/src/state/history.ts`). A snapshot (ADR 0011) and a checkpoint (ADR
+  0018) are what versions and turns' points were before; the ones kept were brought in as `imported`
   points.
 
 ## Agents
@@ -462,10 +463,10 @@ refactor and the board view left.
   answered with the first one's result (`ThreadSessions.command`, ADR 0019). A row of the chat
   list says its **row state** (`rowState`, ADR 0019): Your turn, Not responding, Working or
   Reviewing with how long, Stopped or Done until the chat is opened, else its age. What a
-  composer holds and has not sent is the thread's **unsent draft** (`state/drafts.ts`, a pen
-  before its title in the list), not a page's draft. A **settled** chat is one the designer put
-  aside (`settledAt`, ADR 0019), in the list's Settled group until it is un-settled or needs them
-  again; how the list groups the rest is their **Group chats** preference (`chatGrouping`).
+  composer holds and has not sent is the thread's **unsent draft** (`apps/web/src/state/drafts.ts`,
+  a pen before its title in the list), not a page's draft. A **settled** chat is one the designer
+  put aside (`settledAt`, ADR 0019), in the list's Settled group until it is un-settled or needs
+  them again; how the list groups the rest is their **Group chats** preference (`chatGrouping`).
 - **Queue**: the prompts sent while the agent works, in the thread's `queued` list in the order
   the person keeps (ADR 0019). The turn's end sends the first, unless the turn was stopped
   or failed, or a queued prompt is **being edited** (`editing`, `threads.editQueued`): then the
@@ -506,14 +507,15 @@ refactor and the board view left.
   of picking an option; every question takes one (ADR 0003). A form carries it in the **paired
   field**, a text field beside the question's options under a name each agent gives it
   (`<id>:other`, `_custom`, `_note`, `__other`), which the card never asks as a question of its
-  own (`elicitation.ts`).
+  own (`apps/server/src/services/threads/elicitation.ts`).
 - **Agent launcher**: the seam an agent is started through: its sandboxed process (ADR 0002,
   unless the person turned the sandbox off, ADR 0002),
   or, in tests, a scripted in-memory agent or a **replay agent** playing a transcript of a real
-  agent's messages, recorded or written from its code (`replay-agent.ts`, ADR 0003). It is given a **host** (the cards, the paths, what the
-  agent may write) and builds the editor's side of the launch from it, the terminals confined.
-  Each adapter keeps the order of the agent's updates itself (acp's `updates`), and a prompt
-  returns once its turn's updates are handled.
+  agent's messages, recorded or written from its code (`packages/acp/src/replay-agent.ts`, ADR
+  0003). It is given a **host** (the cards, the paths, what the agent may write) and builds the
+  editor's side of the launch from it, the terminals confined. Each adapter keeps the order of the
+  agent's updates itself (acp's `updates`), and a prompt returns once its turn's updates are
+  handled.
 - **What the agent advertised** (acp's `negotiated`): what an agent said of itself when it
   started, and the decisions taken from it: how a thread is **reopened** (`session/resume` before
   `session/load`, whose replay the adapter drops), what a prompt may carry (a file embedded or
@@ -619,17 +621,17 @@ refactor and the board view left.
   _Avoid_: copy skill, voice file.
 - **Design checks**: what a program decides of a rendered page with no model and no judgement
   (ADR 0020), each with a threshold from the skill or the design system: the package
-  `design-checks` (`in-page.ts` runs in the page, `findings.ts` reads what it gave). The editor runs
-  them on the page it draws for the review (ADR 0020);
-  a check reaches an agent only once it rarely raises a false alarm.
-  The groups' check reads a block that is **boxed** (a border on every side, a shadow, or a fill
-  apart from what it sits on) or starts a **region** (it scrolls on its own, is fixed or sticky,
-  or is a filled or bordered band across the page at its parent's top or bottom), and a block made
-  only of such blocks, as set apart by its edges, and measures it against no neighbour
+  `design-checks` (`packages/design-checks/src/in-page.ts` runs in the page,
+  `packages/design-checks/src/findings.ts` reads what it gave). The editor runs them on the page it
+  draws for the review (ADR 0020); a check reaches an agent only once it rarely raises a false
+  alarm. The groups' check reads a block that is **boxed** (a border on every side, a shadow, or a
+  fill apart from what it sits on) or starts a **region** (it scrolls on its own, is fixed or
+  sticky, or is a filled or bordered band across the page at its parent's top or bottom), and a
+  block made only of such blocks, as set apart by its edges, and measures it against no neighbour
   (`LaidBlock`, UP-219).
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
-  contracts' `CheckKind`, the server's `review/check-findings.ts`): groups set too close and
-  rounded or filled rows touching, measured by the editor on the page it draws for the review,
+  contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
+  and rounded or filled rows touching, measured by the editor on the page it draws for the review,
   and the values a page's document sets **off the system**, one finding a kind of value. A
   kind trusted to be real goes to the designer after the reviewers' findings,
   marked as a check's, and never to a review model (`SENT_CHECKS`: groups set too close is
@@ -637,7 +639,7 @@ refactor and the board view left.
   asked of the person (ADR 0020). The checks
   read what changed since each page's **before**: its tree before the first of the turns since
   the thread's last round that changed it, read from the designs' history (the server's
-  `review/turn-befores.ts`). A check's finding keeps its
+  `apps/server/src/services/review/turn-befores.ts`). A check's finding keeps its
   **places** (contracts' `CheckPlace`: the page, the node and its fields the check read): a
   decline holds in the thread while each reads the same, and is **carried** into the round it
   held something back in, listed and never sent again (ADR 0020).
@@ -676,8 +678,8 @@ refactor and the board view left.
   Settings › Settings › Review and per design by the **Review chip** in the composer's tray.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
-  review loop adds, shown together as the **run card** (web's `design-run.ts`). A round waits
-  while a question of the turn just ended **waits for the answers** (contracts'
+  review loop adds, shown together as the **run card** (`apps/web/src/lib/design-run.ts`). A round
+  waits while a question of the turn just ended **waits for the answers** (contracts'
   `waitsForAnswers`, ADR 0020): the round after the turn they begin looks at both turns' pages.
 - **What the product chose** (told a review): DESIGN.md's sections without its tokens and the
   design system's components, told the review models after the skill's rules as the designer is
@@ -696,9 +698,9 @@ refactor and the board view left.
   first ("Keep it as it is") and the fix second (ADR 0020). One the person keeps is **decided by**
   them (contracts' `DecidedBy`, written `Declined by the user:`), on the round's finding and in
   the findings log; any other decline, a check's always, is the designer's.
-- **Turn card**: how a design chat shows a turn (ADR 0019, web's `thread-turns.ts`): the prompt,
-  one card (the page the turn works on, the run's steps while it goes or its review waits for
-  the answers, the review's line, the chats it **started**, each with its row state and Open,
+- **Turn card**: how a design chat shows a turn (ADR 0019, `apps/web/src/lib/thread-turns.ts`): the
+  prompt, one card (the page the turn works on, the run's steps while it goes or its review waits
+  for the answers, the review's line, the chats it **started**, each with its row state and Open,
   ADR 0002, the questions it **asked** that no longer wait as one row, ADR 0019, the agent's
   **steps** folded
   and named in words) and the agent's last message, its **answer**.
@@ -752,10 +754,11 @@ refactor and the board view left.
   the agent's own line on the server's machine; the agent's own `mcp get ultrapaint` says
   whether it is **connected**, and nothing else records it (ADR 0003).
 - **Design system part**: what `read_design_system` answers with when asked, by one string
-  (ADR 0003; `services/mcp/design-system-parts.ts`): a token kind as `design-system.json` names
-  it (`colors`), one of its groups (`colors:Brand`, `typography:sizes`), `textStyles`, `designMd`
-  or one of its sections (`designMd:Colors`), or `findings`. Asked for nothing, the tool answers the **summary**, each
-  part on a line as it is asked for; a part past `WHOLE_LIMIT` is answered with its groups.
+  (ADR 0003; `apps/server/src/services/mcp/design-system-parts.ts`): a token kind as
+  `design-system.json` names it (`colors`), one of its groups (`colors:Brand`, `typography:sizes`),
+  `textStyles`, `designMd` or one of its sections (`designMd:Colors`), or `findings`. Asked for
+  nothing, the tool answers the **summary**, each part on a line as it is asked for; a part past
+  `WHOLE_LIMIT` is answered with its groups.
 - **Tool kind**: whether an MCP tool reads, edits or takes something away, and whether doing it
   twice is doing it once (`doing`), which sets its hints; the editor is a closed world. A tool
   answered with a picture or a form is a **raw tool** (`rawTool`), decoded and failed the same
@@ -806,8 +809,8 @@ refactor and the board view left.
   0015: an outline button's hover), the more specific winning and disabled over the other
   states, layout per part, content for a slot given nothing, the
   optional parts left out, a Select's or a Menu's item template, and its **own members**; without
-  a file, its default look (`defaults.ts`, drawn by `look.ts` through `lookCss`). Its behavioural
-  parts are fixed.
+  a file, its default look (`packages/system-components/src/defaults.ts`, drawn by `look.ts` through
+  `lookCss`). Its behavioural parts are fixed.
 - **Own member**: a variant member a system component's look adds (`members.<axis>.add`, ADR
   0015), offered after the catalogue's, or an axis it lacks, the product's own axis, its first
   member the default; appearance alone. A built-in member the look takes out
@@ -815,21 +818,21 @@ refactor and the board view left.
   listed in Problems to be moved. `systemMetaIn` makes the component as its look has it. _Avoid_
   "custom variant".
 - **Later member**: a built-in member the catalogue gained after projects could take a look over
-  (Badge's `warning`, `success` and `info`; `LATER_MEMBERS` in system-components' `defaults.ts`,
-  ADR 0015). A project's look that does not style one draws it as the default look does, so a
-  look written before it came still draws it in its role.
+  (Badge's `warning`, `success` and `info`; `LATER_MEMBERS` in
+  `packages/system-components/src/defaults.ts`, ADR 0015). A project's look that does not style one
+  draws it as the default look does, so a look written before it came still draws it in its role.
 - **App component**: one of the project's own components (ADR 0015), built from system
   components and other app components; an instance names one with `from: "#app"`. Its file is a
   **tree**, its **properties** and its **slots**, drawn in an instance's place by
-  `expandAppInstance`. Edited **in place** (`isolation.ts`), its tree is a document of its own,
-  `component:<Name>`, that the frame's selection and edits go to. The editor's words call it the
-  **main component** where it stands against an **instance**: "Edit main component" changes every
-  instance, an instance's props and its instance overrides change that one alone. It is edited
-  only when asked (ADR 0015), a level at a time, the breadcrumb at the top of the inspector naming
-  each, its nodes outlined in the component colour (ADR 0015); a click past a slot's node goes to
-  what the slot holds, at the level it belongs to (ADR 0015). An agent reads and changes its tree
-  with `read_page` and `apply_operations`, route `component:<Name>`, and makes one of a page's
-  nodes with `makeComponent` (ADR 0003).
+  `expandAppInstance`. Edited **in place** (`apps/web/src/state/isolation.ts`), its tree is a
+  document of its own, `component:<Name>`, that the frame's selection and edits go to. The editor's
+  words call it the **main component** where it stands against an **instance**: "Edit main
+  component" changes every instance, an instance's props and its instance overrides change that one
+  alone. It is edited only when asked (ADR 0015), a level at a time, the breadcrumb at the top of
+  the inspector naming each, its nodes outlined in the component colour (ADR 0015); a click past a
+  slot's node goes to what the slot holds, at the level it belongs to (ADR 0015). An agent reads and
+  changes its tree with `read_page` and `apply_operations`, route `component:<Name>`, and makes one
+  of a page's nodes with `makeComponent` (ADR 0003).
 - **Instance override**: a field of a layer of an app component changed on one instance alone
   (ADR 0015): kept on the instance (`overrides`), keyed by the layer's id in the component, a
   nested instance's layer by the way to it (`nav/label`), any field but never the structure
@@ -839,13 +842,13 @@ refactor and the board view left.
   component in its code. _Avoid_ "override" alone: a variant's **overrides** are its members'
   values in a node's `at`.
 - **Swap**: an instance made an instance of another component in its place (ADR 0015,
-  `lib/swap.ts`): by a Library drag let go with Alt held over it (the page's instance under the
-  pointer; with ⌘/Ctrl too, the innermost, an instance layer) or **Swap component…** in its menu,
-  which picks from the catalogue (`component-picker.tsx`). The new instance keeps the old one's
-  id, where it sits, its size and its name, the props the new component takes by name and value,
-  and its children and text when the new component takes a default slot; an instance layer is
-  swapped for its instance alone, as its instance override's `component`. One undo step; it joins
-  Recent. _Avoid_: replace (the document's operation), exchange.
+  `apps/web/src/lib/swap.ts`): by a Library drag let go with Alt held over it (the page's instance
+  under the pointer; with ⌘/Ctrl too, the innermost, an instance layer) or **Swap component…** in
+  its menu, which picks from the catalogue (`apps/web/src/components/component-picker.tsx`). The new
+  instance keeps the old one's id, where it sits, its size and its name, the props the new component
+  takes by name and value, and its children and text when the new component takes a default slot; an
+  instance layer is swapped for its instance alone, as its instance override's `component`. One undo
+  step; it joins Recent. _Avoid_: replace (the document's operation), exchange.
 - **Instance layer**: a layer of an app component as an instance on a page draws it, selected and
   edited there (design-document's `instance-layers`, ADR 0015): named by the way to it from the
   page's instance (`shell/side`, `shell/nav/label`), found by `layerPath`, the same object while
@@ -1046,37 +1049,37 @@ refactor and the board view left.
   panel's rail item, clicked again, takes it back to where it starts (`showLeftPanelStart`,
   ADR 0024).
 - **Rail**: the column of places at the left card's edge, one list on the page canvas and every
-  board view (ADR 0016; `railTabs`, `components/rail.tsx`): Agents, Layers, Components, Design
-  system, Animations, Comments, then Problems while there are some and Changes at its foot.
+  board view (ADR 0016; `railTabs`, `apps/web/src/components/rail.tsx`): Agents, Layers, Components,
+  Design system, Animations, Comments, then Problems while there are some and Changes at its foot.
   Opening a place never changes the main area, but Animations docks its **timeline** at the
   canvas's foot while the page it plays moves (ADR 0012). _Avoid_: mode, Canvas mode, Design
   System mode (ADR 0016's, superseded).
 - **Back to canvas**: the floating button at the top left of the canvas while a **board view** or a
   **Stage** is shown, and Escape there with nothing picked or selected (ADR 0016;
-  `components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it was left, its
-  camera and its selection.
+  `apps/web/src/components/back-to-canvas.tsx`, `showPageCanvas`): the page canvas taken back as it
+  was left, its camera and its selection.
 - **Play**: the button at the top right, beside the right panel's toggle, that opens the
   presentation, drawn whether the right panel is out, put away or not drawn (ADR 0016;
   `PlayButton`, `PlayCorner`); in the presentation its place holds **Close presentation**, back to the
   page canvas as it was left.
 - **Presentation**: the workspace where a canvas's routes are clicked through, one page at a time
   in one frame, entered by **Play** and left by **Close presentation** (ADRs 0011, 0016 and 0012;
-  `canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). It plays the
-  design's motion as it is pressed through (`canvas/presentation-motion.ts`, its run built by
-  `stepRun`): each page's entrance on arriving, a press's tracks, and on following an element's
-  link the leaving page's exit, the **page change** (the page coming in drawn in its **change
-  frame**, `changeFrameOf`, while it fades or pushes in) and the next page's entrance; the change
-  that led to a page is played in reverse going back. Under reduced motion it cuts and draws
+  `apps/web/src/canvas/presentation.tsx`, `Workspace` `"presentation"`, `?mode=presentation`). It
+  plays the design's motion as it is pressed through (`apps/web/src/canvas/presentation-motion.ts`,
+  its run built by `stepRun`): each page's entrance on arriving, a press's tracks, and on following
+  an element's link the leaving page's exit, the **page change** (the page coming in drawn in its
+  **change frame**, `changeFrameOf`, while it fades or pushes in) and the next page's entrance; the
+  change that led to a page is played in reverse going back. Under reduced motion it cuts and draws
   everything at rest.
   _Avoid_: prototype, its name before ADR 0012.
 - **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0016;
-  `panels/inspector-presentation.tsx`): what the presentation follows for the selection, a page's
-  **route** or where the elements selected go when pressed ("Goes to"), and otherwise what to
-  select. Not on a board view, whose right panel is its inspector.
+  `apps/web/src/panels/inspector-presentation.tsx`): what the presentation follows for the
+  selection, a page's **route** or where the elements selected go when pressed ("Goes to"), and
+  otherwise what to select. Not on a board view, whose right panel is its inspector.
 - **Animations**: the rail's place where motion is designed (ADR 0012; `leftTab` `"animations"`,
-  `animations/`): its panel lists the canvas's **animations**, for each page its entrance, each
-  press ("Press Buy") and its exit (`animationItemsOf`, `animationLabel`), then each element's
-  **tracks** in it, each said by what it moves (`whatMoves`). Opening an item shows its
+  `apps/web/src/animations/`): its panel lists the canvas's **animations**, for each page its
+  entrance, each press ("Press Buy") and its exit (`animationItemsOf`, `animationLabel`), then each
+  element's **tracks** in it, each said by what it moves (`whatMoves`). Opening an item shows its
   **Stage**. On the page canvas its **timeline** is docked at the canvas's foot while the page it
   plays has an entrance: the page the selection is in, or the page the editor is on
   (`useAnimationsFrame`). Above them come the **saved animations**, each with its presses, made
@@ -1085,60 +1088,63 @@ refactor and the board view left.
   animation. _Avoid_: Prototype, its name until the place held
   animations; the presentation, which it was named before ADR 0012.
 - **Stage**: an animation open in the page canvas's place, a third **surface** (ADR 0012;
-  `animations/stage.tsx`, `StagePlace`, `openStage`, `?view=stage&item=<animation key>`): the
-  real frames of the pages it passes through, in order and nothing else, each in the page's own
-  frame so what is selected and edited there is the page's. What the animation does not move is
-  dimmed by a stylesheet of the Stage's own (`stageCss`, `stillIn`), never written into the
-  design, and still selected and edited: on a press's Stage, what only the entrance moves is
-  dimmed too. A page where the animation moves nothing is drawn as it is, undimmed. A saved animation's Stage puts its **player frame** first (`playerFrameOf`): a
-  frame as large as the start page that shows the pages one after another as pictures, each
-  changing to the next as its page change says, and takes no selection. Its timeline plays the
-  animation, a press's from the press. Layers lists its pages alone until **Show all layers**
-  lists the canvas's whole tree, a layer not on the Stage shown on the page canvas when it is
-  picked. Back to canvas, Escape and the browser's history leave it as they leave a board view.
+  `apps/web/src/animations/stage.tsx`, `StagePlace`, `openStage`,
+  `?view=stage&item=<animation key>`): the real frames of the pages it passes through, in order and
+  nothing else, each in the page's own frame so what is selected and edited there is the page's.
+  What the animation does not move is dimmed by a stylesheet of the Stage's own (`stageCss`,
+  `stillIn`), never written into the design, and still selected and edited: on a press's Stage, what
+  only the entrance moves is dimmed too. A page where the animation moves nothing is drawn as it is,
+  undimmed. A saved animation's Stage puts its **player frame** first (`playerFrameOf`): a frame as
+  large as the start page that shows the pages one after another as pictures, each changing to the
+  next as its page change says, and takes no selection. Its timeline plays the animation, a press's
+  from the press. Layers lists its pages alone until **Show all layers** lists the canvas's whole
+  tree, a layer not on the Stage shown on the page canvas when it is picked. Back to canvas, Escape
+  and the browser's history leave it as they leave a board view.
 - **Timeline**: the Animations place's player under the canvas's toolbar
-  (`animations/timeline.tsx`), drawn from an animation's run: on a Stage, its animation's, named
-  after its page and what it is there ("Home · Press Buy"), a saved animation by its name; on the
-  page canvas, the entrance of the page it plays while it has one, named after its page. Play,
-  steps of a frame or 100 ms, speed, loop, and a row per **track**, at its segment's time, whose
-  bar is dragged for its delay (body) or its duration (end), a spring's settling a faint tail
-  after it, and each repeated play a faint bar after it. A saved animation's timeline has a row
+  (`apps/web/src/animations/timeline.tsx`), drawn from an animation's run: on a Stage, its
+  animation's, named after its page and what it is there ("Home · Press Buy"), a saved animation by
+  its name; on the page canvas, the entrance of the page it plays while it has one, named after its
+  page. Play, steps of a frame or 100 ms, speed, loop, and a row per **track**, at its segment's
+  time, whose bar is dragged for its delay (body) or its duration (end), a spring's settling a faint
+  tail after it, and each repeated play a faint bar after it. A saved animation's timeline has a row
   per page change ("Home → Paid") and a marker per press on its ruler, dragged for the press's
-  `after`. Its one **clock** (`state/animations.ts`) is a time in ms of the run that each frame's
-  own elements are drawn at, as inline styles (`animations/player.ts`, `playRun`, ADR 0012).
+  `after`. Its one **clock** (`apps/web/src/state/animations.ts`) is a time in ms of the run that
+  each frame's own elements are drawn at, as inline styles (`apps/web/src/animations/player.ts`,
+  `playRun`, ADR 0012).
 - **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
   on the selected element's row (`useAnimations`'s `setSolo`).
 - **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with
-  ↑/↓ (Shift ten steps, Alt the fine step), never a range slider (`components/number-field.tsx`,
-  ADR 0012).
+  ↑/↓ (Shift ten steps, Alt the fine step), never a range slider
+  (`apps/web/src/components/number-field.tsx`, ADR 0012).
 - **Problems**: what needs fixing in the design system's files, the sync and the components, the
-  rail's place for it, shown while there are some (ADR 0016; `lib/problems.ts`,
-  `panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the tokens file
-  left out, DESIGN.md's linter findings in Ultrapaint's words, and the instances of a **removed
-  member** (ADR 0015, `lib/removed-members.ts`), and the status roles a placed member needs that
-  the design system lacks (ADR 0015, `lib/missing-roles.ts`); each with its fix (Review, Fix with
-  agent, Move to…), and Fix all with agent. A warning can be **ignored** for the person or for the project (`ignoredProblems`),
-  listed in Settings › Design system with Show again.
+  rail's place for it, shown while there are some (ADR 0016; `apps/web/src/lib/problems.ts`,
+  `apps/web/src/panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the
+  tokens file left out, DESIGN.md's linter findings in Ultrapaint's words, and the instances of a
+  **removed member** (ADR 0015, `apps/web/src/lib/removed-members.ts`), and the status roles a
+  placed member needs that the design system lacks (ADR 0015, `apps/web/src/lib/missing-roles.ts`);
+  each with its fix (Review, Fix with agent, Move to…), and Fix all with agent. A warning can be
+  **ignored** for the person or for the project (`ignoredProblems`), listed in Settings › Design
+  system with Show again.
 - **Editor theme**: light, dark or the system's, the person's pick kept in the browser (ADR 0016;
-  `state/theme.ts`); the editor's chrome only, never a design's theme.
+  `apps/web/src/state/theme.ts`); the editor's chrome only, never a design's theme.
 - **Preferences**: how the editor looks and behaves for the person, in every project, drawn on
-  the root as data attributes (ADR 0004; `state/preferences.ts`): the **colour preset** (a background,
-  an accent and a **contrast** from 20 to 100 for light and three for dark, which make the
-  chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or the
-  person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
-  Everyone in this project, `state/project-color-presets.ts`; _Avoid_: look, which is a
+  the root as data attributes (ADR 0004; `apps/web/src/state/preferences.ts`): the **colour preset**
+  (a background, an accent and a **contrast** from 20 to 100 for light and three for dark, which
+  make the chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or
+  the person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
+  Everyone in this project, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
   component's or the Look page's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
   **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,
   never a design. With the theme, the send key, the grid and comments shown and the
   person's keys, they are kept in the profile (`profile.json`'s `preferences`,
-  `state/person-preferences.ts`), which carries them from one project's page to the next, and in
-  the browser, which draws them before the server answers.
+  `apps/web/src/state/person-preferences.ts`), which carries them from one project's page to the
+  next, and in the browser, which draws them before the server answers.
 - **Settings sections**: the dialog's pages under whose they are (ADR 0004;
-  `panels/settings-sections.ts`): **You** (General, Appearance, Canvas, Chats, Shortcuts), **Project**
-  (Name and icon, Repository, Design system, Review, Skills), **This computer** (Agents,
-  Connections, About).
+  `apps/web/src/panels/settings-sections.ts`): **You** (General, Appearance, Canvas, Chats,
+  Shortcuts), **Project** (Name and icon, Repository, Design system, Review, Skills), **This
+  computer** (Agents, Connections, About).
   The **settings search** finds a setting by its name or the words it is looked for by
   (`SETTINGS_INDEX`) and outlines its row.
 - **Library**: the components as the rail's **Components** place lists them (ADR 0016;
@@ -1149,8 +1155,8 @@ refactor and the board view left.
   instance a **swap** (ADR 0015); its menu has both;
   + New makes an app component; ADR 0016), led by **Recent**, the four components
   placed from it last in this project, while there are any and nothing is searched
-  (`state/recent-components.ts`), under an **Overview** of every component in its default look;
-  the board open is lit. The elements are not in it: the tools'
+  (`apps/web/src/state/recent-components.ts`), under an **Overview** of every component in its
+  default look; the board open is lit. The elements are not in it: the tools'
   **Insert** menu offers them.
 - **Board**: a generated document drawn as a frame, by the renderer that draws pages, to show one
   item of the design system or the Library (ADR 0016): a palette's ramps in a theme, a type
@@ -1178,20 +1184,20 @@ refactor and the board view left.
   scope it works in. Escape is one command, one step back at a time (`stepBack`: a gesture
   cancelled, a tree left, a card dismissed, the surface's own step, the parent selected).
 - **Actions bar**: the tools' row turned into one field by ⌘K or the tools' **Actions** button
-  (`canvas/actions-bar.tsx`, ADR 0016): what is typed searches the commands (**All**) or the
-  Library's components (**Assets**), listed over it, the ones used last first (**Recents**, kept
-  in the browser); **Agent suggestions** are prompts for the selection that fill the field; what
-  nothing is found for is **asked** of an agent, in a new chat or the open one as the person
+  (`apps/web/src/canvas/actions-bar.tsx`, ADR 0016): what is typed searches the commands (**All**)
+  or the Library's components (**Assets**), listed over it, the ones used last first (**Recents**,
+  kept in the browser); **Agent suggestions** are prompts for the selection that fill the field;
+  what nothing is found for is **asked** of an agent, in a new chat or the open one as the person
   chooses, the selection attached while its chip is kept.
   _Avoid_: command palette, command menu.
 - **Default keys** and **the person's keys**: a command's chords in the list are its defaults;
   the person's own replace them, or take them away (ADR 0004), kept in the browser
-  (`state/keybindings.ts`, an **override** per command id) and read by everything that matches
-  or shows keys (`keysNow`, `chordsNow`). **Recording** a shortcut takes the next chord pressed
-  (`chordOf`) in Settings › Shortcuts (`ShortcutsSection`); `lib/rebind.ts` says which chords
-  are **refused** (another command's, the browser's, one that would type) and which commands'
-  keys are **fixed** (the clipboard's, the arrows that walk).
-  _Avoid_: keymap (the key handler, `keymap.ts`), hotkey.
+  (`apps/web/src/state/keybindings.ts`, an **override** per command id) and read by everything that
+  matches or shows keys (`keysNow`, `chordsNow`). **Recording** a shortcut takes the next chord
+  pressed (`chordOf`) in Settings › Shortcuts (`ShortcutsSection`); `apps/web/src/lib/rebind.ts`
+  says which chords are **refused** (another command's, the browser's, one that would type) and
+  which commands' keys are **fixed** (the clipboard's, the arrows that walk).
+  _Avoid_: keymap (the key handler, `apps/web/src/lib/keymap.ts`), hotkey.
 - **Menu action**: what a context-menu item does, a typed value run by `runMenuAction`.
 - **Opening**: a project from the click until its editor is ready, and what the splash shows of
   it: the steps with their times, the estimate from the project's last open, the log, and why it
@@ -1209,14 +1215,14 @@ refactor and the board view left.
   id, name, icon, tab and session; a project open in a tab opens again there from its new place
   (ADR 0005; `ProjectStore.edit`, the bridge's `projects.edit`). _Avoid_: location, address.
 - **Open projects**: the projects open in the desktop app, one **tab** each in the order they
-  were opened (ADR 0005; `OpenProjects`, `open-projects.ts`). Each keeps its server, started the
-  first time its tab is shown and stopped when the tab closes or the app quits, so a **switch**
-  between tabs stops nothing; one change to a tab's server at a time, and a restart of every
-  server (or the person's folder moving) waits for those under way. Each has its **project view**,
-  its editor in a view of its own, at most five kept loaded, the one seen least recently let go
-  past them, its server running. The tabs, and the one shown, are kept in `projects.json` and come
-  back at the next start, only the shown one started. A project view's bridge calls are answered
-  for its own project (`Caller`), and what its editor keeps in the browser is keyed by the
+  were opened (ADR 0005; `OpenProjects`, `apps/desktop/src/open-projects.ts`). Each keeps its
+  server, started the first time its tab is shown and stopped when the tab closes or the app quits,
+  so a **switch** between tabs stops nothing; one change to a tab's server at a time, and a restart
+  of every server (or the person's folder moving) waits for those under way. Each has its **project
+  view**, its editor in a view of its own, at most five kept loaded, the one seen least recently let
+  go past them, its server running. The tabs, and the one shown, are kept in `projects.json` and
+  come back at the next start, only the shown one started. A project view's bridge calls are
+  answered for its own project (`Caller`), and what its editor keeps in the browser is keyed by the
   project's id (`projectId`). _Avoid_: page (a design document), workspace, window (there is one).
 - **Tab strip**: the tabs over the desktop app's window (ADR 0005): Home, the start page, then a
   tab per open project with its icon and name, a dot while an agent there waits on the person (a
@@ -1224,8 +1230,8 @@ refactor and the board view left.
   **+**, whose menu opens what is chosen in a new tab (Recent, each with a pencil that edits its
   place and a × that takes it off the list, Open folder…, Open over SSH…, New project…) and never a
   project by itself. The web app's own page
-  (`tabs.html`, `tab-strip.tsx`), in a view over the project views, fed by the bridge's `tabs`;
-  the window's title bar on a Mac. _Avoid_: tab bar, project switcher (gone).
+  (`tabs.html`, `apps/web/src/components/tab-strip.tsx`), in a view over the project views, fed by
+  the bridge's `tabs`; the window's title bar on a Mac. _Avoid_: tab bar, project switcher (gone).
 - **Project notice**: the desktop app's news of an agent in an open project not on screen that
   asks the person something, finished, or stopped on an error (ADR 0005; `ProjectNotice`, the
   bridge's `projectNotice`): learnt from each server's health (`working`, `waiting`, and the turns `finished` and `failed` since it started), so
@@ -1233,51 +1239,52 @@ refactor and the board view left.
   Home's start page) with Go to it, which shows that project's tab, while the window is in front,
   taken back from every view once it closes; the system's notification, its sound or both under
   the person's Notifications preference while the window is behind. A project on screen since the
-  last poll tells its own agents' news from its editor (`agent-notifications.ts`), so one event is
-  told once. _Avoid_: notice (what the app found missing on the machine), alert.
+  last poll tells its own agents' news from its editor (`apps/web/src/lib/agent-notifications.ts`),
+  so one event is told once. _Avoid_: notice (what the app found missing on the machine), alert.
 - **Project's name and icon**: how a project is shown on its tab and in the title row, kept in
   its configuration (`name`, `icon`) so the team sees the same (ADR 0005): an icon of the set in
   one of nine colours, or an image file of the project. Without them, the folder's name, and the
   **default icon**: the first favicon or app icon found in the project, else the name's initial in
   a colour taken from the name. The server resolves both into the project info (`name`, `icon`,
-  `project-images.ts`) and serves the project's images (`/api/project-image`); the editor draws the
-  icon with one component (`ProjectIcon`) and edits both in Settings › Name and icon. A rename
-  leaves the project open: they say how it is shown, not what it runs.
+  `apps/server/src/services/project-images.ts`) and serves the project's images
+  (`/api/project-image`); the editor draws the icon with one component (`ProjectIcon`) and edits
+  both in Settings › Name and icon. A rename leaves the project open: they say how it is shown, not
+  what it runs.
 - **Title row**: the top of the left card, the same in the desktop app and in a browser (ADR
   0005): the mark, which opens nothing, a thin vertical rule, and the project's icon and
   name opening the **project menu** (Project settings, in the desktop app Edit connection… or
   Change folder…, Show in Finder where the folder is on this machine, Copy path), which opens no
-  project and closes none, an edited place opening the same project again (`title-bar.tsx`,
-  `project-menu.tsx`).
+  project and closes none, an edited place opening the same project again
+  (`apps/web/src/components/title-bar.tsx`, `apps/web/src/components/project-menu.tsx`).
 - **Shell bridge**: the desktop shell's capabilities, one table the web's `Platform` is typed
   from (ADR 0005).
 - **Failed load**: a panel whose content could not be read, said where the content would be in
-  its empty state's form, with Try again (`PanelFailed` in `components/panel.tsx`, ADR 0023);
-  never the red box, which is for what the person can read and fix (git's words, a file's
+  its empty state's form, with Try again (`PanelFailed` in `apps/web/src/components/panel.tsx`, ADR
+  0023); never the red box, which is for what the person can read and fix (git's words, a file's
   problem).
 - **Notice**: what the desktop app tells the editor it found missing on this machine, one line
   over it with Details opening the settings' section that says the rest, until dismissed or the
   editor loads again (`Platform.notices`, the desktop's `Notices`, ADR 0005): Node.js.
 - **Node status**: the person's Node.js as the desktop app finds it on the login shell's `PATH`:
   ready, too old, failed (a `node` that did not say its version, with why) or missing
-  (`NodeStatus`, `Platform.node.status`, `node-check.ts`); Settings › About's Node.js row
-  (ADR 0005).
+  (`NodeStatus`, `Platform.node.status`, `apps/desktop/src/node-check.ts`); Settings › About's
+  Node.js row (ADR 0005).
 - **App update**: a newer release of the desktop app, once there is something to do about it:
   a restart into the release it downloaded, or a download by hand where this copy cannot replace
-  itself (`Platform.update`, the desktop's `Updater`, `updates.ts`; the editor's `app-update.tsx`,
-  ADR 0006). Its **release notes** are what comes before the release's install mark: the
-  release's **highlights** (one to five, each a bold name and one sentence, from its section of
-  `CHANGELOG.md`), how many more fixes and improvements it brings, and a link to all its changes
-  on GitHub. Ultrapaint Dev's App update is `main` ahead of its checkout: the commits it lacks,
-  pulled on a restart (`pull`), or why it cannot be (`manual`: changes not committed, another
-  branch, commits of its own; ADR 0005).
+  itself (`Platform.update`, the desktop's `Updater`, `updates.ts`;
+  `apps/web/src/components/app-update.tsx`, ADR 0006). Its **release notes** are what comes before
+  the release's install mark: the release's **highlights** (one to five, each a bold name and one
+  sentence, from its section of `CHANGELOG.md`), how many more fixes and improvements it brings, and
+  a link to all its changes on GitHub. Ultrapaint Dev's App update is `main` ahead of its checkout:
+  the commits it lacks, pulled on a restart (`pull`), or why it cannot be (`manual`: changes not
+  committed, another branch, commits of its own; ADR 0005).
 - **Ultrapaint Dev**: the desktop app run from a checkout of Ultrapaint (`pnpm desktop:dev`, and on a
   Mac its own `Ultrapaint Dev.app`, which that command makes in the checkout), beside the release (ADR
-  0005; `Edition` in `edition.ts`). Its own name, data folder (first filled with the release's
-  projects, none open) and Keychain entry; each local project runs the checkout's `ultrapaint
-  --dev` and opens in the editor that serves, live; its App update pulls `main`, through its runner
-  (`scripts/dev.ts`), which builds what changed and starts it again (opened from the Dock, it has
-  none and starts one); the blueprint under the
+  0005; `Edition` in `apps/desktop/src/edition.ts`). Its own name, data folder (first filled with
+  the release's projects, none open) and Keychain entry; each local project runs the checkout's
+  `ultrapaint --dev` and opens in the editor that serves, live; its App update pulls `main`, through
+  its runner (`apps/desktop/scripts/dev.ts`), which builds what changed and starts it again (opened
+  from the Dock, it has none and starts one); the blueprint under the
   tab strip and its icon tell it apart; it leaves the `ultrapaint` command to the release. The editor
   learns it from the bridge's `dev`. _Avoid_: dev mode (`ultrapaint --dev`), nightly, the dev
   build.
@@ -1290,8 +1297,8 @@ refactor and the board view left.
   info names both (`folders`); Settings › About shows them (`FoldersGroup`).
 - **App's own editor**: the desktop app's copy of the editor, served under its scheme at
   `ultrapaint://app/`, which every project whose server runs the app's version opens in, talking
-  to that server for data only (`app-editor.ts`, the bridge's `editorServer`, ADR 0005). A
-  project's opening shows on it from the click, the page waiting to be told its server
+  to that server for data only (`apps/desktop/src/app-editor.ts`, the bridge's `editorServer`, ADR
+  0005). A project's opening shows on it from the click, the page waiting to be told its server
   (`nextPage`, `waitsForServer`).
 - **New projects' folder**: where the desktop app's start screen makes a new project,
   `~/Ultrapaint` unless the person changed it (ADR 0004; `Folders`, `folders.setNewProjects`,
@@ -1300,11 +1307,11 @@ refactor and the board view left.
 ## Server
 
 - **Composition root**: what the server is made of, each service on the ones below it, in
-  `composition.ts`: the foundation, the open project's layer, the threads and the application
-  layer. It is built with **adapters**, the seams that have a test's second one: the agents'
-  launcher with its sandbox and the designs' changes. `ProjectTest` builds the same application
-  in a test, a project open on a fixture; `ProjectRpc` asks it the editor's requests through an
-  in-memory client; `callTool` calls an MCP tool's handler in-process.
+  `apps/server/src/composition.ts`: the foundation, the open project's layer, the threads and the
+  application layer. It is built with **adapters**, the seams that have a test's second one: the
+  agents' launcher with its sandbox and the designs' changes. `ProjectTest` builds the same
+  application in a test, a project open on a fixture; `ProjectRpc` asks it the editor's requests
+  through an in-memory client; `callTool` calls an MCP tool's handler in-process.
 - **Open project**: the services and scope of the project open now (`OpenProject`: `use`,
   `service`, `scope`), whoever asks for them.
 - **Designs' changes**: every change to the designs, whoever made it (the journal, an agent, a

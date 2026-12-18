@@ -1,8 +1,8 @@
 # A release ships the desktop app, the Homebrew cask and the npm command together
 
-One workflow (`release.yml`) cuts a release: the command's package, the desktop app for macOS and
-Linux with their update feeds, the package on npm and the cask in the tap. Nothing is published
-that a person could update to before all of it is there.
+One workflow (`.github/workflows/release.yml`) cuts a release: the command's package, the desktop
+app for macOS and Linux with their update feeds, the package on npm and the cask in the tap. Nothing
+is published that a person could update to before all of it is there.
 
 ## A release carries every build before it is published
 

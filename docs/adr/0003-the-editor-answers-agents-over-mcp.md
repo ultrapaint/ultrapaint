@@ -32,13 +32,14 @@ person's browser can reach loopback too; without a token any website could call 
 ## The tools' definitions are kept small, inside a tested budget
 
 What an agent carries is each tool's name, description and input schema; Codex carries all of
-them every turn. A test in `mcp.test.ts` holds their total characters under a budget, and a tool
-earns a raise only by what it saves. So optional parameters are `Schema.optionalKey`, numbers
-`Schema.Finite`, JSON parameters `Schema.Unknown` decoded in the handler, and every array says
-what it holds (Codex reads an array without `items` as strings and refused every call). Bounds a
-handler checks are not written in the schema when they cost more than they tell. Descriptions say
-what a tool does, not what the briefing or `get_context`'s `guide` explains. A new capability is
-first a parameter or an operation of an existing tool; a new tool is the last resort.
+them every turn. A test in `apps/server/src/mcp.test.ts` holds their total characters under a
+budget, and a tool earns a raise only by what it saves. So optional parameters are
+`Schema.optionalKey`, numbers `Schema.Finite`, JSON parameters `Schema.Unknown` decoded in the
+handler, and every array says what it holds (Codex reads an array without `items` as strings and
+refused every call). Bounds a handler checks are not written in the schema when they cost more than
+they tell. Descriptions say what a tool does, not what the briefing or `get_context`'s `guide`
+explains. A new capability is first a parameter or an operation of an existing tool; a new tool is
+the last resort.
 
 Considered and rejected: a CLI in place of the server. It would carry no schemas, but costs JSON
 through shell quoting, pictures round-tripped through files, a permission prompt per call and a
@@ -46,13 +47,13 @@ transcript that sees only "execute"; the schemas were ours to cut either way.
 
 ## The server speaks MCP 2026-07-28 first
 
-It offers 2026-07-28, then 2025-11-25 and 2025-06-18 (`MCP_PROTOCOLS`, `services/mcp/route.ts`).
-The stateless revision means a server restart no longer strands an agent, and lets a tool answer
-"input required" with a form. Codex speaks it only behind its `mcp_2026_07_28` flag, which the
-built-in configuration sets through `CODEX_CONFIG`; without it Codex asks for 2025-06-18, which is
-why the older revisions stay. Each ACP adapter brings its own agent, so minimum adapter versions
-are pinned in the launch configuration, and a test holds the desktop app's bundled adapters inside
-those ranges.
+It offers 2026-07-28, then 2025-11-25 and 2025-06-18 (`MCP_PROTOCOLS`,
+`apps/server/src/services/mcp/route.ts`). The stateless revision means a server restart no longer
+strands an agent, and lets a tool answer "input required" with a form. Codex speaks it only behind
+its `mcp_2026_07_28` flag, which the built-in configuration sets through `CODEX_CONFIG`; without it
+Codex asks for 2025-06-18, which is why the older revisions stay. Each ACP adapter brings its own
+agent, so minimum adapter versions are pinned in the launch configuration, and a test holds the
+desktop app's bundled adapters inside those ranges.
 
 ## An agent asks the person on a card it waits on within its turn
 
@@ -94,8 +95,8 @@ the composer, a yes or no and a choice without a paired field included; a typed 
 instead of the options picked. `ask_user` pairs an `<id>:other` field with every question.
 
 The cost: an MCP server's own form may get back a value outside its options, which a strict server
-refuses. A new adapter's pairing name needs a line in `elicitation.ts`; an unknown one reads as a
-question of its own.
+refuses. A new adapter's pairing name needs a line in
+`apps/server/src/services/threads/elicitation.ts`; an unknown one reads as a question of its own.
 
 ## An outside agent reaches a project by its folder, through `ultrapaint mcp`
 
@@ -155,8 +156,9 @@ project's own skills are not, since a client already loads a repository's. The s
 carries its front matter (`servedSkillFiles`). An editor thread's session finds no skill listed,
 its briefing having told it, and a project that turned the skill off serves none of it. With no
 project, the command answers the skill's calls from the files built into it
-(`skill-manifest.ts`). A test fails when a served file passes 100 KB or the skill 400 KB, Claude
-Code's limits. A build whose skill breaks the extension's rules dies at start.
+(`apps/server/src/services/mcp/skill-manifest.ts`). A test fails when a served file passes 100 KB or
+the skill 400 KB, Claude Code's limits. A build whose skill breaks the extension's rules dies at
+start.
 
 ## The editing tools reach components, variations, frames and the design system
 

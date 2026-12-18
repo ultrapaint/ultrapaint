@@ -22,17 +22,18 @@ as Base UI does, which the application's library may not match. Drift between th
 implementation link's to report (ADR 0017).
 
 Each frame is a viewport of its own: a popup is portalled into its frame's body and Floating UI
-measures against the frame (`frame-viewport.ts`), so a dialog's backdrop covers its page only.
-While designing, an overlay is open where the design's `open` says and the frame is inert.
+measures against the frame (`packages/system-components/src/frame-viewport.ts`), so a dialog's
+backdrop covers its page only. While designing, an overlay is open where the design's `open` says
+and the frame is inert.
 
 ## A component is one file in `components/`, of one of two origins
 
 Every component is `components/<Name>.component.json` in the designs directory, in one envelope:
 `version`, `name`, `origin` (`system` or `app`), `description`, `category`, behaviour `notes`,
 `usage`, and a body of its origin's. A system component with no file draws its default look
-(`defaults.ts`, a file of the same format). An app component cannot take a system component's
-name. The server validates every file, whoever wrote it, and lists what is wrong beside it. A
-layout, text or image node is an element, not a component.
+(`packages/system-components/src/defaults.ts`, a file of the same format). An app component cannot
+take a system component's name. The server validates every file, whoever wrote it, and lists what is
+wrong beside it. A layout, text or image node is an element, not a component.
 
 ## A system component's file is its look; its behavioural parts are fixed
 
@@ -86,8 +87,9 @@ and `info`, the statuses filled with status roles (`STATUS_COLORS`, part of `SYS
 ADR 0013). `destructive` keeps its name rather than gaining "danger" as a second one. A look
 written before a member existed styles its base, and the base would otherwise draw the new member
 in the base's colours; so members added to the built-in set are listed (`LATER_MEMBERS` in
-`defaults.ts`) and `lookOf` gives a look the default's style for each one it does not style.
-Problems names a status role a placed member needs that the design system lacks.
+`packages/system-components/src/defaults.ts`) and `lookOf` gives a look the default's style for each
+one it does not style. Problems names a status role a placed member needs that the design system
+lacks.
 
 ## A named slot is filled by children that name it, and is a part in code
 
@@ -132,8 +134,8 @@ not the component's.
 
 ## An instance is swapped for another component in its place
 
-`swapInstance` (`lib/swap.ts`) starts from a Components drag released with Alt over an instance
-(⌘ or Ctrl too for an instance layer) or **Swap component…** in an instance's menu. The new
+`swapInstance` (`apps/web/src/lib/swap.ts`) starts from a Components drag released with Alt over an
+instance (⌘ or Ctrl too for an instance layer) or **Swap component…** in an instance's menu. The new
 instance keeps the old one's id (so links and comment pins hold), its placement (`placementOf`),
 the props the new component accepts by name and kind, and its children when the new component
 has a default slot; a child naming a slot the new component lacks is dropped rather than poured

@@ -64,9 +64,9 @@ A behaviour that crosses no wire is not tested over the socket.
   `it.effect` gives `TestClock`; move it with `TestClock.adjust`. In the web, `vi.useFakeTimers()`
   with `await vi.advanceTimersByTimeAsync(ms)` (the async form, so promises queued by the timers
   settle), and `vi.useRealTimers()` in `afterEach`.
-- `waitFor` (server `testing/wait-for.ts`) is only for IO a test cannot be told about (a file a
-  real watcher writes, a server over its socket). It polls and has a bounded timeout; it is never
-  how a test orders two things it controls.
+- `waitFor` (`apps/server/src/testing/wait-for.ts`) is only for IO a test cannot be told about (a
+  file a real watcher writes, a server over its socket). It polls and has a bounded timeout; it is
+  never how a test orders two things it controls.
 - `setTimeout`, `Effect.sleep`, `it.live` and a retry in a test need a `// real clock:` comment on
   the line or just above it saying why the real clock is the behaviour under test (`// fake clock:`
   for a timer `vi.useFakeTimers` fakes); `pnpm test` fails without one (`scripts/test-guards.test.ts`).
@@ -82,18 +82,18 @@ A behaviour that crosses no wire is not tested over the socket.
   time is a polluter by construction; new code exposes an explicit `start`/`stop` or a scope.
 - Files go in a temporary directory acquired with `Effect.acquireRelease` (or `tmpdir` plus
   cleanup), never in the repository or a fixed path. A server listens on port 0.
-- On the server, `eachTest(world)` (or `perTest`) in `testing/each-test.ts` builds a test's world
-  afresh for every test and every repeat, on the test clock from `TEST_EPOCH` (never 0, which the
-  server reads as "never"). A block written `layer(world)((it) => …)` without a name closes its
-  world after as many tests as it holds, repeats included: name it, or use `eachTest`.
+- On the server, `eachTest(world)` (or `perTest`) in `apps/server/src/testing/each-test.ts` builds a
+  test's world afresh for every test and every repeat, on the test clock from `TEST_EPOCH` (never 0,
+  which the server reads as "never"). A block written `layer(world)((it) => …)` without a name
+  closes its world after as many tests as it holds, repeats included: name it, or use `eachTest`.
 - In the web, wait for what the code does, not for time: `until` (a store's change),
   `fakeApi.requested` (a request sent) and `caughtUp()` (the reads of a connection landed).
 
 ### 4. Make the nondeterministic things inputs
 
 - The clock (`Clock`, `TestClock`), randomness and ids (`TestRandom`, or an id maker passed in),
-  the environment (`ServerConfig`, never `process.env` below `bin.ts`) and the platform (the
-  web's `Platform`) are given to the module, so a test gives fixed ones.
+  the environment (`ServerConfig`, never `process.env` below `apps/server/src/bin.ts`) and the
+  platform (the web's `Platform`) are given to the module, so a test gives fixed ones.
 - Do not assert on the order of things the code does not order (a `Map` built from concurrent
   results, a directory listing): sort, or assert as a set.
   Two things the code orders by time alone are a clock step apart (`TestClock.adjust`), never on

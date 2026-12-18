@@ -46,11 +46,11 @@ the server and the adapters are run by other processes and read through the agen
 
 The agents' ACP adapters ship inside the app, bundled with esbuild and run through a wrapper that
 drops `ELECTRON_RUN_AS_NODE`; the server learns of them through `ULTRAPAINT_AGENT_RUNTIME`, read
-and deleted in `bin.ts`. The agents themselves do not ship: each is found at the path set in
-Settings, then on the login shell's `PATH`, then as a pinned release the app downloads on request,
-checked by size and SHA-256. Claude Code is never signed in from the app, as a third-party product
-may not offer its sign-in without approval: the person runs `claude` once or gives an API key,
-kept encrypted with `safeStorage`.
+and deleted in `apps/server/src/bin.ts`. The agents themselves do not ship: each is found at the
+path set in Settings, then on the login shell's `PATH`, then as a pinned release the app downloads
+on request, checked by size and SHA-256. Claude Code is never signed in from the app, as a
+third-party product may not offer its sign-in without approval: the person runs `claude` once or
+gives an API key, kept encrypted with `safeStorage`.
 
 ## A project needs neither git nor a repository
 
@@ -94,14 +94,14 @@ tests.
 
 ## The window shows the app's own editor, which talks to servers for data only
 
-The editor is served under `ultrapaint://app/` (`app-editor.ts`), one origin for every project:
-its code comes from the app, and its storage lasts between opens. The shell bridge tells it its
-server (`editorServer`); every server the app starts allows that origin (`--allowed-origin`, or
-`ULTRAPAINT_ALLOWED_ORIGIN` over SSH, which an older remote ignores rather than refusing). Only a
-server of the app's version, read from `/api/health`, opens in it; any other opens in the editor
-it serves, so an editor and a server of different versions never talk. What the editor keeps in
-storage per project is keyed by project. A link copied there names `ultrapaint://app/`, which an
-agent reads but a browser cannot open.
+The editor is served under `ultrapaint://app/` (`apps/desktop/src/app-editor.ts`), one origin for
+every project: its code comes from the app, and its storage lasts between opens. The shell bridge
+tells it its server (`editorServer`); every server the app starts allows that origin
+(`--allowed-origin`, or `ULTRAPAINT_ALLOWED_ORIGIN` over SSH, which an older remote ignores rather
+than refusing). Only a server of the app's version, read from `/api/health`, opens in it; any other
+opens in the editor it serves, so an editor and a server of different versions never talk. What the
+editor keeps in storage per project is keyed by project. A link copied there names
+`ultrapaint://app/`, which an agent reads but a browser cannot open.
 
 ## Open projects stay open in tabs, each with its server and agents
 
@@ -120,12 +120,12 @@ rule, then the project's button opening the project menu; it never opens or clos
 
 ## A project opens on one splash, and a switch keeps the open project until the next is ready
 
-One splash covers every opening (`opening-splash.tsx`): the steps with their times, a bar
-estimated from that project's last open (`lastOpening`), and Cancel in the app. An opening is a
-value both sides share (`@ultrapaint/contracts/opening`); the editor finishes it and hands its
-steps' times back (`openingDone`). The next project's server starts beside the open one's, which
-stops only once the next editor is ready, so Cancel or a failure at any step returns at once; two
-servers run during a switch. Stopping agents at work is always the person's call. A failed step
+One splash covers every opening (`apps/web/src/components/opening-splash.tsx`): the steps with their
+times, a bar estimated from that project's last open (`lastOpening`), and Cancel in the app. An
+opening is a value both sides share (`@ultrapaint/contracts/opening`); the editor finishes it and
+hands its steps' times back (`openingDone`). The next project's server starts beside the open one's,
+which stops only once the next editor is ready, so Cancel or a failure at any step returns at once;
+two servers run during a switch. Stopping agents at work is always the person's call. A failed step
 stays on the splash with its reason, Try again, and, when the place is what failed
 (`Opening.change`), a way to change it.
 
@@ -149,8 +149,8 @@ project is opened again from the new place. No history of places is kept.
 
 ## Ultrapaint Dev is the app run from a checkout, beside the release
 
-Run by `scripts/dev.ts`, which describes the run in `ULTRAPAINT_DESKTOP_DEV_RUN` (read by
-`Edition`; `app.isPackaged` cannot tell), it has its own name, data folder, single-instance lock
+Run by `apps/desktop/scripts/dev.ts`, which describes the run in `ULTRAPAINT_DESKTOP_DEV_RUN` (read
+by `Edition`; `app.isPackaged` cannot tell), it has its own name, data folder, single-instance lock
 and Keychain entry, so it runs beside the release. Each local project runs the checkout's
 `ultrapaint --dev` and opens in the editor its ready line names. It updates from `main`: the app
 only reads git; on Pull and restart it exits with `RESTART_EXIT_CODE` (75) and the runner pulls by

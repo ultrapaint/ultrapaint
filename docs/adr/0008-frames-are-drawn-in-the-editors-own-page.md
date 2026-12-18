@@ -40,30 +40,32 @@ A frame takes no focus and no events while designing: the editor selects through
 test, and its shortcuts, paste and wheel ignore what comes from inside a frame. Interact mode and
 the presentation lift `inert`, and the system components behave as in an application, each kept
 to its frame: a press, a focus or an Escape elsewhere closes nothing of it. A popup's viewport is
-its frame (`frame-viewport.ts`), so it sits where its page puts it whatever the camera does.
+its frame (`packages/system-components/src/frame-viewport.ts`), so it sits where its page puts it
+whatever the camera does.
 
 ## A frame drawn once keeps its page, and the camera stays out of React
 
-A frame that leaves the screen is parked, not unmounted (`editor-frame.ts`): its host is skipped
-by the browser (`content-visibility: hidden`) at the size it had, so it comes back without being
-laid out or drawn again; a canvas switched away from or the presentation opened parks its frames
-too. `PARKED_MAX` (32) are kept, the one not seen longest going first. New frames draw
+A frame that leaves the screen is parked, not unmounted (`apps/web/src/canvas/editor-frame.ts`): its
+host is skipped by the browser (`content-visibility: hidden`) at the size it had, so it comes back
+without being laid out or drawn again; a canvas switched away from or the presentation opened parks
+its frames too. `PARKED_MAX` (32) are kept, the one not seen longest going first. New frames draw
 `LOADING_MAX` (3) at a time, nearest the middle of the screen first. A frame is never told to
 draw again what it already shows.
 
-The camera is kept out of React (`canvas/camera.ts`): a pan or zoom writes the layer's style once
-a frame and promotes it with `will-change` only while it moves. What keeps its size on screen
-reads the zoom from `--inv`, pinned above each host so a zoom does not restyle the hosts, whose
-`:host` rules carry every token; what computes with the zoom subscribes to it alone (`useInv`).
-The canvas renders again only when the set of frames near the screen changes. The cost: a parked
-frame holds its memory. `pnpm bench:canvas` measures all of it against a running `pnpm dev`.
+The camera is kept out of React (`apps/web/src/canvas/camera.ts`): a pan or zoom writes the layer's
+style once a frame and promotes it with `will-change` only while it moves. What keeps its size on
+screen reads the zoom from `--inv`, pinned above each host so a zoom does not restyle the hosts,
+whose `:host` rules carry every token; what computes with the zoom subscribes to it alone
+(`useInv`). The canvas renders again only when the set of frames near the screen changes. The cost:
+a parked frame holds its memory. `pnpm bench:canvas` measures all of it against a running
+`pnpm dev`.
 
 ## The canvas's ground is a layer of its own, and its frames are still while they are pictures
 
-The canvas's ground (`canvas-ground.tsx`) is a compositor layer of its own at rest, so a change
-outside it (a streamed chat line, a key in the composer) repaints a layer without the frames. The
-ground itself never moves, so its pictures stay sharp. Containment, a layer per frame and a layer
-of the chat panel's own were measured and gained nothing or cost more.
+The canvas's ground (`apps/web/src/canvas/canvas-ground.tsx`) is a compositor layer of its own at
+rest, so a change outside it (a streamed chat line, a key in the composer) repaints a layer without
+the frames. The ground itself never moves, so its pictures stay sharp. Containment, a layer per
+frame and a layer of the chat panel's own were measured and gained nothing or cost more.
 
 A still frame is cut to its box (`overflow: hidden`). A key in any field has the browser sort the
 whole page into layers again, and a frame that scrolls is a layer of its own in that sort: cut,
@@ -91,10 +93,10 @@ rewriting moves everywhere.
 
 The server has no browser: `get_screenshot`, the review's pictures, page PNGs, Export screens and
 the Library ask an open editor to draw a picture, in a frame nobody sees (ADR 0009). `pictureOf`
-(preview-core's `picture.ts`) draws it with snapdom (`@zumer/snapdom`, pinned), which waits on no
-animation frame, so a picture comes from a tab in the background as from one in front. Nothing is
-cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet change
-under the same URL. A release of snapdom is taken on purpose, its pictures compared again.
+(`packages/preview-core/src/picture.ts`) draws it with snapdom (`@zumer/snapdom`, pinned), which
+waits on no animation frame, so a picture comes from a tab in the background as from one in front.
+Nothing is cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet
+change under the same URL. A release of snapdom is taken on purpose, its pictures compared again.
 
 ## Considered options
 

@@ -40,7 +40,7 @@ separate module map that would be a second place to follow a rename.
 Some modules this rule produced, which other ADRs lean on: contracts' `token-table`,
 `token-value`, `token-naming`, `canvas-layout` and `shell-bridge`; the server's `component-files`
 and `design-system-files` codecs; the web's `node-actions`, `frame-ref`, `selection` and
-`server-data`; `lib/commands.ts` for every command and its key (ADR 0016).
+`server-data`; `apps/web/src/lib/commands.ts` for every command and its key (ADR 0016).
 
 ## A seam has two adapters, or it is not a seam
 
@@ -56,17 +56,17 @@ drew through it, and the desktop window has no port, its logic already behind `S
 
 ## Routes route; flows live in services
 
-`composition.ts` builds the server and the tests from one layer stack. The RPC handlers and the
-MCP tools only route: a flow (a spec read off the code linked, a commit publishing the git
-status, a page's deletion saying what it removed) lives in its service, so every caller gets it.
-`ProjectManager` decides once whether settings in force mean open, reopen or nothing;
+`apps/server/src/composition.ts` builds the server and the tests from one layer stack. The RPC
+handlers and the MCP tools only route: a flow (a spec read off the code linked, a commit publishing
+the git status, a page's deletion saying what it removed) lives in its service, so every caller gets
+it. `ProjectManager` decides once whether settings in force mean open, reopen or nothing;
 `OpenProject` is the open project's services, apart from the settings.
 
 ## Changes to the designs are heard once, and the journal's lock is the only lock
 
 `DesignFiles` hears every change to the designs, sorts it once by kind and tells it once per
 content. The code's stylesheets are not designs: Sync hears of them itself
-(`design-system-sync.ts`).
+(`apps/server/src/services/design-system-sync.ts`).
 
 What a step writes from a file it reads inside the step (`tx.read`, the file's codec,
 `updateFile`), so the edit journal's lock is the only lock and an edit made meanwhile is never

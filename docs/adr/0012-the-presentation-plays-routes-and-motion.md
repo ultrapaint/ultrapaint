@@ -76,12 +76,12 @@ and scaled from its top left), its opacity, radius and fill blended between both
 of the rest of the next page; an element inside another pair's is posed inside it, so its holder's
 move is not drawn twice. The old element is hidden while its partner flies. It is seekable at any
 progress, so going back plays it run back. The editor measures and draws it on the two frames of
-a change drawn one over the other, each in a screen marked `data-change-screen` (`morph.ts`,
-`playMorph`): a Stage's player and the presentation, through the same run and `playRun` as every
-track, each element written through one keeper so that a track and the morph leave it as it was.
-What of the next page is not shared fades by a `filter` of its own, which a track never writes,
-and what holds a flying element fades only its fill; outside the change both pages are drawn at
-rest.
+a change drawn one over the other, each in a screen marked `data-change-screen`
+(`apps/web/src/animations/morph.ts`, `playMorph`): a Stage's player and the presentation, through
+the same run and `playRun` as every track, each element written through one keeper so that a track
+and the morph leave it as it was. What of the next page is not shared fades by a `filter` of its
+own, which a track never writes, and what holds a flying element fades only its fill; outside the
+change both pages are drawn at rest.
 
 The Presentation tab's **Morph** section, on an element of a page a morph link leaves, says what
 it **morphs into** on the next page: Automatic (naming the match, or none), None, or an element of
@@ -112,11 +112,11 @@ row per page change and a marker per press on the ruler, dragged in steps of 10 
 The presentation plays the tracks and page changes as a person meets them, drawn from
 `animation-run` like a Stage: its run is built step by step (`stepRun`), each step played on from
 the time it happens, and drawn by `playRun` and `inViewAt` on its own clock
-(`canvas/presentation-motion.ts`). Arriving at a page, whichever way, plays its entrance. A press
-plays the tracks it sets off over what the page still plays, each element drawn by what started
-last. Following an element's link to a page plays its press, then the leaving page's exit, the
-link's page change and the next page's entrance, each from the end of the part before. A link
-inside a line of text, a link a component draws and any other way of arriving cut, the next
+(`apps/web/src/canvas/presentation-motion.ts`). Arriving at a page, whichever way, plays its
+entrance. A press plays the tracks it sets off over what the page still plays, each element drawn by
+what started last. Following an element's link to a page plays its press, then the leaving page's
+exit, the link's page change and the next page's entrance, each from the end of the part before. A
+link inside a line of text, a link a component draws and any other way of arriving cut, the next
 page's entrance still played.
 
 The editor goes to the next page at the press, not once the change has played: the URL and the
@@ -190,8 +190,8 @@ canvas's whole tree as on the page canvas, and each Stage opens without it. A la
 the Stage is selected there; one that is not (`offStage`) is shown on the page canvas, the Stage
 left for it as Back to canvas leaves it, selected and brought into view (`reveal`).
 
-Values are typed in number fields (`number-field.tsx`), never range sliders, as tuning needs exact
-values. Edits in the place change the design as anywhere else.
+Values are typed in number fields (`apps/web/src/components/number-field.tsx`), never range sliders,
+as tuning needs exact values. Edits in the place change the design as anywhere else.
 
 ## The Code tab writes each track as a progress along its stops
 

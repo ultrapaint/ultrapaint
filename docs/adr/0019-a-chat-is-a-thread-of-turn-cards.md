@@ -31,12 +31,12 @@ so Calm removes the gradient and not only its animation.
 ## A chat shows a turn as its prompt, one card and the agent's last message
 
 A turn is a prompt of the person's and all that came of it up to their next. Its card
-(`thread-turns.ts`) holds only what the turn has: the page it works on with Follow or Show, the
-run's progress, the review's line, the chats it started, the questions it asked that no longer wait,
-and the steps folded into "Worked 5m · 9 steps", opening to one line per tool call in words.
-Permissions, notices and an open question stay in the transcript; the open question sits over the
-composer. **Show every step** (`everyStep`, a preference kept in the browser) draws the transcript
-as the agent reported it.
+(`apps/web/src/lib/thread-turns.ts`) holds only what the turn has: the page it works on with Follow
+or Show, the run's progress, the review's line, the chats it started, the questions it asked that no
+longer wait, and the steps folded into "Worked 5m · 9 steps", opening to one line per tool call in
+words. Permissions, notices and an open question stay in the transcript; the open question sits over
+the composer. **Show every step** (`everyStep`, a preference kept in the browser) draws the
+transcript as the agent reported it.
 
 A turn's questions that no longer wait are one row (`TurnParts.asked`): the person's answers joined
 in a line, or how the cards ended, opening to each question and its answer. Answers that may not
