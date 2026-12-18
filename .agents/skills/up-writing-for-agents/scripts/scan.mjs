@@ -7,6 +7,7 @@
 //   node scan.mjs [repo root] --json   the same, as JSON
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -122,8 +123,34 @@ function links(f) {
   });
   return found;
 }
-// Pull in the docs the inventory links to: a rule behind a pointer is still a rule.
-for (const f of [...inventory]) for (const l of links(f)) if (l.file.endsWith('.md') && exists.has(l.file) && !skillOf(l.file)) inventory.add(l.file);
+// A path as a file names it: from its own folder, from any folder above it, or from the root.
+function resolveFrom(f, p) {
+  const tries = [p];
+  for (let dir = dirname(f); dir !== '.'; dir = dirname(dir)) tries.push(`${dir}/${p}`);
+  return tries.map((c) => posix(normalize(c)).replace(/\/$/, '')).find((c) => exists.has(c) || isDir(c) || onDisk(c)) ?? null;
+}
+const spans = (line) => [...line.matchAll(/`([^`\s]+)`/g)].map((m) => m[1].replace(/[,.;]$/, '').replace(/:\d+(-\d+)?$/, ''));
+function namedDocs(f) {
+  const found = links(f).map((l) => l.file);
+  // A skill's bare `README.md` is any project's README, not this one's: from a skill, follow only paths.
+  const own = !skillOf(f);
+  eachLine(f, (line) => {
+    for (const p of spans(line))
+      if (p.endsWith('.md') && (own || p.includes('/')) && !/[<>*{}$~|()[\]=@:"'\\]/.test(p)) found.push(resolveFrom(f, p));
+  });
+  // A generated file, such as a vendor's guidelines under `_generated/`, is not the project's to audit,
+  // and a changelog is history: the paths in it were true when it was written.
+  return found.filter((d) => d?.endsWith('.md') && exists.has(d) && !skillOf(d) && !/(^|\/)_?generated\//.test(d) && !/(^|\/)CHANGELOG\.md$/i.test(d));
+}
+// Pull in the docs the inventory names, by a link or in a code span, and the docs those name in turn:
+// a rule behind a pointer is still a rule.
+for (const queue = [...inventory]; queue.length; ) {
+  for (const d of namedDocs(queue.pop())) {
+    if (inventory.has(d)) continue;
+    inventory.add(d);
+    queue.push(d);
+  }
+}
 
 const slug = (h) => h.trim().toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
 function anchors(f) {
@@ -142,52 +169,195 @@ const brokenLinks = (f) =>
     .filter((l) => (l.target.split('#')[0] && !exists.has(l.file) && !isDir(l.file) && !onDisk(l.file)) || (l.anchor && exists.has(l.file) && l.file.endsWith('.md') && !anchors(l.file).has(l.anchor)))
     .map(({ line, target }) => ({ line, target }));
 
-// A code span naming a repository path: a file with an extension, or a folder ending in `/`.
+// A code span naming a path: a file with an extension, or a folder ending in `/`.
+// One that does not resolve from the file's folder, a folder above it or the root is a candidate:
+// - it names nothing, or one file under a longer path: a partial path makes the reader search, so say where it is;
+// - a bare file name that is one file elsewhere goes to its own list, as a path the reader must search for;
+// - a name or an ending that several files share names each package's own copy: no finding.
+const OUTSIDE = /^(~\/|\$HOME\/|\/(home|Users|etc|opt|usr|var|srv|mnt)\/)/;
+const ending = (p) => {
+  const end = `/${p.replace(/\/$/, '')}`;
+  return [...new Set(all.filter((a) => a.endsWith(end) || (p.endsWith('/') && a.includes(`${end}/`))).map((a) => (p.endsWith('/') ? a.slice(0, a.indexOf(`${end}/`) + end.length) : a)))];
+};
+const bare = new Map();
 function missingPaths(f) {
   const found = [];
   eachLine(f, (line, n) => {
-    for (const m of line.matchAll(/`([^`\s]+)`/g)) {
-      const p = m[1].replace(/[,.;]$/, '').replace(/:\d+(-\d+)?$/, '');
+    for (const p of spans(line)) {
+      if (OUTSIDE.test(p) || (p.startsWith('../') && posix(normalize(join(dirname(f), p))).startsWith('../'))) continue;
       if (/[<>*{}$~|()[\]=@:"'\\]/.test(p) || p.startsWith('/') || p.startsWith('-') || /(^|\/)path\/to\//.test(p)) continue;
       if (!/\.[a-z]{1,5}$/i.test(p) && !p.endsWith('/')) continue;
+      // An extension alone (`.tsx`) or a one-letter stand-in (`x.native.ts`) names a kind of file, not a file.
+      if (/^\.[a-z]+$/i.test(p) || /(^|\/)[a-z]\.[\w.]+$/i.test(p)) continue;
       if (!p.includes('/') && !/\.(md|mjs|cjs|js|ts|tsx|json|sh|py|ya?ml|toml)$/.test(p)) continue;
-      // A nested file may name paths from its own folder or from any folder above it.
-      const tries = [p];
-      for (let dir = dirname(f); dir !== '.'; dir = dirname(dir)) tries.push(`${dir}/${p}`);
-      if (tries.map((c) => posix(normalize(c)).replace(/\/$/, '')).some((c) => exists.has(c) || isDir(c) || onDisk(c))) continue;
-      if (!p.includes('/') && all.some((a) => a.endsWith(`/${p}`))) continue;
-      found.push({ line: n, path: p });
+      if (resolveFrom(f, p)) continue;
+      const hits = ending(p);
+      if (hits.length > 1) continue;
+      if (hits.length && !p.includes('/')) (bare.get(f) ?? bare.set(f, []).get(f)).push({ line: n, path: p, at: hits[0] });
+      else found.push({ line: n, path: p, ...(hits.length && { at: hits[0] }) });
     }
   });
   return found;
 }
 
-const scripts = (() => {
-  try {
-    return Object.keys(JSON.parse(read('package.json')).scripts ?? {});
-  } catch {
-    return null;
-  }
-})();
-function missingScripts(f) {
-  if (!scripts) return [];
+// A path outside the repository: a home folder, a system folder, or `../` past the root.
+// It may exist on another machine, so each one is a question for the owner.
+function outsidePaths(f) {
   const found = [];
+  eachLine(f, (line, n) => {
+    for (const p of spans(line)) {
+      const up = p.startsWith('../') ? posix(normalize(join(dirname(f), p))) : null;
+      if (!OUTSIDE.test(p) && !up?.startsWith('../')) continue;
+      if (/[<>*{}|()[\]=@"'\\]/.test(p.replace(/^\$HOME/, '')) || /(^|\/)path\/to\//.test(p)) continue;
+      const abs = p.startsWith('~/') ? join(homedir(), p.slice(2)) : p.startsWith('$HOME/') ? join(homedir(), p.slice(6)) : up ? join(root, up) : p;
+      if (!existsSync(abs)) found.push({ line: n, path: p });
+    }
+  });
+  return found;
+}
+
+// ---- Scripts and tasks -----------------------------------------------------------------------------
+
+// The keys of the object literal that opens at `start`: enough of a parser for `run: { tasks: { … } }`.
+function objectKeys(text, start) {
+  const keys = [];
+  let depth = 0;
+  let expectKey = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') i = text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i);
+    else if (c === '/' && text[i + 1] === '*') i = text.indexOf('*/', i) < 0 ? text.length : text.indexOf('*/', i) + 1;
+    else if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) j += text[j] === '\\' ? 2 : 1;
+      if (depth === 1 && expectKey && /^\s*:/.test(text.slice(j + 1, j + 40))) keys.push(text.slice(i + 1, j));
+      expectKey = false;
+      i = j;
+    } else if ('{[('.includes(c)) {
+      depth++;
+      expectKey = depth === 1;
+    } else if ('}])'.includes(c)) {
+      if (--depth === 0) break;
+    } else if (c === ',') expectKey = depth === 1;
+    else if (/[\w$]/.test(c)) {
+      const word = /^[\w$]+/.exec(text.slice(i))[0];
+      if (depth === 1 && expectKey && /^\s*:/.test(text.slice(i + word.length, i + word.length + 40))) keys.push(word);
+      expectKey = false;
+      i += word.length - 1;
+    } else if (!/\s/.test(c)) expectKey = false;
+  }
+  return keys;
+}
+// What `<runner> run <name>` can run in a package: its `package.json` scripts and the Vite+ tasks in its `vite.config`.
+const packages = new Map();
+for (const f of all.filter((f) => basename(f) === 'package.json' && !f.includes('node_modules/'))) {
+  let pkg;
+  try {
+    pkg = JSON.parse(read(f));
+  } catch {
+    continue;
+  }
+  const dir = dirname(f);
+  const scripts = { ...pkg.scripts };
+  for (const name of ['vite.config.ts', 'vite.config.mts', 'vite.config.js', 'vite.config.mjs']) {
+    const config = dir === '.' ? name : `${dir}/${name}`;
+    if (!exists.has(config)) continue;
+    const text = read(config);
+    const run = /\brun\s*:\s*\{/.exec(text);
+    const tasks = run && /\btasks\s*:\s*\{/.exec(text.slice(run.index));
+    if (tasks) for (const key of objectKeys(text, run.index + tasks.index + tasks[0].length - 1)) scripts[key] ??= '(vite.config task)';
+  }
+  packages.set(dir, { name: pkg.name, scripts });
+}
+const byName = new Map([...packages].filter(([, p]) => p.name).map(([dir, p]) => [p.name, dir]));
+function nearestPackage(f) {
+  for (let dir = dirname(f); ; dir = dirname(dir)) {
+    if (packages.has(dir)) return dir;
+    if (dir === '.') return null;
+  }
+}
+const BUILTIN = /^(install|add|remove|dlx|exec|create|up|update|why|i|x|init|link|publish|test|run|store|workspace|recursive|outdated|audit|list|ls|env|import|rebuild|patch|config|version)$/;
+const unquote = (w) => w.replace(/^['"]|['"]$/g, '');
+// A command names a script: `pnpm run x`, `pnpm x`, `vp run x`, `pnpm --filter pkg x`, and `pnpm run app x`
+// where the script `app` is `… run --filter pkg`, which runs `x` in that package.
+function missingScripts(f) {
+  if (!packages.size) return [];
+  const here = [...new Set([nearestPackage(f), '.'])].filter((d) => packages.has(d));
+  const found = [];
+  const report = (n, script, dirs) => {
+    const at = [...packages].filter(([, p]) => script in p.scripts).map(([d]) => (d === '.' ? 'package.json' : `${d}/package.json`));
+    found.push({ line: n, script, where: dirs.map((d) => (d === '.' ? 'package.json' : `${d}/package.json`)), ...(at.length && { at: at.length > 3 ? `${at.length} packages` : at.join(', ') }) });
+  };
   // Commands sit in code: a code span, or a line of a code block.
-  const raw = read(f).split('\n');
   let fenced = false;
-  raw.forEach((line, i) => {
+  read(f).split('\n').forEach((line, i) => {
     if (/^\s*```/.test(line)) {
       fenced = !fenced;
       return;
     }
-    const code = fenced ? [line] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
     const n = i + 1;
-    for (const m of code.join('\n').matchAll(/\b(npm run|pnpm run|yarn run|bun run|pnpm|yarn)\s+([a-z][\w:.-]*\w)/g)) {
-      const name = m[2];
-      if (!m[1].endsWith('run') && /^(install|add|remove|dlx|exec|create|up|update|why|i|x|init|link|publish|test|run|store|workspace|recursive|outdated|audit|list|ls|env|import|rebuild|patch|config|version)$/.test(name)) continue;
-      if (!scripts.includes(name)) found.push({ line: n, script: name });
+    const code = fenced ? [line] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    for (const command of code.flatMap((c) => c.split(/&&|\|\||;|\|/))) {
+      const m = /(?:^|\s)(npm|pnpm|yarn|bun|vp)\s+(.*)$/.exec(command);
+      if (!m) continue;
+      const words = m[2].trim().split(/\s+/);
+      let filter = null;
+      const rest = [];
+      for (let k = 0; k < words.length; k++) {
+        const w = words[k];
+        if (w === '--filter' || w === '-F') filter = unquote(words[++k] ?? '');
+        else if (w.startsWith('--filter=')) filter = unquote(w.slice(9));
+        else if (/^(-r|--recursive|-ws|--workspaces)$/.test(w)) filter = '*';
+        else if (!w.startsWith('-')) rest.push(w);
+        else if (/^-(C|-dir|-prefix|w)$/.test(w)) k++;
+      }
+      let [name, arg] = rest;
+      if (name === 'run') [, name, arg] = rest;
+      else if (m[1] === 'npm' || m[1] === 'bun' || m[1] === 'vp' || BUILTIN.test(name ?? '')) continue;
+      if (!name || !/^[a-z][\w:.-]*\w$/i.test(name)) continue;
+      if (filter) {
+        const dir = byName.get(filter);
+        if (dir !== undefined && !(name in packages.get(dir).scripts)) report(n, name, [dir]);
+        continue;
+      }
+      if (!here.length) continue;
+      const owner = here.find((d) => name in packages.get(d).scripts);
+      if (owner === undefined) {
+        report(n, name, here);
+        continue;
+      }
+      // A script that runs a task in one other package: its argument is that package's task.
+      const target = /\brun\s+(?:--filter|-F)[\s=]+['"]?([^'"\s*]+)['"]?\s*$/.exec(packages.get(owner).scripts[name])?.[1];
+      const dir = target && byName.get(target);
+      if (dir !== undefined && dir !== null && arg && /^[a-z][\w:.-]*\w$/i.test(arg) && !(arg in packages.get(dir).scripts)) report(n, `${name} ${arg}`, [dir]);
     }
   });
+  return found;
+}
+
+// ---- Skill names -------------------------------------------------------------------------------
+
+// A skill is invoked by the name its folder is linked as; a frontmatter `name` that differs is a second name.
+function skillNames() {
+  const bySkill = new Map();
+  for (const f of all) {
+    if (basename(f) !== 'SKILL.md') continue;
+    const dir = dirname(f);
+    if (sourceOf(dir)) continue;
+    const real = realpathSync(join(root, dir));
+    const entry = bySkill.get(real) ?? { files: [], links: new Set() };
+    entry.files.push(f);
+    if (/(^|\/)\.(claude|agents|codex)\/skills\/[^/]+$/.test(dir)) entry.links.add(basename(dir));
+    bySkill.set(real, entry);
+  }
+  const found = [];
+  for (const { files: copies, links: named } of bySkill.values()) {
+    const file = copies.find((c) => c.startsWith('.claude/')) ?? copies[0];
+    const fm = /^---\n([\s\S]*?)\n---/.exec(read(file))?.[1] ?? '';
+    const name = /^name:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(fm)?.[1];
+    const expected = named.size ? [...named] : [basename(dirname(file))];
+    if (name && !expected.includes(name)) found.push({ file, name, expected });
+  }
   return found;
 }
 
@@ -263,14 +433,17 @@ const files = [...inventory].sort().map((f) => {
     brokenLinks: brokenLinks(f),
     // A skill speaks of paths in the projects it serves; only the project's own files must resolve here.
     missingPaths: own ? missingPaths(f) : [],
+    bareNames: bare.get(f) ?? [],
+    outsidePaths: own ? outsidePaths(f) : [],
     missingScripts: own ? missingScripts(f) : [],
     boosters: boosters(f),
     prohibitions: prohibitions(f),
   };
 });
 
+const names = skillNames();
 if (json) {
-  console.log(JSON.stringify({ root, installed: Object.fromEntries([...foreign].map(([k, v]) => [k, [...v]])), files }, null, 2));
+  console.log(JSON.stringify({ root, installed: Object.fromEntries([...foreign].map(([k, v]) => [k, [...v]])), skillNames: names, files }, null, 2));
   process.exit(0);
 }
 
@@ -296,8 +469,11 @@ section('Size', [
   ...files.filter((e) => e.kind === 'skill' && e.description === null).map((e) => `- ${e.file}: no description`),
 ]);
 section('Broken links', files.flatMap((e) => e.brokenLinks.map((l) => `- ${e.file}:${l.line} → ${l.target}`)));
-section('Paths that do not resolve', files.flatMap((e) => e.missingPaths.map((p) => `- ${e.file}:${p.line} \`${p.path}\``)));
-section('Scripts package.json does not have', files.flatMap((e) => e.missingScripts.map((s) => `- ${e.file}:${s.line} \`${s.script}\``)));
+section('Paths that do not resolve', files.flatMap((e) => e.missingPaths.map((p) => `- ${e.file}:${p.line} \`${p.path}\`${p.at ? `: is ${p.at}?` : ''}`)));
+section('Bare file names: write the path?', files.flatMap((e) => e.bareNames.map((p) => `- ${e.file}:${p.line} \`${p.path}\` is ${p.at}`)));
+section('Paths outside the repository that are not on this machine', files.flatMap((e) => e.outsidePaths.map((p) => `- ${e.file}:${p.line} \`${p.path}\``)));
+section('Scripts and tasks that do not exist', files.flatMap((e) => e.missingScripts.map((s) => `- ${e.file}:${s.line} \`${s.script}\`, not in ${s.where.join(' or ')}${s.at ? `; it is in ${s.at}` : ''}`)));
+section('Skill names that differ from their folder', names.map((n) => `- ${n.file}: \`name: ${n.name}\`, linked as ${n.expected.map((x) => `\`${x}\``).join(', ')}`));
 section('Boosters and capitals', files.flatMap((e) => e.boosters.map((b) => `- ${e.file}:${b.line} ${b.words.join(', ')}`)));
 section('Prohibitions: is each scoped, with its reason?', files.flatMap((e) => e.prohibitions.map((p) => `- ${e.file}:${p.line} ${p.text}`)));
 console.log(out.join('\n'));
