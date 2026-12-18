@@ -18,7 +18,14 @@ Run the scan from the repository root:
 node <this skill's folder>/scripts/scan.mjs
 ```
 
-It lists every agent file with its size, says whether Claude Code and Codex load it and when, totals what loads every turn, and lists candidates for the later steps: broken links and paths, scripts `package.json` does not have, boosters and bare prohibitions. Skills installed from a pack or a lockfile are listed apart: their copies are overwritten on update, so a finding there goes to their source, not into this repository.
+It lists every agent file with its size, says whether Claude Code and Codex load it and when, and totals what loads every turn. The inventory includes every doc those files name, by a link or in a code span, and the docs those name in turn. It then lists candidates for the later steps:
+
+- broken links and paths, with the one file a partial path can mean;
+- bare file names that match one file, where the full path saves a search;
+- paths outside the repository (`~/…`, `/etc/…`) that are not on this machine;
+- scripts and Vite+ tasks that the package that runs them does not have, with the package that does;
+- skills whose `name` differs from their folder or link;
+- boosters and bare prohibitions. Skills installed from a pack or a lockfile are listed apart: their copies are overwritten on update, so a finding there goes to their source, not into this repository.
 
 Then check the map by hand where the scan cannot see: a file reached only by a pointer in prose ("see the deploy notes"), a rule in a tool's own config (`.cursor/rules`, `.github/copilot-instructions.md`), a `CLAUDE.md` symlinked to a file outside the repository.
 
@@ -26,7 +33,7 @@ Then check the map by hand where the scan cannot see: a file reached only by a p
 
 ## 3. Check the facts
 
-Every path, command, script, anchor, skill and setting a file names must exist. The scan's candidates are where to start, not the whole list: it reads only code spans and links. Read each candidate in place, since a placeholder (`x.ts`, `products/PRODUCT/`) or a generated folder (`dist/`) is not a finding. Then read each file for the claims the scan cannot test: "the CI runs X", "the staging environment", "use the helper in Y". Look each one up.
+Every path, command, script, anchor, skill and setting a file names must exist. The scan's candidates are where to start, not the whole list: it reads only code spans and links. Read each candidate in place, since a placeholder (`products/PRODUCT/`) or a generated folder (`dist/`) is not a finding. A path outside the repository may exist on another machine: ask the owner, or say in the doc where it lives. Then read each file for the claims the scan cannot test: "the CI runs X", "the staging environment", "use the helper in Y". Look each one up.
 
 **Done when** every named thing has been looked up, and each one that does not resolve is a finding quoting the line and what you found instead.
 

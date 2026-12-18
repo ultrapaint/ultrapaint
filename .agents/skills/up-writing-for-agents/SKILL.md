@@ -3,7 +3,7 @@ name: up-writing-for-agents
 description: Writing and auditing documents agents read — skills, AGENTS.md, CLAUDE.md, and the docs they point to. Use when creating or editing one, or when auditing a repository's agent files for stale, contradictory, duplicated or no-op lines.
 metadata:
   pack: epicparty/skills
-  version: 0.3.0
+  version: 0.3.1
 ---
 
 # Writing for agents
