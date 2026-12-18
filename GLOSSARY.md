@@ -1,13 +1,21 @@
 # Glossary
 
 The names this repository's modules are given, for the concepts they own. The decisions behind
-them are in `docs/adr/`; [ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) says why each concept has one
-module, and [ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) gives the ones it left
-half-done theirs, [ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) the ones a third
-review found, and [ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) the ones the system
-components left, with [ADR 0015](docs/adr/0015-components-system-and-app-and-their-instances.md)'s
-follow-ups, and [ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) the ones the components
-refactor and the board view left.
+them are in `docs/adr/`;
+[ADR 0001](docs/adr/0001-the-server-is-effect-services-with-one-module-per-concept.md) says why
+each concept has one module.
+
+The file is longer than one read, so search it for a term's bold name or read its section:
+
+- [Design](#design): the design system and its tokens, node styles, animations, pages, routes,
+  variations and history.
+- [Agents](#agents): threads and turns, tasks, the design skill, the design checks and the review
+  loop, outside agents and the setup steps.
+- [Preview](#preview): components and their instances, and the frames a design is drawn in.
+- [Editor and shell](#editor-and-shell): selection and gestures on the canvas, the panels and the
+  rail, the presentation, boards, commands, and the desktop app's projects and tabs.
+- [Server](#server): what the server is made of, the open project, and how changes to the designs
+  are heard.
 
 ## Design
 
