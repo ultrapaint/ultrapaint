@@ -70,7 +70,7 @@ const findingLine = (f: DesignFinding) =>
 
 const ScanDesignSystem = Tool.make("scan_design_system", {
   description:
-    "A first design-system.json read from the code's tokens, with the files read and what it could not place. /init starts here.",
+    "A first design-system.json read from the code's tokens, with the files read and what it could not place; it saves nothing. /init starts here; read_design_system reads the saved one.",
   failure: ToolFailure,
   success: Schema.Struct({
     designSystem: Json,
@@ -81,7 +81,7 @@ const ScanDesignSystem = Tool.make("scan_design_system", {
 
 const ReadDesignSystem = Tool.make("read_design_system", {
   description:
-    "A summary of the design system and DESIGN.md naming its parts; part reads one.",
+    "Read before styling anything: a summary of the design system and DESIGN.md naming its parts; part (colors, colors:Brand, designMd:Colors) reads one, each value in every theme.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /**

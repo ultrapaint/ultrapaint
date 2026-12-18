@@ -805,7 +805,9 @@ describe("the editor's MCP server, over the wire", () => {
         // raise this only for a tool that earns it. Raised from 13,600 for `chats` (ADR 0002),
         // about 450 characters, the one way a chat starts and drives another; to 14,110 for
         // write_design_system's `patterns` (ADR 0014), the product's behaviour saved as its look is;
-        // to 14,230 for combine and flatten (ADR 0027), the one way an agent joins shapes into a mark.
+        // to 14,230 for combine and flatten (ADR 0027), the one way an agent joins shapes into a mark;
+        // to 14,830 for when to call eight tools whose descriptions said only what they return
+        // (map_values, next_batch, read_design_system, scan_design_system and four more).
         const visible = listed.result.tools.map((t) =>
           JSON.stringify({
             description: t.description,
@@ -814,7 +816,7 @@ describe("the editor's MCP server, over the wire", () => {
           })
         );
         const total = visible.join("").length;
-        assert.isBelow(total, 14_230, `the tools take ${total} characters`);
+        assert.isBelow(total, 14_830, `the tools take ${total} characters`);
         // An optional parameter is a plain property, not a union with null, and a number is a
         // number, not also the strings "NaN" and "Infinity".
         for (const t of listed.result.tools) {

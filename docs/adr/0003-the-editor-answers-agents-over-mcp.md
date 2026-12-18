@@ -37,8 +37,9 @@ budget, and a tool earns a raise only by what it saves. So optional parameters a
 `Schema.optionalKey`, numbers `Schema.Finite`, JSON parameters `Schema.Unknown` decoded in the
 handler, and every array says what it holds (Codex reads an array without `items` as strings and
 refused every call). Bounds a handler checks are not written in the schema when they cost more than
-they tell. Descriptions say what a tool does, not what the briefing or `get_context`'s `guide`
-explains. A new capability is first a parameter or an operation of an existing tool; a new tool is
+they tell. Descriptions say what a tool does, and when to call it where its name leaves that
+open (`read_design_system` before styling, `scan_design_system` saving nothing), not what the
+briefing or `get_context`'s `guide` explains: a call to the wrong tool costs more than the words. A new capability is first a parameter or an operation of an existing tool; a new tool is
 the last resort.
 
 Considered and rejected: a CLI in place of the server. It would carry no schemas, but costs JSON
