@@ -47,7 +47,8 @@ const ReplyToComment = Tool.make("reply_to_comment", {
 }).annotateMerge(doing("edit"));
 
 const ResolveComment = Tool.make("resolve_comment", {
-  description: "Mark a comment done once its work is.",
+  description:
+    "Mark a comment done once the change it asks for is made; list_comments gives the ids.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     canvas: opt(Schema.String),

@@ -220,7 +220,8 @@ const DuplicatePage = Tool.make("duplicate_page", {
 }).annotateMerge(doing("edit"));
 
 const ListTemplates = Tool.make("list_templates", {
-  description: "The templates create_page starts from.",
+  description:
+    "The templates a page can start from, by id and name: pass one as create_page's template.",
   failure: ToolFailure,
   success: Schema.Struct({
     templates: Schema.Array(
