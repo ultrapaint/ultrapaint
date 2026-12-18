@@ -1,6 +1,6 @@
 {
   "prefix": "up",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "source": "@epicparty/skills",
   "agents": [
     "claude-code",
@@ -28,6 +28,6 @@
     "up-to-story": "0.2.2",
     "up-triage": "0.3.0",
     "up-upgrade": "0.1.0",
-    "up-writing-for-agents": "0.3.1"
+    "up-writing-for-agents": "0.3.2"
   }
 }

@@ -130,6 +130,8 @@ function resolveFrom(f, p) {
   return tries.map((c) => posix(normalize(c)).replace(/\/$/, '')).find((c) => exists.has(c) || isDir(c) || onDisk(c)) ?? null;
 }
 const spans = (line) => [...line.matchAll(/`([^`\s]+)`/g)].map((m) => m[1].replace(/[,.;]$/, '').replace(/:\d+(-\d+)?$/, ''));
+// The paths a line names outside its links: a link's text is checked through its target.
+const pathSpans = (line) => spans(line.replace(/\[[^\]]*\]\([^)\s]+\)/g, ''));
 function namedDocs(f) {
   const found = links(f).map((l) => l.file);
   // A skill's bare `README.md` is any project's README, not this one's: from a skill, follow only paths.
@@ -183,7 +185,7 @@ const bare = new Map();
 function missingPaths(f) {
   const found = [];
   eachLine(f, (line, n) => {
-    for (const p of spans(line)) {
+    for (const p of pathSpans(line)) {
       if (OUTSIDE.test(p) || (p.startsWith('../') && posix(normalize(join(dirname(f), p))).startsWith('../'))) continue;
       if (/[<>*{}$~|()[\]=@:"'\\]/.test(p) || p.startsWith('/') || p.startsWith('-') || /(^|\/)path\/to\//.test(p)) continue;
       if (!/\.[a-z]{1,5}$/i.test(p) && !p.endsWith('/')) continue;
@@ -205,7 +207,7 @@ function missingPaths(f) {
 function outsidePaths(f) {
   const found = [];
   eachLine(f, (line, n) => {
-    for (const p of spans(line)) {
+    for (const p of pathSpans(line)) {
       const up = p.startsWith('../') ? posix(normalize(join(dirname(f), p))) : null;
       if (!OUTSIDE.test(p) && !up?.startsWith('../')) continue;
       if (/[<>*{}|()[\]=@"'\\]/.test(p.replace(/^\$HOME/, '')) || /(^|\/)path\/to\//.test(p)) continue;
