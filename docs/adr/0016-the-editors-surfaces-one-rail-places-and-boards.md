@@ -81,27 +81,27 @@ The cost: the closed card is as wide as its tabs.
 
 ## Every command is in one list, with its key
 
-`lib/commands.ts` declares every command with its chord (`mod+shift+z`) and the scope it works in
-(anywhere, outside text fields, on the canvas, a focused Layers row). The one key handler, the
-Actions bar (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key shown is a key
-that works. The Actions bar also offers what depends on the moment: the selection's context menu
-item by item, the canvas's pages, the other canvases and the chats; an item added to a menu is in
-the bar too. The bar offers every panel from every surface.
+`apps/web/src/lib/commands.ts` declares every command with its chord (`mod+shift+z`) and the scope
+it works in (anywhere, outside text fields, on the canvas, a focused Layers row). The one key
+handler, the Actions bar (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key
+shown is a key that works. The Actions bar also offers what depends on the moment: the selection's
+context menu item by item, the canvas's pages, the other canvases and the chats; an item added to a
+menu is in the bar too. The bar offers every panel from every surface.
 
 ## Search and ask are one field, in the tools' place
 
 ⌘K, the tools' **Actions** button and the title bar's search turn the tools' row into the Actions
-bar (`canvas/actions-bar.tsx`), as Figma's actions do: one field, the list floating over it, and
-the tools back on Escape, a run, an ask or a click elsewhere. The list has two tabs
-(`lib/action-rows.ts`). **All**, before anything is typed, leads with the commands the person ran
-last (`state/actions.ts`, kept in the browser), then **Agent suggestions**, a few prompts naming
-what is selected (`lib/agent-suggestions.ts`; none with nothing attached), then every command in
-its group; typed, it lists the commands found and the first components found. **Assets** lists
-the Library's components as Components does, Recent first; picked, one is inserted where the
-Library's click inserts it, or its board opens on a board view or with nowhere to put it. Typed,
-either tab ends on **Ask an agent**, the only row when nothing is found: Enter picks the active
-row and ⌘↵ always asks. A suggestion picked only fills the field, for the person to change and
-send; the editor sends none (ADR 0002).
+bar (`apps/web/src/canvas/actions-bar.tsx`), as Figma's actions do: one field, the list floating
+over it, and the tools back on Escape, a run, an ask or a click elsewhere. The list has two tabs
+(`apps/web/src/lib/action-rows.ts`). **All**, before anything is typed, leads with the commands the
+person ran last (`apps/web/src/state/actions.ts`, kept in the browser), then **Agent suggestions**,
+a few prompts naming what is selected (`apps/web/src/lib/agent-suggestions.ts`; none with nothing
+attached), then every command in its group; typed, it lists the commands found and the first
+components found. **Assets** lists the Library's components as Components does, Recent first;
+picked, one is inserted where the Library's click inserts it, or its board opens on a board view or
+with nowhere to put it. Typed, either tab ends on **Ask an agent**, the only row when nothing is
+found: Enter picks the active row and ⌘↵ always asks. A suggestion picked only fills the field, for
+the person to change and send; the editor sends none (ADR 0002).
 
 An ask goes to a new chat, which opens in the left panel. While a chat is open there, a control
 beside the send button sends it to that chat instead, for this ask only: each time the bar opens,
@@ -113,12 +113,12 @@ bottom centre is covered while it is open.
 
 ## Problems lists everything that needs fixing, each with its fix
 
-Problems (`problems`, `panels/problems.tsx`) gathers the sync's waiting steps, design system
-files that do not read, what `design.tokens.json` left out, and DESIGN.md's linter warnings and
-errors (`@google/design.md`; information is not listed). The linter is said again in Ultrapaint's
-words (`lib/problems.ts`, `findingWords`); a message it does not know is kept as written. A sync
-step's fix is **Review**; every other one's is **Fix with agent**, a chat drafted for the person to
-send (ADR 0002), with **Fix all with agent** for several.
+Problems (`problems`, `apps/web/src/panels/problems.tsx`) gathers the sync's waiting steps, design
+system files that do not read, what `design.tokens.json` left out, and DESIGN.md's linter warnings
+and errors (`@google/design.md`; information is not listed). The linter is said again in
+Ultrapaint's words (`apps/web/src/lib/problems.ts`, `findingWords`); a message it does not know is
+kept as written. A sync step's fix is **Review**; every other one's is **Fix with agent**, a chat
+drafted for the person to send (ADR 0002), with **Fix all with agent** for several.
 
 **Show in file** opens the file at the line in the person's code editor on the server's machine
 (`files.open`, `CodeEditor`, through `launch-editor`); an editor that runs in a terminal is

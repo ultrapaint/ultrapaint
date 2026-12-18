@@ -47,12 +47,12 @@ Behaviour section for the page or element selected.
 ## A pointer gesture is followed on the window, from press to release
 
 Every gesture a press begins on the canvas (a marquee, a node drag, a frame moved or sized, a node
-sized, a group or text drawn, a pan) is followed by `pointer-gesture.ts` (`followPointer`): on
-the window, in the capture phase, for the `pointerId` that pressed. It ends on that pointer's
-release, or at its first move with no button held. It is put back (`putBackGesture`) when the
-browser cancels the pointer, the window loses the focus, by Escape and by the next press: what it
-moved or picked is as it was, and a pan keeps its view. One gesture is followed at a time. An
-element may still take pointer capture, only to suppress hover; nothing ends on it.
+sized, a group or text drawn, a pan) is followed by `apps/web/src/canvas/pointer-gesture.ts`
+(`followPointer`): on the window, in the capture phase, for the `pointerId` that pressed. It ends on
+that pointer's release, or at its first move with no button held. It is put back (`putBackGesture`)
+when the browser cancels the pointer, the window loses the focus, by Escape and by the next press:
+what it moved or picked is as it was, and a pan keeps its view. One gesture is followed at a time.
+An element may still take pointer capture, only to suppress hover; nothing ends on it.
 
 ### Considered options
 

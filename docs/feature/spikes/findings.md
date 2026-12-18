@@ -28,7 +28,8 @@ the measurements below come from the built tool against the first target project
   with config options, prompt accepted by the adapter and refused by the account's usage
   limit. The protocol path is complete; the account was the blocker on the day.
 - Launch configuration needs: command, args, env. Both run through `npx` and use the
-  installed CLIs' logins. Nothing agent-specific exists outside `packages/acp/src/configs.ts`.
+  installed CLIs' logins. Nothing agent-specific existed outside one configuration file, kept
+  now as one file per agent in `packages/acp/src/built-in/`.
 
 ## S4 Component catalogue
 

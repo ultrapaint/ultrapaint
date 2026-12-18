@@ -19,8 +19,8 @@ height.
 
 The theme clears Tailwind's own type (`--text-*`, `--font-*`, `--font-weight-*`, `--leading-*`,
 `--tracking-*` are `initial`), so `text-sm` or `font-medium` draw nothing; what it cannot clear
-(`leading-5`, an arbitrary `text-[13px]`) `typography.test.ts` keeps out. The editor's `cn`
-(`apps/web/src/lib/cn.ts`) knows the tokens, so a later token drops an earlier one, and
+(`leading-5`, an arbitrary `text-[13px]`) `apps/web/src/typography.test.ts` keeps out. The editor's
+`cn` (`apps/web/src/lib/cn.ts`) knows the tokens, so a later token drops an earlier one, and
 `lib/cn.test.ts` keeps it in step with `styles.css`. A new emphasis is a new token in
 `styles.css`, `cn.ts` and `DESIGN.md`, never a class beside a token.
 
@@ -43,9 +43,9 @@ file again. The splash in `index.html` and the boards' documentation (`UI_FONT`)
 
 `font-code` (12/20) sets a block of code's lines and nothing else: the Code tab, a diff, a
 terminal's or tool's output, a log, a code block in a message, a command in its box to copy.
-`typography.test.ts` keeps `font-code` to the files that draw such a block, so adding the mono
-anywhere is a deliberate change to its list. A `code`, `kbd`, `samp` or `pre` element takes the
-face around it.
+`apps/web/src/typography.test.ts` keeps `font-code` to the files that draw such a block, so adding
+the mono anywhere is a deliberate change to its list. A `code`, `kbd`, `samp` or `pre` element takes
+the face around it.
 
 Everything else is in Allo by its place's token: a token's name and value, a tag, a version, a
 slash command, a class, an error. A word marked as code in a sentence is the sentence's token in

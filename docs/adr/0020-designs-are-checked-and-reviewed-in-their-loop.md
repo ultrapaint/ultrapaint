@@ -61,10 +61,11 @@ before a change to what reviewers are told or asked for are not compared with th
 
 ## A round looks at what the turns changed
 
-A round keeps the pages whose tree is not what it was before its turns (`review-scope.ts`), the
-before read from the designs' history (`turn-befores.ts`, ADR 0018), so a restart scopes the same.
-A page only moved, renamed or copied (the same tree, ids aside: `sameTreeAsideIds`) is dropped. On
-a changed page the reviewers still get the whole picture and document, and are told the nodes the
+A round keeps the pages whose tree is not what it was before its turns
+(`apps/server/src/services/review/review-scope.ts`), the before read from the designs' history
+(`apps/server/src/services/review/turn-befores.ts`, ADR 0018), so a restart scopes the same. A page
+only moved, renamed or copied (the same tree, ids aside: `sameTreeAsideIds`) is dropped. On a
+changed page the reviewers still get the whole picture and document, and are told the nodes the
 turns touched (`touchedNodes`), with a finding elsewhere only if it is a blocker; past 40 touched
 nodes the page is looked at whole. Every round is told the findings fixed on its pages before
 (`fixedBeforeOf`, at most 10), "Don't ask to undo any of them".

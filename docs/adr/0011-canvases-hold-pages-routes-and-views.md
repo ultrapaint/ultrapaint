@@ -42,11 +42,11 @@ out, so nothing needs converting. Agents name a page by its route, or by its fil
 
 ## The editor's URL holds where the presentation is
 
-`?canvas=<id>&route=<path>` is the truth of where the editor is (`state/url.ts`): a link pressed in
-a frame asks the editor, which writes its URL and redraws. So the browser's back and forward are the
-presentation's, a state can be reloaded and shared, and the routes panel, the canvas and the
-presentation cannot disagree. On the canvas, a link pressed in interact mode brings the target
-page's frame into view instead of changing what the pressed frame shows. Route derivation and
+`?canvas=<id>&route=<path>` is the truth of where the editor is (`apps/web/src/state/url.ts`): a
+link pressed in a frame asks the editor, which writes its URL and redraws. So the browser's back and
+forward are the presentation's, a state can be reloaded and shared, and the routes panel, the canvas
+and the presentation cannot disagree. On the canvas, a link pressed in interact mode brings the
+target page's frame into view instead of changing what the pressed frame shows. Route derivation and
 matching are pure and live in `@ultrapaint/shared/route`, so server and editor agree.
 
 ## A link names a page file, and follows its page
@@ -102,11 +102,12 @@ phone stays a page; folding it into views is design work, not a migration.
 
 A page's theme is its own (`FrameLayout.theme`), else its canvas's (`defaults.theme`); a view's
 (`FrameView.theme`) is its own, else its page's. One function answers it (`frameThemeOf`,
-`canvas-layout.ts`), used by the canvas, the presentation, variations and pictures, so a frame is in
-one theme wherever it is drawn; a theme the design system lacks draws in its default and is named
-struck through. A view in a theme at the page's own width does not make the page drawn in views for
-where edits land. A view's id names its theme (`w390-dark`, `dark`, `viewIdFor`). The code is the
-same in every theme: the theme switches the tokens' values, not the tree.
+`packages/contracts/src/canvas-layout.ts`), used by the canvas, the presentation, variations and
+pictures, so a frame is in one theme wherever it is drawn; a theme the design system lacks draws in
+its default and is named struck through. A view in a theme at the page's own width does not make the
+page drawn in views for where edits land. A view's id names its theme (`w390-dark`, `dark`,
+`viewIdFor`). The code is the same in every theme: the theme switches the tokens' values, not the
+tree.
 
 `set_frame` takes views as strings (`"390 dark"`) because an object would cost the MCP tool budget
 (ADR 0003), and views given as widths alone leave the themed views as they are (`sizeFrame`). The
