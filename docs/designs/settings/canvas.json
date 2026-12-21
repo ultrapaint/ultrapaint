@@ -20,6 +20,8 @@
     "review.page.json": "/review",
     "shortcuts.page.json": "/shortcuts",
     "skills.page.json": "/skills",
+    "sources-only-for-me.page.json": "/sources-private",
+    "sources.page.json": "/sources",
     "states.page.json": "/states"
   },
   "frames": {
@@ -28,6 +30,13 @@
       "preset": "custom",
       "width": 1440,
       "x": 15200,
+      "y": 0
+    },
+    "add-source.page.json": {
+      "height": 2900,
+      "preset": "custom",
+      "width": 1800,
+      "x": 20440,
       "y": 0
     },
     "agents.page.json": {
@@ -112,6 +121,20 @@
       "preset": "custom",
       "width": 1440,
       "x": 9120,
+      "y": 0
+    },
+    "sources-only-for-me.page.json": {
+      "height": 1000,
+      "preset": "custom",
+      "width": 1440,
+      "x": 22320,
+      "y": 0
+    },
+    "sources.page.json": {
+      "height": 1280,
+      "preset": "custom",
+      "width": 1440,
+      "x": 23840,
       "y": 0
     },
     "states.page.json": {
