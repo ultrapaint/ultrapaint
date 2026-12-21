@@ -106,6 +106,7 @@ export class SkillsService extends Context.Service<
         text: naming(design.core, skillDir),
         ...describeSkill(DESIGN_SKILL, design.core),
         summary: design.description,
+        ...(design.version === undefined ? {} : { version: design.version }),
       };
 
       /**

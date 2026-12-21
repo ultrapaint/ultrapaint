@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Predicate, Schema } from "effect";
 import { type DesignSkillContent, designSkillOf } from "../skills/index.ts";
 import {
-  CHECKOUT_SKILL,
+  checkoutSkill,
   readSkillSource,
   type SkillFolders,
 } from "../skills/source.ts";
@@ -43,10 +43,13 @@ export class DesignSkill extends Context.Service<
   static readonly layer = (folders: SkillFolders) =>
     Layer.effect(DesignSkill, read(folders));
 
-  /** The checkout's own skill, `skills/ultrapaint/` and `src/skills/editor/`. */
+  /**
+   * The checkout's own skill: the pinned release's (`@ultrapaint/skills`) and
+   * `src/skills/editor/`, found when the layer is built.
+   */
   static readonly layerTest = Layer.effect(
     DesignSkill,
     // A checkout without its skill cannot run a test of anything the skill says.
-    Effect.orDie(read(CHECKOUT_SKILL))
+    Effect.orDie(Effect.suspend(() => read(checkoutSkill())))
   );
 }

@@ -68,9 +68,10 @@ export const VISUAL_CATEGORIES: readonly Category[] = [
 ];
 
 /**
- * The file of the design skill (`skills/ultrapaint/`) that holds each category's rules, by its
- * path there: the core (`SKILL.md`) for what every screen needs, a reference for the rest. Two
- * categories may share a file.
+ * The file of the design skill (`skills/ultrapaint/` in `ultrapaint/skills`) that holds each
+ * category's rules, by its path there: the core (`SKILL.md`) for what every screen needs, a
+ * reference for the rest. Two categories may share a file. Part of what the editor relies on in
+ * the skill it pins (ADR 0022).
  */
 export const CATEGORY_FILES: Readonly<Record<Category, string>> = {
   accessibility: "references/accessibility.md",

@@ -494,7 +494,7 @@ export const McpConnectionGroup = () => {
   );
 };
 
-/** One skill: on or off, and what it says. */
+/** One skill: on or off, what it says, and the release it is when it says one (the design skill's). */
 const SkillRow = ({
   enabled,
   onToggle,
@@ -525,7 +525,18 @@ const SkillRow = ({
         </>
       }
       htmlFor={id}
-      title={skill.title}
+      title={
+        skill.version ? (
+          <>
+            {skill.title}
+            <span className="ml-1.5 font-body-small text-muted-foreground tabular-nums">
+              v{skill.version}
+            </span>
+          </>
+        ) : (
+          skill.title
+        )
+      }
     >
       <div className="flex items-center gap-1">
         <Button onClick={() => setShown((v) => !v)} size="sm" variant="ghost">

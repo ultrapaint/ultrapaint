@@ -13,7 +13,7 @@
   <a href="#installation">Installation</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#desktop-app">Desktop app</a> ·
-  <a href="#the-design-skill-alone">Design skill</a> ·
+  <a href="#the-design-skill">Design skill</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -25,6 +25,10 @@ ready an agent ships it as your application's code.
 
 Designs are plain JSON files in your repo, reviewed and committed like any other code. Everything
 runs on your machine.
+
+Ultrapaint is also a [design skill](https://github.com/ultrapaint/skills) any agent can use on its
+own, with or without the editor: the rules its agents design with, installed with
+[one command](#the-design-skill).
 
 ## Why?
 
@@ -70,19 +74,30 @@ On Linux, download the AppImage (it updates itself) or the `.deb` from the
 
 The macOS app is signed and notarized. Windows is not supported yet.
 
-### The design skill alone
+### The design skill
 
 Ultrapaint tells its agents a design skill: how to design, review and word a screen, and how to
-make a design system. It works without Ultrapaint, for any agent building a web interface. To
-install it in a repository:
+make a design system. It works without the editor, for any agent building a web interface: with
+it installed, the agent designs a screen, a page or a component, its words and its design system
+the way it would in Ultrapaint. To install it in a repository:
 
 ```bash
-npx skills add ultrapaint/ultrapaint --skill ultrapaint
+npx skills add ultrapaint/skills
 ```
 
 The [skills installer](https://github.com/vercel-labs/skills) asks which agents to install it for
-(Claude Code, Codex, Cursor and others); add `-g` to install it for every repository. Run it again
-to update. The skill's source is [`skills/ultrapaint`](skills/ultrapaint).
+(Claude Code, Codex, Cursor and others); add `-g` to install it for every repository.
+
+- **A version of your choice:** `npx skills add ultrapaint/skills@v0.1.0`. The versions are the
+  skill's [releases](https://github.com/ultrapaint/skills/releases).
+- **Update:** `npx skills update`.
+- **Claude Code plugin:** `/plugin marketplace add ultrapaint/skills`, then
+  `/plugin install ultrapaint@ultrapaint`.
+
+The editor has the skill built in, at the release it was tested with. The skill lives in
+[`ultrapaint/skills`](https://github.com/ultrapaint/skills); if it got a design wrong,
+[open an issue there](https://github.com/ultrapaint/skills/issues/new/choose) with what you asked
+for and a picture of what came out.
 
 ## Some notes
 

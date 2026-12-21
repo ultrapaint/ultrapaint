@@ -9,6 +9,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # follow-skill.yml opens the pull request that raises the design skill's pin with the workflow's
+  # own token, which starts no workflow, so it starts this one on the pull request's branch.
+  workflow_dispatch:
 
 permissions:
   contents: read

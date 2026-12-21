@@ -54,9 +54,21 @@ const root = packaged
   : path.resolve(import.meta.dirname, "..");
 const serverDir = path.join(root, "apps", "server");
 const serverBin = path.join(serverDir, "src", "bin.ts");
-/** The design skill's files, which the server reads when it starts (ADR 0022). */
+/**
+ * The design skill's files, which the server reads when it starts (ADR 0022): the pinned release's
+ * package, which `pnpm install` replaces when the pin moves, and the editor's own references.
+ */
 const skillFiles = [
-  path.join(root, "skills", "ultrapaint", "**", "*.md"),
+  path.join(
+    serverDir,
+    "node_modules",
+    "@ultrapaint",
+    "skills",
+    "skills",
+    "ultrapaint",
+    "**",
+    "*.md"
+  ),
   path.join(serverDir, "src", "skills", "editor", "**", "*.md"),
 ];
 // Otherwise tsx reads the tsconfig of the repository the command is run in.

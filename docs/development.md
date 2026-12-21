@@ -14,9 +14,11 @@ installed command on 4770, run side by side (`ULTRAPAINT_PORT` and `ULTRAPAINT_W
 keeps its settings in `~/.ultrapaint` unless it is given `--config` or `--ephemeral`. Your own
 folder (your name, findings, chat preferences) is `~/.ultrapaint` too; `ULTRAPAINT_USER_DIR=<dir>`
 (or `--user-dir`) puts it at `<dir>/.ultrapaint` instead, whatever the storage
-([ADR 0004](adr/0004-settings-and-state.md)). It reads the design skill from the checkout's
-`skills/ultrapaint/` when it starts, and restarts when a file of the skill changes;
-`ULTRAPAINT_SKILL_DIR=<dir>` reads another skill folder instead
+([ADR 0004](adr/0004-settings-and-state.md)). It reads the design skill from the release
+`apps/server/package.json` pins (`apps/server/node_modules/@ultrapaint/skills/skills/ultrapaint/`)
+when it starts, and restarts when a file of the skill changes, as `pnpm install` does when the pin
+moves; `ULTRAPAINT_SKILL_DIR=<dir>` reads another skill folder instead, a clone of
+`ultrapaint/skills` to try a change to the skill in the editor
 ([ADR 0022](adr/0022-the-design-skill-is-a-core-and-its-references.md)). Read
 [`AGENTS.md`](../AGENTS.md) before writing server code.
 

@@ -13,9 +13,12 @@
 - `.agents/skills/`: the `up-*` workflow skills (`## Agent skills` below), used as they are and
   never edited there, and a link to the design skill. Where one asks for a form this repository
   does not have, this file, `GLOSSARY.md` and the existing ADRs give the form.
-- `skills/ultrapaint/`: the design skill agents are told, shipped as the folder is.
-  `skills/README.md` says how it is written and built into the server. A change to the editor's
-  interface (`apps/web`) is designed with it too: name the job of each surface it touches (a tab,
+- The design skill agents are told lives in its own repository,
+  [`ultrapaint/skills`](https://github.com/ultrapaint/skills), with its own version; the editor
+  pins a release as `@ultrapaint/skills` in `apps/server/package.json`, and
+  `.agents/skills/ultrapaint` links to it. A change to the skill is a pull request there; it
+  reaches the editor through the pull request that raises the pin (ADR 0022). A change to the
+  editor's interface (`apps/web`) is designed with it too: name the job of each surface it touches (a tab,
   a panel, a dialog) and put each element on the surface whose job it serves (ADR 0017).
 - `DESIGN.md` takes only what this product chose (a value, a variant, one of two allowed ways); a
   correction that holds for any product is the skill's, never DESIGN.md's (ADR 0014).
@@ -55,8 +58,8 @@ cannot start them.
 They are the [`epicparty/skills`](https://github.com/epicparty/skills) pack, installed under the
 prefix `up` by its CLI; `epicparty-skills.json` records the prefix, the version and the agents.
 **Never edit them in `.agents/skills/`**: change them in the pack, then run
-`npx @epicparty/skills@latest update`. The design skill, `skills/ultrapaint/`, is Ultrapaint's
-own and not part of it.
+`npx @epicparty/skills@latest update`. The design skill, `ultrapaint/skills`, is Ultrapaint's own
+and not part of it.
 
 `up-*` settings: `docs/agents/<topic>.md`, one heading per setting. `/up-setup` asks every unset
 one, or changes one.

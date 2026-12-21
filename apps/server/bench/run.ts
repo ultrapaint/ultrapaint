@@ -38,7 +38,7 @@ import { Socket } from "effect/socket";
 import { ServerConfig } from "../src/config.ts";
 import { ServerLive } from "../src/server.ts";
 import { DesignSkill } from "../src/services/design-skill.ts";
-import { CHECKOUT_SKILL } from "../src/skills/source.ts";
+import { checkoutSkill } from "../src/skills/source.ts";
 import { type BenchTask, tasks } from "./tasks.ts";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
@@ -267,7 +267,7 @@ const program = Effect.gen(function* () {
 
   const server = ServerLive.pipe(
     // The checkout's design skill, as the server reads it from its sources.
-    Layer.provide(DesignSkill.layer(CHECKOUT_SKILL)),
+    Layer.provide(DesignSkill.layer(checkoutSkill())),
     Layer.provide(
       Layer.succeed(ServerConfig, {
         allowedHosts: [],

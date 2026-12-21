@@ -1,0 +1,111 @@
+# Follows the design skill's releases (ultrapaint/skills): when its latest release is newer than
+# the one the server pins (apps/server/package.json), it raises the pin on its own branch, opens
+# the pull request with the release's notes, starts CI on it and turns on auto-merge, so a green
+# CI merges it. A pull request a workflow opens with its own token starts no workflow, so CI is
+# started by hand (ci.yml's `workflow_dispatch`). When main moves past an open one, the next run
+# rebuilds it on main, unless a person has pushed to its branch.
+name: Follow the design skill
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: follow-skill
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      # pnpm at the version package.json names and Node.js; nothing is installed but the lockfile.
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          install: false
+      - name: Raise the pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKILLS: ultrapaint/skills
+          PACKAGE: "@ultrapaint/skills"
+          MANIFEST: apps/server/package.json
+          BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          latest=$(gh release view --repo "$SKILLS" --json tagName --jq .tagName)
+          if ! [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The latest release of $SKILLS is $latest, which is not a version: nothing to do."
+            exit 0
+          fi
+          pinned=$(node -e '
+            const manifest = JSON.parse(require("node:fs").readFileSync(process.env.MANIFEST, "utf8"));
+            const spec = manifest.devDependencies?.[process.env.PACKAGE] ?? "";
+            const tag = /#(v\d+\.\d+\.\d+)$/.exec(spec);
+            if (!tag) throw new Error(process.env.MANIFEST + " pins " + process.env.PACKAGE + " at no release: " + JSON.stringify(spec));
+            console.log(tag[1]);
+          ')
+          newest=$(printf '%s\n%s\n' "${pinned#v}" "${latest#v}" | sort -V | tail -n 1)
+          if [ "$latest" = "$pinned" ] || [ "$newest" != "${latest#v}" ]; then
+            echo "The server pins $pinned; the latest release is $latest: nothing to do."
+            exit 0
+          fi
+          branch="chore/design-skill-$latest"
+          title="chore: the design skill is $latest"
+
+          # A pull request for an older release is replaced by this one.
+          gh pr list --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("chore/design-skill-")) | "\(.number) \(.headRefName)"' |
+            while read -r number head; do
+              if [ "$head" != "$branch" ]; then
+                gh pr close "$number" --delete-branch --comment "Replaced by the pull request for $latest."
+              fi
+            done
+
+          state=$(gh pr view "$branch" --json state,mergeStateStatus --jq '"\(.state) \(.mergeStateStatus)"' 2>/dev/null || echo "NONE NONE")
+          # Rebuilt only when it is missing, behind main or in conflict with it: one that is
+          # checking, failing (a fix goes on its branch) or closed by a person is left as it is.
+          case "$state" in
+            "NONE NONE" | "OPEN BEHIND" | "OPEN DIRTY") ;;
+            *) echo "The pull request for $latest is $state: nothing to do."; exit 0 ;;
+          esac
+          if [ "${state%% *}" = "OPEN" ]; then
+            git fetch --no-tags origin "$branch" main
+            if git log --format=%ae "origin/main..origin/$branch" | grep -qvxF "$BOT_EMAIL"; then
+              echo "A person has pushed to $branch: it is theirs to bring up to date."
+              exit 0
+            fi
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "$BOT_EMAIL"
+          git switch -C "$branch"
+          LATEST="$latest" node -e '
+            const fs = require("node:fs");
+            const file = process.env.MANIFEST;
+            const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.devDependencies[process.env.PACKAGE] = "github:" + process.env.SKILLS + "#" + process.env.LATEST;
+            fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+          '
+          pnpm install --lockfile-only --no-frozen-lockfile
+          git add "$MANIFEST" pnpm-lock.yaml
+          git commit -m "$title"
+          git push --force origin "$branch"
+
+          if [ "${state%% *}" != "OPEN" ]; then
+            notes="$RUNNER_TEMP/notes.md"
+            gh release view "$latest" --repo "$SKILLS" --json body --jq .body > "$notes"
+            printf '\n\nThe [%s release](https://github.com/%s/releases/tag/%s) of the design skill. CI checks that this editor and that skill still fit; green merges it.\n' \
+              "$latest" "$SKILLS" "$latest" >> "$notes"
+            gh pr create --head "$branch" --base main --title "$title" --body-file "$notes"
+          fi
+          gh workflow run ci.yml --ref "$branch"
+          gh pr merge "$branch" --auto --rebase
