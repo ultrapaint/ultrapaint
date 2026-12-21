@@ -1357,28 +1357,42 @@ The file is longer than one read, so search it for a term's bold name or read it
   left as it is, by one rule. It tells the editor the project's info, the settings in force
   among it, whenever what the info is made of changes. The editor saves through
   `settings-actions`, which reads the project again.
+- **ProjectPaths**: the service that resolves a path the project names
+  (`apps/server/src/services/project-paths.ts`, ADR 0028): repository-relative, `name:path` in a
+  code source outside the repository, or absolute, each kept inside the root it names. Its
+  `codeRoots` are the code sources outside the repository on this computer.
+  _Avoid_: RepoPaths.
 - **Source**: where something of the project is kept (ADR 0028): a **storage provider** and a
   place in it.
   The project has three kinds. Its **designs** are a folder (`designsDir`, with `pagePngs`). Its
   **code sources** (`code`, contracts' `sources`) are folders of the repository, `.` the
   repository itself, each with its applications, the first the main one, and the folders of its
-  components and its stylesheets, all from the code source's own folder. Its **references** are
+  components and its stylesheets, all from the code source's own folder; others are named
+  folders outside it, a shared repository by its `remote` or a folder of the person's, written
+  `name:path` in links. Its **references** are
   material agents read before they design, with what each is for. `code: []` is a project of
   designs only. Settings › Sources shows them, with the project file first.
   _Avoid_: data source, provider, integration.
 - **Storage provider**: what keeps a source (ADR 0028), a reference's `storage` and *Storage* in
-  Add source and **Move…**: today **Folder**, a folder of this computer. Not the `Storage` service, which keeps
-  the project's own state (`managed`, `file`, `ephemeral`).
+  Add source and **Move…**: today **Folder**, a folder of this computer. A code source outside
+  the repository is kept by git instead, shown by its remote (*GitHub · acme/api*). Not the
+  `Storage` service, which keeps the project's own state (`managed`, `file`, `ephemeral`).
   _Avoid_: backend, adapter, storage (alone).
 - **Your layer**: what is the person's alone for a project (ADR 0028), in their folder under the
   project's **id** (`projects/<id>/you.json`, mode 0600), never in the settings file a team
-  shares: today their folder references. The settings on the wire carry them in `references`, and
-  the server splits them out on save (`your-layer`). The id (`p_` and twelve letters and digits)
+  shares: their folder references, their own code sources (`code`) and the folder each shared
+  code source is cloned in (`clones`, by remote). The settings on the wire carry them in
+  `references` and `code`, and the server splits them out on save (`your-layer`). The id (`p_` and twelve letters and digits)
   is written into the settings file on its first save.
   _Avoid_: user config, local settings, personal overrides.
 - **Project file**: the settings file and who gets the project from it (`settings.projectFile`,
   `project-file`): *Not saved yet*, *Not committed*, *Committed*, *Changes not committed*, or
   *This computer only* when it is outside any repository or ignored.
+- **Clone** and **Locate…** (a code source): how a shared code source that is *Not on this
+  computer* comes to be on it (ADR 0028, `code-sources`): Clone makes a clone of its remote in a
+  folder the person picks; Locate… takes a clone they have, refused unless its remote is the
+  same repository. Either is kept in their layer.
+  _Avoid_: checkout, link, mount.
 - **Move…** (the designs): the designs, their history and the settings file taken to another
   place (ADR 0028, `designs-move`): a folder in a repository (the file at its root), a folder
   anywhere else (the file beside `designs/`), or the person's own Ultrapaint folder. The old

@@ -8,7 +8,7 @@ import { OpenProject, ProjectManager } from "./project.ts";
 import { DocumentService } from "./services/documents.ts";
 import { EditService } from "./services/edit.ts";
 import { ProfileService } from "./services/profile.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { SettingsService } from "./services/settings.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
@@ -47,7 +47,7 @@ const undoLabel = Effect.flatMap(OpenProject, (project) =>
 
 /** The settings the open project runs. */
 const running = Effect.flatMap(OpenProject, (project) =>
-  project.use(Effect.map(RepoPaths, (paths) => paths.settings))
+  project.use(Effect.map(ProjectPaths, (paths) => paths.settings))
 );
 
 const projectScope = Effect.flatMap(OpenProject, (project) => project.scope);

@@ -19,7 +19,7 @@ import { OpenProject } from "../../project.ts";
 import { CodeSide } from "../code-side.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { DesignSystemSyncService } from "../design-system-sync.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { targetTokens } from "../sync-sides.ts";
 import type { AgentWays } from "./agent-ways.ts";
 import {
@@ -56,7 +56,7 @@ export const makeSyncTasks = Effect.fnUntraced(function* (deps: {
           const code = yield* (yield* CodeSide).tokens;
           return {
             byName: code.byName,
-            designsDir: (yield* RepoPaths).settings.designsDir,
+            designsDir: (yield* ProjectPaths).settings.designsDir,
           };
         })
       );

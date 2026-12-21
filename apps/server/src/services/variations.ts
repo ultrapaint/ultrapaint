@@ -45,7 +45,7 @@ import {
 import type { EditFailure } from "./edit.ts";
 import { PageVariants } from "./page-variants.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import {
   documentFileOfVariations,
   nodesNamedBy,
@@ -198,7 +198,7 @@ export class VariationsService extends Context.Service<
   static readonly layer = Layer.effect(
     VariationsService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const documents = yield* DocumentService;
       const pages = yield* PagesService;
       const events = yield* EventBus;

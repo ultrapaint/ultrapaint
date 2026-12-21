@@ -24,7 +24,7 @@ import { Context, Effect, Layer } from "effect";
 import { ServerConfig } from "../../config.ts";
 import { OpenProject } from "../../project.ts";
 import { DesignSystemService } from "../design-system.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { type AgentWays, agentWays } from "./agent-ways.ts";
 import { makeFolderSetup } from "./folder-setup.ts";
 import { makePageTasks } from "./page-tasks.ts";
@@ -145,7 +145,7 @@ export class AgentTasks extends Context.Service<
         const importSteps = (alsoInDesignMd = "") =>
           project.use(
             Effect.gen(function* () {
-              const paths = yield* RepoPaths;
+              const paths = yield* ProjectPaths;
               const { designSystem, document } =
                 yield* (yield* DesignSystemService).get;
               const { settings } = paths;
@@ -208,7 +208,7 @@ export class AgentTasks extends Context.Service<
         /** How the patterns are written, in this agent's ways (ADR 0014). */
         const patternsOf = () =>
           project.use(
-            Effect.map(RepoPaths, ({ settings }) =>
+            Effect.map(ProjectPaths, ({ settings }) =>
               patternsSteps({
                 askUser: ways.askUser,
                 read: ways.readPattern(settings.designsDir),
@@ -254,7 +254,7 @@ ${userAdds(extra)}</ultrapaint-task>`);
         const flow = (extra: string | undefined) =>
           project.use(
             Effect.map(
-              RepoPaths,
+              ProjectPaths,
               ({ settings }) => `<ultrapaint-task command="flow">
 Walk these pages in order, as the person using the product would go through them, and fix what
 breaks the journey between them: each page can pass its own review and the flow still fail.

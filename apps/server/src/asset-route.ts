@@ -15,8 +15,8 @@ import { ServerConfig } from "./config.ts";
 import { fromEditor, originRefused } from "./origins.ts";
 import { OpenProject } from "./project.ts";
 import { imageType, ProjectImages } from "./services/project-images.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
 
 export const ASSET_ROUTE = "/api/asset";
 
@@ -70,7 +70,7 @@ export const AssetRoute = HttpRouter.use(
           .use(
             Effect.gen(function* () {
               // Absolute already: joined to the root again, it named a directory that is not there.
-              const { designsDir } = yield* RepoPaths;
+              const { designsDir } = yield* ProjectPaths;
               for (const file of assetCandidates(designsDir, canvas, src)) {
                 const info = yield* Effect.option(fs.stat(file));
                 if (info._tag === "Some" && info.value.type === "File") {

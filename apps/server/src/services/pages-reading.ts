@@ -41,14 +41,14 @@ import {
   pageListOf,
   pageOf,
 } from "./pages-layout.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** The paths of a canvas's pages, in the list's order: the pages its frames are drawn for. */
 export const pathsIn = (all: PageList, canvas: string) =>
   all.pages.filter((p) => p.canvas === canvas).map((p) => p.path);
 
 export const makePagesReading = Effect.gen(function* () {
-  const paths = yield* RepoPaths;
+  const paths = yield* ProjectPaths;
   const edit = yield* EditService;
   const canvasFiles = yield* CanvasFiles;
   const events = yield* EventBus;

@@ -10,9 +10,13 @@ import {
   type SettingsValidation,
 } from "@ultrapaint/contracts/settings";
 import {
+  CODE_SOURCE_NAME_RE,
   type CodeSource,
+  codeSourceName,
   inCode,
+  inRepository,
   type Reference,
+  withoutFolder,
 } from "@ultrapaint/contracts/sources";
 import {
   Context,
@@ -35,9 +39,11 @@ import { makeExists } from "../fs-exists.ts";
 import { configText, toConfig, toSettings } from "./project-config.ts";
 import { Storage } from "./storage.ts";
 import {
+  layerOf,
   makeYourLayer,
   newProjectId,
   opensHome,
+  overSettings,
   readableReferences,
 } from "./your-layer.ts";
 
@@ -172,26 +178,37 @@ export class SettingsService extends Context.Service<
       let schemaRef: string | undefined;
 
       /**
-       * The settings with the person's references over them (ADR 0028). A layer that cannot be
-       * read costs the references, never the project, and says so in the log.
+       * The settings with the person's layer over them (ADR 0028): their references, clones and
+       * own code sources. A layer that cannot be read costs those, never the project, and says
+       * so in the log.
        */
       const withYours = Effect.fnUntraced(function* (settings: Settings) {
-        // A layer the person broke by hand costs them their references, never the project.
-        const references = yield* yours
-          .references(settings.id)
+        // A layer the person broke by hand costs them what is in it, never the project.
+        const layer = yield* yours
+          .read(settings.id)
           .pipe(
             Effect.catch((error) =>
               Effect.as(
                 log.log(
                   "server",
                   "warn",
-                  `ignoring your references for ${settings.id}: ${error.message}`
+                  `ignoring your layer for ${settings.id}: ${error.message}`
                 ),
-                [] as Settings["references"]
+                {}
               )
             )
           );
-        return { ...settings, references };
+        const over = overSettings(settings, layer);
+        // A clone removed since it was made is not on this computer any more: it is cloned or
+        // located again, and the next save forgets where it was.
+        const code = yield* Effect.forEach(over.code, (source) =>
+          source.remote === undefined || source.folder === undefined
+            ? Effect.succeed(source)
+            : Effect.map(exists(source.folder), (is) =>
+                is ? source : withoutFolder(source)
+              )
+        );
+        return { ...over, code };
       });
 
       const read = Effect.fnUntraced(function* (file: SettingsFile) {
@@ -204,11 +221,11 @@ export class SettingsService extends Context.Service<
 
       /**
        * Settings as they are saved: with the project's id, made on its first save (ADR 0028), and
-       * the person's references kept in their layer under it.
+       * the person's layer kept under it: their references, clones and own code sources.
        */
       const saved = Effect.fnUntraced(function* (settings: Settings) {
         const id = settings.id ?? (yield* newProjectId);
-        yield* yours.keep(id, settings.references);
+        yield* yours.keep(id, layerOf(settings));
         return {
           ...settings,
           id,
@@ -399,36 +416,92 @@ export class SettingsService extends Context.Service<
         return [];
       });
 
+      /** What is wrong with where a code source outside the repository is: its name, its folder. */
+      const placeProblem = (code: CodeSource): string | undefined => {
+        const name = codeSourceName(code) ?? "";
+        if (!CODE_SOURCE_NAME_RE.test(name)) {
+          return `Code source name must be letters, digits, ".", "_" or "-": ${name}`;
+        }
+        if (code.folder !== undefined && !path.isAbsolute(code.folder)) {
+          return `Code folder must be an absolute path: ${code.folder}`;
+        }
+        return undefined;
+      };
+
+      /**
+       * Whether a code source's folder and the repository hold one another: the project's files
+       * would then be in two sources, and the designs in a code source.
+       */
+      const overlaps = Effect.fnUntraced(function* (
+        repo: string,
+        folder: string
+      ) {
+        const [a, b] = [yield* realOr(repo), yield* realOr(folder)];
+        const within = (outer: string, inner: string) =>
+          inner === outer || inner.startsWith(outer + path.sep);
+        return within(a, b) || within(b, a);
+      });
+
       /**
        * The code is optional, and so is an application: the pages draw Ultrapaint's own
        * components, and a folder with no package.json is designed in as it is (ADR 0007).
-       * One named must be a package.
+       * One named must be a package. A code source outside the repository is checked in its
+       * folder, and one not on this computer is not checked at all (ADR 0028).
        */
       const codeProblems = Effect.fnUntraced(function* (
         repo: string,
         code: CodeSource
       ) {
-        const folder = path.join(repo, code.path);
+        const own = inRepository(code);
+        const misplaced = own ? undefined : placeProblem(code);
+        if (misplaced !== undefined) {
+          return [misplaced];
+        }
+        if (!own && code.folder === undefined) {
+          return [];
+        }
+        const name = codeSourceName(code) ?? "";
+        const named = (relative: string) =>
+          own ? inCode(code, relative) : `${name}:${inCode(code, relative)}`;
+        const folder = path.resolve(code.folder ?? repo, code.path);
         if (!(yield* exists(folder))) {
-          return [`Code folder does not exist: ${code.path}`];
+          return [`Code folder does not exist: ${own ? code.path : folder}`];
         }
-        const problems: string[] = [];
-        for (const app of code.apps) {
-          if (!(yield* exists(path.join(folder, app, "package.json")))) {
-            problems.push(
-              `Application has no package.json: ${inCode(code, app)}`
-            );
-          }
+        if (!own && (yield* overlaps(repo, folder))) {
+          return [
+            `Code folder holds the project’s repository or is in it: ${folder}`,
+          ];
         }
-        for (const dir of code.components) {
-          if (!(yield* exists(path.join(folder, dir)))) {
-            problems.push(
-              `Component directory does not exist: ${inCode(code, dir)}`
-            );
-          }
-        }
-        return problems;
+        const apps = yield* Effect.filter(code.apps, (app) =>
+          Effect.map(
+            exists(path.join(folder, app, "package.json")),
+            (is) => !is
+          )
+        );
+        const components = yield* Effect.filter(code.components, (dir) =>
+          Effect.map(exists(path.join(folder, dir)), (is) => !is)
+        );
+        return [
+          ...apps.map(
+            (app) => `Application has no package.json: ${named(app)}`
+          ),
+          ...components.map(
+            (dir) => `Component directory does not exist: ${named(dir)}`
+          ),
+        ];
       });
+
+      /** Two code sources outside the repository by one name: links could not tell them apart. */
+      const sameNames = (code: readonly CodeSource[]) => {
+        const names = code
+          .filter((source) => !inRepository(source))
+          .map((source) => codeSourceName(source) ?? "");
+        return [
+          ...new Set(
+            names.filter((name, index) => names.indexOf(name) !== index)
+          ),
+        ].map((name) => `Two code sources are named ${name}`);
+      };
 
       const validate = Effect.fn("SettingsService.validate")(function* (
         settings: Settings,
@@ -455,6 +528,7 @@ export class SettingsService extends Context.Service<
         for (const code of settings.code) {
           problems.push(...(yield* codeProblems(repo, code)));
         }
+        problems.push(...sameNames(settings.code));
         for (const reference of settings.references) {
           problems.push(...(yield* referenceProblems(reference.path)));
         }

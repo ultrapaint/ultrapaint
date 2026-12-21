@@ -54,7 +54,7 @@ import { DesignFiles } from "./design-files.ts";
 import { parseDocument } from "./document-file.ts";
 import { type EditFailure, EditService } from "./edit.ts";
 import { pointViewOf } from "./history-view.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { type Contents, SnapshotStore } from "./snapshot-store.ts";
 
 /** The snapshot store's namespace of the history's points. */
@@ -255,7 +255,7 @@ export class History extends Context.Service<
     Effect.gen(function* () {
       const store = yield* SnapshotStore;
       const events = yield* EventBus;
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const designFilesService = yield* DesignFiles;
       const edit = yield* EditService;
       const fs = yield* FileSystem.FileSystem;

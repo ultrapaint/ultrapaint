@@ -61,7 +61,7 @@ import { readComponents } from "./components.ts";
 import { DesignFiles } from "./design-files.ts";
 import { agreeOn, baselineMover } from "./design-system-files.ts";
 import { type EditFailure, EditService } from "./edit.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { TOOLS } from "./threads/agent-ways.ts";
 
 /** The document taken away between its reading and its rewriting: nothing follows into it. */
@@ -221,7 +221,7 @@ export class DesignMd extends Context.Service<
   static readonly layer = Layer.effect(
     DesignMd,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

@@ -19,7 +19,7 @@ import {
   DesignFiles,
   kindOf,
 } from "./services/design-files.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
@@ -71,7 +71,7 @@ const toldOnly = Layer.unwrap(
       DesignFiles.layerTest.pipe(
         Layer.provideMerge(
           Layer.mergeAll(
-            RepoPaths.layer({
+            ProjectPaths.layer({
               code: [REPOSITORY_CODE],
               designsDir: "designs",
               references: [],
@@ -218,7 +218,7 @@ describe("the designs' changes", () => {
             DesignFiles.layer.pipe(
               Layer.provideMerge(
                 Layer.mergeAll(
-                  RepoPaths.layer({
+                  ProjectPaths.layer({
                     code: [REPOSITORY_CODE],
                     designsDir: "designs",
                     references: [],
@@ -384,7 +384,7 @@ describe("a change to the designs from outside the editor", () => {
             DesignFiles.layer.pipe(
               Layer.provideMerge(
                 Layer.mergeAll(
-                  RepoPaths.layer({
+                  ProjectPaths.layer({
                     code: [REPOSITORY_CODE],
                     designsDir: "designs",
                     references: [],

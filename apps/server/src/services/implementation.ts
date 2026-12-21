@@ -67,7 +67,7 @@ import {
   withEdits,
 } from "./implementation-files.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { handoffCall } from "./threads/agent-ways.ts";
 
 /**
@@ -322,7 +322,7 @@ export class ImplementationService extends Context.Service<
   static readonly layer = Layer.effect(
     ImplementationService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const events = yield* EventBus;
       const fs = yield* FileSystem.FileSystem;
@@ -471,7 +471,7 @@ export class ImplementationService extends Context.Service<
 
       const hashFiles = (files: readonly string[]) =>
         Effect.forEach(files, (file) =>
-          fs.readFileString(path.resolve(paths.root, file)).pipe(
+          fs.readFileString(paths.absolute(file)).pipe(
             Effect.map((text) => [file, hashContent(text)] as const),
             Effect.orElseSucceed(() => [file, null] as const)
           )
@@ -725,7 +725,7 @@ export class ImplementationService extends Context.Service<
         if (files.length === 0) {
           return yield* new BadRequest({
             message:
-              "name the files that implement it, repository-relative: src/routes/orders.tsx",
+              "name the files that implement it, repository-relative or name:path in another code source: src/routes/orders.tsx, api:src/orders.ts",
           });
         }
         const waiting = faithful && ctx ? waitingOf(found.snapshot, ctx) : [];
@@ -742,7 +742,7 @@ export class ImplementationService extends Context.Service<
         const missing = hashes.filter(([, h]) => h === null).map(([f]) => f);
         if (missing.length > 0) {
           return yield* new BadRequest({
-            message: `not in the repository: ${missing.join(", ")}`,
+            message: `not in the project's code: ${missing.join(", ")}`,
           });
         }
         const binding: Binding = {

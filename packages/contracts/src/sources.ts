@@ -2,22 +2,84 @@ import { Schema } from "effect";
 import { NonEmptyString, RepoRelativePath } from "./base.ts";
 
 /**
- * A code source (ADR 0028): a folder of the project's code, `.` for the repository itself, with
- * the applications designs are built in and the folders of its components. Every path in it is
- * from the code source's own folder, and a stylesheet is a file there (`src/index.css`) or a
- * package's as it is imported (`@acme/ui/styles.css`).
+ * A code source (ADR 0028): a folder of the project's code, with the applications designs are
+ * built in and the folders of its components. The project's own repository is one (`.` for the
+ * repository itself); any other folder of this computer is another, named:
+ * - by its git `remote` when it is a repository with one: the settings file keeps the remote, and
+ *   each person keeps where their clone is in their layer, so a teammate without one sees it as not
+ *   on their computer;
+ * - by its `folder` alone when it has no remote: the person's alone, kept in their layer.
+ *
+ * Every path in it is from the code source's own folder, and a stylesheet is a file there
+ * (`src/index.css`) or a package's as it is imported (`@acme/ui/styles.css`).
  */
 export const CodeSource = Schema.Struct({
   /** The applications (packages), the first one the main one: imports resolve from it. */
   apps: Schema.Array(RepoRelativePath),
   /** Where the code's components are: a hint for the agents that implement (ADR 0015). */
   components: Schema.Array(RepoRelativePath),
-  /** The folder, from the repository's root: `.` is the repository itself. */
+  /**
+   * Where it is on this computer, absolute: for a code source outside the repository, the
+   * person's clone or folder. Never in the settings file; absent when it is not on this computer.
+   */
+  folder: Schema.optional(NonEmptyString),
+  /**
+   * What links (`api:src/routes/orders.tsx`), chats and Settings call a code source outside the
+   * repository; the repository's own has none.
+   */
+  name: Schema.optional(NonEmptyString),
+  /**
+   * The folder inside it, `.` for all of it: from the repository's root for the repository's own
+   * code, else from its clone or folder.
+   */
   path: RepoRelativePath,
+  /** The git remote everyone clones it from: the settings file names the code source by it. */
+  remote: Schema.optional(NonEmptyString),
   /** The stylesheets the code's tokens are in, which Sync reads and writes (ADR 0013). */
   stylesheets: Schema.Array(Schema.String),
 });
 export type CodeSource = typeof CodeSource.Type;
+
+/** Whether a code source is the project's own repository's, rather than a folder of its own. */
+export const inRepository = (code: CodeSource): boolean =>
+  code.name === undefined &&
+  code.remote === undefined &&
+  code.folder === undefined;
+
+const TRAILING_GIT_RE = /(\.git)?[/\\]*$/;
+const SEPARATORS_RE = /[/\\:]/;
+
+/**
+ * A name a code source outside the repository can have: letters, digits, `.`, `_` and `-`, two
+ * at least, so that a link (`api:src/routes/orders.tsx`) is never read as a drive (`C:`).
+ */
+export const CODE_SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]+$/;
+
+/** The last name of a remote or a folder: `git@github.com:acme/api.git` is `api`. */
+export const lastName = (where: string): string | undefined =>
+  where
+    .replace(TRAILING_GIT_RE, "")
+    .split(SEPARATORS_RE)
+    .findLast((part) => part !== "");
+
+/** What a code source outside the repository is called, in links, chats and Settings. */
+export const codeSourceName = (source: CodeSource): string | undefined => {
+  if (source.name !== undefined) {
+    return source.name;
+  }
+  const where = source.remote ?? source.folder;
+  return where === undefined ? undefined : lastName(where);
+};
+
+/** A code source as the team shares it: without the folder it is in on this computer. */
+export const withoutFolder = ({
+  folder: _folder,
+  ...source
+}: CodeSource): CodeSource => source;
+
+/** Whether a code source is the person's alone: a folder with no remote, kept in their layer. */
+export const isYours = (code: CodeSource): boolean =>
+  code.remote === undefined && code.folder !== undefined;
 
 /** The repository as a code source with nothing detected in it yet. */
 export const REPOSITORY_CODE: CodeSource = {
@@ -51,6 +113,10 @@ export type Reference = typeof Reference.Type;
  * it is cloned in.
  */
 export const YourLayerFile = Schema.Struct({
+  /** Where the person's clone of each shared code source is, by its remote. */
+  clones: Schema.optional(Schema.Record(Schema.String, NonEmptyString)),
+  /** The person's own code sources: folders with no remote. */
+  code: Schema.optional(Schema.Array(CodeSource)),
   references: Schema.optional(Schema.Array(Reference)),
 });
 export type YourLayerFile = typeof YourLayerFile.Type;
@@ -82,25 +148,59 @@ interface WithCode {
   readonly code: readonly CodeSource[];
 }
 
-/** Every application of the project, from the repository's root, the main one first. */
+/**
+ * The code sources in the project's repository: the ones the preview, Sync and the setup read.
+ * Code sources elsewhere are for chats (ADR 0028).
+ */
+const repositoryCode = (settings: WithCode): readonly CodeSource[] =>
+  settings.code.filter(inRepository);
+
+/** Every application in the project's repository, from its root, the main one first. */
 export const applicationsOf = (settings: WithCode): readonly string[] =>
-  settings.code.flatMap((code) => code.apps.map((app) => inCode(code, app)));
+  repositoryCode(settings).flatMap((code) =>
+    code.apps.map((app) => inCode(code, app))
+  );
 
 /** The main application, from the repository's root: what imports resolve from. */
 export const mainApplication = (settings: WithCode): string | undefined =>
   applicationsOf(settings)[0];
 
-/** Every folder of components of the project's code, from the repository's root. */
+/** Every folder of components in the project's repository, from its root. */
 export const componentDirsOf = (settings: WithCode): readonly string[] =>
-  settings.code.flatMap((code) =>
+  repositoryCode(settings).flatMap((code) =>
     code.components.map((dir) => inCode(code, dir))
   );
 
-/** Every stylesheet of the project's code, from the repository's root or as a package's. */
+/** Every stylesheet in the project's repository, from its root or as a package's. */
 export const codeStylesheetsOf = (settings: WithCode): readonly string[] =>
-  settings.code.flatMap((code) =>
+  repositoryCode(settings).flatMap((code) =>
     code.stylesheets.map((spec) => stylesheetIn(code, spec))
   );
+
+/**
+ * The project's code with `stylesheets` on the repository's code source, the one Sync reads: the
+ * first in the repository, or one made for them when there is none. Without stylesheets and
+ * without one, the code stays as it is: a project of designs only stays one (ADR 0028).
+ */
+export const withRepositoryStylesheets = (
+  code: readonly CodeSource[],
+  stylesheets: readonly string[]
+): CodeSource[] => {
+  const at = code.findIndex(inRepository);
+  if (at === -1) {
+    return stylesheets.length === 0
+      ? [...code]
+      : [{ ...REPOSITORY_CODE, stylesheets }, ...code];
+  }
+  return code.map((source, index) =>
+    index === at ? { ...source, stylesheets } : source
+  );
+};
+
+/** The stylesheets of the repository's code source, which the setup and Settings name. */
+export const repositoryStylesheets = (
+  code: readonly CodeSource[]
+): readonly string[] => code.find(inRepository)?.stylesheets ?? [];
 
 /**
  * Who gets the project, as its settings file says (ADR 0028):

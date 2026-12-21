@@ -51,7 +51,7 @@ import { messageOf } from "./document-file.ts";
 import { DocumentService } from "./documents.ts";
 import type { EditFailure } from "./edit.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { VariationsService } from "./variations.ts";
 import { WORKING_COPIES_DIR } from "./working-copies.ts";
 
@@ -212,7 +212,7 @@ export class VariationRounds extends Context.Service<
   static readonly layer = Layer.effect(
     VariationRounds,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const documents = yield* DocumentService;
       const variations = yield* VariationsService;
       const pages = yield* PagesService;

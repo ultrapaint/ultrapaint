@@ -7,7 +7,7 @@
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { CONFIG_FILE_NAMES } from "@ultrapaint/contracts/settings";
 import { Effect, type FileSystem } from "effect";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import type { AgentWays } from "./agent-ways.ts";
 
 const QUOTED_FACE_RE = /^\s*["']([^"']+)["']/;
@@ -57,7 +57,7 @@ const BESIDE_DESIGNS = new Set([
  */
 export const designsOnly = (fs: FileSystem.FileSystem) =>
   Effect.gen(function* () {
-    const { root, settings } = yield* RepoPaths;
+    const { root, settings } = yield* ProjectPaths;
     const [designs] = settings.designsDir.split("/");
     const there = yield* fs
       .readDirectory(root)

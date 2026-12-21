@@ -5,12 +5,14 @@ import {
   eventNames,
   UltrapaintRpcs,
 } from "@ultrapaint/contracts/rpc";
+import type { Settings } from "@ultrapaint/contracts/settings";
 import { Clock, Effect, FileSystem, type Stream } from "effect";
 import { AppLog } from "./app-log.ts";
 import { EventBus } from "./events.ts";
 import { lineOfKey } from "./line-of-key.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
 import { CodeEditor } from "./services/code-editor.ts";
+import { CodeSources } from "./services/code-sources.ts";
 import { CommentsService } from "./services/comments.ts";
 import { ComponentService } from "./services/components.ts";
 import { DesignMd } from "./services/design-md.ts";
@@ -30,9 +32,10 @@ import { PagesService } from "./services/pages.ts";
 import { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import { SetupSteps } from "./services/setup-steps.ts";
 import { SkillsService } from "./services/skills.ts";
@@ -56,6 +59,19 @@ const RECENT_LOG_LINES = 200;
 export const RpcHandlers = UltrapaintRpcs.toLayer(
   Effect.gen(function* () {
     const setup = yield* SetupService;
+    const codeSources = yield* CodeSources;
+    const settingsService = yield* SettingsService;
+    /** What the open project's settings answer; a request with no project open is refused. */
+    const withProject = <A, E>(
+      act: (settings: Settings) => Effect.Effect<A, E>
+    ): Effect.Effect<A, E | BadRequest> =>
+      Effect.flatMap(
+        settingsService.get,
+        (settings): Effect.Effect<A, E | BadRequest> =>
+          settings === null
+            ? Effect.fail(new BadRequest({ message: "No project is open." }))
+            : act(settings)
+      );
     const project = yield* ProjectManager;
     const open = yield* OpenProject;
     const events = yield* EventBus;
@@ -102,7 +118,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
     const implementation = open.service(ImplementationService);
     const variations = open.service(VariationsService);
     const rounds = open.service(VariationRounds);
-    const repoPaths = open.service(RepoPaths);
+    const projectPaths = open.service(ProjectPaths);
     const codeEditor = yield* CodeEditor;
     const fs = yield* FileSystem.FileSystem;
     const images = open.service(ProjectImages);
@@ -220,7 +236,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "editor.select": ({ nodes }) => selection.set(nodes),
       // A file of the repository in the person's code editor, at the line of a key (ADR 0016).
       "files.open": ({ at, path }) =>
-        repoPaths((paths) =>
+        projectPaths((paths) =>
           Effect.gen(function* () {
             const file = yield* paths.resolve(path);
             const text = yield* fs
@@ -290,6 +306,12 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
 
       "screenshots.deliver": (result) => screenshots.deliver(result),
 
+      "settings.cloneCode": ({ into, remote }) =>
+        withProject((settings) => codeSources.clone(remote, into, settings)),
+      "settings.codeSource": ({ folder }) =>
+        withProject((settings) => codeSources.propose(folder, settings)),
+      "settings.locateCode": ({ folder, remote }) =>
+        withProject((settings) => codeSources.locate(remote, folder, settings)),
       "settings.moveDesigns": ({ place }) => project.moveDesigns(place),
       "settings.persist": (input) => project.persist(input),
       "settings.planMove": ({ place }) => project.planMove(place),

@@ -39,7 +39,7 @@ import { makeWriteAtomic } from "../atomic-write.ts";
 import { makeStampedCache } from "../file-stamp.ts";
 import { agreeOn, baselineMover } from "./design-system-files.ts";
 import { EditService } from "./edit.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { ProjectStyleSystem } from "./style-system.ts";
 import { changesOf } from "./sync-engine.ts";
 import { codeAgreement, compareCode, designTokensOf } from "./sync-readings.ts";
@@ -115,7 +115,7 @@ export class CodeSide extends Context.Service<
   static readonly layer = Layer.effect(
     CodeSide,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const styleSystem = yield* ProjectStyleSystem;
       const edit = yield* EditService;
       const fs = yield* FileSystem.FileSystem;

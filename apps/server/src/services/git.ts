@@ -6,7 +6,7 @@ import { Context, Effect, FileSystem, Layer, Path, Semaphore } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { EventBus } from "../events.ts";
 import { runCommand } from "../process.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** Runs git and returns stdout and the exit code. Spawn failures surface as `CommandFailed`. */
 export const runGit = (
@@ -122,7 +122,7 @@ export class GitService extends Context.Service<
   static readonly layer = Layer.effect(
     GitService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const events = yield* EventBus;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

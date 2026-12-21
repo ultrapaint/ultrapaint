@@ -13,7 +13,7 @@ import { BadRequest } from "@ultrapaint/contracts/errors";
 import { Effect } from "effect";
 import { hashContent } from "../hash.ts";
 import { OpenProject } from "../project.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { SnapshotStore } from "./snapshot-store.ts";
 import { WorkingTree } from "./working-tree.ts";
 
@@ -36,14 +36,14 @@ export const makeSetupSnapshots = Effect.gen(function* () {
 
   /** The store keeps each project's setup apart: two projects may share a state directory. */
   const namespace = project.use(
-    Effect.map(RepoPaths, ({ root }) => `setup/${hashContent(root)}`)
+    Effect.map(ProjectPaths, ({ root }) => `setup/${hashContent(root)}`)
   );
 
   /** The project's files as they are, kept in the store. Answers the snapshot's id. */
   const snapshot = project
     .use(
       Effect.gen(function* () {
-        const paths = yield* RepoPaths;
+        const paths = yield* ProjectPaths;
         const files = yield* (yield* WorkingTree).files;
         return yield* store.record(yield* namespace, paths.root, files);
       })
@@ -109,7 +109,7 @@ export const makeSetupSnapshots = Effect.gen(function* () {
   const restore = (base: string, entries: readonly RestoreEntry[]) =>
     project.use(
       Effect.gen(function* () {
-        const paths = yield* RepoPaths;
+        const paths = yield* ProjectPaths;
         // Only files of the project: a path that leads out is refused before anything moves.
         yield* Effect.forEach(entries, (e) => paths.resolve(e.path), {
           discard: true,

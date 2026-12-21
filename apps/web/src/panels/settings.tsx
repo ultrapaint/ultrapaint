@@ -13,7 +13,10 @@ import {
 import type { SkillsConfig } from "@ultrapaint/contracts/skills";
 import {
   type FolderReference,
+  inRepository,
   REPOSITORY_CODE,
+  repositoryStylesheets,
+  withRepositoryStylesheets,
 } from "@ultrapaint/contracts/sources";
 import { tokensOfKind } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
@@ -82,7 +85,6 @@ import {
   ProjectFileRow,
   ReferencesGroup,
   withReference,
-  withStylesheets,
 } from "./settings-sources.tsx";
 
 const MISSING_DESIGNS_PREFIX = "Designs directory does not exist";
@@ -517,7 +519,11 @@ export const problemRow = (problem: string): ProblemRow | null => {
   if (problem.startsWith("Component directory")) {
     return "components";
   }
-  if (problem.startsWith("Code folder")) {
+  if (
+    problem.startsWith("Code folder") ||
+    problem.startsWith("Code source") ||
+    problem.startsWith("Two code sources")
+  ) {
     return "code";
   }
   if (problem.startsWith("Reference folder")) {
@@ -1080,8 +1086,26 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     );
   };
   const addRepository = () => {
-    change({ code: [REPOSITORY_CODE] }, "code", "now");
+    change({ code: [REPOSITORY_CODE, ...latest.current.code] }, "code", "now");
     detectNow();
+  };
+  /** Saves the code in a folder, as the server proposes it: the dialog stays open on what is wrong. */
+  const addCode = async (folder: string) => {
+    saver.flush();
+    const proposed = await api().request("settings.codeSource", { folder });
+    const next = {
+      ...latest.current,
+      code: [...latest.current.code, proposed],
+    };
+    const refused = await saveWith((now) => withIgnoredNow(next, now));
+    if (refused.length === 0) {
+      latest.current = next;
+      touched.current.add("code");
+      sent.current = withIgnoredNow(next);
+      setDraft(next);
+      setRefusal(null);
+    }
+    return refused;
   };
 
   const sources = (
@@ -1179,7 +1203,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       </Group>
       <CodeGroup
         action={
-          draft.repoPath && draft.code.length > 0 ? (
+          draft.repoPath && draft.code.some(inRepository) ? (
             <Button
               data-setting="detect"
               disabled={detecting}
@@ -1195,8 +1219,9 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         code={draft.code}
         invalid={invalid}
         message={messageAt}
+        onAddCode={addCode}
         onAddRepository={addRepository}
-        onChange={(code, at) => change({ code }, at, "later")}
+        onChange={(code, at, when = "later") => change({ code }, at, when)}
         onLeave={saver.flush}
         onRemove={removeCode}
         repoPath={draft.repoPath}
@@ -1219,13 +1244,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     <>
       {saved ? <DesignSystemSummary /> : null}
       <Group>
-        {draft.code.length === 0 ? (
-          <Row
-            description="The project has no code, so there is no stylesheet to read. Add the repository in Sources to read its own."
-            setting="stylesheets"
-            title="Stylesheets"
-          />
-        ) : (
+        {draft.code.some(inRepository) ? (
           <Row
             description="The Tailwind entry and its fonts. Sync reads and writes their tokens."
             htmlFor="settings-css"
@@ -1244,16 +1263,27 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
               id="settings-css"
               onChange={(stylesheets) =>
                 change(
-                  { code: withStylesheets(latest.current.code, stylesheets) },
+                  {
+                    code: withRepositoryStylesheets(
+                      latest.current.code,
+                      stylesheets
+                    ),
+                  },
                   "stylesheets",
                   "later"
                 )
               }
               onLeave={saver.flush}
               placeholder="src/index.css"
-              value={draft.code[0]?.stylesheets ?? []}
+              value={repositoryStylesheets(draft.code)}
             />
           </Row>
+        ) : (
+          <Row
+            description="The project has no code, so there is no stylesheet to read. Add the repository in Sources to read its own."
+            setting="stylesheets"
+            title="Stylesheets"
+          />
         )}
       </Group>
     </>

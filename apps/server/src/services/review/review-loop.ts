@@ -56,7 +56,7 @@ import { makeId } from "../../ids.ts";
 import { OpenProject } from "../../project.ts";
 import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { toldDesignSkillIn } from "../skills.ts";
 import { AgentConfigs } from "../threads/agent-configs.ts";
 import { agentWays } from "../threads/agent-ways.ts";
@@ -398,7 +398,7 @@ export class ReviewLoop extends Context.Service<
       const refused = new Map<string, PassedOver>();
 
       const currentPaths = project
-        .use(RepoPaths)
+        .use(ProjectPaths)
         .pipe(Effect.option, Effect.map(Option.getOrNull));
 
       const patchRound = (
@@ -565,7 +565,7 @@ export class ReviewLoop extends Context.Service<
        * is given only the pages they are on (ADR 0020). Whether a page's tree changed, too.
        */
       const lookAt = Effect.fn("ReviewLoop.lookAt")(function* (
-        paths: RepoPaths["Service"],
+        paths: ProjectPaths["Service"],
         threadId: string,
         since: number,
         checking: readonly RoundFinding[] | undefined

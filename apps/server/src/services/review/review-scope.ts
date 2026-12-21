@@ -17,7 +17,7 @@ import {
 import { isPageFile } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { makeWalk } from "../../fs-walk.ts";
-import type { RepoPaths } from "../repo-paths.ts";
+import type { ProjectPaths } from "../project-paths.ts";
 import { type Befores, makeTurnBefores } from "./turn-befores.ts";
 
 /** A page a round looks at: the nodes the turns touched on it, or none to look at it whole. */
@@ -95,7 +95,7 @@ export const makeRoundScope = Effect.fnUntraced(function* () {
    * the designs as it is, which the turns left as it was.
    */
   const sourcesOf = Effect.fnUntraced(function* (
-    paths: RepoPaths["Service"],
+    paths: ProjectPaths["Service"],
     befores: Befores
   ) {
     const files = yield* walk(paths.designsDir, {
@@ -119,7 +119,7 @@ export const makeRoundScope = Effect.fnUntraced(function* () {
    * its last round started.
    */
   return Effect.fn("ReviewLoop.scope")(function* (
-    paths: RepoPaths["Service"],
+    paths: ProjectPaths["Service"],
     threadId: string,
     since: number,
     files: readonly string[]

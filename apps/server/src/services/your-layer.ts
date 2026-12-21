@@ -1,6 +1,9 @@
+import type { Settings } from "@ultrapaint/contracts/settings";
 import {
+  isYours,
   PROJECTS_DIR,
   type Reference,
+  withoutFolder,
   YOUR_LAYER_FILE,
   YourLayerFile,
 } from "@ultrapaint/contracts/sources";
@@ -65,9 +68,47 @@ export const readableReferences = (
 const FOLDER_SAFE = /^[A-Za-z0-9_-]+$/;
 
 /**
+ * The settings with the person's layer over them (ADR 0028): their references, their own code
+ * sources after the shared ones, and each shared code source at their clone of it, or at none
+ * when they have none.
+ */
+export const overSettings = (
+  settings: Settings,
+  layer: YourLayerFile
+): Settings => ({
+  ...settings,
+  code: [
+    ...settings.code.map(withoutFolder).map((source) => {
+      const clone =
+        source.remote === undefined ? undefined : layer.clones?.[source.remote];
+      return clone === undefined ? source : { ...source, folder: clone };
+    }),
+    ...(layer.code ?? []),
+  ],
+  references: layer.references ?? [],
+});
+
+/** The person's layer in the settings: what `overSettings` put there, to keep. */
+export const layerOf = (settings: Settings): YourLayerFile => {
+  const clones = Object.fromEntries(
+    settings.code.flatMap((source) =>
+      source.remote !== undefined && source.folder !== undefined
+        ? [[source.remote, source.folder] as const]
+        : []
+    )
+  );
+  const code = settings.code.filter(isYours);
+  return {
+    ...(Object.keys(clones).length > 0 && { clones }),
+    ...(code.length > 0 && { code }),
+    ...(settings.references.length > 0 && { references: settings.references }),
+  };
+};
+
+/**
  * The person's layer over each project (ADR 0028): what is theirs alone for it, in their folder
- * under the project's id (`projects/<id>/you.json`), never in the settings file a team shares.
- * Today it holds their references.
+ * under the project's id (`projects/<id>/you.json`), never in the settings file a team shares:
+ * their references, their own code sources and where their clones are.
  */
 export const makeYourLayer = (
   fs: FileSystem.FileSystem,
@@ -78,34 +119,33 @@ export const makeYourLayer = (
   const fileOf = (id: string) =>
     path.join(userDir, PROJECTS_DIR, id, YOUR_LAYER_FILE);
 
-  /** The person's references for the project; none when they have kept none. Fails on a file it cannot read. */
-  const references = (id: string | undefined) =>
+  /** The person's layer over the project; empty when they have kept nothing. Fails on a file it cannot read. */
+  const read = (id: string | undefined) =>
     Effect.gen(function* () {
       if (id === undefined || !FOLDER_SAFE.test(id)) {
-        return [] as readonly Reference[];
+        return {} as YourLayerFile;
       }
       const file = fileOf(id);
       if (!(yield* fs.exists(file))) {
-        return [] as readonly Reference[];
+        return {} as YourLayerFile;
       }
-      const layer = yield* decodeLayer(yield* fs.readFileString(file));
-      return layer.references ?? [];
+      return yield* decodeLayer(yield* fs.readFileString(file));
     });
 
-  /** Keeps the person's references for the project; a layer never written stays unwritten while there are none. */
-  const keep = (id: string, kept: readonly Reference[]) =>
+  /** Keeps the person's layer over the project; a layer never written stays unwritten while it is empty. */
+  const keep = (id: string, kept: YourLayerFile) =>
     Effect.gen(function* () {
       if (!FOLDER_SAFE.test(id)) {
         return;
       }
       const file = fileOf(id);
-      if (kept.length === 0 && !(yield* fs.exists(file))) {
+      if (Object.keys(kept).length === 0 && !(yield* fs.exists(file))) {
         return;
       }
-      const encoded = yield* encodeLayer({ references: kept });
-      // Only the person reads their layer: it may say where their folders are.
+      const encoded = yield* encodeLayer(kept);
+      // Only the person reads their layer: it says where their folders are.
       yield* writeAtomic(file, configText(encoded), { mode: 0o600 });
     });
 
-  return { keep, references };
+  return { keep, read };
 };

@@ -22,6 +22,7 @@ import {
 import { CanvasFiles } from "./services/canvas-files.ts";
 import { CodeEditor } from "./services/code-editor.ts";
 import { CodeSide } from "./services/code-side.ts";
+import { CodeSources } from "./services/code-sources.ts";
 import { CommentsService } from "./services/comments.ts";
 import { ComponentService } from "./services/components.ts";
 import { DesignFiles } from "./services/design-files.ts";
@@ -46,8 +47,8 @@ import { PagesService } from "./services/pages.ts";
 import { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { SettingsService } from "./services/settings.ts";
@@ -83,7 +84,7 @@ type AgentRequirements = ProjectRequirements | OpenProject | SettingsService;
 type DesignFilesLayer = Layer.Layer<
   DesignFiles,
   never,
-  RepoPaths | ProjectRequirements
+  ProjectPaths | ProjectRequirements
 >;
 
 /**
@@ -172,7 +173,7 @@ export const projectLayer = (
     Layer.provideMerge(ProjectStyleSystem.layer),
     // The project's images, its icon's among them (ADR 0005).
     Layer.provideMerge(ProjectImages.layer),
-    Layer.provideMerge(RepoPaths.layer(settings))
+    Layer.provideMerge(ProjectPaths.layer(settings))
   );
 
 /**
@@ -189,6 +190,8 @@ export const Foundation = ProfileService.layer.pipe(
   // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
   Layer.provideMerge(RemoteFiles.layer),
   Layer.provideMerge(SettingsService.layer),
+  // Code sources outside the repository: what a folder is as one, Clone and Locate… (ADR 0028).
+  Layer.provideMerge(CodeSources.layer),
   Layer.provideMerge(SetupService.layer),
   Layer.provideMerge(Storage.layer),
   Layer.provideMerge(AppLog.layer),

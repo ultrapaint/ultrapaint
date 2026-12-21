@@ -57,7 +57,7 @@ import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
 import { FigmaBaseline } from "./figma-baseline.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { ProjectStyleSystem } from "./style-system.ts";
 
 /**
@@ -219,7 +219,7 @@ export class DesignSystemService extends Context.Service<
   static readonly layer = Layer.effect(
     DesignSystemService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const journal = yield* EditService;
       const code = yield* CodeSide;
       const designMd = yield* DesignMd;

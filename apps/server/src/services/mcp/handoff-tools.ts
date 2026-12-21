@@ -267,7 +267,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
     ) {
       if (!files) {
         return yield* missing(
-          "name the files that implement it in files, repository-relative, or files [] where no code draws it"
+          "name the files that implement it in files, repository-relative or name:path in another code source, or files [] where no code draws it"
         );
       }
       const item = yield* reported(

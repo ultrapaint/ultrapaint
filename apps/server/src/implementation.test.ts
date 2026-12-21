@@ -1,8 +1,13 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, Fiber, FileSystem, Stream } from "effect";
 import { EventBus } from "./events.ts";
-import { OpenProject, type ProjectServices } from "./project.ts";
+import {
+  OpenProject,
+  ProjectManager,
+  type ProjectServices,
+} from "./project.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { ProjectFixture, withProject } from "./testing/project.ts";
 
@@ -137,6 +142,66 @@ describe("the implementation list", () => {
         assert.deepStrictEqual(
           [...(yield* Fiber.join(heard))],
           ["ready", "draft"]
+        );
+      })
+    )
+  );
+
+  it.effect(
+    "links a design to files of another code source by its name, and sees them change",
+    () =>
+      withProject({ files: { [`designs/${ABOUT}`]: pageSaying("About") } })(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const { settings } = yield* ProjectFixture;
+          const api = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+          yield* fs.writeFileString(path.join(api, "orders.ts"), "one\n");
+          const saved = yield* (yield* ProjectManager).set({
+            ...settings,
+            code: [
+              ...settings.code,
+              { ...REPOSITORY_CODE, folder: api, name: "api" },
+            ],
+          });
+          assert.deepStrictEqual(saved.problems, []);
+
+          const marked = yield* implementation((s) =>
+            s.mark(ABOUT, [path.join(api, "orders.ts"), "ui/button.tsx"])
+          );
+          assert.deepStrictEqual(marked.files, [
+            "api:orders.ts",
+            "ui/button.tsx",
+          ]);
+
+          yield* fs.writeFileString(path.join(api, "orders.ts"), "two\n");
+          const { items } = yield* implementation((s) => s.list);
+          assert.deepStrictEqual(
+            items.find((item) => item.target === ABOUT)?.changedFiles,
+            ["api:orders.ts"]
+          );
+        })
+      )
+  );
+
+  it.effect("refuses a file that leaves the code source it names", () =>
+    withProject({ files: { [`designs/${ABOUT}`]: pageSaying("About") } })(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { settings } = yield* ProjectFixture;
+        const api = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        yield* (yield* ProjectManager).set({
+          ...settings,
+          code: [
+            ...settings.code,
+            { ...REPOSITORY_CODE, folder: api, name: "api" },
+          ],
+        });
+        const across = yield* Effect.flip(
+          implementation((s) => s.mark(ABOUT, ["api:../elsewhere.ts"]))
+        );
+        assert.strictEqual(
+          across.message,
+          "path escapes api: api:../elsewhere.ts"
         );
       })
     )

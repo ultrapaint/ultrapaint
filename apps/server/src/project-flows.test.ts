@@ -13,7 +13,7 @@ import { FigmaImportService } from "./services/figma-import.ts";
 import { GitService } from "./services/git.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { PagesService } from "./services/pages.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { writeComponentFile } from "./testing/components.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
@@ -274,7 +274,7 @@ describe("flows in the services", () => {
           const project = yield* OpenProject;
           const components = project.service(ComponentService);
           const documents = project.service(DocumentService);
-          const designsDir = yield* project.service(RepoPaths)((p) =>
+          const designsDir = yield* project.service(ProjectPaths)((p) =>
             Effect.succeed(p.designsDir)
           );
           yield* writeComponentFile(designsDir, {

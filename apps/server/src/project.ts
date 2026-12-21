@@ -20,8 +20,10 @@ import {
   type DesignsMove,
   type DesignsMoved,
   type DesignsPlace,
+  inRepository,
   type ProjectFile,
-  REPOSITORY_CODE,
+  repositoryStylesheets,
+  withRepositoryStylesheets,
 } from "@ultrapaint/contracts/sources";
 import {
   Context,
@@ -70,7 +72,7 @@ import type { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
 import { projectFileOf } from "./services/project-file.ts";
 import { ProjectImages, projectName } from "./services/project-images.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import type { Screenshots } from "./services/screenshots.ts";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
@@ -103,7 +105,7 @@ export type ProjectServices =
   | PagePngs
   | ProjectImages
   | ProjectStyleSystem
-  | RepoPaths
+  | ProjectPaths
   | PagesService
   | PatternService
   | SkillsService
@@ -351,7 +353,7 @@ export class ProjectManager extends Context.Service<
         const projectFacts = Effect.fnUntraced(function* (
           saved: Settings | null
         ) {
-          const paths = yield* RepoPaths;
+          const paths = yield* ProjectPaths;
           const images = yield* ProjectImages;
           const shownWith = saved ?? paths.settings;
           const name = projectName(shownWith, paths.root);
@@ -675,18 +677,15 @@ export class ProjectManager extends Context.Service<
             return { problems: ["no folder is open to set up"] };
           }
           const designsDir = change.designsDir?.trim() || settings.designsDir;
-          const [first = REPOSITORY_CODE, ...others] = settings.code;
           const stylesheet =
-            change.stylesheet?.trim() ?? first.stylesheets[0] ?? "";
-          // The setup names the stylesheet of the first code source, the repository's. A project of
-          // designs only stays one unless the setup names a stylesheet (ADR 0028).
-          const code =
-            settings.code.length === 0 && !stylesheet
-              ? []
-              : [
-                  { ...first, stylesheets: stylesheet ? [stylesheet] : [] },
-                  ...others,
-                ];
+            change.stylesheet?.trim() ??
+            repositoryStylesheets(settings.code)[0] ??
+            "";
+          // The setup names the stylesheet of the repository's code source (ADR 0028).
+          const code = withRepositoryStylesheets(
+            settings.code,
+            stylesheet ? [stylesheet] : []
+          );
           const next: Settings = { ...settings, code, designsDir };
           const made = yield* setup
             .createDesigns({ designsDir, repoPath: settings.repoPath })
@@ -880,7 +879,11 @@ export class ProjectManager extends Context.Service<
               }
               const next: Settings = {
                 ...settings,
-                code: plan.dropsCode ? [] : settings.code,
+                // Only the repository's code sources leave with it: the others are named by
+                // their remote or folder, wherever the project is.
+                code: plan.dropsCode
+                  ? settings.code.filter((source) => !inRepository(source))
+                  : settings.code,
                 designsDir: plan.designsDir,
                 id: plan.id,
                 repoPath: plan.repoPath,

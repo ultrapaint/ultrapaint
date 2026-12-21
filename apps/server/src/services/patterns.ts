@@ -31,7 +31,7 @@ import { EventBus } from "../events.ts";
 import { DesignFiles } from "./design-files.ts";
 import { type EditFailure, EditService } from "./edit.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** Every pattern file of a designs directory, read, in its name's order. */
 export const readPatterns = (designsDir: string) =>
@@ -94,7 +94,7 @@ export class PatternService extends Context.Service<
   static readonly layer = Layer.effect(
     PatternService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const events = yield* EventBus;
       const pages = yield* PagesService;

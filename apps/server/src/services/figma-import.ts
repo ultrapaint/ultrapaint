@@ -63,7 +63,7 @@ import { DesignSystemService } from "./design-system.ts";
 import { decodePage } from "./document-file.ts";
 import type { EditFailure } from "./edit.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 import { TOOLS } from "./threads/agent-ways.ts";
 
@@ -265,7 +265,7 @@ export class FigmaImportService extends Context.Service<
     FigmaImportService,
     Effect.gen(function* () {
       const storage = yield* Storage;
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const { catalogue } = yield* ComponentService;
       const designSystem = yield* DesignSystemService;
       const code = yield* CodeSide;

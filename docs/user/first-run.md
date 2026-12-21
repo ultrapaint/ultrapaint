@@ -18,6 +18,13 @@ When the repository cannot be read for settings, the panels say **No folder open
 folder…** opens **Settings** › **Sources**, where **Detect again**, over **Code**, fills in the
 applications and component folders from what it finds.
 
+Code in other folders, an API in a repository of its own or a folder of yours, is added with
+**Add code**, over **Code**. A git repository is added for everyone by its remote, and each
+person's clone stays theirs: a teammate who has none sees it **Not on this computer**, with
+**Clone** to make one and **Locate…** to point at the one they have. Any other folder is yours
+alone, marked **Only you**. Chats are told each one and may change it as they change the
+repository; a link to its files names it first, as `api:src/routes/orders.tsx`.
+
 Only Tailwind v4 is read today: the tokens are its `@theme`. Settings says so under
 **Stylesheets** when it cannot read yours. Styling is a separate adapter from the framework, so
 StyleX or Emotion would be another one, not a rewrite ([ADR 0013](../adr/0013-the-design-system-holds-the-values-as-tokens.md)).

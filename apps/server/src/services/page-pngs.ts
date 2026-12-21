@@ -19,7 +19,7 @@ import { readPngText, withPngText } from "../png-text.ts";
 import { DesignSystemService } from "./design-system.ts";
 import { DocumentService } from "./documents.ts";
 import { PagesService } from "./pages.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Screenshots } from "./screenshots.ts";
 
 /** The text chunk a page's PNG says what it was drawn from in. */
@@ -81,7 +81,7 @@ export class PagePngs extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const pages = yield* PagesService;
       const documents = yield* DocumentService;
       const designSystem = yield* DesignSystemService;

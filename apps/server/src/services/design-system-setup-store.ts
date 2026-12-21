@@ -18,7 +18,7 @@ import { makeWriteAtomic } from "../atomic-write.ts";
 import { EventBus } from "../events.ts";
 import { hashContent } from "../hash.ts";
 import { OpenProject } from "../project.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 
 const SetupJson = Schema.fromJsonString(DesignSystemSetup);
@@ -63,7 +63,7 @@ export const makeSetupStore = Effect.gen(function* () {
   /** The open project's own directory in the state: one setup per repository. */
   const dir = project.use(
     Effect.gen(function* () {
-      const { root } = yield* RepoPaths;
+      const { root } = yield* ProjectPaths;
       return path.join(
         yield* storage.stateDir,
         "design-system-setup",

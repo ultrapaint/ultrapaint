@@ -24,7 +24,7 @@ import { connectHost, ServerConfig } from "../../config.ts";
 import { ListenPort } from "../../listen-port.ts";
 import { readPngText, withPngText } from "../../png-text.ts";
 import { PagesService } from "../pages.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { type ScreenshotFailure, Screenshots } from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { type Given, makeLookup, type Where } from "./lookup.ts";
@@ -281,7 +281,7 @@ export const screenshotTool = Effect.gen(function* () {
   ) {
     yield* themesKnown([theme]);
     const screens = yield* screensAsked(width, given, theme);
-    const paths = yield* reported(project.use(RepoPaths));
+    const paths = yield* reported(project.use(ProjectPaths));
     /** Where a file of `saveTo` goes, refused outside the repository. */
     const inFolder = (name: string) =>
       paths

@@ -47,7 +47,7 @@ import { hashContent, toPosix } from "../hash.ts";
 import { COMMENTS_FILE } from "./comments-file.ts";
 import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { IGNORED_DIRS } from "./pages-layout.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** What a file of the designs can be, as the modules that own each kind know it. */
 export const DESIGN_KINDS = [
@@ -188,7 +188,7 @@ export class DesignFiles extends Context.Service<
     DesignFiles,
     Effect.gen(function* () {
       const { comings, reportRead, service } = yield* makeDesignFiles;
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = paths.designsDir;
@@ -312,7 +312,7 @@ export class DesignFiles extends Context.Service<
 
 /** The adapters' common part: what is told, deduplicated, classified and published. */
 const makeDesignFiles = Effect.gen(function* () {
-  const paths = yield* RepoPaths;
+  const paths = yield* ProjectPaths;
   const events = yield* EventBus;
   const path = yield* Path.Path;
   const changed = yield* Effect.acquireRelease(

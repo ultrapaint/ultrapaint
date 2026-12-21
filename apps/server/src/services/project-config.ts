@@ -3,13 +3,14 @@ import {
   type ProjectConfig,
   type Settings,
 } from "@ultrapaint/contracts/settings";
+import { isYours, withoutFolder } from "@ultrapaint/contracts/sources";
 import type { Path } from "effect";
 import { toPosix } from "../hash.ts";
 
 /**
  * Resolves what a configuration file says against the directory it lives in. The code it named
- * in the old form is read as the repository's code source (ADR 0028); the references are the
- * person's, from their layer, never the file's.
+ * in the old form is read as the repository's code source (ADR 0028); the references, and where
+ * each code source is on this computer, are the person's, from their layer, never the file's.
  */
 export const toSettings = (
   path: Path.Path,
@@ -27,7 +28,8 @@ export const toSettings = (
   } = config;
   return {
     ...rest,
-    code: codeOf(config),
+    // Where a code source is on this computer is the person's, from their layer, never the file's.
+    code: codeOf(config).map(withoutFolder),
     references: [],
     repoPath: path.resolve(baseDir, repoPath ?? "."),
   };
@@ -43,7 +45,7 @@ export const toConfig = (
   baseDir: string,
   options: { readonly relative: boolean; readonly schema?: string | undefined }
 ): ProjectConfig => {
-  const { references: _references, repoPath, ...rest } = settings;
+  const { code, references: _references, repoPath, ...rest } = settings;
   const relative = toPosix(path.relative(baseDir, repoPath));
   let written: string | undefined = repoPath;
   if (options.relative) {
@@ -52,6 +54,8 @@ export const toConfig = (
   return {
     ...(options.schema ? { $schema: options.schema } : {}),
     ...rest,
+    // The person's own code sources, and where they keep the shared ones, are their layer's.
+    code: code.filter((source) => !isYours(source)).map(withoutFolder),
     ...(written === undefined ? {} : { repoPath: written }),
   };
 };

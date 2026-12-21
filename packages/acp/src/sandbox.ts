@@ -20,6 +20,11 @@ interface SandboxPolicy {
   /** The agent's own directories: its login, its sessions, its state. Read and written. */
   readonly agentDirs: readonly string[];
   /**
+   * The project's other folders of code, outside the repository (ADR 0028): the user's work too,
+   * read and written like it, each with its `.git` in `readOnly`.
+   */
+  readonly codeRoots?: readonly string[] | undefined;
+  /**
    * Directories blanked like the home directory, and let back only where `reads` names something
    * inside them: the user's runtime directory, where the session bus, the user's systemd and the
    * keyring listen. A socket on a read-only mount still answers, and any of those would run a
@@ -115,12 +120,13 @@ export const outermost = (paths: readonly string[]): string[] => {
 
 /**
  * A Seatbelt profile: reads are open except under the home directory, writes are closed except
- * the repository, the agent's own directories, the caches and the temporary directories.
- * Network is not restricted — an agent talks to its model.
+ * the repository and the other folders of code, the agent's own directories, the caches and the
+ * temporary directories. Network is not restricted — an agent talks to its model.
  */
 export const seatbeltProfile = (policy: SandboxPolicy): string => {
   const writable = outermost([
     policy.root,
+    ...(policy.codeRoots ?? []),
     policy.tmpDir,
     ...policy.agentDirs,
     ...policy.scratch,
@@ -158,6 +164,7 @@ export const seatbeltProfile = (policy: SandboxPolicy): string => {
 export const bubblewrapArgs = (policy: SandboxPolicy): string[] => {
   const writable = outermost([
     policy.root,
+    ...(policy.codeRoots ?? []),
     ...policy.agentDirs,
     ...policy.scratch,
   ]);

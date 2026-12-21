@@ -39,7 +39,7 @@ import { CodeSide } from "./code-side.ts";
 import { DesignSystemService } from "./design-system.ts";
 import { DesignSystemSetupService } from "./design-system-setup.ts";
 import { FigmaImportService } from "./figma-import.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import {
   changesOf,
   matchEntries,
@@ -167,7 +167,7 @@ export class DesignSystemSyncService extends Context.Service<
 
       const read = project.use(
         Effect.gen(function* () {
-          const paths = yield* RepoPaths;
+          const paths = yield* ProjectPaths;
           const { settings } = paths;
           const code = yield* CodeSide;
           const state = yield* (yield* DesignSystemService).get;
@@ -231,7 +231,7 @@ export class DesignSystemSyncService extends Context.Service<
       const watching = yield* FiberHandle.make<void, never>();
       const codeDirs = project.use(
         Effect.gen(function* () {
-          const paths = yield* RepoPaths;
+          const paths = yield* ProjectPaths;
           const source = yield* (yield* CodeSide).tokens;
           return [
             ...new Set(

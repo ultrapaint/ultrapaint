@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { RepoRelativePath } from "./base.ts";
 import { DEFAULT_DESIGNS_DIR, type Settings } from "./settings.ts";
-import { CodeSource } from "./sources.ts";
+import { CodeSource, inRepository } from "./sources.ts";
 import { StyleSystemId } from "./tokens.ts";
 
 /** A package of the repository that holds the application: a hint for the agents that implement. */
@@ -135,7 +135,9 @@ export const applySuggestions = (
         path: ".",
         stylesheets: css ? [css] : [],
       },
-      ...settings.code.filter((source) => source.path !== "."),
+      ...settings.code.filter(
+        (source) => !(inRepository(source) && source.path === ".")
+      ),
     ],
     designsDir,
     ...(found.styleSystem && { styleSystem: found.styleSystem }),

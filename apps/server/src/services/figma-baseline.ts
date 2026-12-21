@@ -8,7 +8,7 @@ import { SyncBaseline } from "@ultrapaint/contracts/sync";
 import { Context, Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { makeWriteAtomic } from "../atomic-write.ts";
 import { hashContent } from "../hash.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 
 const BaselineJson = Schema.fromJsonString(SyncBaseline);
@@ -29,7 +29,7 @@ export class FigmaBaseline extends Context.Service<
   static readonly layer = Layer.effect(
     FigmaBaseline,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const storage = yield* Storage;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
