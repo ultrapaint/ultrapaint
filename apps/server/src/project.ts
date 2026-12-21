@@ -37,6 +37,7 @@ import type { CommentsService } from "./services/comments.ts";
 import type { ComponentService } from "./services/components.ts";
 import { DESIGN_KINDS, DesignFiles } from "./services/design-files.ts";
 import type { DesignMd } from "./services/design-md.ts";
+import type { DesignSkill } from "./services/design-skill.ts";
 import type { DesignSystemService } from "./services/design-system.ts";
 import type { DesignTargets } from "./services/design-targets.ts";
 import type { DocumentService } from "./services/documents.ts";
@@ -98,6 +99,7 @@ export type ProjectServices =
 export type ProjectRequirements =
   | AppLog
   | ChildProcessSpawner.ChildProcessSpawner
+  | DesignSkill
   | EventBus
   | FileSystem.FileSystem
   | Path.Path

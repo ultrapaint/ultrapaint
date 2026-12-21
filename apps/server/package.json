@@ -8,8 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.ts",
-    "dev": "tsx watch --clear-screen=false src/bin.ts",
-    "skills": "node scripts/skills.ts",
+    "dev": "tsx watch --clear-screen=false --include '../../skills/ultrapaint/**/*.md' --include 'src/skills/editor/**/*.md' src/bin.ts",
     "start": "tsx src/bin.ts",
     "test": "vitest run --maxWorkers=50% --reporter=default --reporter=./src/testing/skips-reporter.ts",
     "typecheck": "tsc --noEmit"

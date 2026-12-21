@@ -30,6 +30,6 @@ sits outside it and everything inside it is for the agent that uses the skill.
 
 ## Changing it
 
-After an edit here or in `apps/server/src/skills/editor/`, run `pnpm -F @ultrapaint/server skills`:
-it writes the skill into `apps/server/src/skills/design.generated.ts`, and a test fails while the
-two differ.
+The server reads this folder when it starts (ADR 0022). `pnpm dev` restarts it on an edit here,
+the server's build copies the folder beside its bundle, and `ULTRAPAINT_SKILL_DIR=<folder>` has
+an editor read another skill folder in its place, to try a change in a running editor.

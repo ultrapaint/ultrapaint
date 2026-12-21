@@ -7,25 +7,29 @@ the editor can follow every step.
 
 ## One skill, the tool's own, on by default
 
-The skill is built into the server from `skills/ultrapaint/` and told from there whether or not a
-copy is in the repository; `skills.disabled: ["ultrapaint"]` turns it off as one. No project file
-replaces or extends a part of it: a product's own choices are DESIGN.md's (ADR 0014). The tool's
-procedures (which tools, in which order) stay task prompts in the server; the skill holds the
-judgement they share with an agent outside the editor.
+The server reads the skill's files once at startup, before it serves anything or `ultrapaint mcp`
+answers, and tells it from there whether or not a copy is in the repository; `skills.disabled:
+["ultrapaint"]` turns it off as one. The server's build copies `skills/ultrapaint/` beside its
+bundle, and the server reads that copy, or the checkout's when it runs from its sources;
+`ULTRAPAINT_SKILL_DIR` points it at another skill folder. A skill it cannot read (no `SKILL.md`, a
+reference in both folders below) stops it at start, naming the folder (`DesignSkill`,
+`apps/server/src/services/design-skill.ts`). No project file replaces or extends a part of it: a
+product's own choices are DESIGN.md's (ADR 0014). The tool's procedures (which tools, in which
+order) stay task prompts in the server; the skill holds the judgement they share with an agent
+outside the editor.
 
 ## The editor's own references
 
-A reference that only an editor task follows lives beside the server's skill module, in
-`apps/server/src/skills/editor/`, and is added to the skill the editor tells, writes to its cache
-and serves over MCP. `skills/ultrapaint/`, the skill published as the folder is, has none of them
-and never names them, and `skills.install` leaves them out of the copy it writes into a
+A reference that only an editor task follows lives in `apps/server/src/skills/editor/`, shipped
+beside the bundle as `skills/editor/`, and is added to the skill the editor tells, writes to its
+cache and serves over MCP. `skills/ultrapaint/`, the skill published as the folder is, has none of
+them and never names them, and `skills.install` leaves them out of the copy it writes into a
 repository. The one there is `system/figma.md`, how a Figma file's variables, styles and components
 are matched to roles: `/import-figma` and `/sync figma` bring the file in, an editor thread's
 briefing names the reference beside them, and the same tasks taken as MCP prompts name it at
-`skill://ultrapaint/references/system/figma.md`. So the published skill reads only the product,
-its code and the pictures given, and an agent outside the editor builds a design system from those.
-A file in both folders stops `pnpm -F @ultrapaint/server skills` and fails the test that compares
-the generated module with its sources.
+`skill://ultrapaint/references/system/figma.md`. So the published skill reads only the product, its
+code and the pictures given, and an agent outside the editor builds a design system from those. A
+file in both folders stops the server at start and fails its build.
 
 ## Every rule is in the core, and depth is opened by kind
 

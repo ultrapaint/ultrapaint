@@ -35,6 +35,7 @@ import { EventBus } from "../events.ts";
 import { ListenPort } from "../listen-port.ts";
 import { OpenProject, type ProjectServices } from "../project.ts";
 import { DesignFiles } from "../services/design-files.ts";
+import { DesignSkill } from "../services/design-skill.ts";
 import { EditService } from "../services/edit.ts";
 import { History } from "../services/history.ts";
 import { RepoPaths } from "../services/repo-paths.ts";
@@ -333,7 +334,10 @@ export const threadTest = (
         Layer.provideMerge(Layer.succeed(ThreadFixture, { home, repo }))
       );
     })
-  ).pipe(Layer.provideMerge(NodeServices.layer));
+  ).pipe(
+    Layer.provideMerge(DesignSkill.layerTest),
+    Layer.provideMerge(NodeServices.layer)
+  );
 
 /** What a test does to a thread, through its session, as the server's handlers do. */
 export const onThread = <A, E>(

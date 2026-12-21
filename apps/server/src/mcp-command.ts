@@ -47,6 +47,7 @@ import {
   withFolder,
 } from "./mcp-relay.ts";
 import { liveRun } from "./run-file.ts";
+import { DesignSkill } from "./services/design-skill.ts";
 import { MCP_PATH } from "./services/mcp/access.ts";
 import { decodeKeptTools, KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
 import {
@@ -55,7 +56,8 @@ import {
   MCP_SERVER_INFO,
 } from "./services/mcp/route.ts";
 import {
-  designSkillResult,
+  type DesignSkillResult,
+  designSkillResultOf,
   SKILLS_CAPABILITY,
 } from "./services/mcp/skill-manifest.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
@@ -204,7 +206,9 @@ export const answerWithoutProject = (
   line: string,
   why: string,
   /** The tools a server listed last, kept in the user's directory; nothing before any did. */
-  tools: KeptTools | undefined
+  tools: KeptTools | undefined,
+  /** The answers about the design skill this command read at its start (`designSkillResultOf`). */
+  designSkill: DesignSkillResult
 ) => {
   const request = decodeRequest(line);
   if (Option.isNone(request)) {
@@ -243,7 +247,7 @@ export const answerWithoutProject = (
     case "prompts/list":
       return result({ prompts: [] });
     default: {
-      const skill = designSkillResult(method, params?.uri);
+      const skill = designSkill(method, params?.uri);
       if (skill !== undefined) {
         return result(skill);
       }
@@ -462,6 +466,7 @@ const relayStdio = Effect.fnUntraced(function* (
 ) {
   const stdio = yield* Stdio.Stdio;
   const fs = yield* FileSystem.FileSystem;
+  const designSkill = designSkillResultOf(yield* DesignSkill);
   const path = yield* Path.Path;
   const cwd = process.cwd();
   const userHome = process.env.HOME || homedir();
@@ -581,7 +586,9 @@ const relayStdio = Effect.fnUntraced(function* (
         Effect.ignore
       ),
     withoutProject: (text, why) =>
-      Effect.map(keptTools, (tools) => answerWithoutProject(text, why, tools)),
+      Effect.map(keptTools, (tools) =>
+        answerWithoutProject(text, why, tools, designSkill)
+      ),
   });
 
   yield* stdio.stdin.pipe(

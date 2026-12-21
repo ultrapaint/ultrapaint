@@ -54,6 +54,7 @@ import { AppLog } from "../../app-log.ts";
 import { ServerConfig } from "../../config.ts";
 import { makeId } from "../../ids.ts";
 import { OpenProject } from "../../project.ts";
+import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
 import { RepoPaths } from "../repo-paths.ts";
 import { AgentConfigs } from "../threads/agent-configs.ts";
@@ -68,6 +69,7 @@ import {
   findingsPrompt,
   type PageView,
   reviewerPrompt,
+  reviewerRulesOf,
   type SecondLook,
 } from "./review-prompts.ts";
 import {
@@ -364,6 +366,7 @@ export class ReviewLoop extends Context.Service<
       const findingsLog = yield* makeFindingsLog();
       const profile = yield* ProfileService;
       const briefing = yield* ProjectBriefing;
+      const rules = reviewerRulesOf(yield* DesignSkill);
       const newItemId = makeId("item");
 
       /** The pages each thread's turns changed since its last round. */
@@ -1022,6 +1025,7 @@ export class ReviewLoop extends Context.Service<
           const parts = partsOf(review.views).map((pages): Part => {
             const files = pages.map((p) => p.file);
             const prompt = reviewerPrompt(
+              rules,
               review.request,
               pages,
               review.productChoices,

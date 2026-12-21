@@ -35,16 +35,22 @@ import {
 import { KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
 import { MCP_INSTRUCTIONS } from "./services/mcp/route.ts";
 import {
+  designSkillResultOf,
   SKILLS_CAPABILITY,
   SKILLS_EXTENSION,
 } from "./services/mcp/skill-manifest.ts";
-import { skillFiles } from "./skills/index.ts";
+import { designSkillOf } from "./skills/index.ts";
+import { CHECKOUT_SKILL, readSkillSource } from "./skills/source.ts";
 import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
 import { askMcp } from "./testing/mcp.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 const STATELESS = "2026-07-28";
+
+/** The checkout's design skill, read once, as `ultrapaint mcp` reads it when it starts. */
+const checkoutSkill = designSkillOf(readSkillSource(CHECKOUT_SKILL));
+const designSkill = designSkillResultOf(checkoutSkill);
 
 const line = (message: Record<string, unknown>) =>
   JSON.stringify({ jsonrpc: "2.0", ...message });
@@ -108,7 +114,9 @@ const relayTo = (
           yield* Deferred.succeed(firstListed, kept);
         }),
       withoutProject: (text, why) =>
-        Effect.succeed(answerWithoutProject(text, why, options.kept)),
+        Effect.succeed(
+          answerWithoutProject(text, why, options.kept, designSkill)
+        ),
     });
     const answers = Effect.map(Ref.get(said), (lines) =>
       lines.map((text) => JSON.parse(text) as Record<string, unknown>)
@@ -977,7 +985,9 @@ describe("the server a project's calls reach (ADR 0003)", () => {
 describe("in a folder with no project", () => {
   const why = "No Ultrapaint project in /somewhere";
   const answered = (request: Record<string, unknown>, tools?: KeptTools) =>
-    JSON.parse(answerWithoutProject(line(request), why, tools) ?? "{}");
+    JSON.parse(
+      answerWithoutProject(line(request), why, tools, designSkill) ?? "{}"
+    );
 
   it("connects, says why, and offers the tools a server listed last, so a pasted link can be used", () => {
     const kept = { tools: [{ name: "read_page" }] };
@@ -1010,8 +1020,12 @@ describe("in a folder with no project", () => {
 
   it("answers server/discover with the revisions it speaks and the Skills extension (ADR 0003)", () => {
     const discovered = JSON.parse(
-      answerWithoutProject(stateless(1, "server/discover"), why, undefined) ??
-        "{}"
+      answerWithoutProject(
+        stateless(1, "server/discover"),
+        why,
+        undefined,
+        designSkill
+      ) ?? "{}"
     );
     assert.deepStrictEqual(discovered.result.supportedVersions, [
       "2026-07-28",
@@ -1028,7 +1042,12 @@ describe("in a folder with no project", () => {
   /** The command's own answer to a stateless request, with no project. */
   const fromBuild = (method: string, params?: Record<string, unknown>) =>
     JSON.parse(
-      answerWithoutProject(stateless(1, method, params), why, undefined) ?? "{}"
+      answerWithoutProject(
+        stateless(1, method, params),
+        why,
+        undefined,
+        designSkill
+      ) ?? "{}"
     ) as { error?: unknown; result?: Record<string, unknown> };
   /** A result without who answered it: the command names its build, a server the editor. */
   const withoutMeta = (result: Record<string, unknown> | undefined) => {
@@ -1055,7 +1074,7 @@ describe("in a folder with no project", () => {
               "resources/directory/read",
               { uri: "skill://ultrapaint/references" },
             ],
-            ...Object.keys(skillFiles).map(
+            ...Object.keys(checkoutSkill.files).map(
               (file) =>
                 [
                   "resources/read",
@@ -1100,7 +1119,8 @@ describe("in a folder with no project", () => {
       answerWithoutProject(
         line({ method: "notifications/initialized" }),
         why,
-        undefined
+        undefined,
+        designSkill
       )
     );
   });

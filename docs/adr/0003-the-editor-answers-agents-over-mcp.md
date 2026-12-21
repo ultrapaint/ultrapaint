@@ -154,12 +154,12 @@ not connected; a line under the section says to leave it.
 `skill://ultrapaint/SKILL.md`, its references at their `skill://` URIs, so an outside agent whose
 client loads MCP skills learns the skill exists. One skill is listed, named `ultrapaint`; a
 project's own skills are not, since a client already loads a repository's. The served `SKILL.md`
-carries its front matter (`servedSkillFiles`). An editor thread's session finds no skill listed,
-its briefing having told it, and a project that turned the skill off serves none of it. With no
-project, the command answers the skill's calls from the files built into it
-(`apps/server/src/services/mcp/skill-manifest.ts`). A test fails when a served file passes 100 KB or
-the skill 400 KB, Claude Code's limits. A build whose skill breaks the extension's rules dies at
-start.
+carries its front matter (`DesignSkill`'s `servedFiles`). An editor thread's session finds no skill
+listed, its briefing having told it, and a project that turned the skill off serves none of it.
+With no project, the command answers the skill's calls from the files it read when it started
+(`apps/server/src/services/mcp/skill-manifest.ts`). A test fails when a served file passes 100 KB
+or the skill 400 KB, Claude Code's limits. A skill that breaks the extension's rules stops the
+server at start.
 
 ## The editing tools reach components, variations, frames and the design system
 

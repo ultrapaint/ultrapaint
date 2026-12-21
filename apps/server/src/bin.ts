@@ -25,6 +25,8 @@ import { mcpCommand } from "./mcp-command.ts";
 import { newCommand } from "./new-command.ts";
 import { liveRun } from "./run-file.ts";
 import { ServerLive } from "./server.ts";
+import { DesignSkill } from "./services/design-skill.ts";
+import { SKILL_DIR_ENV, skillFoldersOf } from "./skills/source.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
 
 /** The release workflow bumps it in the root `package.json`; the bundle carries it. */
@@ -66,6 +68,23 @@ const agentRuntime =
             })
         )
       );
+
+/**
+ * The design skill, read from its folders when the server or `ultrapaint mcp` starts, before
+ * either does anything else (ADR 0022): beside the bundle, where the build copies it, or the
+ * checkout's when run from the sources; `ULTRAPAINT_SKILL_DIR` names a skill folder of the
+ * person's own instead. A skill that cannot be read stops the command with the folder it looked in.
+ * It is a layer of its own rather than part of `ServerConfig` because `ultrapaint mcp`, which
+ * serves the skill too, starts no server and has no `ServerConfig`.
+ */
+const designSkill = DesignSkill.layer(
+  skillFoldersOf(import.meta.dirname, {
+    cwd: process.cwd(),
+    // The bundle is `bin.mjs`; only the sources run as `bin.ts`.
+    fromSources: import.meta.filename.endsWith(".ts"),
+    given: process.env[SKILL_DIR_ENV],
+  })
+);
 
 /** The state directory a storage target has before the server starts, if it has one. */
 const stateDirOf = (storage: StorageTarget): string | undefined => {
@@ -318,8 +337,12 @@ const serve = Command.make(
 ).pipe(Command.withDescription("Local backend of the Ultrapaint editor"));
 
 serve.pipe(
+  Command.provide(designSkill),
   // `ultrapaint new <folder>`: a design from nothing, written before any server runs in it.
-  Command.withSubcommands([newCommand, mcpCommand]),
+  Command.withSubcommands([
+    newCommand,
+    mcpCommand.pipe(Command.provide(designSkill)),
+  ]),
   Command.run({ version: VERSION }),
   Effect.provide(NodeServices.layer),
   NodeRuntime.runMain

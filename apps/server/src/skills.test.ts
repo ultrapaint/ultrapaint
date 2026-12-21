@@ -1,12 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
+import { DesignSkill } from "./services/design-skill.ts";
 import { ProjectBriefing, SKILLS_OFF } from "./services/threads/briefing.ts";
-import {
-  CORE_FILE,
-  FIGMA_REFERENCE,
-  referenceFiles,
-  skillFiles,
-} from "./skills/index.ts";
+import { CORE_FILE, FIGMA_REFERENCE } from "./skills/index.ts";
 import { perTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectFixture, ProjectRpc, ProjectTest } from "./testing/project.ts";
@@ -184,6 +180,7 @@ describe("design skills", () => {
     () =>
       Effect.gen(function* () {
         const { client, repo } = yield* TestEnv;
+        const { files, references } = yield* DesignSkill;
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const at = path.join(repo, ".claude", "skills", "ultrapaint");
@@ -200,12 +197,10 @@ describe("design skills", () => {
         assert.include(core, "\n# Ultrapaint\n");
         // The core names its references beside it, as the source does.
         assert.include(core, "`references/");
-        for (const file of referenceFiles.filter(
-          (f) => f !== FIGMA_REFERENCE
-        )) {
+        for (const file of references.filter((f) => f !== FIGMA_REFERENCE)) {
           assert.strictEqual(
             yield* fs.readFileString(path.join(at, file)),
-            skillFiles[file]
+            files[file]
           );
         }
         // The editor's own reference stays in the editor (ADR 0022).
@@ -221,9 +216,10 @@ describe("design skills", () => {
     () =>
       Effect.gen(function* () {
         const text = yield* told;
+        const { files, references } = yield* DesignSkill;
         assert.include(text, "\n# Ultrapaint\n");
-        for (const file of referenceFiles) {
-          assert.notInclude(text, (skillFiles[file] ?? "").trim(), file);
+        for (const file of references) {
+          assert.notInclude(text, (files[file] ?? "").trim(), file);
         }
         assert.isBelow(
           text.indexOf("# Ultrapaint"),
@@ -245,6 +241,7 @@ describe("design skills", () => {
       Effect.gen(function* () {
         const text = yield* told;
         const { home } = yield* ProjectFixture;
+        const { references } = yield* DesignSkill;
         const fs = yield* FileSystem.FileSystem;
         assert.notInclude(text, "`references/");
         const named = yield* namedFiles(text);
@@ -256,7 +253,7 @@ describe("design skills", () => {
         // A file read there reads as the briefing does.
         const [first] = named;
         const cached = first?.file.slice(0, first.file.indexOf("/references/"));
-        const written = [CORE_FILE, ...referenceFiles];
+        const written = [CORE_FILE, ...references];
         for (const file of written) {
           const there = yield* fs.readFileString(`${cached}/${file}`);
           assert.notInclude(there, "`references/", file);
@@ -270,10 +267,11 @@ describe("design skills", () => {
   it.effect("tells every reference whole too when the settings say full", () =>
     Effect.gen(function* () {
       const text = yield* told;
+      const { files, references } = yield* DesignSkill;
       assert.include(text, "\n# Ultrapaint\n");
-      for (const file of referenceFiles) {
+      for (const file of references) {
         // Each as written but for where it names the others.
-        const [heading] = (skillFiles[file] ?? "").trim().split("\n");
+        const [heading] = (files[file] ?? "").trim().split("\n");
         assert.include(text, `/${file}\`:\n\n${heading}`, file);
       }
     }).pipe(

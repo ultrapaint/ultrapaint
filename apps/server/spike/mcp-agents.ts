@@ -19,6 +19,8 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 import { ServerConfig } from "../src/config.ts";
 import { ServerLive } from "../src/server.ts";
+import { DesignSkill } from "../src/services/design-skill.ts";
+import { CHECKOUT_SKILL } from "../src/skills/source.ts";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const agentId = process.argv[2] ?? "claude-code";
@@ -31,6 +33,8 @@ const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const userDir = yield* fs.makeTempDirectoryScoped({ prefix: "mcp-agents-" });
   const server = ServerLive.pipe(
+    // The checkout's design skill, as the server reads it from its sources.
+    Layer.provide(DesignSkill.layer(CHECKOUT_SKILL)),
     Layer.provide(
       Layer.succeed(ServerConfig, {
         allowedHosts: [],
