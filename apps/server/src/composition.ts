@@ -41,6 +41,7 @@ import { GitService } from "./services/git.ts";
 import { History } from "./services/history.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { McpAccess } from "./services/mcp/access.ts";
+import { ReferenceGateway } from "./services/mcp/reference-gateway.ts";
 import { OutsideAgents } from "./services/outside-agents.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
@@ -52,6 +53,7 @@ import { ProjectPaths } from "./services/project-paths.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import { SetupSteps } from "./services/setup-steps.ts";
@@ -192,6 +194,8 @@ export const Foundation = ProfileService.layer.pipe(
   // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
   Layer.provideMerge(RemoteFiles.layer),
   Layer.provideMerge(SettingsService.layer),
+  // The person's keys: the keychain, or files of their folder (ADR 0028).
+  Layer.provideMerge(SecretStore.layer),
   // Code sources outside the repository: what a folder is as one, Clone and Locate… (ADR 0028).
   Layer.provideMerge(CodeSources.layer),
   Layer.provideMerge(SetupService.layer),
@@ -215,7 +219,9 @@ export const ThreadsLayer = ThreadSessions.layer.pipe(
       ThreadStore.layer,
       AgentConfigs.layer,
       ChatPreferences.layer,
-      McpAccess.layer
+      McpAccess.layer,
+      // The project's MCP servers at an address, reached through the editor (ADR 0028).
+      ReferenceGateway.layer
     )
   )
 );

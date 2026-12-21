@@ -13,11 +13,15 @@ import {
   CODE_SOURCE_NAME_RE,
   type CodeSource,
   codeSourceName,
+  type FolderReference,
   inCode,
   inRepository,
+  MCP_NAME_RE,
+  type McpReference,
   type Reference,
   withoutFolder,
 } from "@ultrapaint/contracts/sources";
+import { EDITOR_MCP_SERVER } from "@ultrapaint/contracts/threads";
 import {
   Context,
   Effect,
@@ -32,11 +36,21 @@ import {
   Semaphore,
   Stream,
 } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../app-log.ts";
 import { makeWriteAtomic } from "../atomic-write.ts";
-import { ServerConfig } from "../config.ts";
+import { isLoopback, ServerConfig } from "../config.ts";
 import { makeExists } from "../fs-exists.ts";
+import { runCommand } from "../process.ts";
 import { configText, toConfig, toSettings } from "./project-config.ts";
+import {
+  holdsSecrets,
+  mcpOf,
+  seal,
+  storeIds,
+  told,
+} from "./reference-secrets.ts";
+import { SecretFailure, SecretStore } from "./secret-store.ts";
 import { Storage } from "./storage.ts";
 import {
   layerOf,
@@ -64,6 +78,53 @@ interface SettingsFile {
   /** A file in a repository is shared: no absolute path goes into it. */
   readonly relative: boolean;
 }
+
+/** An MCP server's address: over http, on this computer or another. */
+const HTTP_URL_RE = /^https?:\/\/\S+$/;
+
+/** A header's or a variable's name. */
+const SECRET_NAME_RE = /^[A-Za-z0-9_-]+$/;
+
+/** An IPv6 address's brackets, as a URL's host name keeps them. */
+const BRACKETS_RE = /^\[|\]$/g;
+
+/** Whether an address is plain http to another computer, where a key would travel in the clear. */
+const inTheClear = (url: string): boolean => {
+  if (!URL.canParse(url)) {
+    return false;
+  }
+  const { hostname, protocol } = new URL(url);
+  return protocol === "http:" && !isLoopback(hostname.replace(BRACKETS_RE, ""));
+};
+
+/** What is wrong with where an MCP server is: an address or a command, one of the two. */
+const whereProblems = (reference: McpReference): string[] => {
+  const { name, url } = reference;
+  if ((url === undefined) === (reference.command === undefined)) {
+    return [`MCP server ${name} needs an address or a command`];
+  }
+  if (url === undefined) {
+    return [];
+  }
+  if (!HTTP_URL_RE.test(url)) {
+    return [`MCP server ${name} address must start with https:// or http://`];
+  }
+  return (reference.secrets ?? []).length > 0 && inTheClear(url)
+    ? [
+        `MCP server ${name} would send your key in the clear: its address on another computer must start with https://`,
+      ]
+    : [];
+};
+
+/** The keys a settings file holds as themselves, which a save would move to the person's store. */
+const writtenKeys = (settings: Settings): string[] =>
+  mcpOf(settings.references).flatMap((reference) =>
+    (reference.secrets ?? []).flatMap((entry) =>
+      entry.value === undefined || entry.value.trim() === ""
+        ? []
+        : [entry.value.trim()]
+    )
+  );
 
 /** File an unsaved session keeps its settings in, inside the directory the command lends it. */
 const SESSION_FILE = "session.json";
@@ -100,7 +161,7 @@ export class SettingsService extends Context.Service<
      * The references chats are given now (ADR 0028): those that are on, none relative or opening
      * the home. The briefing tells them and the sandbox opens them from this one list.
      */
-    readonly readableReferences: Effect.Effect<readonly Reference[]>;
+    readonly readableReferences: Effect.Effect<readonly FolderReference[]>;
     /** Saves an unsaved session to a new configuration file and keeps saving from then on. */
     readonly persist: (
       input: PersistInput
@@ -135,6 +196,8 @@ export class SettingsService extends Context.Service<
       const path = yield* Path.Path;
       const log = yield* AppLog;
       const { machine, userDir } = yield* ServerConfig;
+      const secrets = yield* SecretStore;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const yours = makeYourLayer(fs, path, userDir);
       const layerScope = yield* Effect.scope;
       const writeAtomic = makeWriteAtomic(fs, path);
@@ -211,26 +274,96 @@ export class SettingsService extends Context.Service<
         return { ...over, code };
       });
 
+      /** The settings as the editor is told them: each secret's state, never the secret. */
+      const tell = (settings: Settings) => told(secrets, machine.env, settings);
+
+      /**
+       * The settings with every secret given as itself moved to the person's store (ADR 0028), and
+       * the project's id, made here when it has none yet: the store keeps secrets under it.
+       */
+      const sealed = Effect.fnUntraced(function* (settings: Settings) {
+        const id = settings.id ?? (yield* newProjectId);
+        return { ...(yield* seal(secrets, id, settings)), id };
+      });
+
+      /**
+       * Settings as they are saved: sealed, with the project's id, made on its first save (ADR
+       * 0028), and the person's layer kept under it: their references, clones and own code
+       * sources.
+       */
+      const saved = Effect.fnUntraced(function* (settings: Settings) {
+        const next = yield* sealed(settings);
+        yield* yours.keep(next.id, layerOf(next));
+        return {
+          ...next,
+          repoPath: path.resolve(settings.repoPath),
+        } satisfies Settings;
+      });
+
       const read = Effect.fnUntraced(function* (file: SettingsFile) {
         const text = yield* fs.readFileString(file.path);
         const config = yield* decodeConfig(text);
         lastText = text;
         schemaRef = config.$schema;
-        return yield* withYours(toSettings(path, config, file.baseDir));
+        const settings = yield* withYours(
+          toSettings(path, config, file.baseDir)
+        );
+        if (!holdsSecrets(settings)) {
+          return yield* tell(settings);
+        }
+        // A key committed with the file is everyone's who has the repository: moving it would
+        // only hide that. It is not used, and its row says to take it out and change it.
+        if (yield* committed(file, writtenKeys(settings))) {
+          yield* log.log(
+            "server",
+            "warn",
+            `${file.path} holds a key in git: it is not used`
+          );
+          return yield* tell(settings);
+        }
+        // A key pasted into the file by hand is moved to the person's store, and the file names
+        // where it is instead. One that cannot be moved keeps the file from being read.
+        const kept = yield* saved(settings).pipe(
+          Effect.mapError(
+            (error) =>
+              new SecretFailure({
+                message: `it holds a key as it is, which could not be moved to your ${secrets.keeping === "keychain" ? "keychain" : "secrets folder"}: ${error.message}`,
+              })
+          )
+        );
+        yield* writeFile(file, kept);
+        yield* log.log(
+          "server",
+          "info",
+          `moved the keys written in ${file.path} to your ${secrets.keeping}`
+        );
+        return yield* tell(kept);
       });
 
       /**
-       * Settings as they are saved: with the project's id, made on its first save (ADR 0028), and
-       * the person's layer kept under it: their references, clones and own code sources.
+       * Whether the file as git last committed it holds any of these keys. A file outside a
+       * repository, or never committed, holds none there.
        */
-      const saved = Effect.fnUntraced(function* (settings: Settings) {
-        const id = settings.id ?? (yield* newProjectId);
-        yield* yours.keep(id, layerOf(settings));
-        return {
-          ...settings,
-          id,
-          repoPath: path.resolve(settings.repoPath),
-        } satisfies Settings;
+      const committed = Effect.fnUntraced(function* (
+        file: SettingsFile,
+        keys: readonly string[]
+      ) {
+        const shown = yield* runCommand(
+          "git",
+          ["show", `HEAD:./${path.basename(file.path)}`],
+          { cwd: path.dirname(file.path), timeout: "10 seconds" }
+        ).pipe(
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            spawner
+          ),
+          // No git, or one that does not answer in time: nothing is known to be committed.
+          Effect.orElseSucceed(() => undefined)
+        );
+        return (
+          shown?.exitCode === 0 &&
+          keys.some((key) => shown.stdout.includes(key))
+        );
       });
 
       const writeFile = Effect.fnUntraced(function* (
@@ -503,6 +636,56 @@ export class SettingsService extends Context.Service<
         ].map((name) => `Two code sources are named ${name}`);
       };
 
+      /**
+       * What is wrong with an MCP server reference (ADR 0028): its name, where it is (an address or
+       * a command, one of the two), and its secrets. A shared one takes each person's secret
+       * from their own store, never a variable or a command the settings file would choose for
+       * everyone.
+       */
+      const mcpProblems = (reference: McpReference): string[] => {
+        const { name } = reference;
+        if (!MCP_NAME_RE.test(name) || name === EDITOR_MCP_SERVER) {
+          return [
+            `MCP server name must be letters, digits, ".", "_" or "-", and not ${EDITOR_MCP_SERVER}: ${name}`,
+          ];
+        }
+        const problems = whereProblems(reference);
+        const entries = reference.secrets ?? [];
+        const names = entries.map((entry) => entry.name);
+        for (const entry of entries) {
+          if (!SECRET_NAME_RE.test(entry.name)) {
+            problems.push(
+              `MCP server ${name} key name must be letters, digits, "_" or "-": ${entry.name}`
+            );
+          }
+          if (
+            reference.shared === true &&
+            entry.secret !== undefined &&
+            entry.secret.from !== "store"
+          ) {
+            problems.push(
+              `MCP server ${name} is shared: each person keeps their own ${entry.name}`
+            );
+          }
+        }
+        if (new Set(names).size !== names.length) {
+          problems.push(`MCP server ${name} names a key twice`);
+        }
+        return problems;
+      };
+
+      /** Two MCP servers by one name: chats could not tell them apart. */
+      const sameServers = (references: readonly Reference[]) => {
+        const names = references.flatMap((reference) =>
+          reference.storage === "mcp" ? [reference.name] : []
+        );
+        return [
+          ...new Set(
+            names.filter((name, index) => names.indexOf(name) !== index)
+          ),
+        ].map((name) => `Two MCP servers are named ${name}`);
+      };
+
       const validate = Effect.fn("SettingsService.validate")(function* (
         settings: Settings,
         /** Detected settings' designs directory is made by the first change (ADR 0007). */
@@ -530,24 +713,58 @@ export class SettingsService extends Context.Service<
         }
         problems.push(...sameNames(settings.code));
         for (const reference of settings.references) {
-          problems.push(...(yield* referenceProblems(reference.path)));
+          problems.push(
+            ...(reference.storage === "folder"
+              ? yield* referenceProblems(reference.path)
+              : mcpProblems(reference))
+          );
         }
+        problems.push(...sameServers(settings.references));
         return {
           ok: problems.length === 0,
           problems,
         } satisfies SettingsValidation;
       });
 
+      /** Forgets the secrets the settings in force kept and `next` no longer names. */
+      const forgetDropped = Effect.fnUntraced(function* (next: Settings) {
+        const before = yield* Ref.get(current);
+        if (before === null) {
+          return;
+        }
+        const still = storeIds(next);
+        for (const id of storeIds(before)) {
+          if (!still.has(id)) {
+            yield* secrets.remove(id).pipe(
+              // A key left behind is the person's still, and harms nothing: said, not refused.
+              Effect.catchTag("SecretFailure", (error) =>
+                log.log("server", "warn", `kept key ${id}: ${error.message}`)
+              )
+            );
+          }
+        }
+      });
+
       const store = Effect.fnUntraced(function* (settings: Settings) {
         const file = yield* settingsFile;
         // Kept only in memory, nothing of the project is written: neither its id nor the layer.
+        // Its secrets go to the store all the same: none is ever held as it is.
         const next = file
-          ? yield* Effect.orDie(saved(settings))
-          : { ...settings, repoPath: path.resolve(settings.repoPath) };
+          ? yield* saved(settings).pipe(
+              Effect.catchTags({
+                PlatformError: Effect.die,
+                SchemaError: Effect.die,
+              })
+            )
+          : {
+              ...(yield* sealed(settings)),
+              repoPath: path.resolve(settings.repoPath),
+            };
         if (file) {
           yield* write(file, next);
         }
-        yield* Ref.set(current, next);
+        yield* forgetDropped(next);
+        yield* Ref.set(current, yield* tell(next));
         detected = false;
       });
 
@@ -555,10 +772,18 @@ export class SettingsService extends Context.Service<
         settings: Settings
       ) {
         const validation = yield* validate(settings);
-        if (validation.ok) {
-          yield* store(settings);
+        if (!validation.ok) {
+          return validation;
         }
-        return validation;
+        return yield* store(settings).pipe(
+          Effect.as(validation),
+          Effect.catchTag("SecretFailure", (error) =>
+            Effect.succeed({
+              ok: false,
+              problems: [`Your key could not be kept: ${error.message}`],
+            } satisfies SettingsValidation)
+          )
+        );
       });
 
       const adopt = Effect.fn("SettingsService.adopt")(function* (
@@ -668,7 +893,7 @@ export class SettingsService extends Context.Service<
         );
         yield* storage.promote(configPath);
         // The file holds them already: in force, not written a second time.
-        yield* Ref.set(current, kept);
+        yield* Ref.set(current, yield* tell(kept));
         detected = false;
         const file = yield* settingsFile;
         if (file) {
@@ -702,7 +927,14 @@ export class SettingsService extends Context.Service<
             return validation;
           }
           if (!movesWithThem) {
-            yield* store(settings);
+            yield* store(settings).pipe(
+              Effect.mapError(
+                (error) =>
+                  new Conflict({
+                    message: `Your key could not be kept: ${error.message}`,
+                  })
+              )
+            );
             return validation;
           }
           const next = yield* saved(settings).pipe(
@@ -728,7 +960,7 @@ export class SettingsService extends Context.Service<
             )
           );
           yield* storage.promote(configPath);
-          yield* Ref.set(current, next);
+          yield* Ref.set(current, yield* tell(next));
           detected = false;
           yield* watch(file);
           yield* log.log(

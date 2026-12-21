@@ -21,6 +21,7 @@ import { ServerLive } from "./server.ts";
 import { DesignSkill } from "./services/design-skill.ts";
 import { FigmaBaseline } from "./services/figma-baseline.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
+import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
@@ -677,6 +678,7 @@ describe("a configuration file that cannot be read", () => {
 /** The settings of an unsaved session alone, as one start of the server builds them. */
 const settingsOf = (cwd: string, storage: StorageTarget) =>
   SettingsService.layer.pipe(
+    Layer.provideMerge(SecretStore.layer),
     Layer.provideMerge(Storage.layer),
     Layer.provide(AppLog.layer),
     Layer.provide(EventBus.layer),

@@ -1380,14 +1380,35 @@ The file is longer than one read, so search it for a term's bold name or read it
   designs only. Settings › Sources shows them, with the project file first.
   _Avoid_: data source, provider, integration.
 - **Storage provider**: what keeps a source (ADR 0028), a reference's `storage` and *Storage* in
-  Add source and **Move…**: today **Folder**, a folder of this computer. A code source outside
+  Add source and **Move…**: today **Folder**, a folder of this computer, and **MCP server**, a
+  server agents call (an **MCP reference**). A code source outside
   the repository is kept by git instead, shown by its remote (*GitHub · acme/api*). Not the
   `Storage` service, which keeps the project's own state (`managed`, `file`, `ephemeral`).
   _Avoid_: backend, adapter, storage (alone).
+- **MCP reference**: a reference that is an MCP server (ADR 0028, `storage: "mcp"`): a name, an
+  address or a command, what it is for, and its keys (`secrets`). The person's own, or shared in
+  the settings file; each chat is given the ones that are on.
+  _Avoid_: integration, connector, tool server.
+- **Secret reference**: where a key of an MCP reference comes from (ADR 0028, contracts'
+  `SecretRef`): `store`, the person's **secret store** (the keychain, or files of their folder
+  where there is none; `secret-store`); `env`, a variable of the editor's environment; or
+  `command`, a command that prints it. The settings file holds only the reference, and a shared
+  server only `store` ones.
+  _Avoid_: credential, token (for the reference), vault.
+- **Key keeping**: where the person's secret store keeps their keys on this computer (ADR 0028,
+  `settings.keyKeeping`): `keychain`, the computer's own through the tool `ServerConfig.keychain`
+  names, or `file`, files of their folder, which are not encrypted. Add source and the key dialog
+  say which.
+  _Avoid_: vault, backend.
+- **Reference gateway**: the editor's route agents reach an MCP reference at an address through
+  (ADR 0028, `/mcp-gateway/<name>`, `services/mcp/reference-gateway.ts`): each session gets a
+  token, and the gateway adds the person's keys to what it forwards, so the agent is never told a
+  key. Not the relay of `ultrapaint mcp` (ADR 0003), which serves the editor's own tools.
+  _Avoid_: proxy, relay (for this).
 - **Your layer**: what is the person's alone for a project (ADR 0028), in their folder under the
   project's **id** (`projects/<id>/you.json`, mode 0600), never in the settings file a team
-  shares: their folder references, their own code sources (`code`) and the folder each shared
-  code source is cloned in (`clones`, by remote). The settings on the wire carry them in
+  shares: their references, their own code sources (`code`), the folder each shared code
+  source is cloned in (`clones`, by remote) and the shared references they turned off (`off`). The settings on the wire carry them in
   `references` and `code`, and the server splits them out on save (`your-layer`). The id (`p_` and twelve letters and digits)
   is written into the settings file on its first save.
   _Avoid_: user config, local settings, personal overrides.

@@ -65,7 +65,9 @@ import { DesignFiles } from "../design-files.ts";
 import { History } from "../history.ts";
 import { McpAccess } from "../mcp/access.ts";
 import { ProjectPaths } from "../project-paths.ts";
+import type { ChatServers } from "../reference-secrets.ts";
 import { ReviewLoop, type ToDesigner } from "../review/review-loop.ts";
+import { SettingsService } from "../settings.ts";
 import { SourcePages } from "../source-pages.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { type TreeStamp, WorkingTree } from "../working-tree.ts";
@@ -73,6 +75,7 @@ import { AgentConfigs } from "./agent-configs.ts";
 import { AgentDiscovery } from "./agent-discovery.ts";
 import { AgentLauncher } from "./agent-launcher.ts";
 import { agentFailure, makeSessionOpener } from "./agent-session.ts";
+import { serversNote } from "./briefing.ts";
 import { ChatPreferences } from "./chat-preferences.ts";
 import { makeCommandReceipts } from "./command-receipts.ts";
 import { makePendingCards, type PendingCards } from "./pending-cards.ts";
@@ -265,6 +268,8 @@ interface Live {
   /** The session was reopened, so the agent has the conversation back. */
   resumed: boolean;
   readonly scope: Scope.Closeable;
+  /** The project's MCP servers the session was given, told to the agent with the briefing. */
+  servers: ChatServers["given"];
 }
 
 /**
@@ -359,6 +364,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
   const access = yield* McpAccess;
   const reviews = yield* ReviewLoop;
   const sourcePages = yield* SourcePages;
+  const settings = yield* SettingsService;
   const { mcp: mcpEnabled } = yield* ServerConfig;
   const project = yield* OpenProject;
   /**
@@ -591,6 +597,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         negotiated: BASELINE,
         resumed: false,
         scope,
+        servers: [],
       };
       live = session;
 
@@ -638,16 +645,22 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         };
       }
 
-      const ready = yield* opener.open({
-        agent,
-        config,
-        editorMcp,
-        root: paths.root,
-        thread,
-      });
+      // What the opener gives the agent for the project's MCP servers goes with the session.
+      const ready = yield* Scope.provide(
+        opener.open({
+          agent,
+          config,
+          editorMcp,
+          references: (yield* settings.get)?.references ?? [],
+          root: paths.root,
+          thread,
+        }),
+        scope
+      );
       session.resumed = ready.resumed;
       session.negotiated = ready.negotiated;
       session.editorMcp = ready.editorMcp;
+      session.servers = ready.servers;
       // The status is the prompt's: the session starts inside its turn.
       yield* store.update(threadId, ready.patch);
       return session;
@@ -861,6 +874,43 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       );
 
     /**
+     * The session's first prompt: the briefing, and the project's MCP servers, said even where
+     * the briefing is off: a server the agent was given is of no use while it does not know
+     * what it is for. Whether the agent was briefed.
+     */
+    const brief = Effect.fnUntraced(function* (
+      session: Live,
+      now: Thread,
+      earlier: readonly ThreadItem[],
+      text: string,
+      reviewed: boolean,
+      blocks: ContentBlock[]
+    ) {
+      session.briefed = true;
+      const context = yield* content.sessionContext(
+        session.resumed,
+        earlier,
+        now.purpose ?? "design",
+        session.editorMcp,
+        text,
+        reviewed,
+        now.skills,
+        now.sandboxed === true,
+        now.startedBy !== undefined
+      );
+      // Told again to a session opened again: a server may have been added since.
+      const servers = serversNote(session.servers);
+      blocks.unshift(
+        ...context.blocks,
+        ...(servers === "" ? [] : [{ text: servers, type: "text" as const }])
+      );
+      if (context.briefed) {
+        yield* store.update(threadId, { toldSkills: context.told });
+      }
+      return context.briefed;
+    });
+
+    /**
      * A turn from the prompt to the agent: the session is started or resumed, told what it
      * needs, and the designs are checkpointed. The thread already shows as running.
      */
@@ -885,26 +935,9 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       const now = (yield* store.get(threadId)) ?? thread;
       yield* withholdOriginals(now);
       const reviewed = yield* reviews.enabled(threadId);
-      let briefedNow = false;
-      if (!session.briefed) {
-        session.briefed = true;
-        const context = yield* content.sessionContext(
-          session.resumed,
-          earlier,
-          now.purpose ?? "design",
-          session.editorMcp,
-          input.text,
-          reviewed,
-          now.skills,
-          now.sandboxed === true,
-          now.startedBy !== undefined
-        );
-        blocks.unshift(...context.blocks);
-        if (context.briefed) {
-          briefedNow = true;
-          yield* store.update(threadId, { toldSkills: context.told });
-        }
-      }
+      const briefedNow = session.briefed
+        ? false
+        : yield* brief(session, now, earlier, input.text, reviewed, blocks);
       // The chat's design skills changed since its agent was told them: said on this prompt.
       const change = briefedNow
         ? null

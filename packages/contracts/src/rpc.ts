@@ -96,6 +96,7 @@ import {
   DesignsMove,
   DesignsMoved,
   DesignsPlace,
+  KeyKeeping,
   ProjectFile,
 } from "./sources.ts";
 import {
@@ -213,6 +214,8 @@ const requestRpcs = [
   Rpc.make("settings.projectFile", {
     success: Schema.NullOr(ProjectFile),
   }),
+  // Where this person's keys are kept: the keychain, or files that are not encrypted (ADR 0028).
+  Rpc.make("settings.keyKeeping", { success: KeyKeeping }),
 
   // Move…: what a move of the designs to a place would do, and the move (ADR 0028).
   Rpc.make("settings.planMove", {

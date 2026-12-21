@@ -104,8 +104,144 @@ export const FolderReference = Schema.Struct({
 });
 export type FolderReference = typeof FolderReference.Type;
 
-export const Reference = FolderReference;
+/**
+ * Where a secret is (ADR 0028), never the secret itself, which no settings file or layer holds:
+ * - `store`: the person's secret store, under `id`: the system's keychain, or a file only they
+ *   can read where there is none. Each person keeps their own under the same id;
+ * - `env`: a variable of the environment the editor was started in;
+ * - `command`: a command that prints it (`gh auth token`, a password manager's `read`), run each
+ *   time it is needed and never kept.
+ */
+export const SecretRef = Schema.Union([
+  Schema.Struct({ from: Schema.Literal("store"), id: NonEmptyString }),
+  Schema.Struct({ from: Schema.Literal("env"), name: NonEmptyString }),
+  Schema.Struct({
+    command: Schema.NonEmptyArray(NonEmptyString),
+    from: Schema.Literal("command"),
+  }),
+]);
+export type SecretRef = typeof SecretRef.Type;
+
+/**
+ * Where this person's keys are kept: the system's keychain, or files in their folder that are not
+ * encrypted, where the system has no keychain that answers (ADR 0028).
+ */
+export const KeyKeeping = Schema.Literals(["file", "keychain"]);
+export type KeyKeeping = typeof KeyKeeping.Type;
+
+/**
+ * A secret an MCP server is given by name: a header of a server at an address, a variable of one
+ * started by a command (ADR 0028).
+ */
+export const SecretEntry = Schema.Struct({
+  /** What the editor is told of a kept secret: its last characters, never the rest. */
+  hint: Schema.optional(Schema.String),
+  /** The header (`Authorization`) or the variable (`TICKETS_TOKEN`). */
+  name: NonEmptyString,
+  /** What the editor is told: why this person's secret cannot be used, when it cannot. Never written. */
+  problem: Schema.optional(Schema.String),
+  /** Where the secret is; none until someone gives one. */
+  secret: Schema.optional(SecretRef),
+  /** What the editor is told: whether this person has the secret. Never written. */
+  set: Schema.optional(Schema.Boolean),
+  /**
+   * The secret itself, only on its way in: a new one from the editor, or one pasted in a file by
+   * hand. It is moved to the store as it arrives and replaced by `secret`.
+   */
+  value: Schema.optional(Schema.String),
+});
+export type SecretEntry = typeof SecretEntry.Type;
+
+/** What an MCP server reference is, wherever it is kept. */
+const mcpServer = {
+  /** The command that starts the server, for a server that runs on this computer. */
+  command: Schema.optional(Schema.NonEmptyArray(NonEmptyString)),
+  /** What chats call it: letters, digits, `.`, `_` and `-`. */
+  name: NonEmptyString,
+  /** When agents should use it, in the person's words: told to each chat with its name. */
+  purpose: Schema.String,
+  /** Its secrets: headers of a server at an address, variables of a command's. */
+  secrets: Schema.optional(Schema.Array(SecretEntry)),
+  storage: Schema.Literal("mcp"),
+  /** The address of a server reached over http. */
+  url: Schema.optional(NonEmptyString),
+};
+
+/**
+ * An MCP server reference as the settings file keeps it, for everyone in the project: the server
+ * and what it is for, and where each person's secret is, never the secret.
+ */
+export const SharedMcpReference = Schema.Struct(mcpServer);
+export type SharedMcpReference = typeof SharedMcpReference.Type;
+
+/**
+ * An MCP server agents call while they design (ADR 0028): given to each chat's agent with the
+ * editor's own server, and the chat is told what it is for. Either `url` or `command`.
+ */
+export const McpReference = Schema.Struct({
+  ...mcpServer,
+  /** Off: chats started from now on are not given it. For a shared one, off for this person only. */
+  enabled: Schema.Boolean,
+  /** Kept in the settings file for everyone in the project, each with their own secret. */
+  shared: Schema.optional(Schema.Boolean),
+});
+export type McpReference = typeof McpReference.Type;
+
+export const Reference = Schema.Union([FolderReference, McpReference]);
 export type Reference = typeof Reference.Type;
+
+/** Whether a reference is kept in the settings file, for everyone in the project. */
+export const isShared = (reference: Reference): reference is McpReference =>
+  reference.storage === "mcp" && reference.shared === true;
+
+/** The name an MCP server reference may have: what chats and the store call it. */
+export const MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** The id each person keeps a secret of a reference under, in their own store. */
+export const secretId = (
+  projectId: string,
+  reference: string,
+  entry: string
+): string => `${projectId}/${reference}/${entry}`;
+
+/** A secret entry as it is written: where the secret is, with nothing the editor was told. */
+export const keptEntry = ({ name, secret }: SecretEntry): SecretEntry =>
+  secret === undefined ? { name } : { name, secret };
+
+/**
+ * A secret entry of a shared server as each person reads it: from their own store, under the id
+ * the project, the server and the entry make, whatever the file says. A variable or a command a
+ * shared file names would be read on every teammate's computer, and another id would send a key
+ * kept for something else, so neither is taken. A secret given as itself is kept, to be moved.
+ */
+export const sharedEntry = (
+  projectId: string | undefined,
+  reference: string,
+  entry: SecretEntry
+): SecretEntry => {
+  const value = entry.value === undefined ? {} : { value: entry.value };
+  return entry.secret?.from === "store" && projectId !== undefined
+    ? {
+        name: entry.name,
+        secret: {
+          from: "store",
+          id: secretId(projectId, reference, entry.name),
+        },
+        ...value,
+      }
+    : { name: entry.name, ...value };
+};
+
+/** An MCP reference as the settings file keeps it: no switch, no secret, nothing told. */
+export const sharedOf = ({
+  enabled: _enabled,
+  shared: _shared,
+  secrets,
+  ...server
+}: McpReference): SharedMcpReference => ({
+  ...server,
+  ...(secrets && { secrets: secrets.map(keptEntry) }),
+});
 
 /**
  * The person's layer over a project (ADR 0028): what is theirs alone for it, kept in their folder
@@ -117,6 +253,9 @@ export const YourLayerFile = Schema.Struct({
   clones: Schema.optional(Schema.Record(Schema.String, NonEmptyString)),
   /** The person's own code sources: folders with no remote. */
   code: Schema.optional(Schema.Array(CodeSource)),
+  /** The shared references this person turned off, by name. */
+  off: Schema.optional(Schema.Array(NonEmptyString)),
+  /** The person's own references: folders, and MCP servers kept for them alone. */
   references: Schema.optional(Schema.Array(Reference)),
 });
 export type YourLayerFile = typeof YourLayerFile.Type;

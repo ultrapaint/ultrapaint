@@ -8,9 +8,11 @@ import type { Settings } from "@ultrapaint/contracts/settings";
 import {
   type CodeSource,
   codeSourceName,
-  type FolderReference,
   inRepository,
   isYours,
+  type KeyKeeping,
+  MCP_NAME_RE,
+  type McpReference,
   type ProjectFile,
   type ProjectFileState,
   type Reference,
@@ -46,6 +48,7 @@ import {
   OptionList,
   PathList,
   Row,
+  RowMessage,
   Status,
 } from "./settings-group.tsx";
 
@@ -761,82 +764,303 @@ const Problems = ({ problems }: { problems: readonly string[] }) =>
     </Alert>
   ) : null;
 
+/** The key a reference is known by in the list: its folder, or its server's name. */
+const referenceKey = (reference: Reference) =>
+  reference.storage === "folder"
+    ? `folder:${reference.path}`
+    : `mcp:${reference.name}`;
+
+/** Where an MCP server is: the host of its address, or its command. */
+const serverWhere = (reference: McpReference) => {
+  if (reference.url !== undefined) {
+    try {
+      return new URL(reference.url).host;
+    } catch {
+      // Not an address the browser parses: shown as it was written.
+      return reference.url;
+    }
+  }
+  return reference.command?.join(" ") ?? "";
+};
+
+/** Where this person's keys are kept, read once; none while it is not known. */
+const useKeyKeeping = () => {
+  const [keeping, setKeeping] = useState<KeyKeeping | null>(null);
+  useEffect(() => {
+    let current = true;
+    api()
+      .request("settings.keyKeeping", undefined)
+      .then((found) => {
+        if (current) {
+          setKeeping(found);
+        }
+      })
+      // Said only beside a key: the form works without it.
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
+  return keeping;
+};
+
+/** What a key's field says of where it goes. */
+const KEPT_IN: Record<KeyKeeping, string> = {
+  file: "Kept in a file in your Ultrapaint folder, which is not encrypted: this computer has no keychain Ultrapaint can use.",
+  keychain: "Kept in this computer’s keychain.",
+};
+
+/** A key asked for, of one MCP server. */
+interface KeyAsked {
+  readonly entry: string;
+  readonly index: number;
+}
+
 /**
- * The references: each folder with what it is for, on or off. One turned off is kept, and chats
- * started from then on are not told it.
+ * The references: each folder or MCP server with what it is for, on or off. One turned off is
+ * kept, and chats started from then on are not told it. A server that needs a key of this
+ * person's says so, and takes it.
  */
 export const ReferencesGroup = ({
   message,
   onAdd,
   onChange,
+  onKey,
   references,
 }: {
   message: React.ReactNode;
   onAdd: () => void;
   onChange: (references: Reference[]) => void;
+  /** Saves a key of a server, answering what is wrong: nothing when it was kept. */
+  onKey: (
+    index: number,
+    entry: string,
+    value: string
+  ) => Promise<readonly string[]>;
   references: readonly Reference[];
-}) => (
-  <Group
-    action={
-      <Button onClick={onAdd} size="sm" variant="ghost">
-        <FolderPlus />
-        Add source
-      </Button>
-    }
-    message={message}
-    note="What agents read before they design. Every one turned on is told to each chat."
-    title="References"
-  >
-    {references.length === 0 ? (
-      <Row
-        description="A folder of screenshots, a brand kit, old mockups: what agents should look at, and what for."
-        setting="references"
-        title="No references yet"
-      />
-    ) : (
-      references.map((reference, index) => {
-        const name = folderName(reference.path);
-        return (
-          <Row
-            description={
-              <>
-                {reference.purpose ? <p>{reference.purpose}</p> : null}
-                <p className="break-all">Folder · {reference.path}</p>
-              </>
+}) => {
+  const [asked, setAsked] = useState<KeyAsked | null>(null);
+  const keeping = useKeyKeeping();
+  const askedReference = asked ? references[asked.index] : undefined;
+  return (
+    <Group
+      action={
+        <Button onClick={onAdd} size="sm" variant="ghost">
+          <FolderPlus />
+          Add source
+        </Button>
+      }
+      message={message}
+      note="What agents read before they design. Every one turned on is told to each chat."
+      title="References"
+    >
+      {references.length === 0 ? (
+        <Row
+          description="A folder of screenshots, a brand kit, old mockups, a server of tickets: what agents should look at, and what for."
+          setting="references"
+          title="No references yet"
+        />
+      ) : (
+        references.map((reference, index) => (
+          <ReferenceRow
+            first={index === 0}
+            key={referenceKey(reference)}
+            onAsk={(entry) => setAsked({ entry, index })}
+            onEnabled={(enabled) =>
+              onChange(
+                references.map((r, i) => (i === index ? { ...r, enabled } : r))
+              )
             }
-            key={reference.path}
-            setting={index === 0 ? "references" : undefined}
-            title={name}
-          >
-            <div className="flex items-center gap-2">
-              <Switch
-                aria-label={`Tell chats about ${name}`}
-                checked={reference.enabled}
-                onCheckedChange={(enabled) =>
-                  onChange(
-                    references.map((r, i) =>
-                      i === index ? { ...r, enabled } : r
-                    )
-                  )
-                }
-              />
-              <IconButton
-                label={`Remove ${name}`}
-                onClick={() =>
-                  onChange(references.filter((_, i) => i !== index))
-                }
-                size="icon-sm"
-                tooltip="Remove"
+            onRemove={() => onChange(references.filter((_, i) => i !== index))}
+            reference={reference}
+          />
+        ))
+      )}
+      <Dialog
+        onOpenChange={(open) => setAsked(open ? asked : null)}
+        open={asked !== null && askedReference?.storage === "mcp"}
+      >
+        <DialogContent className="gap-5 sm:max-w-lg">
+          {asked && askedReference?.storage === "mcp" ? (
+            <KeyForm
+              entry={asked.entry}
+              keeping={keeping}
+              onDone={() => setAsked(null)}
+              onSubmit={(value) => onKey(asked.index, asked.entry, value)}
+              server={askedReference}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </Group>
+  );
+};
+
+/** What a reference's row says: its name, where it is, and the key it still needs. */
+const referenceFacts = (reference: Reference) => {
+  if (reference.storage === "folder") {
+    return {
+      hints: [],
+      missing: undefined,
+      name: folderName(reference.path),
+      where: `Folder · ${reference.path}`,
+    };
+  }
+  const secrets = reference.secrets ?? [];
+  return {
+    hints: secrets.flatMap((entry) =>
+      entry.hint ? [`${entry.name} ends in ${entry.hint}`] : []
+    ),
+    missing: secrets.find((entry) => entry.set === false),
+    name: reference.name,
+    where: `MCP server · ${serverWhere(reference)}${reference.shared ? " · shared with the project" : ""}`,
+  };
+};
+
+const ReferenceRow = ({
+  first,
+  onAsk,
+  onEnabled,
+  onRemove,
+  reference,
+}: {
+  first: boolean;
+  onAsk: (entry: string) => void;
+  onEnabled: (enabled: boolean) => void;
+  onRemove: () => void;
+  reference: Reference;
+}) => {
+  const { hints, missing, name, where } = referenceFacts(reference);
+  return (
+    <Row
+      description={
+        <>
+          {reference.purpose ? <p>{reference.purpose}</p> : null}
+          <p className="break-all">{where}</p>
+          {hints.length > 0 ? <p>{hints.join(" · ")}</p> : null}
+        </>
+      }
+      message={
+        missing ? (
+          <RowMessage kind="notice">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                {missing.problem
+                  ? `${missing.problem}.`
+                  : `Needs your ${missing.name}.`}
+              </span>
+              <Button
+                onClick={() => onAsk(missing.name)}
+                size="sm"
+                variant="outline"
               >
-                <X />
-              </IconButton>
+                Add your key
+              </Button>
             </div>
-          </Row>
-        );
-      })
-    )}
-  </Group>
-);
+          </RowMessage>
+        ) : undefined
+      }
+      setting={first ? "references" : undefined}
+      title={name}
+    >
+      <div className="flex items-center gap-2">
+        <Switch
+          aria-label={`Tell chats about ${name}`}
+          checked={reference.enabled}
+          onCheckedChange={onEnabled}
+        />
+        <IconButton
+          label={`Remove ${name}`}
+          onClick={onRemove}
+          size="icon-sm"
+          tooltip="Remove"
+        >
+          <X />
+        </IconButton>
+      </div>
+    </Row>
+  );
+};
+
+/** One key of an MCP server, typed; mounted with its dialog, so every open starts empty. */
+const KeyForm = ({
+  entry,
+  keeping,
+  onDone,
+  onSubmit,
+  server,
+}: {
+  entry: string;
+  keeping: KeyKeeping | null;
+  onDone: () => void;
+  onSubmit: (value: string) => Promise<readonly string[]>;
+  server: McpReference;
+}) => {
+  const [value, setValue] = useState("");
+  const [problems, setProblems] = useState<readonly string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!value.trim()) {
+      setProblems([`Paste your ${entry}.`]);
+      return;
+    }
+    setBusy(true);
+    try {
+      const refused = await onSubmit(
+        sentKey(
+          server.url === undefined ? "command" : "address",
+          entry,
+          value.trim()
+        )
+      );
+      setProblems(refused);
+      if (refused.length === 0) {
+        onDone();
+      }
+    } catch (error) {
+      setProblems([(error as Error).message]);
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Your key for {server.name}</DialogTitle>
+        <DialogDescription>
+          {server.shared
+            ? "Everyone in this project adds their own. Yours stays on this computer."
+            : "It stays on this computer."}
+        </DialogDescription>
+      </DialogHeader>
+      <Field>
+        <FieldLabel htmlFor="mcp-key">{entry}</FieldLabel>
+        <Input
+          autoComplete="off"
+          id="mcp-key"
+          onChange={(e) => setValue(e.target.value)}
+          spellCheck={false}
+          type="password"
+          value={value}
+        />
+        {keeping ? (
+          <FieldDescription className="font-body-small">
+            {KEPT_IN[keeping]}
+          </FieldDescription>
+        ) : null}
+      </Field>
+      <Problems problems={problems} />
+      <DialogFooter>
+        <Button onClick={onDone} variant="outline">
+          Cancel
+        </Button>
+        <Button disabled={busy} onClick={submit}>
+          {busy ? <Spinner /> : null}
+          Keep it
+        </Button>
+      </DialogFooter>
+    </>
+  );
+};
 
 type StorageProvider = "folder" | "github" | "mcp" | "s3";
 
@@ -862,12 +1086,41 @@ const PROVIDERS: readonly Choice<StorageProvider>[] = [
   },
   {
     description: "Tools from another app: tickets, docs, files.",
-    disabled: true,
     label: "MCP server",
-    tag: "Later",
     value: "mcp",
   },
 ];
+
+type ServerKind = "address" | "command";
+
+const SERVER_KINDS: readonly Choice<ServerKind>[] = [
+  {
+    description: "A server on the web, such as https://mcp.tickets.example.",
+    label: "Address",
+    value: "address",
+  },
+  {
+    description:
+      "A program each chat’s agent starts, such as npx -y tickets-mcp.",
+    label: "Command",
+    value: "command",
+  },
+];
+
+type Audience = "everyone" | "me";
+
+const AUDIENCES: readonly Choice<Audience>[] = [
+  { description: "Kept in your folder.", label: "Only me", value: "me" },
+  {
+    description:
+      "The server is saved in the project. Each person adds their own key.",
+    label: "Everyone in this project",
+    value: "everyone",
+  },
+];
+
+/** Spaces: between a command's words, and after a key's scheme (`Bearer …`). */
+const SPACE_RE = /\s+/;
 
 /**
  * Add source: where the reference is kept (its storage), then the place in it, then what agents
@@ -879,12 +1132,12 @@ export const AddSourceDialog = ({
   open,
 }: {
   /** Saves the reference, answering what is wrong with it: nothing when it was saved. */
-  onAdd: (reference: FolderReference) => Promise<readonly string[]>;
+  onAdd: (reference: Reference) => Promise<readonly string[]>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) => (
   <Dialog onOpenChange={onOpenChange} open={open}>
-    <DialogContent className="gap-5 sm:max-w-lg">
+    <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto sm:max-w-lg">
       {open ? (
         <AddSourceForm onAdd={onAdd} onDone={() => onOpenChange(false)} />
       ) : null}
@@ -892,33 +1145,122 @@ export const AddSourceDialog = ({
   </Dialog>
 );
 
+/** The MCP server the form describes, or what is missing from it. */
+const serverOf = (form: {
+  audience: Audience;
+  key: string;
+  keyName: string;
+  kind: ServerKind;
+  name: string;
+  place: string;
+  purpose: string;
+}): McpReference | string => {
+  const name = form.name.trim();
+  const place = form.place.trim();
+  if (!name) {
+    return "Name the server.";
+  }
+  if (!MCP_NAME_RE.test(name)) {
+    return "A server’s name is letters, digits, “.”, “_” or “-”, with no spaces.";
+  }
+  if (!place) {
+    return form.kind === "address"
+      ? "Give the server’s address."
+      : "Give the command that starts the server.";
+  }
+  const keyName = form.keyName.trim();
+  const key = form.key.trim();
+  if (key && !keyName) {
+    return form.kind === "address"
+      ? "Name the header the key is sent in."
+      : "Name the variable the key is given in.";
+  }
+  const [program, ...args] = place.split(SPACE_RE);
+  const server: McpReference = {
+    enabled: true,
+    name,
+    purpose: form.purpose.trim(),
+    shared: form.audience === "everyone",
+    storage: "mcp",
+    ...(form.kind === "address"
+      ? { url: place }
+      : { command: [program ?? place, ...args] }),
+    ...(keyName
+      ? {
+          secrets: [
+            {
+              name: keyName,
+              value: key ? sentKey(form.kind, keyName, key) : "",
+            },
+          ],
+        }
+      : {}),
+  };
+  return server;
+};
+
+/** A key as it is sent: a bare token in `Authorization` goes as a bearer token. */
+const sentKey = (kind: ServerKind, keyName: string, key: string) =>
+  kind === "address" &&
+  keyName.toLowerCase() === "authorization" &&
+  !SPACE_RE.test(key)
+    ? `Bearer ${key}`
+    : key;
+
 /** Mounted with the dialog, so every open starts empty. */
 const AddSourceForm = ({
   onAdd,
   onDone,
 }: {
-  onAdd: (reference: FolderReference) => Promise<readonly string[]>;
+  onAdd: (reference: Reference) => Promise<readonly string[]>;
   onDone: () => void;
 }) => {
   const [storage, setStorage] = useState<StorageProvider>("folder");
   const [path, setPath] = useState("");
   const [purpose, setPurpose] = useState("");
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<ServerKind>("address");
+  const [place, setPlace] = useState("");
+  const [keyName, setKeyName] = useState("Authorization");
+  const [key, setKey] = useState("");
+  const [audience, setAudience] = useState<Audience>("me");
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const add = async () => {
+  const keeping = useKeyKeeping();
+  const chooseKind = (next: ServerKind) => {
+    setKind(next);
+    // The header most servers at an address read; a command names its own variable.
+    if (next === "command" && keyName === "Authorization") {
+      setKeyName("");
+    }
+    if (next === "address" && keyName === "") {
+      setKeyName("Authorization");
+    }
+  };
+  const referenceOf = (): Reference | string => {
+    if (storage === "mcp") {
+      return serverOf({ audience, key, keyName, kind, name, place, purpose });
+    }
     const folder = path.trim().replace(TRAILING_SLASH_RE, "");
     if (!folder) {
-      setProblems(["Choose the folder agents should read."]);
+      return "Choose the folder agents should read.";
+    }
+    return {
+      enabled: true,
+      path: folder,
+      purpose: purpose.trim(),
+      storage: "folder",
+    };
+  };
+  const add = async () => {
+    const reference = referenceOf();
+    if (typeof reference === "string") {
+      setProblems([reference]);
       return;
     }
     setBusy(true);
     try {
-      const refused = await onAdd({
-        enabled: true,
-        path: folder,
-        purpose: purpose.trim(),
-        storage: "folder",
-      });
+      const refused = await onAdd(reference);
       setProblems(refused);
       if (refused.length === 0) {
         onDone();
@@ -945,32 +1287,123 @@ const AddSourceForm = ({
           value={storage}
         />
       </div>
-      <FolderField
-        id="add-source-folder"
-        label="Folder"
-        onChange={setPath}
-        onProblem={(problem) => setProblems([problem])}
-        placeholder="/Users/you/Design/moodboards"
-        title="A folder of references"
-        value={path}
-      >
-        <FieldDescription className="font-body-small">
-          Agents may read it and never change it.
-        </FieldDescription>
-      </FolderField>
+      {storage === "mcp" ? (
+        <>
+          <Field>
+            <FieldLabel htmlFor="add-source-name">Name</FieldLabel>
+            <Input
+              id="add-source-name"
+              onChange={(e) => setName(e.target.value)}
+              placeholder="tickets"
+              spellCheck={false}
+              value={name}
+            />
+            <FieldDescription className="font-body-small">
+              Agents see its tools under this name.
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>Server</FieldLabel>
+            <div className="rounded-lg border">
+              <OptionList
+                aria-label="Server"
+                onChange={chooseKind}
+                options={SERVER_KINDS}
+                value={kind}
+              />
+            </div>
+            <Input
+              aria-label={kind === "address" ? "Address" : "Command"}
+              onChange={(e) => setPlace(e.target.value)}
+              placeholder={
+                kind === "address"
+                  ? "https://mcp.tickets.example/v1"
+                  : "npx -y tickets-mcp"
+              }
+              spellCheck={false}
+              value={place}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="add-source-key">Key</FieldLabel>
+            <div className="flex gap-1">
+              <Input
+                aria-label={kind === "address" ? "Header" : "Variable"}
+                className="w-2/5"
+                onChange={(e) => setKeyName(e.target.value)}
+                placeholder={
+                  kind === "address" ? "Authorization" : "TICKETS_TOKEN"
+                }
+                spellCheck={false}
+                value={keyName}
+              />
+              <Input
+                autoComplete="off"
+                id="add-source-key"
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="Optional"
+                spellCheck={false}
+                type="password"
+                value={key}
+              />
+            </div>
+            <FieldDescription className="font-body-small">
+              {kind === "address"
+                ? "Sent in that header; a bare token goes as Bearer <token>."
+                : "Given to the command in that variable."}{" "}
+              {keeping ? KEPT_IN[keeping] : null}
+            </FieldDescription>
+          </Field>
+        </>
+      ) : (
+        <FolderField
+          id="add-source-folder"
+          label="Folder"
+          onChange={setPath}
+          onProblem={(problem) => setProblems([problem])}
+          placeholder="/Users/you/Design/moodboards"
+          title="A folder of references"
+          value={path}
+        >
+          <FieldDescription className="font-body-small">
+            Agents may read it and never change it.
+          </FieldDescription>
+        </FolderField>
+      )}
       <Field>
-        <FieldLabel htmlFor="add-source-purpose">What it’s for</FieldLabel>
+        <FieldLabel htmlFor="add-source-purpose">
+          {storage === "mcp" ? "When agents use it" : "What it’s for"}
+        </FieldLabel>
         <Textarea
           id="add-source-purpose"
           onChange={(e) => setPurpose(e.target.value)}
-          placeholder="Screens we like for the new onboarding: take the calm, not the colours."
+          placeholder={
+            storage === "mcp"
+              ? "Read the ticket a screen comes from before designing it."
+              : "Screens we like for the new onboarding: take the calm, not the colours."
+          }
           rows={3}
           value={purpose}
         />
         <FieldDescription className="font-body-small">
-          Told to each chat with the folder.
+          {storage === "mcp"
+            ? "Told to every chat, with the server’s tools."
+            : "Told to each chat with the folder."}
         </FieldDescription>
       </Field>
+      {storage === "mcp" ? (
+        <Field>
+          <FieldLabel>Who uses it</FieldLabel>
+          <div className="rounded-lg border">
+            <OptionList
+              aria-label="Who uses it"
+              onChange={setAudience}
+              options={AUDIENCES}
+              value={audience}
+            />
+          </div>
+        </Field>
+      ) : null}
       <Problems problems={problems} />
       <DialogFooter>
         <Button onClick={onDone} variant="outline">
@@ -985,14 +1418,43 @@ const AddSourceForm = ({
   );
 };
 
-/** The settings with `reference` added, or put in place of the one at its folder. */
+/** The settings with `reference` added, or put in place of the one known by the same key. */
 export const withReference = (
   settings: Settings,
   reference: Reference
 ): Settings => ({
   ...settings,
   references: [
-    ...settings.references.filter((r) => r.path !== reference.path),
+    ...settings.references.filter(
+      (r) => referenceKey(r) !== referenceKey(reference)
+    ),
     reference,
   ],
 });
+
+/** The references with a key given to one server's entry, to be kept in the person's store. */
+export const withKey = (
+  references: readonly Reference[],
+  index: number,
+  entry: string,
+  value: string
+): Reference[] =>
+  references.map((reference, i) =>
+    i === index && reference.storage === "mcp"
+      ? {
+          ...reference,
+          secrets: (reference.secrets ?? []).map((e) =>
+            e.name === entry ? { name: e.name, value } : e
+          ),
+        }
+      : reference
+  );
+
+/** A reference as the editor may hold it after a save: each key's state, never a key typed. */
+export const withoutKeys = (reference: Reference): Reference =>
+  reference.storage === "mcp"
+    ? {
+        ...reference,
+        secrets: reference.secrets?.map(({ value: _, ...entry }) => entry),
+      }
+    : reference;

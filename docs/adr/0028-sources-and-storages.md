@@ -2,8 +2,9 @@
 
 What a project is made of beyond its settings is a list of **sources**: its designs, its code and
 the references agents read before they design. Each names a **storage provider** (what keeps it;
-*Storage* in Add source) and a place in it. Today the one provider is **Folder**, a folder of this
-computer; a code source outside the repository is kept by git, and shown by its remote. This area covers the sources,
+*Storage* in Add source) and a place in it. Today the providers are **Folder**, a folder of this
+computer, and **MCP server**, a server agents call for what it knows; a code source outside the
+repository is kept by git, and shown by its remote. This area covers the sources,
 where each is kept, and who gets which. A storage provider is not the `Storage` service, which
 says where the project's own state is kept (`managed`, `file`, `ephemeral`).
 
@@ -112,6 +113,76 @@ gives each reference folder read-only as the session starts, and the ACP client'
 allow a path inside one (followed through links), so an agent reads a moodboard in the closed
 home and cannot change it. References are read live: changing them starts no new project.
 
+## An MCP server is a reference, and the person's key stays with them
+
+A reference may be an **MCP server** (`storage: "mcp"`): a `name` agents see its tools under
+(letters, digits, `.`, `_` and `-`; never `ultrapaint`, the editor's own), an address (`url`) or
+a `command` that starts it, and what it is for. Unlike a folder, it means the same on every
+computer, so Add source asks **Who uses it**: *Only me* keeps it in the person's layer, and
+*Everyone in this project* writes it to the settings file's `references`. A shared one the
+person turned off is listed in their layer (`off`), so turning it off is theirs alone.
+
+A server's **keys** (`secrets`: a header for an address, an environment variable for a command)
+are never in the settings file, whoever it is shared with. Each entry says where its value comes
+from, a **secret reference**:
+
+- `store`: the person's **secret store** (`apps/server/src/services/secret-store.ts`), under the
+  project's id, the server and the entry. Where it keeps them is its **key keeping**
+  (`settings.keyKeeping`): the computer's keychain where `ServerConfig.keychain` names the
+  system's own tool for it (macOS `security`, Linux `secret-tool`, chosen as the editor starts),
+  the value given on its standard input and never on a command line; otherwise a file of the
+  person's folder (`secrets/`, the folder 0700 and each file 0600), which is not encrypted, and
+  Add source and the key dialog say so. The desktop app's server runs as a plain Node process,
+  so it has no way to the app's own encrypted storage. A keychain that cannot be read (locked, or
+  its tool failing) says so in the log, and the key reads as not set.
+- `env`: a variable of the environment the editor was started in.
+- `command`: a command of the person's that prints it (a password manager's CLI), run from their
+  home folder with the editor's start environment alone, so a project cannot add to it.
+
+A key is one line: one with a line break is refused before it is kept.
+
+A shared server takes `store` keys only: an `env` or a `command` in a shared file would run or
+read on every teammate's computer. Reading the file drops any other, and gives a `store` entry
+this project's own id for the server and the entry, so a shared file cannot point a teammate's
+chat at a key of another project. Each teammate adds their own key, and until then the row says
+*Needs your …* with **Add your key**. The editor sends a key once, as `value`; the server keeps
+it, writes the entry's reference in its place, and tells the editor only whether it is set and its
+last four characters (`set`, `hint`); the editor keeps the list the server sends back, never the
+key it sent. Where a key is set but cannot be used, the entry says why (`problem`), and the row
+shows it in place of *Needs your …*: a variable not set where the editor was started, or a key
+committed with the settings file.
+
+A key pasted into the settings file by hand is moved to the store the next time the file is read,
+and the file is written again without it, unless git has it in the file's last commit: then it is
+everyone's who has the repository, moving it would only hide that, and it is not used. The file
+is left as it is, and the row says to take the key out, change it and add the person's own.
+Removing a server forgets its keys. The log hides every key it resolved or kept, with or without
+its `Bearer` word, and any `Authorization` value or credential in a URL's query.
+
+A server at an address with a key must be at `https://`, or at plain `http://` on this computer
+(`localhost`, `127.0.0.1`, `::1`): anywhere else the key would travel in the clear, and the save
+is refused.
+
+Each chat is given the servers that are on, with their keys resolved as the session starts
+(`serversFor`, `reference-secrets`). An agent may write the servers it is given on its own
+command line, which any process of the computer can read, so a key is never in what it is told:
+
+- A server at an address is given through the editor's **reference gateway**
+  (`apps/server/src/services/mcp/reference-gateway.ts`): the agent is told
+  `http://<editor>/mcp-gateway/<name>` with a token made for its session, and the gateway forwards
+  each request to the server with the person's headers. The token stops working when the session
+  ends; a request without it, or with another session's, is refused (403), and one the server
+  does not answer is answered 502.
+- A server started by command is given its keys in a file of the agent's temporary folder (0600),
+  which a shell reads into the environment before it starts the command. On Windows, which has no
+  such shell, the keys are passed as the server's environment.
+
+A server whose key cannot be had (missing, `env` unset, the command failing), or at an address
+for an agent that starts servers by command only, is not given, and the log says why. The agent
+is told each server it was given and what it is for on its first prompt, and again on a session
+resumed, even where the briefing is off: a tool it does not know the use of is of no use. A
+command from a shared settings file runs as the repository's own scripts do, with the same trust.
+
 ## Settings › Sources shows the project file first, then its sources
 
 Settings › Repository is now **Sources** (old links and calls still open it). It opens with the
@@ -124,4 +195,5 @@ storage line, its applications and component folders, Detect again, **Add code**
 on this computer with what it holds, *Not on this computer*, Clone and Locate…; empty, the
 repository to add back) and
 **References**, added by **Add source**: the storage first, then the place, then what it is for.
-Providers not built yet are listed, disabled and marked *Later*.
+An MCP server's row says its address's host or its command, whether it is shared, and what each
+key ends in. Providers not built yet are listed, disabled and marked *Later*.

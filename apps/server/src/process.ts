@@ -20,8 +20,11 @@ export const runCommand = Effect.fn("runCommand")(function* (
   args: readonly string[],
   options: {
     readonly cwd: string;
-    /** Added to the server's own environment. */
-    readonly env?: Record<string, string>;
+    /** Added to the server's own environment, or the whole of it with `extendEnv: false`. */
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extendEnv?: boolean;
+    /** Written to its standard input, which is closed after it: a secret never goes in `args`. */
+    readonly input?: string;
     readonly shell?: boolean;
     readonly timeout?: Duration.Input;
   }
@@ -30,10 +33,16 @@ export const runCommand = Effect.fn("runCommand")(function* (
   const handle = yield* spawner.spawn(
     ChildProcess.make(command, args, {
       cwd: options.cwd,
-      ...(options.env && { env: options.env, extendEnv: true }),
+      ...(options.env && {
+        env: options.env,
+        extendEnv: options.extendEnv ?? true,
+      }),
       forceKillAfter: "1 second",
       shell: options.shell ?? false,
-      stdin: "ignore",
+      stdin:
+        options.input === undefined
+          ? "ignore"
+          : Stream.make(new TextEncoder().encode(options.input)),
     })
   );
   const run = Effect.all(

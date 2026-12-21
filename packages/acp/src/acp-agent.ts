@@ -172,16 +172,29 @@ export const refusingHandlers = (why: string): AcpHandlers => {
   };
 };
 
-/** An MCP server the agent may call, as ACP describes one. */
-export interface McpServerConfig {
-  readonly headers: readonly {
-    readonly name: string;
-    readonly value: string;
-  }[];
+/** A name and its value: a header sent to an MCP server, or a variable it is started with. */
+interface Named {
   readonly name: string;
-  readonly type: "http";
-  readonly url: string;
+  readonly value: string;
 }
+
+/**
+ * An MCP server the agent may call, as ACP describes one: reached at an address, where the
+ * agent says it can, or a command the agent starts, which every agent can.
+ */
+export type McpServerConfig =
+  | {
+      readonly headers: readonly Named[];
+      readonly name: string;
+      readonly type: "http";
+      readonly url: string;
+    }
+  | {
+      readonly args: readonly string[];
+      readonly command: string;
+      readonly env: readonly Named[];
+      readonly name: string;
+    };
 
 /** What a session is opened with: the MCP servers it may call, and the agent's own `_meta`. */
 interface SessionOptions {

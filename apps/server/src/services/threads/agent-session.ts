@@ -18,14 +18,22 @@ import {
   type SignInMethod,
 } from "@ultrapaint/acp/negotiated";
 import { AgentFailure } from "@ultrapaint/contracts/errors";
+import type { Reference } from "@ultrapaint/contracts/sources";
 import {
   type AgentConfig,
   type ConfigOption,
   type Thread,
   withNamedChoices,
 } from "@ultrapaint/contracts/threads";
-import { Effect } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import { AppLog } from "../../app-log.ts";
+import { ReferenceGateway } from "../mcp/reference-gateway.ts";
+import {
+  type ChatServers,
+  commandServer,
+  serversFor,
+} from "../reference-secrets.ts";
+import { SecretStore } from "../secret-store.ts";
 import type { LaunchedAcpAgent } from "./agent-launcher.ts";
 import { ChatPreferences } from "./chat-preferences.ts";
 import { ThreadStore } from "./thread-store.ts";
@@ -67,12 +75,43 @@ interface OpenedSession {
   >;
   /** The stored session was reopened: the agent has the conversation back. */
   readonly resumed: boolean;
+  /** The project's MCP servers the session was given, with what each is for (ADR 0028). */
+  readonly servers: ChatServers["given"];
 }
 
 export const makeSessionOpener = Effect.fnUntraced(function* () {
   const store = yield* ThreadStore;
   const preferences = yield* ChatPreferences;
   const log = yield* AppLog;
+  const secrets = yield* SecretStore;
+  const gateway = yield* ReferenceGateway;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+
+  /**
+   * The servers as the agent is told them: one at an address through the gateway, one started by
+   * a command with its secrets in a file; none with a secret on the agent's command line.
+   */
+  const configsOf = Effect.fnUntraced(function* (
+    servers: ChatServers["given"],
+    tmpDir: string
+  ) {
+    const reached = yield* gateway.open(
+      servers.flatMap(({ server }) =>
+        server.kind === "gateway" ? [server.target] : []
+      )
+    );
+    const started = yield* Effect.forEach(servers, ({ server }) =>
+      server.kind === "command"
+        ? commandServer(tmpDir, server).pipe(
+            Effect.map((config) => [config]),
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path)
+          )
+        : Effect.succeed([])
+    );
+    return [...reached, ...started.flat()];
+  });
 
   /** Opens the stored session again when the agent can, otherwise starts a new one. */
   const reopenOrCreate = Effect.fnUntraced(function* (
@@ -156,23 +195,39 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
 
   /**
    * The session the thread's prompts go to, on an agent launched for it. The editor's MCP
-   * server is offered where the agent says it reaches one over http.
+   * server is offered where the agent says it reaches one over http, and so are the project's
+   * MCP servers at an address, through the gateway; those started by a command are offered to
+   * every agent. A server withheld is logged with why.
    */
   const open = Effect.fnUntraced(function* (options: {
     readonly agent: LaunchedAcpAgent;
     readonly config: AgentConfig;
     readonly editorMcp: McpServerConfig | null;
+    /** The project's references as they are now: its MCP servers among them. */
+    readonly references: readonly Reference[];
     readonly root: string;
     readonly thread: Thread;
   }) {
-    const { agent, config, editorMcp, root, thread } = options;
+    const { agent, config, editorMcp, references, root, thread } = options;
     const threadId = thread.id;
     // As the launch was: the one answer the sandbox gave for it (ADR 0002).
     const { confined } = agent;
     const agreed = negotiated(
       yield* Effect.mapError(agent.initialize, agentFailure)
     );
-    const mcpServers = editorMcp && agreed.mcpHttp ? [editorMcp] : [];
+    const servers = yield* serversFor(secrets, references, agreed.mcpHttp);
+    for (const { name, reason } of servers.withheld) {
+      yield* log.log(
+        "agent",
+        "warn",
+        `MCP server ${name} not given: ${reason}`
+      );
+    }
+    const editor = editorMcp && agreed.mcpHttp ? [editorMcp] : [];
+    const mcpServers = [
+      ...editor,
+      ...(yield* configsOf(servers.given, agent.tmpDir)),
+    ];
     const { info, resumed } = yield* reopenOrCreate(
       agent,
       thread.sessionId,
@@ -236,7 +291,7 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
           )
         : info.modes?.currentModeId;
     const opened: OpenedSession = {
-      editorMcp: mcpServers.length > 0,
+      editorMcp: editor.length > 0,
       negotiated: agreed,
       patch: {
         configOptions,
@@ -248,6 +303,7 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
         sessionId: info.sessionId,
       },
       resumed,
+      servers: servers.given,
     };
     return opened;
   });

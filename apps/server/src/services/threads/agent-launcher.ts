@@ -75,9 +75,14 @@ export const hostless = (options: AgentLaunchOptions): AcpHandlers =>
 
 /**
  * An agent launched, and whether its launch was confined: what its session's `_meta` and the
- * thread's `sandboxed` say, from the one answer the sandbox gave (ADR 0002).
+ * thread's `sandboxed` say, from the one answer the sandbox gave (ADR 0002). Its temporary
+ * directory goes with the launch: what the editor writes there for the agent alone (an MCP
+ * server's secrets, ADR 0028) goes with it.
  */
-export type LaunchedAcpAgent = AcpAgent & { readonly confined: boolean };
+export type LaunchedAcpAgent = AcpAgent & {
+  readonly confined: boolean;
+  readonly tmpDir: string;
+};
 
 export class AgentLauncher extends Context.Service<
   AgentLauncher,
@@ -137,7 +142,7 @@ export class AgentLauncher extends Context.Service<
               spawner
             )
           );
-          return { ...agent, confined: confined.confined };
+          return { ...agent, confined: confined.confined, tmpDir };
         }),
       });
     })

@@ -445,3 +445,162 @@ describe("Settings › Sources: code and references (ADR 0028)", () => {
     expect(text()).toContain("Folder · /home/ada/notes");
   });
 });
+
+describe("Settings › Sources: MCP servers (ADR 0028)", () => {
+  const choose = (value: string) =>
+    act(() =>
+      document.querySelector<HTMLElement>(`[data-choice='${value}']`)?.click()
+    );
+
+  it("adds a server at an address with the person's key, sent as a bearer token", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("mcp");
+    const name = document.querySelector<HTMLInputElement>("#add-source-name");
+    const address = document.querySelector<HTMLInputElement>(
+      "[aria-label='Address']"
+    );
+    const key = document.querySelector<HTMLInputElement>("#add-source-key");
+    const purpose = document.querySelector<HTMLTextAreaElement>(
+      "#add-source-purpose"
+    );
+    if (!(name && address && key && purpose)) {
+      throw new Error("no server fields");
+    }
+    await act(async () => {
+      await fakeApi.requested("settings.keyKeeping");
+    });
+    expect(document.body.textContent).toContain(
+      "Kept in this computer’s keychain."
+    );
+    type(name, "tickets");
+    type(address, "https://mcp.tickets.example/v1");
+    type(key, "tk-0123456789");
+    type(purpose, "Read the ticket a screen comes from.");
+    await act(async () => {
+      button("Add reference")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets().at(-1)?.references).toEqual([
+      ...settings.references,
+      {
+        enabled: true,
+        name: "tickets",
+        purpose: "Read the ticket a screen comes from.",
+        secrets: [{ name: "Authorization", value: "Bearer tk-0123456789" }],
+        shared: false,
+        storage: "mcp",
+        url: "https://mcp.tickets.example/v1",
+      },
+    ]);
+  });
+
+  it("refuses a server whose name has a space, before saving", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "file");
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("mcp");
+    choose("command");
+    const name = document.querySelector<HTMLInputElement>("#add-source-name");
+    const command = document.querySelector<HTMLInputElement>(
+      "[aria-label='Command']"
+    );
+    if (!(name && command)) {
+      throw new Error("no server fields");
+    }
+    type(name, "my tickets");
+    type(command, "npx -y tickets-mcp");
+    act(() => button("Add reference")?.click());
+    expect(document.body.textContent).toContain(
+      "A server’s name is letters, digits"
+    );
+    expect(sets()).toEqual([]);
+  });
+
+  it("asks for a shared server's key, and sends only the person's own", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "file");
+    const shared = {
+      enabled: true,
+      name: "tickets",
+      purpose: "",
+      secrets: [{ name: "Authorization", set: false }],
+      shared: true,
+      storage: "mcp",
+      url: "https://mcp.tickets.example/v1",
+    } as const;
+    useProject.setState({
+      settings: { ...settings, references: [...settings.references, shared] },
+    });
+    await open(null);
+    expect(text()).toContain("MCP server · mcp.tickets.example");
+    expect(text()).toContain("shared with the project");
+    expect(text()).toContain("Needs your Authorization.");
+    act(() => button("Add your key")?.click());
+    const key = document.querySelector<HTMLInputElement>("#mcp-key");
+    if (!key) {
+      throw new Error("no key field");
+    }
+    expect(document.body.textContent).toContain(
+      "Everyone in this project adds their own."
+    );
+    type(key, "tk-0123456789");
+    await act(async () => {
+      button("Keep it")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets().at(-1)?.references.at(-1)).toEqual({
+      ...shared,
+      secrets: [{ name: "Authorization", value: "Bearer tk-0123456789" }],
+    });
+  });
+
+  it("says what a kept key ends in", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    useProject.setState({
+      settings: {
+        ...settings,
+        references: [
+          {
+            command: ["npx", "-y", "files-mcp"],
+            enabled: true,
+            name: "files",
+            purpose: "",
+            secrets: [{ hint: "6789", name: "FILES_TOKEN", set: true }],
+            storage: "mcp",
+          },
+        ],
+      },
+    });
+    await open(null);
+    expect(text()).toContain("MCP server · npx -y files-mcp");
+    expect(text()).toContain("FILES_TOKEN ends in 6789");
+    expect(text()).not.toContain("Needs your");
+  });
+
+  it("says why a key is not used, and still takes the person's own", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "file");
+    const problem =
+      "The settings file holds this key in git: take it out, change the key, and add yours here";
+    useProject.setState({
+      settings: {
+        ...settings,
+        references: [
+          {
+            enabled: true,
+            name: "tickets",
+            purpose: "",
+            secrets: [{ name: "Authorization", problem, set: false }],
+            shared: true,
+            storage: "mcp",
+            url: "https://mcp.tickets.example/v1",
+          },
+        ],
+      },
+    });
+    await open(null);
+    expect(text()).toContain(`${problem}.`);
+    expect(text()).not.toContain("Needs your");
+    expect(button("Add your key")).toBeTruthy();
+  });
+});
