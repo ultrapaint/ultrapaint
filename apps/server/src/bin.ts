@@ -17,6 +17,7 @@ import { Command, Flag } from "effect/cli";
 import product from "../../../package.json" with { type: "json" };
 import {
   interfaceAddresses,
+  type KeychainTool,
   ServerConfig,
   type StorageTarget,
 } from "./config.ts";
@@ -28,6 +29,12 @@ import { ServerLive } from "./server.ts";
 import { DesignSkill } from "./services/design-skill.ts";
 import { SKILL_DIR_ENV, skillFoldersOf } from "./skills/source.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
+
+/** The keychain tool of each system that has one Ultrapaint can reach (ADR 0028). */
+const KEYCHAINS: Partial<Record<NodeJS.Platform, KeychainTool>> = {
+  darwin: "security",
+  linux: "secret-tool",
+};
 
 /** The release workflow bumps it in the root `package.json`; the bundle carries it. */
 const VERSION = product.version;
@@ -285,6 +292,7 @@ const serve = Command.make(
       discovery: !noDiscovery,
       editorPort: Option.getOrUndefined(editorPort),
       host,
+      keychain: KEYCHAINS[process.platform] ?? null,
       machine: {
         // Read on every request: a network joined since the start brings an address.
         addresses: () => [

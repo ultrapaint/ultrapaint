@@ -12,7 +12,7 @@ import {
   type ScriptedAgent,
 } from "@ultrapaint/acp/scripted-agent";
 import type { AgentConfig } from "@ultrapaint/contracts/threads";
-import { Context, Effect, Layer, Option, Queue } from "effect";
+import { Context, Effect, FileSystem, Layer, Option, Queue } from "effect";
 import { ServerConfig } from "../config.ts";
 import { makeAgentClient } from "../services/threads/agent-client.ts";
 import {
@@ -54,6 +54,7 @@ export class ScriptedAgents extends Context.Service<
       const { version } = yield* ServerConfig;
       const client = yield* makeAgentClient();
       const started = yield* Queue.unbounded<LaunchedAgent>();
+      const fs = yield* FileSystem.FileSystem;
       const scripts = new Map<string | undefined, AgentScript>();
       let count = 0;
 
@@ -90,7 +91,13 @@ export class ScriptedAgents extends Context.Service<
           tmpDir: options.tmpDir,
           writable: options.writable,
         });
-        return { ...agent, confined };
+        // What the editor writes for the agent alone goes with the launch, as the live one's does.
+        const tmpDir =
+          options.tmpDir ??
+          (yield* Effect.orDie(
+            fs.makeTempDirectoryScoped({ prefix: "ultrapaint-agent-" })
+          ));
+        return { ...agent, confined, tmpDir };
       });
 
       return Context.make(

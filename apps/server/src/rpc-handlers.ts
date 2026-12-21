@@ -35,6 +35,7 @@ import { ProjectImages } from "./services/project-images.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import { SetupSteps } from "./services/setup-steps.ts";
@@ -61,6 +62,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
     const setup = yield* SetupService;
     const codeSources = yield* CodeSources;
     const settingsService = yield* SettingsService;
+    const secrets = yield* SecretStore;
     /** What the open project's settings answer; a request with no project open is refused. */
     const withProject = <A, E>(
       act: (settings: Settings) => Effect.Effect<A, E>
@@ -310,6 +312,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
         withProject((settings) => codeSources.clone(remote, into, settings)),
       "settings.codeSource": ({ folder }) =>
         withProject((settings) => codeSources.propose(folder, settings)),
+      "settings.keyKeeping": () => Effect.succeed(secrets.keeping),
       "settings.locateCode": ({ folder, remote }) =>
         withProject((settings) => codeSources.locate(remote, folder, settings)),
       "settings.moveDesigns": ({ place }) => project.moveDesigns(place),

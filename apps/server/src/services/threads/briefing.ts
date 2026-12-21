@@ -30,9 +30,9 @@ import { toldProductChoices } from "@ultrapaint/contracts/review";
 import {
   type CodeSource,
   codeSourceName,
+  type FolderReference,
   inCode,
   inRepository,
-  type Reference,
 } from "@ultrapaint/contracts/sources";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
 import { listedTokens } from "@ultrapaint/contracts/token-table";
@@ -186,12 +186,24 @@ const outsideIt = (code: boolean, references: boolean) => {
  * designs should look like or say, each with what it is for. They read them; they never change
  * them.
  */
-const referencesNote = (references: readonly Reference[]): string =>
+const referencesNote = (references: readonly FolderReference[]): string =>
   references.length === 0
     ? ""
     : `
 References the user gave for this project, to read when they help, never to change:
 ${references.map((reference) => `- ${reference.path}${reference.purpose.trim() ? `: ${reference.purpose.trim()}` : ""}`).join("\n")}`;
+
+/**
+ * The project's MCP servers this session was given (ADR 0028), each with what it is for: their
+ * tools are the agent's to call when the work needs what they hold.
+ */
+export const serversNote = (
+  servers: readonly { readonly name: string; readonly purpose: string }[]
+): string =>
+  servers.length === 0
+    ? ""
+    : `MCP servers the user added for this project, whose tools you may call when the work needs them:
+${servers.map(({ name, purpose }) => `- ${name}${purpose.trim() ? `: ${purpose.trim()}` : ""}`).join("\n")}`;
 
 /**
  * What the agent is told of `.git`: only where there is one, and the sandbox keeps it read-only.

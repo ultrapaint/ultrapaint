@@ -278,6 +278,7 @@ const program = Effect.gen(function* () {
         discovery: true,
         editorPort: undefined,
         host: "127.0.0.1",
+        keychain: null,
         machine: {
           addresses: () => [],
           env: Object.fromEntries(

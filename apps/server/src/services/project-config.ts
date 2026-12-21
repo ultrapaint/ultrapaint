@@ -3,14 +3,22 @@ import {
   type ProjectConfig,
   type Settings,
 } from "@ultrapaint/contracts/settings";
-import { isYours, withoutFolder } from "@ultrapaint/contracts/sources";
+import {
+  isShared,
+  isYours,
+  type McpReference,
+  sharedEntry,
+  sharedOf,
+  withoutFolder,
+} from "@ultrapaint/contracts/sources";
 import type { Path } from "effect";
 import { toPosix } from "../hash.ts";
 
 /**
  * Resolves what a configuration file says against the directory it lives in. The code it named
- * in the old form is read as the repository's code source (ADR 0028); the references, and where
- * each code source is on this computer, are the person's, from their layer, never the file's.
+ * in the old form is read as the repository's code source (ADR 0028). Its references are the MCP
+ * servers everyone is given, on until the person's layer turns one off; their own references, and
+ * where each code source is on this computer, are their layer's, never the file's.
  */
 export const toSettings = (
   path: Path.Path,
@@ -23,6 +31,7 @@ export const toSettings = (
     libraryDirs: _libraryDirs,
     resolveFrom: _resolveFrom,
     stylesheets: _stylesheets,
+    references,
     repoPath,
     ...rest
   } = config;
@@ -30,7 +39,19 @@ export const toSettings = (
     ...rest,
     // Where a code source is on this computer is the person's, from their layer, never the file's.
     code: codeOf(config).map(withoutFolder),
-    references: [],
+    // Each teammate's own key, from their own store: never one the file points elsewhere.
+    references: (references ?? []).map(
+      (server): McpReference => ({
+        ...server,
+        enabled: true,
+        ...(server.secrets && {
+          secrets: server.secrets.map((entry) =>
+            sharedEntry(config.id, server.name, entry)
+          ),
+        }),
+        shared: true,
+      })
+    ),
     repoPath: path.resolve(baseDir, repoPath ?? "."),
   };
 };
@@ -45,7 +66,8 @@ export const toConfig = (
   baseDir: string,
   options: { readonly relative: boolean; readonly schema?: string | undefined }
 ): ProjectConfig => {
-  const { code, references: _references, repoPath, ...rest } = settings;
+  const { code, references, repoPath, ...rest } = settings;
+  const shared = references.filter(isShared).map(sharedOf);
   const relative = toPosix(path.relative(baseDir, repoPath));
   let written: string | undefined = repoPath;
   if (options.relative) {
@@ -56,6 +78,8 @@ export const toConfig = (
     ...rest,
     // The person's own code sources, and where they keep the shared ones, are their layer's.
     code: code.filter((source) => !isYours(source)).map(withoutFolder),
+    // The person's own references are their layer's; the shared ones carry no secret.
+    ...(shared.length > 0 && { references: shared }),
     ...(written === undefined ? {} : { repoPath: written }),
   };
 };

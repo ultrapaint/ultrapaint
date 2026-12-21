@@ -4,6 +4,9 @@ import { join } from "node:path";
 import type { AgentRuntime } from "@ultrapaint/acp/runtime";
 import { Context, Effect, Layer, Option } from "effect";
 
+/** A system tool that keeps secrets in the keychain (ADR 0028). */
+export type KeychainTool = "secret-tool" | "security";
+
 /**
  * Where settings and tool state go, decided once at startup.
  * - `managed`: `--home <dir>`, as `pnpm dev` passes it. `settings.json` and all state live in `home`.
@@ -15,6 +18,7 @@ import { Context, Effect, Layer, Option } from "effect";
  *   configuration was found (not with `--ephemeral`), it `saveOnChange`: the first change the
  *   person makes writes `ultrapaint.config.json` into the folder (ADR 0007).
  */
+
 export type StorageTarget =
   | { readonly mode: "managed"; readonly home: string }
   | {
@@ -169,6 +173,12 @@ export class ServerConfig extends Context.Service<
      * server's own, so that whoever attaches lands on the editor. The server's port otherwise.
      */
     readonly editorPort: number | undefined;
+    /**
+     * The tool that reaches this system's keychain, where the person's keys go when it answers
+     * (`security` on macOS, `secret-tool` on Linux); none keeps them in files of their folder, as
+     * tests do, which must never write to the machine's keychain.
+     */
+    readonly keychain: KeychainTool | null;
     /** Whether agents are given the editor's own MCP server to call. */
     readonly mcp: boolean;
     /** The port asked for; with 0 the system picks one, which `ListenPort` says once known. */
@@ -219,6 +229,7 @@ export class ServerConfig extends Context.Service<
         discovery: false,
         editorPort: undefined,
         host: "127.0.0.1",
+        keychain: null,
         mcp: false,
         port: 0,
         readyJson: false,

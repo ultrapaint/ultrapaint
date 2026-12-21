@@ -12,9 +12,9 @@ import {
 } from "@ultrapaint/contracts/setup";
 import type { SkillsConfig } from "@ultrapaint/contracts/skills";
 import {
-  type FolderReference,
   inRepository,
   REPOSITORY_CODE,
+  type Reference,
   repositoryStylesheets,
   withRepositoryStylesheets,
 } from "@ultrapaint/contracts/sources";
@@ -84,6 +84,8 @@ import {
   CodeGroup,
   ProjectFileRow,
   ReferencesGroup,
+  withKey,
+  withoutKeys,
   withReference,
 } from "./settings-sources.tsx";
 
@@ -526,7 +528,12 @@ export const problemRow = (problem: string): ProblemRow | null => {
   ) {
     return "code";
   }
-  if (problem.startsWith("Reference folder")) {
+  if (
+    problem.startsWith("Reference folder") ||
+    problem.startsWith("MCP server") ||
+    problem.startsWith("Two MCP servers") ||
+    problem.startsWith("Your key")
+  ) {
     return "references";
   }
   return null;
@@ -1054,20 +1061,36 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   // ---- the sources ----
   const designs = useProject((s) => s.pages.length);
   const [adding, setAdding] = useState(false);
-  /** Saves a reference added by Add source: the dialog stays open on what is wrong with it. */
-  const addReference = async (reference: FolderReference) => {
+  /**
+   * Saves references changed by a dialog (a reference added, a key given), which stays open on
+   * what is wrong. The list then is the server's: a key given is kept in the person's store, and
+   * the list says only whether each is there.
+   */
+  const saveReferences = async (references: readonly Reference[]) => {
     saver.flush();
-    const next = withReference(latest.current, reference);
+    const next = { ...latest.current, references };
     const refused = await saveWith((now) => withIgnoredNow(next, now));
     if (refused.length === 0) {
-      latest.current = next;
+      // The server's list says only whether each key is there; without one, the keys typed
+      // are dropped all the same, so the editor never holds them after a save.
+      const kept = {
+        ...next,
+        references:
+          useProject.getState().settings?.references ??
+          references.map(withoutKeys),
+      };
+      latest.current = kept;
       touched.current.add("references");
-      sent.current = withIgnoredNow(next);
-      setDraft(next);
+      sent.current = withIgnoredNow(kept);
+      setDraft(kept);
       setRefusal(null);
     }
     return refused;
   };
+  const addReference = (reference: Reference) =>
+    saveReferences(withReference(latest.current, reference).references);
+  const keyReference = (index: number, entry: string, value: string) =>
+    saveReferences(withKey(latest.current.references, index, entry, value));
   /** Removes a code source, with Undo in its toast: none left, the project is its designs. */
   const removeCode = (index: number) => {
     const before = latest.current;
@@ -1230,6 +1253,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         message={messageAt("references")}
         onAdd={() => setAdding(true)}
         onChange={(references) => change({ references }, "references", "now")}
+        onKey={keyReference}
         references={draft.references}
       />
       <AddSourceDialog

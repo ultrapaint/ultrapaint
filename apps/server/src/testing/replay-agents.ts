@@ -9,7 +9,7 @@ import {
   makeReplayAgent,
   type ReplayAgent,
 } from "@ultrapaint/acp/replay-agent";
-import { Context, Effect, Layer, Queue } from "effect";
+import { Context, Effect, FileSystem, Layer, Queue } from "effect";
 import { ServerConfig } from "../config.ts";
 import { makeAgentClient } from "../services/threads/agent-client.ts";
 import {
@@ -36,6 +36,7 @@ export class ReplayAgents extends Context.Service<
         const scripted = yield* AgentLauncher;
         const client = yield* makeAgentClient();
         const started = yield* Queue.unbounded<ReplayAgent>();
+        const fs = yield* FileSystem.FileSystem;
 
         const launch = Effect.fnUntraced(function* (
           options: AgentLaunchOptions
@@ -54,7 +55,13 @@ export class ReplayAgents extends Context.Service<
             transcript: transcript ?? "",
           });
           yield* Queue.offer(started, control);
-          return { ...agent, confined: false };
+          // What the editor writes for the agent alone goes with the launch, as the live one's does.
+          const tmpDir =
+            options.tmpDir ??
+            (yield* Effect.orDie(
+              fs.makeTempDirectoryScoped({ prefix: "ultrapaint-agent-" })
+            ));
+          return { ...agent, confined: false, tmpDir };
         });
 
         return Context.make(

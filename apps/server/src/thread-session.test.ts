@@ -10,15 +10,19 @@ import type {
   CreateElicitationRequest,
   SessionUpdate,
 } from "@ultrapaint/acp/acp-agent";
+import { defaultSettings, type Settings } from "@ultrapaint/contracts/settings";
 import { DESIGN_SKILL } from "@ultrapaint/contracts/skills";
 import { type ThreadItem, withChunk } from "@ultrapaint/contracts/threads";
 import { Deferred, Effect, Fiber, FileSystem, Result, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import { AppLog } from "./app-log.ts";
 import { EventBus } from "./events.ts";
 import { OpenProject } from "./project.ts";
 import { DesignFiles } from "./services/design-files.ts";
 import { EditService } from "./services/edit.ts";
 import { History } from "./services/history.ts";
+import { GATEWAY_TOKEN_HEADER } from "./services/mcp/reference-gateway.ts";
+import { SettingsService } from "./services/settings.ts";
 import { SourcePages } from "./services/source-pages.ts";
 import { AgentDiscovery } from "./services/threads/agent-discovery.ts";
 import { ChatPreferences } from "./services/threads/chat-preferences.ts";
@@ -62,6 +66,9 @@ const test = <A, E>(
 
 const send = (threadId: string, text: string) =>
   promptThread({ attachments: [], text, threadId });
+
+/** Where an agent reaches a project's MCP server: the editor's gateway, by the server's name. */
+const GATEWAY_URL_RE = /^http:\/\/127\.0\.0\.1:\d+\/mcp-gateway\/tickets$/;
 
 /** A new thread whose first prompt has reached its agent: the agent, and the turn it plays. */
 const started = Effect.fnUntraced(function* (
@@ -958,6 +965,121 @@ describe("a turn", () => {
         assert.strictEqual(yield* serversOf(cannot.agent), 0);
       })
   );
+
+  /** Saves the project's MCP servers, and gives back what the next session is opened with. */
+  const openedWith = Effect.fnUntraced(function* (
+    references: Settings["references"]
+  ) {
+    const settings = yield* SettingsService;
+    const { repo } = yield* ThreadFixture;
+    const saved = yield* settings.set({
+      ...defaultSettings(repo),
+      designsDir: "designs",
+      references,
+    });
+    assert.deepStrictEqual(saved.problems, []);
+    const { agent, turn } = yield* started();
+    const opened = (yield* agent.calls).find((c) => c.method === "session/new");
+    const params = opened?.params as { mcpServers?: unknown[] } | undefined;
+    return { servers: params?.mcpServers ?? [], turn };
+  });
+
+  test("gives the session a server at an address through the editor, never with the person's key", () =>
+    Effect.gen(function* () {
+      const { servers } = yield* openedWith([
+        {
+          enabled: true,
+          name: "tickets",
+          purpose: "",
+          secrets: [{ name: "Authorization", value: "Bearer tk-0123456789" }],
+          storage: "mcp",
+          url: "https://mcp.tickets.example/v1",
+        },
+      ]);
+      const [tickets] = servers as {
+        headers: { name: string }[];
+        name: string;
+        url: string;
+      }[];
+      assert.strictEqual(tickets?.name, "tickets");
+      assert.match(tickets?.url ?? "", GATEWAY_URL_RE);
+      assert.deepStrictEqual(
+        tickets?.headers.map((header) => header.name),
+        [GATEWAY_TOKEN_HEADER]
+      );
+      assert.notInclude(JSON.stringify(servers), "tk-0123456789");
+    }));
+
+  test("starts a server by its command with the person's keys in a file only they can read", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { servers } = yield* openedWith([
+        {
+          command: ["files-mcp", "--stdio"],
+          enabled: true,
+          name: "files",
+          purpose: "",
+          secrets: [{ name: "FILES_TOKEN", value: "ft-0987654321" }],
+          storage: "mcp",
+        },
+      ]);
+      assert.notInclude(JSON.stringify(servers), "ft-0987654321");
+      const [files] = servers as { args: string[]; command: string }[];
+      const [, , file = "", ...command] = files?.args ?? [];
+      assert.deepStrictEqual(
+        { command: files?.command, server: command },
+        { command: "/bin/sh", server: ["files-mcp", "--stdio"] }
+      );
+      assert.strictEqual(
+        yield* fs.readFileString(file),
+        "FILES_TOKEN='ft-0987654321'\n"
+      );
+      assert.strictEqual(
+        Number((yield* fs.stat(file)).mode)
+          .toString(8)
+          .slice(-3),
+        "600"
+      );
+    }));
+
+  test("tells the agent what each server given is for, and leaves out one without the person's key, saying why in the log", () =>
+    Effect.gen(function* () {
+      const { turn } = yield* openedWith([
+        {
+          enabled: true,
+          name: "tickets",
+          purpose: "Read the ticket a screen comes from.",
+          storage: "mcp",
+          url: "https://mcp.tickets.example/v1",
+        },
+        {
+          enabled: true,
+          name: "wiki",
+          purpose: "The team's notes.",
+          secrets: [{ name: "Authorization" }],
+          storage: "mcp",
+          url: "https://wiki.example/mcp",
+        },
+        {
+          enabled: false,
+          name: "off",
+          purpose: "",
+          storage: "mcp",
+          url: "https://off.example/mcp",
+        },
+      ]);
+      const told = turn.texts.join("\n");
+      assert.include(told, "- tickets: Read the ticket a screen comes from.");
+      assert.notInclude(told, "wiki");
+      assert.notInclude(told, "- off");
+      const lines = yield* (yield* AppLog).recent(200);
+      assert.isTrue(
+        lines.some(
+          (line) =>
+            line.text === "MCP server wiki not given: needs your Authorization"
+        )
+      );
+    }));
 
   perTest(threadTest({ mcp: true })).effect(
     "briefs an agent and words its task for the tools it was given, not the server's",

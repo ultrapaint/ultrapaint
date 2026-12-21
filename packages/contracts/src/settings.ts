@@ -2,7 +2,12 @@ import { Schema } from "effect";
 import { NonEmptyString, RepoRelativePath } from "./base.ts";
 import { ReviewSettings } from "./review.ts";
 import { SkillsConfig } from "./skills.ts";
-import { CodeSource, REPOSITORY_CODE, Reference } from "./sources.ts";
+import {
+  CodeSource,
+  REPOSITORY_CODE,
+  Reference,
+  SharedMcpReference,
+} from "./sources.ts";
 import { StyleSystemId } from "./tokens.ts";
 
 /**
@@ -117,8 +122,8 @@ export const Settings = Schema.Struct({
    */
   id: Schema.optional(NonEmptyString),
   /**
-   * The references chats are given (ADR 0028). The person's own, from their layer: never written
-   * in the settings file.
+   * The references chats are given (ADR 0028): the MCP servers shared in the settings file, then
+   * the person's own, from their layer.
    */
   references: Schema.Array(Reference),
   /** Absolute path of the target repository. */
@@ -147,6 +152,8 @@ export const ProjectConfig = Schema.Struct({
   hostCss: Schema.optional(Schema.Array(Schema.String)),
   id: Schema.optional(NonEmptyString),
   libraryDirs: Schema.optional(Schema.Array(RepoRelativePath)),
+  /** The MCP servers everyone in the project is given, each with their own secrets (ADR 0028). */
+  references: Schema.optional(Schema.Array(SharedMcpReference)),
   repoPath: Schema.optional(Schema.String),
   resolveFrom: Schema.optional(RepoRelativePath),
   stylesheets: Schema.optional(Schema.Array(Schema.String)),

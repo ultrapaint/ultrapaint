@@ -41,6 +41,7 @@ import { Announce } from "./run-file.ts";
 import { EditorSelection } from "./services/editor-selection.ts";
 import { FigmaImportService } from "./services/figma-import.ts";
 import { KeepToolList } from "./services/mcp/kept-tools.ts";
+import { ReferenceGatewayRoute } from "./services/mcp/reference-gateway.ts";
 import { McpRoute } from "./services/mcp/route.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
@@ -409,6 +410,7 @@ const Routes = Layer.mergeAll(
   FontRoute,
   RemoteFileRoute,
   McpRoute,
+  ReferenceGatewayRoute,
   StaticRoute,
   Boot
 );

@@ -1,6 +1,9 @@
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
+  type FolderReference,
+  isShared,
   isYours,
+  keptEntry,
   PROJECTS_DIR,
   type Reference,
   withoutFolder,
@@ -54,10 +57,11 @@ export const readableReferences = (
   path: Path.Path,
   home: string,
   references: readonly Reference[]
-): readonly Reference[] =>
+): readonly FolderReference[] =>
   references
     .filter(
-      (reference) =>
+      (reference): reference is FolderReference =>
+        reference.storage === "folder" &&
         reference.enabled &&
         path.isAbsolute(reference.path) &&
         !opensHome(path, home, reference.path)
@@ -68,9 +72,9 @@ export const readableReferences = (
 const FOLDER_SAFE = /^[A-Za-z0-9_-]+$/;
 
 /**
- * The settings with the person's layer over them (ADR 0028): their references, their own code
- * sources after the shared ones, and each shared code source at their clone of it, or at none
- * when they have none.
+ * The settings with the person's layer over them (ADR 0028): the shared references on unless they
+ * turned one off, their own references after them, their own code sources after the shared ones,
+ * and each shared code source at their clone of it, or at none when they have none.
  */
 export const overSettings = (
   settings: Settings,
@@ -85,8 +89,20 @@ export const overSettings = (
     }),
     ...(layer.code ?? []),
   ],
-  references: layer.references ?? [],
+  references: [
+    ...settings.references.filter(isShared).map((reference) => ({
+      ...reference,
+      enabled: !layer.off?.includes(reference.name),
+    })),
+    ...(layer.references ?? []),
+  ],
 });
+
+/** A reference as it is kept: its secrets where they are, with nothing the editor was told. */
+const withoutTold = (reference: Reference): Reference =>
+  reference.storage === "mcp" && reference.secrets !== undefined
+    ? { ...reference, secrets: reference.secrets.map(keptEntry) }
+    : reference;
 
 /** The person's layer in the settings: what `overSettings` put there, to keep. */
 export const layerOf = (settings: Settings): YourLayerFile => {
@@ -98,10 +114,17 @@ export const layerOf = (settings: Settings): YourLayerFile => {
     )
   );
   const code = settings.code.filter(isYours);
+  const off = settings.references.flatMap((reference) =>
+    isShared(reference) && !reference.enabled ? [reference.name] : []
+  );
+  const references = settings.references
+    .filter((reference) => !isShared(reference))
+    .map(withoutTold);
   return {
     ...(Object.keys(clones).length > 0 && { clones }),
     ...(code.length > 0 && { code }),
-    ...(settings.references.length > 0 && { references: settings.references }),
+    ...(off.length > 0 && { off }),
+    ...(references.length > 0 && { references }),
   };
 };
 
