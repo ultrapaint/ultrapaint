@@ -3,7 +3,7 @@ name: up-to-pr
 description: Opens a pull request from a committed branch, carrying its suite report and issue link. Use when a branch is ready for review.
 metadata:
   pack: epicparty/skills
-  version: 0.5.1
+  version: 0.6.0
 ---
 
 # To PR
@@ -50,7 +50,7 @@ Read the **Scopes** setting when it is set, and the **Merge strategy** setting n
 
 **A changeset**, under **Releases** at **Changesets**: when the branch changes what the project ships, add one (`npx changeset`) before opening, its bump by the **Bump rules** (`/up` `## Settings`) and its entry in the project's format, and commit it on the branch. A change to tests, CI or tooling alone ships nothing and adds none.
 
-**Title** — the conventional-commit subject that summarises the whole branch, per `GIT.md` `## Naming an issue, a PR and a branch`: `type(<scope>): description`, the scope matching the issue's, the type the branch's dominant change. Individual commits keep their own narrower scopes.
+**Title** — the conventional-commit subject that summarises the whole branch, per `GIT.md` `## Naming an issue, a PR and a branch`: `type(<scope>): description`, the scope matching the issue's, the type the branch's dominant change, and the description the outcome rather than the mechanism. Individual commits keep their own narrower scopes.
 
 **Body** — check for a template first (`.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/`) and fill its headings when one exists. Otherwise write prose covering:
 
@@ -69,7 +69,7 @@ Done when a reviewer who has not seen the issue would know why the branch exists
 
 ## 5. Open it
 
-Push the branch, then open the PR against the base — **ready for review, not a draft**. A draft can never reach the gate, and a PR nobody was asked to review is a PR that sits.
+Push the branch, then open the PR against the base — **ready for review, not a draft**. Under a spent GraphQL rate limit, open it through REST (`/up` `## Working rules`). A draft can never reach the gate, and a PR nobody was asked to review is a PR that sits.
 
 Then, where the project keeps a board, move the issue to the Review stage now, not after CI goes green (`/up`'s [`BOARD.md`](../up/BOARD.md) `## Rules` says why).
 

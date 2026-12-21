@@ -3,7 +3,7 @@ name: up-ship
 description: Takes a PR to merged, confirms the production deploy landed, and returns the checkout to a clean slate. Use when asked to ship or deploy.
 metadata:
   pack: epicparty/skills
-  version: 0.5.1
+  version: 0.6.0
 ---
 
 # Ship
@@ -20,13 +20,16 @@ Then run [`/up-babysit`](../up-babysit/SKILL.md). One invocation is one **sweep*
 
 A sweep that cannot merge ends by naming the gate condition that stopped it. Read that condition and act on it:
 
-- **Waiting on a check, a queue, or the external review the sweep requested** — wait for it with a command that returns when it ends, such as `gh pr checks <pr-number> --watch` or `gh run watch <run-id> --exit-status`, then sweep again. Sweeps are cheap; a sweep over a PR that gained nothing ends in a no-op report.
+- **Waiting on a check, a queue, or the external review the sweep requested** — wait with the harness's PR watcher where it has one, such as T3 Code's `watch_pull_request`: end the turn, and its wake starts the next sweep. Without one, wait with a command that returns when the thing ends, such as `gh pr checks <pr-number> --watch` or `gh run watch <run-id> --exit-status`, then sweep again. A `sleep` loop holds the session and learns nothing a watcher would not tell you. Sweeps are cheap; a sweep over a PR that gained nothing ends in a no-op report.
 - **Waiting on a human** — a review sitting on changes-requested, a thread you pushed back on, an **open question** the PR raised, a finding under **Found in passing** not yet settled. Report and stop. Overruling a reviewer is theirs, not yours, and so is answering the question — ship it once they have, and it costs them one word instead of one PR.
 - **Blocked on work outside the PR** — report it with what is holding it.
+- **Ready for the user to merge** — the gate is clear under **Who merges** at **Me** ([`/up-babysit` `## Settings`](../up-babysit/SKILL.md#who-merges)). The run ends here: report the PR ready to merge, and that once they merge it, [`/up-catch-up`](../up-catch-up/SKILL.md) or `/up-ship` again confirms the deploy and cleans up.
+
+Unwatch the PR before you report a stop, ask the user anything or hand off, so a later wake does not start a sweep nobody wants.
 
 **Where the project keeps a board, set the Shipping stage once the gate is clear and immediately *before* the merge** (`/up`'s [`BOARD.md`](../up/BOARD.md) `## Rules` says why the order matters). It covers step 2 as well as the merge, so the story stops reading as in review the moment nobody is reviewing it any more.
 
-Done when the PR is merged, the board — where there is one — read shipping before it, or you have named the gate condition and who owns it.
+Done when the PR is merged, the board — where there is one — read shipping before it, or the PR is ready for the user to merge, or you have named the gate condition and who owns it.
 
 ## 2. Confirm the deploy
 
@@ -116,7 +119,7 @@ What earns a line in the last two sections is what **changes what the user does 
 
 ## Settings
 
-This skill reads two settings `/up` `## Settings` defines — **Checkout** at § 3, shared with `/up-orchestrate`, and **Releases** at § 4 when it is set — and one of its own, **Deploy** at § 2. It acts on what they name, so it asks for each one that is missing. A second of its own, **Ignored items** at § 3 and § 4, it reads when it is set and never asks for: unset, it ignores nothing. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
+This skill reads two settings `/up` `## Settings` defines — **Checkout** at § 3, shared with `/up-orchestrate`, and **Releases** at § 4 when it is set — `/up-babysit`'s **Who merges** at § 1 when it is set, and one of its own, **Deploy** at § 2. It acts on what they name, so it asks for each one that is missing. A second of its own, **Ignored items** at § 3 and § 4, it reads when it is set and never asks for: unset, it ignores nothing. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
 
 1. **The settings home.** The `## Agent skills` block of the root `AGENTS.md` — or `CLAUDE.md`, whichever the project has — names where `up-*` settings live and in what form. With neither file present, first ask which to create, recommending `AGENTS.md`, which most agents read. With no such line, ask the user where to keep them, the default first:
    - **`docs/agents/<topic>.md`** (default) — one Markdown file per topic, one `##` heading per setting, named as the setting. Other headings in the file are the project's own notes.

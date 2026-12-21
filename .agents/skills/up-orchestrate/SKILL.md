@@ -4,7 +4,7 @@ description: Orchestrates the stories you marked to start — in sequence in thi
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.6.1
+  version: 0.7.0
 ---
 
 # Orchestrate
@@ -46,15 +46,17 @@ For every in-flight story, take the first row that matches:
 
 | What exists | Reading |
 | --- | --- |
-| **The issue is closed** | It is finished, whatever the board says. Move it to done. |
+| **The issue is closed** | It is finished, whatever the board says. Move it to done. Once its worker is gone, catch up the thread it leaves (below the table). |
 | An unanswered `**A worker needs a decision**` comment, on the issue or its PR — [§ 6](#6-relay-what-the-user-said) says what answers one | Parked. Resume nothing; list it under Parked. Where the board has a Parked stage, the card reads Parked. |
-| A merged PR, the deploy unfinished | Shipping |
+| A merged PR, the deploy unfinished | Shipping. Once its worker is gone, catch up the thread it leaves (below the table) |
 | An open PR | Review |
 | A pushed branch linked to the issue (on GitHub, `gh issue develop --list <n>`), no PR | Building. Once its worker is gone, the next worker resumes it ([Park, do not wait](#park-do-not-wait)) |
 | No branch and no PR, its worker not gone | Building — the worker is still setting up. Leave it |
 | No branch and no PR, its worker gone | Nothing was built. Release the claim ([worker § 2](#2-claim-it)), and return it to the queue: restore the Ready signal the claim took off, where it took one. A story named on the run only loses its claim. That return is one of the two Ready signal writes a skill makes ([Guardrails](#guardrails)). |
 
 A worker is **gone** when it released its claim, as a park does, when the thread this coordinator started for it has ended, or, where no thread is visible, when its claim comment is more than an hour old and nothing it wrote since — a commit on the story's branch, a comment — is newer than an hour. A missing branch alone proves nothing: a worker spends its first minutes setting up its checkout and reading the story, with neither a branch nor a PR to show.
+
+**Catch up the thread a story leaves.** A thread this coordinator started, for a story at one of those two rows, that is still open — or whose checkout still stands — is a worker that stopped before its clean slate: it died, or `/up-ship` stopped on a condition, or the user merged a PR left ready for them under **Who merges** at **Me**. A thread waiting on the user's answer to its **Your turn** items (§ 5) is not one: leave it to the answer. Send the others `/up-catch-up` with the harness's thread tool and say you did: it confirms the deploy, cleans up and settles the thread, or posts what still holds it. Under **In sequence**, there is no thread to send it to: run `/up-ship` § 2 and § 3 on that PR yourself, before the next story. A thread you did not start is the user's: name it in the report.
 
 The closed row moves a card to done by hand: the reconciling write `/up`'s [`BOARD.md`](../up/BOARD.md) `## Rules` allows.
 
@@ -95,7 +97,7 @@ Done when every queued story is free, or named with the signal that held it.
 ### 4. Deliver, per Orchestration
 
 - **In sequence, in this thread** — before the first claim, run the worker's [§ 1 check](#1-check-this-checkout) on this checkout: a dirty checkout stops the beat before a claim, not after. Then take the first free story, run the [worker](#the-worker) on it here, then come back to step 3. Stop when nothing is free. A story that ends with items under `/up-ship`'s **Your turn** does not stop the run: its worker posts them on the merged PR ([`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)), the checkout switches back, and the items go to the run's report. The run stops on them only where the user told it to.
-- **Parallel threads it starts** — count the stories in flight. For each free story, up to the setting's most workers at once: [claim it](#2-claim-it) in the name of the thread it is about to start, then start that thread with the harness's thread tool, running `/up-orchestrate <issue>` in a checkout of the kind the **Checkout** setting gives a new story. Name each thread after its story, so the user can find it. The brief carries the **Found in passing** choice the run's prompt made, where it made one (`/up` `## Settings`). The brief adds no cleanup of its own: the thread's end — its checkout removed, the thread settled — is [`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)'s, on an empty **Your turn** only.
+- **Parallel threads it starts** — count the stories in flight. For each free story, up to the setting's most workers at once: [claim it](#2-claim-it) in the name of the thread it is about to start, then start that thread with the harness's thread tool, running `/up-orchestrate <issue>` in a checkout of the kind the **Checkout** setting gives a new story. Name each thread after its story, so the user can find it. The brief carries the **Found in passing** and **Who merges** choices the run's prompt made, where it made them (`/up` `## Settings`, `/up-babysit` `## Settings`). The brief adds no cleanup of its own: the thread's end — its checkout removed, the thread settled — is [`/up-ship` § 3](../up-ship/SKILL.md#3-back-to-a-clean-slate)'s, on an empty **Your turn** only.
 - **Parallel, started by you** — start nothing. Name each free story beside a free checkout of a kind the **Checkout** setting lists, so the user can run `/up-orchestrate <issue>` there.
 
 Under **Parallel threads it starts**, a harness without a thread tool falls back to **Parallel, started by you** for this beat, and says so.
@@ -185,7 +187,7 @@ Done when you hold the claim, or have stopped and said why.
 
 Read each skill and follow it. Where one stops on a condition it cannot clear, that is a **park**, not a failure — see [Escalation](#escalation).
 
-Done when the story is deployed and the checkout is clean, or deployed with its checkout and thread kept for the **Your turn** items `/up-ship` § 3 stopped on and posted on the PR, or parked with the branch pushed.
+Done when the story is deployed and the checkout is clean, or deployed with its checkout and thread kept for the **Your turn** items `/up-ship` § 3 stopped on and posted on the PR, or its PR is ready for the user to merge under **Who merges** at **Me** — its row reads Review, waiting on you to merge — or parked with the branch pushed.
 
 ## Escalation
 
