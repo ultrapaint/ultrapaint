@@ -39,6 +39,7 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Option,
   Path,
   Schema,
   Semaphore,
@@ -84,6 +85,74 @@ const Note = Schema.Struct({
 const NoteJson = Schema.fromJsonString(Note);
 const decodeNote = Schema.decodeUnknownEffect(NoteJson);
 const encodeNote = Schema.encodeEffect(NoteJson);
+
+const decodePointNote = Schema.decodeUnknownOption(NoteJson);
+const encodePointNote = Schema.encodeOption(NoteJson);
+/** A legacy note, read only for the repository it names. */
+const decodeLegacyNote = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
+);
+
+/**
+ * The history follows the designs to another folder (ADR 0028): in every namespace that keeps
+ * them, each point of the repository they left has its files renamed as `rename` says, and its
+ * note names the repository they are in now, so that the points are still this project's there.
+ * A point of another repository is left as it is.
+ */
+export const moveHistory = Effect.fnUntraced(function* (move: {
+  readonly fromRepo: string;
+  readonly rename: (file: string) => string;
+  readonly toRepo: string;
+}) {
+  const store = yield* SnapshotStore;
+  // A note that names no repository is of every one, as the history reads it.
+  const ours = (repo: unknown) => repo === undefined || repo === move.fromRepo;
+  // A point's note lists the files it changed: renamed too. A legacy note names only its repository.
+  const renote = (note: string): string | undefined =>
+    Option.match(decodePointNote(note), {
+      onNone: () =>
+        Option.match(decodeLegacyNote(note), {
+          onNone: () => undefined,
+          onSome: (read) =>
+            ours(read.repo)
+              ? JSON.stringify({ ...read, repo: move.toRepo })
+              : undefined,
+        }),
+      onSome: (read) =>
+        ours(read.repo)
+          ? Option.getOrUndefined(
+              encodePointNote({
+                point: {
+                  ...read.point,
+                  files: read.point.files.map(move.rename),
+                },
+                repo: move.toRepo,
+              })
+            )
+          : undefined,
+    });
+  for (const namespace of [NAMESPACE, LEGACY_SNAPSHOTS, LEGACY_CHECKPOINTS]) {
+    yield* store
+      .rekey(namespace, (snapshot) => {
+        const note = renote(snapshot.note);
+        return note === undefined
+          ? snapshot
+          : {
+              files: Object.fromEntries(
+                Object.entries(snapshot.files).map(([file, hash]) => [
+                  move.rename(file),
+                  hash,
+                ])
+              ),
+              note,
+            };
+      })
+      .pipe(
+        // The designs moved all the same; only their earlier points would be missing.
+        Effect.ignore({ log: true })
+      );
+  }
+});
 
 /** What the legacy namespaces' refs noted. */
 const LegacyNote = Schema.Struct({

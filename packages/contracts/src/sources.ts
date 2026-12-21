@@ -128,3 +128,49 @@ export const ProjectFile = Schema.Struct({
   state: ProjectFileState,
 });
 export type ProjectFile = typeof ProjectFile.Type;
+
+/**
+ * Where Move… puts a project's designs (ADR 0028): a folder of this computer, or the person's own
+ * folder (`projects/<id>/`), where only they have the project.
+ */
+export const DesignsPlace = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("folder"), path: NonEmptyString }),
+  Schema.Struct({ kind: Schema.Literal("yours") }),
+]);
+export type DesignsPlace = typeof DesignsPlace.Type;
+
+/**
+ * What a move of the designs to a place would do, before it is done: where the designs and the
+ * settings file go, and why it cannot be done when `problem` says so.
+ */
+export const DesignsMove = Schema.Struct({
+  /** The settings file's path once moved: the repository's root, or beside the designs. */
+  configPath: Schema.String,
+  /** How many pages move. */
+  designs: Schema.Number,
+  /** The designs folder once moved. */
+  designsPath: Schema.String,
+  /**
+   * The project stops reading its code: the designs leave the repository its code is in, and
+   * code is read only from the designs' own repository.
+   */
+  dropsCode: Schema.Boolean,
+  /** The designs folder now. */
+  from: Schema.String,
+  /** Why the designs cannot go there: nothing moves. */
+  problem: Schema.optional(Schema.String),
+  /** The git repository's folder name, when the place is in one. */
+  repository: Schema.optional(Schema.String),
+});
+export type DesignsMove = typeof DesignsMove.Type;
+
+/** A move done: where the project is now, and where it was. */
+export const DesignsMoved = Schema.Struct({
+  configPath: Schema.String,
+  designsPath: Schema.String,
+  /** The project's folder now, which the editor opens: its designs are found from it. */
+  folder: Schema.String,
+  /** The project's folder before, where the old designs folder is kept. */
+  previousFolder: Schema.String,
+});
+export type DesignsMoved = typeof DesignsMoved.Type;

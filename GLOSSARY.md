@@ -1367,7 +1367,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   designs only. Settings › Sources shows them, with the project file first.
   _Avoid_: data source, provider, integration.
 - **Storage provider**: what keeps a source (ADR 0028), a reference's `storage` and *Storage* in
-  Add source: today **Folder**, a folder of this computer. Not the `Storage` service, which keeps
+  Add source and **Move…**: today **Folder**, a folder of this computer. Not the `Storage` service, which keeps
   the project's own state (`managed`, `file`, `ephemeral`).
   _Avoid_: backend, adapter, storage (alone).
 - **Your layer**: what is the person's alone for a project (ADR 0028), in their folder under the
@@ -1379,3 +1379,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Project file**: the settings file and who gets the project from it (`settings.projectFile`,
   `project-file`): *Not saved yet*, *Not committed*, *Committed*, *Changes not committed*, or
   *This computer only* when it is outside any repository or ignored.
+- **Move…** (the designs): the designs, their history and the settings file taken to another
+  place (ADR 0028, `designs-move`): a folder in a repository (the file at its root), a folder
+  anywhere else (the file beside `designs/`), or the person's own Ultrapaint folder. The old
+  designs folder is kept; the project opens at the new place.
+  _Avoid_: relocate, export, migrate.

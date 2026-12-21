@@ -62,6 +62,7 @@ import { CanvasSection } from "./settings-canvas.tsx";
 import { FoldersGroup } from "./settings-folders.tsx";
 import { GeneralSection } from "./settings-general.tsx";
 import { Group, PathList, Row, RowMessage, Status } from "./settings-group.tsx";
+import { MoveDesignsAction } from "./settings-move.tsx";
 import { NameAndIconSection } from "./settings-name-and-icon.tsx";
 import { SandboxRow } from "./settings-profile.tsx";
 import { ReviewGroup } from "./settings-review.tsx";
@@ -1145,17 +1146,20 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           setting="designs"
           title="Folder"
         >
-          <Input
-            id="settings-designs"
-            onChange={(e) =>
-              change({ designsDir: e.target.value }, "designs", "later")
-            }
-            placeholder="docs/designs"
-            spellCheck={false}
-            value={draft.designsDir}
-            {...invalid("designs")}
-            {...leaves}
-          />
+          <div className="flex gap-1">
+            <Input
+              id="settings-designs"
+              onChange={(e) =>
+                change({ designsDir: e.target.value }, "designs", "later")
+              }
+              placeholder="docs/designs"
+              spellCheck={false}
+              value={draft.designsDir}
+              {...invalid("designs")}
+              {...leaves}
+            />
+            <MoveDesignsAction shown={saved !== null} />
+          </div>
         </Row>
         <Row
           description="Beside each design, so pull requests show image diffs."

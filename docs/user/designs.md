@@ -24,6 +24,13 @@ preview at the size of the page's frame. It is drawn again only when the page, i
 design system changes, so anyone browsing the repository sees the screens and a pull request shows
 them as image diffs. A page changed while no editor is open keeps its old picture until one opens.
 
+**Settings** › **Sources** › **Move…**, on the designs, moves them somewhere else, and the
+project file goes with them. Choose a folder inside the project, and only the designs move.
+Choose a folder in another git repository, and the file goes to its root: everyone who clones the
+repository gets the project once you commit it. Choose a folder anywhere else, or your Ultrapaint
+folder, and only this computer has it. The designs' history moves with
+them, the project opens at its new place, and the old folder is kept until you remove it.
+
 The **Layers** panel shows the whole canvas at once, as a design tool does: every page with its
 tree, and the nodes placed on the canvas beside them. A node inside a page follows the page's
 layout; a node on the canvas has its own position. Drag one from one to the other, in the layers

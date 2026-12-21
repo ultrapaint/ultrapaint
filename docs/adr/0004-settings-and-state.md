@@ -16,9 +16,10 @@ The target is part of `ServerConfig`, in one of three modes:
 
 The `Storage` service owns the state directory, and services ask it at the moment of use:
 `settings.persist` turns an ephemeral session into a `file` one while it runs, switching the
-target first and then copying the state without overwriting, so a concurrent write is kept. A
-state directory inside a repository gets a `.gitignore` of `*`, so transcripts are never committed
-whatever the repository ignores.
+target first and then copying the state without overwriting, so a concurrent write is kept.
+Moving the designs (ADR 0028) does the same to the settings file their new place gets, so the
+file and the state always follow the designs. A state directory inside a repository gets a
+`.gitignore` of `*`, so transcripts are never committed whatever the repository ignores.
 
 A file in a repository is written without a machine path and with sorted keys, so it can be
 shared. One that was passed or found and cannot be read stops the server and is never replaced. It
