@@ -374,6 +374,41 @@ describe("a design's review", () => {
       yield* reviewer.stopped;
     }));
 
+  test(
+    "tells the reviewers the rules of the project's copy of the design skill, when the settings choose it (ADR 0022)",
+    () =>
+      Effect.gen(function* () {
+        const { repo } = yield* ThreadFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const rule = "- Sketch three layouts before drawing one.";
+        // The copy is the release told, with a rule of its own.
+        yield* Effect.forEach(
+          (yield* DesignSkill).installedFiles,
+          ([file, text]) =>
+            Effect.gen(function* () {
+              const to = path.join(repo, ".agents/skills/ultrapaint", file);
+              yield* fs.makeDirectory(path.dirname(to), { recursive: true });
+              yield* fs.writeFileString(
+                to,
+                file === "SKILL.md"
+                  ? text.replace(
+                      "## The rules\n\n",
+                      `## The rules\n\n${rule}\n\n`
+                    )
+                  : text
+              );
+            })
+        );
+        yield* designed();
+        const { reviewer, turn } = yield* nextReviewer;
+        assert.include(turn.texts.join("\n"), rule);
+        yield* turn.say(answer([], true));
+        yield* turn.end();
+        yield* reviewer.stopped;
+      }),
+    { skills: { designSkill: "project" } }
+  );
+
   test("shows the reviewer of a later prompt's turn the thread's first prompt too (ADR 0020)", () =>
     Effect.gen(function* () {
       const { designer, threadId } = yield* designed();

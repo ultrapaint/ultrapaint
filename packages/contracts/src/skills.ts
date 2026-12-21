@@ -5,9 +5,9 @@
  *
  * The tool ships one, the design skill `ultrapaint`, a release of `ultrapaint/skills` that it pins:
  * its core (`SKILL.md`, every rule and the steps) and its references (`references/…`, read when the
- * core sends the agent there), on unless the settings turn it off; it is part of the tool, never
- * read from the project. A project may
- * hold skills of its own (ADR 0022): a folder with a `SKILL.md` in `.claude/skills/`,
+ * core sends the agent there), on unless the settings turn it off. A project that keeps a copy of
+ * it in its repository may have its agents told that copy instead (`skills.designSkill`). A
+ * project may hold skills of its own (ADR 0022): a folder with a `SKILL.md` in `.claude/skills/`,
  * `.agents/skills/` or `skills/`, each found and listed, and told only once the settings turn it
  * on. The designs directory holds designs only. A skill's title and summary are its front
  * matter's `name` and `description`, else its first heading and the paragraph after it. The
@@ -73,7 +73,44 @@ export const Skill = Schema.Struct({
 });
 export type Skill = typeof Skill.Type;
 
+/**
+ * Whose design skill a project's agents are told (ADR 0022): Ultrapaint's own, the release this
+ * editor carries (`ultrapaint`, the default), or the copy the project keeps in its repository
+ * (`project`, found by `DESIGN_SKILL_COPIES`), with the editor's own references added either way.
+ */
+export const DesignSkillChoice = Schema.Literals(["ultrapaint", "project"]);
+export type DesignSkillChoice = typeof DesignSkillChoice.Type;
+
+/**
+ * The project's copy of the design skill, as this editor reads it: checked by what it says, never
+ * by its number (ADR 0022).
+ */
+export const DesignSkillCopy = Schema.Struct({
+  /** Its folder, repository-relative (`.agents/skills/ultrapaint`). */
+  folder: Schema.String,
+  /**
+   * The files the editor reads in the skill that this copy lacks (`references/review.md`): what
+   * needs one goes on without it.
+   */
+  missing: Schema.Array(Schema.String),
+  /**
+   * The file of it that can't be read, or that is no skill's (`SKILL.md` without its description),
+   * by its path in the repository, when there is one: then agents are told Ultrapaint's.
+   */
+  unreadable: Schema.optional(Schema.String),
+  /**
+   * The capabilities its "Where you work" names that this editor gives nothing for (`a
+   * sketchpad`): an agent is told the name and no way to have it.
+   */
+  unsupported: Schema.Array(Schema.String),
+  /** The release its front matter says it is (`metadata.version`), if it says one. */
+  version: Schema.optional(Schema.String),
+});
+export type DesignSkillCopy = typeof DesignSkillCopy.Type;
+
 export const SkillList = Schema.Struct({
+  /** The project's copy of the design skill the settings can choose, when it keeps one. */
+  copy: Schema.optional(DesignSkillCopy),
   /** The folders of the repository holding a copy of the design skill (`.claude/skills/ultrapaint`). */
   installed: Schema.Array(Schema.String),
   skills: Schema.Array(Skill),
@@ -82,6 +119,22 @@ export type SkillList = typeof SkillList.Type;
 
 /** The design skill the tool ships, by the name the settings turn it off with. */
 export const DESIGN_SKILL = "ultrapaint";
+
+/** The folder the design skill is saved in under `into` (`.agents/skills/ultrapaint`). */
+export const designSkillFolder = (into: SkillInstallFolder) =>
+  `${into}/${DESIGN_SKILL}`;
+
+/**
+ * Where a project's copy of the design skill is looked for, in this order: the first folder
+ * holding a `SKILL.md` is the copy the settings can choose.
+ */
+export const DESIGN_SKILL_COPIES: readonly string[] = (
+  [".agents/skills", ".claude/skills"] as const
+).map(designSkillFolder);
+
+/** The folder under which `copy` is saved, when it is one the design skill is saved in. */
+export const installFolderOf = (copy: string): SkillInstallFolder | undefined =>
+  SkillInstallFolder.literals.find((into) => designSkillFolder(into) === copy);
 
 /** The MCP resources' root: the design skill's files are under it as they are in its folder. */
 export const SKILL_ROOT_URI = `skill://${DESIGN_SKILL}`;
@@ -106,11 +159,14 @@ export type SkillsBriefing = typeof SkillsBriefing.Type;
 
 /**
  * The skills part of the settings, the project's defaults for its chats: the project's own skills
- * that are told (none when absent), whether the design skill is not, and how they are told.
+ * that are told (none when absent), whether the design skill is not and whose it is, and how they
+ * are told.
  */
 export const SkillsConfig = Schema.Struct({
   /** `router` when absent. */
   briefing: Schema.optional(SkillsBriefing),
+  /** Whose design skill is told: Ultrapaint's when absent (`DesignSkillChoice`). */
+  designSkill: Schema.optional(DesignSkillChoice),
   /** `ultrapaint` here turns the design skill off. */
   disabled: Schema.optional(Schema.Array(Schema.String)),
   /** The project's own skills told to its chats, by their files' repo-relative paths. */

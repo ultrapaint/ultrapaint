@@ -39,6 +39,7 @@ import { DesignSkill } from "../services/design-skill.ts";
 import { EditService } from "../services/edit.ts";
 import { History } from "../services/history.ts";
 import { RepoPaths } from "../services/repo-paths.ts";
+import { SkillsService } from "../services/skills.ts";
 import { AgentSandbox } from "../services/threads/agent-sandbox.ts";
 import { forReviewOf, ProjectBriefing } from "../services/threads/briefing.ts";
 import { SlashCommands } from "../services/threads/commands.ts";
@@ -100,7 +101,12 @@ const projectOf = (repo: string, settings: Partial<Settings>, full: boolean) =>
             projectLayer(fixtureSettings, DesignFiles.layerTest)
           )
         : yield* Layer.build(
-            Layer.mergeAll(WorkingTree.layer, History.layer).pipe(
+            // The skills, whose design skill a review's rules come from (ADR 0022).
+            Layer.mergeAll(
+              WorkingTree.layer,
+              History.layer,
+              SkillsService.layer
+            ).pipe(
               // The history, which a turn tells as it begins and ends (ADR 0018), on its journal.
               Layer.provideMerge(EditService.layer),
               Layer.provideMerge(DesignFiles.layerTest),

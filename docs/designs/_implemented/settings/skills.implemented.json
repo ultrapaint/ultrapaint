@@ -899,6 +899,229 @@
                                   "style": "solid",
                                   "width": "1px 0 0 0"
                                 },
+                                "id": "c_5b7q0d1a",
+                                "name": "Row · Copy used",
+                                "padding": {
+                                  "bottom": 12,
+                                  "left": 16,
+                                  "right": 16,
+                                  "top": 12
+                                },
+                                "width": "fill",
+                                "gap": 12,
+                                "children": [
+                                  {
+                                    "id": "r_5b7q0d1b",
+                                    "width": "fill",
+                                    "crossAlign": "center",
+                                    "gap": 24,
+                                    "children": [
+                                      {
+                                        "id": "c_5b7q0d1c",
+                                        "padding": 0,
+                                        "width": 240,
+                                        "gap": 2,
+                                        "children": [
+                                          {
+                                            "id": "t_5b7q0d1d",
+                                            "color": "$color-foreground",
+                                            "font": "'Cal Sans', system-ui, sans-serif",
+                                            "lineHeight": 1.429,
+                                            "size": 14,
+                                            "tracking": "0.02em",
+                                            "weight": 400,
+                                            "role": "paragraph",
+                                            "text": "Copy used",
+                                            "type": "text"
+                                          },
+                                          {
+                                            "id": "t_5b7q0d1e",
+                                            "color": "$color-muted-foreground",
+                                            "font": "'Figtree Variable', system-ui, sans-serif",
+                                            "lineHeight": 1.333,
+                                            "size": 12,
+                                            "role": "paragraph",
+                                            "text": "This project’s is v0.0.9, in .agents/skills/ultrapaint.",
+                                            "type": "text"
+                                          }
+                                        ],
+                                        "type": "column"
+                                      },
+                                      {
+                                        "id": "r_5b7q0d1f",
+                                        "width": "fill",
+                                        "align": "end",
+                                        "crossAlign": "center",
+                                        "gap": 8,
+                                        "children": [
+                                          {
+                                            "fill": "$color-muted",
+                                            "height": 28,
+                                            "id": "r_5b7q0d1g",
+                                            "name": "Segmented",
+                                            "padding": 2,
+                                            "radius": "$radius-md",
+                                            "crossAlign": "center",
+                                            "gap": 2,
+                                            "children": [
+                                              {
+                                                "height": 24,
+                                                "id": "r_5b7q0d1h",
+                                                "padding": {
+                                                  "left": 8,
+                                                  "right": 8
+                                                },
+                                                "radius": "$radius-sm",
+                                                "crossAlign": "center",
+                                                "children": [
+                                                  {
+                                                    "id": "t_5b7q0d1i",
+                                                    "color": "$color-muted-foreground",
+                                                    "font": "'Figtree Variable', system-ui, sans-serif",
+                                                    "lineHeight": 1.429,
+                                                    "size": 14,
+                                                    "role": "paragraph",
+                                                    "text": "Ultrapaint’s",
+                                                    "type": "text"
+                                                  }
+                                                ],
+                                                "type": "row"
+                                              },
+                                              {
+                                                "fill": "$color-accent",
+                                                "height": 24,
+                                                "id": "r_5b7q0d1j",
+                                                "padding": {
+                                                  "left": 8,
+                                                  "right": 8
+                                                },
+                                                "radius": "$radius-sm",
+                                                "crossAlign": "center",
+                                                "children": [
+                                                  {
+                                                    "id": "t_5b7q0d1k",
+                                                    "color": "$color-foreground",
+                                                    "font": "'Figtree Variable', system-ui, sans-serif",
+                                                    "lineHeight": 1.429,
+                                                    "size": 14,
+                                                    "role": "paragraph",
+                                                    "text": "This project’s",
+                                                    "type": "text"
+                                                  }
+                                                ],
+                                                "type": "row"
+                                              }
+                                            ],
+                                            "type": "row"
+                                          }
+                                        ],
+                                        "type": "row"
+                                      }
+                                    ],
+                                    "type": "row"
+                                  },
+                                  {
+                                    "id": "r_5b7q0d1l",
+                                    "name": "Message · versions differ",
+                                    "width": "fill",
+                                    "crossAlign": "start",
+                                    "gap": 8,
+                                    "children": [
+                                      {
+                                        "height": 14,
+                                        "id": "img_5b7q0d1m",
+                                        "name": "triangle-alert",
+                                        "width": 14,
+                                        "alt": "",
+                                        "tint": "$color-warning",
+                                        "src": "assets/icons/triangle-alert.svg",
+                                        "type": "image"
+                                      },
+                                      {
+                                        "id": "c_5b7q0d1n",
+                                        "width": "fill",
+                                        "crossAlign": "start",
+                                        "gap": 8,
+                                        "children": [
+                                          {
+                                            "id": "t_5b7q0d1o",
+                                            "color": "$color-muted-foreground",
+                                            "font": "'Figtree Variable', system-ui, sans-serif",
+                                            "lineHeight": 1.333,
+                                            "size": 12,
+                                            "role": "paragraph",
+                                            "text": "Ultrapaint’s is v0.1.0.",
+                                            "type": "text"
+                                          },
+                                          {
+                                            "border": {
+                                              "color": "$color-border",
+                                              "style": "solid",
+                                              "width": 1
+                                            },
+                                            "fill": "transparent",
+                                            "height": 28,
+                                            "id": "i_5b7q0d1p",
+                                            "padding": {
+                                              "left": 10,
+                                              "right": 10
+                                            },
+                                            "radius": "$radius-md",
+                                            "props": {
+                                              "variant": "outline",
+                                              "size": "sm"
+                                            },
+                                            "text": "Save Ultrapaint’s in .agents/skills",
+                                            "component": "Button",
+                                            "from": "@ultrapaint/system",
+                                            "type": "instance"
+                                          }
+                                        ],
+                                        "type": "column"
+                                      }
+                                    ],
+                                    "type": "row"
+                                  },
+                                  {
+                                    "id": "r_5b7q0d1q",
+                                    "name": "Message · what Ultrapaint can't use",
+                                    "width": "fill",
+                                    "crossAlign": "start",
+                                    "gap": 8,
+                                    "children": [
+                                      {
+                                        "height": 14,
+                                        "id": "img_5b7q0d1r",
+                                        "name": "triangle-alert",
+                                        "width": 14,
+                                        "alt": "",
+                                        "tint": "$color-warning",
+                                        "src": "assets/icons/triangle-alert.svg",
+                                        "type": "image"
+                                      },
+                                      {
+                                        "id": "t_5b7q0d1s",
+                                        "width": "fill",
+                                        "color": "$color-muted-foreground",
+                                        "font": "'Figtree Variable', system-ui, sans-serif",
+                                        "lineHeight": 1.333,
+                                        "size": 12,
+                                        "role": "paragraph",
+                                        "text": "Ultrapaint gives chats nothing for “a sketchpad”, which this copy names. This copy has no references/review.md, which reviews read: they go on without it.",
+                                        "type": "text"
+                                      }
+                                    ],
+                                    "type": "row"
+                                  }
+                                ],
+                                "type": "column"
+                              },
+                              {
+                                "border": {
+                                  "color": "$color-border",
+                                  "style": "solid",
+                                  "width": "1px 0 0 0"
+                                },
                                 "id": "c_4z83hyct",
                                 "name": "Row · Sent as",
                                 "padding": {
@@ -1629,6 +1852,52 @@
             "width": 300,
             "gap": 12,
             "children": [
+              {
+                "id": "c_5b7q0d1t",
+                "width": "fill",
+                "gap": 4,
+                "children": [
+                  {
+                    "id": "r_5b7q0d1u",
+                    "crossAlign": "center",
+                    "gap": 6,
+                    "children": [
+                      {
+                        "fill": "#3d7bff",
+                        "height": 8,
+                        "id": "r_5b7q0d1v",
+                        "radius": 999,
+                        "width": 8,
+                        "children": [],
+                        "type": "row"
+                      },
+                      {
+                        "id": "t_5b7q0d1w",
+                        "color": "$color-foreground",
+                        "font": "'Figtree Variable', system-ui, sans-serif",
+                        "lineHeight": "16px",
+                        "size": 12,
+                        "weight": 500,
+                        "role": "paragraph",
+                        "text": "New",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "row"
+                  },
+                  {
+                    "id": "t_5b7q0d1x",
+                    "color": "#a1a1aa",
+                    "font": "'Figtree Variable', system-ui, sans-serif",
+                    "lineHeight": "16px",
+                    "size": 12,
+                    "role": "paragraph",
+                    "text": "Copy used shows only when the project keeps a copy of the design skill: Ultrapaint’s or the project’s, each with its version. A notice says when they differ, with the save, and what of the project’s chosen copy Ultrapaint can’t use.",
+                    "type": "text"
+                  }
+                ],
+                "type": "column"
+              },
               {
                 "id": "c_sxv",
                 "width": "fill",

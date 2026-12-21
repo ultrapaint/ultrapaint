@@ -21,8 +21,10 @@ import { Context, Effect, FileSystem, Layer, Path, type Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { ServerConfig } from "../../config.ts";
 import { runCommand } from "../../process.ts";
+import { OpenProject } from "../../project.ts";
 import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
+import { toldDesignSkillIn } from "../skills.ts";
 
 /** Interpreters and version managers a shell reaches for. Read only. */
 const COMMON_TOOLCHAIN = [
@@ -141,6 +143,11 @@ export class AgentSandbox extends Context.Service<
        * downloaded agents, which may well be under the home directory.
        */
       readonly reads?: readonly string[];
+      /**
+       * Further paths the agent reads, worked out as each session starts: the design skill it is
+       * told then, which the project's settings choose.
+       */
+      readonly sessionReads?: Effect.Effect<readonly string[]>;
       readonly tools?: SandboxTools;
       /** Whether the person wants agents confined; left out, they do. */
       readonly wanted?: Effect.Effect<boolean>;
@@ -417,7 +424,14 @@ export class AgentSandbox extends Context.Service<
               readOnly: confined
                 ? [root, ...rootAliases]
                 : [root, ...rootAliases].map((name) => path.join(name, ".git")),
-              reads,
+              reads: options?.sessionReads
+                ? [
+                    ...new Set([
+                      ...reads,
+                      ...(yield* resolveAll(yield* options.sessionReads)),
+                    ]),
+                  ]
+                : reads,
               ...(confined && { rewritable: confined }),
               root,
               scratch,
@@ -490,13 +504,17 @@ export class AgentSandbox extends Context.Service<
       const { agentRuntime, machine } = yield* ServerConfig;
       const path = yield* Path.Path;
       const profile = yield* ProfileService;
-      const skill = yield* DesignSkill;
+      const project = yield* OpenProject;
+      const ownDir = (yield* DesignSkill).dirOf(machine.home, path.join);
       return AgentSandbox.layerFor(machine, {
-        // The design skill written out, which its core has agents read when they need it.
-        reads: [
-          ...(agentRuntime?.reads ?? []),
-          skill.dirOf(machine.home, path.join),
-        ],
+        reads: agentRuntime?.reads ?? [],
+        // The design skill written out, which its core has agents read when they need it: the
+        // tool's, and the project's copy while the settings choose it (ADR 0022).
+        sessionReads: Effect.map(toldDesignSkillIn(project), (told) =>
+          told === undefined || told.dir === ownDir
+            ? [ownDir]
+            : [ownDir, told.dir]
+        ),
         // The person may turn it off for every project (ADR 0002); absent, it is on.
         wanted: Effect.map(profile.get, ({ sandbox }) => sandbox !== false),
       });

@@ -38,6 +38,7 @@ import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
+import { FIGMA_REFERENCE } from "./skills/index.ts";
 import {
   subscribed,
   TestEnv,
@@ -534,6 +535,51 @@ describe("the editor's MCP server, over the wire", () => {
         const voiceOn = { enabled: [".claude/skills/voice/SKILL.md"] };
         yield* client["settings.set"]({ ...settings, skills: voiceOn });
         assert.include(yield* read("skill://ultrapaint/voice"), "Plain words.");
+
+        // With the project's copy chosen, its files are read under skill://ultrapaint/ultrapaint,
+        // the editor's own references with them (ADR 0022).
+        const copy = path.join(repo, ".agents/skills/ultrapaint");
+        yield* fs.makeDirectory(path.join(copy, "references/kinds"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(copy, "SKILL.md"),
+          '---\nname: ultrapaint\ndescription: "Interface design rules."\n---\n\n# Ultrapaint\n\nSketch first, then open `references/kinds/sketch.md`.\n'
+        );
+        yield* fs.writeFileString(
+          path.join(copy, "references/kinds/sketch.md"),
+          "# Sketching\n\nThree layouts.\n"
+        );
+        yield* client["settings.set"]({
+          ...settings,
+          skills: { ...voiceOn, designSkill: "project" },
+        });
+        const refused = yield* json({
+          method: "resources/read",
+          params: { uri: "skill://ultrapaint/SKILL.md" },
+        });
+        assert.include(
+          JSON.stringify(refused.error),
+          "read skill://ultrapaint/ultrapaint"
+        );
+        assert.include(
+          yield* read("skill://ultrapaint/ultrapaint"),
+          "Sketch first, then open `skill://ultrapaint/ultrapaint/references/kinds/sketch.md`."
+        );
+        assert.include(
+          yield* read(
+            "skill://ultrapaint/ultrapaint/references/kinds/sketch.md"
+          ),
+          "Three layouts."
+        );
+        assert.include(
+          yield* read(`skill://ultrapaint/ultrapaint/${FIGMA_REFERENCE}`),
+          "# Importing from Figma"
+        );
+        assert.include(
+          yield* read(`skill://ultrapaint/${FIGMA_REFERENCE}`),
+          "# Importing from Figma"
+        );
 
         // Turned off, the design skill is not read.
         yield* client["settings.set"]({

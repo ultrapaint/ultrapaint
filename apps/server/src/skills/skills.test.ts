@@ -1,13 +1,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
-import { CATEGORY_FILES } from "@ultrapaint/contracts/review";
 import { DESIGN_SKILL, skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { AskUser } from "../services/mcp/ask-user.ts";
 import { EditorTools, MCP_INSTRUCTIONS } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
 import { agentWays, SKILL_TOOL_TERMS } from "../services/threads/agent-ways.ts";
-import { reviewAnswered, skillTerms } from "../services/threads/briefing.ts";
+import { reviewAnswered, skillTerms } from "../services/threads/skill-terms.ts";
+import {
+  AGENTS_OWN,
+  capabilitiesOf,
+  compatibilityOf,
+  FILES_RELIED_ON,
+} from "./compatibility.ts";
 import {
   CORE_FILE,
   designSkillOf,
@@ -63,18 +68,7 @@ const EDITOR_NAMED_RE =
   /\bUltrapaint\b|\bthe editor\b|\breview loop\b|\btoken presets?\b/gi;
 
 /** The capabilities the core's "Where you work" names, each in bold at the head of its line. */
-const capabilities = () => {
-  const from = coreText.indexOf("## Where you work");
-  const part = coreText.slice(from, coreText.indexOf("\n## ", from + 1));
-  return [...part.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1] ?? "");
-};
-
-/**
- * What `skillTerms` leaves out: the agent's own, wherever it works, and the reviewer, which is
- * the review loop where it runs (`reviewAnswered`), not in every chat.
- */
-const THE_AGENTS_OWN = "another agent";
-const THE_REVIEWER = "a reviewer that sends you findings";
+const capabilities = () => capabilitiesOf(coreText);
 
 describe("the design skill", () => {
   it("as published, never names Figma (ADR 0022)", () => {
@@ -180,17 +174,28 @@ describe("the design skill", () => {
   });
 });
 
+/** The capability the editor's review loop answers (`reviewAnswered`). */
+const THE_REVIEWER = "a reviewer that sends you findings";
+
 /**
  * What the editor relies on in the skill it pins (ADR 0022), checked against every release a pin
  * pull request moves to: the capability names (above, and `skillTerms` below), each review
  * category's file, and the front matter.
  */
 describe("the pinned skill, by the contract the editor relies on (ADR 0022)", () => {
-  it("has the file each review category's rules are in", () => {
-    const missing = Object.entries(CATEGORY_FILES)
-      .filter(([, file]) => skillFiles[file] === undefined)
-      .map(([category, file]) => `${category}: ${file}`);
-    assert.deepStrictEqual(missing, []);
+  it("has every file the editor reads in it: each review category's rules and the review table", () => {
+    assert.include(FILES_RELIED_ON, "references/review.md");
+    assert.include(FILES_RELIED_ON, "references/words/interface.md");
+    assert.deepStrictEqual(compatibilityOf(skill).missing, []);
+  });
+
+  it("names no capability the briefing says nothing of", () => {
+    assert.deepStrictEqual(compatibilityOf(skill).unsupported, []);
+  });
+
+  it("names the reviewer, which the review loop answers in the briefing", () => {
+    assert.include(capabilitiesOf(coreText), THE_REVIEWER);
+    assert.include(reviewAnswered(agentWays(true)), THE_REVIEWER);
   });
 
   it("says its name, when to use it, its licence and its release in its front matter", () => {
@@ -257,14 +262,23 @@ describe("the design skill's terms in the editor", () => {
     assert.strictEqual(figma?.[1], `/cache/abc/${FIGMA_REFERENCE}`);
   });
 
-  it("say what the editor gives for each capability the skill names", () => {
-    const terms = skillTerms(agentWays(true), "designs", "/cache/abc");
-    const missing = capabilities()
-      .filter((c) => c !== THE_AGENTS_OWN && c !== THE_REVIEWER)
-      .filter((capability) => !terms.toLowerCase().includes(capability));
-    assert.deepStrictEqual(missing, []);
-    assert.include(capabilities(), THE_REVIEWER);
-    assert.include(reviewAnswered(agentWays(true)), THE_REVIEWER);
+  it("tell a capability the editor does not give as one it cannot use, and the agent's own as known", () => {
+    const named = (names: readonly string[]) =>
+      `# A skill\n\n## Where you work\n\n${names.map((n) => `- **${n}**, a thing;`).join("\n")}\n\n## Next\n\n- **not one**\n`;
+    const core = named(["a question tool", ...AGENTS_OWN, "a sketchpad"]);
+    assert.deepStrictEqual(capabilitiesOf(core), [
+      "a question tool",
+      ...AGENTS_OWN,
+      "a sketchpad",
+    ]);
+    assert.deepStrictEqual(
+      compatibilityOf({ core, files: skillFiles }).unsupported,
+      ["a sketchpad"]
+    );
+    assert.deepStrictEqual(
+      compatibilityOf({ core, files: { [CORE_FILE]: core } }).missing,
+      FILES_RELIED_ON.filter((file) => file !== CORE_FILE)
+    );
   });
 
   it("without the tools, still say where the design system's store and each component's documentation are", () => {

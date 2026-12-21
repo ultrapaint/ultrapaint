@@ -8,13 +8,13 @@ the editor can follow every step.
 ## One skill, the tool's own, on by default
 
 The server reads the skill's files once at startup, before it serves anything or `ultrapaint mcp`
-answers, and tells it from there whether or not a copy is in the repository; `skills.disabled:
+answers, and tells it from there unless the project chose its own copy (below); `skills.disabled:
 ["ultrapaint"]` turns it off as one. The server's build copies the pinned release's
 `skills/ultrapaint/` (below) beside its bundle, and the server reads that copy, or the installed
 package's when it runs from its sources; `ULTRAPAINT_SKILL_DIR` points it at another skill folder. A skill it cannot read (no `SKILL.md`, a
 reference in both folders below) stops it at start, naming the folder (`DesignSkill`,
-`apps/server/src/services/design-skill.ts`). No project file replaces or extends a part of it: a
-product's own choices are DESIGN.md's (ADR 0014). The tool's procedures (which tools, in which
+`apps/server/src/services/design-skill.ts`). No project file replaces or extends a part of it, only
+a whole copy of it the project chose: a product's own choices are DESIGN.md's (ADR 0014). The tool's procedures (which tools, in which
 order) stay task prompts in the server; the skill holds the judgement they share with an agent
 outside the editor.
 
@@ -110,8 +110,8 @@ as a journey too (ADR 0020).
 A project's own skills are the folders with a `SKILL.md` under `SKILL_FOLDERS` (`.claude/skills/`,
 `.agents/skills/`, `skills/`), listed in Settings › Skills and told to its chats only once turned
 on: `skills.enabled` in `ultrapaint.config.json`, by the `SKILL.md`'s repo-relative path. A folder
-named `ultrapaint` is a copy of the design skill and left out; folders that are one on disk are
-listed once, the others its `aliases`. The designs directory holds designs only: files in
+named `ultrapaint` is a copy of the design skill and left out of that list, offered instead as the
+copy used (below); folders that are one on disk are listed once, the others its `aliases`. The designs directory holds designs only: files in
 `<designsDir>/skills/` are no skills.
 
 For agents outside the tool, Settings offers the design skill through `SKILL_INSTALL_COMMAND`
@@ -141,11 +141,13 @@ branch (a pull request a workflow opens with its own token starts no workflow, s
 skill or on its branch. When main moves past it, the next run rebuilds it on main, unless a person
 has pushed to the branch.
 
-What the editor relies on in the skill is the contract, checked by
-`apps/server/src/skills/skills.test.ts` on every pin pull request:
+What the editor relies on in the skill is the contract, read from the skill by `compatibilityOf`
+(`apps/server/src/skills/compatibility.ts`) and checked by `apps/server/src/skills/skills.test.ts`
+on every pin pull request:
 
 - the capability names the skill uses, which `skillTerms` maps to the editor's tools;
-- the files the editor names in the skill, as each review category's file (`CATEGORY_FILES`);
+- the files the editor names in the skill: each review category's file (`CATEGORY_FILES`) and the
+  review table (`references/review.md`), together `FILES_RELIED_ON`;
 - the front matter: `name`, `description`, `license` and `metadata.version`.
 
 So a skill and an editor of different versions still work together, the contract changes this
@@ -158,3 +160,38 @@ way:
 - **A skill is checked by its content, never its number**: the contract tests read the capability
   names it uses and the files it has, so a pin pull request whose skill this editor cannot use
   stays red.
+
+## A project may tell its own copy of the skill
+
+`skills.designSkill` in `ultrapaint.config.json` says whose design skill the project's chats are
+told: `"ultrapaint"`, the default and what an absent key means, or `"project"`, the copy the
+project keeps in `.agents/skills/ultrapaint/`, else `.claude/skills/ultrapaint/`
+(`DESIGN_SKILL_COPIES`). The copy is read when it is used, and its read is kept while its files
+read the same (`SkillsService.designSkill`); it is told as Ultrapaint's is, the editor's own
+references added either way and written with it to `~/.cache/ultrapaint/skills/<hash>/`. A chosen
+copy reaches each place the skill is told: the briefing, the review's rules (`reviewerRulesOf`,
+read at each round), the agent's sandbox, which lets an agent read the skill told as its session
+starts, and MCP.
+
+Over MCP, the Skills extension serves the files it was given when it registered them, once at
+start, with their digests; it cannot serve other files under the same URIs. So with the copy
+chosen an outside agent gets this: `skills/list` and `skills/get` name no design skill; a read of
+one of Ultrapaint's files under `skill://ultrapaint/` fails, naming where the copy has it, except
+the editor's own references, which go with the copy too; and the copy is read under
+`skill://ultrapaint/ultrapaint` instead, worked out on each read: that URI gives the copy's core,
+which names its references under it (`skill://ultrapaint/ultrapaint/references/kinds/dialog.md`,
+at most one folder deep), the editor's own among them.
+
+A copy is checked by its content, as a pinned release is: `compatibilityOf` names the capabilities
+it uses that the briefing says nothing of (`unsupported`, matched as whole phrases) and the files
+the editor relies on that it lacks (`missing`). A chosen copy is told all the same, and what reads a file it lacks goes on
+without it (a review without its table); Settings › Skills says both. A copy chosen that can't be
+read, or is gone, is not told: Ultrapaint's is, and Settings says so, naming the file to fix.
+
+Settings › Skills shows the choice, "Copy used", only while the project keeps a copy or still
+chooses one: Ultrapaint's or this project's, with the version of each. When the copy is not
+Ultrapaint's release, or says none, or can't be read, it offers to save Ultrapaint's over the copy
+(`skills.install`); nothing updates the copy on its own
+(ADR 0002), and other folders or releases are not offered. An agent's host may load a copy from
+the repository by itself: the briefing names each copy there that says otherwise than the one
+told, and has the agent follow the one told.

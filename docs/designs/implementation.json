@@ -880,13 +880,13 @@
     },
     "settings/skills.page.json": {
       "implemented": {
-        "at": 1795457157791,
+        "at": 1797882212564,
         "code": {
-          "apps/web/src/panels/settings-agents.tsx": "1f4823adf8911f0b",
-          "apps/web/src/panels/settings-group.tsx": "5979019eb79fbf6e",
-          "apps/web/src/panels/settings.tsx": "5b1fa3c70ccb2736"
+          "apps/web/src/panels/settings-agents.tsx": "f1f110dc76280792",
+          "apps/web/src/panels/settings-group.tsx": "6975f3787275331f",
+          "apps/web/src/panels/settings.tsx": "983321ca9796e127"
         },
-        "design": "a27440295e2f2e4d",
+        "design": "13d83eea53bf866b",
         "files": [
           "apps/web/src/panels/settings-agents.tsx",
           "apps/web/src/panels/settings-group.tsx",

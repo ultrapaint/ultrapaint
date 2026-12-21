@@ -11,6 +11,10 @@ import {
   outsideLine,
 } from "@ultrapaint/contracts/outside-agents";
 import {
+  type DesignSkillChoice,
+  type DesignSkillCopy,
+  designSkillFolder,
+  installFolderOf,
   SKILL_INSTALL_COMMAND,
   type Skill,
   type SkillInstallFolder,
@@ -92,9 +96,10 @@ export const skillsWith = (
   config: SkillsConfig | undefined,
   change: SkillsConfig
 ): SkillsConfig | undefined => {
-  const { briefing, disabled, enabled } = { ...config, ...change };
+  const { briefing, designSkill, disabled, enabled } = { ...config, ...change };
   const next = {
     ...(briefing === undefined || briefing === "router" ? {} : { briefing }),
+    ...(designSkill === "project" ? { designSkill } : {}),
     ...(disabled && disabled.length > 0 ? { disabled } : {}),
     ...(enabled && enabled.length > 0 ? { enabled } : {}),
   };
@@ -554,9 +559,170 @@ const SkillRow = ({
   );
 };
 
+/** The items of a list in a sentence, each as `mark` writes it: a, b and c. */
+const inSentence = (
+  items: readonly string[],
+  mark: (item: string) => string = (item) => item
+) =>
+  items
+    .map((item, i) => `${listJoin(i, items.length) ?? ""}${mark(item)}`)
+    .join("");
+
 /**
- * The design skills every agent is told before it designs: the tool's design skill, and the
- * project's own files beside it; any is turned off here.
+ * Saves Ultrapaint's skill into the repository (`skills.install`), replacing a copy there: whether
+ * it is saving, and why the last save failed.
+ */
+const useSkillSave = () => {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = (into: SkillInstallFolder) => {
+    setSaving(true);
+    setProblem(null);
+    api()
+      .request("skills.install", { into })
+      .then((folder) => toast.success(`Saved Ultrapaint’s skill in ${folder}`))
+      .catch((error: Error) =>
+        setProblem(`Couldn’t save the skill (${error.message}). Try again.`)
+      )
+      .finally(() => setSaving(false));
+  };
+  return { problem, save, saving };
+};
+
+/** A notice of the copy's, and whether it offers to save Ultrapaint's over the copy. */
+interface CopyNote {
+  readonly save: boolean;
+  readonly text: string;
+}
+
+/**
+ * What a chosen copy of the design skill says in Settings: that chats get Ultrapaint's when it is
+ * gone or can't be read, else what of it Ultrapaint can't use, in one notice.
+ */
+const chosenCopyNotes = (copy: DesignSkillCopy | undefined): CopyNote[] => {
+  if (!copy) {
+    return [
+      {
+        save: false,
+        text: "This project has no copy of the design skill now, so chats get Ultrapaint’s.",
+      },
+    ];
+  }
+  if (copy.unreadable) {
+    return [
+      {
+        save: true,
+        text: `This project’s copy can’t be read, so chats get Ultrapaint’s. Fix ${copy.unreadable}, or save Ultrapaint’s over the copy.`,
+      },
+    ];
+  }
+  const unsupported =
+    copy.unsupported.length > 0
+      ? `Ultrapaint gives chats nothing for ${inSentence(copy.unsupported, (name) => `“${name}”`)}, which this copy names.`
+      : null;
+  const missing =
+    copy.missing.length > 0
+      ? `This copy has no ${inSentence(copy.missing)}, which reviews read: they go on without ${copy.missing.length === 1 ? "it" : "them"}.`
+      : null;
+  const said = [unsupported, missing].filter((note) => note !== null);
+  return said.length > 0 ? [{ save: false, text: said.join(" ") }] : [];
+};
+
+/**
+ * Whose design skill the project's chats are told (ADR 0022): Ultrapaint's, or the copy the
+ * project keeps, which says its version. Shown only while the project keeps one, or still chooses
+ * it: where the copy is not Ultrapaint's release Ultrapaint's can be saved over it, and a chosen
+ * copy says what of it Ultrapaint can't use, or that chats get Ultrapaint's when it can't be read
+ * or is gone.
+ */
+const CopyUsedRow = ({
+  choice,
+  copy,
+  onChange,
+  version,
+}: {
+  choice: DesignSkillChoice;
+  copy: DesignSkillCopy | undefined;
+  onChange: (choice: DesignSkillChoice) => void;
+  /** Ultrapaint's own release. */
+  version: string | undefined;
+}) => {
+  const { problem, save, saving } = useSkillSave();
+  const into = copy ? installFolderOf(copy.folder) : undefined;
+  const chosen = choice === "project";
+  // A copy that says no version is not Ultrapaint's release either.
+  const differs =
+    copy !== undefined &&
+    copy.unreadable === undefined &&
+    version !== undefined &&
+    copy.version !== version;
+  const notes = [
+    ...(differs ? [{ save: true, text: `Ultrapaint’s is v${version}.` }] : []),
+    ...(chosen ? chosenCopyNotes(copy) : []),
+  ];
+  const saveButton = into ? (
+    <Button
+      disabled={saving}
+      onClick={() => save(into)}
+      size="sm"
+      variant="outline"
+    >
+      {saving ? <Spinner /> : null}
+      {`Save Ultrapaint’s in ${into}`}
+    </Button>
+  ) : null;
+  const messages = [
+    problem ? (
+      <RowMessage key="problem" kind="error">
+        {problem}
+      </RowMessage>
+    ) : null,
+    ...notes.map((note) => (
+      <RowMessage key={note.text} kind="notice">
+        {note.save && saveButton ? (
+          <div className="flex flex-col items-start gap-2">
+            <p>{note.text}</p>
+            {saveButton}
+          </div>
+        ) : (
+          note.text
+        )}
+      </RowMessage>
+    )),
+  ].filter(Boolean);
+  // A copy gone says so in its notice only.
+  const where = copy ? (
+    <>
+      This project’s is
+      {copy.version ? ` v${copy.version},` : ""} in{" "}
+      <span className="text-foreground">{copy.folder}</span>
+      {copy.version || copy.unreadable ? "" : ", with no version"}.
+    </>
+  ) : undefined;
+  return (
+    <Row
+      description={where}
+      message={messages.length > 0 ? messages : null}
+      onReset={chosen ? () => onChange("ultrapaint") : undefined}
+      setting="skills-copy-used"
+      title="Copy used"
+    >
+      <Segmented<DesignSkillChoice>
+        aria-label="Copy used"
+        onChange={onChange}
+        options={[
+          { label: "Ultrapaint’s", value: "ultrapaint" },
+          { label: "This project’s", value: "project" },
+        ]}
+        value={choice}
+      />
+    </Row>
+  );
+};
+
+/**
+ * The design skills every agent is told before it designs: the tool's design skill, or the
+ * project's copy of it, and the project's own files beside it; any is turned off here.
  */
 export const SkillsGroup = ({
   config,
@@ -570,6 +736,7 @@ export const SkillsGroup = ({
 }) => {
   const loaded = useSkills((s) => s.loaded);
   const skills = useSkills((s) => s.skills);
+  const copy = useSkills((s) => s.copy);
   useEffect(() => {
     if (!loaded) {
       useSkills.getState().load();
@@ -578,6 +745,8 @@ export const SkillsGroup = ({
   const shipped = skills.filter((s) => s.source === "built-in");
   const own = skills.filter((s) => s.source === "project");
   const briefing = config?.briefing ?? "router";
+  const choice = config?.designSkill ?? "ultrapaint";
+  const designOn = shipped.some((skill) => skillOn(config, skill));
   const row = (skill: Skill) => (
     <SkillRow
       enabled={skillOn(config, skill)}
@@ -595,6 +764,16 @@ export const SkillsGroup = ({
           title="Design skill"
         >
           {shipped.map(row)}
+          {designOn && (copy || choice === "project") ? (
+            <CopyUsedRow
+              choice={choice}
+              copy={copy}
+              onChange={(value) =>
+                onChange(skillsWith(config, { designSkill: value }))
+              }
+              version={shipped[0]?.version}
+            />
+          ) : null}
           <Row
             description={briefingDescriptions[briefing]}
             onReset={
@@ -664,19 +843,7 @@ const INSTALL_INTO: readonly { into: SkillInstallFolder; label: string }[] = [
  */
 const InstallSkillGroup = () => {
   const installed = useSkills((s) => s.installed);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const save = (into: SkillInstallFolder) => {
-    setSaving(true);
-    setProblem(null);
-    api()
-      .request("skills.install", { into })
-      .then((folder) => toast.success(`Saved Ultrapaint’s skill in ${folder}`))
-      .catch((error: Error) =>
-        setProblem(`Couldn’t save the skill (${error.message}). Try again.`)
-      )
-      .finally(() => setSaving(false));
-  };
+  const { problem, save, saving } = useSkillSave();
   return (
     <section data-setting="install-skill">
       <Group
@@ -725,7 +892,7 @@ const InstallSkillGroup = () => {
                   <span className="flex flex-col">
                     <span>{label}</span>
                     <span className="font-body-small text-muted-foreground">
-                      {into}/ultrapaint
+                      {designSkillFolder(into)}
                     </span>
                   </span>
                 </DropdownMenuItem>

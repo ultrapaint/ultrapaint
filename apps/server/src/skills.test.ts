@@ -1,9 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
+import { REVIEW_TABLE_FILE } from "@ultrapaint/contracts/review";
 import { skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { Effect, FileSystem, Path } from "effect";
+import { ServerConfig } from "./config.ts";
+import { OpenProject, ProjectManager } from "./project.ts";
 import { DesignSkill } from "./services/design-skill.ts";
+import { reviewerRulesOf } from "./services/review/review-prompts.ts";
+import { SkillsService } from "./services/skills.ts";
 import { ProjectBriefing, SKILLS_OFF } from "./services/threads/briefing.ts";
-import { CORE_FILE, FIGMA_REFERENCE } from "./skills/index.ts";
+import { CORE_FILE, designSkillOf, FIGMA_REFERENCE } from "./skills/index.ts";
+import { checkoutSkill, readSkillSource } from "./skills/source.ts";
 import { perTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectFixture, ProjectRpc, ProjectTest } from "./testing/project.ts";
@@ -493,5 +499,249 @@ describe("design skills", () => {
         );
         assert.strictEqual(unknown._tag, "NotFound");
       })
+  );
+});
+
+/** The design skill this checkout pins, as a repository keeps a copy of it (`skills.install`). */
+const shipped = designSkillOf(readSkillSource(checkoutSkill()));
+
+/** What a copy names that the editor gives nothing for. */
+const SKETCHPAD = "a sketchpad";
+/** A rule only the copy has, in its "The rules": what a reviewer is told of the copy. */
+const COPY_RULE = "- Sketch three layouts before drawing one.";
+
+/**
+ * A project's copy of the design skill, by its files' paths in the repository: an older release
+ * that names a capability the editor does not give, a rule of its own, and no review table.
+ */
+const olderCopy = (folder = ".agents/skills/ultrapaint") =>
+  Object.fromEntries(
+    shipped.installedFiles
+      .filter(([file]) => file !== REVIEW_TABLE_FILE)
+      .map(([file, text]) => [
+        `${folder}/${file}`,
+        file === CORE_FILE
+          ? text
+              .replace(VERSION_RE, 'version: "0.0.9"')
+              .replace(
+                "- **a question tool**",
+                `- **${SKETCHPAD}**, where you try a layout before you draw it;\n- **a question tool**`
+              )
+              .replace("## The rules\n\n", `## The rules\n\n${COPY_RULE}\n\n`)
+          : text,
+      ])
+  );
+
+/** The open project's skills, as the editor's requests reach them. */
+const skillsOfProject = Effect.flatMap(OpenProject, (project) =>
+  project.service(SkillsService)(Effect.succeed)
+);
+
+/** The release a skill's front matter names. */
+const VERSION_RE = /version: "[^"]+"/;
+
+/** The design skill the project's agents are told now. */
+const toldSkill = Effect.flatMap(skillsOfProject, (s) => s.designSkill);
+
+/** The skills as the settings list them. */
+const listed = Effect.flatMap(skillsOfProject, (s) => s.list);
+
+describe("the project's copy of the design skill (ADR 0022)", () => {
+  it.effect(
+    "tells Ultrapaint's skill when the settings never chose, though the project keeps a copy",
+    () =>
+      Effect.gen(function* () {
+        const { copy, skills } = yield* listed;
+        assert.strictEqual(copy?.folder, ".agents/skills/ultrapaint");
+        assert.strictEqual(copy?.version, "0.0.9");
+        assert.strictEqual(skills[0]?.version, shipped.version);
+        const inForce = yield* toldSkill;
+        assert.isUndefined(inForce.copy);
+        assert.strictEqual(inForce.skill.core, shipped.core);
+        const text = yield* Effect.flatMap(ProjectBriefing, (briefing) =>
+          briefing.text("design", { tools: true })
+        );
+        assert.include(text, "\n# Ultrapaint\n");
+        assert.notInclude(text, COPY_RULE);
+      }).pipe(
+        Effect.provide(ProjectTest({ files: olderCopy() })),
+        Effect.scoped
+      )
+  );
+
+  it.effect(
+    "tells a chat the copy it would load beside the one told says otherwise, and that the one told holds",
+    () =>
+      Effect.gen(function* () {
+        const text =
+          (yield* Effect.flatMap(ProjectBriefing, (briefing) =>
+            briefing.text("design", { tools: true })
+          )) ?? "";
+        assert.include(
+          text.replaceAll(WHITESPACE_RE, " "),
+          "The repository keeps a copy of it in `.claude/skills/ultrapaint/` that says otherwise, which your host may load as well: where they differ, follow the one told here."
+        );
+        assert.notInclude(text, "`.agents/skills/ultrapaint/`");
+      }).pipe(
+        Effect.provide(
+          ProjectTest({
+            files: {
+              ...olderCopy(".claude/skills/ultrapaint"),
+              // A copy of the release told says nothing other: no line for it.
+              ...Object.fromEntries(
+                shipped.installedFiles.map(([file, text]) => [
+                  `.agents/skills/ultrapaint/${file}`,
+                  text,
+                ])
+              ),
+            },
+          })
+        ),
+        Effect.scoped
+      )
+  );
+
+  it.effect(
+    "keeps the choice of the project's copy in the project's settings file, and tells the copy from then on",
+    () =>
+      Effect.gen(function* () {
+        const { repo, settings } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const configPath = `${repo}/ultrapaint.config.json`;
+        yield* (yield* ProjectManager).persist({
+          configPath,
+          settings: { ...settings, skills: { designSkill: "project" } },
+        });
+        const saved = JSON.parse(yield* fs.readFileString(configPath));
+        assert.deepStrictEqual(saved.skills, { designSkill: "project" });
+        assert.strictEqual(
+          (yield* toldSkill).copy,
+          ".agents/skills/ultrapaint"
+        );
+      }).pipe(
+        Effect.provide(
+          ProjectTest({ files: olderCopy(), storage: "ephemeral" })
+        ),
+        Effect.scoped
+      )
+  );
+
+  /** A project that keeps `olderCopy()` and chose it. */
+  const choseCopy = (folder?: string) =>
+    ProjectTest({
+      files: olderCopy(folder),
+      settings: { skills: { designSkill: "project" } },
+    });
+
+  const designBriefing = Effect.map(
+    Effect.flatMap(ProjectBriefing, (briefing) =>
+      briefing.text("design", { tools: true })
+    ),
+    (text) => text ?? ""
+  );
+
+  it.effect("tells a design chat the chosen copy's rules", () =>
+    Effect.gen(function* () {
+      const inForce = yield* toldSkill;
+      assert.strictEqual(inForce.copy, ".agents/skills/ultrapaint");
+      assert.strictEqual(inForce.skill.version, "0.0.9");
+      assert.include(yield* designBriefing, COPY_RULE);
+    }).pipe(Effect.provide(choseCopy()), Effect.scoped)
+  );
+
+  it.effect(
+    "writes the editor's own references beside the chosen copy, where the briefing names them",
+    () =>
+      Effect.gen(function* () {
+        const inForce = yield* toldSkill;
+        const { machine } = yield* ServerConfig;
+        const path = yield* Path.Path;
+        assert.strictEqual(
+          inForce.dir,
+          inForce.skill.dirOf(machine.home, path.join)
+        );
+        const figma = `${inForce.dir}/${FIGMA_REFERENCE}`;
+        assert.include(yield* designBriefing, `\`${figma}\``);
+        assert.strictEqual(
+          yield* (yield* FileSystem.FileSystem).readFileString(figma),
+          new Map(inForce.skill.filesAt(inForce.dir)).get(FIGMA_REFERENCE)
+        );
+      }).pipe(Effect.provide(choseCopy()), Effect.scoped)
+  );
+
+  it.effect(
+    "takes the copy in .claude/skills when .agents/skills keeps none",
+    () =>
+      Effect.gen(function* () {
+        const inForce = yield* toldSkill;
+        assert.strictEqual(inForce.copy, ".claude/skills/ultrapaint");
+        assert.include(inForce.skill.core, COPY_RULE);
+      }).pipe(
+        Effect.provide(choseCopy(".claude/skills/ultrapaint")),
+        Effect.scoped
+      )
+  );
+
+  it.effect(
+    "says which capabilities a chosen copy names that the editor gives nothing for",
+    () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual((yield* listed).copy?.unsupported, [SKETCHPAD]);
+      }).pipe(Effect.provide(choseCopy()), Effect.scoped)
+  );
+
+  it.effect("says which files the editor reads a chosen copy lacks", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual((yield* listed).copy?.missing, [
+        REVIEW_TABLE_FILE,
+      ]);
+    }).pipe(Effect.provide(choseCopy()), Effect.scoped)
+  );
+
+  it.effect(
+    "has a review go on with a chosen copy's rules when the copy lacks the review table",
+    () =>
+      Effect.gen(function* () {
+        const rules = reviewerRulesOf((yield* toldSkill).skill);
+        assert.include(rules, COPY_RULE);
+        assert.notInclude(rules, "<review>");
+      }).pipe(Effect.provide(choseCopy()), Effect.scoped)
+  );
+
+  it.effect(
+    "tells Ultrapaint's skill when the chosen copy can't be read, and names the file that can't",
+    () =>
+      Effect.gen(function* () {
+        assert.strictEqual(
+          (yield* listed).copy?.unreadable,
+          ".agents/skills/ultrapaint/SKILL.md"
+        );
+        const inForce = yield* toldSkill;
+        assert.isUndefined(inForce.copy);
+        assert.strictEqual(inForce.skill.core, shipped.core);
+      }).pipe(
+        Effect.provide(
+          ProjectTest({
+            files: { ".agents/skills/ultrapaint/SKILL.md": "# Ultrapaint\n" },
+            settings: { skills: { designSkill: "project" } },
+          })
+        ),
+        Effect.scoped
+      )
+  );
+
+  it.effect("tells Ultrapaint's skill once the chosen copy is gone", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      assert.isDefined((yield* toldSkill).copy);
+      yield* (yield* FileSystem.FileSystem).remove(
+        `${repo}/.agents/skills/ultrapaint`,
+        { recursive: true }
+      );
+      assert.isUndefined((yield* listed).copy);
+      const inForce = yield* toldSkill;
+      assert.isUndefined(inForce.copy);
+      assert.strictEqual(inForce.skill.core, shipped.core);
+    }).pipe(Effect.provide(choseCopy()), Effect.scoped)
   );
 });

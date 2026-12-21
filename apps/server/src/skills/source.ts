@@ -124,20 +124,23 @@ export const markdownUnder = (dir: string, prefix = ""): [string, string][] =>
         : [];
     });
 
+/** A skill's files as read, before they are checked (`skillSourceOf`). */
+export interface SkillFiles {
+  /** `SKILL.md` as written, its front matter with it. */
+  readonly core: string;
+  /** The editor's own references, by their path under `references/`. */
+  readonly editorReferences: readonly (readonly [string, string])[];
+  /** Every markdown file under the skill's `references/`, by its path there. */
+  readonly references: readonly (readonly [string, string])[];
+}
+
 /**
- * The skill in `folders.skill`: its core and every file of its references, and the editor's own
- * references from `folders.editor`. A file both have is a mistake, and throws, as a folder that
- * cannot be read does, and a description agents could not be shown: empty, or longer than the
- * 1,024 characters the Agent Skills layout allows.
+ * A skill from its files: its core, every file of its references, and the editor's own. A file
+ * both have is a mistake, and throws, as a description agents could not be shown does: empty, or
+ * longer than the 1,024 characters the Agent Skills layout allows.
  */
-export const readSkillSource = (folders: SkillFolders): SkillSource => {
-  const core = readFileSync(path.join(folders.skill, "SKILL.md"), "utf8");
-  // A skill may be its `SKILL.md` alone.
-  const referencesDir = path.join(folders.skill, "references");
-  const references = existsSync(referencesDir)
-    ? markdownUnder(referencesDir)
-    : [];
-  const editorReferences = markdownUnder(folders.editor);
+export const skillSourceOf = (files: SkillFiles): SkillSource => {
+  const { core, editorReferences, references } = files;
   const both = editorReferences.filter(([file]) =>
     references.some(([own]) => own === file)
   );
@@ -161,4 +164,19 @@ export const readSkillSource = (folders: SkillFolders): SkillSource => {
     ...(front.license ? { license: front.license } : {}),
     ...(front.version ? { version: front.version } : {}),
   };
+};
+
+/**
+ * The skill in `folders.skill`, and the editor's own references from `folders.editor`
+ * (`skillSourceOf`). A folder that cannot be read throws.
+ */
+export const readSkillSource = (folders: SkillFolders): SkillSource => {
+  const core = readFileSync(path.join(folders.skill, "SKILL.md"), "utf8");
+  // A skill may be its `SKILL.md` alone.
+  const referencesDir = path.join(folders.skill, "references");
+  return skillSourceOf({
+    core,
+    editorReferences: markdownUnder(folders.editor),
+    references: existsSync(referencesDir) ? markdownUnder(referencesDir) : [],
+  });
 };
