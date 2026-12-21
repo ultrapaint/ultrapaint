@@ -91,7 +91,12 @@ import {
   PendingEdits,
   PointView,
 } from "./snapshots.ts";
-import { ProjectFile } from "./sources.ts";
+import {
+  DesignsMove,
+  DesignsMoved,
+  DesignsPlace,
+  ProjectFile,
+} from "./sources.ts";
 import {
   SyncPlan,
   TokenComparison,
@@ -206,6 +211,18 @@ const requestRpcs = [
   // The project's settings file and who gets the project from it, as git sees it now (ADR 0028).
   Rpc.make("settings.projectFile", {
     success: Schema.NullOr(ProjectFile),
+  }),
+
+  // Move…: what a move of the designs to a place would do, and the move (ADR 0028).
+  Rpc.make("settings.planMove", {
+    error: BadRequest,
+    payload: { place: DesignsPlace },
+    success: DesignsMove,
+  }),
+  Rpc.make("settings.moveDesigns", {
+    error: Schema.Union([BadRequest, Conflict]),
+    payload: { place: DesignsPlace },
+    success: DesignsMoved,
   }),
 
   // A configuration file still under its earlier name takes the current one; returns its path.

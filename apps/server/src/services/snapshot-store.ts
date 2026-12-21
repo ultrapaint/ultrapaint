@@ -57,6 +57,12 @@ interface NamedSnapshot {
   readonly note: string;
 }
 
+/** A named snapshot as `rekey` hands it over: each file's hash by its path, and its note. */
+export interface Snapshot {
+  readonly files: Readonly<Record<string, string>>;
+  readonly note: string;
+}
+
 /** A snapshot, or a file's contents, that the store does not have (any longer). */
 export class SnapshotMissing extends Schema.TaggedError<SnapshotMissing>()(
   "SnapshotMissing",
@@ -181,6 +187,16 @@ export class SnapshotStore extends Context.Service<
       id: string,
       ref: { readonly name: string; readonly note: string }
     ) => Effect.Effect<void, SnapshotMissing | SnapshotStoreFailed>;
+    /**
+     * Writes every snapshot `namespace` keeps under a name of its own again, its files renamed and
+     * its note rewritten as `change` says: the designs moved to another folder (ADR 0028), and
+     * their history with them. A snapshot `change` leaves as it was is left alone. Answers how
+     * many were written again.
+     */
+    readonly rekey: (
+      namespace: string,
+      change: (snapshot: Snapshot) => Snapshot
+    ) => Effect.Effect<number, SnapshotStoreFailed>;
     /** The snapshots `namespace` keeps under names of its own; a ref that does not read is left out. */
     readonly named: (
       namespace: string
@@ -498,6 +514,36 @@ export class SnapshotStore extends Context.Service<
         (effect) => lock.withPermits(1)(effect)
       );
 
+      const rekey = Effect.fn("SnapshotStore.rekey")(
+        function* (
+          namespace: string,
+          change: (snapshot: Snapshot) => Snapshot
+        ) {
+          const store = yield* storeDir;
+          let rewritten = 0;
+          for (const ref of yield* named(namespace)) {
+            const manifest = yield* read(ref.id).pipe(
+              // A ref of a manifest the store lost keeps nothing to rewrite.
+              Effect.catchTag("SnapshotMissing", () => Effect.succeed(null))
+            );
+            if (manifest === null) {
+              continue;
+            }
+            const next = change({ files: manifest.files, note: ref.note });
+            if (manifestId(next.files) === ref.id && next.note === ref.note) {
+              continue;
+            }
+            yield* keepManifest(store, namespace, next.files, {
+              name: ref.name,
+              note: next.note,
+            });
+            rewritten += 1;
+          }
+          return rewritten;
+        },
+        (effect) => lock.withPermits(1)(effect)
+      );
+
       const readFile = Effect.fn("SnapshotStore.readFile")(function* (
         hash: string
       ) {
@@ -657,6 +703,7 @@ export class SnapshotStore extends Context.Service<
         readFile,
         record,
         recordContents,
+        rekey,
         release,
         restore,
       });

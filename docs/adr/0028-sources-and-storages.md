@@ -31,6 +31,35 @@ Turning a reference off keeps it and stops telling it to new chats. A folder tha
 folder, a folder around it or the root is refused, as is a link to one, a relative folder or a
 missing one: a reference opens only what it names.
 
+## The project is where its designs are, and Move… takes the settings file with them
+
+A project needs no repository: its settings file and its designs are enough (ADR 0007). Where
+they are says who gets the project, so **Move…** on the designs chooses the storage, then the
+place, and the settings file goes with them (`settings.planMove`, `settings.moveDesigns`;
+`apps/server/src/services/designs-move.ts`):
+
+- **A folder within the project's own folder** holds the designs, and the project stays where it
+  is: its settings file and its code sources are kept.
+- **A folder in another git repository** holds the designs, and the settings file goes to the
+  repository's root, so everyone who clones it gets the project once it is committed. The root
+  itself is refused: it holds the code.
+- **A folder anywhere else** holds the project, its settings file with the designs in `designs/`
+  beside it, as a new design has them, and only this computer has it.
+- **Your Ultrapaint folder**, `projects/<id>/` in the person's folder beside their layer, is the
+  same for them alone.
+
+The move is refused, and nothing is written, for a folder that holds files, one below another
+project's settings file (agents would find that project from the designs), one inside the designs,
+designs that are the project's whole folder, or a session whose settings are in memory only. A
+project with a home of its own (`--home`) keeps its settings there and moves only its designs.
+The server closes the project, copies the designs (and `DESIGN.md` to the new root when it has
+none), writes the settings file there with the state beside it, renames the history's files to
+the designs' new paths in this project's points, and opens the project there; the desktop app's tab follows it. The old
+settings file is removed, so the old place opens no second copy; the old designs folder is kept
+until the person removes it. When the project's folder changes, its code sources are dropped,
+since their paths are from that folder, which the dialog says first. GitHub, S3-compatible and an Ultrapaint account are listed as
+storages, disabled and marked *Later*.
+
 ## A chat is told each reference that is on, and may read it, never write it
 
 Each chat's briefing names the project's code (its applications and component folders, or that
@@ -46,8 +75,9 @@ home and cannot change it. References are read live: changing them starts no new
 Settings › Repository is now **Sources** (old links and calls still open it). It opens with the
 **project file**: its name, its folder and who gets the project, as git says: *Not saved yet*,
 *Not committed*, *Committed*, *Changes not committed*, or *This computer only* when it is outside
-any repository or ignored, with Show in the file manager in the desktop app and Copy in a browser.
-Then **Designs** (the folder, its count, the PNG switch), **Code** (each code source with its
+any repository or ignored (outside one, it says to move the designs to a repository to share
+it), with Show in the file manager in the desktop app and Copy in a browser.
+Then **Designs** (the folder, its count, Move…, the PNG switch), **Code** (each code source with its
 applications and component folders, Detect again, remove; empty, the repository to add back) and
 **References**, added by **Add source**: the storage first, then the place, then what it is for.
 Providers not built yet are listed, disabled and marked *Later*.

@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
+import { moveHistory } from "./services/history.ts";
 import { COLLECT_EVERY, SnapshotStore } from "./services/snapshot-store.ts";
 import { Storage } from "./services/storage.ts";
 
@@ -207,6 +208,87 @@ describe("SnapshotStore", () => {
           for (const hash of Object.values(kept.files)) {
             assert.isTrue((yield* store.readFile(hash)).length > 0);
           }
+        })
+      )
+  );
+
+  it.effect(
+    "writes named snapshots again with their files renamed and notes rewritten",
+    () =>
+      withStore(() =>
+        Effect.gen(function* () {
+          const store = yield* SnapshotStore;
+          const moved = yield* store.recordContents(
+            "named",
+            { "DESIGN.md": "# Notes", "designs/home.page.json": "{}" },
+            { name: "sn_moved", note: "in /old" }
+          );
+          const kept = yield* store.recordContents(
+            "named",
+            { "DESIGN.md": "# Other" },
+            { name: "sn_kept", note: "elsewhere" }
+          );
+          const rewritten = yield* store.rekey("named", (snapshot) => ({
+            files: Object.fromEntries(
+              Object.entries(snapshot.files).map(([file, hash]) => [
+                file.replace("designs/", "design/work/"),
+                hash,
+              ])
+            ),
+            note: snapshot.note.replace("/old", "/new"),
+          }));
+          assert.strictEqual(rewritten, 1);
+          const named = new Map(
+            (yield* store.named("named")).map((ref) => [ref.name, ref])
+          );
+          assert.strictEqual(named.get("sn_kept")?.id, kept);
+          assert.strictEqual(named.get("sn_moved")?.note, "in /new");
+          assert.notStrictEqual(named.get("sn_moved")?.id, moved);
+          const manifest = yield* store.read(named.get("sn_moved")?.id ?? "");
+          assert.deepStrictEqual(Object.keys(manifest.files).sort(), [
+            "DESIGN.md",
+            "design/work/home.page.json",
+          ]);
+        })
+      )
+  );
+
+  it.effect(
+    "moves a history's points of the repository the designs left, and no other's",
+    () =>
+      withStore(() =>
+        Effect.gen(function* () {
+          const store = yield* SnapshotStore;
+          const files = { "designs/home.page.json": "{}" };
+          yield* store.recordContents("designs", files, {
+            name: "sn_moved",
+            note: JSON.stringify({ repo: "/old" }),
+          });
+          const other = yield* store.recordContents("designs", files, {
+            name: "sn_other",
+            note: JSON.stringify({ repo: "/other" }),
+          });
+          yield* moveHistory({
+            fromRepo: "/old",
+            rename: (file) => file.replace("designs/", "design/work/"),
+            toRepo: "/new",
+          });
+          const named = new Map(
+            (yield* store.named("designs")).map((ref) => [ref.name, ref])
+          );
+          const moved = yield* store.read(named.get("sn_moved")?.id ?? "");
+          assert.deepStrictEqual(
+            {
+              files: Object.keys(moved.files),
+              note: named.get("sn_moved")?.note,
+              other: named.get("sn_other")?.id,
+            },
+            {
+              files: ["design/work/home.page.json"],
+              note: JSON.stringify({ repo: "/new" }),
+              other,
+            }
+          );
         })
       )
   );

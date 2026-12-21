@@ -77,7 +77,7 @@ const FILE_STATES: Record<
   local: {
     line: (r) =>
       r === undefined
-        ? "It is in no git repository, so only this computer has it."
+        ? "Move its designs to a repository to share it."
         : `Git ignores it in ${r}, so only this computer has it.`,
     status: "This computer only",
     tone: "muted",
@@ -587,7 +587,6 @@ const AddSourceForm = ({
   );
 };
 
-/** The designs' count, as Designs' line says it. */
 /** The settings with `reference` added, or put in place of the one at its folder. */
 export const withReference = (
   settings: Settings,

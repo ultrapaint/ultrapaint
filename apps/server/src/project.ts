@@ -1,6 +1,7 @@
+import { DESIGN_NOTES_FILE } from "@ultrapaint/contracts/design-system";
 import {
-  type BadRequest,
-  type Conflict,
+  BadRequest,
+  Conflict,
   NotConfigured,
 } from "@ultrapaint/contracts/errors";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
@@ -12,9 +13,13 @@ import {
   type SavedOnChange,
   Settings,
   type SettingsValidation,
+  type StorageInfo,
 } from "@ultrapaint/contracts/settings";
 import { applySuggestions } from "@ultrapaint/contracts/setup";
 import {
+  type DesignsMove,
+  type DesignsMoved,
+  type DesignsPlace,
   type ProjectFile,
   REPOSITORY_CODE,
 } from "@ultrapaint/contracts/sources";
@@ -44,12 +49,19 @@ import type { DesignMd } from "./services/design-md.ts";
 import type { DesignSkill } from "./services/design-skill.ts";
 import type { DesignSystemService } from "./services/design-system.ts";
 import type { DesignTargets } from "./services/design-targets.ts";
+import {
+  type DesignsMovePlan,
+  designsPrefix,
+  movedFile,
+  planDesignsMove,
+  type SettingsHome,
+} from "./services/designs-move.ts";
 import type { DocumentService } from "./services/documents.ts";
 import type { EditService } from "./services/edit.ts";
 import type { FigmaBaseline } from "./services/figma-baseline.ts";
 import type { FigmaImportService } from "./services/figma-import.ts";
 import { GitService } from "./services/git.ts";
-import type { History } from "./services/history.ts";
+import { type History, moveHistory } from "./services/history.ts";
 import type { ImplementationService } from "./services/implementation.ts";
 import type { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
@@ -63,13 +75,14 @@ import type { Screenshots } from "./services/screenshots.ts";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import type { SkillsService } from "./services/skills.ts";
-import type { SnapshotStore } from "./services/snapshot-store.ts";
+import { SnapshotStore } from "./services/snapshot-store.ts";
 import { Storage } from "./services/storage.ts";
 import type { ProjectStyleSystem } from "./services/style-system.ts";
 import type { Thumbnails } from "./services/thumbnails.ts";
 import type { VariationRounds } from "./services/variation-rounds.ts";
 import type { VariationsService } from "./services/variations.ts";
 import type { WorkingTree } from "./services/working-tree.ts";
+import { newProjectId } from "./services/your-layer.ts";
 
 /** Everything that exists once a target repository is configured. */
 export type ProjectServices =
@@ -229,6 +242,19 @@ export class ProjectManager extends Context.Service<
     readonly changed: Effect.Effect<void>;
     readonly close: Effect.Effect<void>;
     readonly info: Effect.Effect<ProjectInfo>;
+    /**
+     * Move… for the designs (ADR 0028): the designs, their history and the settings file go to
+     * the place, and the project opens there. The old designs folder is kept until the person
+     * removes it; the old settings file is removed, so that the old place opens no second copy of
+     * the project.
+     */
+    readonly moveDesigns: (
+      place: DesignsPlace
+    ) => Effect.Effect<DesignsMoved, BadRequest | Conflict>;
+    /** What a move of the designs to the place would do, and why it cannot when it cannot. */
+    readonly planMove: (
+      place: DesignsPlace
+    ) => Effect.Effect<DesignsMove, BadRequest>;
     /** Saves an unsaved session to a configuration file, and puts its settings in force. */
     readonly persist: (
       input: PersistInput
@@ -720,14 +746,202 @@ export class ProjectManager extends Context.Service<
           Effect.withSpan("ProjectManager.projectFile")
         );
 
+        const store = yield* SnapshotStore;
+
+        /** Where the settings are kept, as a move of the designs takes them. */
+        const settingsHomeOf = (storageInfo: StorageInfo): SettingsHome => {
+          if (storageInfo.mode === "managed" && storageInfo.configPath) {
+            return { kind: "home", path: storageInfo.configPath };
+          }
+          return storageInfo.mode === "ephemeral" &&
+            storageInfo.saveOnChange !== true
+            ? { kind: "memory" }
+            : { kind: "file", path: storageInfo.configPath };
+        };
+
+        /** The move of the designs to a place, planned against the settings in force. */
+        const planned = Effect.fnUntraced(function* (place: DesignsPlace) {
+          const settings = yield* settingsService.get;
+          if (settings === null) {
+            return yield* new BadRequest({
+              message: "No project is open, so there are no designs to move.",
+            });
+          }
+          const storageInfo = yield* storage.info;
+          const plan = yield* planDesignsMove({
+            fs,
+            home: settingsHomeOf(storageInfo),
+            newId: newProjectId,
+            path,
+            place,
+            settings,
+            userDir,
+          }).pipe(
+            Effect.provideService(
+              ChildProcessSpawner.ChildProcessSpawner,
+              spawner
+            )
+          );
+          return { plan, settings, storageInfo };
+        });
+
+        const planMove = Effect.fn("ProjectManager.planMove")(function* (
+          place: DesignsPlace
+        ) {
+          const { plan } = yield* planned(place);
+          return {
+            configPath: plan.configPath,
+            designs: plan.designs,
+            designsPath: plan.designsPath,
+            dropsCode: plan.dropsCode,
+            from: plan.from,
+            ...(plan.problem === undefined ? {} : { problem: plan.problem }),
+            ...(plan.repository === undefined
+              ? {}
+              : { repository: plan.repository }),
+          } satisfies DesignsMove;
+        });
+
+        /**
+         * The designs and the notes beside them copied to their new place, with nothing open on
+         * them meanwhile: the project is closed first, and opened again by the caller.
+         */
+        const copyDesigns = Effect.fnUntraced(function* (
+          settings: Settings,
+          plan: DesignsMovePlan
+        ) {
+          yield* fs.makeDirectory(path.dirname(plan.designsPath), {
+            recursive: true,
+          });
+          yield* fs.copy(plan.from, plan.designsPath);
+          const notes = path.join(settings.repoPath, DESIGN_NOTES_FILE);
+          const notesThere = path.join(plan.repoPath, DESIGN_NOTES_FILE);
+          if (
+            notes !== notesThere &&
+            (yield* fs.exists(notes)) &&
+            !(yield* fs.exists(notesThere))
+          ) {
+            yield* fs.copyFile(notes, notesThere);
+          }
+        });
+
+        /** A folder by its real path; one that cannot be resolved, as it is named. */
+        const realFolder = (folder: string) =>
+          fs
+            .realPath(folder)
+            .pipe(Effect.orElseSucceed(() => path.resolve(folder)));
+
+        /** The history keeps each file by its path from the root: it follows the designs. */
+        const followHistory = Effect.fnUntraced(function* (
+          before: Settings,
+          after: Settings
+        ) {
+          yield* moveHistory({
+            fromRepo: yield* realFolder(before.repoPath),
+            rename: movedFile(
+              designsPrefix(path, before),
+              designsPrefix(path, after)
+            ),
+            toRepo: yield* realFolder(after.repoPath),
+          }).pipe(Effect.provideService(SnapshotStore, store));
+        });
+
+        /**
+         * The settings file the designs left is removed, so the old place opens no second copy of
+         * the project; answers the folder the project was in.
+         */
+        const leaveOldPlace = Effect.fnUntraced(function* (
+          storageInfo: StorageInfo,
+          settings: Settings,
+          configPath: string
+        ) {
+          const before =
+            storageInfo.mode === "file" ? storageInfo.configPath : undefined;
+          if (before === undefined) {
+            return path.resolve(settings.repoPath);
+          }
+          if (before !== configPath) {
+            yield* fs.remove(before).pipe(
+              // Left behind, it opens the old place as a second copy: said in the log.
+              Effect.ignore({ log: true })
+            );
+          }
+          return path.dirname(before);
+        });
+
+        const moveDesigns = Effect.fn("ProjectManager.moveDesigns")(function* (
+          place: DesignsPlace
+        ) {
+          return yield* inForce.withPermits(1)(
+            Effect.gen(function* () {
+              const { plan, settings, storageInfo } = yield* planned(place);
+              if (plan.problem !== undefined) {
+                return yield* new Conflict({ message: plan.problem });
+              }
+              const next: Settings = {
+                ...settings,
+                code: plan.dropsCode ? [] : settings.code,
+                designsDir: plan.designsDir,
+                id: plan.id,
+                repoPath: plan.repoPath,
+              };
+              const failed =
+                (what: string) => (error: { readonly message: string }) =>
+                  new Conflict({ message: `${what}: ${error.message}` });
+              const reopen = putInForce(settings, "the designs did not move");
+              // A copy of a move that failed is not the person's: it goes, and a copy that
+              // cannot be removed is said in the log.
+              const discardCopy = fs
+                .remove(plan.designsPath, { recursive: true })
+                .pipe(Effect.ignore({ log: true }));
+              yield* lifecycle.withPermits(1)(closeCurrent);
+              yield* copyDesigns(settings, plan).pipe(
+                Effect.mapError(
+                  failed(`Couldn’t copy the designs to ${plan.designsPath}`)
+                ),
+                Effect.tapError(() => Effect.andThen(discardCopy, reopen))
+              );
+              const validation = yield* settingsService
+                .followDesigns(plan.configPath, next)
+                .pipe(
+                  Effect.tapError(() => Effect.andThen(discardCopy, reopen))
+                );
+              if (!validation.ok) {
+                yield* discardCopy;
+                yield* reopen;
+                return yield* new Conflict({
+                  message: validation.problems.join(" "),
+                });
+              }
+              yield* followHistory(settings, next);
+              const now = (yield* settingsService.get) ?? next;
+              yield* putInForce(now, "the designs moved");
+              const previousFolder = yield* leaveOldPlace(
+                storageInfo,
+                settings,
+                plan.configPath
+              );
+              yield* log.log(
+                "server",
+                "info",
+                `designs moved from ${plan.from} to ${plan.designsPath}`
+              );
+              return {
+                configPath: plan.configPath,
+                designsPath: plan.designsPath,
+                folder: plan.repoPath,
+                previousFolder,
+              } satisfies DesignsMoved;
+            })
+          );
+        });
+
         /** The home directory and the filesystem's root, which are never a project. */
         const notAProject = Effect.fnUntraced(function* (repo: string) {
-          const real = (p: string) =>
-            fs.realPath(p).pipe(Effect.orElseSucceed(() => path.resolve(p)));
-          const folder = yield* real(repo);
+          const folder = yield* realFolder(repo);
           return (
             folder === path.parse(folder).root ||
-            folder === (yield* real(config.machine.home))
+            folder === (yield* realFolder(config.machine.home))
           );
         });
 
@@ -812,7 +1026,9 @@ export class ProjectManager extends Context.Service<
             changed,
             close: lifecycle.withPermits(1)(closeCurrent),
             info,
+            moveDesigns,
             persist,
+            planMove,
             projectFile,
             renameConfig,
             saveSetup,

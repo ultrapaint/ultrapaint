@@ -85,9 +85,10 @@ export interface ProjectTestOptions {
    * an unsaved session started in the fixture: one that never saves (`ephemeral`, as
    * `--ephemeral` runs), or one that saves into the folder on the first change (`saveOnChange`,
    * as a folder with no configuration runs, ADR 0007). The project is opened either way, with
-   * nothing saved.
+   * nothing saved. `file` keeps them in `ultrapaint.config.json` in the fixture, with the state
+   * beside it, as a project the desktop app opens runs.
    */
-  readonly storage?: "managed" | "ephemeral" | "saveOnChange";
+  readonly storage?: "managed" | "ephemeral" | "file" | "saveOnChange";
   /**
    * Whether the designs directory is watched, as the server watches it: for the one test of a
    * file written by hand that the watcher must see. Without, a test tells `DesignFiles` itself.
@@ -99,10 +100,18 @@ export interface ProjectTestOptions {
 
 const storageOf = (
   storage: NonNullable<ProjectTestOptions["storage"]>,
-  home: string
+  home: string,
+  repo: string
 ): StorageTarget => {
   if (storage === "managed") {
     return { home, mode: "managed" };
+  }
+  if (storage === "file") {
+    return {
+      configPath: `${repo}/ultrapaint.config.json`,
+      mode: "file",
+      stateDir: `${repo}/.ultrapaint`,
+    };
   }
   return storage === "saveOnChange"
     ? { mode: "ephemeral", saveOnChange: true }
@@ -147,7 +156,12 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
         ProjectFixture,
         Effect.gen(function* () {
           const project = yield* ProjectManager;
-          yield* project.apply(settings, "the test's settings");
+          if (options.storage === "file") {
+            // Saved, as a project the desktop app opens has its file.
+            yield* Effect.orDie(project.set(settings));
+          } else {
+            yield* project.apply(settings, "the test's settings");
+          }
           return ProjectFixture.of({
             home,
             reopen: (changes) =>
@@ -174,7 +188,7 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
             cwd: repo,
             machine: { home },
             mcp: options.mcp ?? true,
-            storage: storageOf(options.storage ?? "managed", home),
+            storage: storageOf(options.storage ?? "managed", home, repo),
             userDir: home,
             webDist: options.webDist,
           })

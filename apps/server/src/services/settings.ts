@@ -100,6 +100,16 @@ export class SettingsService extends Context.Service<
       input: PersistInput
     ) => Effect.Effect<PersistResult, BadRequest | Conflict>;
     /**
+     * Keeps the settings at `configPath` from now on, with the state beside it (ADR 0028): the
+     * designs moved, and the settings file goes with them. A run whose settings are kept
+     * elsewhere (a home of its own, memory only) only saves them. The file there is written
+     * first; the one left behind is the caller's to remove. Returns the validation either way.
+     */
+    readonly followDesigns: (
+      configPath: string,
+      settings: Settings
+    ) => Effect.Effect<SettingsValidation, Conflict>;
+    /**
      * Renames a configuration file still called `ultrapaint.json` to `ultrapaint.config.json`,
      * and goes on saving to it. Returns the new path.
      */
@@ -606,6 +616,57 @@ export class SettingsService extends Context.Service<
         } satisfies PersistResult;
       }, moving.withPermits(1));
 
+      const followDesigns = Effect.fn("SettingsService.followDesigns")(
+        function* (configPath: string, settings: Settings) {
+          const target = yield* storage.target;
+          // A home of its own, or memory only, keeps the settings where it always does.
+          const movesWithThem =
+            (target.mode === "file" && target.configPath !== configPath) ||
+            (target.mode === "ephemeral" && target.saveOnChange === true);
+          const validation = yield* validate(settings);
+          if (!validation.ok) {
+            return validation;
+          }
+          if (!movesWithThem) {
+            yield* store(settings);
+            return validation;
+          }
+          const next = yield* saved(settings).pipe(
+            Effect.mapError(
+              (error) =>
+                new Conflict({
+                  message: `Couldn’t keep your references: ${error.message}`,
+                })
+            )
+          );
+          const file: SettingsFile = {
+            baseDir: path.dirname(configPath),
+            path: configPath,
+            relative: true,
+          };
+          // Written first: a folder that refuses the file leaves the project where it was.
+          yield* writeFile(file, next).pipe(
+            Effect.mapError(
+              (error) =>
+                new Conflict({
+                  message: `Couldn’t write ${configPath}: ${error.message}`,
+                })
+            )
+          );
+          yield* storage.promote(configPath);
+          yield* Ref.set(current, next);
+          detected = false;
+          yield* watch(file);
+          yield* log.log(
+            "server",
+            "info",
+            `configuration moved to ${configPath}`
+          );
+          return validation;
+        },
+        moving.withPermits(1)
+      );
+
       const renameConfig = Effect.gen(function* () {
         const target = yield* storage.target;
         if (
@@ -647,6 +708,7 @@ export class SettingsService extends Context.Service<
         adopt,
         changes: Stream.fromPubSub(external),
         detected: Effect.sync(() => detected),
+        followDesigns,
         get: Ref.get(current),
         persist,
         readableReferences: Effect.map(Ref.get(current), (settings) =>
