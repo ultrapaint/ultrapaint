@@ -45,16 +45,18 @@ const TOOLS = new Set([
 
 /**
  * The editor's words, which the skill leaves to the briefing (`skillTerms`): the page model's
- * fields, a token as the page format writes it, an operation, and the old markers.
+ * fields, an operation, and the old markers.
  */
 const EDITOR_TERMS = [
   "textStyle",
   "crossAlign",
-  '"$',
   "{op:",
   "[with the editor's tools",
   "| without:",
 ];
+
+/** A token as the page format writes it, `"$container-3xl"`; never an amount, `"$31,217`. */
+const TOKEN_RE = /"\$[a-z][\w.-]*/gi;
 
 /** The editor, named: the skill names nothing of it but its own name, in its title. */
 const EDITOR_NAMED_RE =
@@ -109,6 +111,9 @@ describe("the design skill", () => {
     const found = Object.entries(skillFiles).flatMap(([file, text]) => [
       ...EDITOR_TERMS.filter((term) => text.includes(term)).map(
         (term) => `${file} says ${term}`
+      ),
+      ...(text.match(TOKEN_RE) ?? []).map(
+        (token) => `${file} writes the token ${token}`
       ),
       ...(text.match(TOOL_NAME_RE) ?? [])
         .filter((word) => TOOLS.has(word))
