@@ -40,7 +40,7 @@ import {
   SKILLS_EXTENSION,
 } from "./services/mcp/skill-manifest.ts";
 import { designSkillOf } from "./skills/index.ts";
-import { CHECKOUT_SKILL, readSkillSource } from "./skills/source.ts";
+import { checkoutSkill, readSkillSource } from "./skills/source.ts";
 import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
 import { askMcp } from "./testing/mcp.ts";
@@ -49,8 +49,8 @@ import { waitFor } from "./testing/wait-for.ts";
 const STATELESS = "2026-07-28";
 
 /** The checkout's design skill, read once, as `ultrapaint mcp` reads it when it starts. */
-const checkoutSkill = designSkillOf(readSkillSource(CHECKOUT_SKILL));
-const designSkill = designSkillResultOf(checkoutSkill);
+const pinnedSkill = designSkillOf(readSkillSource(checkoutSkill()));
+const designSkill = designSkillResultOf(pinnedSkill);
 
 const line = (message: Record<string, unknown>) =>
   JSON.stringify({ jsonrpc: "2.0", ...message });
@@ -1074,7 +1074,7 @@ describe("in a folder with no project", () => {
               "resources/directory/read",
               { uri: "skill://ultrapaint/references" },
             ],
-            ...Object.keys(checkoutSkill.files).map(
+            ...Object.keys(pinnedSkill.files).map(
               (file) =>
                 [
                   "resources/read",

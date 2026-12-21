@@ -13,6 +13,6 @@ defines each one.
 - **Languages:** English only. There is no translation library: strings are written in the source.
 - **The rules** are the product's and the design skill's, read there rather than copied here:
   [`DESIGN.md`](../../DESIGN.md) for Ultrapaint's voice (terse, technical and exact), and the
-  design skill's `### Words` ([`skills/ultrapaint/SKILL.md`](../../skills/ultrapaint/SKILL.md))
+  design skill's `### Words` ([`SKILL.md`](https://github.com/ultrapaint/skills/blob/main/skills/ultrapaint/SKILL.md) in `ultrapaint/skills`)
   with `references/words/interface.md` for a screen's words, `pages.md` for a page's and
   `voice.md` for how a product sounds.

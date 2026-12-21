@@ -1,9 +1,9 @@
 /**
- * The design skill the tool ships, `ultrapaint` (`skills/ultrapaint/`, read at startup, see
- * `source.ts`): one built-in skill. Its core, `SKILL.md`, holds every rule, the steps and the table
- * of kinds, and is what a design thread is told; its references (`references/…`) hold what a rule
- * line cannot, read when the core names them. Its heading is the skill's title, the paragraph after
- * it the summary.
+ * The design skill the tool ships, `ultrapaint` (a release of `ultrapaint/skills`, read at startup,
+ * see `source.ts`): one built-in skill. Its core, `SKILL.md`, holds every rule, the steps and the
+ * table of kinds, and is what a design thread is told; its references (`references/…`) hold what a
+ * rule line cannot, read when the core names them. Its heading is the skill's title, the paragraph
+ * after it the summary.
  *
  * The skill is written for any web interface, in the web's terms: it names nothing of the editor
  * but its own name (ADR 0022). What an agent may have beyond files and a reply is a capability its
@@ -59,8 +59,9 @@ export interface DesignSkillContent {
   readonly filesAt: (root: string) => readonly (readonly [string, string])[];
   /**
    * The skill as a repository keeps it for agents outside the tool (`skills.install`): `SKILL.md`
-   * with its front matter, by which agents choose it, and its references, named as the core names
-   * them, beside it. The editor's own references stay out: only the editor's tasks name them.
+   * with its front matter, by which agents choose it and which says its licence and release, and
+   * its references, named as the core names them, beside it. The editor's own references stay
+   * out: only the editor's tasks name them.
    */
   readonly installedFiles: readonly (readonly [string, string])[];
   /** The references' paths in the skill (`references/kinds/dialog.md`), in path order. */
@@ -73,6 +74,11 @@ export interface DesignSkillContent {
   readonly servedFiles: { readonly [CORE_FILE]: string } & Readonly<
     Record<string, string>
   >;
+  /**
+   * The release the skill's front matter says it is (`metadata.version`, `0.1.0`); none for a
+   * folder that says none.
+   */
+  readonly version?: string;
 }
 
 /** The references of a skill by their path in it (`references/kinds/dialog.md`). */
@@ -83,7 +89,7 @@ const inReferences = (files: Readonly<Record<string, string>>) =>
 
 /** The design skill as the editor has it, from its files as read (`readSkillSource`). */
 export const designSkillOf = (source: SkillSource): DesignSkillContent => {
-  const { core, description } = source;
+  const { core, description, license, version } = source;
   const files: Readonly<Record<string, string>> = {
     [CORE_FILE]: core,
     ...Object.fromEntries(
@@ -97,9 +103,21 @@ export const designSkillOf = (source: SkillSource): DesignSkillContent => {
   const editorOnly: ReadonlySet<string> = new Set(
     inReferences(source.editorReferences).map(([file]) => file)
   );
-  /** The core with the front matter agents choose the skill by: its name and when to use it. */
-  const withFrontMatter = (text: string) =>
-    `---\nname: ${DESIGN_SKILL}\ndescription: ${JSON.stringify(description)}\n---\n\n${text}`;
+  /** The front matter agents choose the skill by: its name and when to use it. */
+  const chosenBy = `name: ${DESIGN_SKILL}\ndescription: ${JSON.stringify(description)}\n`;
+  /** The core with the front matter agents choose the skill by, as an MCP client reads it. */
+  const withFrontMatter = (text: string) => `---\n${chosenBy}---\n\n${text}`;
+  /**
+   * The core as a repository keeps it: the same front matter, and the licence and release the
+   * skill's own says, so a copy says what it is.
+   */
+  const installedCore = `---\n${chosenBy}${
+    license === undefined ? "" : `license: ${license}\n`
+  }${
+    version === undefined
+      ? ""
+      : `metadata:\n  version: ${JSON.stringify(version)}\n`
+  }---\n\n${core}`;
   const filesAt = (root: string) =>
     Object.entries(files).map(
       ([file, text]) => [file, naming(text, root)] as const
@@ -113,14 +131,12 @@ export const designSkillOf = (source: SkillSource): DesignSkillContent => {
     filesAt,
     installedFiles: Object.entries(files)
       .filter(([file]) => !editorOnly.has(file))
-      .map(([file, text]) => [
-        file,
-        file === CORE_FILE ? withFrontMatter(text) : text,
-      ]),
+      .map(([file, text]) => [file, file === CORE_FILE ? installedCore : text]),
     references: Object.keys(files).filter((file) => file !== CORE_FILE),
     servedFiles: {
       ...Object.fromEntries(filesAt(SKILL_ROOT_URI)),
       [CORE_FILE]: withFrontMatter(naming(core, SKILL_ROOT_URI)),
     },
+    ...(version === undefined ? {} : { version }),
   };
 };

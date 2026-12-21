@@ -87,7 +87,10 @@
               {"type": "column", "id": "c_4z83mvnh", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
                 {"type": "row", "id": "r_4z834d62", "name": "Row · Ultrapaint", "crossAlign": "center", "gap": 24, "padding": {"bottom": 12, "left": 16, "right": 16, "top": 12}, "width": "fill", "children": [
                   {"type": "column", "id": "c_4z82y2uo", "gap": 2, "width": 240, "children": [
-                    {"type": "text", "id": "t_4z82w64g", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Ultrapaint", "tracking": "0.02em", "weight": 400},
+                    {"type": "row", "id": "r_5a2skv0t", "name": "Title · version", "crossAlign": "center", "gap": 6, "children": [
+                      {"type": "text", "id": "t_4z82w64g", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Ultrapaint", "tracking": "0.02em", "weight": 400},
+                      {"type": "text", "id": "t_5a2skv1v", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "v0.1.0"}
+                    ]},
                     {"type": "text", "id": "t_4z82x66c", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Interface design rules. Use to design, build or review a screen, page or component; to…"}
                   ]},
                   {"type": "row", "id": "r_4z8337xp", "align": "end", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
@@ -172,7 +175,7 @@
                     ]},
                     {"type": "column", "id": "c_4z84lid0", "gap": 6, "width": "fill", "children": [
                       {"type": "row", "id": "r_4z84h60j", "crossAlign": "center", "fill": "$color-muted", "height": 32, "padding": {"left": 8, "right": 4}, "radius": "$radius-md", "width": "fill", "children": [
-                        {"type": "text", "id": "t_4z84empl", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.667, "role": "paragraph", "size": 12, "text": "npx skills add ultrapaint/ultrapaint --skill ultrapaint", "width": "fill"},
+                        {"type": "text", "id": "t_4z84empl", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.667, "role": "paragraph", "size": 12, "text": "npx skills add ultrapaint/skills", "width": "fill"},
                         {"type": "instance", "id": "i_4z84f96c", "name": "Copy", "component": "Button", "from": "@ultrapaint/system", "height": 24, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 24, "children": [
                           {"type": "image", "id": "img_4z84gmk2", "name": "copy", "alt": "", "height": 14, "src": "assets/icons/copy.svg", "tint": "$color-foreground", "width": 14}
                         ]}

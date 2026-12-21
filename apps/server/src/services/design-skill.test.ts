@@ -4,11 +4,14 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 import { CORE_FILE, FIGMA_REFERENCE } from "../skills/index.ts";
 import {
-  CHECKOUT_SKILL,
+  checkoutSkill,
   type SkillFolders,
   skillFoldersOf,
 } from "../skills/source.ts";
 import { DesignSkill, DesignSkillUnreadable } from "./design-skill.ts";
+
+/** A release's number, as the skill's front matter writes it: `0.1.0`. */
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 
 /** Where a bundle and its checkout would be: `/up/apps/server/dist/bin.mjs`. */
 const BUNDLE = "/up/apps/server/dist";
@@ -24,17 +27,25 @@ describe("where the server finds the design skill (ADR 0022)", () => {
     });
   });
 
-  it("reads the checkout's when it runs from its sources", () => {
-    assert.deepStrictEqual(
+  it("reads the pinned release's skill when it runs from its sources", () => {
+    const fromSources = skillFoldersOf(SOURCES, {
+      cwd: "/work",
+      fromSources: true,
+      given: undefined,
+    });
+    assert.strictEqual(fromSources.editor, "/up/apps/server/src/skills/editor");
+    assert.strictEqual(fromSources.skill, checkoutSkill().skill);
+    assert.include(fromSources.skill, "@ultrapaint/skills/skills/ultrapaint");
+  });
+
+  it("reads the folder ULTRAPAINT_SKILL_DIR names from its sources too", () => {
+    assert.strictEqual(
       skillFoldersOf(SOURCES, {
         cwd: "/work",
         fromSources: true,
-        given: undefined,
-      }),
-      {
-        editor: "/up/apps/server/src/skills/editor",
-        skill: "/up/skills/ultrapaint",
-      }
+        given: "mine",
+      }).skill,
+      "/work/mine"
     );
   });
 
@@ -79,12 +90,36 @@ describe("the design skill as the server reads it (ADR 0022)", () => {
       }).pipe(Effect.provide(DesignSkill.layerTest))
   );
 
+  it.effect("says the release its front matter's metadata names", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const dir = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(
+        path.join(dir, CORE_FILE),
+        '---\nname: ultrapaint\ndescription: "Design rules."\nlicense: MIT\nmetadata:\n  version: "0.7.0"\n---\n\n# Rules\n'
+      );
+      const skill = yield* Effect.service(DesignSkill).pipe(
+        Effect.provide(
+          DesignSkill.layer({ editor: checkoutSkill().editor, skill: dir })
+        )
+      );
+      assert.strictEqual(skill.version, "0.7.0");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  it.effect("is a release the pinned skill says it is", () =>
+    Effect.gen(function* () {
+      const skill = yield* DesignSkill;
+      assert.match(skill.version ?? "", SEMVER_RE);
+    }).pipe(Effect.provide(DesignSkill.layerTest))
+  );
+
   it.effect("stops, naming the folder, when the folder has no SKILL.md", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const empty = yield* fs.makeTempDirectoryScoped();
       const failure = yield* readFrom({
-        editor: CHECKOUT_SKILL.editor,
+        editor: checkoutSkill().editor,
         skill: empty,
       });
       assert.instanceOf(failure, DesignSkillUnreadable);
@@ -106,10 +141,12 @@ describe("the design skill as the server reads it (ADR 0022)", () => {
         );
         const skill = yield* Effect.service(DesignSkill).pipe(
           Effect.provide(
-            DesignSkill.layer({ editor: CHECKOUT_SKILL.editor, skill: dir })
+            DesignSkill.layer({ editor: checkoutSkill().editor, skill: dir })
           )
         );
         assert.strictEqual(skill.description, "Design rules.");
+        // A folder of one's own may say no release.
+        assert.isUndefined(skill.version);
         assert.deepStrictEqual(
           skill.references.filter((file) => file !== FIGMA_REFERENCE),
           []
@@ -128,7 +165,7 @@ describe("the design skill as the server reads it (ADR 0022)", () => {
           `---\nname: ultrapaint\ndescription: "${"a".repeat(1025)}"\n---\n\n# Rules\n`
         );
         const failure = yield* readFrom({
-          editor: CHECKOUT_SKILL.editor,
+          editor: checkoutSkill().editor,
           skill: dir,
         });
         assert.instanceOf(failure, DesignSkillUnreadable);
@@ -138,12 +175,13 @@ describe("the design skill as the server reads it (ADR 0022)", () => {
 
   it.effect("stops when a reference is both the skill's and the editor's", () =>
     Effect.gen(function* () {
+      const { skill } = checkoutSkill();
       const failure = yield* readFrom({
-        editor: path.join(CHECKOUT_SKILL.skill, "references"),
-        skill: CHECKOUT_SKILL.skill,
+        editor: path.join(skill, "references"),
+        skill,
       });
       assert.instanceOf(failure, DesignSkillUnreadable);
-      assert.strictEqual(failure.path, CHECKOUT_SKILL.skill);
+      assert.strictEqual(failure.path, skill);
       assert.include(failure.message, "both in the skill and the editor's");
     })
   );

@@ -798,16 +798,35 @@
                                     "gap": 2,
                                     "children": [
                                       {
-                                        "id": "t_4z82w64g",
-                                        "color": "$color-foreground",
-                                        "font": "'Cal Sans', system-ui, sans-serif",
-                                        "lineHeight": 1.429,
-                                        "size": 14,
-                                        "tracking": "0.02em",
-                                        "weight": 400,
-                                        "role": "paragraph",
-                                        "text": "Ultrapaint",
-                                        "type": "text"
+                                        "id": "r_5a2skv0t",
+                                        "name": "Title · version",
+                                        "crossAlign": "center",
+                                        "gap": 6,
+                                        "children": [
+                                          {
+                                            "id": "t_4z82w64g",
+                                            "color": "$color-foreground",
+                                            "font": "'Cal Sans', system-ui, sans-serif",
+                                            "lineHeight": 1.429,
+                                            "size": 14,
+                                            "tracking": "0.02em",
+                                            "weight": 400,
+                                            "role": "paragraph",
+                                            "text": "Ultrapaint",
+                                            "type": "text"
+                                          },
+                                          {
+                                            "id": "t_5a2skv1v",
+                                            "color": "$color-muted-foreground",
+                                            "font": "'Figtree Variable', system-ui, sans-serif",
+                                            "lineHeight": 1.333,
+                                            "size": 12,
+                                            "role": "paragraph",
+                                            "text": "v0.1.0",
+                                            "type": "text"
+                                          }
+                                        ],
+                                        "type": "row"
                                       },
                                       {
                                         "id": "t_4z82x66c",
@@ -1452,7 +1471,7 @@
                                                 "lineHeight": 1.667,
                                                 "size": 12,
                                                 "role": "paragraph",
-                                                "text": "npx skills add ultrapaint/ultrapaint --skill ultrapaint",
+                                                "text": "npx skills add ultrapaint/skills",
                                                 "type": "text"
                                               },
                                               {

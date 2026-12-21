@@ -1,7 +1,7 @@
 # The design skill is a core and its references, written for any agent
 
-The design skill, `skills/ultrapaint/`, is what the tool teaches agents about designing interfaces
-and their design systems. It is one skill: a core that holds every rule and is told whole, and
+The design skill, `skills/ultrapaint/` in its own repository (`ultrapaint/skills`), is what the
+tool teaches agents about designing interfaces and their design systems. It is one skill: a core that holds every rule and is told whole, and
 references opened by the kind of screen and the concerns it has, written so that an agent outside
 the editor can follow every step.
 
@@ -9,9 +9,9 @@ the editor can follow every step.
 
 The server reads the skill's files once at startup, before it serves anything or `ultrapaint mcp`
 answers, and tells it from there whether or not a copy is in the repository; `skills.disabled:
-["ultrapaint"]` turns it off as one. The server's build copies `skills/ultrapaint/` beside its
-bundle, and the server reads that copy, or the checkout's when it runs from its sources;
-`ULTRAPAINT_SKILL_DIR` points it at another skill folder. A skill it cannot read (no `SKILL.md`, a
+["ultrapaint"]` turns it off as one. The server's build copies the pinned release's
+`skills/ultrapaint/` (below) beside its bundle, and the server reads that copy, or the installed
+package's when it runs from its sources; `ULTRAPAINT_SKILL_DIR` points it at another skill folder. A skill it cannot read (no `SKILL.md`, a
 reference in both folders below) stops it at start, naming the folder (`DesignSkill`,
 `apps/server/src/services/design-skill.ts`). No project file replaces or extends a part of it: a
 product's own choices are DESIGN.md's (ADR 0014). The tool's procedures (which tools, in which
@@ -22,8 +22,8 @@ outside the editor.
 
 A reference that only an editor task follows lives in `apps/server/src/skills/editor/`, shipped
 beside the bundle as `skills/editor/`, and is added to the skill the editor tells, writes to its
-cache and serves over MCP. `skills/ultrapaint/`, the skill published as the folder is, has none of
-them and never names them, and `skills.install` leaves them out of the copy it writes into a
+cache and serves over MCP. The skill in `ultrapaint/skills`, published as the folder is, has none
+of them and never names them, and `skills.install` leaves them out of the copy it writes into a
 repository. The one there is `system/figma.md`, how a Figma file's variables, styles and components
 are matched to roles: `/import-figma` and `/sync figma` bring the file in, an editor thread's
 briefing names the reference beside them, and the same tasks taken as MCP prompts name it at
@@ -42,8 +42,8 @@ So step 2 names the screen's job, its primary action and its **kind**, and opens
 every time (`references/kinds/` for a product's screens, `references/pages/` for public pages),
 which names the two to four topic files it is opened with. Before the check, the agent opens the
 topic file of every concern the screen has (words, icons, states, surfaces…) and runs its check
-table. Every file of `skills/ultrapaint/` is named by the core, one level deep, and never repeats a
-core line. The cost: the core is told whole, about 23K characters, before the first prompt.
+table. Every file of the skill is named by the core, one level deep, and never repeats a core
+line. The cost: the core is told whole, about 23K characters, before the first prompt.
 
 `skills.briefing` says how a design thread is told it: `router`, the default, the core whole and
 the references read as it sends the agent to them; `full`, everything whole; `summaries`. The
@@ -114,6 +114,47 @@ named `ultrapaint` is a copy of the design skill and left out; folders that are 
 listed once, the others its `aliases`. The designs directory holds designs only: files in
 `<designsDir>/skills/` are no skills.
 
-For agents outside the tool, Settings offers the design skill through `SKILL_INSTALL_COMMAND`, or
-saved into `.claude/skills/ultrapaint/` or `.agents/skills/ultrapaint/` (`skills.install`), replacing
-a copy there whole. How it reaches them over MCP is ADR 0003.
+For agents outside the tool, Settings offers the design skill through `SKILL_INSTALL_COMMAND`
+(`npx skills add ultrapaint/skills`), or saved into `.claude/skills/ultrapaint/` or
+`.agents/skills/ultrapaint/` (`skills.install`), replacing a copy there whole; the copy saved keeps
+the skill's `license` and `metadata.version`. How it reaches them over MCP is ADR 0003.
+
+## The skill lives in ultrapaint/skills, has its own version, and the editor pins one
+
+The skill is written, reviewed and released in `ultrapaint/skills`, as `skills/ultrapaint/` with
+its `LICENSE` (MIT), and its version is `metadata.version` in `SKILL.md`'s front matter. An agent
+outside the editor installs it from there; a design it got wrong is reported in that repository's
+issues. The editor pins one release as `@ultrapaint/skills` in `apps/server/package.json`
+(`github:ultrapaint/skills#v0.1.0`; the lockfile holds its commit), reads the package's
+`skills/ultrapaint/` when it runs from its sources, and copies it beside the bundle, so the
+command's package and the desktop app carry the files and depend on nothing. Settings › Skills
+shows the version beside the design skill; a skill whose front matter names none shows none.
+`.agents/skills/ultrapaint` links to the pinned package, so the editor's own agents design with the
+release it ships.
+
+A change to the skill is a pull request in `ultrapaint/skills` and a release there. It reaches the
+editor through the pin: `.github/workflows/follow-skill.yml` runs every hour and by hand, and when
+the latest release is newer than the pin it raises the pin and the lockfile on
+`chore/design-skill-<tag>`, opens the pull request with the release's notes, starts CI on its
+branch (a pull request a workflow opens with its own token starts no workflow, so `ci.yml` takes
+`workflow_dispatch`) and turns on auto-merge. Green merges it; red leaves it open for a fix in the
+skill or on its branch. When main moves past it, the next run rebuilds it on main, unless a person
+has pushed to the branch.
+
+What the editor relies on in the skill is the contract, checked by
+`apps/server/src/skills/skills.test.ts` on every pin pull request:
+
+- the capability names the skill uses, which `skillTerms` maps to the editor's tools;
+- the files the editor names in the skill, as each review category's file (`CATEGORY_FILES`);
+- the front matter: `name`, `description`, `license` and `metadata.version`.
+
+So a skill and an editor of different versions still work together, the contract changes this
+way:
+
+- **Add before remove.** A new name ships in an editor release first; then the skill uses it.
+- **A rename is an alias.** The editor takes the old and the new name, the skill moves to the new
+  one, and the old one leaves the editor only after a release of the skill no longer uses it; that
+  release's changelog says "Breaking".
+- **A skill is checked by its content, never its number**: the contract tests read the capability
+  names it uses and the files it has, so a pin pull request whose skill this editor cannot use
+  stays red.

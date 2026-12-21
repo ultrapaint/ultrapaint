@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { Effect, FileSystem, Path } from "effect";
 import { DesignSkill } from "./services/design-skill.ts";
 import { ProjectBriefing, SKILLS_OFF } from "./services/threads/briefing.ts";
@@ -58,6 +59,9 @@ describe("design skills", () => {
         );
         const [design] = shipped.skills;
         assert.strictEqual(design?.title, "Ultrapaint");
+        // The pinned release's number, as its front matter says it.
+        assert.strictEqual(design?.version, (yield* DesignSkill).version);
+        assert.isDefined(design?.version);
         assert.include(design?.summary ?? "", "Interface design rules");
         assert.isUndefined(design?.file);
 
@@ -194,6 +198,10 @@ describe("design skills", () => {
         assert.isFalse(yield* fs.exists(path.join(at, "old.md")));
         const core = yield* fs.readFileString(path.join(at, "SKILL.md"));
         assert.isTrue(core.startsWith("---\nname: ultrapaint\ndescription: "));
+        // The copy says its licence and the release it is.
+        const front = skillFrontMatter(core);
+        assert.isDefined(front.license);
+        assert.strictEqual(front.version, (yield* DesignSkill).version);
         assert.include(core, "\n# Ultrapaint\n");
         // The core names its references beside it, as the source does.
         assert.include(core, "`references/");

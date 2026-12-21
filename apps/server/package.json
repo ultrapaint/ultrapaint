@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.ts",
-    "dev": "tsx watch --clear-screen=false --include '../../skills/ultrapaint/**/*.md' --include 'src/skills/editor/**/*.md' src/bin.ts",
+    "dev": "tsx watch --clear-screen=false --include 'node_modules/@ultrapaint/skills/skills/ultrapaint/**/*.md' --include 'src/skills/editor/**/*.md' src/bin.ts",
     "start": "tsx src/bin.ts",
     "test": "vitest run --maxWorkers=50% --reporter=default --reporter=./src/testing/skips-reporter.ts",
     "typecheck": "tsc --noEmit"
@@ -38,6 +38,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@ultrapaint/client-runtime": "workspace:*",
+    "@ultrapaint/skills": "github:ultrapaint/skills#v0.1.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.13",
     "typescript": "7.0.2",

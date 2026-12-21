@@ -3,9 +3,10 @@
  * product, as opposed to `DESIGN.md`, which is this product's own conventions and comes after
  * them.
  *
- * The tool ships one, the design skill `ultrapaint`: its core (`SKILL.md`, every rule and the
- * steps) and its references (`references/…`, read when the core sends the agent there), on unless
- * the settings turn it off; it is part of the tool, never read from the project. A project may
+ * The tool ships one, the design skill `ultrapaint`, a release of `ultrapaint/skills` that it pins:
+ * its core (`SKILL.md`, every rule and the steps) and its references (`references/…`, read when the
+ * core sends the agent there), on unless the settings turn it off; it is part of the tool, never
+ * read from the project. A project may
  * hold skills of its own (ADR 0022): a folder with a `SKILL.md` in `.claude/skills/`,
  * `.agents/skills/` or `skills/`, each found and listed, and told only once the settings turn it
  * on. The designs directory holds designs only. A skill's title and summary are its front
@@ -35,11 +36,10 @@ export const SkillInstallFolder = Schema.Literals([
 export type SkillInstallFolder = typeof SkillInstallFolder.Type;
 
 /**
- * The command that installs the design skill for agents outside the tool, from its repository,
- * with the open skills installer.
+ * The command that installs the design skill for agents outside the tool, from its own repository
+ * (`ultrapaint/skills`), with the open skills installer.
  */
-export const SKILL_INSTALL_COMMAND =
-  "npx skills add ultrapaint/ultrapaint --skill ultrapaint";
+export const SKILL_INSTALL_COMMAND = "npx skills add ultrapaint/skills";
 
 const SkillSource = Schema.Literals(["built-in", "project"]);
 
@@ -65,6 +65,11 @@ export const Skill = Schema.Struct({
   /** The whole markdown, title included, as agents are told it. */
   text: Schema.String,
   title: Schema.String,
+  /**
+   * The design skill's release, as its `SKILL.md`'s front matter says it (`metadata.version`,
+   * `0.1.0`); none for a skill that says none, such as a folder `ULTRAPAINT_SKILL_DIR` names.
+   */
+  version: Schema.optional(Schema.String),
 });
 export type Skill = typeof Skill.Type;
 
@@ -128,46 +133,85 @@ const INDENTED_RE = /^\s+\S/;
 const BLOCK_VALUES = new Set([">", "|", ">-", "|-", ""]);
 const QUOTED_RE = /^(["'])(.*)\1$/;
 
+/** What a skill file's front matter says of it, as the open skill format writes each. */
+export interface SkillFrontMatter {
+  /** When to use it, as agents choose skills by it. */
+  readonly description?: string;
+  /** The licence it is under (`MIT`). */
+  readonly license?: string;
+  readonly name?: string;
+  /** The release it is, as `metadata.version` says it (`0.1.0`). */
+  readonly version?: string;
+}
+
+/** A front matter value without the quotes it may be written in. */
+const unquoted = (value: string) => {
+  const quoted: RegExpExecArray | null = QUOTED_RE.exec(value.trim());
+  return (quoted === null ? value : (quoted[2] ?? "")).trim();
+};
+
+/** The indented lines after the `at`th, the value or map that field holds. */
+const indentedAfter = (lines: readonly string[], at: number) => {
+  const block: string[] = [];
+  for (const next of lines.slice(at + 1)) {
+    if (!INDENTED_RE.test(next)) {
+      break;
+    }
+    block.push(next.trim());
+  }
+  return block;
+};
+
+/** The `version` a `metadata` map holds, written on the indented lines after `metadata:`. */
+const metadataVersion = (entries: readonly string[]) => {
+  for (const entry of entries) {
+    const inner: RegExpExecArray | null = FIELD_RE.exec(entry);
+    if (inner?.[1] === "version") {
+      return inner[2] ?? "";
+    }
+  }
+  return "";
+};
+
 /**
- * A skill file's front matter's `name` and `description`, the two the open skill format gives:
- * a value on its line, quoted or not, or folded over the indented lines after it (`>`, `|`).
+ * A skill file's front matter: its `name`, `description` and `license`, each a value on its line,
+ * quoted or not, the first two also folded over the indented lines after it (`>`, `|`); and the
+ * `version` its `metadata` map holds, on the indented lines after `metadata:`.
  */
-export const skillFrontMatter = (
-  text: string
-): { readonly description?: string; readonly name?: string } => {
+export const skillFrontMatter = (text: string): SkillFrontMatter => {
   const block: RegExpExecArray | null = FRONT_MATTER_RE.exec(text);
   if (block === null) {
     return {};
   }
   const lines = block[0].split(LINE_BREAK_RE).slice(1, -1);
-  const out: Record<string, string> = {};
+  const out: { -readonly [K in keyof SkillFrontMatter]: SkillFrontMatter[K] } =
+    {};
+  /** A field's value, kept when it says something. */
+  const take = (key: keyof SkillFrontMatter, value: string) => {
+    const said = unquoted(value);
+    if (said !== "") {
+      out[key] = said;
+    }
+  };
   lines.forEach((line, i) => {
     const field: RegExpExecArray | null = FIELD_RE.exec(line);
     if (field === null) {
       return;
     }
     const [, key = "", raw = ""] = field;
-    if (key !== "name" && key !== "description") {
-      return;
+    const value = raw.trim();
+    if (key === "metadata" && value === "") {
+      take("version", metadataVersion(indentedAfter(lines, i)));
+    } else if (key === "license") {
+      take("license", value);
+    } else if (key === "name" || key === "description") {
+      take(
+        key,
+        BLOCK_VALUES.has(value) ? indentedAfter(lines, i).join(" ") : value
+      );
     }
-    let value = raw.trim();
-    if (BLOCK_VALUES.has(value)) {
-      const folded: string[] = [];
-      for (const next of lines.slice(i + 1)) {
-        if (!INDENTED_RE.test(next)) {
-          break;
-        }
-        folded.push(next.trim());
-      }
-      value = folded.join(" ");
-    }
-    const quoted: RegExpExecArray | null = QUOTED_RE.exec(value);
-    out[key] = (quoted === null ? value : (quoted[2] ?? "")).trim();
   });
-  return {
-    ...(out.description ? { description: out.description } : {}),
-    ...(out.name ? { name: out.name } : {}),
-  };
+  return out;
 };
 
 /** What a skill's markdown says about itself, the same way for a shipped one and a file. */

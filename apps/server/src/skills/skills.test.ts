@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
+import { CATEGORY_FILES } from "@ultrapaint/contracts/review";
+import { DESIGN_SKILL, skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { AskUser } from "../services/mcp/ask-user.ts";
 import { EditorTools, MCP_INSTRUCTIONS } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
@@ -11,10 +15,11 @@ import {
   naming,
   REFERENCES_MENTION,
 } from "./index.ts";
-import { CHECKOUT_SKILL, markdownUnder, readSkillSource } from "./source.ts";
+import { checkoutSkill, markdownUnder, readSkillSource } from "./source.ts";
 
-/** The checkout's design skill, read once: what the server reads when it starts from its sources. */
-const source = readSkillSource(CHECKOUT_SKILL);
+/** The pinned design skill, read once: what the server reads when it starts from its sources. */
+const pinned = checkoutSkill();
+const source = readSkillSource(pinned);
 const skill = designSkillOf(source);
 const coreText = skill.core;
 const skillFiles = skill.files;
@@ -27,6 +32,8 @@ const CORE_HEADING_RE = /^# Ultrapaint\n/;
 const REFERENCE_PATH_RE = /^references\/[\w/-]+\.md$/;
 const FIGMA_RE = /`([^`]+\/system\/figma\.md)`/;
 const FIGMA_WORD_RE = /figma/i;
+/** A release's number: `0.1.0`. */
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 /** A word written the way the editor's tools are named. */
 const TOOL_NAME_RE = /\b[a-z]+(?:_[a-z]+)+\b/g;
 
@@ -69,7 +76,7 @@ const THE_REVIEWER = "a reviewer that sends you findings";
 
 describe("the design skill", () => {
   it("as published, never names Figma (ADR 0022)", () => {
-    const published = markdownUnder(CHECKOUT_SKILL.skill);
+    const published = markdownUnder(pinned.skill);
     assert.isNotEmpty(published);
     const mentions = published
       .filter(([, text]) => FIGMA_WORD_RE.test(text))
@@ -165,6 +172,31 @@ describe("the design skill", () => {
     for (const [, text] of skill.filesAt("/cache/abc")) {
       assert.notInclude(text, REFERENCES_MENTION);
     }
+  });
+});
+
+/**
+ * What the editor relies on in the skill it pins (ADR 0022), checked against every release a pin
+ * pull request moves to: the capability names (above, and `skillTerms` below), each review
+ * category's file, and the front matter.
+ */
+describe("the pinned skill, by the contract the editor relies on (ADR 0022)", () => {
+  it("has the file each review category's rules are in", () => {
+    const missing = Object.entries(CATEGORY_FILES)
+      .filter(([, file]) => skillFiles[file] === undefined)
+      .map(([category, file]) => `${category}: ${file}`);
+    assert.deepStrictEqual(missing, []);
+  });
+
+  it("says its name, when to use it, its licence and its release in its front matter", () => {
+    const front = skillFrontMatter(
+      readFileSync(path.join(pinned.skill, CORE_FILE), "utf8")
+    );
+    assert.strictEqual(front.name, DESIGN_SKILL);
+    assert.isNotEmpty(front.description);
+    assert.isNotEmpty(front.license);
+    assert.match(front.version ?? "", SEMVER_RE);
+    assert.strictEqual(skill.version, front.version);
   });
 });
 
