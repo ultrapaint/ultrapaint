@@ -79,6 +79,8 @@ export class Shell extends Context.Service<
      * the system's own words.
      */
     readonly openPath: (path: string) => Effect.Effect<Option.Option<string>>;
+    /** Shows a file in the system's file manager, selected in its folder. */
+    readonly revealPath: (path: string) => Effect.Effect<void>;
     /** The native file picker, for an executable; nothing when it is cancelled. */
     readonly pickFile: (title: string) => Effect.Effect<Option.Option<string>>;
     /** The native folder picker, at `defaultPath` when given; nothing when it is cancelled. */

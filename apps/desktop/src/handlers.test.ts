@@ -882,6 +882,16 @@ describe("the person's folders (ADR 0004)", () => {
       })
     )
   );
+
+  it.effect("show a file selected in its folder", () =>
+    withHome((handlers, recorded, home) =>
+      Effect.gen(function* () {
+        const file = `${home}/ultrapaint.config.json`;
+        yield* handlers["folders.reveal"](file);
+        assert.deepStrictEqual(recorded.events, [`reveal ${file}`]);
+      })
+    )
+  );
 });
 
 describe("the splash's paint (ADR 0005)", () => {

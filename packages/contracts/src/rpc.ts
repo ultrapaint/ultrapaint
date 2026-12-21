@@ -91,6 +91,7 @@ import {
   PendingEdits,
   PointView,
 } from "./snapshots.ts";
+import { ProjectFile } from "./sources.ts";
 import {
   SyncPlan,
   TokenComparison,
@@ -200,6 +201,11 @@ const requestRpcs = [
     error: Schema.Union([BadRequest, Conflict]),
     payload: PersistInput,
     success: PersistResult,
+  }),
+
+  // The project's settings file and who gets the project from it, as git sees it now (ADR 0028).
+  Rpc.make("settings.projectFile", {
+    success: Schema.NullOr(ProjectFile),
   }),
 
   // A configuration file still under its earlier name takes the current one; returns its path.

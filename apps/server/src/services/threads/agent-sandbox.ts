@@ -24,6 +24,7 @@ import { runCommand } from "../../process.ts";
 import { OpenProject } from "../../project.ts";
 import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
+import { SettingsService } from "../settings.ts";
 import { toldDesignSkillIn } from "../skills.ts";
 
 /** Interpreters and version managers a shell reaches for. Read only. */
@@ -505,16 +506,23 @@ export class AgentSandbox extends Context.Service<
       const path = yield* Path.Path;
       const profile = yield* ProfileService;
       const project = yield* OpenProject;
+      const settings = yield* SettingsService;
       const ownDir = (yield* DesignSkill).dirOf(machine.home, path.join);
       return AgentSandbox.layerFor(machine, {
         reads: agentRuntime?.reads ?? [],
         // The design skill written out, which its core has agents read when they need it: the
         // tool's, and the project's copy while the settings choose it (ADR 0022).
-        sessionReads: Effect.map(toldDesignSkillIn(project), (told) =>
-          told === undefined || told.dir === ownDir
-            ? [ownDir]
-            : [ownDir, told.dir]
-        ),
+        // And the folders of the references that are on, read-only, as they are when the
+        // session starts (ADR 0028).
+        sessionReads: Effect.gen(function* () {
+          const told = yield* toldDesignSkillIn(project);
+          const skills =
+            told === undefined || told.dir === ownDir
+              ? [ownDir]
+              : [ownDir, told.dir];
+          const references = yield* settings.readableReferences;
+          return [...skills, ...references.map((reference) => reference.path)];
+        }),
         // The person may turn it off for every project (ADR 0002); absent, it is on.
         wanted: Effect.map(profile.get, ({ sandbox }) => sandbox !== false),
       });

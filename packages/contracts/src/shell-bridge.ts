@@ -498,6 +498,8 @@ export const SHELL_BRIDGE = {
   "folders.moveUser": invoke([], FolderMove, LOCAL),
   /** Shows a folder in the system's file manager. */
   "folders.open": invoke([Schema.String], Schema.Void, LOCAL),
+  /** Shows a file in the system's file manager, selected in its folder (Show in Finder). */
+  "folders.reveal": invoke([Schema.String], Schema.Void, LOCAL),
   /**
    * Picks, with the shell's own dialog, the folder the start screen makes new projects in; the
    * folder picked, or null when it is cancelled.

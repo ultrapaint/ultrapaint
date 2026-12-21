@@ -1,6 +1,7 @@
 import path from "node:path";
 import { assert, describe, it as plain } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import { makeFixture as makeFigmaFile } from "@ultrapaint/figma-import/testing/fixture";
 import { Effect, FileSystem, PlatformError } from "effect";
@@ -68,7 +69,14 @@ describe("the code's side", () => {
     ProjectTest({
       fileSystem: failingRenames,
       files: { "styles/brand.css": BRAND, "styles/ink.css": INK },
-      settings: { stylesheets: ["styles/brand.css", "styles/ink.css"] },
+      settings: {
+        code: [
+          {
+            ...REPOSITORY_CODE,
+            stylesheets: ["styles/brand.css", "styles/ink.css"],
+          },
+        ],
+      },
     })
   )((it) => {
     it.effect(
@@ -122,7 +130,9 @@ describe("the code's side", () => {
   eachTest(
     ProjectTest({
       files: { "styles/app.css": INK },
-      settings: { stylesheets: ["styles/app.css"] },
+      settings: {
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+      },
     })
   )((it) => {
     it.effect(
@@ -230,7 +240,9 @@ describe("Figma's side", () => {
           "@theme default {\n  --color-red-500: #ef4444;\n}\n",
         "styles/app.css": `@import "tailwindcss";\n${INK}`,
       },
-      settings: { stylesheets: ["styles/app.css"] },
+      settings: {
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+      },
     })
   )((it) => {
     it.effect(
@@ -304,7 +316,10 @@ describe("DESIGN.md's side", () => {
   eachTest(
     ProjectTest({
       files: { "styles/app.css": INK },
-      settings: { codeTokens: "auto", stylesheets: ["styles/app.css"] },
+      settings: {
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+        codeTokens: "auto",
+      },
     })
   )((it) => {
     it.effect(

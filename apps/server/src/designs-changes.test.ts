@@ -1,6 +1,7 @@
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
   Deferred,
   Effect,
@@ -71,10 +72,10 @@ const toldOnly = Layer.unwrap(
         Layer.provideMerge(
           Layer.mergeAll(
             RepoPaths.layer({
+              code: [REPOSITORY_CODE],
               designsDir: "designs",
-              libraryDirs: [],
+              references: [],
               repoPath: repo,
-              stylesheets: [],
             }),
             EventBus.layer
           )
@@ -218,10 +219,10 @@ describe("the designs' changes", () => {
               Layer.provideMerge(
                 Layer.mergeAll(
                   RepoPaths.layer({
+                    code: [REPOSITORY_CODE],
                     designsDir: "designs",
-                    libraryDirs: [],
+                    references: [],
                     repoPath: repo,
-                    stylesheets: [],
                   }),
                   EventBus.layer
                 )
@@ -384,10 +385,10 @@ describe("a change to the designs from outside the editor", () => {
               Layer.provideMerge(
                 Layer.mergeAll(
                   RepoPaths.layer({
+                    code: [REPOSITORY_CODE],
                     designsDir: "designs",
-                    libraryDirs: [],
+                    references: [],
                     repoPath: repo,
-                    stylesheets: [],
                   }),
                   EventBus.layer
                 )

@@ -315,11 +315,17 @@ const program = Effect.gen(function* () {
     // The designs directory has to be there before the settings can name it.
     mkdirSync(designs, { recursive: true });
     const validation = yield* client["settings.set"]({
+      code: [
+        {
+          apps: ["apps/web"],
+          components: ["apps/web/src/components"],
+          path: ".",
+          stylesheets: ["apps/web/src/styles.css"],
+        },
+      ],
       designsDir: designsRel,
-      libraryDirs: ["apps/web/src/components"],
+      references: [],
       repoPath: repo,
-      resolveFrom: "apps/web",
-      stylesheets: ["apps/web/src/styles.css"],
     });
     yield* Effect.log(`settings: ${JSON.stringify(validation)}`);
     yield* openEditor(`http://127.0.0.1:${port}/`);

@@ -11,6 +11,7 @@ import {
   PROJECT_ICON_COLORS,
   type Settings,
 } from "@ultrapaint/contracts/settings";
+import { applicationsOf } from "@ultrapaint/contracts/sources";
 import { folderName, initialsOf } from "@ultrapaint/shared/project-name";
 import { Context, Effect, Layer, Option, Path, Ref, Schema } from "effect";
 import { toPosix } from "../hash.ts";
@@ -233,12 +234,7 @@ export class ProjectImages extends Context.Service<
         );
       });
 
-      const bases = [
-        ...new Set([
-          ...(paths.settings.resolveFrom ? [paths.settings.resolveFrom] : []),
-          "",
-        ]),
-      ];
+      const bases = [...new Set([...applicationsOf(paths.settings), ""])];
       const candidates = [
         ...new Set(
           ICON_NAMES.flatMap((name) =>

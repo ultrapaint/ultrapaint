@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { makeFixture } from "@ultrapaint/figma-import/testing/fixture";
 import { Effect, FileSystem } from "effect";
 import { TestClock } from "effect/testing";
@@ -80,7 +81,15 @@ const Themed = ProjectRpc({
       '{ "name": "designs", "dependencies": { "react": "19" } }\n',
     "styles/app.css": THEME,
   },
-  settings: { libraryDirs: ["ui"], stylesheets: ["styles/app.css"] },
+  settings: {
+    code: [
+      {
+        ...REPOSITORY_CODE,
+        components: ["ui"],
+        stylesheets: ["styles/app.css"],
+      },
+    ],
+  },
 });
 
 eachTest(Themed)("Figma's tokens in the sync", (it) => {

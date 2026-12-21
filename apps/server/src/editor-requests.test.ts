@@ -1,6 +1,7 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { slashCommands } from "@ultrapaint/contracts/tasks";
 import {
   Effect,
@@ -782,9 +783,14 @@ describe("the editor's requests on a project", () => {
         const { settings } = yield* TestEnv;
         yield* client["settings.set"]({
           ...settings,
-          libraryDirs: ["ui"],
-          // Relative to the directory the preview is generated into, as the setup writes them.
-          stylesheets: ["designs/theme.css"],
+          code: [
+            {
+              ...REPOSITORY_CODE,
+              components: ["ui"],
+              // Relative to the directory the preview is generated into, as the setup writes them.
+              stylesheets: ["designs/theme.css"],
+            },
+          ],
         });
         const told = yield* subscribed(
           Stream.runHead(client["events.designSystem"]())

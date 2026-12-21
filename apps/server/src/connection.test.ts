@@ -6,6 +6,7 @@ import {
   RequestError,
 } from "@ultrapaint/client-runtime/connection";
 import type { Settings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import type { ThreadStreamItem } from "@ultrapaint/contracts/threads";
 import {
   Context,
@@ -172,10 +173,10 @@ describe("Connection", () => {
         const projects: boolean[] = [];
         connection.on("project", (info) => projects.push(info.configured));
         const settings: Settings = {
+          code: [REPOSITORY_CODE],
           designsDir: "designs",
-          libraryDirs: [],
+          references: [],
           repoPath: repo,
-          stylesheets: [],
         };
         const validation = yield* Effect.promise(() =>
           connection.request("settings.set", settings)
@@ -284,10 +285,10 @@ describe("Connection", () => {
         yield* until(() => connection.state === "open");
         yield* Effect.promise(() =>
           connection.request("settings.set", {
+            code: [REPOSITORY_CODE],
             designsDir: "designs",
-            libraryDirs: [],
+            references: [],
             repoPath: repo,
-            stylesheets: [],
           })
         );
         const created = yield* Effect.promise(() =>

@@ -63,16 +63,16 @@ export const useProject = create<ProjectStore>((set, get) => ({
   setError: (error) => set({ error }),
   settings: null,
   settingsOpen: readUrl().settings !== null,
-  settingsSection: readUrl().settings || "repository",
+  settingsSection: readUrl().settings || "sources",
   undo: { canRedo: false, canUndo: false },
 }));
 
 /** Whether a project is open: what the pages, the documents and the rest belong to. */
 const projectOpen = () => useProject.getState().info.configured;
 
-const openRepositorySettings = {
+const openSourcesSettings = {
   label: "Settings",
-  onClick: () => useProject.getState().openSettings(true, "repository"),
+  onClick: () => useProject.getState().openSettings(true, "sources"),
 };
 
 /**
@@ -82,13 +82,13 @@ const openRepositorySettings = {
 export const tellSavedOnChange = (saved: SavedOnChange) => {
   if (saved.configPath !== undefined) {
     toast.success("Saved this folder’s settings", {
-      action: openRepositorySettings,
+      action: openSourcesSettings,
       description: "In ultrapaint.config.json. Change them in Settings.",
     });
     return;
   }
   toast.error("Couldn’t save this folder’s settings", {
-    action: openRepositorySettings,
+    action: openSourcesSettings,
     description: `${saved.problems.join(" ")} Your changes are kept; try again from Settings.`,
   });
 };

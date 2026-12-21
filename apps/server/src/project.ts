@@ -15,6 +15,10 @@ import {
 } from "@ultrapaint/contracts/settings";
 import { applySuggestions } from "@ultrapaint/contracts/setup";
 import {
+  type ProjectFile,
+  REPOSITORY_CODE,
+} from "@ultrapaint/contracts/sources";
+import {
   Context,
   Effect,
   Exit,
@@ -28,7 +32,7 @@ import {
   Stream,
   SubscriptionRef,
 } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
+import { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "./app-log.ts";
 import { ServerConfig } from "./config.ts";
 import { EventBus } from "./events.ts";
@@ -52,6 +56,7 @@ import { PageVariants } from "./services/page-variants.ts";
 import type { PagesService } from "./services/pages.ts";
 import type { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
+import { projectFileOf } from "./services/project-file.ts";
 import { ProjectImages, projectName } from "./services/project-images.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
 import type { Screenshots } from "./services/screenshots.ts";
@@ -134,10 +139,17 @@ const withoutUnset = (settings: Settings) =>
 
 /**
  * What the project runs on: every setting but its name and icon, which only say how it is shown
- * (ADR 0005), so a project renamed keeps running, its agents and undo history with it.
+ * (ADR 0005), so a project renamed keeps running, its agents and undo history with it. Its id
+ * and its references are left out too (ADR 0028): the id is given once, on the first save, and
+ * a chat reads the references when it starts, so turning one on or off restarts nothing.
  */
-const runsOn = ({ icon: _icon, name: _name, ...rest }: Settings): Settings =>
-  withoutUnset(rest);
+const runsOn = ({
+  icon: _icon,
+  id: _id,
+  name: _name,
+  references: _references,
+  ...rest
+}: Settings): Settings => withoutUnset({ ...rest, references: [] });
 
 /**
  * Whether two settings run the same project: equal field by field, whatever their keys' order,
@@ -221,6 +233,11 @@ export class ProjectManager extends Context.Service<
     readonly persist: (
       input: PersistInput
     ) => Effect.Effect<PersistResult, BadRequest | Conflict>;
+    /**
+     * The project's settings file, and who gets the project from it (ADR 0028): where it is, or
+     * where the first change writes it; null in a run that never saves.
+     */
+    readonly projectFile: Effect.Effect<ProjectFile | null>;
     /** Renames a configuration file still under its old name; returns the new path. */
     readonly renameConfig: Effect.Effect<string, BadRequest | Conflict>;
     /**
@@ -245,6 +262,7 @@ export class ProjectManager extends Context.Service<
         const events = yield* EventBus;
         const log = yield* AppLog;
         const storage = yield* Storage;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const settingsService = yield* SettingsService;
         const setup = yield* SetupService;
         const profile = yield* ProfileService;
@@ -631,13 +649,19 @@ export class ProjectManager extends Context.Service<
             return { problems: ["no folder is open to set up"] };
           }
           const designsDir = change.designsDir?.trim() || settings.designsDir;
+          const [first = REPOSITORY_CODE, ...others] = settings.code;
           const stylesheet =
-            change.stylesheet?.trim() ?? settings.stylesheets[0] ?? "";
-          const next: Settings = {
-            ...settings,
-            designsDir,
-            stylesheets: stylesheet ? [stylesheet] : [],
-          };
+            change.stylesheet?.trim() ?? first.stylesheets[0] ?? "";
+          // The setup names the stylesheet of the first code source, the repository's. A project of
+          // designs only stays one unless the setup names a stylesheet (ADR 0028).
+          const code =
+            settings.code.length === 0 && !stylesheet
+              ? []
+              : [
+                  { ...first, stylesheets: stylesheet ? [stylesheet] : [] },
+                  ...others,
+                ];
+          const next: Settings = { ...settings, code, designsDir };
           const made = yield* setup
             .createDesigns({ designsDir, repoPath: settings.repoPath })
             .pipe(
@@ -670,6 +694,31 @@ export class ProjectManager extends Context.Service<
         const renameConfig = inForce
           .withPermits(1)(Effect.tap(settingsService.renameConfig, publishInfo))
           .pipe(Effect.withSpan("ProjectManager.renameConfig"));
+
+        const projectFile = Effect.gen(function* () {
+          const storageInfo = yield* storage.info;
+          if (storageInfo.configPath !== undefined) {
+            // A home of its own (`--home`) is this computer's alone.
+            return storageInfo.mode === "managed"
+              ? ({ path: storageInfo.configPath, state: "local" } as const)
+              : yield* projectFileOf(path, storageInfo.configPath);
+          }
+          const folder =
+            (yield* settingsService.get)?.repoPath ??
+            storageInfo.defaultRepoPath;
+          return storageInfo.saveOnChange === true && folder !== undefined
+            ? ({
+                path: path.join(folder, CONFIG_FILE_NAME),
+                state: "unsaved",
+              } as const)
+            : null;
+        }).pipe(
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            spawner
+          ),
+          Effect.withSpan("ProjectManager.projectFile")
+        );
 
         /** The home directory and the filesystem's root, which are never a project. */
         const notAProject = Effect.fnUntraced(function* (repo: string) {
@@ -764,6 +813,7 @@ export class ProjectManager extends Context.Service<
             close: lifecycle.withPermits(1)(closeCurrent),
             info,
             persist,
+            projectFile,
             renameConfig,
             saveSetup,
             set,

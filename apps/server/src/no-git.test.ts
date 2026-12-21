@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert, layer } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import type { Thread, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Effect, FileSystem } from "effect";
 import { eachTest } from "./testing/each-test.ts";
@@ -180,7 +181,10 @@ eachTest(PlainSetupFolder, { realClock: AGENT_PROCESS })(
           yield* fs.writeFileString(file("src/app.tsx"), APP);
           // Ignored, so neither snapshotted nor put back.
           yield* fs.writeFileString(file(".gitignore"), "*.log\n");
-          yield* client["settings.set"]({ ...settings, libraryDirs: ["ui"] });
+          yield* client["settings.set"]({
+            ...settings,
+            code: [{ ...REPOSITORY_CODE, components: ["ui"] }],
+          });
           yield* client["chat.setDefaults"]({ agentId: "fake" });
 
           const { setup } = yield* client["dsSetup.start"]({

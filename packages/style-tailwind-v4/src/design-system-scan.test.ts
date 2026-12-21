@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { listedTokens } from "@ultrapaint/contracts/token-table";
 import { afterAll, describe, expect, it } from "vitest";
 import { scanDesignSystem } from "./design-system-scan.ts";
@@ -51,8 +52,8 @@ describe("scanning a Tailwind v4 design system", () => {
     });
     const settings = {
       ...defaultSettings(root),
+      code: [{ ...REPOSITORY_CODE, stylesheets: ["packages/web/src/app.css"] }],
       designsDir: "designs",
-      stylesheets: ["packages/web/src/app.css"],
     };
     const { designSystem, files, notes } = scanDesignSystem({
       anchorDir: root,
@@ -126,8 +127,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["src/index.css"] }],
         designsDir: "designs",
-        stylesheets: ["src/index.css"],
       },
     });
     expect(designSystem.themes).toEqual(["light", "dark"]);
@@ -160,8 +161,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["src/index.css"] }],
         designsDir: "designs",
-        stylesheets: ["src/index.css"],
       },
     };
     const scanned = new Map(
@@ -212,8 +213,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     expect(designSystem.borderWidths?.map((t) => t.name)).toEqual([
@@ -283,8 +284,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     expect(designSystem.typography.fonts).toEqual([
@@ -310,8 +311,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     expect(designSystem.colors.flatMap((g) => g.tokens)).toEqual([
@@ -338,8 +339,8 @@ describe("scanning a Tailwind v4 design system", () => {
         root,
         settings: {
           ...defaultSettings(root),
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
           designsDir: ".",
-          stylesheets: ["app.css"],
         },
       });
     };
@@ -392,8 +393,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     // Tailwind's own inset, drop and text shadows stay out, as its palette does.
@@ -423,8 +424,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     expect(designSystem.typography.sizes.map((s) => s.name)).toEqual([
@@ -442,8 +443,8 @@ describe("scanning a Tailwind v4 design system", () => {
       root,
       settings: {
         ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app.css"] }],
         designsDir: ".",
-        stylesheets: ["app.css"],
       },
     });
     expect(designSystem.colors).toEqual([]);

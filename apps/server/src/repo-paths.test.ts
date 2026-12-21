@@ -1,5 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Path } from "effect";
 import { RepoPaths } from "./services/repo-paths.ts";
 
@@ -36,10 +37,10 @@ describe("RepoPaths.resolve", () => {
         }).pipe(
           Effect.provide(
             RepoPaths.layer({
+              code: [REPOSITORY_CODE],
               designsDir: "real",
-              libraryDirs: [],
+              references: [],
               repoPath: repo,
-              stylesheets: [],
             })
           )
         );
@@ -83,10 +84,10 @@ describe("a designs directory that is a link", () => {
         }).pipe(
           Effect.provide(
             RepoPaths.layer({
+              code: [REPOSITORY_CODE],
               designsDir: "docs/designs",
-              libraryDirs: [],
+              references: [],
               repoPath: repo,
-              stylesheets: [],
             })
           )
         );

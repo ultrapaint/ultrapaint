@@ -223,6 +223,8 @@ export const fakeShell = (recorded: Recorded) =>
           recorded.pickers.push(title);
           return Option.fromNullishOr(recorded.picks.shift());
         }),
+      revealPath: (path) =>
+        Effect.sync(() => recordEvent(recorded, `reveal ${path}`)),
       show: (project) => Effect.sync(() => recorded.shown.push(project)),
       status: (_project, status) =>
         Effect.sync(() => recorded.statuses.push(status)),

@@ -33,6 +33,7 @@ import {
   type Page,
   presetSize,
 } from "@ultrapaint/contracts/pages";
+import { componentDirsOf } from "@ultrapaint/contracts/sources";
 import { baselineKey, type TokenDiff } from "@ultrapaint/contracts/sync";
 import {
   commandOf,
@@ -1206,7 +1207,7 @@ ${userAdds(extra)}</ultrapaint-task>`;
     const paths = yield* RepoPaths;
     const app = component.origin === "app";
     const intro = app
-      ? appIntro(component, paths.settings.libraryDirs)
+      ? appIntro(component, componentDirsOf(paths.settings))
       : systemIntro(component, notes);
     return `<ultrapaint-task command="implement">
 ${intro}

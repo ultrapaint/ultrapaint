@@ -73,8 +73,11 @@ import { VariationRounds } from "./services/variation-rounds.ts";
 import { VariationsService } from "./services/variations.ts";
 import { WorkingTree } from "./services/working-tree.ts";
 
-/** What the agents' adapters are built on: the server's own services and the project. */
-type AgentRequirements = ProjectRequirements | OpenProject;
+/**
+ * What the agents' adapters are built on: the server's own services, the project, and its
+ * settings, whose references the agents read (ADR 0028).
+ */
+type AgentRequirements = ProjectRequirements | OpenProject | SettingsService;
 
 /** What the designs' changes are heard with. */
 type DesignFilesLayer = Layer.Layer<

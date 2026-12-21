@@ -241,6 +241,8 @@ export const Status = ({
 export interface Choice<T extends string> {
   /** Its line, always in view, so the choice is read before it is made. */
   description: string;
+  /** Shown, never chosen: an option still to come (its tag says when). */
+  disabled?: boolean;
   label: string;
   /** Marks the likely choice once ("Recommended"). */
   tag?: string;
@@ -280,8 +282,9 @@ export const OptionList = <T extends string>({
       return;
     }
     e.preventDefault();
-    const at = options.findIndex((o) => o.value === value);
-    const next = options[(at + step + options.length) % options.length];
+    const open = options.filter((o) => !o.disabled);
+    const at = open.findIndex((o) => o.value === value);
+    const next = open[(at + step + open.length) % open.length];
     if (next) {
       onChange(next.value);
       list.current
@@ -303,8 +306,9 @@ export const OptionList = <T extends string>({
             {/* biome-ignore lint/a11y/useSemanticElements: an option with its line in view, as a radio */}
             <button
               aria-checked={chosen}
-              className="group flex items-start gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
+              className="group flex items-start gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar disabled:opacity-60"
               data-choice={o.value}
+              disabled={o.disabled}
               onClick={() => onChange(o.value)}
               onKeyDown={onKeyDown}
               role="radio"
@@ -317,7 +321,7 @@ export const OptionList = <T extends string>({
                   "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
                   chosen
                     ? "border-primary bg-primary"
-                    : "border-muted-foreground group-hover:border-foreground"
+                    : "border-muted-foreground group-enabled:group-hover:border-foreground"
                 )}
               >
                 {chosen ? (

@@ -281,6 +281,7 @@ export const bridgeHandlers = (
           ),
       })
     ),
+  "folders.reveal": (file) => Shell.use((s) => s.revealPath(file)),
   "folders.setNewProjects": () =>
     Effect.gen(function* () {
       const folders = yield* Folders;

@@ -96,10 +96,15 @@ describe("a new design", () => {
           yield* fs.readFileString(path.join(folder, "ultrapaint.config.json"))
         );
         assert.deepStrictEqual(config, {
+          code: [
+            {
+              apps: ["app"],
+              components: ["app/src/components"],
+              path: ".",
+              stylesheets: ["app/src/index.css"],
+            },
+          ],
           designsDir: "designs",
-          libraryDirs: ["app/src/components"],
-          resolveFrom: "app",
-          stylesheets: ["app/src/index.css"],
         });
         assert.isTrue(yield* fs.exists(path.join(folder, "designs")));
         assert.isTrue(yield* fs.exists(path.join(folder, "app/package.json")));
@@ -171,9 +176,14 @@ describe("a new design", () => {
       const config = yield* decodeConfig(
         yield* fs.readFileString(path.join(folder, "ultrapaint.config.json"))
       );
-      assert.deepStrictEqual(config.stylesheets, ["src/index.css"]);
-      assert.deepStrictEqual(config.libraryDirs, ["src/components"]);
-      assert.strictEqual(config.resolveFrom, ".");
+      assert.deepStrictEqual(config.code, [
+        {
+          apps: ["."],
+          components: ["src/components"],
+          path: ".",
+          stylesheets: ["src/index.css"],
+        },
+      ]);
     }).pipe(Effect.scoped, Effect.provide(Live))
   );
 

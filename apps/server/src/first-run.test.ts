@@ -3,6 +3,7 @@ import {
   defaultSettings,
   type SavedOnChange,
 } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, Fiber, FileSystem, Path, PlatformError, Stream } from "effect";
 import { EventBus } from "./events.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
@@ -199,7 +200,10 @@ describe("a first run", () => {
             problems: [],
           });
           assert.deepStrictEqual(
-            yield* settings.validate({ ...bare, resolveFrom: "app" }),
+            yield* settings.validate({
+              ...bare,
+              code: [{ ...REPOSITORY_CODE, apps: ["app"] }],
+            }),
             { ok: false, problems: ["Application has no package.json: app"] }
           );
         })

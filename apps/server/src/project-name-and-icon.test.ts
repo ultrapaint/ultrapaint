@@ -6,6 +6,7 @@ import {
   PROJECT_ICON_COLORS,
   type Settings,
 } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Layer, Path, type Scope } from "effect";
 import { HttpRouter } from "effect/http";
 import { ProjectImageRoute } from "./asset-route.ts";
@@ -256,7 +257,7 @@ describe("the images offered for the icon (ADR 0005)", () => {
         "ui/package.json": "{}",
         "ui/public/favicon.svg": SVG,
       },
-      settings: { resolveFrom: "ui" },
+      settings: { code: [{ ...REPOSITORY_CODE, apps: ["ui"] }] },
     }
   );
 });

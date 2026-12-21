@@ -649,6 +649,7 @@ const ElectronShell = Layer.succeed(
         properties: ["openDirectory", "createDirectory"],
         title,
       }),
+    revealPath: (file) => Effect.sync(() => shell.showItemInFolder(file)),
     show: (id) => Effect.sync(() => showOnScreen(id)),
     status: (id, status) =>
       Effect.sync(() => tellProject(id, "shellStatus", status)),

@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { BadRequest } from "@ultrapaint/contracts/errors";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Path } from "effect";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
@@ -50,8 +51,8 @@ describe("first-run setup", () => {
         // The settings validate without a package in the designs directory.
         const validation = yield* (yield* SettingsService).validate({
           ...settings,
+          code: [{ ...REPOSITORY_CODE, apps: ["designs"] }],
           designsDir: "docs/screens",
-          resolveFrom: "designs",
         });
         assert.deepStrictEqual(validation.problems, []);
 
@@ -70,7 +71,7 @@ describe("first-run setup", () => {
         const { settings } = yield* ProjectFixture;
         const validation = yield* (yield* SettingsService).validate({
           ...settings,
-          resolveFrom: "ui",
+          code: [{ ...REPOSITORY_CODE, apps: ["ui"] }],
         });
         assert.isFalse(validation.ok);
       })
@@ -110,20 +111,30 @@ describe("first-run setup", () => {
 
           const front = {
             ...settings,
+            code: [
+              {
+                ...REPOSITORY_CODE,
+                apps: ["front"],
+                components: ["front/src/components"],
+              },
+            ],
             designsDir: "docs/designs",
-            libraryDirs: ["front/src/components"],
-            resolveFrom: "front",
           };
           const ok = yield* validate(front);
           assert.deepStrictEqual(ok.problems, []);
 
           // Without saying where the app is, the pages still draw (ADR 0007); one named must be
           // a package.
-          const { resolveFrom: _gone, ...unanchored } = front;
+          const unanchored = {
+            ...front,
+            code: [
+              { ...REPOSITORY_CODE, components: ["front/src/components"] },
+            ],
+          };
           assert.deepStrictEqual((yield* validate(unanchored)).problems, []);
           const notAPackage = yield* validate({
             ...front,
-            resolveFrom: "docs",
+            code: [{ ...REPOSITORY_CODE, apps: ["docs"] }],
           });
           assert.deepStrictEqual(notAPackage.problems, [
             "Application has no package.json: docs",

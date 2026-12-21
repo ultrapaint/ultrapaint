@@ -1,5 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { RepoPaths } from "./services/repo-paths.ts";
 import { Storage } from "./services/storage.ts";
@@ -60,10 +61,10 @@ describe("WorkingTree", () => {
     WorkingTree.layer.pipe(
       Layer.provide(
         RepoPaths.layer({
+          code: [REPOSITORY_CODE],
           designsDir: "designs",
-          libraryDirs: [],
+          references: [],
           repoPath: root,
-          stylesheets: [],
         })
       ),
       Layer.provide(

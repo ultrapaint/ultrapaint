@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { codeStylesheetsOf } from "@ultrapaint/contracts/sources";
 import {
   nameOfVariable,
   tokenKindOf,
@@ -270,7 +271,7 @@ const stylesheetFile = (
 
 /** The stylesheets the settings name, as files. */
 const stylesheetEntries = (ctx: DesignSystemContext): string[] =>
-  ctx.settings.stylesheets
+  codeStylesheetsOf(ctx.settings)
     .map((spec) => stylesheetFile(spec, ctx))
     .filter((file): file is string => file !== null);
 

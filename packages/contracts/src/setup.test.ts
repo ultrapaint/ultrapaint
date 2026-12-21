@@ -21,13 +21,30 @@ const found: SetupSuggestions = {
 };
 
 describe("first-run suggestions", () => {
-  it("proposes a designs directory that needs no package", () => {
+  it("proposes a designs directory that needs no package, and the repository as the code", () => {
     expect(applySuggestions(defaultSettings("/repo"), found)).toMatchObject({
+      code: [
+        {
+          apps: ["apps/web"],
+          components: ["packages/ui/src"],
+          path: ".",
+          stylesheets: ["apps/web/src/app.css"],
+        },
+      ],
       designsDir: "docs/designs",
-      libraryDirs: ["packages/ui/src"],
-      resolveFrom: "apps/web",
-      stylesheets: ["apps/web/src/app.css"],
     });
+  });
+
+  it("keeps every application of a monorepo, the best first, and no library as one", () => {
+    const settings = applySuggestions(defaultSettings("/repo"), {
+      ...found,
+      anchors: [
+        { dir: "apps/web", name: "@acme/web", reason: "" },
+        { dir: "packages/ui", name: "@acme/ui", reason: "" },
+        { dir: "apps/admin", name: "@acme/admin", reason: "" },
+      ],
+    });
+    expect(settings.code[0]?.apps).toEqual(["apps/web", "apps/admin"]);
   });
 
   it("leaves a designs package to resolve its own imports", () => {
@@ -37,9 +54,11 @@ describe("first-run suggestions", () => {
       cssEntries: ["apps/web/src/app.css", "packages/designs/host.css"],
       designsDirs: ["packages/designs"],
     });
-    expect(settings.resolveFrom).toBeUndefined();
+    expect(settings.code[0]?.apps).toEqual([]);
     expect(settings.designsDir).toBe("packages/designs");
-    expect(settings.stylesheets).toEqual(["packages/designs/host.css"]);
+    expect(settings.code[0]?.stylesheets).toEqual([
+      "packages/designs/host.css",
+    ]);
   });
 
   it("points at an application's own components, with no package to import them by", () => {
@@ -55,11 +74,14 @@ describe("first-run suggestions", () => {
         },
       ],
     });
-    expect(settings).toMatchObject({
-      libraryDirs: ["front/src/components"],
-      resolveFrom: "front",
-      stylesheets: ["front/src/index.css"],
-    });
+    expect(settings.code).toEqual([
+      {
+        apps: ["front"],
+        components: ["front/src/components"],
+        path: ".",
+        stylesheets: ["front/src/index.css"],
+      },
+    ]);
   });
 
   it("says where the pages and the stylesheet are, and nothing of components", () => {

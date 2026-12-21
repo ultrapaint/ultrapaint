@@ -1,6 +1,7 @@
 import { assert, describe } from "@effect/vitest";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
 import type { Settings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, Fiber, FileSystem, Option, Stream } from "effect";
 import { EventBus } from "./events.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
@@ -83,11 +84,11 @@ describe("the settings in force", () => {
           yield* nameTheTitle;
           // The same settings with their keys in another order, and a field set to nothing.
           const reordered: Settings = {
+            code: settings.code,
             designsDir: settings.designsDir,
-            libraryDirs: settings.libraryDirs,
+            name: undefined,
+            references: settings.references,
             repoPath: settings.repoPath,
-            resolveFrom: undefined,
-            stylesheets: settings.stylesheets,
           };
           assert.isTrue((yield* project.set(reordered)).ok);
           assert.strictEqual(yield* projectScope, scope);
@@ -290,7 +291,7 @@ describe("the settings in force", () => {
           assert.isTrue(yield* fs.exists(`${repo}/ui-designs`));
           const saved = yield* running;
           assert.strictEqual(saved.designsDir, "ui-designs");
-          assert.deepStrictEqual(saved.stylesheets, []);
+          assert.deepStrictEqual(saved.code, [REPOSITORY_CODE]);
 
           // Saved again, it goes where the settings are kept now.
           const again = yield* project.saveSetup({});
@@ -351,14 +352,19 @@ describe("the settings in force", () => {
           yield* fs.makeDirectory(`${repo}/src/ui`, { recursive: true });
           const written = JSON.parse(yield* fs.readFileString(configPath));
           const { told } = yield* toldOf(
-            (info) => info.settings?.libraryDirs[0] === "src/ui",
+            (info) => info.settings?.code[0]?.components[0] === "src/ui",
             fs.writeFileString(
               configPath,
-              JSON.stringify({ ...written, libraryDirs: ["src/ui"] })
+              JSON.stringify({
+                ...written,
+                code: [{ ...REPOSITORY_CODE, components: ["src/ui"] }],
+              })
             )
           );
           assert.deepStrictEqual(told?.settings, yield* settings.get);
-          assert.deepStrictEqual((yield* running).libraryDirs, ["src/ui"]);
+          assert.deepStrictEqual((yield* running).code[0]?.components, [
+            "src/ui",
+          ]);
         })
     );
   });

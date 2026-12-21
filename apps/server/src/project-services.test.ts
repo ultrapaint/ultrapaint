@@ -2,6 +2,7 @@ import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { onGrid, overlapsOf } from "@ultrapaint/contracts/canvas-layout";
 import type { CanvasLayout } from "@ultrapaint/contracts/pages";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import { renderTemplate } from "@ultrapaint/design-document/factories";
 import { Effect, Fiber, FileSystem, Option, Stream } from "effect";
@@ -117,7 +118,9 @@ describe("a project in-process", () => {
     () =>
       withProject({
         files: { "styles/app.css": THEME },
-        settings: { stylesheets: ["styles/app.css"] },
+        settings: {
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+        },
       })(
         Effect.gen(function* () {
           const { repo } = yield* ProjectFixture;

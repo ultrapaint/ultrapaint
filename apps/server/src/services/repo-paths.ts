@@ -1,6 +1,7 @@
 import { DESIGN_MD_FILE } from "@ultrapaint/contracts/design-system";
 import { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { Settings } from "@ultrapaint/contracts/settings";
+import { mainApplication } from "@ultrapaint/contracts/sources";
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { makeExists } from "../fs-exists.ts";
 import { toPosix } from "../hash.ts";
@@ -116,10 +117,11 @@ export class RepoPaths extends Context.Service<
           }
           return root;
         });
+        const main = mainApplication(settings);
         const anchorDir =
-          settings.resolveFrom === undefined
+          main === undefined
             ? yield* nearestPackage(designsDir)
-            : path.join(root, settings.resolveFrom);
+            : path.join(root, main);
 
         const isInDesigns = (rel: string) => {
           const posix = toPosix(rel);

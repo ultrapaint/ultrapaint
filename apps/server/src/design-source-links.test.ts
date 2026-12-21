@@ -2,6 +2,7 @@ import path from "node:path";
 import { assert, describe } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { ImplementationItem } from "@ultrapaint/contracts/implementation";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem } from "effect";
 import { perTest } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
@@ -70,8 +71,13 @@ const setUp = Effect.gen(function* () {
   );
   yield* client["settings.set"]({
     ...settings,
-    libraryDirs: ["designs/ui"],
-    stylesheets: ["styles/app.css"],
+    code: [
+      {
+        ...REPOSITORY_CODE,
+        components: ["designs/ui"],
+        stylesheets: ["styles/app.css"],
+      },
+    ],
   });
   yield* client["designSystem.detect"]();
 });

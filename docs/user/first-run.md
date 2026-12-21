@@ -15,8 +15,8 @@ file of your code, and tells you in a few lines what it found. You can also skip
 straight away.
 
 When the repository cannot be read for settings, the panels say **No folder open**: **Choose a
-folder…** opens **Settings** › **Repository**, where **Detect again**, in its header, fills in the
-fields from what it finds.
+folder…** opens **Settings** › **Sources**, where **Detect again**, over **Code**, fills in the
+applications and component folders from what it finds.
 
 Only Tailwind v4 is read today: the tokens are its `@theme`. Settings says so under
 **Stylesheets** when it cannot read yours. Styling is a separate adapter from the framework, so

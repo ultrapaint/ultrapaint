@@ -5,6 +5,10 @@
  * describing what changed, Figma's tokens and frames, a new application — around them.
  */
 import { SETUP_STEPS } from "@ultrapaint/contracts/design-system-setup";
+import {
+  applicationsOf,
+  codeStylesheetsOf,
+} from "@ultrapaint/contracts/sources";
 import type { SyncPlan, SyncStep } from "@ultrapaint/contracts/sync";
 import { ChevronLeft, FileText, FileUp, RefreshCw, Wand2 } from "lucide-react";
 import type * as React from "react";
@@ -100,8 +104,8 @@ const applyDetected = async () => {
     });
     const next = detection.onto(settings);
     const lines = [
-      `Stylesheets: ${next.stylesheets.join(", ") || "none found"}`,
-      `Application: ${next.resolveFrom ?? settings.designsDir}`,
+      `Stylesheets: ${codeStylesheetsOf(next).join(", ") || "none found"}`,
+      `Applications: ${applicationsOf(next).join(", ") || settings.designsDir}`,
     ];
     const ok = await confirmDialog({
       confirmLabel: "Apply settings",
@@ -124,8 +128,7 @@ const applyDetected = async () => {
   }
 };
 
-const openSettings = () =>
-  useProject.getState().openSettings(true, "repository");
+const openSettings = () => useProject.getState().openSettings(true, "sources");
 
 interface StepProps {
   index: number;

@@ -27,6 +27,11 @@ import {
 import type { PageList } from "@ultrapaint/contracts/pages";
 import { type Pattern, patternText } from "@ultrapaint/contracts/patterns";
 import { toldProductChoices } from "@ultrapaint/contracts/review";
+import {
+  type CodeSource,
+  inCode,
+  type Reference,
+} from "@ultrapaint/contracts/sources";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
 import { listedTokens } from "@ultrapaint/contracts/token-table";
 import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
@@ -43,6 +48,7 @@ import { GitService } from "../git.ts";
 import { PagesService } from "../pages.ts";
 import { PatternService } from "../patterns.ts";
 import { RepoPaths } from "../repo-paths.ts";
+import { SettingsService } from "../settings.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
@@ -91,6 +97,50 @@ const textStylesOf = (ds: DesignSystem): string => {
   return `Text styles: ${textStylesByGroup(styles, order)}
 ${stepped ? `${STEPS_NOTE}\n` : ""}`;
 };
+
+/**
+ * What an agent is told of the project's code (ADR 0028): each code source with its
+ * applications and component folders, or that the project has none, so the designs are its
+ * whole work.
+ */
+const codeNote = (code: readonly CodeSource[]): string => {
+  if (code.length === 0) {
+    return `
+This project has no code: its designs are all there is, drawn with the system components.
+There is no application to look in or to change.`;
+  }
+  const lines = code
+    .filter((source) => source.apps.length > 0 || source.components.length > 0)
+    .map((source) => {
+      const where = source.path === "." ? "the repository" : source.path;
+      const apps = source.apps.map((app) => inCode(source, app));
+      const components = source.components.map((dir) => inCode(source, dir));
+      return `- ${where}: ${[
+        apps.length > 0 &&
+          `${apps.length === 1 ? "the application" : "applications"} ${apps.join(", ")}`,
+        components.length > 0 && `components in ${components.join(", ")}`,
+      ]
+        .filter(Boolean)
+        .join("; ")}`;
+    });
+  return lines.length === 0
+    ? ""
+    : `
+The project's code, from the repository's root:
+${lines.join("\n")}`;
+};
+
+/**
+ * The references the user gave the project's chats (ADR 0028): folders to read for what the
+ * designs should look like or say, each with what it is for. They read them; they never change
+ * them.
+ */
+const referencesNote = (references: readonly Reference[]): string =>
+  references.length === 0
+    ? ""
+    : `
+References the user gave for this project, to read when they help, never to change:
+${references.map((reference) => `- ${reference.path}${reference.purpose.trim() ? `: ${reference.purpose.trim()}` : ""}`).join("\n")}`;
 
 /**
  * What the agent is told of `.git`: only where there is one, and the sandbox keeps it read-only.
@@ -445,6 +495,7 @@ export class ProjectBriefing extends Context.Service<
       const project = yield* OpenProject;
       const { mcp } = yield* ServerConfig;
       const sandbox = yield* AgentSandbox;
+      const settingsService = yield* SettingsService;
 
       const none: SkillsTold = {
         dir: undefined,
@@ -498,6 +549,8 @@ export class ProjectBriefing extends Context.Service<
         const paths = yield* RepoPaths;
         const pages = yield* (yield* PagesService).list;
         const { settings } = paths;
+        // Read as they are now: turning one on or off leaves the project running (ADR 0028).
+        const references = yield* settingsService.readableReferences;
         // A folder without git has no .git to tell the agent about.
         const gitRepository = yield* (yield* GitService).repository;
         const confined = launched ?? (yield* sandbox.confines);
@@ -587,8 +640,9 @@ ${components.map((c) => `- ${componentLine(c)}`).join("\n")}`
 
 ${ways.changingDesigns}
 
-${componentsOf(settings.designsDir, files, ways)}Your shell already starts in ${paths.root}, the repository: use paths relative to it, and
-stay inside it. Changes land on the canvas as you make them, so make them one
+${componentsOf(settings.designsDir, files, ways)}${codeNote(settings.code)}${referencesNote(references)}
+Your shell already starts in ${paths.root}, the repository: use paths relative to it, and
+stay inside it${references.length > 0 ? ", the references aside" : ""}. Changes land on the canvas as you make them, so make them one
 step at a time rather than rewriting a page wholesale. ultrapaint.config.json is the user's:
 never write it; when styles are missing, send the user to Sync in the Design system panel.${dotGitNote(confined, gitRepository)}
 </ultrapaint>`;

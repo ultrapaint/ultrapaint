@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import { defaultSettings, type Settings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +35,13 @@ describe("a refused save's reasons", () => {
     );
   });
 
+  it("go under the code and references rows (ADR 0028)", () => {
+    expect(problemRow("Code folder does not exist: site")).toBe("code");
+    expect(problemRow("Reference folder does not exist: /x")).toBe(
+      "references"
+    );
+  });
+
   it("go under the row changed when no row holds them", () => {
     expect(problemRow("Settings were set in the meantime.")).toBeNull();
   });
@@ -42,7 +50,7 @@ describe("a refused save's reasons", () => {
 describe("the settings save as they change (ADR 0004)", () => {
   const settings: Settings = {
     ...defaultSettings("/repo"),
-    stylesheets: ["src/index.css"],
+    code: [{ ...REPOSITORY_CODE, stylesheets: ["src/index.css"] }],
   };
   let mounted: Root;
   let container: HTMLElement;
@@ -70,7 +78,7 @@ describe("the settings save as they change (ADR 0004)", () => {
       loaded: true,
       settings,
       settingsOpen: true,
-      settingsSection: "repository",
+      settingsSection: "sources",
     });
     container = document.createElement("div");
     mounted = createRoot(container);
@@ -121,7 +129,7 @@ describe("the settings save as they change (ADR 0004)", () => {
     expect(buttons).not.toContain("Done");
     expect(container.querySelector("button[aria-label=Close]")).not.toBeNull();
     expect(container.querySelector("header h2")?.textContent).toBe(
-      "SettingsRepository"
+      "SettingsSources"
     );
   });
 
@@ -210,7 +218,10 @@ describe("the settings save as they change (ADR 0004)", () => {
       await fakeApi.requested("settings.set");
     });
     expect(sets()).toEqual([
-      { ...settings, stylesheets: ["app/src/index.css"] },
+      {
+        ...settings,
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["app/src/index.css"] }],
+      },
     ]);
   });
 
@@ -242,7 +253,7 @@ describe("the settings before they are read", () => {
       loaded: false,
       settings: null,
       settingsOpen: true,
-      settingsSection: "repository",
+      settingsSection: "sources",
     });
     container = document.createElement("div");
     mounted = createRoot(container);

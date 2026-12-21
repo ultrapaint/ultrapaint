@@ -8,6 +8,7 @@ import {
   setupStepOf,
 } from "@ultrapaint/contracts/design-system-setup";
 import type { NotConfigured } from "@ultrapaint/contracts/errors";
+import { codeStylesheetsOf } from "@ultrapaint/contracts/sources";
 import type { SetupStepTask } from "@ultrapaint/contracts/tasks";
 import { plural } from "@ultrapaint/shared/text";
 import { Effect } from "effect";
@@ -82,7 +83,7 @@ ${userAdds(extra)}</ultrapaint-task>`
       Effect.gen(function* () {
         const { settings } = yield* RepoPaths;
         const stylesheets =
-          settings.stylesheets.join(", ") ||
+          codeStylesheetsOf(settings).join(", ") ||
           "none configured yet: ask the user which stylesheet sets up Tailwind";
         return `<ultrapaint-task command="design-system">
 This is the Define step of the design-system setup, proposing a design system, which the user

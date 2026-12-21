@@ -31,6 +31,7 @@ describe("the shell bridge's table", () => {
       "folders.current",
       "folders.moveUser",
       "folders.open",
+      "folders.reveal",
       "folders.setNewProjects",
       "node.status",
       "notices",

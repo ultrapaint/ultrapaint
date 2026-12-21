@@ -7,6 +7,11 @@
  * `sync-tasks.ts` and `folder-setup.ts`, with what an agent does with and without the editor's
  * tools in `agent-ways.ts`, and `/init`'s here.
  */
+
+import {
+  codeStylesheetsOf,
+  componentDirsOf,
+} from "@ultrapaint/contracts/sources";
 import {
   commandNameOf,
   type TaskRequest,
@@ -145,7 +150,7 @@ export class AgentTasks extends Context.Service<
                 yield* (yield* DesignSystemService).get;
               const { settings } = paths;
               const libraries =
-                settings.libraryDirs.join(", ") || "the component library";
+                componentDirsOf(settings).join(", ") || "the component library";
               const before = `${
                 designSystem
                   ? `
@@ -160,7 +165,7 @@ export class AgentTasks extends Context.Service<
    with the design system's in Sync afterwards.`
                   : ""
               }`;
-              return `1. ${ways.readTheme(settings.stylesheets.join(", ") || "none configured yet", before)}
+              return `1. ${ways.readTheme(codeStylesheetsOf(settings).join(", ") || "none configured yet", before)}
 2. Look at what the scan cannot see, in the repository: the design system's packages (${libraries}),
    their READMEs, AGENTS.md and docs, its Storybook stories and style guides, and how the
    application's own screens use the tokens.

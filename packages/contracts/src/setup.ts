@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { RepoRelativePath } from "./base.ts";
 import { DEFAULT_DESIGNS_DIR, type Settings } from "./settings.ts";
+import { CodeSource } from "./sources.ts";
 import { StyleSystemId } from "./tokens.ts";
 
 /** A package of the repository that holds the application: a hint for the agents that implement. */
@@ -87,10 +88,8 @@ export const ScaffoldResult = Schema.Struct({
   packageManager: Schema.String,
   /** Settings that point the tool at the new application, ready to apply. */
   settings: Schema.Struct({
+    code: Schema.Array(CodeSource),
     designsDir: RepoRelativePath,
-    libraryDirs: Schema.Array(RepoRelativePath),
-    resolveFrom: Schema.optional(RepoRelativePath),
-    stylesheets: Schema.Array(Schema.String),
   }),
 });
 export type ScaffoldResult = typeof ScaffoldResult.Type;
@@ -102,26 +101,44 @@ const stylesheetIn = (found: SetupSuggestions, designsDir: string) =>
 
 /**
  * The settings the first-run setup proposes for a repository: an existing designs directory or
- * the default one, and the application's stylesheet, which is all it asks about. The best
- * anchor and the first component library are filled in too, as hints for the agents that
- * implement (ADR 0015). Every value stays editable in the settings.
+ * the default one, and the application's stylesheet, which is all it asks about. The repository
+ * is the code source (ADR 0028), with every application found in it, the best one first, and
+ * every component library, as hints for the agents that implement (ADR 0015). A designs
+ * directory that is a package resolves its own imports, and is no application. Every value stays
+ * editable in the settings.
  */
 export const applySuggestions = (
   settings: Settings,
   found: SetupSuggestions
 ): Settings => {
   const designsDir = found.designsDirs[0] ?? DEFAULT_DESIGNS_DIR;
-  const [anchor] = found.anchors;
-  const [library] = found.libraries;
+  const libraries = new Set(found.libraries.map((library) => library.dir));
+  const [best] = found.anchors;
+  const apps =
+    best === undefined || best.dir === designsDir
+      ? []
+      : found.anchors
+          .filter(
+            (anchor, index) =>
+              index === 0 ||
+              !(libraries.has(anchor.dir) || anchor.dir === designsDir)
+          )
+          .map((anchor) => anchor.dir);
   const css = stylesheetIn(found, designsDir);
   return {
     ...settings,
+    // The repository's own code source is the one detected; the others are kept as they are.
+    code: [
+      {
+        apps,
+        components: found.libraries.map((library) => library.sourceDir),
+        path: ".",
+        stylesheets: css ? [css] : [],
+      },
+      ...settings.code.filter((source) => source.path !== "."),
+    ],
     designsDir,
     ...(found.styleSystem && { styleSystem: found.styleSystem }),
-    libraryDirs: library ? [library.sourceDir] : [],
-    // A designs directory that is a package resolves its own imports.
-    resolveFrom: anchor && anchor.dir !== designsDir ? anchor.dir : undefined,
-    stylesheets: css ? [css] : [],
   };
 };
 

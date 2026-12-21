@@ -536,7 +536,7 @@ const relayStdio = Effect.fnUntraced(function* (
         const found = yield* projectAt(dir);
         if (Option.isNone(found.project)) {
           return yield* new RelayNoProject({
-            message: `No Ultrapaint configuration in ${dir}: in Ultrapaint, Settings › Repository › Save to file… writes it there.`,
+            message: `No Ultrapaint configuration in ${dir}: in Ultrapaint, Settings › Sources › Save to file… writes it there.`,
           });
         }
         const locate = yield* makeLocator(

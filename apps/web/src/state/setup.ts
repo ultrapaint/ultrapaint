@@ -9,8 +9,7 @@ import { onNotConfigured, useProject } from "./project.ts";
 import { setupNeedOf } from "./setup-need.ts";
 import { viewedSnapshot } from "./snapshot-view.ts";
 
-const chooseFolder = () =>
-  useProject.getState().openSettings(true, "repository");
+const chooseFolder = () => useProject.getState().openSettings(true, "sources");
 
 /**
  * Called before an edit. `true` lets it go ahead; `false` means it is dropped, and what stands

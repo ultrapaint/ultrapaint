@@ -2,6 +2,7 @@ import { request } from "node:http";
 import { assert, describe, layer } from "@effect/vitest";
 import type { PageDocument } from "@ultrapaint/contracts/document";
 import { type FigmaImport, MAX_FIG_BYTES } from "@ultrapaint/contracts/figma";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import type { FigGuid } from "@ultrapaint/figma-import/fig";
 import {
   identity,
@@ -234,7 +235,10 @@ describe("importing a Figma file", () => {
           const { client, port, repo, settings } = yield* TestEnv;
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          yield* client["settings.set"]({ ...settings, libraryDirs: ["ui"] });
+          yield* client["settings.set"]({
+            ...settings,
+            code: [{ ...REPOSITORY_CODE, components: ["ui"] }],
+          });
 
           const response = yield* upload(port, "login.fig", loginFile());
           assert.strictEqual(response.status, 200);

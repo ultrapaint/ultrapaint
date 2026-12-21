@@ -23,7 +23,9 @@ whatever the repository ignores.
 A file in a repository is written without a machine path and with sorted keys, so it can be
 shared. One that was passed or found and cannot be read stops the server and is never replaced. It
 is watched: a change by hand or a branch switch reopens the project, and the server tells its own
-writes apart by the text it wrote. `ultrapaint.json` is still read, the newer name winning in the
+writes apart by the text it wrote. The file lists the project's sources, its designs folder and its
+code; what of the project is the person's alone, their folder references, is kept in their layer
+under the project's id, never in the file (ADR 0028). `ultrapaint.json` is still read, the newer name winning in the
 same directory, and Settings renames it. Agents never write the configuration file: setup tasks
 send the person to Sync instead.
 

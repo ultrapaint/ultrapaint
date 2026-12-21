@@ -89,7 +89,7 @@ describe("the first change's save", () => {
     expect(action.label).toBe("Settings");
     action.onClick();
     expect(useProject.getState().settingsOpen).toBe(true);
-    expect(useProject.getState().settingsSection).toBe("repository");
+    expect(useProject.getState().settingsSection).toBe("sources");
   });
 
   it("says why when the folder refused it", () => {

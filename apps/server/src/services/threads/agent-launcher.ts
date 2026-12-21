@@ -19,6 +19,7 @@ import type { AgentConfig } from "@ultrapaint/contracts/threads";
 import { Context, Effect, FileSystem, Layer, type Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { ServerConfig } from "../../config.ts";
+import { SettingsService } from "../settings.ts";
 import { type AgentHost, makeAgentClient } from "./agent-client.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
 
@@ -90,6 +91,7 @@ export class AgentLauncher extends Context.Service<
     AgentLauncher,
     Effect.gen(function* () {
       const sandbox = yield* AgentSandbox;
+      const settings = yield* SettingsService;
       const fs = yield* FileSystem.FileSystem;
       const { machine, version } = yield* ServerConfig;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -114,6 +116,10 @@ export class AgentLauncher extends Context.Service<
             ? yield* client.handlersFor(host, {
                 agentName: config.name,
                 confine: confined.confine,
+                // The references that are on as the agent starts, as its sandbox reads them.
+                reads: (yield* settings.readableReferences).map(
+                  (reference) => reference.path
+                ),
                 writable,
               })
             : hostless(options);
