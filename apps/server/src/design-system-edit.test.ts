@@ -3,6 +3,7 @@ import { assert } from "@effect/vitest";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
 import { Effect, FileSystem } from "effect";
 import { eachTest } from "./testing/each-test.ts";
@@ -18,7 +19,7 @@ const THEME = `@theme {
 /** A project of each test's own whose code has a theme; no socket, as nothing here is the wire's. */
 const Themed = ProjectRpc({
   files: { "styles/app.css": THEME },
-  settings: { stylesheets: ["styles/app.css"] },
+  settings: { code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }] },
 });
 
 eachTest(Themed)("the design system edited from the editor", (it) => {

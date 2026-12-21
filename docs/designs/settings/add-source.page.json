@@ -154,7 +154,7 @@
       {"type": "column", "id": "c_s9gmnh", "gap": 16, "children": [
         {"type": "text", "id": "t_ipichw", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Designs · Move… : storage, then place", "tracking": "0.02em", "weight": 400},
         {"type": "row", "id": "r_c6l1u3", "crossAlign": "start", "gap": 48, "children": [
-          {"type": "column", "id": "c_ex299b", "name": "Move designs", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_ex299b", "name": "Move designs", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_n4owi8", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "text", "id": "t_o0957l", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Move designs", "tracking": "0.02em", "weight": 400, "width": "fill"},
               {"type": "instance", "id": "i_vbp4vc", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
@@ -219,7 +219,7 @@
               {"type": "instance", "id": "i_we3ljh", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
             ]}
           ]},
-          {"type": "column", "id": "c_d0iag1", "name": "Move designs to a folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_d0iag1", "name": "Move designs to a folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_qctai9", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "instance", "id": "i_5q8srg", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
                 {"type": "image", "id": "img_fxe7pp", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
@@ -268,7 +268,7 @@
       {"type": "column", "id": "c_ccpbs7", "gap": 16, "children": [
         {"type": "text", "id": "t_gvvlse", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Code · Add source : storage, then place and what it holds", "tracking": "0.02em", "weight": 400},
         {"type": "row", "id": "r_03lt10", "crossAlign": "start", "gap": 48, "children": [
-          {"type": "column", "id": "c_sy6ggb", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_sy6ggb", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_qnzsti", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "text", "id": "t_uzexst", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add a source", "tracking": "0.02em", "weight": 400, "width": "fill"},
               {"type": "instance", "id": "i_u695k9", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
@@ -306,7 +306,7 @@
               {"type": "instance", "id": "i_vzlzgz", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
             ]}
           ]},
-          {"type": "column", "id": "c_pu2xee", "name": "Add code", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_pu2xee", "name": "Add code", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_8znlq6", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "instance", "id": "i_depvs4", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
                 {"type": "image", "id": "img_z4dvb2", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
@@ -420,7 +420,7 @@
       {"type": "column", "id": "c_wc16gg", "gap": 16, "children": [
         {"type": "text", "id": "t_rb6qyy", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reference · Add source : storage, then place and what it is for", "tracking": "0.02em", "weight": 400},
         {"type": "row", "id": "r_d100u1", "crossAlign": "start", "gap": 48, "children": [
-          {"type": "column", "id": "c_6py21i", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_6py21i", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_psz7qk", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "text", "id": "t_2iu71x", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add a source", "tracking": "0.02em", "weight": 400, "width": "fill"},
               {"type": "instance", "id": "i_sa1b7z", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
@@ -495,7 +495,7 @@
               {"type": "instance", "id": "i_jf7khf", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
             ]}
           ]},
-          {"type": "column", "id": "c_benqtf", "name": "Add an MCP server", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_benqtf", "name": "Add an MCP server", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "row", "id": "r_m2ebq5", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
               {"type": "instance", "id": "i_sahg1x", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
                 {"type": "image", "id": "img_w3wf64", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
@@ -579,7 +579,7 @@
               {"type": "instance", "id": "i_zx43ir", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "default", "size": "sm"}, "radius": "$radius-md", "text": "Add source"}
             ]}
           ]},
-          {"type": "column", "id": "c_fqptuq", "name": "Brand kit", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+          {"type": "column", "id": "c_fqptuq", "name": "Brand kit", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-lg", "width": 520, "children": [
             {"type": "column", "id": "c_xulir9", "gap": 4, "width": "fill", "children": [
               {"type": "row", "id": "r_fare8u", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
                 {"type": "text", "id": "t_qnb9v6", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Brand kit", "tracking": "0.02em", "weight": 400, "width": "fill"},

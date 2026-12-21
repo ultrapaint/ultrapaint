@@ -577,17 +577,21 @@ import { Dialog, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
   });
 
   it("is imported from the first component directory's ui/, `src/` as the `@/` alias", () => {
-    expect(componentsImportBase({ libraryDirs: [] })).toBe("@/components/ui");
+    const code = (components: string[], apps: string[] = [], path = ".") => ({
+      code: [{ apps, components, path, stylesheets: [] }],
+    });
+    expect(componentsImportBase({ code: [] })).toBe("@/components/ui");
+    expect(componentsImportBase(code([]))).toBe("@/components/ui");
     expect(
-      componentsImportBase({
-        libraryDirs: ["apps/web/src/components"],
-        resolveFrom: "apps/web",
-      })
+      componentsImportBase(code(["apps/web/src/components"], ["apps/web"]))
     ).toBe("@/components/ui");
-    expect(componentsImportBase({ libraryDirs: ["src/lib"] })).toBe("@/lib/ui");
-    expect(componentsImportBase({ libraryDirs: ["packages/ui/src"] })).toBe(
+    expect(componentsImportBase(code(["src/lib"]))).toBe("@/lib/ui");
+    expect(componentsImportBase(code(["packages/ui/src"]))).toBe(
       "packages/ui/src/ui"
     );
+    expect(
+      componentsImportBase(code(["packages/ui/src"], ["apps/web"], "site"))
+    ).toBe("site/packages/ui/src/ui");
   });
 });
 

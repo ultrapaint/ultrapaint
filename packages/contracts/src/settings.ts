@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { NonEmptyString, RepoRelativePath } from "./base.ts";
 import { ReviewSettings } from "./review.ts";
 import { SkillsConfig } from "./skills.ts";
+import { CodeSource, REPOSITORY_CODE, Reference } from "./sources.ts";
 import { StyleSystemId } from "./tokens.ts";
 
 /**
@@ -87,12 +88,6 @@ const common = {
    */
   pagePngs: Schema.optional(Schema.Boolean),
   /**
-   * The application (a package, relative to the repository): what the stylesheets' imports
-   * resolve from, and a hint for the agents that implement. Absent means the designs directory
-   * is itself a package.
-   */
-  resolveFrom: Schema.optional(RepoRelativePath),
-  /**
    * How designs are reviewed (ADR 0020): the level's settings and the review models, shared with
    * the team. The defaults (Standard, the strongest model of each agent) when absent.
    */
@@ -109,21 +104,25 @@ const common = {
 /** The settings the server runs with and the editor edits. Every path is resolved. */
 export const Settings = Schema.Struct({
   ...common,
+  /**
+   * The project's code sources (ADR 0028): the repository's when nothing else is said, none for a
+   * project of designs only.
+   */
+  code: Schema.Array(CodeSource),
   /** Directory holding the screens, relative to the repository. */
   designsDir: RepoRelativePath,
   /**
-   * Where the application's components are (relative to the repository): a hint for the agents
-   * that implement (ADR 0015).
+   * The project's id (ADR 0028), written in its settings file on its first save: the person's
+   * layer over the project is kept under it, so it survives a move or a second clone.
    */
-  libraryDirs: Schema.Array(RepoRelativePath),
+  id: Schema.optional(NonEmptyString),
+  /**
+   * The references chats are given (ADR 0028). The person's own, from their layer: never written
+   * in the settings file.
+   */
+  references: Schema.Array(Reference),
   /** Absolute path of the target repository. */
   repoPath: Schema.String,
-  /**
-   * The stylesheets the code's tokens are in, which Sync reads and writes (ADR 0013): a file of
-   * the repository from its root (`src/index.css`), a package's as it is imported
-   * (`@acme/ui/styles.css`), ADR 0013.
-   */
-  stylesheets: Schema.Array(Schema.String),
 });
 export type Settings = typeof Settings.Type;
 
@@ -135,18 +134,21 @@ export type Settings = typeof Settings.Type;
  * setting any more (`providersModule`, which nothing draws since ADR 0015; `framework` and
  * `storybookUrl`, which nothing read, ADR 0001; `theme` and `componentPackages`, which nothing
  * honoured) is dropped as it is read.
+ *
+ * The code was once one application and its folders (`resolveFrom`, `libraryDirs`,
+ * `stylesheets`, and before ADR 0013 `hostCss`): read as the repository's code source when `code`
+ * is absent, never written (ADR 0028).
  */
 export const ProjectConfig = Schema.Struct({
   ...common,
   $schema: Schema.optional(Schema.String),
+  code: Schema.optional(Schema.Array(CodeSource)),
   designsDir: RepoRelativePath,
-  /**
-   * The stylesheets as they were named before ADR 0013, relative to `<designsDir>/.ultrapaint`:
-   * read when `stylesheets` is absent, never written.
-   */
   hostCss: Schema.optional(Schema.Array(Schema.String)),
+  id: Schema.optional(NonEmptyString),
   libraryDirs: Schema.optional(Schema.Array(RepoRelativePath)),
   repoPath: Schema.optional(Schema.String),
+  resolveFrom: Schema.optional(RepoRelativePath),
   stylesheets: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ProjectConfig = typeof ProjectConfig.Type;
@@ -172,12 +174,26 @@ const fromHostCss = (designsDir: string, spec: string): string => {
 };
 
 /**
- * The stylesheets a configuration names, from the repository's root (ADR 0013): its `stylesheets`,
- * or else its old `hostCss`, read from where it was relative to.
+ * The stylesheets an old configuration names, from the repository's root (ADR 0013): its
+ * `stylesheets`, or else its `hostCss`, read from where it was relative to.
  */
 export const stylesheetsOf = (config: ProjectConfig): readonly string[] =>
   config.stylesheets ??
   (config.hostCss ?? []).map((spec) => fromHostCss(config.designsDir, spec));
+
+/**
+ * The code sources a configuration names (ADR 0028): its `code`, or else the repository's, with
+ * the application, the component folders and the stylesheets it named before.
+ */
+export const codeOf = (config: ProjectConfig): readonly CodeSource[] =>
+  config.code ?? [
+    {
+      apps: config.resolveFrom === undefined ? [] : [config.resolveFrom],
+      components: config.libraryDirs ?? [],
+      path: ".",
+      stylesheets: stylesheetsOf(config),
+    },
+  ];
 
 /** File name looked for from the working directory upwards when no `--config` is given. */
 export const CONFIG_FILE_NAME = "ultrapaint.config.json";
@@ -195,10 +211,10 @@ export const CONFIG_FILE_NAMES = [
 export const DEFAULT_DESIGNS_DIR = "docs/designs";
 
 export const defaultSettings = (repoPath: string): Settings => ({
+  code: [REPOSITORY_CODE],
   designsDir: DEFAULT_DESIGNS_DIR,
-  libraryDirs: [],
+  references: [],
   repoPath,
-  stylesheets: [],
 });
 
 export const SettingsValidation = Schema.Struct({

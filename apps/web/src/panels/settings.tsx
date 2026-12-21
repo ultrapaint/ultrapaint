@@ -11,6 +11,10 @@ import {
   type SetupSuggestions,
 } from "@ultrapaint/contracts/setup";
 import type { SkillsConfig } from "@ultrapaint/contracts/skills";
+import {
+  type FolderReference,
+  REPOSITORY_CODE,
+} from "@ultrapaint/contracts/sources";
 import { tokensOfKind } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
 import { FolderSearch, Search, Wand2, X } from "lucide-react";
@@ -71,6 +75,14 @@ import {
   sectionNamed,
 } from "./settings-sections.ts";
 import { ShortcutsSection } from "./settings-shortcuts.tsx";
+import {
+  AddSourceDialog,
+  CodeGroup,
+  ProjectFileRow,
+  ReferencesGroup,
+  withReference,
+  withStylesheets,
+} from "./settings-sources.tsx";
 
 const MISSING_DESIGNS_PREFIX = "Designs directory does not exist";
 
@@ -416,7 +428,7 @@ const renameConfig = () =>
     .catch(reportError);
 
 /**
- * What the project's settings file asks of the person, at the top of Repository, only when it
+ * What the project's settings file asks of the person, at the top of Sources, only when it
  * asks something: a session the first change will save (ADR 0007), one started never to save,
  * with Save to file…, or a file still under its earlier name, with Rename.
  */
@@ -470,8 +482,14 @@ const ConfigFileNotice = ({
   return null;
 };
 
-/** The Repository rows a refused save can name. */
-type ProblemRow = "application" | "components" | "designs" | "path";
+/** The Sources rows a refused save can name. */
+type ProblemRow =
+  | "application"
+  | "code"
+  | "components"
+  | "designs"
+  | "path"
+  | "references";
 
 /** Where a change was made: the row whose control saved it. */
 type ChangedAt =
@@ -498,6 +516,12 @@ export const problemRow = (problem: string): ProblemRow | null => {
   if (problem.startsWith("Component directory")) {
     return "components";
   }
+  if (problem.startsWith("Code folder")) {
+    return "code";
+  }
+  if (problem.startsWith("Reference folder")) {
+    return "references";
+  }
   return null;
 };
 
@@ -519,16 +543,12 @@ interface Leaves {
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }
 
-/**
- * The repository's folder. Set by where the configuration file lies, it is read, not typed: all
- * of it as text, the folder's own name at the end included.
- */
+/** The repository's folder, typed or chosen with the shell's folder picker. */
 const PathField = ({
   invalid,
   leaves,
   onChange,
   onChoose,
-  readOnly,
   value,
 }: {
   invalid: React.AriaAttributes;
@@ -536,29 +556,25 @@ const PathField = ({
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   /** The shell's folder picker, where it has one (Platform). */
   onChoose: (() => void) | undefined;
-  readOnly: boolean;
   value: string;
-}) =>
-  readOnly ? (
-    <p className="break-all py-1 font-body">{value}</p>
-  ) : (
-    <div className="flex gap-1">
-      <Input
-        id="settings-repo"
-        onChange={onChange}
-        placeholder="/Users/you/code/shop"
-        spellCheck={false}
-        value={value}
-        {...invalid}
-        {...leaves}
-      />
-      {onChoose ? (
-        <Button onClick={onChoose} variant="outline">
-          Choose…
-        </Button>
-      ) : null}
-    </div>
-  );
+}) => (
+  <div className="flex gap-1">
+    <Input
+      id="settings-repo"
+      onChange={onChange}
+      placeholder="/Users/you/code/shop"
+      spellCheck={false}
+      value={value}
+      {...invalid}
+      {...leaves}
+    />
+    {onChoose ? (
+      <Button onClick={onChoose} variant="outline">
+        Choose…
+      </Button>
+    ) : null}
+  </div>
+);
 
 /** Reasons, one per line. */
 const Reasons = ({ reasons }: { reasons: readonly string[] }) => (
@@ -829,7 +845,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   const section = sectionShown(wanted, shown);
   const setSection = (id: SectionId) =>
     useProject.getState().openSettings(true, id);
-  // A configuration file in the repository says where the repository is by where it lies.
+  // A configuration file says where the repository is by where it lies: its row shows it.
   const repoFromFile = storage.mode === "file";
   /** Why the last change wasn't saved, and where it was made. */
   const [refusal, setRefusal] = useState<{
@@ -1003,7 +1019,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     const others = here
       ? problems.filter((p) => {
           const row = problemRow(p);
-          return row !== at && (row === null || section !== "repository");
+          return row !== at && (row === null || section !== "sources");
         })
       : [];
     if (own.length === 0 && others.length === 0 && !here) {
@@ -1028,7 +1044,46 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   const problemLine = (problem: string | null) =>
     problem ? <RowMessage kind="error">{problem}</RowMessage> : null;
 
-  const repository = (
+  // ---- the sources ----
+  const designs = useProject((s) => s.pages.length);
+  const [adding, setAdding] = useState(false);
+  /** Saves a reference added by Add source: the dialog stays open on what is wrong with it. */
+  const addReference = async (reference: FolderReference) => {
+    saver.flush();
+    const next = withReference(latest.current, reference);
+    const refused = await saveWith((now) => withIgnoredNow(next, now));
+    if (refused.length === 0) {
+      latest.current = next;
+      touched.current.add("references");
+      sent.current = withIgnoredNow(next);
+      setDraft(next);
+      setRefusal(null);
+    }
+    return refused;
+  };
+  /** Removes a code source, with Undo in its toast: none left, the project is its designs. */
+  const removeCode = (index: number) => {
+    const before = latest.current;
+    const code = before.code.filter((_, i) => i !== index);
+    change({ code }, "code", "now");
+    toast(
+      code.length === 0
+        ? "The project has no code now"
+        : "Removed from the project",
+      {
+        action: {
+          label: "Undo",
+          onClick: () => change({ code: before.code }, "code", "now"),
+        },
+      }
+    );
+  };
+  const addRepository = () => {
+    change({ code: [REPOSITORY_CODE] }, "code", "now");
+    detectNow();
+  };
+
+  const sources = (
     <>
       <ConfigFileNotice onSaveToFile={saveToFile} storage={storage} />
       {found && !saved ? (
@@ -1038,33 +1093,41 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         </Alert>
       ) : null}
       {problemLine(detectProblem) ?? messageAt("detect")}
-      <Group>
-        <Row
-          description={repoFromFile ? "Where the settings file is." : undefined}
-          htmlFor={repoFromFile ? undefined : "settings-repo"}
-          layout="field"
-          message={
-            <>
-              {problemLine(pickProblem)}
-              {messageAt("path")}
-            </>
-          }
-          setting="folder"
-          title="Folder"
-        >
-          <PathField
-            invalid={invalid("path")}
-            leaves={leaves}
-            onChange={(e) =>
-              change({ repoPath: e.target.value }, "path", "later")
+      <Group title="Project">
+        <ProjectFileRow />
+        {repoFromFile ? null : (
+          <Row
+            description="The repository the project opens."
+            htmlFor="settings-repo"
+            layout="field"
+            message={
+              <>
+                {problemLine(pickProblem)}
+                {messageAt("path")}
+              </>
             }
-            onChoose={pickFolder ? chooseFolder : undefined}
-            readOnly={repoFromFile}
-            value={draft.repoPath}
-          />
-        </Row>
+            setting="folder"
+            title="Folder"
+          >
+            <PathField
+              invalid={invalid("path")}
+              leaves={leaves}
+              onChange={(e) =>
+                change({ repoPath: e.target.value }, "path", "later")
+              }
+              onChoose={pickFolder ? chooseFolder : undefined}
+              value={draft.repoPath}
+            />
+          </Row>
+        )}
+      </Group>
+      <Group title="Designs">
         <Row
-          description="Pages, canvases and their pictures, from the folder."
+          description={
+            saved
+              ? `Pages, canvases and their pictures. ${plural(designs, "design")}.`
+              : "Pages, canvases and their pictures."
+          }
           htmlFor="settings-designs"
           layout="field"
           message={messageAt(
@@ -1080,7 +1143,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
             </Button>
           )}
           setting="designs"
-          title="Designs"
+          title="Folder"
         >
           <Input
             id="settings-designs"
@@ -1095,11 +1158,11 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           />
         </Row>
         <Row
-          description="Saved beside each design, so pull requests show image diffs."
+          description="Beside each design, so pull requests show image diffs."
           htmlFor="settings-page-pngs"
           message={messageAt("pagePngs")}
           setting="page-pngs"
-          title="Write a PNG of every design"
+          title="Save a PNG of every design"
         >
           <Switch
             checked={draft.pagePngs === true}
@@ -1110,54 +1173,41 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           />
         </Row>
       </Group>
-      <Group
-        note="Hints for the agents that build a design. The canvas draws Ultrapaint’s own components either way."
-        title="Your code"
-      >
-        <Row
-          description="Your app’s folder, the one with its package.json. Optional."
-          htmlFor="settings-resolve"
-          layout="field"
-          message={messageAt("application")}
-          setting="application"
-          title="Application"
-        >
-          <Input
-            id="settings-resolve"
-            onChange={(e) =>
-              change(
-                { resolveFrom: e.target.value.trim() || undefined },
-                "application",
-                "later"
-              )
-            }
-            placeholder="apps/web"
-            spellCheck={false}
-            value={draft.resolveFrom ?? ""}
-            {...invalid("application")}
-            {...leaves}
-          />
-        </Row>
-        <Row
-          htmlFor="settings-libs"
-          layout="field"
-          message={messageAt("components")}
-          setting="components"
-          title="Components"
-        >
-          <PathList
-            addLabel="Add a folder"
-            id="settings-libs"
-            invalid={invalid("components")}
-            onChange={(libraryDirs) =>
-              change({ libraryDirs }, "components", "later")
-            }
-            onLeave={saver.flush}
-            placeholder="src/components"
-            value={draft.libraryDirs}
-          />
-        </Row>
-      </Group>
+      <CodeGroup
+        action={
+          draft.repoPath && draft.code.length > 0 ? (
+            <Button
+              data-setting="detect"
+              disabled={detecting}
+              onClick={detectNow}
+              size="sm"
+              variant="ghost"
+            >
+              {detecting ? <Spinner /> : <FolderSearch />}
+              {detecting ? "Reading the folder…" : "Detect again"}
+            </Button>
+          ) : undefined
+        }
+        code={draft.code}
+        invalid={invalid}
+        message={messageAt}
+        onAddRepository={addRepository}
+        onChange={(code, at) => change({ code }, at, "later")}
+        onLeave={saver.flush}
+        onRemove={removeCode}
+        repoPath={draft.repoPath}
+      />
+      <ReferencesGroup
+        message={messageAt("references")}
+        onAdd={() => setAdding(true)}
+        onChange={(references) => change({ references }, "references", "now")}
+        references={draft.references}
+      />
+      <AddSourceDialog
+        onAdd={addReference}
+        onOpenChange={setAdding}
+        open={adding}
+      />
     </>
   );
 
@@ -1165,30 +1215,42 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     <>
       {saved ? <DesignSystemSummary /> : null}
       <Group>
-        <Row
-          description="The Tailwind entry and its fonts. Sync reads and writes their tokens."
-          htmlFor="settings-css"
-          layout="field"
-          message={
-            <>
-              <StylesNotice found={found} />
-              {messageAt("stylesheets")}
-            </>
-          }
-          setting="stylesheets"
-          title="Stylesheets"
-        >
-          <PathList
-            addLabel="Add a stylesheet"
-            id="settings-css"
-            onChange={(stylesheets) =>
-              change({ stylesheets }, "stylesheets", "later")
-            }
-            onLeave={saver.flush}
-            placeholder="src/index.css"
-            value={draft.stylesheets}
+        {draft.code.length === 0 ? (
+          <Row
+            description="The project has no code, so there is no stylesheet to read. Add the repository in Sources to read its own."
+            setting="stylesheets"
+            title="Stylesheets"
           />
-        </Row>
+        ) : (
+          <Row
+            description="The Tailwind entry and its fonts. Sync reads and writes their tokens."
+            htmlFor="settings-css"
+            layout="field"
+            message={
+              <>
+                <StylesNotice found={found} />
+                {messageAt("stylesheets")}
+              </>
+            }
+            setting="stylesheets"
+            title="Stylesheets"
+          >
+            <PathList
+              addLabel="Add a stylesheet"
+              id="settings-css"
+              onChange={(stylesheets) =>
+                change(
+                  { code: withStylesheets(latest.current.code, stylesheets) },
+                  "stylesheets",
+                  "later"
+                )
+              }
+              onLeave={saver.flush}
+              placeholder="src/index.css"
+              value={draft.code[0]?.stylesheets ?? []}
+            />
+          </Row>
+        )}
       </Group>
     </>
   );
@@ -1240,7 +1302,6 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         shown={shownIcon}
       />
     ),
-    repository,
     review: (
       <ReviewGroup
         message={messageAt("review")}
@@ -1260,27 +1321,11 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         }
       />
     ),
+    sources,
   };
 
   return (
-    <SettingsFrame
-      actions={
-        section === "repository" && draft.repoPath ? (
-          <Button
-            data-setting="detect"
-            disabled={detecting}
-            onClick={detectNow}
-            variant="ghost"
-          >
-            {detecting ? <Spinner /> : <FolderSearch />}
-            {detecting ? "Reading the folder…" : "Detect again"}
-          </Button>
-        ) : null
-      }
-      onSelect={setSection}
-      section={section}
-      shown={shown}
-    >
+    <SettingsFrame onSelect={setSection} section={section} shown={shown}>
       {body[section]}
     </SettingsFrame>
   );

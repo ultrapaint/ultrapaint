@@ -12,7 +12,7 @@ import { useProject } from "../state/project.ts";
 import { detect, setUpDesigns } from "./settings-actions.ts";
 
 const openRepository = () =>
-  useProject.getState().openSettings(true, "repository");
+  useProject.getState().openSettings(true, "sources");
 
 /**
  * Opens `folder` as the project: what detection finds in it, its designs directory made, the

@@ -12,6 +12,7 @@ import {
 } from "@ultrapaint/contracts/canvas-layout";
 import type { FrameLayout } from "@ultrapaint/contracts/pages";
 import { SelectedNode } from "@ultrapaint/contracts/rpc";
+import { mainApplication } from "@ultrapaint/contracts/sources";
 import type { VariationSet } from "@ultrapaint/contracts/variations";
 import { pageTemplates } from "@ultrapaint/design-document/factories";
 import { Effect, Schema } from "effect";
@@ -362,8 +363,9 @@ export const PageToolsLive = PageTools.toLayer(
           // For a person who wants pictures kept up to date rather than exported once (ADR 0008).
           pagePngs: paths.settings.pagePngs
             ? "on: a PNG beside each page file, kept up to date"
-            : "off; on (Settings › Repository), it keeps a PNG beside each page file, up to date",
-          resolveFrom: paths.settings.resolveFrom ?? paths.settings.designsDir,
+            : "off; on (Settings › Sources), it keeps a PNG beside each page file, up to date",
+          resolveFrom:
+            mainApplication(paths.settings) ?? paths.settings.designsDir,
           root: paths.root,
           selection,
         };

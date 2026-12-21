@@ -291,6 +291,61 @@ describe("AgentSandbox, for a home directory under /tmp", () => {
   );
 });
 
+describe("AgentSandbox, with the project's references (ADR 0028)", () => {
+  // real clock: bubblewrap and the shell it confines are real processes, timed on the real clock.
+  it.live.skipIf(NOT_LINUX)(
+    "lets the agent read a reference folder in the closed home, and never write to it",
+    ({ skip }) =>
+      Effect.gen(function* () {
+        yield* skipUnlessConfined(skip, yield* AgentSandbox);
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "home-" })
+        );
+        const brand = path.join(home, "brand");
+        yield* fs.makeDirectory(brand);
+        yield* fs.writeFileString(path.join(brand, "guide.md"), "calm\n");
+        const sandbox = yield* Effect.provide(
+          AgentSandbox,
+          AgentSandbox.layerFor(
+            { ...machine, home },
+            { sessionReads: Effect.succeed([brand]) }
+          )
+        );
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const tmpDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const session = yield* sandbox.session({ config: AGENT, root, tmpDir });
+        const launch = session.confine({
+          args: [
+            "-c",
+            [
+              `cat ${brand}/guide.md`,
+              `touch ${brand}/written 2>/dev/null || echo reference-read-only`,
+            ].join("\n"),
+          ],
+          command: "/bin/sh",
+          env: {},
+        });
+        const result = yield* runCommand(launch.command, [...launch.args], {
+          cwd: root,
+          env: launch.env,
+          timeout: "10 seconds",
+        });
+        assert.strictEqual(result.exitCode, 0, result.stderr);
+        assert.deepStrictEqual(result.stdout.trim().split("\n"), [
+          "calm",
+          "reference-read-only",
+        ]);
+        assert.isFalse(yield* fs.exists(path.join(brand, "written")));
+      }).pipe(
+        Effect.provide(
+          Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
+        )
+      ),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+});
+
 describe("AgentSandbox, turned off by the person (ADR 0002)", () => {
   it.effect(
     "starts the agent unconfined on a machine that could confine it",

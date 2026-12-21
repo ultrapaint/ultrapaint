@@ -38,6 +38,7 @@ const desktop = (moveUser: () => Promise<FolderMove>) => {
       opened.push(folder);
       return Promise.resolve();
     },
+    reveal: () => Promise.resolve(),
     setNewProjects: () => Promise.resolve("/home/ada/Work"),
   };
   setPlatform({ folders, serverUrl: "ws://127.0.0.1:1/ws" } as Platform);

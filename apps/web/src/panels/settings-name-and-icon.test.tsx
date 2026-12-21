@@ -114,7 +114,7 @@ describe("Settings › Name and icon (ADR 0005)", () => {
     ].map((b) => b.textContent);
     const first = sections.indexOf("Name and icon");
     expect(sections[first - 1]).toBe("Shortcuts");
-    expect(sections[first + 1]).toBe("Repository");
+    expect(sections[first + 1]).toBe("Sources");
   });
 
   it("saves the name when its field is left, and offers the folder's name for an empty one", async () => {

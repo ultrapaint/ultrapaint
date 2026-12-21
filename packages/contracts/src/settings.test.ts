@@ -1,6 +1,12 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { ProjectConfig, stylesheetsOf } from "./settings.ts";
+import { codeOf, ProjectConfig, stylesheetsOf } from "./settings.ts";
+import {
+  applicationsOf,
+  codeStylesheetsOf,
+  componentDirsOf,
+  mainApplication,
+} from "./sources.ts";
 
 describe("a configuration file", () => {
   it("still reads with a field that is no setting any more, which is dropped", () => {
@@ -93,5 +99,82 @@ describe("a project's name and icon in its configuration (ADR 0005)", () => {
     ]) {
       expect(read({ designsDir: "docs/designs", icon })._tag).toBe("Failure");
     }
+  });
+});
+
+describe("a configuration's code sources (ADR 0028)", () => {
+  it("reads the old application and folders as the repository's code source", () => {
+    expect(
+      codeOf({
+        designsDir: "docs/designs",
+        libraryDirs: ["packages/ui/src"],
+        resolveFrom: "apps/web",
+        stylesheets: ["apps/web/src/index.css"],
+      })
+    ).toEqual([
+      {
+        apps: ["apps/web"],
+        components: ["packages/ui/src"],
+        path: ".",
+        stylesheets: ["apps/web/src/index.css"],
+      },
+    ]);
+  });
+
+  it("reads a configuration that says nothing of the code as the repository's, with nothing in it", () => {
+    expect(codeOf({ designsDir: "docs/designs" })).toEqual([
+      { apps: [], components: [], path: ".", stylesheets: [] },
+    ]);
+  });
+
+  it("reads code as it is written, none for a project of designs only", () => {
+    const code = [
+      { apps: ["web"], components: [], path: "front", stylesheets: [] },
+    ];
+    expect(
+      codeOf({ code, designsDir: "docs/designs", resolveFrom: "old" })
+    ).toEqual(code);
+    expect(codeOf({ code: [], designsDir: "docs/designs" })).toEqual([]);
+  });
+});
+
+describe("a project's code, from the repository's root (ADR 0028)", () => {
+  const settings = {
+    code: [
+      {
+        apps: ["apps/web", "apps/admin"],
+        components: ["packages/ui/src"],
+        path: ".",
+        stylesheets: ["apps/web/src/index.css", "@acme/ui/styles.css"],
+      },
+      {
+        apps: ["."],
+        components: ["src/components"],
+        path: "tools/site",
+        stylesheets: ["src/site.css"],
+      },
+    ],
+  };
+
+  it("names every application, the main one first", () => {
+    expect(applicationsOf(settings)).toEqual([
+      "apps/web",
+      "apps/admin",
+      "tools/site",
+    ]);
+    expect(mainApplication(settings)).toBe("apps/web");
+    expect(mainApplication({ code: [] })).toBeUndefined();
+  });
+
+  it("names every component folder and stylesheet, a package's as it is", () => {
+    expect(componentDirsOf(settings)).toEqual([
+      "packages/ui/src",
+      "tools/site/src/components",
+    ]);
+    expect(codeStylesheetsOf(settings)).toEqual([
+      "apps/web/src/index.css",
+      "@acme/ui/styles.css",
+      "tools/site/src/site.css",
+    ]);
   });
 });

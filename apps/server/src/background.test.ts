@@ -1,6 +1,7 @@
 import path from "node:path";
 import { assert, describe, it as test } from "@effect/vitest";
 import { isWholeDocument } from "@ultrapaint/contracts/document";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Stream } from "effect";
 import { OpenProject } from "./project.ts";
 import { DesignSystemSyncService } from "./services/design-system-sync.ts";
@@ -90,7 +91,7 @@ describe("the sync plan", () => {
           path.join(repo, "designs/package.json"),
           '{ "name": "designs", "dependencies": { "react": "19" } }\n'
         );
-        yield* reopen({ libraryDirs: ["ui"] });
+        yield* reopen({ code: [{ ...REPOSITORY_CODE, components: ["ui"] }] });
         assert.isTrue((yield* sync.plan).facts.app);
       }).pipe(
         Effect.provide(

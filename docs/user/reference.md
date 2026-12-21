@@ -47,7 +47,7 @@ The agent's own slash commands are listed after these.
 | The ⚠ beside the project's name | Save the settings to `ultrapaint.config.json` |
 | A ⚠ on **Design system** and **Problems** on the rail | Something in the design system needs fixing: a step Sync waits on (settings to fix, drift to describe, Figma tokens to take), a file that doesn't read, or what `DESIGN.md`'s linter warns of |
 | **Settings** › **Design system** › **Ignored problems** | The warnings ignored for you or for the project, with **Show again** |
-| **Settings** › **Repository** | Where the repository, the designs and your code are; **Write a PNG of every page** |
+| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Save a PNG of every design**; your code, its applications and component folders; the references agents read, added with **Add source** |
 | **Settings** › **Design system** | The design system and `DESIGN.md`, with an agent to set them up or update them; the stylesheets Sync reads and writes |
 | **Settings** › **Preferences** | The editor's **Theme**, your **Display name** (for comments when git has none), the **Send key**, and **Keep findings** |
 | **Settings** › **Agents** | In the desktop app, **On this computer**; **New chats** (the agent, model, effort and permissions a chat starts with), **Review**, and **Design skills** |
@@ -63,9 +63,8 @@ The agent's own slash commands are listed after these.
 | Field | What it is |
 |---|---|
 | `designsDir` | Where the pages are (`docs/designs`) |
-| `resolveFrom` | The package your application is (`front`), for its stylesheets' imports; a hint for agents that implement |
-| `libraryDirs` | Optional: where your components are (`front/src/components`), a hint for agents that implement |
-| `stylesheets` | The stylesheets that set up your design system, whose tokens Sync reads and writes (`src/index.css`; a package's as you import it, `@acme/ui/styles.css`). A file written before them names them in `hostCss`, which is still read and is replaced by `stylesheets` the next time the settings are saved |
+| `id` | The project's id (`p_` and twelve letters and digits), written on the first save; your references for the project are kept under it in your folder, never in this file |
+| `code` | The project's code, empty for a project of designs only. Each entry is a folder of the repository (`path`, `.` the repository itself) with its `apps` (the packages your applications are, the first the main one: its stylesheets' imports resolve from it), the `components` folders agents that implement look in, and the `stylesheets` that set up your design system, whose tokens Sync reads and writes (`src/index.css`; a package's as you import it, `@acme/ui/styles.css`), each from the entry's folder. A file written before names them in `resolveFrom`, `libraryDirs`, `stylesheets` and `hostCss`, which are still read and are replaced by `code` the next time the settings are saved |
 | `styleSystem` | What the tokens are written in: `tailwind-v4` (the default, and the only one today) |
 | `codeTokens` | `auto` to write a token changed in the design to the code at once; `manual` (the default) leaves it waiting in Sync for an export |
 | `ignoredProblems` | The warnings the team left as they are in **Problems**, by id; written by **Ignore for the project** and **Show again**, not by hand |

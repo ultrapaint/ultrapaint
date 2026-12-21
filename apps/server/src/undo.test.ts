@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Conflict } from "@ultrapaint/contracts/errors";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
   Context,
   Deferred,
@@ -201,10 +202,10 @@ const journalIn = (repo: string) =>
     Layer.provide(
       Layer.mergeAll(
         RepoPaths.layer({
+          code: [REPOSITORY_CODE],
           designsDir: "designs",
-          libraryDirs: [],
+          references: [],
           repoPath: repo,
-          stylesheets: [],
         }),
         EventBus.layer
       )

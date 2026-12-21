@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { UltrapaintRpcs } from "@ultrapaint/contracts/rpc";
 import type { Settings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import type { Thread, ThreadItem } from "@ultrapaint/contracts/threads";
 import {
   Context,
@@ -237,10 +238,10 @@ export const makeTestServer = (
             port,
             repo,
             settings: {
+              code: [REPOSITORY_CODE],
               designsDir: "designs",
-              libraryDirs: [],
+              references: [],
               repoPath: repo,
-              stylesheets: [],
             } satisfies Settings,
           };
         })

@@ -1,23 +1,35 @@
 import {
+  codeOf,
   type ProjectConfig,
   type Settings,
-  stylesheetsOf,
 } from "@ultrapaint/contracts/settings";
 import type { Path } from "effect";
 import { toPosix } from "../hash.ts";
 
-/** Resolves what a configuration file says against the directory it lives in. */
+/**
+ * Resolves what a configuration file says against the directory it lives in. The code it named
+ * in the old form is read as the repository's code source (ADR 0028); the references are the
+ * person's, from their layer, never the file's.
+ */
 export const toSettings = (
   path: Path.Path,
   config: ProjectConfig,
   baseDir: string
 ): Settings => {
-  const { $schema: _schema, hostCss: _hostCss, repoPath, ...rest } = config;
+  const {
+    $schema: _schema,
+    hostCss: _hostCss,
+    libraryDirs: _libraryDirs,
+    resolveFrom: _resolveFrom,
+    stylesheets: _stylesheets,
+    repoPath,
+    ...rest
+  } = config;
   return {
     ...rest,
-    libraryDirs: config.libraryDirs ?? [],
+    code: codeOf(config),
+    references: [],
     repoPath: path.resolve(baseDir, repoPath ?? "."),
-    stylesheets: stylesheetsOf(config),
   };
 };
 
@@ -31,7 +43,7 @@ export const toConfig = (
   baseDir: string,
   options: { readonly relative: boolean; readonly schema?: string | undefined }
 ): ProjectConfig => {
-  const { repoPath, ...rest } = settings;
+  const { references: _references, repoPath, ...rest } = settings;
   const relative = toPosix(path.relative(baseDir, repoPath));
   let written: string | undefined = repoPath;
   if (options.relative) {

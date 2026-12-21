@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert, describe } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Option, Stream } from "effect";
 import { eachTest } from "./testing/each-test.ts";
 import { nextEvent, TestEnv } from "./testing/harness.ts";
@@ -22,7 +23,15 @@ const Themed = ProjectRpc({
       '{ "name": "designs", "dependencies": { "react": "19" } }\n',
     "styles/app.css": THEME,
   },
-  settings: { libraryDirs: ["ui"], stylesheets: ["styles/app.css"] },
+  settings: {
+    code: [
+      {
+        ...REPOSITORY_CODE,
+        components: ["ui"],
+        stylesheets: ["styles/app.css"],
+      },
+    ],
+  },
 });
 
 describe("DESIGN.md (ADR 0014)", () => {

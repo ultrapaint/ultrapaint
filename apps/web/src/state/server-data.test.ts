@@ -10,6 +10,7 @@ import type { CanvasLayout, Page, PageList } from "@ultrapaint/contracts/pages";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import type { HistoryPoint, PointView } from "@ultrapaint/contracts/snapshots";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { emptyDrift, type SyncPlan } from "@ultrapaint/contracts/sync";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,10 +38,10 @@ vi.mock(
 );
 
 const settings: Settings = {
+  code: [REPOSITORY_CODE],
   designsDir: "designs",
-  libraryDirs: [],
+  references: [],
   repoPath: "/work/shop",
-  stylesheets: [],
 };
 
 const page = (id: string, name: string): Page => ({
@@ -129,7 +130,7 @@ const server = { v: 1 };
 const info = (): ProjectInfo => ({
   configured: true,
   name: `shop ${server.v}`,
-  settings: { ...settings, libraryDirs: [`src/v${server.v}`] },
+  settings: { ...settings, designsDir: `designs-v${server.v}` },
   storage: { mode: "managed" },
 });
 
@@ -194,7 +195,7 @@ const held = () => ({
   layout: useEditor.getState().layout.frames["home.page.json"]?.x,
   pages: useProject.getState().pages.map((p) => p.name),
   project: useProject.getState().info.name,
-  settings: useProject.getState().settings?.libraryDirs,
+  settings: useProject.getState().settings?.designsDir,
   setup: useDesignSystemSetup.getState().setup?.updatedAt,
   skills: useSkills.getState().installed[0],
   sync: useSync.getState().plan?.at,
@@ -213,7 +214,7 @@ const heldAt = (v: number) => ({
   layout: 100 * v,
   pages: [`Home ${v}`],
   project: `shop ${v}`,
-  settings: [`src/v${v}`],
+  settings: `designs-v${v}`,
   setup: v,
   skills: `skills ${v}`,
   sync: v,
@@ -335,9 +336,9 @@ describe("following the server", () => {
     // Someone else changed the configuration file's components' directories: the same project.
     fakeApi.emit("project", {
       ...info(),
-      settings: { ...settings, libraryDirs: ["src/ui"] },
+      settings: { ...settings, designsDir: "pages" },
     });
-    expect(useProject.getState().settings?.libraryDirs).toEqual(["src/ui"]);
+    expect(useProject.getState().settings?.designsDir).toBe("pages");
     expect(fakeApi.calls).not.toContainEqual(
       expect.objectContaining({ method: "project.info" })
     );

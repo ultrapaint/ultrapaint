@@ -10,6 +10,11 @@ import {
   type SettingsValidation,
 } from "@ultrapaint/contracts/settings";
 import {
+  type CodeSource,
+  inCode,
+  type Reference,
+} from "@ultrapaint/contracts/sources";
+import {
   Context,
   Effect,
   Exit,
@@ -25,9 +30,16 @@ import {
 } from "effect";
 import { AppLog } from "../app-log.ts";
 import { makeWriteAtomic } from "../atomic-write.ts";
+import { ServerConfig } from "../config.ts";
 import { makeExists } from "../fs-exists.ts";
 import { configText, toConfig, toSettings } from "./project-config.ts";
 import { Storage } from "./storage.ts";
+import {
+  makeYourLayer,
+  newProjectId,
+  opensHome,
+  readableReferences,
+} from "./your-layer.ts";
 
 const ConfigJson = Schema.fromJsonString(ProjectConfig);
 const decodeConfig = Schema.decodeUnknownEffect(ConfigJson);
@@ -78,6 +90,11 @@ export class SettingsService extends Context.Service<
     /** Whether the settings in force are detected ones nobody has saved. */
     readonly detected: Effect.Effect<boolean>;
     readonly get: Effect.Effect<Settings | null>;
+    /**
+     * The references chats are given now (ADR 0028): those that are on, none relative or opening
+     * the home. The briefing tells them and the sandbox opens them from this one list.
+     */
+    readonly readableReferences: Effect.Effect<readonly Reference[]>;
     /** Saves an unsaved session to a new configuration file and keeps saving from then on. */
     readonly persist: (
       input: PersistInput
@@ -101,6 +118,8 @@ export class SettingsService extends Context.Service<
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const log = yield* AppLog;
+      const { machine, userDir } = yield* ServerConfig;
+      const yours = makeYourLayer(fs, path, userDir);
       const layerScope = yield* Effect.scope;
       const writeAtomic = makeWriteAtomic(fs, path);
       const external = yield* PubSub.unbounded<Settings>();
@@ -142,12 +161,49 @@ export class SettingsService extends Context.Service<
       let lastText: string | null = null;
       let schemaRef: string | undefined;
 
+      /**
+       * The settings with the person's references over them (ADR 0028). A layer that cannot be
+       * read costs the references, never the project, and says so in the log.
+       */
+      const withYours = Effect.fnUntraced(function* (settings: Settings) {
+        // A layer the person broke by hand costs them their references, never the project.
+        const references = yield* yours
+          .references(settings.id)
+          .pipe(
+            Effect.catch((error) =>
+              Effect.as(
+                log.log(
+                  "server",
+                  "warn",
+                  `ignoring your references for ${settings.id}: ${error.message}`
+                ),
+                [] as Settings["references"]
+              )
+            )
+          );
+        return { ...settings, references };
+      });
+
       const read = Effect.fnUntraced(function* (file: SettingsFile) {
         const text = yield* fs.readFileString(file.path);
         const config = yield* decodeConfig(text);
         lastText = text;
         schemaRef = config.$schema;
-        return toSettings(path, config, file.baseDir);
+        return yield* withYours(toSettings(path, config, file.baseDir));
+      });
+
+      /**
+       * Settings as they are saved: with the project's id, made on its first save (ADR 0028), and
+       * the person's references kept in their layer under it.
+       */
+      const saved = Effect.fnUntraced(function* (settings: Settings) {
+        const id = settings.id ?? (yield* newProjectId);
+        yield* yours.keep(id, settings.references);
+        return {
+          ...settings,
+          id,
+          repoPath: path.resolve(settings.repoPath),
+        } satisfies Settings;
       });
 
       const writeFile = Effect.fnUntraced(function* (
@@ -302,6 +358,68 @@ export class SettingsService extends Context.Service<
       }
 
       // ---- validation ----
+      /**
+       * Why a reference folder cannot be given to chats (ADR 0028): it must be a folder of this
+       * computer, and never the person's home or a folder around it, which would open all of it.
+       */
+      /** A folder as the file system finds it; as written when it cannot say. */
+      const realOr = (folder: string) =>
+        fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
+
+      const referenceProblems = Effect.fnUntraced(function* (folder: string) {
+        if (!path.isAbsolute(folder)) {
+          return [`Reference folder must be absolute: ${folder}`];
+        }
+        if (opensHome(path, machine.home, folder)) {
+          return [
+            `Reference folder would open your whole home folder: ${folder}`,
+          ];
+        }
+        const resolved = path.resolve(folder);
+        if (!(yield* exists(resolved))) {
+          return [`Reference folder does not exist: ${folder}`];
+        }
+        // A link to the home, or to a folder around it, opens it just as well.
+        const real = yield* realOr(resolved);
+        if (opensHome(path, yield* realOr(machine.home), real)) {
+          return [
+            `Reference folder would open your whole home folder: ${folder}`,
+          ];
+        }
+        return [];
+      });
+
+      /**
+       * The code is optional, and so is an application: the pages draw Ultrapaint's own
+       * components, and a folder with no package.json is designed in as it is (ADR 0007).
+       * One named must be a package.
+       */
+      const codeProblems = Effect.fnUntraced(function* (
+        repo: string,
+        code: CodeSource
+      ) {
+        const folder = path.join(repo, code.path);
+        if (!(yield* exists(folder))) {
+          return [`Code folder does not exist: ${code.path}`];
+        }
+        const problems: string[] = [];
+        for (const app of code.apps) {
+          if (!(yield* exists(path.join(folder, app, "package.json")))) {
+            problems.push(
+              `Application has no package.json: ${inCode(code, app)}`
+            );
+          }
+        }
+        for (const dir of code.components) {
+          if (!(yield* exists(path.join(folder, dir)))) {
+            problems.push(
+              `Component directory does not exist: ${inCode(code, dir)}`
+            );
+          }
+        }
+        return problems;
+      });
+
       const validate = Effect.fn("SettingsService.validate")(function* (
         settings: Settings,
         /** Detected settings' designs directory is made by the first change (ADR 0007). */
@@ -324,20 +442,11 @@ export class SettingsService extends Context.Service<
             `Designs directory does not exist: ${settings.designsDir}`
           );
         }
-        // An application is optional: the pages draw Ultrapaint's own components, and a folder
-        // with no package.json is designed in as it is (ADR 0007). One named must be a package.
-        if (settings.resolveFrom !== undefined) {
-          const anchor = path.join(repo, settings.resolveFrom, "package.json");
-          if (!(yield* exists(anchor))) {
-            problems.push(
-              `Application has no package.json: ${settings.resolveFrom}`
-            );
-          }
+        for (const code of settings.code) {
+          problems.push(...(yield* codeProblems(repo, code)));
         }
-        for (const dir of settings.libraryDirs) {
-          if (!(yield* exists(path.join(repo, dir)))) {
-            problems.push(`Component directory does not exist: ${dir}`);
-          }
+        for (const reference of settings.references) {
+          problems.push(...(yield* referenceProblems(reference.path)));
         }
         return {
           ok: problems.length === 0,
@@ -346,8 +455,11 @@ export class SettingsService extends Context.Service<
       });
 
       const store = Effect.fnUntraced(function* (settings: Settings) {
-        const next = { ...settings, repoPath: path.resolve(settings.repoPath) };
         const file = yield* settingsFile;
+        // Kept only in memory, nothing of the project is written: neither its id nor the layer.
+        const next = file
+          ? yield* Effect.orDie(saved(settings))
+          : { ...settings, repoPath: path.resolve(settings.repoPath) };
         if (file) {
           yield* write(file, next);
         }
@@ -446,6 +558,14 @@ export class SettingsService extends Context.Service<
         if (!validation.ok) {
           return { validation } satisfies PersistResult;
         }
+        const kept = yield* saved(input.settings).pipe(
+          Effect.mapError(
+            (error) =>
+              new Conflict({
+                message: `Couldn’t keep your references: ${error.message}`,
+              })
+          )
+        );
         // Written first: a folder that refuses the file leaves the session as it was.
         yield* writeFile(
           {
@@ -453,7 +573,7 @@ export class SettingsService extends Context.Service<
             path: configPath,
             relative: true,
           },
-          { ...input.settings, repoPath: path.resolve(input.settings.repoPath) }
+          kept
         ).pipe(
           Effect.mapError(
             (error) =>
@@ -464,10 +584,7 @@ export class SettingsService extends Context.Service<
         );
         yield* storage.promote(configPath);
         // The file holds them already: in force, not written a second time.
-        yield* Ref.set(current, {
-          ...input.settings,
-          repoPath: path.resolve(input.settings.repoPath),
-        });
+        yield* Ref.set(current, kept);
         detected = false;
         const file = yield* settingsFile;
         if (file) {
@@ -532,6 +649,9 @@ export class SettingsService extends Context.Service<
         detected: Effect.sync(() => detected),
         get: Ref.get(current),
         persist,
+        readableReferences: Effect.map(Ref.get(current), (settings) =>
+          readableReferences(path, machine.home, settings?.references ?? [])
+        ),
         renameConfig,
         set,
         validate,

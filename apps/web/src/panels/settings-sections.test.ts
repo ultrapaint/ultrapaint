@@ -44,6 +44,13 @@ describe("the settings' search", () => {
     ).not.toContain("node");
   });
 
+  it("finds the project's references and its file in Sources", () => {
+    const [found] = searchSettings("references");
+    expect(found?.id).toBe("references");
+    expect(found?.section).toBe("sources");
+    expect(searchSettings("config").map((e) => e.id)).toContain("project-file");
+  });
+
   it("finds nothing for nothing typed", () => {
     expect(searchSettings("  ")).toEqual([]);
   });
@@ -69,6 +76,7 @@ describe("the settings' search", () => {
 describe("a section's name", () => {
   it("takes the earlier Preferences to General, and refuses one that doesn't exist", () => {
     expect(sectionNamed("editor")).toBe("general");
+    expect(sectionNamed("repository")).toBe("sources");
     expect(sectionNamed("review")).toBe("review");
     expect(sectionNamed("nowhere")).toBeNull();
   });

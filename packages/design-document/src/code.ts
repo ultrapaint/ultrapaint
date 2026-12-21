@@ -38,6 +38,7 @@ import type {
   ClassWriter,
   Declarations,
 } from "@ultrapaint/contracts/node-style";
+import { type CodeSource, inCode } from "@ultrapaint/contracts/sources";
 import { placementOf } from "./app-components.ts";
 import {
   type Breakpoint,
@@ -168,19 +169,31 @@ const FIRST_UPPER_RE = /^[A-Z]/;
  * alias Vite and shadcn applications set up; `@/components/ui` without one. A sketch, as the
  * whole Code tab is: the implementing agent finds where the application's components are.
  */
+/** Inside the application, from its folder; elsewhere, from the repository's root. */
+const fromApplication = (
+  source: CodeSource,
+  app: string | undefined,
+  dir: string
+): string => {
+  if (app === ".") {
+    return dir;
+  }
+  if (app !== undefined && dir.startsWith(`${app}/`)) {
+    return dir.slice(app.length + 1);
+  }
+  return inCode(source, dir);
+};
+
 export const componentsImportBase = (settings: {
-  readonly libraryDirs: readonly string[];
-  readonly resolveFrom?: string | undefined;
+  readonly code: readonly CodeSource[];
 }): string => {
-  const [dir] = settings.libraryDirs;
-  if (dir === undefined) {
+  const source = settings.code.find((code) => code.components.length > 0);
+  const dir = source?.components[0];
+  if (source === undefined || dir === undefined) {
     return DEFAULT_COMPONENTS_FROM;
   }
-  const app = settings.resolveFrom;
-  const inApp =
-    app !== undefined && dir.startsWith(`${app}/`)
-      ? dir.slice(app.length + 1)
-      : dir;
+  const [app] = source.apps;
+  const inApp = fromApplication(source, app, dir);
   const written = inApp.startsWith("src/") ? `@/${inApp.slice(4)}` : inApp;
   return `${written}/ui`;
 };

@@ -9,6 +9,7 @@
  * (`sync-engine.ts`) says what each value comes to and what the user's picks change.
  */
 import { BadRequest, type NotConfigured } from "@ultrapaint/contracts/errors";
+import { codeStylesheetsOf } from "@ultrapaint/contracts/sources";
 import type {
   MatchSource,
   SyncFacts,
@@ -188,7 +189,7 @@ export class DesignSystemSyncService extends Context.Service<
             }),
             designSystem: state.designSystem !== null,
             ...(latest && { figma: { id: latest.id, name: latest.name } }),
-            stylesheets: settings.stylesheets.length,
+            stylesheets: codeStylesheetsOf(settings).length,
             ...(codeTokens && { codeTokens }),
           };
           const baseline = latest ? yield* figmaBaselineOf(latest.name) : null;

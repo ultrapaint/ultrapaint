@@ -297,11 +297,16 @@ export class SetupService extends Context.Service<
           created: Object.keys(made.files),
           ...installed,
           settings: {
-            designsDir,
-            libraryDirs: [made.settings.libraryDir],
             // The application's package, the root's included: not the designs directory.
-            resolveFrom: made.settings.resolveFrom,
-            stylesheets: [made.settings.stylesheet],
+            code: [
+              {
+                apps: [made.settings.resolveFrom],
+                components: [made.settings.libraryDir],
+                path: ".",
+                stylesheets: [made.settings.stylesheet],
+              },
+            ],
+            designsDir,
           },
         } satisfies ScaffoldResult;
       });

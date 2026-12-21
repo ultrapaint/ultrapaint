@@ -63,6 +63,8 @@ export const makeAgentClient = Effect.fnUntraced(function* () {
     launch: {
       readonly agentName: string;
       readonly confine: (launch: AgentLaunch) => AgentLaunch;
+      /** Folders outside the repository the agent may read too: its references (ADR 0028). */
+      readonly reads?: readonly string[] | undefined;
       readonly writable?: string | undefined;
     }
   ): Effect.fn.Return<AcpHandlers, never, Scope.Scope> {
@@ -75,6 +77,33 @@ export const makeAgentClient = Effect.fnUntraced(function* () {
     }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)
     );
+    // A folder gone since it was added is kept as written: nothing in it can be read anyway.
+    const reads = yield* Effect.forEach(launch.reads ?? [], (folder) =>
+      fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder))
+    );
+    /**
+     * A file the agent may read: one of the repository, or, given by its absolute path, one in a
+     * folder it reads (ADR 0028), its links followed so none leads out of it.
+     */
+    const readable = (file: string) =>
+      paths.resolve(file).pipe(
+        Effect.catchTag("ForbiddenPath", (refused) =>
+          !path.isAbsolute(file) || reads.length === 0
+            ? Effect.fail(refused)
+            : fs.realPath(file).pipe(
+                // A file that is not there is judged as written; reading it then fails as missing.
+                Effect.orElseSucceed(() => path.resolve(file)),
+                Effect.flatMap((real) =>
+                  reads.some(
+                    (folder) =>
+                      real === folder || real.startsWith(`${folder}${path.sep}`)
+                  )
+                    ? Effect.succeed(real)
+                    : Effect.fail(refused)
+                )
+              )
+        )
+      );
     /** What a terminal printed, its tail, kept once the agent is done with it. */
     const keep = (terminalId: string) =>
       terminals.output(terminalId).pipe(
@@ -91,7 +120,7 @@ export const makeAgentClient = Effect.fnUntraced(function* () {
       onUpdate,
       readTextFile: Effect.fn("AgentClient.readTextFile")(
         function* (request) {
-          const abs = yield* paths.resolve(request.path);
+          const abs = yield* readable(request.path);
           const content = yield* fs.readFileString(abs).pipe(
             // The agent asked for a file that is not there: its to handle, as ACP names it.
             Effect.catchReason("PlatformError", "NotFound", () =>

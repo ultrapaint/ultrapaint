@@ -27,7 +27,7 @@ export type SectionId =
   | "chats"
   | "shortcuts"
   | "nameAndIcon"
-  | "repository"
+  | "sources"
   | "designSystem"
   | "review"
   | "skills"
@@ -62,7 +62,7 @@ export const SECTION_GROUPS: readonly {
     scope: "project",
     sections: [
       { icon: Shapes, id: "nameAndIcon", label: "Name and icon" },
-      { icon: FolderGit2, id: "repository", label: "Repository" },
+      { icon: FolderGit2, id: "sources", label: "Sources" },
       { icon: SwatchBook, id: "designSystem", label: "Design system" },
       { icon: MessageSquareCheck, id: "review", label: "Review" },
       { icon: BookOpen, id: "skills", label: "Skills" },
@@ -98,7 +98,10 @@ export const scopeOf = (id: SectionId): Scope =>
   "you";
 
 /** Names a link or an older version of the editor used for a section. */
-const FORMER: Record<string, SectionId> = { editor: "general" };
+const FORMER: Record<string, SectionId> = {
+  editor: "general",
+  repository: "sources",
+};
 
 /** The section a name in the URL or a caller means, if any. */
 export const sectionNamed = (name: string | undefined): SectionId | null => {
@@ -258,38 +261,45 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: "Icon",
   },
   {
-    id: "folder",
-    section: "repository",
-    terms: "path repository root",
-    title: "Folder",
+    id: "project-file",
+    section: "sources",
+    terms:
+      "ultrapaint.config.json config file commit share repository folder path root",
+    title: "Project file",
   },
   {
     id: "designs",
-    section: "repository",
+    section: "sources",
     terms: "designs directory pages canvases",
     title: "Designs",
   },
   {
     id: "page-pngs",
-    section: "repository",
+    section: "sources",
     terms: "png image diffs pull requests",
-    title: "Write a PNG of every design",
+    title: "Save a PNG of every design",
   },
   {
-    id: "application",
-    section: "repository",
-    terms: "package.json app resolve",
-    title: "Application",
+    id: "code",
+    section: "sources",
+    terms: "code repository application package.json app monorepo",
+    title: "Code",
   },
   {
     id: "components",
-    section: "repository",
+    section: "sources",
     terms: "component directories library",
     title: "Components",
   },
   {
+    id: "references",
+    section: "sources",
+    terms: "references folders inspiration screenshots agents read storage",
+    title: "References",
+  },
+  {
     id: "detect",
-    section: "repository",
+    section: "sources",
     terms: "detect again fill",
     title: "Detect again",
   },

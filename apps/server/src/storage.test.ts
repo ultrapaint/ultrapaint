@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
   ConfigProvider,
   Effect,
@@ -32,6 +33,8 @@ import {
   TestEnv,
 } from "./testing/harness.ts";
 import { waitFor } from "./testing/wait-for.ts";
+
+const PROJECT_ID_RE = /^p_[a-z0-9]{12}$/;
 
 /** Why a block runs on the real clock: what it waits for is the configuration file's watch. */
 const CONFIG_WATCH =
@@ -490,7 +493,7 @@ eachTest(Shared, { realClock: CONFIG_WATCH })(
         const { client, repo } = yield* TestEnv;
         const { settings } = yield* client["project.info"]();
         assert.strictEqual(settings?.repoPath, repo);
-        assert.deepStrictEqual(settings?.libraryDirs, []);
+        assert.deepStrictEqual(settings?.code, [REPOSITORY_CODE]);
         const info = yield* client["project.info"]();
         assert.strictEqual(info.storage.mode, "file");
       })
@@ -696,11 +699,11 @@ describe("an unsaved session in a directory the command lends", () => {
       const sessionDir = yield* tempDir;
       const storage: StorageTarget = { mode: "ephemeral", sessionDir };
       const settings = {
+        code: [REPOSITORY_CODE],
         codeTokens: "auto" as const,
         designsDir: "designs",
-        libraryDirs: [],
+        references: [],
         repoPath: repo,
-        stylesheets: [],
       };
 
       const first = yield* Effect.scoped(
@@ -722,7 +725,9 @@ describe("an unsaved session in a directory the command lends", () => {
           Effect.provide(settingsOf(repo, storage))
         )
       );
-      assert.deepStrictEqual(again, settings);
+      // The first save gave the project its id, which it keeps (ADR 0028).
+      assert.match(again?.id ?? "", PROJECT_ID_RE);
+      assert.deepStrictEqual(again, { ...settings, id: again?.id });
       // The directory is the command's: stopping the server leaves it.
       assert.isTrue(yield* fs.exists(sessionDir));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
@@ -736,10 +741,10 @@ describe("an unsaved session in a directory the command lends", () => {
       const sessionDir = yield* tempDir;
       const services = settingsOf(repo, { mode: "ephemeral", sessionDir });
       const settings = {
+        code: [REPOSITORY_CODE],
         designsDir: "designs",
-        libraryDirs: [],
+        references: [],
         repoPath: repo,
-        stylesheets: [],
       };
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -748,7 +753,7 @@ describe("an unsaved session in a directory the command lends", () => {
           // components directory that is not there is a mistake.
           const missing = yield* service.adopt({
             ...settings,
-            libraryDirs: ["src/missing"],
+            code: [{ ...REPOSITORY_CODE, components: ["src/missing"] }],
           });
           assert.isFalse(missing.ok);
           assert.isNull(yield* service.get);
@@ -791,10 +796,10 @@ describe("an unsaved session in a directory the command lends", () => {
             FigmaBaseline.layer.pipe(
               Layer.provide(
                 RepoPaths.layer({
+                  code: [REPOSITORY_CODE],
                   designsDir: "designs",
-                  libraryDirs: [],
+                  references: [],
                   repoPath: repo,
-                  stylesheets: [],
                 })
               ),
               Layer.provideMerge(
@@ -891,7 +896,7 @@ describe("the stylesheets of a configuration file (ADR 0013)", () => {
     });
 
   it.effect(
-    "reads the old hostCss from the repository's root and saves it as stylesheets",
+    "reads the old hostCss from the repository's root and saves it as the code's stylesheets",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -902,7 +907,7 @@ describe("the stylesheets of a configuration file (ADR 0013)", () => {
           Effect.gen(function* () {
             const service = yield* SettingsService;
             const settings = yield* service.get;
-            assert.deepStrictEqual(settings?.stylesheets, [
+            assert.deepStrictEqual(settings?.code[0]?.stylesheets, [
               "src/index.css",
               "@acme/ui/styles.css",
             ]);
@@ -913,11 +918,12 @@ describe("the stylesheets of a configuration file (ADR 0013)", () => {
           }).pipe(Effect.provide(services))
         );
         const saved = JSON.parse(yield* fs.readFileString(configPath));
-        assert.deepStrictEqual(saved.stylesheets, [
+        assert.deepStrictEqual(saved.code[0].stylesheets, [
           "src/index.css",
           "@acme/ui/styles.css",
         ]);
         assert.notProperty(saved, "hostCss");
+        assert.notProperty(saved, "stylesheets");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   );
 });

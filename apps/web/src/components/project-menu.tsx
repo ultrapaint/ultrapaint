@@ -27,7 +27,7 @@ import { ProjectIcon } from "./project-icon.tsx";
 import { canAddRemoteProjects } from "./remote-project-dialog.tsx";
 
 /** What the system's file manager is called where the editor runs. */
-const fileManager = () => {
+export const fileManager = () => {
   if (isMac) {
     return "Finder";
   }

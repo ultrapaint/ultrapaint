@@ -1,6 +1,7 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { mapTokens, tokenOf } from "@ultrapaint/contracts/token-table";
 import {
   Context,
@@ -42,7 +43,10 @@ describe("the design system written", () => {
     () =>
       withProject({
         files: { "styles/app.css": THEME },
-        settings: { codeTokens: "auto", stylesheets: ["styles/app.css"] },
+        settings: {
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+          codeTokens: "auto",
+        },
       })(
         Effect.gen(function* () {
           yield* inProject(
@@ -68,7 +72,9 @@ describe("the design system written", () => {
       withProject({
         fileSystem: gatedFileSystem,
         files: { "styles/app.css": THEME },
-        settings: { stylesheets: ["styles/app.css"] },
+        settings: {
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+        },
       })(
         Effect.gen(function* () {
           const service = inProject(Effect.map(DesignSystemService, (d) => d));

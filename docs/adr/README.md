@@ -33,3 +33,4 @@ is in `.agents/skills/up/DECISIONS.md` ("Writing an ADR").
 | [0025](0025-a-figma-file-is-imported-as-design-documents.md) | A Figma file is imported by fixed rules, and its components are mapped by an agent |
 | [0026](0026-work-lands-through-a-pull-request-from-a-worktree.md) | Work lands through a pull request from a worktree of its own |
 | [0027](0027-a-vector-is-svg-paths-in-the-document.md) | A vector is SVG paths in the document, drawn, edited and combined by the editor |
+| [0028](0028-sources-and-storages.md) | The project's designs, code and references are sources, each kept by a storage provider |

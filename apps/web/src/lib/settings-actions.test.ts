@@ -6,6 +6,10 @@ import type {
   SettingsValidation,
 } from "@ultrapaint/contracts/settings";
 import type { SetupSuggestions } from "@ultrapaint/contracts/setup";
+import {
+  componentDirsOf,
+  REPOSITORY_CODE,
+} from "@ultrapaint/contracts/sources";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useProject } from "../state/project.ts";
 import { caughtUp, followServer } from "../state/server-data.ts";
@@ -26,10 +30,10 @@ vi.mock(
 const REPO = "/work/shop";
 
 const running: Settings = {
+  code: [REPOSITORY_CODE],
   designsDir: "designs",
-  libraryDirs: [],
+  references: [],
   repoPath: REPO,
-  stylesheets: [],
 };
 
 const openInfo = (storage: ProjectInfo["storage"]): ProjectInfo => ({
@@ -108,7 +112,7 @@ describe("detecting", () => {
     expect(draft.pagePngs).toBe(true);
     expect(draft.codeTokens).toBe("auto");
     expect(draft.designsDir).toBe("docs/designs");
-    expect(draft.libraryDirs).toEqual(["src/ui"]);
+    expect(componentDirsOf(draft)).toEqual(["src/ui"]);
     expect(fakeApi.calls[0]?.input).toEqual({ repoPath: REPO });
   });
 });
@@ -118,10 +122,11 @@ describe("saving the settings", () => {
     const detection = await detect(REPO, { keepDesignsDir: true });
     const next = detection.onto(running);
     expect(next.designsDir).toBe("designs");
-    expect(next.libraryDirs).toEqual(["src/ui"]);
+    expect(componentDirsOf(next)).toEqual(["src/ui"]);
     expect(await save(next)).toEqual([]);
     expect(useProject.getState().settings).toEqual(server.settings);
-    expect(useProject.getState().settings?.libraryDirs).toEqual(["src/ui"]);
+    const kept = useProject.getState().settings;
+    expect(kept && componentDirsOf(kept)).toEqual(["src/ui"]);
   });
 
   it("leaves the store holding what the server saved, when a switch changes one field", async () => {

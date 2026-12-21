@@ -20,10 +20,19 @@ const overTheWire = <S extends Schema.Codec<unknown, unknown>>(
 describe("contracts", () => {
   it("round-trips settings and leaves optional fields out", () => {
     const settings: Settings = {
+      code: [
+        { apps: ["apps/web"], components: [], path: ".", stylesheets: [] },
+      ],
       designsDir: "designs",
-      libraryDirs: [],
+      references: [
+        {
+          enabled: true,
+          path: "/home/ada/moodboards",
+          purpose: "The brand's photography",
+          storage: "folder",
+        },
+      ],
       repoPath: "/tmp/repo",
-      stylesheets: [],
     };
     expect(overTheWire(Settings, settings)).toEqual(settings);
   });
@@ -32,10 +41,20 @@ describe("contracts", () => {
     const decode = Schema.decodeUnknownSync(Settings);
     expect(() =>
       decode({
+        code: [],
         designsDir: "../outside",
-        libraryDirs: [],
+        references: [],
         repoPath: "/tmp/repo",
-        stylesheets: [],
+      })
+    ).toThrow();
+    expect(() =>
+      decode({
+        code: [
+          { apps: ["../other"], components: [], path: ".", stylesheets: [] },
+        ],
+        designsDir: "designs",
+        references: [],
+        repoPath: "/tmp/repo",
       })
     ).toThrow();
   });

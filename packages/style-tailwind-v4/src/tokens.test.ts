@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { isTokenName } from "@ultrapaint/contracts/token-table";
 import type { DesignSystemContext } from "@ultrapaint/framework-api/node";
 import { afterAll, describe, expect, it } from "vitest";
@@ -55,8 +56,8 @@ const project = (css = APP_CSS): DesignSystemContext => {
     root,
     settings: {
       ...defaultSettings(root),
+      code: [{ ...REPOSITORY_CODE, stylesheets: ["src/app.css"] }],
       designsDir: "designs",
-      stylesheets: ["src/app.css"],
     },
   };
 };
@@ -91,7 +92,10 @@ describe("reading Tailwind v4 tokens", () => {
     const app = project("");
     const ctx: DesignSystemContext = {
       ...app,
-      settings: { ...app.settings, stylesheets: ["@acme/ui/styles.css"] },
+      settings: {
+        ...app.settings,
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["@acme/ui/styles.css"] }],
+      },
     };
     installed(
       ctx,

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert } from "@effect/vitest";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import type { TokenComparison } from "@ultrapaint/contracts/sync";
 import { Effect, FileSystem } from "effect";
 import { eachTest } from "./testing/each-test.ts";
@@ -27,7 +28,15 @@ const Themed = ProjectRpc({
       '{ "name": "designs", "dependencies": { "react": "19" } }\n',
     "styles/app.css": THEME,
   },
-  settings: { libraryDirs: ["ui"], stylesheets: ["styles/app.css"] },
+  settings: {
+    code: [
+      {
+        ...REPOSITORY_CODE,
+        components: ["ui"],
+        stylesheets: ["styles/app.css"],
+      },
+    ],
+  },
 });
 
 eachTest(Themed)("the design-system sync", (it) => {
@@ -213,10 +222,15 @@ eachTest(Themed)("the design-system sync", (it) => {
         assert.include(made.created, "app/src/components/ui/button.tsx");
         assert.isFalse(made.installed);
         assert.deepStrictEqual(made.settings, {
+          code: [
+            {
+              apps: ["app"],
+              components: ["app/src/components"],
+              path: ".",
+              stylesheets: ["app/src/index.css"],
+            },
+          ],
           designsDir: "docs/designs",
-          libraryDirs: ["app/src/components"],
-          resolveFrom: "app",
-          stylesheets: ["app/src/index.css"],
         });
         assert.isTrue(yield* fs.exists(path.join(repo, "docs/designs")));
         const validation = yield* client["settings.set"]({

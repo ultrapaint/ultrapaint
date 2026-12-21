@@ -20,7 +20,7 @@ afterEach(() => {
   setPlatform(null);
   // Details opened the settings and wrote them into the URL: both closed again.
   useProject.getState().openSettings(false);
-  useProject.setState({ settingsSection: "repository" });
+  useProject.setState({ settingsSection: "sources" });
 });
 
 describe("the shell's notices", () => {
