@@ -1,0 +1,657 @@
+{
+  "root": {"type": "page", "id": "root", "align": "center", "crossAlign": "center", "fill": "#0b0b0c", "padding": 48, "children": [
+    {"type": "column", "id": "c_2dw9hm", "gap": 64, "padding": 48, "children": [
+      {"type": "column", "id": "c_xiia8k", "gap": 20, "children": [
+        {"type": "text", "id": "t_rz39za", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "The project row, in each state", "tracking": "0.02em", "weight": 400},
+        {"type": "column", "id": "c_bu3yz4", "gap": 8, "width": 692, "children": [
+          {"type": "text", "id": "t_7dbs5a", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A repository opened for the first time", "weight": 500},
+          {"type": "column", "id": "c_d5c0kx", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
+            {"type": "column", "id": "c_4ir1wq", "name": "Source · ultrapaint.config.json", "gap": 12, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+              {"type": "row", "id": "r_bxb510", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_cneiz6", "crossAlign": "center", "height": 20, "width": 16, "children": []},
+                {"type": "row", "id": "r_9ui3nb", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_meb7ni", "name": "file-cog", "alt": "", "height": 16, "src": "assets/icons/file-cog.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_sxjs7l", "gap": 2, "width": "fill", "children": [
+                  {"type": "row", "id": "r_gej8fv", "crossAlign": "center", "gap": 8, "children": [
+                    {"type": "text", "id": "t_0sdz4a", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint.config.json", "tracking": "0.02em", "weight": 400}
+                  ]},
+                  {"type": "text", "id": "t_5y2pec", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "maxWidth": 400, "role": "paragraph", "size": 12, "text": "Ultrapaint writes it here on your first change."},
+                  {"type": "text", "id": "t_2dbd18", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "~/code/acme"}
+                ]},
+                {"type": "row", "id": "r_9d2kgk", "align": "end", "crossAlign": "center", "gap": 12, "children": [
+                  {"type": "row", "id": "r_1eos8p", "crossAlign": "center", "gap": 6, "height": 28, "children": [
+                    {"type": "text", "id": "t_71x895", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Not saved yet"}
+                  ]},
+                  {"type": "instance", "id": "i_vn3olt", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                    {"type": "image", "id": "img_2cojw0", "name": "ellipsis", "alt": "", "height": 16, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 16}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"type": "column", "id": "c_ylr29m", "gap": 8, "width": 692, "children": [
+          {"type": "text", "id": "t_8ph55s", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Saved, not yet committed", "weight": 500},
+          {"type": "column", "id": "c_hljdtm", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
+            {"type": "column", "id": "c_80y6hp", "name": "Source · ultrapaint.config.json", "gap": 12, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+              {"type": "row", "id": "r_0tit4u", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_fwpb29", "crossAlign": "center", "height": 20, "width": 16, "children": []},
+                {"type": "row", "id": "r_migmuk", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_oiqo4b", "name": "file-cog", "alt": "", "height": 16, "src": "assets/icons/file-cog.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_33vihh", "gap": 2, "width": "fill", "children": [
+                  {"type": "row", "id": "r_lbx6lt", "crossAlign": "center", "gap": 8, "children": [
+                    {"type": "text", "id": "t_o0huzl", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint.config.json", "tracking": "0.02em", "weight": 400}
+                  ]},
+                  {"type": "text", "id": "t_3fl7vp", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "maxWidth": 400, "role": "paragraph", "size": 12, "text": "Commit it so everyone who clones acme gets this project."},
+                  {"type": "text", "id": "t_nu57o4", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "~/code/acme"}
+                ]},
+                {"type": "row", "id": "r_8ahnef", "align": "end", "crossAlign": "center", "gap": 12, "children": [
+                  {"type": "row", "id": "r_56xqj2", "crossAlign": "center", "gap": 6, "height": 28, "children": [
+                    {"type": "row", "id": "r_14cm35", "crossAlign": "center", "fill": "$color-warning", "height": 6, "radius": 999, "width": 6, "children": []},
+                    {"type": "text", "id": "t_o3nhsx", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Not committed"}
+                  ]},
+                  {"type": "instance", "id": "i_ylfs7a", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Show in Finder"},
+                  {"type": "instance", "id": "i_g1sik2", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                    {"type": "image", "id": "img_p3f9g8", "name": "ellipsis", "alt": "", "height": 16, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 16}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"type": "column", "id": "c_33csnf", "gap": 8, "width": 692, "children": [
+          {"type": "text", "id": "t_ozqqu8", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Committed", "weight": 500},
+          {"type": "column", "id": "c_tp7tbq", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
+            {"type": "column", "id": "c_dgr0sh", "name": "Source · ultrapaint.config.json", "gap": 12, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+              {"type": "row", "id": "r_zqep2p", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_pympp3", "crossAlign": "center", "height": 20, "width": 16, "children": []},
+                {"type": "row", "id": "r_238w1q", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_y212cd", "name": "file-cog", "alt": "", "height": 16, "src": "assets/icons/file-cog.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_ah0go1", "gap": 2, "width": "fill", "children": [
+                  {"type": "row", "id": "r_ccqfty", "crossAlign": "center", "gap": 8, "children": [
+                    {"type": "text", "id": "t_hu8ska", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint.config.json", "tracking": "0.02em", "weight": 400}
+                  ]},
+                  {"type": "text", "id": "t_a550et", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "maxWidth": 400, "role": "paragraph", "size": 12, "text": "Everyone who clones ultrapaint gets this project."},
+                  {"type": "text", "id": "t_tocu22", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "~/code/ultrapaint"}
+                ]},
+                {"type": "row", "id": "r_fn90ua", "align": "end", "crossAlign": "center", "gap": 12, "children": [
+                  {"type": "row", "id": "r_zxfmeb", "crossAlign": "center", "gap": 6, "height": 28, "children": [
+                    {"type": "row", "id": "r_5ty0jt", "crossAlign": "center", "fill": "$color-success", "height": 6, "radius": 999, "width": 6, "children": []},
+                    {"type": "text", "id": "t_nrbobx", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Committed"}
+                  ]},
+                  {"type": "instance", "id": "i_p90lkq", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Show in Finder"},
+                  {"type": "instance", "id": "i_vb4xak", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                    {"type": "image", "id": "img_lno4zc", "name": "ellipsis", "alt": "", "height": 16, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 16}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"type": "column", "id": "c_h0ndqb", "gap": 8, "width": 692, "children": [
+          {"type": "text", "id": "t_6wnsfo", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Committed, changed since", "weight": 500},
+          {"type": "column", "id": "c_r2f8nn", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
+            {"type": "column", "id": "c_rqgwtg", "name": "Source · ultrapaint.config.json", "gap": 12, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+              {"type": "row", "id": "r_wofnvc", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_sll90l", "crossAlign": "center", "height": 20, "width": 16, "children": []},
+                {"type": "row", "id": "r_e5vrwu", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_tkidzd", "name": "file-cog", "alt": "", "height": 16, "src": "assets/icons/file-cog.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_xxzour", "gap": 2, "width": "fill", "children": [
+                  {"type": "row", "id": "r_cys69z", "crossAlign": "center", "gap": 8, "children": [
+                    {"type": "text", "id": "t_99erfl", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint.config.json", "tracking": "0.02em", "weight": 400}
+                  ]},
+                  {"type": "text", "id": "t_bgljlk", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "maxWidth": 400, "role": "paragraph", "size": 12, "text": "People who clone ultrapaint get the version before your changes."},
+                  {"type": "text", "id": "t_yzoroj", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "~/code/ultrapaint"}
+                ]},
+                {"type": "row", "id": "r_3o3zas", "align": "end", "crossAlign": "center", "gap": 12, "children": [
+                  {"type": "row", "id": "r_esz5se", "crossAlign": "center", "gap": 6, "height": 28, "children": [
+                    {"type": "row", "id": "r_4osng1", "crossAlign": "center", "fill": "$color-warning", "height": 6, "radius": 999, "width": 6, "children": []},
+                    {"type": "text", "id": "t_zz4gdx", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Changes not committed"}
+                  ]},
+                  {"type": "instance", "id": "i_8mp819", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Show in Finder"},
+                  {"type": "instance", "id": "i_1o8nfp", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                    {"type": "image", "id": "img_pxdphc", "name": "ellipsis", "alt": "", "height": 16, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 16}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"type": "column", "id": "c_3y4c51", "gap": 8, "width": 692, "children": [
+          {"type": "text", "id": "t_dxxw81", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Designs kept on this computer", "weight": 500},
+          {"type": "column", "id": "c_bx03t4", "name": "Rows", "border": {"color": "$color-border", "style": "solid", "width": 1}, "radius": "$radius-lg", "width": "fill", "children": [
+            {"type": "column", "id": "c_t92icd", "name": "Source · ultrapaint.config.json", "gap": 12, "padding": {"bottom": 12, "left": 12, "right": 12, "top": 12}, "width": "fill", "children": [
+              {"type": "row", "id": "r_6u6ibj", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_q90jl2", "crossAlign": "center", "height": 20, "width": 16, "children": []},
+                {"type": "row", "id": "r_jjn7v5", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_mhf4q7", "name": "file-cog", "alt": "", "height": 16, "src": "assets/icons/file-cog.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_jcsy7x", "gap": 2, "width": "fill", "children": [
+                  {"type": "row", "id": "r_xal29l", "crossAlign": "center", "gap": 8, "children": [
+                    {"type": "text", "id": "t_ptjq75", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "ultrapaint.config.json", "tracking": "0.02em", "weight": 400}
+                  ]},
+                  {"type": "text", "id": "t_76hw2l", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "maxWidth": 400, "role": "paragraph", "size": 12, "text": "Move its designs to a repository to share it."},
+                  {"type": "text", "id": "t_zgmrgb", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "~/.ultrapaint/projects/storefront"}
+                ]},
+                {"type": "row", "id": "r_uvihcw", "align": "end", "crossAlign": "center", "gap": 12, "children": [
+                  {"type": "row", "id": "r_bfh8ny", "crossAlign": "center", "gap": 6, "height": 28, "children": [
+                    {"type": "text", "id": "t_ywvpt5", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "This computer only"}
+                  ]},
+                  {"type": "instance", "id": "i_vg10a1", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Show in Finder"},
+                  {"type": "instance", "id": "i_zbr954", "name": "More", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                    {"type": "image", "id": "img_e4sktc", "name": "ellipsis", "alt": "", "height": 16, "src": "assets/icons/ellipsis.svg", "tint": "$color-muted-foreground", "width": 16}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_s9gmnh", "gap": 16, "children": [
+        {"type": "text", "id": "t_ipichw", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Designs · Move… : storage, then place", "tracking": "0.02em", "weight": 400},
+        {"type": "row", "id": "r_c6l1u3", "crossAlign": "start", "gap": 48, "children": [
+          {"type": "column", "id": "c_ex299b", "name": "Move designs", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_n4owi8", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_o0957l", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Move designs", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_vbp4vc", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_jg5jte", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "text", "id": "t_xakudt", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Where should this project’s designs be saved? The project file moves with them."},
+            {"type": "column", "id": "c_vtg3zi", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_22beql", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "column", "id": "c_tlqvwh", "name": "Provider · Folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_64yihv", "name": "folder", "alt": "", "height": 20, "src": "assets/icons/folder.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_7a9zgr", "gap": 2, "children": [
+                    {"type": "text", "id": "t_kqz9n1", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder", "weight": 600},
+                    {"type": "text", "id": "t_qdi85g", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "On this computer, or in a repository."}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_73d9z4", "name": "Provider · GitHub", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "opacity": 0.55, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "row", "id": "r_dbk51q", "crossAlign": "center", "width": "fill", "children": [
+                    {"type": "image", "id": "img_r6ok1y", "name": "github", "alt": "", "height": 20, "src": "assets/icons/github.svg", "tint": "$color-foreground", "width": 20},
+                    {"type": "row", "id": "r_035wwm", "crossAlign": "center", "width": "fill", "children": []},
+                    {"type": "row", "id": "r_mfsdta", "name": "Badge", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 20, "padding": {"left": 7, "right": 7}, "radius": "$radius-sm", "children": [
+                      {"type": "text", "id": "t_m0ue31", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Later"}
+                    ]}
+                  ]},
+                  {"type": "column", "id": "c_rserw6", "gap": 2, "children": [
+                    {"type": "text", "id": "t_u417i9", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "GitHub", "weight": 600},
+                    {"type": "text", "id": "t_eaovxu", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A repository, synced for you."}
+                  ]}
+                ]}
+              ]},
+              {"type": "row", "id": "r_a8oxq0", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "column", "id": "c_e8u5qg", "name": "Provider · S3-compatible", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "opacity": 0.55, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "row", "id": "r_4cwad1", "crossAlign": "center", "width": "fill", "children": [
+                    {"type": "image", "id": "img_3wfdsm", "name": "cloud", "alt": "", "height": 20, "src": "assets/icons/cloud.svg", "tint": "$color-foreground", "width": 20},
+                    {"type": "row", "id": "r_2qxbdt", "crossAlign": "center", "width": "fill", "children": []},
+                    {"type": "row", "id": "r_kcwpnc", "name": "Badge", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 20, "padding": {"left": 7, "right": 7}, "radius": "$radius-sm", "children": [
+                      {"type": "text", "id": "t_4zkln4", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Later"}
+                    ]}
+                  ]},
+                  {"type": "column", "id": "c_uwrz87", "gap": 2, "children": [
+                    {"type": "text", "id": "t_zwm6ec", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "S3-compatible", "weight": 600},
+                    {"type": "text", "id": "t_elsacw", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A bucket, synced for you."}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_tu45mt", "name": "Provider · Ultrapaint account", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "opacity": 0.55, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "row", "id": "r_qkz8jr", "crossAlign": "center", "width": "fill", "children": [
+                    {"type": "image", "id": "img_5ax9uo", "name": "users", "alt": "", "height": 20, "src": "assets/icons/users.svg", "tint": "$color-foreground", "width": 20},
+                    {"type": "row", "id": "r_zhadde", "crossAlign": "center", "width": "fill", "children": []},
+                    {"type": "row", "id": "r_1fobkb", "name": "Badge", "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 20, "padding": {"left": 7, "right": 7}, "radius": "$radius-sm", "children": [
+                      {"type": "text", "id": "t_s2xunc", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Later"}
+                    ]}
+                  ]},
+                  {"type": "column", "id": "c_q67dmo", "gap": 2, "children": [
+                    {"type": "text", "id": "t_3wvt55", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Ultrapaint account", "weight": 600},
+                    {"type": "text", "id": "t_yfd2ve", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Saved on your account, for your team."}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"type": "row", "id": "r_jnxun6", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_u67l4d", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_we3ljh", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+            ]}
+          ]},
+          {"type": "column", "id": "c_d0iag1", "name": "Move designs to a folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_qctai9", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "instance", "id": "i_5q8srg", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_fxe7pp", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]},
+              {"type": "text", "id": "t_ddvo60", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Move designs to a folder", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_518cwo", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_8xdop3", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "column", "id": "c_dkczwz", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_gfg7xi", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder", "weight": 600},
+              {"type": "row", "id": "r_hh3e3o", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "row", "id": "r_svkn5j", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                  {"type": "text", "id": "t_5o6nz5", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "~/code/storefront/docs/designs", "width": "fill"}
+                ]},
+                {"type": "instance", "id": "i_6sfnxg", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Choose…"}
+              ]},
+              {"type": "row", "id": "r_gg0rp2", "crossAlign": "center", "gap": 6, "children": [
+                {"type": "row", "id": "r_dy47uy", "crossAlign": "center", "fill": "$color-success", "height": 6, "radius": 999, "width": 6, "children": []},
+                {"type": "text", "id": "t_ciehuz", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "In the storefront repository"}
+              ]}
+            ]},
+            {"type": "row", "id": "r_msfp2b", "crossAlign": "start", "fill": "$color-muted", "gap": 8, "padding": 10, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "image", "id": "img_9wn90c", "name": "users", "alt": "", "height": 14, "src": "assets/icons/users.svg", "tint": "$color-muted-foreground", "width": 14},
+              {"type": "text", "id": "t_dxld4w", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Everyone who clones storefront gets this project once you commit it. Sources marked Only you stay yours.", "width": "fill"}
+            ]},
+            {"type": "row", "id": "r_0xya76", "name": "Option · Move the 12 designs", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+              {"type": "row", "id": "r_wqb5ox", "crossAlign": "center", "height": 20, "children": [
+                {"type": "row", "id": "r_skdzjj", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 4, "width": 16, "children": [
+                  {"type": "image", "id": "img_p8xtdp", "name": "check", "alt": "", "height": 12, "src": "assets/icons/check.svg", "tint": "$color-primary-foreground", "width": 12}
+                ]}
+              ]},
+              {"type": "column", "id": "c_fn9kj8", "gap": 2, "width": "fill", "children": [
+                {"type": "text", "id": "t_0evzda", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Move the 12 designs", "weight": 600},
+                {"type": "text", "id": "t_h8fsq8", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "From ~/.ultrapaint/projects/storefront. The old folder is kept until you remove it."}
+              ]}
+            ]},
+            {"type": "row", "id": "r_4mwpyu", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_bocp2t", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_jxd49o", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"},
+              {"type": "instance", "id": "i_u7iri2", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "default", "size": "sm"}, "radius": "$radius-md", "text": "Move designs"}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_ccpbs7", "gap": 16, "children": [
+        {"type": "text", "id": "t_gvvlse", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Code · Add source : storage, then place and what it holds", "tracking": "0.02em", "weight": 400},
+        {"type": "row", "id": "r_03lt10", "crossAlign": "start", "gap": 48, "children": [
+          {"type": "column", "id": "c_sy6ggb", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_qnzsti", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_uzexst", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add a source", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_u695k9", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_1mprds", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "row", "id": "r_r15ka6", "name": "Segmented", "crossAlign": "center", "fill": "$color-muted", "gap": 2, "height": 28, "padding": 2, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "row", "id": "r_ohgoya", "align": "center", "crossAlign": "center", "fill": "$color-accent", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                {"type": "text", "id": "t_z672wz", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Code"}
+              ]},
+              {"type": "row", "id": "r_9l3iyi", "align": "center", "crossAlign": "center", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                {"type": "text", "id": "t_73seyl", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Reference"}
+              ]}
+            ]},
+            {"type": "column", "id": "c_y33vx5", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_ley2tx", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "column", "id": "c_mmp99n", "name": "Provider · Folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_nu8uvd", "name": "folder", "alt": "", "height": 20, "src": "assets/icons/folder.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_hcrdrm", "gap": 2, "children": [
+                    {"type": "text", "id": "t_lolfsf", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder", "weight": 600},
+                    {"type": "text", "id": "t_m8a31p", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A repository on this computer."}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_ork5b6", "name": "Provider · GitHub", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_2tzoa7", "name": "github", "alt": "", "height": 20, "src": "assets/icons/github.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_ft3o8i", "gap": 2, "children": [
+                    {"type": "text", "id": "t_m2rvpi", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "GitHub", "weight": 600},
+                    {"type": "text", "id": "t_zplw3f", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Cloned to this computer for you."}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"type": "row", "id": "r_v23xxx", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_25r5df", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_vzlzgz", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+            ]}
+          ]},
+          {"type": "column", "id": "c_pu2xee", "name": "Add code", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_8znlq6", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "instance", "id": "i_depvs4", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_z4dvb2", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]},
+              {"type": "text", "id": "t_8exe05", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add code", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_hvmiiv", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_iznjyf", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "column", "id": "c_733sv7", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_ijy3m1", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder", "weight": 600},
+              {"type": "row", "id": "r_h3177d", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "row", "id": "r_t798dg", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                  {"type": "text", "id": "t_nis1iu", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "~/code/marketing-site", "width": "fill"}
+                ]},
+                {"type": "instance", "id": "i_tcgn9b", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Choose…"}
+              ]},
+              {"type": "row", "id": "r_biosbq", "crossAlign": "center", "gap": 6, "children": [
+                {"type": "row", "id": "r_vj1p03", "crossAlign": "center", "fill": "$color-success", "height": 6, "radius": 999, "width": 6, "children": []},
+                {"type": "text", "id": "t_4smrvz", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Git repository · github.com/acme/marketing-site"}
+              ]}
+            ]},
+            {"type": "column", "id": "c_hy0mvm", "gap": 10, "width": "fill", "children": [
+              {"type": "text", "id": "t_ovae5i", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Applications", "weight": 600},
+              {"type": "row", "id": "r_bi061j", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_xact7d", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_x69rzo", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 4, "width": 16, "children": [
+                    {"type": "image", "id": "img_20e9b2", "name": "check", "alt": "", "height": 12, "src": "assets/icons/check.svg", "tint": "$color-primary-foreground", "width": 12}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_70oykj", "gap": 0, "width": "fill", "children": [
+                  {"type": "text", "id": "t_lmkhv9", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 13, "text": "apps/site"},
+                  {"type": "text", "id": "t_2kj1qe", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Next.js · pnpm dev"}
+                ]}
+              ]},
+              {"type": "row", "id": "r_bjnz0t", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_d65lag", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_90o8l4", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 4, "width": 16, "children": [
+                    {"type": "image", "id": "img_x86jax", "name": "check", "alt": "", "height": 12, "src": "assets/icons/check.svg", "tint": "$color-primary-foreground", "width": 12}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_sjl5em", "gap": 0, "width": "fill", "children": [
+                  {"type": "text", "id": "t_ybgh6u", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 13, "text": "apps/blog"},
+                  {"type": "text", "id": "t_z8i5ly", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Astro · pnpm dev"}
+                ]}
+              ]},
+              {"type": "row", "id": "r_5x7fam", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_zoiyl6", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_d10qpt", "align": "center", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "height": 16, "radius": 4, "width": 16, "children": []}
+                ]},
+                {"type": "column", "id": "c_vyduqi", "gap": 0, "width": "fill", "children": [
+                  {"type": "text", "id": "t_i35rhz", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 13, "text": "packages/email"},
+                  {"type": "text", "id": "t_yjdwzu", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "React Email · pnpm preview"}
+                ]}
+              ]},
+              {"type": "text", "id": "t_e9m61x", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Found by their package.json and dev script."}
+            ]},
+            {"type": "column", "id": "c_1hl2pa", "gap": 10, "width": "fill", "children": [
+              {"type": "text", "id": "t_0wc8iy", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Components", "weight": 600},
+              {"type": "row", "id": "r_zfnfyf", "crossAlign": "start", "gap": 10, "width": "fill", "children": [
+                {"type": "row", "id": "r_i2nsgs", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_v2vtm1", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 4, "width": 16, "children": [
+                    {"type": "image", "id": "img_wmyy71", "name": "check", "alt": "", "height": 12, "src": "assets/icons/check.svg", "tint": "$color-primary-foreground", "width": 12}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_7nxu9r", "gap": 0, "width": "fill", "children": [
+                  {"type": "text", "id": "t_rcb4ts", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 13, "text": "packages/ui/src"},
+                  {"type": "text", "id": "t_eny2bu", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "42 components"}
+                ]}
+              ]}
+            ]},
+            {"type": "column", "id": "c_xeu6nd", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_bv9tas", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Who uses it", "weight": 600},
+              {"type": "row", "id": "r_04owmx", "name": "Option · Only me", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "start", "gap": 10, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+                {"type": "row", "id": "r_efjevg", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_3qkngy", "name": "user", "alt": "", "height": 16, "src": "assets/icons/user.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_9w8qkz", "gap": 2, "width": "fill", "children": [
+                  {"type": "text", "id": "t_2ed0xt", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Only me", "weight": 600},
+                  {"type": "text", "id": "t_hgw8my", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Kept in your folder."}
+                ]},
+                {"type": "row", "id": "r_rtwr7n", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_w2q5fs", "align": "center", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "height": 16, "radius": 999, "width": 16, "children": [
+                    {"type": "row", "id": "r_ty7rlm", "crossAlign": "center", "children": []}
+                  ]}
+                ]}
+              ]},
+              {"type": "row", "id": "r_br3ql6", "name": "Option · Everyone in this project", "border": {"color": "$color-primary", "style": "solid", "width": 1}, "crossAlign": "start", "gap": 10, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+                {"type": "row", "id": "r_ka695a", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_hns12s", "name": "users", "alt": "", "height": 16, "src": "assets/icons/users.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_sek0c4", "gap": 2, "width": "fill", "children": [
+                  {"type": "text", "id": "t_fpjt5h", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Everyone in this project", "weight": 600},
+                  {"type": "text", "id": "t_ua3n1c", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Saved by its git remote. Each person points it at their own clone."}
+                ]},
+                {"type": "row", "id": "r_q0d7e2", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_dnk49u", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 999, "width": 16, "children": [
+                    {"type": "row", "id": "r_xshtzs", "crossAlign": "center", "fill": "$color-primary-foreground", "height": 6, "radius": 999, "width": 6, "children": []}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"type": "row", "id": "r_6u112n", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_qvhj0w", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_gj4lpa", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"},
+              {"type": "instance", "id": "i_npe5ll", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "default", "size": "sm"}, "radius": "$radius-md", "text": "Add code"}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"type": "column", "id": "c_wc16gg", "gap": 16, "children": [
+        {"type": "text", "id": "t_rb6qyy", "color": "$color-muted-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Reference · Add source : storage, then place and what it is for", "tracking": "0.02em", "weight": 400},
+        {"type": "row", "id": "r_d100u1", "crossAlign": "start", "gap": 48, "children": [
+          {"type": "column", "id": "c_6py21i", "name": "Add a source", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_psz7qk", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_2iu71x", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add a source", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_sa1b7z", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_v93ieh", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "row", "id": "r_7aybl9", "name": "Segmented", "crossAlign": "center", "fill": "$color-muted", "gap": 2, "height": 28, "padding": 2, "radius": "$radius-md", "width": "fill", "children": [
+              {"type": "row", "id": "r_taamuv", "align": "center", "crossAlign": "center", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                {"type": "text", "id": "t_h3yybw", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Code"}
+              ]},
+              {"type": "row", "id": "r_96hldw", "align": "center", "crossAlign": "center", "fill": "$color-accent", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                {"type": "text", "id": "t_qhepgg", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Reference"}
+              ]}
+            ]},
+            {"type": "column", "id": "c_944xc7", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_cgabys", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "column", "id": "c_fj3jox", "name": "Provider · Folder", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_hpgnnw", "name": "folder", "alt": "", "height": 20, "src": "assets/icons/folder.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_ky7f2a", "gap": 2, "children": [
+                    {"type": "text", "id": "t_9fxojb", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder", "weight": 600},
+                    {"type": "text", "id": "t_uqd0rn", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "On this computer."}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_posfq7", "name": "Provider · S3-compatible", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_zxhor5", "name": "cloud", "alt": "", "height": 20, "src": "assets/icons/cloud.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_2ove9o", "gap": 2, "children": [
+                    {"type": "text", "id": "t_oqhq8j", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "S3-compatible", "weight": 600},
+                    {"type": "text", "id": "t_81lylw", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A bucket, or a folder in one."}
+                  ]}
+                ]}
+              ]},
+              {"type": "row", "id": "r_1nx0lm", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "column", "id": "c_90q18u", "name": "Provider · GitHub", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_56igqj", "name": "github", "alt": "", "height": 20, "src": "assets/icons/github.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_rlbpw9", "gap": 2, "children": [
+                    {"type": "text", "id": "t_rr6zlx", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "GitHub", "weight": 600},
+                    {"type": "text", "id": "t_csghsh", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "A repository, or a folder in it."}
+                  ]}
+                ]},
+                {"type": "column", "id": "c_k1bnfh", "name": "Provider · MCP server", "border": {"color": "$color-border", "style": "solid", "width": 1}, "gap": 12, "padding": 16, "radius": "$radius-lg", "width": "fill", "children": [
+                  {"type": "image", "id": "img_e1y497", "name": "server", "alt": "", "height": 20, "src": "assets/icons/server.svg", "tint": "$color-foreground", "width": 20},
+                  {"type": "column", "id": "c_nm4vl4", "gap": 2, "children": [
+                    {"type": "text", "id": "t_6ssvav", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "MCP server", "weight": 600},
+                    {"type": "text", "id": "t_2esuxg", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Tools from another app: tickets, docs, files."}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"type": "column", "id": "c_bxkmsl", "gap": 4, "width": "fill", "children": [
+              {"type": "text", "id": "t_e5h126", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Already in your agents", "weight": 500},
+              {"type": "column", "id": "c_97svwt", "width": "fill", "children": [
+                {"type": "row", "id": "r_676ott", "crossAlign": "center", "gap": 10, "padding": {"bottom": 8, "top": 8}, "width": "fill", "children": [
+                  {"type": "image", "id": "img_sxt56l", "name": "server", "alt": "", "height": 16, "src": "assets/icons/server.svg", "tint": "$color-foreground", "width": 16},
+                  {"type": "column", "id": "c_yrybqo", "gap": 0, "width": "fill", "children": [
+                    {"type": "text", "id": "t_gxvli6", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "tickets", "weight": 600},
+                    {"type": "text", "id": "t_xuwviy", "color": "$color-muted-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "Claude Code · https://mcp.tickets.example/v1"}
+                  ]},
+                  {"type": "instance", "id": "i_zhsqp0", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Add"}
+                ]},
+                {"type": "row", "id": "r_evgest", "crossAlign": "center", "gap": 10, "padding": {"bottom": 8, "top": 8}, "width": "fill", "children": [
+                  {"type": "image", "id": "img_xfvp0h", "name": "server", "alt": "", "height": 16, "src": "assets/icons/server.svg", "tint": "$color-foreground", "width": 16},
+                  {"type": "column", "id": "c_m1p4qf", "gap": 0, "width": "fill", "children": [
+                    {"type": "text", "id": "t_n3m6x3", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "docs", "weight": 600},
+                    {"type": "text", "id": "t_8h7dxk", "color": "$color-muted-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.5, "role": "paragraph", "size": 12, "text": "Codex · npx docs-mcp --stdio"}
+                  ]},
+                  {"type": "instance", "id": "i_4ykc4z", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Add"}
+                ]}
+              ]}
+            ]},
+            {"type": "row", "id": "r_94mxnd", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_75uhll", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_jf7khf", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"}
+            ]}
+          ]},
+          {"type": "column", "id": "c_benqtf", "name": "Add an MCP server", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "row", "id": "r_m2ebq5", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "instance", "id": "i_sahg1x", "name": "Back", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_w3wf64", "name": "chevron-left", "alt": "", "height": 16, "src": "assets/icons/chevron-left.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]},
+              {"type": "text", "id": "t_hbktnk", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Add an MCP server", "tracking": "0.02em", "weight": 400, "width": "fill"},
+              {"type": "instance", "id": "i_km74gi", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                {"type": "image", "id": "img_ur3dik", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+              ]}
+            ]},
+            {"type": "column", "id": "c_l6k9bk", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_8vyv7b", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Name", "weight": 600},
+              {"type": "row", "id": "r_9064qv", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_zveqar", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "Tickets", "width": "fill"}
+              ]}
+            ]},
+            {"type": "column", "id": "c_9rr9m5", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_v9kml7", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Server", "weight": 600},
+              {"type": "row", "id": "r_up5g7q", "name": "Segmented", "crossAlign": "center", "fill": "$color-muted", "gap": 2, "height": 28, "padding": 2, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "row", "id": "r_lun172", "align": "center", "crossAlign": "center", "fill": "$color-accent", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                  {"type": "text", "id": "t_607g1k", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Address"}
+                ]},
+                {"type": "row", "id": "r_51mkbd", "align": "center", "crossAlign": "center", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                  {"type": "text", "id": "t_j0eq95", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Command"}
+                ]}
+              ]},
+              {"type": "row", "id": "r_r805wx", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_mota4i", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "https://mcp.tickets.example/v1", "width": "fill"}
+              ]}
+            ]},
+            {"type": "column", "id": "c_i6y2xn", "fill": "$color-muted", "gap": 4, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+              {"type": "row", "id": "r_xasj5y", "crossAlign": "center", "width": "fill", "children": [
+                {"type": "row", "id": "r_f2rd1v", "crossAlign": "center", "gap": 6, "width": "fill", "children": [
+                  {"type": "row", "id": "r_89pq7a", "crossAlign": "center", "fill": "$color-success", "height": 6, "radius": 999, "width": 6, "children": []},
+                  {"type": "text", "id": "t_lf2nb2", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Signed in · 14 tools"}
+                ]},
+                {"type": "instance", "id": "i_xl8dzv", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Sign out"}
+              ]},
+              {"type": "text", "id": "t_9thsy1", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Your sign-in is kept in this computer’s keychain."}
+            ]},
+            {"type": "column", "id": "c_ic4jks", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_v6zpdb", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "When agents use it", "weight": 600},
+              {"type": "row", "id": "r_04xpd1", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "start", "fill": "$color-muted", "gap": 6, "height": 56, "padding": {"bottom": 6, "left": 8, "right": 8, "top": 6}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_r7q28o", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "Read the ticket a screen comes from before designing it: its acceptance criteria and the mockups attached to it.", "width": "fill"}
+              ]},
+              {"type": "text", "id": "t_l777tu", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Told to every chat, with the server’s tools."}
+            ]},
+            {"type": "column", "id": "c_jn3awu", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_pjznwa", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Who uses it", "weight": 600},
+              {"type": "row", "id": "r_e4rhi2", "name": "Option · Only me", "border": {"color": "$color-border", "style": "solid", "width": 1}, "crossAlign": "start", "gap": 10, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+                {"type": "row", "id": "r_tgn67a", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_lp0w1u", "name": "user", "alt": "", "height": 16, "src": "assets/icons/user.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_8hgyaq", "gap": 2, "width": "fill", "children": [
+                  {"type": "text", "id": "t_8k2wlo", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Only me", "weight": 600},
+                  {"type": "text", "id": "t_tkywos", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Kept in your folder."}
+                ]},
+                {"type": "row", "id": "r_eauvvi", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_l2avet", "align": "center", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "height": 16, "radius": 999, "width": 16, "children": [
+                    {"type": "row", "id": "r_az9pww", "crossAlign": "center", "children": []}
+                  ]}
+                ]}
+              ]},
+              {"type": "row", "id": "r_glhet4", "name": "Option · Everyone in this project", "border": {"color": "$color-primary", "style": "solid", "width": 1}, "crossAlign": "start", "gap": 10, "padding": 12, "radius": "$radius-lg", "width": "fill", "children": [
+                {"type": "row", "id": "r_vfon2x", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "image", "id": "img_12fqzb", "name": "users", "alt": "", "height": 16, "src": "assets/icons/users.svg", "tint": "$color-foreground", "width": 16}
+                ]},
+                {"type": "column", "id": "c_zqxbrb", "gap": 2, "width": "fill", "children": [
+                  {"type": "text", "id": "t_kipqq5", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Everyone in this project", "weight": 600},
+                  {"type": "text", "id": "t_ghjzmr", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "The address is saved in the project. Each person signs in with their own account."}
+                ]},
+                {"type": "row", "id": "r_a2quvt", "crossAlign": "center", "height": 20, "children": [
+                  {"type": "row", "id": "r_v7t1kg", "align": "center", "crossAlign": "center", "fill": "$color-primary", "height": 16, "radius": 999, "width": 16, "children": [
+                    {"type": "row", "id": "r_ys2imk", "crossAlign": "center", "fill": "$color-primary-foreground", "height": 6, "radius": 999, "width": 6, "children": []}
+                  ]}
+                ]}
+              ]}
+            ]},
+            {"type": "row", "id": "r_4b9xuv", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "row", "id": "r_d4eft4", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_q21wz9", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"},
+              {"type": "instance", "id": "i_zx43ir", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "default", "size": "sm"}, "radius": "$radius-md", "text": "Add source"}
+            ]}
+          ]},
+          {"type": "column", "id": "c_fqptuq", "name": "Brand kit", "border": {"color": "$color-border", "style": "solid", "width": 1}, "fill": "$color-sidebar", "gap": 20, "padding": 24, "radius": "$radius-xl", "shadow": "$shadow-overlay", "width": 520, "children": [
+            {"type": "column", "id": "c_xulir9", "gap": 4, "width": "fill", "children": [
+              {"type": "row", "id": "r_fare8u", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                {"type": "text", "id": "t_qnb9v6", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 18, "text": "Brand kit", "tracking": "0.02em", "weight": 400, "width": "fill"},
+                {"type": "instance", "id": "i_djmoe7", "name": "Close", "component": "Button", "from": "@ultrapaint/system", "height": 28, "props": {"variant": "ghost", "size": "icon"}, "radius": "$radius-md", "width": 28, "children": [
+                  {"type": "image", "id": "img_9pywmk", "name": "x", "alt": "", "height": 16, "src": "assets/icons/x.svg", "tint": "$color-muted-foreground", "width": 16}
+                ]}
+              ]},
+              {"type": "text", "id": "t_q3mcjk", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "S3-compatible · shared with the project"}
+            ]},
+            {"type": "column", "id": "c_ffc4ti", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_71npmq", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Endpoint", "weight": 600},
+              {"type": "row", "id": "r_wtvrz0", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_gfrzfx", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "https://storage.example.com", "width": "fill"}
+              ]}
+            ]},
+            {"type": "row", "id": "r_ghsrj5", "crossAlign": "start", "gap": 12, "width": "fill", "children": [
+              {"type": "column", "id": "c_hytw31", "gap": 6, "width": "fill", "children": [
+                {"type": "text", "id": "t_eiv1zq", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Bucket", "weight": 600},
+                {"type": "row", "id": "r_gokdrq", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                  {"type": "text", "id": "t_2j7rd0", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "brand-assets", "width": "fill"}
+                ]}
+              ]},
+              {"type": "column", "id": "c_kiza3x", "gap": 6, "width": "fill", "children": [
+                {"type": "row", "id": "r_u9k2s5", "crossAlign": "baseline", "gap": 6, "children": [
+                  {"type": "text", "id": "t_enq2f8", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Folder in it", "weight": 600},
+                  {"type": "text", "id": "t_ownoc9", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "optional"}
+                ]},
+                {"type": "row", "id": "r_c7ctyf", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                  {"type": "text", "id": "t_9ha4b6", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "guidelines/", "width": "fill"}
+                ]}
+              ]}
+            ]},
+            {"type": "column", "id": "c_6k6wdf", "gap": 8, "width": "fill", "children": [
+              {"type": "text", "id": "t_j54qut", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Credentials", "weight": 600},
+              {"type": "row", "id": "r_z96mhx", "name": "Segmented", "crossAlign": "center", "fill": "$color-muted", "gap": 2, "height": 28, "padding": 2, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "row", "id": "r_02voxm", "align": "center", "crossAlign": "center", "fill": "$color-accent", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                  {"type": "text", "id": "t_lodqku", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Access key"}
+                ]},
+                {"type": "row", "id": "r_q1ugji", "align": "center", "crossAlign": "center", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                  {"type": "text", "id": "t_d7b3hc", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "AWS profile"}
+                ]},
+                {"type": "row", "id": "r_etmurg", "align": "center", "crossAlign": "center", "height": 24, "padding": {"left": 10, "right": 10}, "radius": "$radius-sm", "width": "fill", "children": [
+                  {"type": "text", "id": "t_4r7lcu", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Environment"}
+                ]}
+              ]},
+              {"type": "row", "id": "r_prpwto", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_o296sz", "color": "$color-foreground", "font": "'Geist Mono Variable', ui-monospace, monospace", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "AKIA4R2Q7XMB", "width": "fill"}
+              ]},
+              {"type": "row", "id": "r_gsbjo0", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 2}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_5hh99j", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "In your keychain · ends in 7Kf2", "width": "fill"},
+                {"type": "instance", "id": "i_iiydxv", "component": "Button", "from": "@ultrapaint/system", "height": 24, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Replace"}
+              ]},
+              {"type": "text", "id": "t_vfzs7d", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Kept on this computer only. Everyone else in the project adds their own."}
+            ]},
+            {"type": "column", "id": "c_wnuu89", "gap": 6, "width": "fill", "children": [
+              {"type": "text", "id": "t_ararhf", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "What it’s for", "weight": 600},
+              {"type": "row", "id": "r_viiz8o", "name": "Field", "border": {"color": "$color-input", "style": "solid", "width": 1}, "crossAlign": "center", "fill": "$color-muted", "gap": 6, "height": 28, "padding": {"left": 8, "right": 8}, "radius": "$radius-md", "width": "fill", "children": [
+                {"type": "text", "id": "t_ns2tqe", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.385, "role": "paragraph", "size": 13, "text": "Logos, the type specimen and the 2026 brand guide.", "width": "fill"}
+              ]}
+            ]},
+            {"type": "row", "id": "r_3stkba", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+              {"type": "instance", "id": "i_n7i5ja", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "children": [
+                {"type": "text", "id": "t_nvvpqr", "color": "$color-destructive", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 13, "text": "Remove source", "weight": 500}
+              ]},
+              {"type": "row", "id": "r_nmiut9", "crossAlign": "center", "width": "fill", "children": []},
+              {"type": "instance", "id": "i_cf1cfw", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "ghost", "size": "sm"}, "radius": "$radius-md", "text": "Cancel"},
+              {"type": "instance", "id": "i_yif18w", "component": "Button", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "default", "size": "sm"}, "radius": "$radius-md", "text": "Save"}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]}
+  ]},
+  "version": 1
+}
