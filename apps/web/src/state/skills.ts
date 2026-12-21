@@ -21,7 +21,9 @@ export const useSkills = create<SkillsStore>(() => ({
   skills: [],
 }));
 
-const take = (list: SkillList) => useSkills.setState({ ...list, loaded: true });
+/** A list read whole: a copy of the design skill gone since is gone from the store too. */
+const take = (list: SkillList) =>
+  useSkills.setState({ copy: undefined, ...list, loaded: true });
 
 const skillsData = follow({
   apply: take,

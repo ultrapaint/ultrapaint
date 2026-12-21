@@ -57,6 +57,7 @@ import { OpenProject } from "../../project.ts";
 import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
 import { RepoPaths } from "../repo-paths.ts";
+import { toldDesignSkillIn } from "../skills.ts";
 import { AgentConfigs } from "../threads/agent-configs.ts";
 import { agentWays } from "../threads/agent-ways.ts";
 import { ProjectBriefing } from "../threads/briefing.ts";
@@ -366,7 +367,14 @@ export class ReviewLoop extends Context.Service<
       const findingsLog = yield* makeFindingsLog();
       const profile = yield* ProfileService;
       const briefing = yield* ProjectBriefing;
-      const rules = reviewerRulesOf(yield* DesignSkill);
+      const shipped = yield* DesignSkill;
+      /**
+       * The skill's rules as a round's reviewers are told them: the design skill the project's
+       * agents are told now (ADR 0022), the tool's own when no project is open.
+       */
+      const rulesNow = Effect.map(toldDesignSkillIn(project), (told) =>
+        reviewerRulesOf(told?.skill ?? shipped)
+      );
       const newItemId = makeId("item");
 
       /** The pages each thread's turns changed since its last round. */
@@ -1020,6 +1028,7 @@ export class ReviewLoop extends Context.Service<
       ): Effect.Effect<ToDesigner | null> =>
         Effect.gen(function* () {
           const passed = yield* passedOverIn(review, who);
+          const rules = yield* rulesNow;
           // Each part is told the findings and fixes on its own pages (UP-249).
           const all = review.views.map((v) => v.file);
           const parts = partsOf(review.views).map((pages): Part => {

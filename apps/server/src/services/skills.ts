@@ -1,7 +1,10 @@
 import { BadRequest } from "@ultrapaint/contracts/errors";
 import {
   DESIGN_SKILL,
+  DESIGN_SKILL_COPIES,
+  type DesignSkillCopy,
   describeSkill,
+  designSkillFolder,
   parseSkillFile,
   SKILL_FILE,
   SKILL_FOLDERS,
@@ -11,11 +14,28 @@ import {
   skillFrontMatter,
   skillUri,
 } from "@ultrapaint/contracts/skills";
-import { Context, Effect, FileSystem, Layer, Path } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Predicate,
+} from "effect";
 import { ServerConfig } from "../config.ts";
 import { EventBus } from "../events.ts";
-import { CORE_FILE, naming } from "../skills/index.ts";
-import { DesignSkill } from "./design-skill.ts";
+import { hashContent } from "../hash.ts";
+import type { OpenProject } from "../project.ts";
+import { compatibilityOf } from "../skills/compatibility.ts";
+import {
+  CORE_FILE,
+  type DesignSkillContent,
+  designSkillOf,
+  naming,
+} from "../skills/index.ts";
+import { skillSourceOf } from "../skills/source.ts";
+import { DesignSkill, DesignSkillUnreadable } from "./design-skill.ts";
 import { RepoPaths } from "./repo-paths.ts";
 
 /**
@@ -34,8 +54,33 @@ export interface SkillsTold {
   readonly listed: readonly string[];
   /** The skills told, by the names a chat's choice gives them: `ultrapaint`, a project skill's file. */
   readonly names: readonly string[];
+  /**
+   * The repository's other copies of the design skill, by their folders, each saying other than
+   * the one told, which the agent's host may load as well: told only with the design skill.
+   */
+  readonly otherCopies: readonly string[];
   /** The skills told whole, as one markdown text; empty when none. */
   readonly whole: string;
+}
+
+/**
+ * The design skill a project's agents are told (ADR 0022): Ultrapaint's own, or the project's copy
+ * the settings chose (`skills.designSkill`), with the editor's own references either way; and where
+ * it is written for agents to read.
+ */
+export interface ToldDesignSkill {
+  /** The folder of the project's copy, when it is the one told; none for Ultrapaint's. */
+  readonly copy?: string;
+  /** Where its files are written: the folder its `references/…` are named in. */
+  readonly dir: string;
+  readonly skill: DesignSkillContent;
+}
+
+/** The project's copy of the design skill as read: what the settings show of it, and the skill. */
+interface CopyRead {
+  /** None when it can't be read (`status.unreadable` says why). */
+  readonly skill: DesignSkillContent | undefined;
+  readonly status: DesignSkillCopy;
 }
 
 /** A skill by the name a chat's choice gives it (`Thread.skills`): `ultrapaint`, else its file. */
@@ -43,11 +88,13 @@ export const choiceName = (skill: Skill) =>
   skill.source === "built-in" ? skill.name : (skill.file ?? skill.name);
 
 /**
- * The design skills an agent is told: the design skill the tool ships (`ultrapaint`), on unless the
- * settings turn it off and never read from the project, then the project's own the settings turn
- * on (ADR 0022): the skill folders under `.claude/skills/`, `.agents/skills/` and `skills/`. Read
- * on every call, so a skill saved by hand is the next briefing's. The design skill can be saved
- * into the repository for agents outside the tool.
+ * The design skills an agent is told: the design skill (`ultrapaint`), on unless the settings turn
+ * it off, then the project's own the settings turn on (ADR 0022): the skill folders under
+ * `.claude/skills/`, `.agents/skills/` and `skills/`. The design skill is the one the tool ships,
+ * or the project's copy of it when the settings choose it (`skills.designSkill`); a copy chosen
+ * that is gone or can't be read leaves agents told the tool's. Read on every call, so a skill
+ * saved by hand is the next briefing's. The design skill can be saved into the repository for
+ * agents outside the tool.
  */
 export class SkillsService extends Context.Service<
   SkillsService,
@@ -61,6 +108,11 @@ export class SkillsService extends Context.Service<
       tools: boolean,
       chosen?: readonly string[]
     ) => Effect.Effect<SkillsTold>;
+    /**
+     * The design skill agents are told now, written where they read it: what the review's rules
+     * and the MCP resources are worked out from.
+     */
+    readonly designSkill: Effect.Effect<ToldDesignSkill>;
     /** Saves the design skill in `<into>/ultrapaint/`, replacing a copy there; answers with it. */
     readonly install: (
       into: SkillInstallFolder
@@ -78,36 +130,215 @@ export class SkillsService extends Context.Service<
       const disabled = new Set(paths.settings.skills?.disabled ?? []);
       const enabled = new Set(paths.settings.skills?.enabled ?? []);
       const told = paths.settings.skills?.briefing ?? "router";
+      const choice = paths.settings.skills?.designSkill ?? "ultrapaint";
       const { machine } = yield* ServerConfig;
       const design = yield* DesignSkill;
-      const skillDir = design.dirOf(machine.home, path.join);
+      const { home } = machine;
 
-      /*
-       * The design skill written where agents read it, once per server: `SKILL.md` and its
-       * `references/`, each file naming the others where they are. One that cannot be written
-       * leaves the core pointing at nothing, which costs the agent the reference and nothing
-       * else: the thread goes on.
+      /**
+       * The folders whose skill has been written where agents read it, by this service: each
+       * written once. One that cannot be written leaves the core pointing at nothing, which costs
+       * the agent the reference and nothing else: the thread goes on.
        */
-      const written = yield* Effect.cached(
-        Effect.forEach(design.filesAt(skillDir), ([file, text]) =>
-          Effect.gen(function* () {
-            const into = path.join(skillDir, file);
-            yield* fs.makeDirectory(path.dirname(into), { recursive: true });
-            yield* fs.writeFileString(into, text);
-          })
-        ).pipe(Effect.ignore)
-      );
+      const writtenDirs = new Set<string>();
+      const written = (skill: DesignSkillContent, dir: string) =>
+        writtenDirs.has(dir)
+          ? Effect.void
+          : Effect.forEach(skill.filesAt(dir), ([file, text]) =>
+              Effect.gen(function* () {
+                const into = path.join(dir, file);
+                yield* fs.makeDirectory(path.dirname(into), {
+                  recursive: true,
+                });
+                yield* fs.writeFileString(into, text);
+              })
+            ).pipe(
+              Effect.andThen(Effect.sync(() => writtenDirs.add(dir))),
+              Effect.ignore
+            );
 
-      /** The design skill as the settings list it: its core, named where its files are. */
-      const designSkill: Skill = {
+      /** A skill's entry in the list: its core, named where its files are. */
+      const entryOf = (skill: DesignSkillContent, dir: string): Skill => ({
         enabled: !disabled.has(DESIGN_SKILL),
         name: DESIGN_SKILL,
         source: "built-in",
-        text: naming(design.core, skillDir),
-        ...describeSkill(DESIGN_SKILL, design.core),
-        summary: design.description,
-        ...(design.version === undefined ? {} : { version: design.version }),
+        text: naming(skill.core, dir),
+        ...describeSkill(DESIGN_SKILL, skill.core),
+        summary: skill.description,
+        ...(skill.version === undefined ? {} : { version: skill.version }),
+      });
+
+      const ownDir = design.dirOf(home, path.join);
+      /** The design skill the tool ships, as the settings list it. */
+      const designSkillEntry = entryOf(design, ownDir);
+
+      /** Why a file of a copy can't be read, by its path in the repository. */
+      const unreadable = (file: string) => () =>
+        new DesignSkillUnreadable({
+          message: `${file} can't be read`,
+          path: file,
+        });
+
+      /**
+       * The copy in `folder`, read whole: its `SKILL.md` and every markdown file under its
+       * `references/`, with the editor's own references, which take the place of a file of the
+       * same path in it. Checked as the tool's skill is (`skillSourceOf`).
+       */
+      const readCopy = Effect.fn("SkillsService.readCopy")(function* (
+        folder: string
+      ) {
+        const at = path.join(paths.root, folder);
+        const core = yield* fs
+          .readFileString(path.join(at, SKILL_FILE))
+          .pipe(Effect.mapError(unreadable(`${folder}/${SKILL_FILE}`)));
+        const referencesAt = path.join(at, "references");
+        const names = yield* fs
+          .readDirectory(referencesAt, { recursive: true })
+          .pipe(
+            // A copy without `references/` is its core alone.
+            Effect.catchReason("PlatformError", "NotFound", () =>
+              Effect.succeed<string[]>([])
+            ),
+            Effect.mapError(unreadable(`${folder}/references`))
+          );
+        const references = yield* Effect.forEach(
+          names.filter((name) => name.endsWith(".md")).sort(),
+          (name) =>
+            fs.readFileString(path.join(referencesAt, name)).pipe(
+              Effect.map(
+                (text) => [name.split(path.sep).join("/"), text] as const
+              ),
+              Effect.mapError(unreadable(`${folder}/references/${name}`))
+            )
+        );
+        return { core, references };
+      });
+
+      /**
+       * The last copy read, by its files' content: one unchanged since is not worked out again.
+       */
+      let lastCopy:
+        | { readonly key: string; readonly read: CopyRead }
+        | undefined;
+
+      /**
+       * A copy's files as the skill they are, and what the editor can't use of it. A copy the
+       * skill's checks refuse (`skillSourceOf`) fails as unreadable by its `SKILL.md`: its own
+       * references never clash with the editor's, which take their place.
+       */
+      const copyOf = (
+        folder: string,
+        files: {
+          readonly core: string;
+          readonly references: readonly (readonly [string, string])[];
+        }
+      ): Effect.Effect<CopyRead, DesignSkillUnreadable> => {
+        const key = hashContent(JSON.stringify([folder, files]));
+        if (lastCopy?.key === key) {
+          return Effect.succeed(lastCopy.read);
+        }
+        const { version } = skillFrontMatter(files.core);
+        const references = files.references.filter(
+          ([file]) => design.editorReferences[file] === undefined
+        );
+        return Effect.try({
+          catch: (cause) =>
+            new DesignSkillUnreadable({
+              message: Predicate.isError(cause) ? cause.message : String(cause),
+              path: `${folder}/${SKILL_FILE}`,
+            }),
+          try: () =>
+            designSkillOf(
+              skillSourceOf({
+                core: files.core,
+                editorReferences: Object.entries(design.editorReferences),
+                references,
+              })
+            ),
+        }).pipe(
+          Effect.map((skill): CopyRead => {
+            const { missing, unsupported } = compatibilityOf(skill);
+            return {
+              skill,
+              status: {
+                folder,
+                missing: [...missing],
+                unsupported: [...unsupported],
+                ...(version === undefined ? {} : { version }),
+              },
+            };
+          }),
+          Effect.tap((read) =>
+            Effect.sync(() => {
+              lastCopy = { key, read };
+            })
+          )
+        );
       };
+
+      /** A copy that can't be read: by the file that can't, and nothing else of it. */
+      const unreadableCopy = (
+        folder: string,
+        error: DesignSkillUnreadable
+      ): CopyRead => ({
+        skill: undefined,
+        status: {
+          folder,
+          missing: [],
+          unreadable: error.path,
+          unsupported: [],
+        },
+      });
+
+      /**
+       * The project's copy of the design skill: the first of `DESIGN_SKILL_COPIES` with its
+       * `SKILL.md`, read when asked for, so a copy saved by hand is the next one read.
+       */
+      const projectCopy = Effect.gen(function* () {
+        const folder = yield* Effect.findFirst(DESIGN_SKILL_COPIES, (f) =>
+          fs.exists(path.join(paths.root, f, SKILL_FILE)).pipe(
+            // A `SKILL.md` that can't even be looked at is a copy that can't be read, which
+            // reading it then says.
+            Effect.catchTag("PlatformError", () => Effect.succeed(true))
+          )
+        );
+        if (Option.isNone(folder)) {
+          return;
+        }
+        return yield* readCopy(folder.value).pipe(
+          Effect.flatMap((files) => copyOf(folder.value, files)),
+          Effect.catchTag("DesignSkillUnreadable", (error) =>
+            Effect.succeed(unreadableCopy(folder.value, error))
+          )
+        );
+      });
+
+      /**
+       * The design skill told, from the project's copy as read: the copy when the settings chose
+       * it and it reads, else the tool's own. Written where agents read it before it is told.
+       */
+      const toldOf = (copy: CopyRead | undefined) =>
+        Effect.gen(function* () {
+          const fromCopy =
+            choice === "project" && copy?.skill !== undefined
+              ? copy.skill
+              : undefined;
+          const skill = fromCopy ?? design;
+          const dir = fromCopy ? fromCopy.dirOf(home, path.join) : ownDir;
+          yield* written(skill, dir);
+          const toldSkill: ToldDesignSkill = {
+            dir,
+            skill,
+            ...(fromCopy && copy ? { copy: copy.status.folder } : {}),
+          };
+          return toldSkill;
+        });
+
+      // The copy is read only when the settings chose it.
+      const designSkill = Effect.flatMap(
+        choice === "project" ? projectCopy : Effect.succeed(undefined),
+        toldOf
+      ).pipe(Effect.withSpan("SkillsService.designSkill"));
 
       /**
        * A project's skill, told whole: its title and summary from its front matter, else its
@@ -230,69 +461,124 @@ export class SkillsService extends Context.Service<
           )
       );
 
-      // Written before any skill is read, whole or in the briefing, so its folder is there.
-      const list = Effect.andThen(
-        written,
-        Effect.all([projectFiles, installed])
-      ).pipe(
+      // The design skill told is written before any skill is read, whole or in the briefing, so
+      // its folder is there.
+      const list = Effect.gen(function* () {
+        const copy = yield* projectCopy;
+        const [, own, copies] = yield* Effect.all([
+          toldOf(copy),
+          projectFiles,
+          installed,
+        ]);
+        return { copies, copy, own };
+      }).pipe(
         Effect.map(
-          ([own, copies]): SkillList => ({
+          ({ copies, copy, own }): SkillList => ({
+            ...(copy === undefined ? {} : { copy: copy.status }),
             installed: copies,
-            skills: [designSkill, ...own],
+            skills: [designSkillEntry, ...own],
           })
         ),
         Effect.withSpan("SkillsService.list")
       );
 
+      /**
+       * The repository's copies of the design skill whose core says other than the one told:
+       * each one the agent's host may load beside it.
+       */
+      const otherCopiesOf = (
+        copies: readonly string[],
+        toldSkill: ToldDesignSkill
+      ) =>
+        Effect.filter(
+          copies.filter((folder) => folder !== toldSkill.copy),
+          (folder) =>
+            Effect.map(readText(`${folder}/${SKILL_FILE}`), (text) =>
+              Option.match(text, {
+                onNone: () => false,
+                onSome: (core) =>
+                  parseSkillFile(core).body.trim() !==
+                  toldSkill.skill.core.trim(),
+              })
+            )
+        );
+
       /** Where the agent reads a skill whole, when it is told only its summary. */
-      const whereRead = (skill: Skill, tools: boolean) => {
+      const whereRead = (
+        skill: Skill,
+        tools: boolean,
+        toldSkill: ToldDesignSkill
+      ) => {
         if (skill.source === "built-in") {
-          return tools ? skillUri(CORE_FILE) : `${skillDir}/${CORE_FILE}`;
+          // Over MCP the tool's own skill is served; a project's copy is read where it is written.
+          return tools && toldSkill.copy === undefined
+            ? skillUri(CORE_FILE)
+            : `${toldSkill.dir}/${CORE_FILE}`;
         }
         return tools ? skillUri(skill.name) : (skill.file ?? skill.name);
       };
 
       /** A reference told whole, after the path the core names it by. */
-      const referenceTold = (file: string) =>
-        `The reference \`${skillDir}/${file}\`:\n\n${naming(design.files[file] ?? "", skillDir).trim()}`;
+      const referenceTold =
+        ({ dir, skill }: ToldDesignSkill) =>
+        (file: string) =>
+          `The reference \`${dir}/${file}\`:\n\n${naming(skill.files[file] ?? "", dir).trim()}`;
 
       const briefing = Effect.fn("SkillsService.briefing")(function* (
         tools: boolean,
         chosen?: readonly string[]
       ): Effect.fn.Return<SkillsTold> {
-        const { skills } = yield* list;
+        const [toldSkill, own, copies] = yield* Effect.all([
+          designSkill,
+          projectFiles,
+          installed,
+        ]);
+        const skills = [entryOf(toldSkill.skill, toldSkill.dir), ...own];
         const picked = chosen === undefined ? undefined : new Set(chosen);
         const on = skills.filter((s) =>
           picked === undefined
             ? s.enabled
             : [choiceName(s), ...(s.aliases ?? [])].some((n) => picked.has(n))
         );
-        const at = on.some((s) => s.source === "built-in")
-          ? skillDir
-          : undefined;
+        const designOn = on.some((s) => s.source === "built-in");
+        const at = designOn ? toldSkill.dir : undefined;
+        const otherCopies = designOn
+          ? yield* otherCopiesOf(copies, toldSkill)
+          : [];
         const names = on.map(choiceName);
         if (told === "summaries") {
           return {
             dir: at,
             listed: on.map(
-              (s) => `- ${s.title} (${whereRead(s, tools)}): ${s.summary}`
+              (s) =>
+                `- ${s.title} (${whereRead(s, tools, toldSkill)}): ${s.summary}`
             ),
             names,
+            otherCopies,
             whole: "",
           };
         }
         const whole = on.flatMap((skill) =>
           skill.source === "built-in" && told === "full"
-            ? [skill.text.trim(), ...design.references.map(referenceTold)]
+            ? [
+                skill.text.trim(),
+                ...toldSkill.skill.references.map(referenceTold(toldSkill)),
+              ]
             : [skill.text.trim()]
         );
-        return { dir: at, listed: [], names, whole: whole.join("\n\n") };
+        return {
+          dir: at,
+          listed: [],
+          names,
+          otherCopies,
+          whole: whole.join("\n\n"),
+        };
       });
 
       const install = Effect.fn("SkillsService.install")(function* (
         into: SkillInstallFolder
       ) {
-        const folder = `${into}/${DESIGN_SKILL}`;
+        const folder = designSkillFolder(into);
         const at = path.join(paths.root, folder);
         // A copy there is the tool's own, replaced whole: no file of an older version stays.
         yield* Effect.gen(function* () {
@@ -316,7 +602,21 @@ export class SkillsService extends Context.Service<
         return folder;
       });
 
-      return SkillsService.of({ briefing, install, list });
+      return SkillsService.of({ briefing, designSkill, install, list });
     })
   );
 }
+
+/**
+ * The design skill the open project's agents are told now (ADR 0022), for what is worked out from
+ * it outside a chat: a review round's rules, the MCP resources. None while no project is open,
+ * where the caller has the tool's own.
+ */
+export const toldDesignSkillIn = (project: OpenProject["Service"]) =>
+  project
+    .service(SkillsService)((skills) => skills.designSkill)
+    .pipe(
+      Effect.map((told): ToldDesignSkill | undefined => told),
+      // No project open is no choice of skill yet, not a failure.
+      Effect.catchTag("NotConfigured", () => Effect.succeed(undefined))
+    );

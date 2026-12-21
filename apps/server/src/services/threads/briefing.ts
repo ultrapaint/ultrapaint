@@ -37,7 +37,6 @@ import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { Context, Effect, Layer } from "effect";
 import { ServerConfig } from "../../config.ts";
 import { OpenProject, type ProjectServices } from "../../project.ts";
-import { FIGMA_REFERENCE } from "../../skills/index.ts";
 import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { GitService } from "../git.ts";
@@ -47,12 +46,8 @@ import { RepoPaths } from "../repo-paths.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
-import {
-  type AgentWays,
-  agentWays,
-  ownFiles,
-  SKILL_TOOL_TERMS,
-} from "./agent-ways.ts";
+import { type AgentWays, agentWays, ownFiles } from "./agent-ways.ts";
+import { otherCopiesTold, reviewAnswered, skillTerms } from "./skill-terms.ts";
 
 /**
  * A style by name, with its steps at the breakpoints, smallest first (ADR 0013): `Heading xl (sm:
@@ -281,23 +276,6 @@ Implement button). Token values are the design's: change them in the design syst
 stylesheet.`;
 
 /**
- * What a design thread is told of the editor's review loop (ADR 0020), when its turns are
- * reviewed: the design skill's "a reviewer that sends you findings" (ADR 0022), told only then. A
- * decline that leaves what a review model's finding says is wrong is put to the user first, on
- * the question tool as this agent knows it (ADR 0020).
- */
-export const reviewAnswered = (
-  ways: AgentWays
-) => `- When your turn ends, the editor has the user's review models look at what you made and sends
-  you their findings: they are the design skill's "a reviewer that sends you findings". Fix each,
-  or decline it with its reason. A review model's finding you would decline while it leaves on the
-  page what the finding says is wrong goes to ${ways.questionTool} first, one question per finding,
-  your call as the first option. End that reply with one line per declined finding, by its
-  number: "Declined: <number> — <reason>", or "Declined by the user: <number> — <reason>" for one
-  the user kept. The editor runs the review: don't start one of your own.
-`;
-
-/**
  * Asked in a chat for takes, an agent with the tools starts a round in a new chat (ADR 0021, ADR
  * 0002): the person's words say how many, how far from this design, and what a fresh start keeps.
  */
@@ -361,44 +339,11 @@ ${
     : ""
 }`;
 
-/**
- * The design skill's terms in this tool. The skill is written for any web interface, so a text
- * style, a token, a breakpoint or a size is said there in the web's words and here in the page
- * model's fields. What an agent may have beyond files and a reply, the skill names once as a
- * capability ("Where you work": a question tool, a view at a width…) and here, in its words, is
- * what the editor gives for each; "another agent" is the agent's own, and the reviewer is the
- * review loop, told where it runs (`reviewAnswered`).
- */
-export const skillTerms = (
-  ways: AgentWays,
-  designsDir: string,
-  /** Where the design skill's files are written (`SkillsTold.dir`). */
-  skillDir: string
-) => {
-  const t = ways.tools;
-  const lines = [
-    `- A text style is a text's textStyle, a token "$name", a container width maxWidth: "$container-3xl", a shared baseline crossAlign: "baseline"; what sizes to its content is "hug", what takes the room left "fill".`,
-    `- A breakpoint is "at": the smallest width in the node's own fields, then {op: "update", id, at: "md", set: {…}} for what changes from md up; what only a wide screen has is hidden: true with at: {lg: {hidden: false}}. It changes any style field, a text, an instance's props, hidden and order; the tree is one for every width.`,
-    `- A transition the page plays as it shows (an entrance, a reward, steps chained by delay) is the moving node's animation: its from end, its delay, the duration and the curve, or a spring's bounce; a loop (a spinner, a pulse) is one with a repeat, keyframes are its stops (via), and parts on their own curves (a fade on an ease while it springs up) a list of animations on the one node. One played as the page is left, or when an element of the page is pressed (a toast, a menu opening, a pressed state), is an animation too, its on "leave" or {"press": "<that element's id>"}, its delay counted from it; one on hover or another gesture is a text node beside the page on the canvas, one line each: trigger, what moves, duration, curve. The page shows the end state.`,
-    ...(t
-      ? [
-          ...SKILL_TOOL_TERMS,
-          "- A component written into the code is placed once the user runs Sync. Do not ask them to run it, and do not wait: draw now with the components the system has and, where one is missing, its parts, and say in your last message what Sync will bring in.",
-          `- From Figma, /sync figma and /import-figma run the steps; the skill's \`${skillDir}/${FIGMA_REFERENCE}\` decides each match.`,
-        ]
-      : [
-          `- The design system's store is the files: DESIGN.md at the root of the repository, its tokens in its front matter; every token's value in every theme is in ${designsDir}/design.tokens.json.`,
-          "- A component's documentation is its line among the components listed below: its props and variants.",
-        ]),
-  ];
-  return `The design skill in this tool:\n${lines.join("\n")}\n`;
-};
-
 /** The design skill's terms, when it is told. */
 const termsOf = (skills: SkillsTold, ways: AgentWays, designsDir: string) =>
   skills.dir === undefined
     ? ""
-    : `\n${skillTerms(ways, designsDir, skills.dir)}`;
+    : `\n${skillTerms(ways, designsDir, skills.dir)}${otherCopiesTold(skills.otherCopies)}`;
 
 /** What a chat briefed with design skills is told once the person chose none (ADR 0019). */
 export const SKILLS_OFF = `<ultrapaint-skills>
@@ -505,6 +450,7 @@ export class ProjectBriefing extends Context.Service<
         dir: undefined,
         listed: [],
         names: [],
+        otherCopies: [],
         whole: "",
       };
 

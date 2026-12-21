@@ -35,21 +35,36 @@ export const REFERENCES_MENTION = "`references/";
 export const naming = (text: string, root: string) =>
   text.replaceAll(REFERENCES_MENTION, `\`${root}/references/`);
 
-/** The design skill as the editor has it, worked out once from its files (`designSkillOf`). */
+/**
+ * Where this machine keeps every design skill written out for agents to read: the user's cache,
+ * one directory per content under it (`DesignSkillContent.dirOf`), which the agent sandbox lets
+ * agents read.
+ */
+export const skillsCacheOf = (
+  home: string,
+  join: (...parts: string[]) => string
+) => join(home, ".cache", "ultrapaint", "skills");
+
+/** A design skill as the editor has it, worked out once from its files (`designSkillOf`). */
 export interface DesignSkillContent {
   /** The core: every rule, the steps, the table of kinds. */
   readonly core: string;
   /** When to use the skill, as its `SKILL.md`'s front matter says it. */
   readonly description: string;
   /**
-   * Where this machine keeps the skill written out for agents to read: the user's cache, one
-   * directory per version of it, so two versions of the tool do not mix theirs. The agent sandbox
-   * lets agents read it.
+   * Where this machine keeps the skill written out for agents to read: a directory of the user's
+   * cache (`skillsCacheOf`) named by the skill's content, so two versions of it, the tool's and a
+   * project's copy, do not mix theirs. The agent sandbox lets agents read it.
    */
   readonly dirOf: (
     home: string,
     join: (...parts: string[]) => string
   ) => string;
+  /**
+   * The editor's own references (ADR 0022), by their path under `references/`
+   * (`system/figma.md`): added to a project's copy as to Ultrapaint's.
+   */
+  readonly editorReferences: Readonly<Record<string, string>>;
   /**
    * Every file of the skill as the editor has it, by its path in it: `SKILL.md` and each
    * `references/…`, the editor's own among them, in path order.
@@ -126,7 +141,8 @@ export const designSkillOf = (source: SkillSource): DesignSkillContent => {
   return {
     core,
     description,
-    dirOf: (home, join) => join(home, ".cache", "ultrapaint", "skills", hash),
+    dirOf: (home, join) => join(skillsCacheOf(home, join), hash),
+    editorReferences: source.editorReferences,
     files,
     filesAt,
     installedFiles: Object.entries(files)

@@ -624,6 +624,14 @@ The file is longer than one read, so search it for a term's bold name or read it
   The design skill is the tool's own and on by default; **saved in the repository**
   (`skills.install`) it is a copy for agents outside the tool. The designs directory holds no
   skills.
+- **Project's copy** (of the design skill): the design skill a project keeps in
+  `.agents/skills/ultrapaint/`, else `.claude/skills/ultrapaint/` (`DESIGN_SKILL_COPIES`), told to
+  its chats in place of Ultrapaint's once `skills.designSkill` is `"project"` (ADR 0022;
+  `SkillsService.designSkill`); Settings › Skills calls the choice **Copy used**. A copy's
+  **compatibility** (`compatibilityOf`) is what of it the editor can't use: capability names the
+  briefing has nothing for, files the editor relies on (`FILES_RELIED_ON`) that it lacks. A chosen
+  copy that can't be read or is gone is not told: Ultrapaint's is.
+  _Avoid_: override, fork (a copy is the whole skill, never a part of it).
 - **Content**: the words of a design, and the design skill's references for them (ADR 0022):
   `references/words/` (`voice.md`, `interface.md`, `pages.md`), followed with a design or alone
   when a task writes only the words. What a product chose for its words (how they sound, the one

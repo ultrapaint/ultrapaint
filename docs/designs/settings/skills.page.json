@@ -100,6 +100,35 @@
                     ]}
                   ]}
                 ]},
+                {"type": "column", "id": "c_5b7q0d1a", "name": "Row · Copy used", "border": {"color": "$color-border", "style": "solid", "width": "1px 0 0 0"}, "gap": 12, "padding": {"bottom": 12, "left": 16, "right": 16, "top": 12}, "width": "fill", "children": [
+                  {"type": "row", "id": "r_5b7q0d1b", "crossAlign": "center", "gap": 24, "width": "fill", "children": [
+                    {"type": "column", "id": "c_5b7q0d1c", "gap": 2, "padding": 0, "width": 240, "children": [
+                      {"type": "text", "id": "t_5b7q0d1d", "color": "$color-foreground", "font": "'Cal Sans', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Copy used", "tracking": "0.02em", "weight": 400},
+                      {"type": "text", "id": "t_5b7q0d1e", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "This project’s is v0.0.9, in .agents/skills/ultrapaint."}
+                    ]},
+                    {"type": "row", "id": "r_5b7q0d1f", "align": "end", "crossAlign": "center", "gap": 8, "width": "fill", "children": [
+                      {"type": "row", "id": "r_5b7q0d1g", "name": "Segmented", "crossAlign": "center", "fill": "$color-muted", "gap": 2, "height": 28, "padding": 2, "radius": "$radius-md", "children": [
+                        {"type": "row", "id": "r_5b7q0d1h", "crossAlign": "center", "height": 24, "padding": {"left": 8, "right": 8}, "radius": "$radius-sm", "children": [
+                          {"type": "text", "id": "t_5b7q0d1i", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "Ultrapaint’s"}
+                        ]},
+                        {"type": "row", "id": "r_5b7q0d1j", "crossAlign": "center", "fill": "$color-accent", "height": 24, "padding": {"left": 8, "right": 8}, "radius": "$radius-sm", "children": [
+                          {"type": "text", "id": "t_5b7q0d1k", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.429, "role": "paragraph", "size": 14, "text": "This project’s"}
+                        ]}
+                      ]}
+                    ]}
+                  ]},
+                  {"type": "row", "id": "r_5b7q0d1l", "name": "Message · versions differ", "crossAlign": "start", "gap": 8, "width": "fill", "children": [
+                    {"type": "image", "id": "img_5b7q0d1m", "name": "triangle-alert", "alt": "", "height": 14, "src": "assets/icons/triangle-alert.svg", "tint": "$color-warning", "width": 14},
+                    {"type": "column", "id": "c_5b7q0d1n", "crossAlign": "start", "gap": 8, "width": "fill", "children": [
+                      {"type": "text", "id": "t_5b7q0d1o", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Ultrapaint’s is v0.1.0."},
+                      {"type": "instance", "id": "i_5b7q0d1p", "border": {"color": "$color-border", "style": "solid", "width": 1}, "component": "Button", "fill": "transparent", "from": "@ultrapaint/system", "height": 28, "padding": {"left": 10, "right": 10}, "props": {"variant": "outline", "size": "sm"}, "radius": "$radius-md", "text": "Save Ultrapaint’s in .agents/skills"}
+                    ]}
+                  ]},
+                  {"type": "row", "id": "r_5b7q0d1q", "name": "Message · what Ultrapaint can't use", "crossAlign": "start", "gap": 8, "width": "fill", "children": [
+                    {"type": "image", "id": "img_5b7q0d1r", "name": "triangle-alert", "alt": "", "height": 14, "src": "assets/icons/triangle-alert.svg", "tint": "$color-warning", "width": 14},
+                    {"type": "text", "id": "t_5b7q0d1s", "color": "$color-muted-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": 1.333, "role": "paragraph", "size": 12, "text": "Ultrapaint gives chats nothing for “a sketchpad”, which this copy names. This copy has no references/review.md, which reviews read: they go on without it.", "width": "fill"}
+                  ]}
+                ]},
                 {"type": "column", "id": "c_4z83hyct", "name": "Row · Sent as", "border": {"color": "$color-border", "style": "solid", "width": "1px 0 0 0"}, "gap": 12, "padding": {"bottom": 12, "left": 16, "right": 16, "top": 12}, "width": "fill", "children": [
                   {"type": "row", "id": "r_4z83g4kc", "crossAlign": "center", "gap": 24, "width": "fill", "children": [
                     {"type": "column", "id": "c_4z83e8wx", "gap": 2, "padding": 0, "width": 240, "children": [
@@ -200,6 +229,13 @@
         ]}
       ]},
       {"type": "column", "id": "c_sy6", "name": "Notes", "gap": 12, "padding": {"top": 8}, "width": 300, "children": [
+        {"type": "column", "id": "c_5b7q0d1t", "gap": 4, "width": "fill", "children": [
+          {"type": "row", "id": "r_5b7q0d1u", "crossAlign": "center", "gap": 6, "children": [
+            {"type": "row", "id": "r_5b7q0d1v", "fill": "#3d7bff", "height": 8, "radius": 999, "width": 8, "children": []},
+            {"type": "text", "id": "t_5b7q0d1w", "color": "$color-foreground", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": "16px", "role": "paragraph", "size": 12, "text": "New", "weight": 500}
+          ]},
+          {"type": "text", "id": "t_5b7q0d1x", "color": "#a1a1aa", "font": "'Figtree Variable', system-ui, sans-serif", "lineHeight": "16px", "role": "paragraph", "size": 12, "text": "Copy used shows only when the project keeps a copy of the design skill: Ultrapaint’s or the project’s, each with its version. A notice says when they differ, with the save, and what of the project’s chosen copy Ultrapaint can’t use."}
+        ]},
         {"type": "column", "id": "c_sxv", "gap": 4, "width": "fill", "children": [
           {"type": "row", "id": "r_sxt", "crossAlign": "center", "gap": 6, "children": [
             {"type": "row", "id": "r_sxr", "fill": "#3d7bff", "height": 8, "radius": 999, "width": 8, "children": []},
