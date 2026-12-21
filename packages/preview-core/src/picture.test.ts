@@ -68,11 +68,21 @@ const drawnCopy = (classCSS: string, html: string) => {
   return ctx;
 };
 
+/** The page's faces, as a browser's `document.fonts` loads them; happy-dom has none. */
+const givenFonts = (
+  load: (font: string, text?: string) => Promise<FontFace[]>
+) =>
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { load },
+  });
+
 beforeEach(() => {
   snapped.mockClear();
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(document, "fonts");
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
@@ -146,6 +156,47 @@ describe("pictureOf", () => {
     });
     await vi.advanceTimersByTimeAsync(3000);
     expect((await picture).undrawn).toEqual([PHOTO]);
+  });
+
+  it("waits for the faces its text is drawn in before snapdom draws it (ADR 0013)", async () => {
+    serving({});
+    let loaded: () => void = () => undefined;
+    const load = vi.fn(
+      (_font: string, _text?: string) =>
+        new Promise<FontFace[]>((resolve) => {
+          loaded = () => resolve([]);
+        })
+    );
+    givenFonts(load);
+    const picture = pictureOf(
+      mounted(
+        `<p style="font-family: 'Figtree Variable', sans-serif; font-weight: 600">Hi</p>`
+      ),
+      { pixelRatio: 1, remote: REMOTE }
+    );
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledOnce();
+    const [font, text] = load.mock.lastCall ?? [];
+    expect(font).toContain("600");
+    expect(font).toContain("Figtree Variable");
+    expect(text).toBe("Hi");
+    expect(snapped).not.toHaveBeenCalled();
+    loaded();
+    await picture;
+    expect(snapped).toHaveBeenCalledOnce();
+  });
+
+  it("draws once the time snapdom waits for a file is up, though a face never comes", async () => {
+    vi.useFakeTimers();
+    serving({});
+    givenFonts(() => new Promise<FontFace[]>(() => undefined));
+    const picture = pictureOf(mounted("<p>Hi</p>"), {
+      pixelRatio: 1,
+      remote: REMOTE,
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    await picture;
+    expect(snapped).toHaveBeenCalledOnce();
   });
 
   it("asks nothing of an image already in the page", async () => {

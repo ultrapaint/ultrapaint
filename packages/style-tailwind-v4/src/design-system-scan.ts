@@ -37,6 +37,7 @@ import type {
   DesignSystemContext,
   DesignSystemScan,
 } from "@ultrapaint/framework-api/node";
+import { withFontSources } from "./font-sources.ts";
 import { read } from "./tokens.ts";
 
 /** By name, in English's order whatever the machine's language: the scan reads the same everywhere. */
@@ -218,7 +219,7 @@ export const scanDesignSystem = (
   const icons = iconSetOf([ctx.anchorDir, ctx.root]);
 
   // Every kind but the colours and sizes goes where the token table lists it.
-  const designSystem: DesignSystem = addTokens(
+  const added: DesignSystem = addTokens(
     {
       ...(elevation.length > 0 && { elevation }),
       ...(icons && { icons }),
@@ -237,6 +238,18 @@ export const scanDesignSystem = (
     },
     sorted
   );
+  // The faces the fonts name, from where the project has them: the editor loads them from there.
+  const designSystem: DesignSystem = {
+    ...added,
+    typography: {
+      ...added.typography,
+      fonts: withFontSources(added.typography.fonts, {
+        anchorDir: ctx.anchorDir,
+        files: reading.files,
+        root: ctx.root,
+      }),
+    },
+  };
   return {
     designSystem,
     files: [...reading.source.files],

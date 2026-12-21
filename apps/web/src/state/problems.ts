@@ -72,10 +72,11 @@ export const idsOf = (value: unknown): readonly string[] =>
 
 /** Every problem as the stores have them now, the ones left as they are included. */
 const useAllProblems = (): readonly Problem[] => {
-  const { designSystem, document, notes, problem } = useDesignSystem(
+  const { designSystem, document, faces, notes, problem } = useDesignSystem(
     useShallow((s) => ({
       designSystem: s.designSystem,
       document: s.document,
+      faces: s.faces,
       notes: s.notes ?? NONE,
       problem: s.problem,
     }))
@@ -108,6 +109,7 @@ const useAllProblems = (): readonly Problem[] => {
         designSystemRead: designSystem !== null,
         designsDir,
         document,
+        faces,
         missingRoles,
         notes,
         plan,
@@ -118,6 +120,7 @@ const useAllProblems = (): readonly Problem[] => {
       designSystem,
       designsDir,
       document,
+      faces,
       missingRoles,
       notes,
       plan,

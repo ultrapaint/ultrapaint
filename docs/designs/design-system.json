@@ -365,7 +365,12 @@
     "dark"
   ],
   "typography": {
-    "fonts": [],
+    "fonts": [
+      {
+        "name": "font-sans",
+        "source": "@fontsource-variable/figtree"
+      }
+    ],
     "sizes": [],
     "styles": [],
     "weights": []

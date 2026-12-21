@@ -36,6 +36,7 @@ import { EditService } from "./services/edit.ts";
 import { EditorSelection } from "./services/editor-selection.ts";
 import { FigmaBaseline } from "./services/figma-baseline.ts";
 import { FigmaImportService } from "./services/figma-import.ts";
+import { FontFaces } from "./services/font-faces.ts";
 import { GitService } from "./services/git.ts";
 import { History } from "./services/history.ts";
 import { ImplementationService } from "./services/implementation.ts";
@@ -171,8 +172,9 @@ export const projectLayer = (
     // The designs' changes, the journal's own and everyone else's, heard of once.
     Layer.provideMerge(designFiles),
     Layer.provideMerge(ProjectStyleSystem.layer),
-    // The project's images, its icon's among them (ADR 0005).
-    Layer.provideMerge(ProjectImages.layer),
+    // The project's images, its icon's among them (ADR 0005), and its design system's faces
+    // (ADR 0013).
+    Layer.provideMerge(Layer.mergeAll(ProjectImages.layer, FontFaces.layer)),
     Layer.provideMerge(ProjectPaths.layer(settings))
   );
 

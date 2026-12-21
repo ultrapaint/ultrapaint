@@ -7,8 +7,9 @@
  * Sync's view takes its place while the set-up is shown. A project with no design system of its
  * own sees the default look's foundations, and the ways to make its own (ADR 0007). A file of the
  * design system that does not read is said over the list, in the foundations' place when it is
- * `design-system.json`. What needs fixing (DESIGN.md's linter, what the tokens file left out, a
- * step the sync waits on) is Problems', on the rail (ADR 0016).
+ * `design-system.json`, and so is a face it names that cannot be loaded (ADR 0013). What needs
+ * fixing (DESIGN.md's linter, what the tokens file left out, a face not loaded, a step the sync
+ * waits on) is Problems', on the rail (ADR 0016).
  */
 import { DESIGN_SYSTEM_FILE } from "@ultrapaint/contracts/design-system";
 import type { PatternEntry } from "@ultrapaint/contracts/patterns";
@@ -52,7 +53,7 @@ import {
   changePatternWithAgent,
   deletePattern,
 } from "../lib/pattern-actions.ts";
-import { reasonOf } from "../lib/problems.ts";
+import { faceWords, reasonOf } from "../lib/problems.ts";
 import {
   makeSystemFromCode,
   startInit,
@@ -108,6 +109,38 @@ const FilesProblem = ({
       {tokens
         ? ": the values are design-system.json’s and the code’s until then."
         : ": designs use Ultrapaint’s default look until then."}
+    </FileProblem>
+  );
+};
+
+/** Words with code between backticks, as pieces of a sentence: the odd ones set in code. */
+const inCode = (text: string) =>
+  text
+    .split("`")
+    .map((piece, i) => ({ code: i % 2 === 1, text: piece }))
+    .filter((piece) => piece.text !== "");
+
+/**
+ * The faces the design system names that cannot be loaded (ADR 0013), said over the list: each
+ * by its name, where its font says it comes from and what to do. The frames still draw, in a
+ * fallback face; the server checks again each time the design system is read.
+ */
+const FacesProblem = () => {
+  const faces = useDesignSystem((s) => s.faces);
+  if (faces === undefined || faces.length === 0) {
+    return null;
+  }
+  return (
+    <FileProblem
+      className="mx-2 mb-2"
+      parts={faces.map((face) => ({
+        at: face.face,
+        says: inCode(faceWords(face)),
+      }))}
+      role="alert"
+      title="Typefaces the editor can’t load."
+    >
+      Frames draw them in a fallback face until then.
     </FileProblem>
   );
 };
@@ -449,6 +482,7 @@ export const DesignSystemList = () => {
         {problem === undefined ? null : (
           <FilesProblem problem={problem} tokens={designSystem !== null} />
         )}
+        <FacesProblem />
         {loaded ? null : <LoadingRows />}
         {foundations.map((item) => (
           <ItemRow item={item} key={item.id} open={item.id === openItem} />

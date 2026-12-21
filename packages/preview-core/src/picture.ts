@@ -1,5 +1,5 @@
 /**
- * A picture of an element of a frame (ADR 0008, ADR 0008, ADR 0008, ADR 0008), drawn by snapdom.
+ * A picture of an element of a frame (ADR 0008), drawn by snapdom.
  *
  * snapdom copies the element with its styles into an SVG and draws that on a canvas, as
  * html-to-image did before it, in about half the time on a page of the Redesign canvas, and with
@@ -12,7 +12,9 @@
  * in the face the page falls back to only when it cannot be had. An image that cannot be had is
  * drawn as the canvas draws one it cannot load: a mask lets nothing through, a fill's image is not
  * there, and a photo is grey (`drawUntaken`). The picture names them, found by fetching each image
- * the element draws, from the same places, alongside the picture (`undrawnIn`).
+ * the element draws, from the same places, alongside the picture (`undrawnIn`). The faces its text
+ * is drawn in are waited for first (`facesLoaded`): a face still loading is drawn in the fallback
+ * the page shows meanwhile.
  */
 
 import { snapdom } from "@zumer/snapdom";
@@ -142,15 +144,59 @@ const imagesOf = (el: Element): string[] => {
   return found.filter((url) => !DATA_URL_RE.test(url));
 };
 
-/** What `source` gives for `url` within `ms`, or null. */
-const within = (source: ImageSource, url: string, ms: number) => {
+/** What `promise` gives within `ms`, or null: when it fails too. */
+const within = <T>(promise: Promise<T>, ms: number): Promise<T | null> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
-    source(url).catch(() => null),
+    promise.catch(() => null),
     new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), ms);
     }),
   ]).finally(() => clearTimeout(timer));
+};
+
+/**
+ * The faces `root`'s text is drawn in, each as `document.fonts.load` names one (its style, its
+ * weight and its families), with the characters drawn in it: a face whose files are split by the
+ * characters they have (`unicode-range`) loads the files those need.
+ */
+const facesIn = (root: HTMLElement): Map<string, string> => {
+  const faces = new Map<string, Set<string>>();
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+    const drawn = text.textContent?.trim() ?? "";
+    if (drawn === "" || text.parentElement === null) {
+      continue;
+    }
+    const style = getComputedStyle(text.parentElement);
+    const face = `${style.fontStyle || "normal"} ${style.fontWeight || "400"} 16px ${style.fontFamily}`;
+    const chars = faces.get(face) ?? new Set<string>();
+    for (const char of drawn) {
+      chars.add(char);
+    }
+    faces.set(face, chars);
+  }
+  return new Map(
+    [...faces].map(([face, chars]) => [face, [...chars].join("")])
+  );
+};
+
+/**
+ * Waits, as long as snapdom waits for a file at most, for the faces `root`'s text is drawn in
+ * (ADR 0008): snapdom draws a face the page has loaded, and a face still loading would be drawn
+ * in the fallback the browser shows meanwhile.
+ */
+const facesLoaded = async (root: HTMLElement) => {
+  const { fonts } = document as { fonts?: FontFaceSet };
+  if (fonts === undefined) {
+    return;
+  }
+  await within(
+    Promise.all(
+      [...facesIn(root)].map(([face, chars]) => fonts.load(face, chars))
+    ),
+    FILE_WAIT_MS
+  );
 };
 
 /**
@@ -165,7 +211,7 @@ const undrawnIn = async (
     ...new Set([root, ...root.querySelectorAll("*")].flatMap(imagesOf)),
   ];
   const had = await Promise.all(
-    urls.map(async (url) => (await within(source, url, FILE_WAIT_MS)) !== null)
+    urls.map(async (url) => (await within(source(url), FILE_WAIT_MS)) !== null)
   );
   return urls.filter((_, i) => !had[i]);
 };
@@ -181,6 +227,7 @@ export const pictureOf = async (
   { pixelRatio, remote }: PictureOptions
 ): Promise<DrawnPicture> => {
   const undrawn = undrawnIn(node, imageSource(remote));
+  await facesLoaded(node);
   const picture = await snapdom(node, {
     cache: "disabled",
     dpr: 1,

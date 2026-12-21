@@ -450,11 +450,35 @@ export const DesignDocument = Schema.Struct({
 });
 export type DesignDocument = typeof DesignDocument.Type;
 
+/**
+ * A face the design system names that the editor cannot load (ADR 0013): its font has no source,
+ * a source of no kind it loads, a package not installed in the project, a file not in the
+ * repository, or a source that declares no such face. Frames draw in a fallback face until it is
+ * had.
+ */
+export const FaceProblem = Schema.Struct({
+  /** The face, as the font's value names it first (`Figtree Variable`). */
+  face: Schema.String,
+  /** The font token: `font-sans`. */
+  font: Schema.String,
+  reason: Schema.Literals([
+    "no-source",
+    "unknown-source",
+    "not-installed",
+    "missing-file",
+    "not-in-source",
+  ]),
+  source: Schema.optional(Schema.String),
+});
+export type FaceProblem = typeof FaceProblem.Type;
+
 /** What the editor reads: the design system, its document, and whether init has run. */
 export const DesignSystemState = Schema.Struct({
   designSystem: Schema.NullOr(DesignSystem),
   /** `DESIGN.md`, when there is one. */
   document: Schema.NullOr(DesignDocument),
+  /** The faces the design system names that cannot be loaded, when there are any. */
+  faces: Schema.optional(Schema.Array(FaceProblem)),
   /**
    * What `design.tokens.json` holds that the design system could not take: a token of no kind it
    * lists, a value that does not read as CSS, an alias to nothing.

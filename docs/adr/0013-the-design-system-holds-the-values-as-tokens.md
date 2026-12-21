@@ -134,6 +134,37 @@ value is off the system it offers **Use nearest** and **New token from this valu
 and the field's edit are one undo step (`makeTokenFor`, `takeTokenMade`), so every way the editor
 sends a field's edit must take a token being made with it.
 
+## A font's source says where its face is had
+
+The editor draws frames in its own page (ADR 0008), where nothing of the repository's code or
+stylesheets is loaded, so a design system's font names where its face is had in `source`
+(contracts' `font-source`): a Google Fonts stylesheet, a package installed in the project
+(`@fontsource-variable/figtree`, or one of its stylesheets, `@fontsource/inter/400.css`), or a file
+of the repository from its root, the face itself (`.woff2`, `.woff`, `.ttf`, `.otf`) or a
+stylesheet whose `@font-face` rules declare it. The editor links a Google Fonts stylesheet as it
+is; it asks the server for the others at `GET /api/font?source=&file=` (`FontFaces`), which answers
+a stylesheet with its `@font-face` rules alone, their files asked of the same route, and a face's
+file as it is. The server finds a package as Node does, from the package the pages resolve their
+imports from upwards, and serves nothing outside that package or the repository, nor any file that
+is no face or stylesheet. A face's file is declared under the family the font names first.
+
+A face the design system names that cannot be loaded (no source, a source of no kind the editor
+loads, a package not installed, a file not there, a source that declares no such face) is listed
+over the Design system place with what to do, and in Problems for an agent to fix
+(`DesignSystemState.faces`, ADR 0016); the frames still draw, in a fallback face. A font of the
+machine's own (`system-ui`, `Georgia`, `Menlo`, a generic family) needs no source. A picture waits
+for the faces it draws (ADR 0008). The scan records the source
+where it finds the face in the project: an `@font-face` in a stylesheet the code reads (a package's
+as its name, the repository's by its path), then a Google Fonts stylesheet the stylesheets or the
+application's page link, then a fontsource package the project depends on, `X Variable` from
+`@fontsource-variable/x` and `X` from `@fontsource/x`. A project set up before takes the source
+when it is scanned again.
+
+Ruled out: loading the application's stylesheets into the editor's page for their faces, which
+would bring their rules too; and a source the server guesses on every read, which would draw a
+face the design system does not say. The cost: a font whose source is wrong is drawn in a fallback
+until it is corrected, and the editor's server reads the project's installed packages.
+
 ## A screen adds the role the system lacks
 
 A role a screen needs that no token holds (a status, a category's hue) is added to the design
