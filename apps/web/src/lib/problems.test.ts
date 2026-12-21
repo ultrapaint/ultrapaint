@@ -201,6 +201,30 @@ describe("Problems › what else needs fixing", () => {
     });
   });
 
+  it("lists a face the editor can't load under design-system.json, for an agent to give it a source (ADR 0013)", () => {
+    const [face] = problemsOf({
+      ...nothing,
+      faces: [
+        {
+          face: "Figtree Variable",
+          font: "font-sans",
+          reason: "not-installed",
+          source: "@fontsource-variable/figtree",
+        },
+      ],
+    });
+    expect(face).toMatchObject({
+      brief:
+        "Figtree Variable, the face of font-sans, can't be loaded: it comes from @fontsource-variable/figtree, which isn’t installed in the project: install it there.",
+      detail:
+        "It comes from `@fontsource-variable/figtree`, which isn’t installed in the project: install it there. Frames draw it in a fallback face until then.",
+      fix: "agent",
+      severity: "warning",
+      source: "design-system.json",
+      title: "Figtree Variable can’t be loaded",
+    });
+  });
+
   it("is red when one is an error, amber otherwise", () => {
     const warnings = problemsOf({
       ...nothing,

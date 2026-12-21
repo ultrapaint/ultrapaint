@@ -1166,6 +1166,23 @@
       }
     }
   },
+  "font-family": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": [
+        "Figtree Variable",
+        "system-ui",
+        "sans-serif"
+      ],
+      "$extensions": {
+        "dev.ultrapaint": {
+          "name": "font-sans",
+          "css": "'Figtree Variable', system-ui, sans-serif",
+          "source": "@fontsource-variable/figtree"
+        }
+      }
+    }
+  },
   "radius": {
     "2xl": {
       "$type": "dimension",

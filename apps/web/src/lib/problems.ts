@@ -1,6 +1,6 @@
 /**
  * Problems (ADR 0016), worked out from what the editor reads: what the design system's files and
- * the sync say needs fixing, the instances of a variant member a look takes out (ADR 0015),
+ * the sync say needs fixing, the faces it names that the editor cannot load (ADR 0013), the instances of a variant member a look takes out (ADR 0015),
  * and the status roles a placed member draws with that the design system lacks (ADR 0015), in
  * one list the rail opens wherever the main area is. DESIGN.md's linter (`@google/design.md`) speaks for its own
  * tools, so its findings are said again here in Ultrapaint's words, each with what it costs and
@@ -12,6 +12,7 @@ import { componentFileOf } from "@ultrapaint/contracts/components";
 import type {
   DesignDocument,
   DesignFinding,
+  FaceProblem,
 } from "@ultrapaint/contracts/design-system";
 import type { SyncPlan, SyncStep } from "@ultrapaint/contracts/sync";
 import { plural } from "@ultrapaint/shared/text";
@@ -266,12 +267,53 @@ const TOKENS_PREFIX = "design.tokens.json: ";
 /** The token a note names first, between backticks: where its line is. */
 const QUOTED_TOKEN = /`([^`]+)`/;
 
+/**
+ * What is said of a face the editor cannot load, after its name (ADR 0013): where its font says
+ * it comes from, and what to do; a source and a token between backticks, set in code.
+ */
+export const faceWords = (problem: FaceProblem): string =>
+  FACE_WORDS[problem.reason](code(problem.source ?? ""), code(problem.font));
+
+/** Each reason a face can't be loaded, said with its source and its font in code. */
+const FACE_WORDS: Readonly<
+  Record<FaceProblem["reason"], (source: string, font: string) => string>
+> = {
+  "missing-file": (source) =>
+    `comes from ${source}, which isn’t in the repository: add the file, or change the font’s source.`,
+  "no-source": (_, font) =>
+    `has no source: give ${font} its package, its file in the repository or its Google Fonts stylesheet.`,
+  "not-in-source": (source, font) =>
+    `isn’t one of the faces ${source} has: give ${font} the source that has it, or the face it has.`,
+  "not-installed": (source) =>
+    `comes from ${source}, which isn’t installed in the project: install it there.`,
+  "unknown-source": (source, font) =>
+    `comes from ${source}, which the editor can’t load: give ${font} a package, a file in the repository or a Google Fonts stylesheet instead.`,
+};
+
+/**
+ * A face the editor cannot load (ADR 0013): frames draw it in a fallback face meanwhile, and an
+ * agent gives its font the source the project has it from.
+ */
+const faceProblem = (face: FaceProblem, designsDir: string): Problem => ({
+  brief: `${face.face}, the face of ${face.font}, can't be loaded: it ${faceWords(face).replaceAll("`", "")}`,
+  detail: `It ${faceWords(face)} Frames draw it in a fallback face until then.`,
+  file: { at: null, path: `${designsDir}/design-system.json` },
+  fix: "agent",
+  // The source named: another one that still can't be loaded is a new problem.
+  id: `design-system.json:face:${face.font}:${face.reason}:${face.source ?? ""}`,
+  severity: "warning",
+  source: "design-system.json",
+  title: `${face.face} can’t be loaded`,
+});
+
 export interface ProblemsInput {
   /** Whether `design-system.json` read: a `problem` is then the tokens file's. */
   readonly designSystemRead: boolean;
   /** The designs directory, repository-relative: where the design system's two files are. */
   readonly designsDir: string;
   readonly document: DesignDocument | null;
+  /** The faces the design system names that the editor cannot load (`FontFaces`, on the server). */
+  readonly faces?: readonly FaceProblem[];
   /** The status roles each placed member needs that the design system lacks (`missingRolesOf`). */
   readonly missingRoles?: readonly MemberLackingRoles[];
   readonly notes: readonly string[];
@@ -400,6 +442,7 @@ export const problemsOf = (input: ProblemsInput): readonly Problem[] => {
       title: said,
     });
   }
+  all.push(...(input.faces ?? []).map((f) => faceProblem(f, input.designsDir)));
   all.push(
     ...(input.missingRoles ?? []).map((m) =>
       missingRolesProblem(m, input.designsDir)

@@ -19,6 +19,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { AppLog } from "./app-log.ts";
 import {
   AssetRoute,
+  FontRoute,
   ProjectImageRoute,
   RemoteFileRoute,
 } from "./asset-route.ts";
@@ -405,6 +406,7 @@ const Routes = Layer.mergeAll(
   FigmaImportRoute,
   AssetRoute,
   ProjectImageRoute,
+  FontRoute,
   RemoteFileRoute,
   McpRoute,
   StaticRoute,

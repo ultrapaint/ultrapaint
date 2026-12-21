@@ -5,7 +5,6 @@
  * app's tabs need no file access of their own. With them, the project's icon as it is shown.
  */
 
-import { constants, promises as nodeFs } from "node:fs";
 import type { ShownProjectIcon } from "@ultrapaint/contracts/project";
 import {
   PROJECT_ICON_COLORS,
@@ -13,9 +12,10 @@ import {
 } from "@ultrapaint/contracts/settings";
 import { applicationsOf } from "@ultrapaint/contracts/sources";
 import { folderName, initialsOf } from "@ultrapaint/shared/project-name";
-import { Context, Effect, Layer, Option, Path, Ref, Schema } from "effect";
+import { Context, Effect, Layer, Path, Ref } from "effect";
 import { toPosix } from "../hash.ts";
 import { ProjectPaths } from "./project-paths.ts";
+import { readFileWithin, withinProject } from "./read-within.ts";
 
 /** The images the editor draws, by their extension: what a design or an icon may show. */
 export const IMAGE_TYPES: Readonly<Record<string, string>> = {
@@ -60,41 +60,6 @@ const colorOf = (name: string) => {
   }
   return PROJECT_ICON_COLORS[hash % PROJECT_ICON_COLORS.length] ?? "grey";
 };
-
-/** An image of the project that could not be opened or read: none is served. */
-class ImageUnreadable extends Schema.TaggedError<ImageUnreadable>()(
-  "ImageUnreadable",
-  { message: Schema.String }
-) {}
-
-const unreadable = (error: unknown) =>
-  new ImageUnreadable({
-    message: error instanceof Error ? error.message : String(error),
-  });
-
-/**
- * Opens an image read-only, refusing a link as its last name and never waiting (a pipe in its
- * place opens at once, and is no regular file); closed with the scope.
- */
-const openImage = (file: string) =>
-  Effect.acquireRelease(
-    Effect.tryPromise({
-      catch: unreadable,
-      try: () =>
-        nodeFs.open(
-          file,
-          // biome-ignore lint/suspicious/noBitwiseOperators: open(2)'s flags are bits, combined so.
-          constants.O_RDONLY |
-            (constants.O_NOFOLLOW ?? 0) |
-            (constants.O_NONBLOCK ?? 0)
-        ),
-    }),
-    (handle) =>
-      Effect.tryPromise({ catch: unreadable, try: () => handle.close() }).pipe(
-        // A handle that does not close leaks nothing the request still needs.
-        Effect.ignore
-      )
-  );
 
 /** The name's initials in a colour taken from the name: the icon when no image is found. */
 const initialIcon = (name: string): ShownProjectIcon => ({
@@ -145,56 +110,7 @@ export class ProjectImages extends Context.Service<
       const path = yield* Path.Path;
       const paths = yield* ProjectPaths;
 
-      /**
-       * Whether the file opened is inside the project. Where the system names an open file
-       * (`/proc/self/fd` on Linux), that name; elsewhere the name it was opened by, not
-       * followed, must still be that very file (its device and inode), every folder on the way
-       * a folder and no link.
-       */
-      const insideProject = Effect.fnUntraced(function* (
-        fd: number,
-        opened: string,
-        info: { readonly dev: number; readonly ino: number }
-      ) {
-        const named = yield* Effect.option(
-          Effect.tryPromise({
-            catch: unreadable,
-            try: () => nodeFs.readlink(`/proc/self/fd/${fd}`),
-          })
-        );
-        if (Option.isSome(named)) {
-          return Option.isSome(
-            yield* Effect.option(paths.resolve(named.value))
-          );
-        }
-        const leaf = yield* Effect.tryPromise({
-          catch: unreadable,
-          try: () => nodeFs.lstat(opened),
-        });
-        if (
-          !(leaf.isFile() && leaf.dev === info.dev && leaf.ino === info.ino)
-        ) {
-          return false;
-        }
-        // The name is canonical up to its leaf (`ProjectPaths.resolve`): none of the folders on the
-        // way may be a link now, as one swapped in for a folder would have led the open outside.
-        // Without a handle-relative open, a swap there and back between the open and this look
-        // is the gap left, on a system that cannot name an open file.
-        const folders: string[] = [];
-        for (let dir = path.dirname(opened); ; dir = path.dirname(dir)) {
-          folders.push(dir);
-          if (path.dirname(dir) === dir) {
-            break;
-          }
-        }
-        const links = yield* Effect.forEach(folders, (dir) =>
-          Effect.tryPromise({
-            catch: unreadable,
-            try: () => nodeFs.lstat(dir),
-          }).pipe(Effect.map((stat) => !stat.isDirectory()))
-        );
-        return !links.some(Boolean);
-      });
+      const inProject = withinProject(paths);
 
       const file = Effect.fnUntraced(function* (rel: string) {
         if (!(rel && imageType(rel))) {
@@ -205,33 +121,7 @@ export class ProjectImages extends Context.Service<
         if (abs._tag === "None") {
           return null;
         }
-        // Everything after is asked of the file opened, never of its name again.
-        return yield* Effect.scoped(
-          Effect.gen(function* () {
-            const handle = yield* openImage(abs.value);
-            const opened = yield* Effect.tryPromise({
-              catch: unreadable,
-              try: () => handle.stat(),
-            });
-            if (!opened.isFile()) {
-              return null;
-            }
-            const bytes = yield* Effect.tryPromise({
-              catch: unreadable,
-              try: () => handle.readFile(),
-            });
-            // Changed while it was read: not the image it was.
-            if (bytes.byteLength !== opened.size) {
-              return null;
-            }
-            return (yield* insideProject(handle.fd, abs.value, opened))
-              ? new Uint8Array(bytes)
-              : null;
-          })
-        ).pipe(
-          // A file that is not there, can't be read, or leads out meanwhile is no image either.
-          Effect.orElseSucceed(() => null)
-        );
+        return yield* readFileWithin(path, abs.value, inProject);
       });
 
       const bases = [...new Set([...applicationsOf(paths.settings), ""])];

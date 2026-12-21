@@ -4,9 +4,12 @@
  * shared ones of the same name at the root of the designs directory (ADR 0011). The editor draws
  * the frames itself, so it asks here: `GET /api/asset?canvas=&src=`. The project's own images,
  * its icon among them, are at `GET /api/project-image?path=` (ADR 0005), and a file from the web a
- * picture draws, an image or a web font, at `GET /api/remote-file?url=` (ADR 0008, ADR 0008).
+ * picture draws, an image or a web font, at `GET /api/remote-file?url=` (ADR 0008, ADR 0008). The
+ * faces a design system names, from a package installed in the project or a file of the
+ * repository, are at `GET /api/font?source=` (ADR 0013).
  */
 import path from "node:path";
+import { FONT_ROUTE } from "@ultrapaint/contracts/font-source";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";
 import { REMOTE_FILE_ROUTE } from "@ultrapaint/contracts/screenshots";
 import { Effect, FileSystem } from "effect";
@@ -14,6 +17,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { ServerConfig } from "./config.ts";
 import { fromEditor, originRefused } from "./origins.ts";
 import { OpenProject } from "./project.ts";
+import { FontFaces } from "./services/font-faces.ts";
 import { imageType, ProjectImages } from "./services/project-images.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
@@ -122,6 +126,38 @@ export const ProjectImageRoute = HttpRouter.use(
         }
         return HttpServerResponse.uint8Array(found, {
           contentType: type,
+          headers: FILE_HEADERS,
+        });
+      })
+    );
+  })
+);
+
+/**
+ * A face the design system names, or the stylesheet that declares it (ADR 0013): `GET
+ * /api/font?source=&file=`, `source` as the font gives it and `file` a file inside its package;
+ * a stylesheet answered with its `@font-face` rules alone. None outside the project or the
+ * package, nor a file that is no face nor stylesheet.
+ */
+export const FontRoute = HttpRouter.use(
+  Effect.fnUntraced(function* (router) {
+    const faces = (yield* OpenProject).service(FontFaces);
+    yield* router.add(
+      "GET",
+      FONT_ROUTE,
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const query = new URL(request.url, "http://localhost").searchParams;
+        const found = yield* faces((f) =>
+          f.served(query.get("source") ?? "", query.get("file"))
+        )
+          // No project open: there is no face to find.
+          .pipe(Effect.catchTag("NotConfigured", () => Effect.succeed(null)));
+        if (found === null) {
+          return notFound;
+        }
+        return HttpServerResponse.uint8Array(found.bytes, {
+          contentType: found.type,
           headers: FILE_HEADERS,
         });
       })

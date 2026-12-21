@@ -452,6 +452,93 @@ describe("scanning a Tailwind v4 design system", () => {
   });
 });
 
+describe("where a scanned design system's faces come from (ADR 0013)", () => {
+  it("records each face's source: its @font-face, a Google Fonts import, a fontsource dependency", () => {
+    const root = repository({
+      "node_modules/@fontsource-variable/figtree/index.css":
+        "@font-face { font-family: 'Figtree Variable'; src: url(./files/f.woff2) format('woff2-variations'); }",
+      "node_modules/@fontsource-variable/figtree/package.json": JSON.stringify({
+        exports: { ".": { default: "./index.css" } },
+        main: "index.css",
+        name: "@fontsource-variable/figtree",
+      }),
+      "node_modules/tailwindcss/package.json": '{"name":"tailwindcss"}',
+      "node_modules/tailwindcss/theme.css":
+        "@theme default { --spacing: 0.25rem; }",
+      "package.json": JSON.stringify({
+        dependencies: { "@fontsource/inter": "^5.0.0" },
+        name: "app",
+      }),
+      "src/app.css": `@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&family=DM+Sans&display=swap");
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "./fonts.css";
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: Fraunces, serif;
+  --font-ui: "DM Sans", sans-serif;
+  --font-brand: Brand, sans-serif;
+  --font-body: Inter, sans-serif;
+  --font-serif: Lora, Georgia, serif;
+  --font-mono: ui-monospace, monospace;
+}`,
+      "src/fonts.css":
+        '/* @font-face { font-family: "Lora"; } */\n@font-face { font-family: "Brand"; src: url("./Brand.woff2"); }',
+    });
+    const { designSystem } = scanDesignSystem({
+      anchorDir: root,
+      root,
+      settings: {
+        ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["src/app.css"] }],
+        designsDir: "designs",
+      },
+    });
+    const sources = Object.fromEntries(
+      designSystem.typography.fonts.map((f) => [f.name, f.source])
+    );
+    expect(sources).toEqual({
+      "font-body": "@fontsource/inter",
+      "font-brand": "src/fonts.css",
+      "font-display":
+        "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&family=DM+Sans&display=swap",
+      "font-mono": undefined,
+      "font-sans": "@fontsource-variable/figtree",
+      "font-serif": undefined,
+      "font-ui":
+        "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&family=DM+Sans&display=swap",
+    });
+    // A font with no source found has none: the Design system page says so.
+    expect(
+      designSystem.typography.fonts.find((f) => f.name === "font-serif")
+    ).not.toHaveProperty("source");
+  });
+  it("names a package by the last node_modules on its stylesheet's path, as pnpm's store keeps it", () => {
+    const store =
+      "node_modules/.pnpm/@fontsource-variable+figtree@5.3.1/node_modules/@fontsource-variable/figtree";
+    const root = repository({
+      [`${store}/index.css`]:
+        "@font-face { font-family: 'Figtree Variable'; src: url(./files/f.woff2); }",
+      "src/app.css": `@import "../${store}/index.css";
+@theme {
+  --font-sans: "Figtree Variable", sans-serif;
+}`,
+    });
+    const { designSystem } = scanDesignSystem({
+      anchorDir: root,
+      root,
+      settings: {
+        ...defaultSettings(root),
+        code: [{ ...REPOSITORY_CODE, stylesheets: ["src/app.css"] }],
+        designsDir: "designs",
+      },
+    });
+    expect(
+      designSystem.typography.fonts.find((f) => f.name === "font-sans")?.source
+    ).toBe("@fontsource-variable/figtree");
+  });
+});
+
 describe("the theme a block belongs to", () => {
   it("is dark only where the block applies in the dark", () => {
     expect(themeOf(".dark")).toBe("dark");

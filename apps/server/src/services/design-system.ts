@@ -56,6 +56,7 @@ import { type ApplyStep, DocumentService } from "./documents.ts";
 import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
 import { FigmaBaseline } from "./figma-baseline.ts";
+import { FontFaces } from "./font-faces.ts";
 import { PagesService } from "./pages.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { ProjectStyleSystem } from "./style-system.ts";
@@ -224,6 +225,7 @@ export class DesignSystemService extends Context.Service<
       const code = yield* CodeSide;
       const designMd = yield* DesignMd;
       const figma = yield* FigmaBaseline;
+      const fonts = yield* FontFaces;
       const styleSystem = yield* ProjectStyleSystem;
       // The Code tab lays an instance's children out as the components' slots do (ADR 0001).
       const {
@@ -313,9 +315,13 @@ export class DesignSystemService extends Context.Service<
         if (problem !== null) {
           return { designSystem: null, document, problem };
         }
+        // A face it names that cannot be loaded is drawn in a fallback: the page says so.
+        const faces =
+          designSystem === null ? [] : yield* fonts.problems(designSystem);
         return {
           designSystem,
           document,
+          ...(faces.length > 0 && { faces }),
           ...(tokensProblem !== null && {
             problem: `${tokensProblem}: the values are design-system.json's and the code's until it reads`,
           }),

@@ -120,7 +120,10 @@ snapdom takes one proxy; widening the desktop app's `connect-src` would undo ADR
 An image a picture cannot have is drawn as the canvas draws one it cannot load: a mask or a
 fill's image clear, a photo grey (`drawUntaken`, `fallbackURL`), never a square of an icon's
 tint. The picture names them (`undrawn`, found by fetching each image alongside, `undrawnIn`),
-and `get_screenshot` adds one line saying so. A font that cannot be had falls back silently.
+and `get_screenshot` adds one line saying so. A picture waits for the faces its text is drawn in
+(`facesLoaded`), at most as long as it waits for a file, so it shows the faces the design system
+names (ADR 0013), never a fallback the computer chose; a face that cannot be had is drawn in the
+page's fallback, and the Design system page and Problems name it.
 
 ## A canvas exports its screens as PNG files at 2×
 

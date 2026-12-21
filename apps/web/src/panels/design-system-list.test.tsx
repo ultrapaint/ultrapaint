@@ -178,6 +178,57 @@ describe("Design system › files that read", () => {
   });
 });
 
+describe("Design system › a face it names that cannot be loaded (ADR 0013)", () => {
+  it("names each face, where it comes from and what to do, over the foundations", async () => {
+    await listOf({
+      designSystem: own,
+      document: null,
+      faces: [
+        {
+          face: "Figtree Variable",
+          font: "font-sans",
+          reason: "not-installed",
+          source: "@fontsource-variable/figtree",
+        },
+        {
+          face: "Brand",
+          font: "font-brand",
+          reason: "missing-file",
+          source: "fonts/Brand.woff2",
+        },
+        { face: "Lora", font: "font-serif", reason: "no-source" },
+        {
+          face: "Odd",
+          font: "font-odd",
+          reason: "unknown-source",
+          source: "Adobe Fonts",
+        },
+        {
+          face: "Inter Variable",
+          font: "font-ui",
+          reason: "not-in-source",
+          source: "@fontsource-variable/figtree",
+        },
+      ],
+    });
+    expect(problem()).toBe(
+      "Typefaces the editor can’t load." +
+        "Figtree Variable comes from @fontsource-variable/figtree, which isn’t installed in the project: install it there." +
+        "Brand comes from fonts/Brand.woff2, which isn’t in the repository: add the file, or change the font’s source." +
+        "Lora has no source: give font-serif its package, its file in the repository or its Google Fonts stylesheet." +
+        "Odd comes from Adobe Fonts, which the editor can’t load: give font-odd a package, a file in the repository or a Google Fonts stylesheet instead." +
+        "Inter Variable isn’t one of the faces @fontsource-variable/figtree has: give font-ui the source that has it, or the face it has." +
+        "Frames draw them in a fallback face until then."
+    );
+    expect(rows()).toContain("Colour");
+  });
+
+  it("says nothing once every face loads", async () => {
+    await listOf({ designSystem: own, document: null, faces: [] });
+    expect(problem()).toBeUndefined();
+  });
+});
+
 describe("Design system › on the one rail (ADR 0016)", () => {
   it("shows a foundation's board in the page canvas's place, the panel kept open and the row lit", async () => {
     useEditor.setState({ leftTab: "designSystem", workspace: "design" });
