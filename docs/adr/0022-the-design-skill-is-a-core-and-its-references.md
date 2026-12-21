@@ -135,9 +135,10 @@ release it ships.
 A change to the skill is a pull request in `ultrapaint/skills` and a release there. It reaches the
 editor through the pin: `.github/workflows/follow-skill.yml` runs every hour and by hand, and when
 the latest release is newer than the pin it raises the pin and the lockfile on
-`chore/design-skill-<tag>`, opens the pull request with the release's notes, starts CI on its
-branch (a pull request a workflow opens with its own token starts no workflow, so `ci.yml` takes
-`workflow_dispatch`) and turns on auto-merge. Green merges it; red leaves it open for a fix in the
+`chore/design-skill-<tag>`, opens the pull request with the release's notes, starts its CI and
+turns on auto-merge. CI on a pull request a workflow opens with its own token is held, waiting for
+approval, so the workflow re-runs that run: its `check` counts for the pull request, which a run
+started on the branch does not. Green merges it; red leaves it open for a fix in the
 skill or on its branch. When main moves past it, the next run rebuilds it on main, unless a person
 has pushed to the branch.
 

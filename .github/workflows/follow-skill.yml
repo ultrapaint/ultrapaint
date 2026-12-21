@@ -1,9 +1,10 @@
 # Follows the design skill's releases (ultrapaint/skills): when its latest release is newer than
 # the one the server pins (apps/server/package.json), it raises the pin on its own branch, opens
 # the pull request with the release's notes, starts CI on it and turns on auto-merge, so a green
-# CI merges it. A pull request a workflow opens with its own token starts no workflow, so CI is
-# started by hand (ci.yml's `workflow_dispatch`). When main moves past an open one, the next run
-# rebuilds it on main, unless a person has pushed to its branch.
+# CI merges it. CI on a pull request a workflow opens with its own token is held, waiting for
+# approval, so this re-runs that run: its `check` counts for the pull request, which a run started
+# on the branch does not. When main moves past an open one, the next run rebuilds it on main,
+# unless a person has pushed to its branch.
 name: Follow the design skill
 
 on:
@@ -107,5 +108,18 @@ jobs:
               "$latest" "$SKILLS" "$latest" >> "$notes"
             gh pr create --head "$branch" --base main --title "$title" --body-file "$notes"
           fi
-          gh workflow run ci.yml --ref "$branch"
+          # The held CI run on the commit just pushed, once GitHub has written it.
+          sha=$(git rev-parse HEAD)
+          run=""
+          for _ in $(seq 1 20); do
+            run=$(gh run list --workflow ci.yml --event pull_request --commit "$sha" --json databaseId,status \
+              --jq '[.[] | select(.status == "completed")][0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 15
+          done
+          if [ -z "$run" ]; then
+            echo "CI has no finished run on $sha to re-run." >&2
+            exit 1
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/rerun"
           gh pr merge "$branch" --auto --rebase
