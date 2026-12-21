@@ -42,7 +42,7 @@ import { CommentsService } from "./comments.ts";
 import { parseDocument } from "./document-file.ts";
 import { EditService, type EditTransaction, updateFile } from "./edit.ts";
 import { canvasIdsIn, IGNORED_DIRS, isFoldedVariant } from "./pages-layout.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 import {
   type PageVariant,
@@ -109,7 +109,7 @@ export class PageVariants extends Context.Service<
   static readonly layer = Layer.effect(
     PageVariants,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const canvasFiles = yield* CanvasFiles;
       const storage = yield* Storage;

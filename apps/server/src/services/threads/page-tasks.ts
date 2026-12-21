@@ -57,7 +57,7 @@ import { FigmaImportService } from "../figma-import.ts";
 import { ImplementationService, type Note } from "../implementation.ts";
 import { pageEntry, pageNamed } from "../page-names.ts";
 import { PagesService } from "../pages.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import { componentBody, memberLines } from "./agent-docs.ts";
 import { type AgentWays, handoffCall, ownFiles } from "./agent-ways.ts";
@@ -803,7 +803,7 @@ ${numbered([
     target: string,
     item: ImplementationItem
   ) {
-    const { settings } = yield* RepoPaths;
+    const { settings } = yield* ProjectPaths;
     const on =
       item.at === undefined
         ? ""
@@ -880,7 +880,7 @@ ${numbered([
     item: ImplementationItem | undefined,
     placers: readonly Page[]
   ) {
-    const { settings } = yield* RepoPaths;
+    const { settings } = yield* ProjectPaths;
     const target = componentTarget(component.name);
     const notes = yield* (yield* DesignTargets).notes({
       _tag: "Component",
@@ -1138,7 +1138,7 @@ the tokens, so each theme shows it as drawn.
     }
   ) {
     const { comments, extra, notes } = asked;
-    const { settings } = yield* RepoPaths;
+    const { settings } = yield* ProjectPaths;
     const state = yield* Effect.orElseSucceed(
       (yield* DocumentService).get(page.id),
       () => null
@@ -1204,7 +1204,7 @@ ${userAdds(extra)}</ultrapaint-task>`;
     const before = yield* since(target);
     const tokens = yield* tokensFor(target);
     const { codeRules } = yield* ProjectStyleSystem;
-    const paths = yield* RepoPaths;
+    const paths = yield* ProjectPaths;
     const app = component.origin === "app";
     const intro = app
       ? appIntro(component, componentDirsOf(paths.settings))

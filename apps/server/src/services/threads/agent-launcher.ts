@@ -25,6 +25,8 @@ import { AgentSandbox } from "./agent-sandbox.ts";
 
 /** One start of an agent. */
 export interface AgentLaunchOptions {
+  /** The project's code sources outside the repository, which its sandbox opens too (ADR 0028). */
+  readonly codeRoots?: readonly string[] | undefined;
   readonly config: AgentConfig;
   /**
    * The thread the agent works for. Without one the agent is only asked something (what its
@@ -100,13 +102,14 @@ export class AgentLauncher extends Context.Service<
         launch: Effect.fn("AgentLauncher.launch")(function* (
           options: AgentLaunchOptions
         ) {
-          const { config, host, root, writable } = options;
+          const { codeRoots, config, host, root, writable } = options;
           const tmpDir =
             options.tmpDir ??
             (yield* Effect.orDie(
               fs.makeTempDirectoryScoped({ prefix: "ultrapaint-agent-" })
             ));
           const confined = yield* sandbox.session({
+            codeRoots,
             config,
             root,
             tmpDir,

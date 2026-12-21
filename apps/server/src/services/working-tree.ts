@@ -6,7 +6,7 @@
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { hashBytes } from "../hash.ts";
 import { makeTreeWalk, type TreeEntry } from "../tree-walk.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 
 /** The folder's files as `stat` saw them at one moment: path to time and size. */
@@ -43,7 +43,7 @@ export class WorkingTree extends Context.Service<
   static readonly layer = Layer.effect(
     WorkingTree,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const storage = yield* Storage;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

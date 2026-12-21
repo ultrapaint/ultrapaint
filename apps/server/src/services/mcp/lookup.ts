@@ -26,7 +26,7 @@ import { DesignSystemService } from "../design-system.ts";
 import { DocumentService } from "../documents.ts";
 import { IN_CANVAS_RE, pageMissed, pageTargetNamed } from "../page-names.ts";
 import { PagesService } from "../pages.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { ThreadStore } from "../threads/thread-store.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { VariationsService } from "../variations.ts";
@@ -223,7 +223,7 @@ export const makeLookup = Effect.gen(function* () {
     nodeId: string | undefined
   ) {
     const id = yield* canvasOf(canvas);
-    const paths = yield* reported(project.use(RepoPaths));
+    const paths = yield* reported(project.use(ProjectPaths));
     return {
       canvas: id,
       doc: canvasDocOf(id),
@@ -264,7 +264,7 @@ export const makeLookup = Effect.gen(function* () {
         `no app component ${name}; ${apps.length > 0 ? `the app components are ${apps.join(", ")}` : "make one of a page's nodes with makeComponent"}`
       );
     }
-    const paths = yield* reported(project.use(RepoPaths));
+    const paths = yield* reported(project.use(ProjectPaths));
     return {
       canvas: "",
       doc: componentDocOf(name),

@@ -20,7 +20,7 @@ import { Tool, Toolkit } from "effect/ai";
 import { DocumentService } from "../documents.ts";
 import { EditorSelection } from "../editor-selection.ts";
 import { PagesService } from "../pages.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { VariationRounds } from "../variation-rounds.ts";
 import { VariationsService } from "../variations.ts";
 import { makeLookup } from "./lookup.ts";
@@ -348,7 +348,7 @@ export const PageToolsLive = PageTools.toLayer(
       }),
 
       get_context: Effect.fn("EditorTools.get_context")(function* () {
-        const paths = yield* reported(project.use(RepoPaths));
+        const paths = yield* reported(project.use(ProjectPaths));
         const pages = yield* reported(pagesOf);
         const selection = yield* selected.current;
         return {

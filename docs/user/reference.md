@@ -47,7 +47,7 @@ The agent's own slash commands are listed after these.
 | The ⚠ beside the project's name | Save the settings to `ultrapaint.config.json` |
 | A ⚠ on **Design system** and **Problems** on the rail | Something in the design system needs fixing: a step Sync waits on (settings to fix, drift to describe, Figma tokens to take), a file that doesn't read, or what `DESIGN.md`'s linter warns of |
 | **Settings** › **Design system** › **Ignored problems** | The warnings ignored for you or for the project, with **Show again** |
-| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…** and **Save a PNG of every design**; your code, its applications and component folders; the references agents read, added with **Add source** |
+| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…** and **Save a PNG of every design**; your code, its applications and component folders, and code in other folders, added with **Add code**; the references agents read, added with **Add source** |
 | **Settings** › **Design system** | The design system and `DESIGN.md`, with an agent to set them up or update them; the stylesheets Sync reads and writes |
 | **Settings** › **Preferences** | The editor's **Theme**, your **Display name** (for comments when git has none), the **Send key**, and **Keep findings** |
 | **Settings** › **Agents** | In the desktop app, **On this computer**; **New chats** (the agent, model, effort and permissions a chat starts with), **Review**, and **Design skills** |

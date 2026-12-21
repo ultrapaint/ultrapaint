@@ -16,7 +16,10 @@ import { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../../app-log.ts";
 import { makeWriteAtomic } from "../../atomic-write.ts";
 import { ServerConfig } from "../../config.ts";
-import type { RepoPaths } from "../repo-paths.ts";
+import type { ProjectPaths } from "../project-paths.ts";
+
+/** The names in a path as `ProjectPaths` gives it: folders, and a code source's name before `:`. */
+const GIT_PATH_SEPARATORS_RE = /[/:]/;
 
 /** What a thread gives the agent it launches: where it works, and where its news goes. */
 export interface AgentHost {
@@ -34,9 +37,9 @@ export interface AgentHost {
   ) => Effect.Effect<void>;
   /** Every session update, in order. */
   readonly onUpdate: AcpHandlers["onUpdate"];
-  readonly paths: RepoPaths["Service"];
+  readonly paths: ProjectPaths["Service"];
   /**
-   * A file the editor wrote for the agent, by its path in the repository, told to whoever follows
+   * A file the editor wrote for the agent, by its path in the project (`ProjectPaths.relative`), told to whoever follows
    * the files (`DesignFiles`): the editors, and the modules that own the file's kind.
    */
   readonly wrote: (file: string, content: string) => Effect.Effect<void>;
@@ -82,7 +85,7 @@ export const makeAgentClient = Effect.fnUntraced(function* () {
       fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder))
     );
     /**
-     * A file the agent may read: one of the repository, or, given by its absolute path, one in a
+     * A file the agent may read: one of the repository or a code source, or, given by its absolute path, one in a
      * folder it reads (ADR 0028), its links followed so none leads out of it.
      */
     const readable = (file: string) =>
@@ -180,11 +183,12 @@ export const makeAgentClient = Effect.fnUntraced(function* () {
         const abs = yield* paths.resolve(request.path);
         // The editor writes this file, outside the sandbox that keeps `.git` read-only: an agent
         // asking it to write a git configuration or a hook would escape through git (0013). The
-        // path is POSIX whatever the platform, and `.GIT` is `.git` where names ignore case.
+        // path is POSIX whatever the platform, `api:.git/config` in a code source of its own,
+        // and `.GIT` is `.git` where names ignore case.
         if (
           paths
             .relative(abs)
-            .split("/")
+            .split(GIT_PATH_SEPARATORS_RE)
             .some((name) => name.toLowerCase() === ".git")
         ) {
           return yield* new ForbiddenPath({

@@ -79,8 +79,8 @@ import { DesignFiles } from "./design-files.ts";
 import { decodePage, messageOf, parseDocument } from "./document-file.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
 import { PagesService } from "./pages.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { refusedAt } from "./refused-at.ts";
-import { RepoPaths } from "./repo-paths.ts";
 import {
   drawnWith,
   setsStillDrawn,
@@ -219,7 +219,7 @@ export class DocumentService extends Context.Service<
   static readonly layer = Layer.effect(
     DocumentService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const pages = yield* PagesService;
       const canvasFiles = yield* CanvasFiles;

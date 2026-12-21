@@ -21,7 +21,7 @@ import {
   withinLimits,
 } from "./services/edit.ts";
 import { CallingThread } from "./services/mcp/access.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectRpc } from "./testing/project.ts";
@@ -201,7 +201,7 @@ const journalIn = (repo: string) =>
     Layer.provideMerge(DesignFiles.layerTest),
     Layer.provide(
       Layer.mergeAll(
-        RepoPaths.layer({
+        ProjectPaths.layer({
           code: [REPOSITORY_CODE],
           designsDir: "designs",
           references: [],

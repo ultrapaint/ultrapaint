@@ -38,7 +38,7 @@ import { DesignFiles } from "../services/design-files.ts";
 import { DesignSkill } from "../services/design-skill.ts";
 import { EditService } from "../services/edit.ts";
 import { History } from "../services/history.ts";
-import { RepoPaths } from "../services/repo-paths.ts";
+import { ProjectPaths } from "../services/project-paths.ts";
 import { SkillsService } from "../services/skills.ts";
 import { AgentSandbox } from "../services/threads/agent-sandbox.ts";
 import { forReviewOf, ProjectBriefing } from "../services/threads/briefing.ts";
@@ -110,7 +110,7 @@ const projectOf = (repo: string, settings: Partial<Settings>, full: boolean) =>
               // The history, which a turn tells as it begins and ends (ADR 0018), on its journal.
               Layer.provideMerge(EditService.layer),
               Layer.provideMerge(DesignFiles.layerTest),
-              Layer.provideMerge(RepoPaths.layer(fixtureSettings))
+              Layer.provideMerge(ProjectPaths.layer(fixtureSettings))
             )
           );
       let current: Scope.Closeable | null = yield* Scope.fork(managerScope);

@@ -92,6 +92,7 @@ import {
   PointView,
 } from "./snapshots.ts";
 import {
+  CodeSource,
   DesignsMove,
   DesignsMoved,
   DesignsPlace,
@@ -223,6 +224,25 @@ const requestRpcs = [
     error: Schema.Union([BadRequest, Conflict]),
     payload: { place: DesignsPlace },
     success: DesignsMoved,
+  }),
+
+  // A folder as a code source of the project, its applications detected, to add (ADR 0028).
+  Rpc.make("settings.codeSource", {
+    error: BadRequest,
+    payload: { folder: Schema.String },
+    success: CodeSource,
+  }),
+  // A shared code source cloned into a folder of the person's choosing: the clone's folder.
+  Rpc.make("settings.cloneCode", {
+    error: BadRequest,
+    payload: { into: Schema.String, remote: Schema.String },
+    success: Schema.String,
+  }),
+  // A clone the person has, checked against the code source's remote: its top folder.
+  Rpc.make("settings.locateCode", {
+    error: BadRequest,
+    payload: { folder: Schema.String, remote: Schema.String },
+    success: Schema.String,
   }),
 
   // A configuration file still under its earlier name takes the current one; returns its path.

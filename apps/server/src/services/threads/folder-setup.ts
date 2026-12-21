@@ -8,7 +8,7 @@ import { codeStylesheetsOf } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Path } from "effect";
 import { OpenProject } from "../../project.ts";
 import { DesignSystemService } from "../design-system.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { SetupService } from "../setup.ts";
 import { TOOLS } from "./agent-ways.ts";
 import { userAdds } from "./task-text.ts";
@@ -25,7 +25,7 @@ export const makeFolderSetup = Effect.gen(function* () {
   return (extra: string | undefined) =>
     project.use(
       Effect.gen(function* () {
-        const { root, settings } = yield* RepoPaths;
+        const { root, settings } = yield* ProjectPaths;
         const { designSystem } = yield* (yield* DesignSystemService).get;
         const found = yield* setup.detect(root);
         const [stylesheet] = codeStylesheetsOf(settings);

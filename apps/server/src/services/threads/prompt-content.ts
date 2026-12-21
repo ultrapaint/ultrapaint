@@ -26,7 +26,7 @@ import { lookPathOf } from "@ultrapaint/design-document/look-places";
 import { Effect, FileSystem } from "effect";
 import { ServerConfig } from "../../config.ts";
 import { OpenProject } from "../../project.ts";
-import type { RepoPaths } from "../repo-paths.ts";
+import type { ProjectPaths } from "../project-paths.ts";
 import { ProjectBriefing } from "./briefing.ts";
 import { SlashCommands } from "./commands.ts";
 import { recapOf } from "./recap.ts";
@@ -207,7 +207,7 @@ export const makePromptContent = Effect.fnUntraced(function* () {
   /** A board's pick: what it is, and its file linked, when it has one yet. */
   const boardBlocks = Effect.fnUntraced(function* (
     a: BoardAttachment,
-    paths: RepoPaths["Service"]
+    paths: ProjectPaths["Service"]
   ) {
     const abs = yield* paths.resolve(a.file);
     // A system component in its default look has no file yet: it is named, not linked.
@@ -228,7 +228,7 @@ export const makePromptContent = Effect.fnUntraced(function* () {
   /** The prompt's text and attachments as the agent gets them, and as the transcript names them. */
   const attachmentBlocks = Effect.fnUntraced(function* (
     input: PromptInput,
-    paths: RepoPaths["Service"]
+    paths: ProjectPaths["Service"]
   ) {
     const blocks: ContentBlock[] = [{ text: input.text, type: "text" }];
     const labels: string[] = [];

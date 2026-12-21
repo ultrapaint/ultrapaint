@@ -15,6 +15,7 @@ import {
 import {
   type DesignsMove,
   type DesignsPlace,
+  inRepository,
   PROJECTS_DIR,
 } from "@ultrapaint/contracts/sources";
 import { isPageFile } from "@ultrapaint/design-document/tree";
@@ -115,7 +116,7 @@ export const planDesignsMove = Effect.fnUntraced(function* (input: {
     designs,
     designsDir: posix(path, layout.repoPath, layout.designsPath),
     designsPath: layout.designsPath,
-    dropsCode: settings.code.length > 0 && project !== layout.repoPath,
+    dropsCode: settings.code.some(inRepository) && project !== layout.repoPath,
     from,
     id,
     ...(problem === undefined ? {} : { problem }),

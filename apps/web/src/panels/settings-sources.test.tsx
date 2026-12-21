@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import { RequestError } from "@ultrapaint/client-runtime/connection";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
 import {
@@ -288,5 +289,159 @@ describe("Settings › Sources: code and references (ADR 0028)", () => {
       "Reference folder would open your whole home folder: /home"
     );
     expect(document.querySelector("#add-source-folder")).not.toBeNull();
+  });
+
+  it("adds the code in a folder, as the server proposes it, through Add code", async () => {
+    const api = {
+      ...REPOSITORY_CODE,
+      folder: "/home/ada/code/api",
+      name: "api",
+      remote: "git@github.com:acme/api.git",
+    };
+    fakeApi.respond("settings.codeSource", () => api);
+    await open(null);
+    act(() => button("Add code")?.click());
+    const folder = document.querySelector<HTMLInputElement>("#add-code-folder");
+    if (!folder) {
+      throw new Error("no folder field");
+    }
+    type(folder, "/home/ada/code/api/");
+    await act(async () => {
+      [...document.querySelectorAll("[role=dialog] button")]
+        .find((b) => b.textContent === "Add code")
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await fakeApi.requested("settings.set");
+    });
+    expect(
+      fakeApi.calls.find((c) => c.method === "settings.codeSource")?.input
+    ).toEqual({ folder: "/home/ada/code/api" });
+    expect(sets().at(-1)?.code).toEqual([...settings.code, api]);
+    expect(text()).toContain("GitHub · acme/api");
+    expect(text()).toContain("Clone · /home/ada/code/api");
+  });
+
+  it("says a shared code source is not on this computer, and clones it", async () => {
+    const remote = "git@github.com:acme/marketing-site.git";
+    const site = {
+      ...REPOSITORY_CODE,
+      apps: ["."],
+      components: ["src/components"],
+      name: "marketing-site",
+      remote,
+    };
+    useProject.setState({
+      settings: { ...settings, code: [...settings.code, site] },
+    });
+    fakeApi.respond(
+      "settings.cloneCode",
+      () => "/home/ada/code/marketing-site"
+    );
+    await open(null);
+    expect(text()).toContain("1 application · 1 component folder");
+    expect(text()).toContain("GitHub · acme/marketing-site");
+    expect(text()).toContain("Not on this computer");
+    act(() => button("Clone")?.click());
+    const into = document.querySelector<HTMLInputElement>("#clone-code-folder");
+    if (!into) {
+      throw new Error("no folder field");
+    }
+    type(into, "/home/ada/code");
+    await act(async () => {
+      [...document.querySelectorAll("[role=dialog] button")]
+        .find((b) => b.textContent === "Clone")
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await fakeApi.requested("settings.set");
+    });
+    expect(
+      fakeApi.calls.find((c) => c.method === "settings.cloneCode")?.input
+    ).toEqual({ into: "/home/ada/code", remote });
+    expect(sets().at(-1)?.code.at(-1)).toEqual({
+      ...site,
+      folder: "/home/ada/code/marketing-site",
+    });
+    expect(text()).not.toContain("Not on this computer");
+    expect(text()).toContain("Clone · /home/ada/code/marketing-site");
+  });
+
+  it("takes a clone Locate… finds as the code source's folder", async () => {
+    const remote = "git@github.com:acme/marketing-site.git";
+    const site = { ...REPOSITORY_CODE, name: "marketing-site", remote };
+    useProject.setState({
+      settings: { ...settings, code: [...settings.code, site] },
+    });
+    fakeApi.respond(
+      "settings.locateCode",
+      () => "/home/ada/src/marketing-site"
+    );
+    await open(null);
+    act(() => button("Locate…")?.click());
+    const folder = document.querySelector<HTMLInputElement>(
+      "#locate-code-folder"
+    );
+    if (!folder) {
+      throw new Error("no folder field");
+    }
+    type(folder, "/home/ada/src/marketing-site/app");
+    await act(async () => {
+      button("Use this clone")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(
+      fakeApi.calls.find((c) => c.method === "settings.locateCode")?.input
+    ).toEqual({ folder: "/home/ada/src/marketing-site/app", remote });
+    expect(sets().at(-1)?.code.at(-1)).toEqual({
+      ...site,
+      folder: "/home/ada/src/marketing-site",
+    });
+    expect(text()).not.toContain("Not on this computer");
+    expect(text()).toContain("Clone · /home/ada/src/marketing-site");
+  });
+
+  it("keeps Locate… open on why a folder is not the code source's clone", async () => {
+    const remote = "git@github.com:acme/marketing-site.git";
+    useProject.setState({
+      settings: {
+        ...settings,
+        code: [
+          ...settings.code,
+          { ...REPOSITORY_CODE, name: "marketing-site", remote },
+        ],
+      },
+    });
+    const refusal = `That repository comes from git@github.com:acme/web.git, not ${remote}.`;
+    fakeApi.respond("settings.locateCode", () =>
+      Promise.reject(new RequestError("bad_request", refusal))
+    );
+    await open(null);
+    act(() => button("Locate…")?.click());
+    const folder = document.querySelector<HTMLInputElement>(
+      "#locate-code-folder"
+    );
+    if (!folder) {
+      throw new Error("no folder field");
+    }
+    type(folder, "/home/ada/code/web");
+    await act(async () => {
+      button("Use this clone")?.click();
+      await fakeApi.requested("settings.locateCode");
+    });
+    expect(document.body.textContent).toContain(refusal);
+    expect(document.querySelector("#locate-code-folder")).not.toBeNull();
+    expect(sets()).toEqual([]);
+  });
+
+  it("marks a folder of the person's own as theirs alone", async () => {
+    useProject.setState({
+      settings: {
+        ...settings,
+        code: [
+          ...settings.code,
+          { ...REPOSITORY_CODE, folder: "/home/ada/notes", name: "notes" },
+        ],
+      },
+    });
+    await open(null);
+    expect(text()).toContain("notesOnly you");
+    expect(text()).toContain("Folder · /home/ada/notes");
   });
 });

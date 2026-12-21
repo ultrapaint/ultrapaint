@@ -12,7 +12,7 @@ import { EventBus } from "../events.ts";
 import { makeExists } from "../fs-exists.ts";
 import { DesignFiles } from "./design-files.ts";
 import { CallingThread } from "./mcp/access.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { isWorkingCopy } from "./working-copies.ts";
 
 const JOURNAL_LIMIT = 200;
@@ -195,7 +195,7 @@ export class EditService extends Context.Service<
   static readonly layer = Layer.effect(
     EditService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const events = yield* EventBus;
       const designFiles = yield* DesignFiles;
       const fs = yield* FileSystem.FileSystem;

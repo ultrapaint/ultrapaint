@@ -56,7 +56,7 @@ import {
 import { DesignFiles } from "./design-files.ts";
 import { type ApplyStep, DocumentService } from "./documents.ts";
 import { type EditFailure, EditService } from "./edit.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** The undo step a change is named by: a look's part at its place, else the component. */
 const labelOf = (name: string, made: ComponentChange) => {
@@ -214,7 +214,7 @@ export class ComponentService extends Context.Service<
   static readonly layer = Layer.effect(
     ComponentService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const events = yield* EventBus;
       const fs = yield* FileSystem.FileSystem;

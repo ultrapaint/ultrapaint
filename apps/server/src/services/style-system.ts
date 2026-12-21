@@ -6,7 +6,7 @@ import {
 import type { StyleSystem } from "@ultrapaint/framework-api/node";
 import { Context, Effect, Layer } from "effect";
 import { AppLog } from "../app-log.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** Style systems that ship with the tool, loaded only when a project asks for them. */
 const bundled: Record<
@@ -42,7 +42,7 @@ export class ProjectStyleSystem extends Context.Service<
   static readonly layer = Layer.effect(
     ProjectStyleSystem,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const log = yield* AppLog;
       const id = paths.settings.styleSystem ?? defaultStyleSystem;
       const styleSystem = yield* Effect.orDie(locateStyleSystem(id));

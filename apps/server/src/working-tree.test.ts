@@ -2,7 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { Storage } from "./services/storage.ts";
 import { WorkingTree } from "./services/working-tree.ts";
 import { makeTreeWalk } from "./tree-walk.ts";
@@ -60,7 +60,7 @@ describe("WorkingTree", () => {
   const treeOf = (root: string, stateDir: string) =>
     WorkingTree.layer.pipe(
       Layer.provide(
-        RepoPaths.layer({
+        ProjectPaths.layer({
           code: [REPOSITORY_CODE],
           designsDir: "designs",
           references: [],

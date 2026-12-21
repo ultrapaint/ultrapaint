@@ -29,7 +29,9 @@ import { type Pattern, patternText } from "@ultrapaint/contracts/patterns";
 import { toldProductChoices } from "@ultrapaint/contracts/review";
 import {
   type CodeSource,
+  codeSourceName,
   inCode,
+  inRepository,
   type Reference,
 } from "@ultrapaint/contracts/sources";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
@@ -47,7 +49,7 @@ import { DesignSystemService } from "../design-system.ts";
 import { GitService } from "../git.ts";
 import { PagesService } from "../pages.ts";
 import { PatternService } from "../patterns.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { type CodeRoot, ProjectPaths } from "../project-paths.ts";
 import { SettingsService } from "../settings.ts";
 import { SkillsService, type SkillsTold } from "../skills.ts";
 import { canvasesIn, componentFiles, PAGES } from "./agent-docs.ts";
@@ -98,36 +100,85 @@ const textStylesOf = (ds: DesignSystem): string => {
 ${stepped ? `${STEPS_NOTE}\n` : ""}`;
 };
 
+/** What a code source holds, as the briefing lists it: its applications and component folders. */
+const holds = (apps: readonly string[], components: readonly string[]) =>
+  [
+    apps.length > 0 &&
+      `${apps.length === 1 ? "the application" : "applications"} ${apps.join(", ")}`,
+    components.length > 0 && `components in ${components.join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join("; ");
+
+/** A path of a code source outside the repository, absolute: its folder for `.`. */
+const inFolder = (folder: string, relative: string) =>
+  relative === "." || relative === "" ? folder : `${folder}/${relative}`;
+
 /**
- * What an agent is told of the project's code (ADR 0028): each code source with its
- * applications and component folders, or that the project has none, so the designs are its
- * whole work.
+ * What an agent is told of the project's code (ADR 0028): each code source in the repository
+ * with its applications and component folders; each one outside it at its folder, to work in
+ * like the repository, or as not on this computer; or that the project has none, so the
+ * designs are its whole work.
  */
-const codeNote = (code: readonly CodeSource[]): string => {
+const codeNote = (
+  code: readonly CodeSource[],
+  codeRoots: readonly CodeRoot[]
+): string => {
   if (code.length === 0) {
     return `
 This project has no code: its designs are all there is, drawn with the system components.
 There is no application to look in or to change.`;
   }
-  const lines = code
-    .filter((source) => source.apps.length > 0 || source.components.length > 0)
+  const own = code
+    .filter(
+      (source) =>
+        inRepository(source) &&
+        (source.apps.length > 0 || source.components.length > 0)
+    )
     .map((source) => {
       const where = source.path === "." ? "the repository" : source.path;
-      const apps = source.apps.map((app) => inCode(source, app));
-      const components = source.components.map((dir) => inCode(source, dir));
-      return `- ${where}: ${[
-        apps.length > 0 &&
-          `${apps.length === 1 ? "the application" : "applications"} ${apps.join(", ")}`,
-        components.length > 0 && `components in ${components.join(", ")}`,
-      ]
-        .filter(Boolean)
-        .join("; ")}`;
+      return `- ${where}: ${holds(
+        source.apps.map((app) => inCode(source, app)),
+        source.components.map((dir) => inCode(source, dir))
+      )}`;
     });
-  return lines.length === 0
-    ? ""
-    : `
+  const others = code
+    .filter((source) => !inRepository(source))
+    .map((source) => {
+      const name = codeSourceName(source) ?? "";
+      const codeRoot = codeRoots.find((found) => found.name === name);
+      if (codeRoot === undefined) {
+        return `- ${name}: not on this computer, so out of reach`;
+      }
+      const held = holds(
+        source.apps.map((app) => inFolder(codeRoot.path, app)),
+        source.components.map((dir) => inFolder(codeRoot.path, dir))
+      );
+      return `- ${name}, in ${codeRoot.path}${held ? `: ${held}` : ""}`;
+    });
+  return [
+    own.length > 0 &&
+      `
 The project's code, from the repository's root:
-${lines.join("\n")}`;
+${own.join("\n")}`,
+    others.length > 0 &&
+      `
+The project's code in folders of its own, to read and change like the repository:
+${others.join("\n")}`,
+  ]
+    .filter(Boolean)
+    .join("");
+};
+
+/** What the agent may reach outside the repository, after "stay inside it". */
+const outsideIt = (code: boolean, references: boolean) => {
+  if (code && references) {
+    return ", the code in folders of its own and the references aside";
+  }
+  if (code) {
+    return ", the code in folders of its own aside";
+  }
+  return references ? ", the references aside" : "";
 };
 
 /**
@@ -546,7 +597,7 @@ export class ProjectBriefing extends Context.Service<
         started: boolean
       ) {
         const ways = agentWays(tools);
-        const paths = yield* RepoPaths;
+        const paths = yield* ProjectPaths;
         const pages = yield* (yield* PagesService).list;
         const { settings } = paths;
         // Read as they are now: turning one on or off leaves the project running (ADR 0028).
@@ -640,9 +691,9 @@ ${components.map((c) => `- ${componentLine(c)}`).join("\n")}`
 
 ${ways.changingDesigns}
 
-${componentsOf(settings.designsDir, files, ways)}${codeNote(settings.code)}${referencesNote(references)}
+${componentsOf(settings.designsDir, files, ways)}${codeNote(settings.code, paths.codeRoots)}${referencesNote(references)}
 Your shell already starts in ${paths.root}, the repository: use paths relative to it, and
-stay inside it${references.length > 0 ? ", the references aside" : ""}. Changes land on the canvas as you make them, so make them one
+stay inside it${outsideIt(paths.codeRoots.length > 0, references.length > 0)}. Changes land on the canvas as you make them, so make them one
 step at a time rather than rewriting a page wholesale. ultrapaint.config.json is the user's:
 never write it; when styles are missing, send the user to Sync in the Design system panel.${dotGitNote(confined, gitRepository)}
 </ultrapaint>`;
@@ -661,7 +712,7 @@ never write it; when styles are missing, send the user to Sync in the Design sys
         if (skills.names.length === 0) {
           return SKILLS_OFF;
         }
-        const { settings } = yield* RepoPaths;
+        const { settings } = yield* ProjectPaths;
         const ways = agentWays(options.tools);
         return skillsOn(
           skills,

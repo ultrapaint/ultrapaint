@@ -27,7 +27,7 @@ import { AskUser } from "./services/mcp/ask-user.ts";
 import { EditorTools, MCP_INSTRUCTIONS } from "./services/mcp/route.ts";
 import { GetScreenshot } from "./services/mcp/screenshot.ts";
 import { PagesService } from "./services/pages.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { ProjectBriefing } from "./services/threads/briefing.ts";
 import { SlashCommands } from "./services/threads/commands.ts";
 import { AgentTasks } from "./services/threads/tasks.ts";
@@ -1886,7 +1886,7 @@ describe("the editor's tools in what an agent is told", () => {
             "login.fig",
             figmaFile()
           );
-          return { designsDir: (yield* RepoPaths).designsDir, id: figma.id };
+          return { designsDir: (yield* ProjectPaths).designsDir, id: figma.id };
         })
       )
     );

@@ -278,6 +278,185 @@ describe("the code sources", () => {
   );
 });
 
+describe("code sources outside the repository", () => {
+  const API_REMOTE = "git@example.com:acme/api.git";
+
+  /** A project saved with a shared code source, cloned in `clone`, and a folder of the person's. */
+  const savedWithOtherCode = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const repo = yield* makeRepository;
+    const mine = yield* tempDir;
+    const home = yield* tempDir;
+    const clone = path.join(home, "api");
+    const notes = path.join(home, "notes");
+    yield* fs.makeDirectory(clone);
+    yield* fs.makeDirectory(notes);
+    const api = {
+      ...REPOSITORY_CODE,
+      folder: clone,
+      name: "api",
+      remote: API_REMOTE,
+    };
+    const own = { ...REPOSITORY_CODE, folder: notes, name: "notes" };
+    const saved = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const service = yield* SettingsService;
+        const result = yield* service.set({
+          ...baseSettings(repo),
+          code: [REPOSITORY_CODE, api, own],
+        });
+        assert.deepStrictEqual(result.problems, []);
+        return yield* service.get;
+      }).pipe(Effect.provide(settingsOf(repo, mine, home)))
+    );
+    const id = saved?.id ?? "";
+    return {
+      api,
+      configFile: path.join(repo, "ultrapaint.config.json"),
+      home,
+      layer: path.join(mine, "projects", id, "you.json"),
+      mine,
+      own,
+      repo,
+      saved,
+    };
+  });
+
+  it.effect(
+    "keep a shared one's remote in the settings file, and its clone and the person's own in their layer",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { api, configFile, layer, own, saved } =
+          yield* savedWithOtherCode;
+        assert.deepStrictEqual(saved?.code, [REPOSITORY_CODE, api, own]);
+        const file = JSON.parse(yield* fs.readFileString(configFile));
+        assert.deepStrictEqual(file.code, [
+          REPOSITORY_CODE,
+          { ...REPOSITORY_CODE, name: "api", remote: API_REMOTE },
+        ]);
+        const yours = JSON.parse(yield* fs.readFileString(layer));
+        assert.deepStrictEqual(yours.clones, { [API_REMOTE]: api.folder });
+        assert.deepStrictEqual(yours.code, [own]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it.effect(
+    "are not on this computer for a teammate without the clone, and the person's own are not theirs",
+    () =>
+      Effect.gen(function* () {
+        const { home, repo } = yield* savedWithOtherCode;
+        const teammate = yield* tempDir;
+        const read = yield* Effect.scoped(
+          Effect.map(SettingsService, (service) => service.get).pipe(
+            Effect.flatten,
+            Effect.provide(settingsOf(repo, teammate, home))
+          )
+        );
+        assert.deepStrictEqual(read?.code, [
+          REPOSITORY_CODE,
+          { ...REPOSITORY_CODE, name: "api", remote: API_REMOTE },
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it.effect(
+    "is not on this computer again once its clone is removed",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { api, home, mine, own, repo } = yield* savedWithOtherCode;
+        yield* fs.remove(api.folder, { recursive: true });
+        const read = yield* Effect.scoped(
+          Effect.map(SettingsService, (service) => service.get).pipe(
+            Effect.flatten,
+            Effect.provide(settingsOf(repo, mine, home))
+          )
+        );
+        assert.deepStrictEqual(read?.code, [
+          REPOSITORY_CODE,
+          { ...REPOSITORY_CODE, name: "api", remote: API_REMOTE },
+          own,
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it.effect(
+    "refuse a folder that holds the repository",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const repo = yield* makeRepository;
+        const userDir = yield* tempDir;
+        const around = path.dirname(repo);
+        const problems = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const service = yield* SettingsService;
+            return (yield* service.set({
+              ...baseSettings(repo),
+              code: [
+                REPOSITORY_CODE,
+                { ...REPOSITORY_CODE, folder: around, name: "code" },
+              ],
+            })).problems;
+          }).pipe(Effect.provide(settingsOf(repo, userDir, userDir)))
+        );
+        assert.deepStrictEqual(problems, [
+          `Code folder holds the project’s repository or is in it: ${around}`,
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it.effect(
+    "refuse two of one name, a name links cannot carry and a folder that is not absolute",
+    () =>
+      Effect.gen(function* () {
+        const repo = yield* makeRepository;
+        const userDir = yield* tempDir;
+        const problems = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const service = yield* SettingsService;
+            return (yield* service.set({
+              ...baseSettings(repo),
+              code: [
+                {
+                  ...REPOSITORY_CODE,
+                  name: "api",
+                  remote: "https://example.com/a/api.git",
+                },
+                {
+                  ...REPOSITORY_CODE,
+                  name: "api",
+                  remote: "https://example.com/b/api.git",
+                },
+                {
+                  ...REPOSITORY_CODE,
+                  name: "my notes",
+                  remote: "https://example.com/notes.git",
+                },
+                { ...REPOSITORY_CODE, folder: "relative", name: "notes" },
+              ],
+            })).problems;
+          }).pipe(Effect.provide(settingsOf(repo, userDir, userDir)))
+        );
+        assert.sameMembers(
+          [...problems],
+          [
+            'Code source name must be letters, digits, ".", "_" or "-": my notes',
+            "Code folder must be an absolute path: relative",
+            "Two code sources are named api",
+          ]
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+});
+
 describe("a project of designs only", () => {
   it.effect("stays one through the setup when it names no stylesheet", () =>
     withProject()(
@@ -384,6 +563,46 @@ describe("each chat's briefing", () => {
         );
       })
     )
+  );
+
+  it.effect(
+    "names each code source outside the repository at its folder, or as not on this computer",
+    () =>
+      withProject()(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const elsewhere = yield* tempDir;
+          const api = path.join(elsewhere, "api");
+          yield* fs.makeDirectory(path.join(api, "web"), { recursive: true });
+          yield* fs.writeFileString(
+            path.join(api, "web", "package.json"),
+            "{}\n"
+          );
+          const told = yield* briefingWith(() => ({
+            code: [
+              REPOSITORY_CODE,
+              {
+                ...REPOSITORY_CODE,
+                apps: ["web"],
+                folder: api,
+                name: "api",
+                remote: "git@example.com:acme/api.git",
+              },
+              {
+                ...REPOSITORY_CODE,
+                name: "billing",
+                remote: "git@example.com:acme/billing.git",
+              },
+            ],
+          }));
+          assert.include(
+            told,
+            `The project's code in folders of its own, to read and change like the repository:\n- api, in ${api}: the application ${api}/web\n- billing: not on this computer, so out of reach`
+          );
+          assert.include(told, "the code in folders of its own aside");
+        })
+      )
   );
 
   it.effect("says a project without code has only its designs", () =>

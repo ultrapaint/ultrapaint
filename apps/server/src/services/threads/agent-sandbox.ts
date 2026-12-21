@@ -121,6 +121,11 @@ export class AgentSandbox extends Context.Service<
      * when the scope closes.
      */
     readonly session: (options: {
+      /**
+       * The project's code sources outside the repository (ADR 0028): written like it, each
+       * `.git` read-only, and read-only all of them where the repository is.
+       */
+      readonly codeRoots?: readonly string[] | undefined;
       readonly config: AgentConfig;
       readonly root: string;
       readonly tmpDir: string;
@@ -337,6 +342,7 @@ export class AgentSandbox extends Context.Service<
           platform: tools.platform,
           problem,
           session: Effect.fnUntraced(function* ({
+            codeRoots = [],
             config,
             root,
             tmpDir,
@@ -369,6 +375,12 @@ export class AgentSandbox extends Context.Service<
              * symlink (`/tmp/app` is `/private/tmp/app`) needs its real name allowed as well.
              */
             const [, ...rootAliases] = yield* bothNames(root);
+            // Every folder of the user's work, each under every name it goes by.
+            const work = [
+              root,
+              ...rootAliases,
+              ...(yield* resolveAll(codeRoots)),
+            ];
             // An agent that writes one directory only (a reviewer's scratch): the repository is
             // read-only around it.
             const confined =
@@ -388,9 +400,7 @@ export class AgentSandbox extends Context.Service<
               confined || tools.platform !== "linux"
                 ? []
                 : yield* Effect.filter(
-                    [root, ...rootAliases].map((name) =>
-                      path.join(name, ".git")
-                    ),
+                    work.map((name) => path.join(name, ".git")),
                     (git) =>
                       Effect.map(
                         Effect.orElseSucceed(fs.exists(git), () => true),
@@ -419,12 +429,13 @@ export class AgentSandbox extends Context.Service<
                 ...stateDirs.map((dir) => dir.replace(TRAILING_SLASH_RE, "")),
                 ...rootAliases,
               ]),
+              codeRoots: work.filter((name) => name !== root),
               hidden,
               home,
               // Under every name the repository goes by, like the repository itself.
               readOnly: confined
-                ? [root, ...rootAliases]
-                : [root, ...rootAliases].map((name) => path.join(name, ".git")),
+                ? work
+                : work.map((name) => path.join(name, ".git")),
               reads: options?.sessionReads
                 ? [
                     ...new Set([

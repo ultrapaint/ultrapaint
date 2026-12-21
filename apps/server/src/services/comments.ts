@@ -41,7 +41,7 @@ import {
 } from "./edit.ts";
 import { GitService } from "./git.ts";
 import { ProfileService } from "./profile.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 type CommentsFailure = NotFound | Conflict | ForbiddenPath;
 
@@ -91,7 +91,7 @@ export class CommentsService extends Context.Service<
   static readonly layer = Layer.effect(
     CommentsService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const edit = yield* EditService;
       const events = yield* EventBus;
       const designFiles = yield* DesignFiles;

@@ -16,7 +16,7 @@ import { OpenProject } from "../../project.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { DesignSystemSetupService } from "../design-system-setup.ts";
 import { inventoryBrief, mappingCounts } from "../design-system-setup-rules.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import type { AgentWays, ToolNames } from "./agent-ways.ts";
 import {
   DESIGN_MD_GUIDE,
@@ -81,7 +81,7 @@ ${userAdds(extra)}</ultrapaint-task>`
   ) =>
     project.use(
       Effect.gen(function* () {
-        const { settings } = yield* RepoPaths;
+        const { settings } = yield* ProjectPaths;
         const stylesheets =
           codeStylesheetsOf(settings).join(", ") ||
           "none configured yet: ask the user which stylesheet sets up Tailwind";

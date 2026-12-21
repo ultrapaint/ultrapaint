@@ -64,7 +64,7 @@ import { OpenProject } from "../../project.ts";
 import { DesignFiles } from "../design-files.ts";
 import { History } from "../history.ts";
 import { McpAccess } from "../mcp/access.ts";
-import { RepoPaths } from "../repo-paths.ts";
+import { ProjectPaths } from "../project-paths.ts";
 import { ReviewLoop, type ToDesigner } from "../review/review-loop.ts";
 import { SourcePages } from "../source-pages.ts";
 import { VariationRounds } from "../variation-rounds.ts";
@@ -383,7 +383,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
   // One for every thread: a turn's witness knows whether another thread's turn was open with it.
   const witnesses = makeTurnWitnesses(project);
   const newItemId = makeId("item");
-  const currentPaths = project.use(Effect.map(RepoPaths, (paths) => paths));
+  const currentPaths = project.use(Effect.map(ProjectPaths, (paths) => paths));
 
   return (threadId: string): ThreadSession => {
     let live: Live | null = null;
@@ -553,6 +553,9 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         path.isAbsolute(file) ? paths.relative(file) : file;
       const agent = yield* launcher
         .launch({
+          // Every thread writes the repository, a design thread too (ADR 0002), and the
+          // project's other code sources (ADR 0028).
+          codeRoots: paths.codeRoots.map((codeRoot) => codeRoot.path),
           config,
           host: {
             cards: {
@@ -574,7 +577,6 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
                 )
                 .pipe(Effect.catchTag("NotConfigured", () => Effect.void)),
           },
-          // Every thread writes the repository, a design thread too (ADR 0002).
           root: paths.root,
         })
         .pipe(

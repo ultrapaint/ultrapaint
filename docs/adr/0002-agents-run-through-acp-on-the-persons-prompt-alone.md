@@ -18,7 +18,8 @@ repository works. The cost: an agent with no ACP adapter cannot be used.
 ## An agent is confined by the operating system, not by the protocol
 
 An agent process starts inside a sandbox that lets it read the repository, its own files and the
-toolchain, and write only the repository, its own files, the package managers' caches and the
+toolchain, and write only the repository, the project's code sources outside it that are on this
+computer (ADR 0028, each `.git` read-only), its own files, the package managers' caches and the
 temporary directories; the rest of the home directory is closed. The network is open: an agent
 talks to its model. Everything the agent starts inherits the sandbox, and terminals it asks the
 client for go through the same wrapper, so confinement does not depend on which agent runs.

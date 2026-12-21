@@ -400,3 +400,63 @@ describe("AgentSandbox, on a machine without one (ADR 0002)", () => {
     })
   );
 });
+
+describe("AgentSandbox, with code sources outside the repository (ADR 0028)", () => {
+  // real clock: bubblewrap and the shell it confines are real processes, timed on the real clock.
+  it.live.skipIf(NOT_LINUX)(
+    "lets the agent change a code source's folder in the closed home, and never its .git",
+    ({ skip }) =>
+      Effect.gen(function* () {
+        yield* skipUnlessConfined(skip, yield* AgentSandbox);
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "home-" })
+        );
+        const api = path.join(home, "api");
+        yield* fs.makeDirectory(path.join(api, ".git"), { recursive: true });
+        const sandbox = yield* Effect.provide(
+          AgentSandbox,
+          AgentSandbox.layerFor({ ...machine, home })
+        );
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const tmpDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const session = yield* sandbox.session({
+          codeRoots: [api],
+          config: AGENT,
+          root,
+          tmpDir,
+        });
+        const launch = session.confine({
+          args: [
+            "-c",
+            [
+              `echo changed > ${api}/orders.ts && echo code-written`,
+              `touch ${api}/.git/HEAD 2>/dev/null || echo git-read-only`,
+            ].join("\n"),
+          ],
+          command: "/bin/sh",
+          env: {},
+        });
+        const result = yield* runCommand(launch.command, [...launch.args], {
+          cwd: root,
+          env: launch.env,
+          timeout: "10 seconds",
+        });
+        assert.strictEqual(result.exitCode, 0, result.stderr);
+        assert.deepStrictEqual(result.stdout.trim().split("\n"), [
+          "code-written",
+          "git-read-only",
+        ]);
+        assert.strictEqual(
+          yield* fs.readFileString(path.join(api, "orders.ts")),
+          "changed\n"
+        );
+        assert.isFalse(yield* fs.exists(path.join(api, ".git", "HEAD")));
+      }).pipe(
+        Effect.provide(
+          Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
+        )
+      ),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+});

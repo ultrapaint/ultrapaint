@@ -15,7 +15,7 @@ import { applicationsOf } from "@ultrapaint/contracts/sources";
 import { folderName, initialsOf } from "@ultrapaint/shared/project-name";
 import { Context, Effect, Layer, Option, Path, Ref, Schema } from "effect";
 import { toPosix } from "../hash.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /** The images the editor draws, by their extension: what a design or an icon may show. */
 export const IMAGE_TYPES: Readonly<Record<string, string>> = {
@@ -143,7 +143,7 @@ export class ProjectImages extends Context.Service<
     ProjectImages,
     Effect.gen(function* () {
       const path = yield* Path.Path;
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
 
       /**
        * Whether the file opened is inside the project. Where the system names an open file
@@ -176,7 +176,7 @@ export class ProjectImages extends Context.Service<
         ) {
           return false;
         }
-        // The name is canonical up to its leaf (`RepoPaths.resolve`): none of the folders on the
+        // The name is canonical up to its leaf (`ProjectPaths.resolve`): none of the folders on the
         // way may be a link now, as one swapped in for a folder would have led the open outside.
         // Without a handle-relative open, a swap there and back between the open and this look
         // is the gap left, on a system that cannot name an open file.

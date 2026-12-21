@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import { CONFIG_FILE_NAME } from "@ultrapaint/contracts/settings";
-import type {
-  DesignsPlace,
-  FolderReference,
+import {
+  type DesignsPlace,
+  type FolderReference,
+  REPOSITORY_CODE,
 } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Path, type Scope } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
@@ -93,6 +94,35 @@ describe("Move… for the designs (ADR 0028)", () => {
             { code: [], designsDir: "designs" }
           );
           assert.strictEqual((yield* project.info).settings?.repoPath, target);
+        })
+      ),
+    REAL_CLOCK_TIMEOUT_MS
+  );
+
+  it.effect(
+    "keeps the code sources outside the repository it leaves",
+    () =>
+      withProject({ storage: "file" })(
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const { settings } = yield* ProjectFixture;
+          const project = yield* ProjectManager;
+          const api = {
+            ...REPOSITORY_CODE,
+            name: "api",
+            remote: "git@example.com:acme/api.git",
+          };
+          const saved = yield* project.set({
+            ...settings,
+            code: [...settings.code, api],
+          });
+          assert.deepStrictEqual(saved.problems, []);
+          const target = path.join(yield* tempDir, "storefront");
+
+          const moved = yield* project.moveDesigns(folderAt(target));
+          assert.deepStrictEqual((yield* settingsFile(moved.configPath)).code, [
+            api,
+          ]);
         })
       ),
     REAL_CLOCK_TIMEOUT_MS

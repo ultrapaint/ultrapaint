@@ -20,7 +20,7 @@ import { EventBus } from "./events.ts";
 import { ServerLive } from "./server.ts";
 import { DesignSkill } from "./services/design-skill.ts";
 import { FigmaBaseline } from "./services/figma-baseline.ts";
-import { RepoPaths } from "./services/repo-paths.ts";
+import { ProjectPaths } from "./services/project-paths.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
@@ -795,7 +795,7 @@ describe("an unsaved session in a directory the command lends", () => {
           Effect.provide(
             FigmaBaseline.layer.pipe(
               Layer.provide(
-                RepoPaths.layer({
+                ProjectPaths.layer({
                   code: [REPOSITORY_CODE],
                   designsDir: "designs",
                   references: [],

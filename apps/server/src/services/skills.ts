@@ -36,7 +36,7 @@ import {
 } from "../skills/index.ts";
 import { skillSourceOf } from "../skills/source.ts";
 import { DesignSkill, DesignSkillUnreadable } from "./design-skill.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 
 /**
  * The skills that are on, as a design thread's briefing tells them (the settings'
@@ -123,7 +123,7 @@ export class SkillsService extends Context.Service<
   static readonly layer = Layer.effect(
     SkillsService,
     Effect.gen(function* () {
-      const paths = yield* RepoPaths;
+      const paths = yield* ProjectPaths;
       const events = yield* EventBus;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

@@ -11,7 +11,7 @@ import { OpenProject } from "../project.ts";
 import { CodeSide } from "./code-side.ts";
 import { DesignSystemService } from "./design-system.ts";
 import { refuse } from "./design-system-setup-store.ts";
-import { RepoPaths } from "./repo-paths.ts";
+import { ProjectPaths } from "./project-paths.ts";
 import { ProjectStyleSystem } from "./style-system.ts";
 import { WorkingTree } from "./working-tree.ts";
 
@@ -44,7 +44,7 @@ export const makeCodebaseReader = Effect.gen(function* () {
   const codebase = (required: boolean, perGroup?: number) =>
     project.use(
       Effect.gen(function* () {
-        const paths = yield* RepoPaths;
+        const paths = yield* ProjectPaths;
         const tree = yield* WorkingTree;
         const { usage } = yield* ProjectStyleSystem;
         const saved = (yield* (yield* DesignSystemService).get).designSystem;
