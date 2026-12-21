@@ -25,6 +25,7 @@ One **scope** identifies a piece of work everywhere it appears — the issue, th
 - **The issue carries no type.** One issue can legitimately produce a `feat` PR and a `fix` PR, and a title that names a type would be wrong for one of them. The type lives on a label, where the project has a type axis.
 - **The PR always carries a type**, the branch's dominant change.
 - **The description is a lowercase imperative phrase** with no trailing period, and it reads the same on the issue and the PR. It does not restate the scope.
+- **The description names the outcome, not the mechanism**: what changes for the person the work serves, measured where you can. `perf(server): cut websocket frames by 70%`, not `perf(server): negotiate permessage-deflate on the websocket`; `fix(checkout): keep the cart when a payment fails`, not `fix(checkout): catch PaymentError in submitOrder`. The title becomes a line of `git log`, and the reader there wants to know why it mattered; the diff already says how.
 - **Commits inside the PR keep their own narrower scopes.** A `feat(billing/invoices)` PR may hold `feat(billing/api)` and `feat(billing/web)` commits: the PR names the feature, each commit names the layer it touches.
 
 Without scopes, every shape drops its scope: `description`, `type: description`, `type/short-slug`.

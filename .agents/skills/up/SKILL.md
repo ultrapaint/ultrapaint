@@ -4,7 +4,7 @@ description: Ask what to do with a request, and get walked through it. The route
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.10.1
+  version: 0.11.0
 ---
 
 # EP
@@ -48,6 +48,7 @@ Done when you can name the issue this work came from or say it has none, name wh
 | A branch to understand before reading its diff — what it changed, the calls made, where to look | `/up-recap`. Ends in a page to read, not a PR |
 | A committed branch with no PR | `/up-to-pr` → `/up-ship` |
 | An open PR that needs carrying to merged | `/up-ship` |
+| An old thread to pick back up — "catch me up", "is anything left?", "can we settle this?" | `/up-catch-up`. Clears the thread out when its work merged or is no longer needed, or brings it up to date and names the next step. It never merges |
 | An idea to keep, not to build now — "save it as an idea" | A draft in the board's Ideas stage ([`BOARD.md`](./BOARD.md) `board_idea`). Ends in the draft, not a PR |
 | "Check the board", "update the statuses" | [Checking the board](./BOARD.md#checking-the-board). Ends in a report of every card moved, not a PR |
 | A release to cut — the merged changes are ready to ship together | `/up-release`. Ends in a published version, not a PR of the work |
@@ -139,6 +140,7 @@ Every `up-*` skill works by these, in every checkout.
 - **Ask the decisions one at a time; grill only a tree.** Decisions only the user can make go to them **one question at a time**, through the harness's question tool where it has one — such as Claude Code's `AskUserQuestion` — and in plain chat where it has none. The user may answer one, leave, and come back to the next one waiting. Each question stands on its own: the context it needs inside the question, since the dialog may be all the user sees, and your recommended answer as the first option. The work waits for the answers, and that is the whole exchange. [`/up-grill`](../up-grill/SKILL.md) runs only when the user asks for it, or when the decisions turn on each other so tightly that no list can be written up front — each answer would change the next questions.
 - **Do not agree by default.** A flawed premise or a non-standard approach gets corrected when you see it, not after it is built.
 - **Weigh what you propose.** Every story, fix, guard or follow-up you put to the user carries its weighing in the same message: what it buys, what it costs to build, run and keep, what it can break, and your verdict — worth it or not worth it. First check the facts the verdict turns on: how often the problem happens, and whom it reaches. A finding you named and work a hand-off leaves you are proposals too, until someone has weighed them.
+- **GitHub's rate limit.** When `gh` fails on a spent GraphQL limit (`gh api rate_limit --jq .resources.graphql`), carry on through REST, which `gh api` reaches with its own budget: `gh api repos/<owner>/<repo>/pulls/<n>`, `.../commits/<sha>/check-runs`, and `gh api repos/<owner>/<repo>/pulls -f title=… -f head=… -f base=… -F body=@<file>` to open a PR. Resolving a review thread has no REST form: wait for the limit's reset, which the same call names.
 - **No remote.** Where `git remote` lists none, the work ends in commits on a local branch, and `origin/<default>` reads as the local default branch. A skill that pushes, opens a PR, merges or deploys stops there and says so, and the settings only those skills read — **Merge strategy**, **Full suite**, **External reviewers** and **Deploy** — are not asked.
 - **Git** — how work is committed, named, merged and caught up — is [`GIT.md`](./GIT.md).
 - **Board** — how a project board's stages are kept, where the project has one — is [`BOARD.md`](./BOARD.md).

@@ -3,7 +3,7 @@ name: up-babysit
 description: Sweeps an open PR toward merged. Use when a PR needs watching, a red check fixed, or a merge once its gate is clear.
 metadata:
   pack: epicparty/skills
-  version: 0.7.1
+  version: 0.8.0
 ---
 
 # Babysit
@@ -33,7 +33,7 @@ Done when the PR exists and you have its number.
 One read, covering all of:
 
 - **head SHA** — every judgement in this sweep is against it
-- **state, draft flag, mergeability, review decision**
+- **state, draft flag, mergeability, review decision**, and the merge state against the base — behind it, or in conflict with it
 - **checks and commit statuses on that head SHA**, each with whether it gates the merge — an automatic reviewer reports its run as one or the other
 - **review threads with their resolved state** — a plain `gh pr view --comments` flattens threads and drops resolution, so reach for the GraphQL `reviewThreads { isResolved }` field or a tool that reports it. Re-litigating a thread someone already resolved is noise on their PR.
 - **PR-level comments** — where bots post their bug reports
@@ -67,7 +67,7 @@ Done when the finding list has no undispositioned entries.
 
 Route the work through the project's standards the same way the original change would be: the agent files and what they route each path to ([`/up-implement` § 3](../up-implement/SKILL.md#3-route-the-standards)). A babysit fix is held to the bar of the code it lands in.
 
-A conflict with the base is fixed first, by a rebase onto `origin/<base>` (`/up`'s [`GIT.md`](../up/GIT.md) `## Catching up with the default branch`). The other fixes are then written against the base they will land on, and one suite run covers them all.
+A conflict with the base, or a base that moved under the PR (step 9), is fixed first, by a rebase onto `origin/<base>` (`/up`'s [`GIT.md`](../up/GIT.md) `## Catching up with the default branch`). The other fixes are then written against the base they will land on, and one suite run covers them all.
 
 Validate before pushing, per the **Full suite** setting ([Settings](#settings)). Under **CI runs it**, the push is what runs it, and step 9 reads the result. Under any other option, run what it names for what the PR touches — the suite is yours to run, because nothing else will.
 
@@ -117,6 +117,7 @@ Done when the current diff has had our review, every automatic reviewer has revi
 Take a fresh read **after** your last push — a gate judged on state from before it is a gate judged on the wrong commit — and merge when all of these hold on the current head SHA:
 
 - open, not a draft, no conflicts with the base
+- up to date where it matters: behind the base, where branch protection requires an up-to-date branch, or where a commit that landed on the base since the PR's merge-base touches a file the PR changes (`git diff --name-only $(git merge-base HEAD origin/<base>) origin/<base>`, against the PR's files), rebase it (step 6) and judge the gate again on the new head. Merging it as it stands combines code nobody ran together
 - every gating check has run **on that head SHA** and passed; a pass inherited from before your push is a **stale green**, and merging on one merges untested code
 - no check still running
 - no unresolved thread, and no reviewer sitting on changes-requested
@@ -133,13 +134,17 @@ Then merge the way the **Merge strategy** setting says ([Settings](#settings)), 
 gh pr merge <pr-number> --rebase --delete-branch   # --squash or --merge per the setting
 ```
 
+Never with `--admin`: it merges past the branch protection this gate stands in for.
+
 `/up`'s [`GIT.md`](../up/GIT.md) `## Merging` says what each strategy leaves on the default branch. Where a merge queue is enabled, this enqueues the PR rather than merging it — that is success; report it as queued and let the queue's own gate run.
 
 Merging is the one irreversible act in the sweep. With the gate clear, take it — a merged PR is the whole point. With any part of it unclear, report and leave the PR open.
 
+Under **Who merges** at **Me** ([Settings](#settings)), the user takes it instead, and you merge nothing. With the gate clear, the sweep ends at a PR ready for them to merge: open, not a draft, and auto-merge off — where auto-merge is on, turn it off (`gh pr merge <pr-number> --disable-auto`), since it would merge past this gate.
+
 ## 10. Report
 
-State, in a few lines: the PR, the head SHA you ended on, each finding with its disposition, what you pushed, check status, and either the merge result or the precise gate condition that stopped it. Name what you left for a human.
+State, in a few lines: the PR, the head SHA you ended on, each finding with its disposition, what you pushed, check status, and either the merge result, the PR ready for the user to merge under **Who merges** at **Me** — open, unmerged and not a draft — or the precise gate condition that stopped it. Name what you left for a human.
 
 A merged PR is not yet a shipped one. [`/up-ship`](../up-ship/SKILL.md) runs these sweeps and then follows the merge into production.
 
@@ -148,11 +153,12 @@ A merged PR is not yet a shipped one. [`/up-ship`](../up-ship/SKILL.md) runs the
 - **The PR's history is append-only, except for a rebase onto the base.** Review fixes land as new commits, because amend and force-push move ground the reviewer is standing on. A conflict with the base is the one rewrite: rebase onto `origin/<base>` by `/up`'s [`GIT.md`](../up/GIT.md) `## Catching up with the default branch`, and never merge the base into the branch.
 - **Checks are evidence.** Make the code satisfy them, and leave workflow files, required-check settings, and `continue-on-error` flags as they are — editing the gate to pass it forfeits the only signal the PR has.
 - **Reviews get answered.** Dismissing a review or approving the PR yourself is the human's call, in every case.
+- **A PR the user pushes back on is a draft until it is settled.** When the user questions the diff, disagrees or asks for changes on an open PR, mark it a draft (`gh pr ready <pr-number> --undo`) and turn auto-merge off before you investigate, so nobody merges it mid-discussion. Once the answer is pushed, mark it ready (`gh pr ready <pr-number>`), so checks and reviewers run on the head the gate will judge.
 - **The story's goal is the PR's scope, and a small fix rides along.** A finding the goal needs is a fix, and so is a **small fix**. A larger finding that serves another goal is deferred under **Found in passing**, and the user settles it before the merge.
 
 ## Settings
 
-This skill reads two settings `/up` `## Settings` defines — **Full suite** at § 6 and **Merge strategy** at § 9 — and one of its own, **External reviewers** at § 8. It runs, merges and requests what they name, so it asks for each one that is missing. A third `/up` setting, **Found in passing** at § 9, it reads when it is set and never asks for: unset, it is **Ask me**. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
+This skill reads two settings `/up` `## Settings` defines — **Full suite** at § 6 and **Merge strategy** at § 9 — and one of its own, **External reviewers** at § 8. It runs, merges and requests what they name, so it asks for each one that is missing. A third `/up` setting, **Found in passing** at § 9, and its own **Who merges** at § 9, it reads when they are set and never asks for: unset, they are **Ask me** and **The agent**. Each `###` heading below is one setting: its topic, its question, and its options. `/up-setup` reads the same headings to ask every setting up front.
 
 1. **The settings home.** The `## Agent skills` block of the root `AGENTS.md` — or `CLAUDE.md`, whichever the project has — names where `up-*` settings live and in what form. With neither file present, first ask which to create, recommending `AGENTS.md`, which most agents read. With no such line, ask the user where to keep them, the default first:
    - **`docs/agents/<topic>.md`** (default) — one Markdown file per topic, one `##` heading per setting, named as the setting. Other headings in the file are the project's own notes.
@@ -173,3 +179,14 @@ Topic `reviewers`. Question: *Which review bots outside this session review this
 | **None** | — | No review bot is installed: step 8 runs our review alone |
 
 A reviewer the setting does not list is never requested, and an automatic one it does not list is a bot like any other: its findings still go through step 5, but the gate does not wait for it. Enabling one means installing it on the repository first, then adding its row.
+
+### Who merges
+
+Topic `delivery`. Question: *Who merges a PR once its gate is clear?*
+
+| Option | Follow-up | Recommend when |
+| --- | --- | --- |
+| **The agent** | — | Default: § 9 merges the PR the moment its gate is clear |
+| **Me** | — | You want the last look before each merge: § 9 stops at a PR ready to merge, and after you merge it `/up-catch-up` or `/up-ship` follows it into production |
+
+The prompt that starts a run overrides the setting for that run: "full stop", "don't merge" or "I'll merge it" mean **Me**, and "full send" or "merge it" mean **The agent**. The `/up-orchestrate` coordinator passes that choice on in each worker's brief.
