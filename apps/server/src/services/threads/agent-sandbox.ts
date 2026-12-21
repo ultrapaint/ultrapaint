@@ -21,7 +21,7 @@ import { Context, Effect, FileSystem, Layer, Path, type Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { ServerConfig } from "../../config.ts";
 import { runCommand } from "../../process.ts";
-import { skillDirOf } from "../../skills/index.ts";
+import { DesignSkill } from "../design-skill.ts";
 import { ProfileService } from "../profile.ts";
 
 /** Interpreters and version managers a shell reaches for. Read only. */
@@ -490,11 +490,12 @@ export class AgentSandbox extends Context.Service<
       const { agentRuntime, machine } = yield* ServerConfig;
       const path = yield* Path.Path;
       const profile = yield* ProfileService;
+      const skill = yield* DesignSkill;
       return AgentSandbox.layerFor(machine, {
         // The design skill written out, which its core has agents read when they need it.
         reads: [
           ...(agentRuntime?.reads ?? []),
-          skillDirOf(machine.home, path.join),
+          skill.dirOf(machine.home, path.join),
         ],
         // The person may turn it off for every project (ADR 0002); absent, it is on.
         wanted: Effect.map(profile.get, ({ sandbox }) => sandbox !== false),

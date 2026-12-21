@@ -23,6 +23,7 @@ import { Socket } from "effect/socket";
 import { ServerConfig } from "./config.ts";
 import { ListenPort } from "./listen-port.ts";
 import { ServerLive } from "./server.ts";
+import { DesignSkill } from "./services/design-skill.ts";
 import { makeRepository } from "./testing/harness.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
@@ -46,7 +47,8 @@ const startServer = (home: string, port: number) =>
               storage: { home, mode: "managed" },
               userDir: home,
             })
-          )
+          ),
+          Layer.provide(DesignSkill.layerTest)
         ),
         // The server's own: a layer is built once for the whole of a build.
         ListenPort.layer

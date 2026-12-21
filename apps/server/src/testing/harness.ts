@@ -20,6 +20,7 @@ import { EventBus } from "../events.ts";
 import { ListenPort } from "../listen-port.ts";
 import { runCommand } from "../process.ts";
 import { ServerLive } from "../server.ts";
+import { DesignSkill } from "../services/design-skill.ts";
 import { waitFor } from "./wait-for.ts";
 
 const HOME_PAGE = `${JSON.stringify(
@@ -252,7 +253,10 @@ export const makeTestServer = (
         Layer.provide(server)
       );
     })
-  ).pipe(Layer.provideMerge(NodeServices.layer));
+  ).pipe(
+    Layer.provideMerge(DesignSkill.layerTest),
+    Layer.provideMerge(NodeServices.layer)
+  );
 
 /** The `--home` arrangement: settings and state in one home directory. */
 export const TestServer = makeTestServer(({ home }) =>

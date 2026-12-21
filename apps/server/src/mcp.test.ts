@@ -26,6 +26,7 @@ import {
 } from "./project.ts";
 import { canvasText } from "./services/canvas-files.ts";
 import { CommentsService } from "./services/comments.ts";
+import { DesignSkill } from "./services/design-skill.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { EditService } from "./services/edit.ts";
 import { EditorSelection } from "./services/editor-selection.ts";
@@ -37,7 +38,6 @@ import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
-import { skillDescription, skillFiles } from "./skills/index.ts";
 import {
   subscribed,
   TestEnv,
@@ -497,7 +497,9 @@ describe("the editor's MCP server, over the wire", () => {
         const listed = yield* json({ method: "resources/list" });
         assert.includeMembers(
           (listed.result?.resources ?? []).map((r) => r.uri),
-          Object.keys(skillFiles).map((file) => `skill://ultrapaint/${file}`)
+          Object.keys((yield* DesignSkill).files).map(
+            (file) => `skill://ultrapaint/${file}`
+          )
         );
         const read = (uri: string) =>
           Effect.map(
@@ -569,7 +571,7 @@ describe("the editor's MCP server, over the wire", () => {
         const { ask, skill } = yield* listedSkill;
         assert.strictEqual(skill.uri, "skill://ultrapaint/SKILL.md");
         assert.deepStrictEqual(skill.frontmatter, {
-          description: skillDescription,
+          description: (yield* DesignSkill).description,
           name: "ultrapaint",
         });
         assert.deepStrictEqual(
@@ -578,7 +580,9 @@ describe("the editor's MCP server, over the wire", () => {
         );
         assert.sameMembers(
           skill.resources.map((file) => file.uri),
-          Object.keys(skillFiles).map((file) => `skill://ultrapaint/${file}`)
+          Object.keys((yield* DesignSkill).files).map(
+            (file) => `skill://ultrapaint/${file}`
+          )
         );
       })
   );

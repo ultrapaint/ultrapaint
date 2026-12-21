@@ -14,7 +14,7 @@ import {
 } from "@ultrapaint/contracts/review";
 import type { RoundFinding } from "@ultrapaint/contracts/threads";
 import type { TouchedNode } from "@ultrapaint/design-document/diff";
-import { coreText, skillFiles } from "../../skills/index.ts";
+import type { DesignSkillContent } from "../../skills/index.ts";
 import type { PageChecks } from "./check-findings.ts";
 import {
   isWithoutPicture,
@@ -88,10 +88,8 @@ Answer with one fenced \`\`\`json block, and nothing after it:
  * The skill's rules, told to a review model after its role (ADR 0020): it opens no file, so what
  * it knows of the skill is what it is told.
  */
-export const REVIEWER_RULES = toldRules(
-  coreText,
-  skillFiles[REVIEW_TABLE_FILE]
-);
+export const reviewerRulesOf = (skill: DesignSkillContent) =>
+  toldRules(skill.core, skill.files[REVIEW_TABLE_FILE]);
 
 /** The categories of how a page looks, as a review model is told them: `a`, `b` or `c`. */
 const VISUAL_LIST = `${VISUAL_CATEGORIES.slice(0, -1)
@@ -250,6 +248,8 @@ ${[...left, ...tagged].join("\n")}
  * for before on them.
  */
 export const reviewerPrompt = (
+  /** The skill's rules, as a review model is told them (`reviewerRulesOf`). */
+  rules: string,
   /** What the person said since the thread's brief, oldest first (`requestOf`). */
   request: readonly RequestPrompt[],
   pages: readonly PageView[],
@@ -261,7 +261,7 @@ export const reviewerPrompt = (
   fixedBefore: readonly RoundFinding[] = []
 ): ContentBlock[] => [
   { text: REVIEWER_ROLE, type: "text" },
-  { text: REVIEWER_RULES, type: "text" },
+  { text: rules, type: "text" },
   ...(productChoices === ""
     ? []
     : [{ text: productChoices, type: "text" as const }]),

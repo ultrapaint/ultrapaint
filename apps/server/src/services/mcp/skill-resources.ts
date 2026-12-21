@@ -24,7 +24,8 @@ import { DESIGN_SKILL, skillUri } from "@ultrapaint/contracts/skills";
 import { Effect, Layer, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { OpenProject } from "../../project.ts";
-import { CORE_FILE, servedSkillFiles } from "../../skills/index.ts";
+import { CORE_FILE } from "../../skills/index.ts";
+import { DesignSkill } from "../design-skill.ts";
 import { SkillsService } from "../skills.ts";
 import { CallingThread } from "./access.ts";
 import { MARKDOWN } from "./skill-manifest.ts";
@@ -39,6 +40,7 @@ const FINDING_METHODS = new Set<McpServer.MiddlewareMethod>([
 export const SkillResources = Layer.effectDiscard(
   Effect.gen(function* () {
     const project = yield* OpenProject;
+    const { servedFiles } = yield* DesignSkill;
 
     /** A skill as the open project has it, refused when there is none or it is off. */
     const skillOf = (name: string) =>
@@ -88,9 +90,10 @@ export const SkillResources = Layer.effectDiscard(
       })
     );
 
-    // A skill that breaks the extension's rules is the build's fault, never the person's.
+    // The skill was checked when it was read (`readSkillSource`): one the extension still refuses
+    // is a defect of the editor's, not of the skill folder it was given.
     yield* McpServer.registerSkill({
-      files: servedSkillFiles,
+      files: servedFiles,
       uri: skillUri(CORE_FILE),
     }).pipe(Effect.provide(designSkillShown.layer), Effect.orDie);
 
@@ -98,7 +101,7 @@ export const SkillResources = Layer.effectDiscard(
     yield* McpServer.registerResource`skill://ultrapaint/${Schema.String}`({
       content: (_uri: string, name: string) =>
         Effect.map(skillOf(name), (skill) =>
-          skill.source === "built-in" ? servedSkillFiles[CORE_FILE] : skill.text
+          skill.source === "built-in" ? servedFiles[CORE_FILE] : skill.text
         ),
       description: "A project's own skill by its folder's name.",
       mimeType: MARKDOWN,

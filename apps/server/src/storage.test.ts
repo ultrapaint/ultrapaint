@@ -17,6 +17,7 @@ import { AppLog } from "./app-log.ts";
 import { ServerConfig, type StorageTarget } from "./config.ts";
 import { EventBus } from "./events.ts";
 import { ServerLive } from "./server.ts";
+import { DesignSkill } from "./services/design-skill.ts";
 import { FigmaBaseline } from "./services/figma-baseline.ts";
 import { RepoPaths } from "./services/repo-paths.ts";
 import { SettingsService } from "./services/settings.ts";
@@ -653,7 +654,8 @@ describe("a configuration file that cannot be read", () => {
                 },
                 userDir: dir,
               })
-            )
+            ),
+            Layer.provide(DesignSkill.layerTest)
           ),
           scope
         )

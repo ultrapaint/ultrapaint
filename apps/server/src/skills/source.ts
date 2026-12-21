@@ -1,0 +1,131 @@
+/**
+ * The design skill's files, as the server reads them once at startup (ADR 0022). The skill is one
+ * folder in the Agent Skills layout, `skills/ultrapaint/` at the repository's root: its
+ * `SKILL.md`, the core an agent is always told (every rule, the steps, the kinds of screen and
+ * page), and `references/`, what the core sends the agent to read when a screen reaches it
+ * (`layout.md`, `kinds/dialog.md`, `system/foundations.md`…). The editor's copy adds the
+ * references only its own tasks name, kept beside this module in `editor/` (`system/figma.md`,
+ * which `/import-figma` and `/sync figma` follow); the published skill has none of them.
+ *
+ * The server's build copies both folders beside its bundle (`skills/ultrapaint/` and
+ * `skills/editor/`), and `bin.ts` finds them there (`skillFoldersOf`), or in the checkout when it
+ * runs from its sources. `ULTRAPAINT_SKILL_DIR` names another skill folder instead.
+ *
+ * Synchronous and free of Effect, so the build script and the tests read the skill with it too.
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { parseSkillFile, skillFrontMatter } from "@ultrapaint/contracts/skills";
+
+/** The variable naming a skill folder of the person's own, read in place of the shipped one. */
+export const SKILL_DIR_ENV = "ULTRAPAINT_SKILL_DIR";
+
+/** Where the skill's folders are: the skill's, and the editor's own references'. */
+export interface SkillFolders {
+  /** The folder of the editor's own references, laid out as `references/` is. */
+  readonly editor: string;
+  /** The skill's folder, holding its `SKILL.md`. */
+  readonly skill: string;
+}
+
+/** The checkout's own folders, as the tests and the build read them. */
+export const CHECKOUT_SKILL: SkillFolders = {
+  editor: path.resolve(import.meta.dirname, "editor"),
+  skill: path.resolve(import.meta.dirname, "../../../../skills/ultrapaint"),
+};
+
+/**
+ * Where the server reads the skill, from the folder its entry runs in (`bin.ts`'s: `dist/` in the
+ * bundle, `src/` from the sources). The bundle reads the folders the build copied beside it,
+ * `skills/ultrapaint` and `skills/editor`, and nothing else: a bundle without them is a broken
+ * build, and reading them says which folder is missing. From the sources it reads the checkout's
+ * `skills/ultrapaint/` and the editor's references beside this module. `given`
+ * (`ULTRAPAINT_SKILL_DIR`, from `cwd` when relative) names the skill's folder in either case.
+ */
+export const skillFoldersOf = (
+  binDir: string,
+  options: {
+    readonly cwd: string;
+    readonly fromSources: boolean;
+    readonly given: string | undefined;
+  }
+): SkillFolders => {
+  const own: SkillFolders = options.fromSources
+    ? {
+        editor: path.resolve(binDir, "skills/editor"),
+        skill: path.resolve(binDir, "../../../skills/ultrapaint"),
+      }
+    : {
+        editor: path.join(binDir, "skills", "editor"),
+        skill: path.join(binDir, "skills", "ultrapaint"),
+      };
+  return options.given === undefined || options.given === ""
+    ? own
+    : { ...own, skill: path.resolve(options.cwd, options.given) };
+};
+
+export interface SkillSource {
+  /** The core: `SKILL.md`'s markdown, its front matter left out. */
+  readonly core: string;
+  /** `SKILL.md`'s front matter's description: when to use it, as agents choose skills by it. */
+  readonly description: string;
+  /** The references only the editor's copy has (`system/figma.md`), by their path the same way. */
+  readonly editorReferences: Readonly<Record<string, string>>;
+  /** Every file under `references/`, by its path there (`kinds/dialog.md`). */
+  readonly references: Readonly<Record<string, string>>;
+}
+
+const MARKDOWN_RE = /\.md$/;
+
+/** The longest description the Agent Skills layout allows a skill. */
+const MAX_DESCRIPTION = 1024;
+
+/** Every markdown file under `dir`, by its path from `dir`, in path order. */
+export const markdownUnder = (dir: string, prefix = ""): [string, string][] =>
+  readdirSync(dir)
+    .sort()
+    .flatMap((name): [string, string][] => {
+      const file = path.join(dir, name);
+      if (statSync(file).isDirectory()) {
+        return markdownUnder(file, `${prefix}${name}/`);
+      }
+      return MARKDOWN_RE.test(name)
+        ? [[`${prefix}${name}`, readFileSync(file, "utf8")]]
+        : [];
+    });
+
+/**
+ * The skill in `folders.skill`: its core and every file of its references, and the editor's own
+ * references from `folders.editor`. A file both have is a mistake, and throws, as a folder that
+ * cannot be read does, and a description agents could not be shown: empty, or longer than the
+ * 1,024 characters the Agent Skills layout allows.
+ */
+export const readSkillSource = (folders: SkillFolders): SkillSource => {
+  const core = readFileSync(path.join(folders.skill, "SKILL.md"), "utf8");
+  // A skill may be its `SKILL.md` alone.
+  const referencesDir = path.join(folders.skill, "references");
+  const references = existsSync(referencesDir)
+    ? markdownUnder(referencesDir)
+    : [];
+  const editorReferences = markdownUnder(folders.editor);
+  const both = editorReferences.filter(([file]) =>
+    references.some(([own]) => own === file)
+  );
+  if (both.length > 0) {
+    throw new Error(
+      `references both in the skill and the editor's: ${both.map(([file]) => file).join(", ")}`
+    );
+  }
+  const description = skillFrontMatter(core).description ?? "";
+  if (description.trim() === "" || description.length > MAX_DESCRIPTION) {
+    throw new Error(
+      `SKILL.md's description must be 1 to ${MAX_DESCRIPTION} characters, not ${description.length}`
+    );
+  }
+  return {
+    core: `${parseSkillFile(core).body.trim()}\n`,
+    description,
+    editorReferences: Object.fromEntries(editorReferences),
+    references: Object.fromEntries(references),
+  };
+};

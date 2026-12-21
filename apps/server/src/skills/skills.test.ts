@@ -1,30 +1,23 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { AskUser } from "../services/mcp/ask-user.ts";
 import { EditorTools, MCP_INSTRUCTIONS } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
 import { agentWays, SKILL_TOOL_TERMS } from "../services/threads/agent-ways.ts";
 import { reviewAnswered, skillTerms } from "../services/threads/briefing.ts";
-import { designSkill } from "./design.generated.ts";
 import {
   CORE_FILE,
-  coreText,
+  designSkillOf,
   FIGMA_REFERENCE,
-  installedSkillFiles,
   naming,
   REFERENCES_MENTION,
-  referenceFiles,
-  servedSkillFiles,
-  skillFiles,
-  skillFilesAt,
 } from "./index.ts";
-import {
-  markdownUnder,
-  readSkillSource,
-  renderSkills,
-  SKILLS_SOURCE,
-} from "./render.ts";
+import { CHECKOUT_SKILL, markdownUnder, readSkillSource } from "./source.ts";
+
+/** The checkout's design skill, read once: what the server reads when it starts from its sources. */
+const source = readSkillSource(CHECKOUT_SKILL);
+const skill = designSkillOf(source);
+const coreText = skill.core;
+const skillFiles = skill.files;
 
 /** A file of the references a text names: `` `references/kinds/dialog.md` ``. */
 const MENTION_RE = /`(references\/[^`\s]+)`/g;
@@ -34,7 +27,6 @@ const CORE_HEADING_RE = /^# Ultrapaint\n/;
 const REFERENCE_PATH_RE = /^references\/[\w/-]+\.md$/;
 const FIGMA_RE = /`([^`]+\/system\/figma\.md)`/;
 const FIGMA_WORD_RE = /figma/i;
-const BOTH_RE = /both in the skill and the editor's/;
 /** A word written the way the editor's tools are named. */
 const TOOL_NAME_RE = /\b[a-z]+(?:_[a-z]+)+\b/g;
 
@@ -76,16 +68,8 @@ const THE_AGENTS_OWN = "another agent";
 const THE_REVIEWER = "a reviewer that sends you findings";
 
 describe("the design skill", () => {
-  it("the generated module is skills/ultrapaint/ as it is: run `pnpm -F @ultrapaint/server skills` after an edit", () => {
-    const generated = readFileSync(
-      path.join(import.meta.dirname, "design.generated.ts"),
-      "utf8"
-    );
-    assert.strictEqual(generated, renderSkills(readSkillSource(SKILLS_SOURCE)));
-  });
-
   it("as published, never names Figma (ADR 0022)", () => {
-    const published = markdownUnder(SKILLS_SOURCE);
+    const published = markdownUnder(CHECKOUT_SKILL.skill);
     assert.isNotEmpty(published);
     const mentions = published
       .filter(([, text]) => FIGMA_WORD_RE.test(text))
@@ -95,21 +79,13 @@ describe("the design skill", () => {
 
   it("as the editor has it, holds the Figma reference as one of the editor's own", () => {
     assert.isDefined(skillFiles[FIGMA_REFERENCE]);
-    assert.isDefined(designSkill.editorReferences["system/figma.md"]);
+    assert.isDefined(source.editorReferences["system/figma.md"]);
   });
 
   it("installs into a repository without the editor's own references", () => {
-    const installed = installedSkillFiles().map(([file]) => file);
+    const installed = skill.installedFiles.map(([file]) => file);
     assert.include(installed, CORE_FILE);
     assert.notInclude(installed, FIGMA_REFERENCE);
-  });
-
-  it("refuses a reference both the published skill and the editor's have", () => {
-    assert.throws(
-      () =>
-        readSkillSource(SKILLS_SOURCE, path.join(SKILLS_SOURCE, "references")),
-      BOTH_RE
-    );
   });
 
   it("is a core and its references, the core headed as the skill", () => {
@@ -154,7 +130,7 @@ describe("the design skill", () => {
     ]);
     const used = [
       coreText.slice(coreText.indexOf("## Designing a screen")),
-      ...referenceFiles.map((file) => skillFiles[file] ?? ""),
+      ...skill.references.map((file) => skillFiles[file] ?? ""),
     ].join("\n");
     for (const capability of named) {
       assert.include(
@@ -186,7 +162,7 @@ describe("the design skill", () => {
       naming("Open `references/kinds/dialog.md` now.", "skill://ultrapaint"),
       "Open `skill://ultrapaint/references/kinds/dialog.md` now."
     );
-    for (const [, text] of skillFilesAt("/cache/abc")) {
+    for (const [, text] of skill.filesAt("/cache/abc")) {
       assert.notInclude(text, REFERENCES_MENTION);
     }
   });
@@ -210,7 +186,7 @@ describe("the design skill over MCP (ADR 0003)", () => {
   const SKILL_LIMIT = 400 * 1024;
 
   it("stays within what Claude Code loads, each file and the whole skill", () => {
-    const sizes = Object.entries(servedSkillFiles).map(
+    const sizes = Object.entries(skill.servedFiles).map(
       ([file, text]) =>
         [file, new TextEncoder().encode(text).byteLength] as const
     );

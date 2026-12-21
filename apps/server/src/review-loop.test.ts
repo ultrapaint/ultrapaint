@@ -21,12 +21,13 @@ import { Clock, Effect, Fiber, FileSystem, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { AppLog } from "./app-log.ts";
 import { OpenProject } from "./project.ts";
+import { DesignSkill } from "./services/design-skill.ts";
 import { History } from "./services/history.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ReviewLoop, STOPPED } from "./services/review/review-loop.ts";
 import {
   REVIEWER_ROLE,
-  REVIEWER_RULES,
+  reviewerRulesOf,
 } from "./services/review/review-prompts.ts";
 import { TIMED_OUT, UNREADABLE } from "./services/review/review-rounds.ts";
 import { Screenshots } from "./services/screenshots.ts";
@@ -349,16 +350,14 @@ describe("a design's review", () => {
       const said = turn.texts.join("\n");
       assert.include(said, REVIEWER_ROLE);
       // Told the skill's rules (ADR 0020).
-      assert.include(said, REVIEWER_RULES);
+      const rules = reviewerRulesOf(yield* DesignSkill);
+      assert.include(said, rules);
       assert.include(said, "<rules>");
       // The review's method is the skill's (ADR 0020): its job, its scope and its severities,
       // which the role no longer says of its own.
-      assert.include(REVIEWER_RULES, "<review-job>");
-      assert.include(
-        REVIEWER_RULES,
-        "A careful designer would not ship what is drawn"
-      );
-      assert.include(REVIEWER_RULES, "A second look");
+      assert.include(rules, "<review-job>");
+      assert.include(rules, "A careful designer would not ship what is drawn");
+      assert.include(rules, "A second look");
       assert.notInclude(REVIEWER_ROLE, "it fails at its job");
       assert.notInclude(
         REVIEWER_ROLE,

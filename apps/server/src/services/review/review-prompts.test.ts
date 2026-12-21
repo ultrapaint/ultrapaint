@@ -9,9 +9,12 @@ import {
 } from "./review-prompts.ts";
 import type { RequestPrompt } from "./review-rounds.ts";
 
+/** The skill's rules, which these prompts carry as they are. */
+const RULES = "The design skill's rules.";
+
 /** What the reviewer's prompt says the person asked. */
 const askedBlock = (request: readonly RequestPrompt[]) => {
-  const block = reviewerPrompt(request, [], "").find(
+  const block = reviewerPrompt(RULES, request, [], "").find(
     (b) => b.type === "text" && b.text.startsWith("## What the person asked")
   );
   return block?.type === "text" ? block.text : "";
@@ -80,7 +83,7 @@ describe("what a review model is told the person asked", () => {
 
 /** What a second look is told of the first (UP-224). */
 const secondLookBlock = (look: SecondLook) => {
-  const block = reviewerPrompt([], [], "", look).find(
+  const block = reviewerPrompt(RULES, [], [], "", look).find(
     (b) => b.type === "text" && b.text.startsWith("## This is a second look")
   );
   return block?.type === "text" ? block.text : "";
@@ -157,7 +160,7 @@ describe("what a review model is told the designer just changed (ADR 0020)", () 
     ],
   };
   const pageText = (look?: SecondLook) =>
-    reviewerPrompt([], [page], "", look)
+    reviewerPrompt(RULES, [], [page], "", look)
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .find((t) => t.startsWith("## The page")) ?? "";
 
@@ -175,7 +178,7 @@ describe("what a review model is told the designer just changed (ADR 0020)", () 
 
   it("says nothing of it on a page looked at whole", () => {
     const { touched: _, ...whole } = page;
-    const said = reviewerPrompt([], [whole], "")
+    const said = reviewerPrompt(RULES, [], [whole], "")
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .join("\n");
     expect(said).not.toContain("just changed");
@@ -193,7 +196,7 @@ describe("what a review model is told was fixed before (ADR 0020)", () => {
     where: "the header",
   };
   const fixedBlock = (before: readonly RoundFinding[]) =>
-    reviewerPrompt([], [], "", undefined, before)
+    reviewerPrompt(RULES, [], [], "", undefined, before)
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .find((t) => t.startsWith("## Fixed before"));
 
@@ -222,7 +225,7 @@ describe("a page with no picture (UP-221)", () => {
     route: "/files",
   };
   const pageText = (page: PageView) =>
-    reviewerPrompt([], [page], "")
+    reviewerPrompt(RULES, [], [page], "")
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .find((t) => t.startsWith("## The page")) ?? "";
 

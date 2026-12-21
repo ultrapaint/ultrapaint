@@ -54,6 +54,11 @@ const root = packaged
   : path.resolve(import.meta.dirname, "..");
 const serverDir = path.join(root, "apps", "server");
 const serverBin = path.join(serverDir, "src", "bin.ts");
+/** The design skill's files, which the server reads when it starts (ADR 0022). */
+const skillFiles = [
+  path.join(root, "skills", "ultrapaint", "**", "*.md"),
+  path.join(serverDir, "src", "skills", "editor", "**", "*.md"),
+];
 // Otherwise tsx reads the tsconfig of the repository the command is run in.
 const serverTsconfig = path.join(serverDir, "tsconfig.json");
 const webDir = path.join(root, "apps", "web");
@@ -607,6 +612,8 @@ export const main = (args: readonly string[]): void => {
                 tsx(),
                 "watch",
                 "--clear-screen=false",
+                // The design skill's files, which the server reads as it starts, restart it too.
+                ...skillFiles.flatMap((glob) => ["--include", glob]),
                 "--tsconfig",
                 serverTsconfig,
                 serverBin,

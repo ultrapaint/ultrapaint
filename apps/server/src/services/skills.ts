@@ -14,17 +14,8 @@ import {
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { ServerConfig } from "../config.ts";
 import { EventBus } from "../events.ts";
-import {
-  CORE_FILE,
-  coreText,
-  installedSkillFiles,
-  naming,
-  referenceFiles,
-  skillDescription,
-  skillDirOf,
-  skillFiles,
-  skillFilesAt,
-} from "../skills/index.ts";
+import { CORE_FILE, naming } from "../skills/index.ts";
+import { DesignSkill } from "./design-skill.ts";
 import { RepoPaths } from "./repo-paths.ts";
 
 /**
@@ -88,7 +79,8 @@ export class SkillsService extends Context.Service<
       const enabled = new Set(paths.settings.skills?.enabled ?? []);
       const told = paths.settings.skills?.briefing ?? "router";
       const { machine } = yield* ServerConfig;
-      const skillDir = skillDirOf(machine.home, path.join);
+      const design = yield* DesignSkill;
+      const skillDir = design.dirOf(machine.home, path.join);
 
       /*
        * The design skill written where agents read it, once per server: `SKILL.md` and its
@@ -97,7 +89,7 @@ export class SkillsService extends Context.Service<
        * else: the thread goes on.
        */
       const written = yield* Effect.cached(
-        Effect.forEach(skillFilesAt(skillDir), ([file, text]) =>
+        Effect.forEach(design.filesAt(skillDir), ([file, text]) =>
           Effect.gen(function* () {
             const into = path.join(skillDir, file);
             yield* fs.makeDirectory(path.dirname(into), { recursive: true });
@@ -111,9 +103,9 @@ export class SkillsService extends Context.Service<
         enabled: !disabled.has(DESIGN_SKILL),
         name: DESIGN_SKILL,
         source: "built-in",
-        text: naming(coreText, skillDir),
-        ...describeSkill(DESIGN_SKILL, coreText),
-        summary: skillDescription,
+        text: naming(design.core, skillDir),
+        ...describeSkill(DESIGN_SKILL, design.core),
+        summary: design.description,
       };
 
       /**
@@ -261,7 +253,7 @@ export class SkillsService extends Context.Service<
 
       /** A reference told whole, after the path the core names it by. */
       const referenceTold = (file: string) =>
-        `The reference \`${skillDir}/${file}\`:\n\n${naming(skillFiles[file] ?? "", skillDir).trim()}`;
+        `The reference \`${skillDir}/${file}\`:\n\n${naming(design.files[file] ?? "", skillDir).trim()}`;
 
       const briefing = Effect.fn("SkillsService.briefing")(function* (
         tools: boolean,
@@ -290,7 +282,7 @@ export class SkillsService extends Context.Service<
         }
         const whole = on.flatMap((skill) =>
           skill.source === "built-in" && told === "full"
-            ? [skill.text.trim(), ...referenceFiles.map(referenceTold)]
+            ? [skill.text.trim(), ...design.references.map(referenceTold)]
             : [skill.text.trim()]
         );
         return { dir: at, listed: [], names, whole: whole.join("\n\n") };
@@ -304,7 +296,7 @@ export class SkillsService extends Context.Service<
         // A copy there is the tool's own, replaced whole: no file of an older version stays.
         yield* Effect.gen(function* () {
           yield* fs.remove(at, { force: true, recursive: true });
-          yield* Effect.forEach(installedSkillFiles(), ([file, text]) =>
+          yield* Effect.forEach(design.installedFiles, ([file, text]) =>
             Effect.gen(function* () {
               const to = path.join(at, file);
               yield* fs.makeDirectory(path.dirname(to), { recursive: true });

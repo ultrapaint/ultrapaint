@@ -28,6 +28,7 @@ import { OpenProject, ProjectManager } from "../project.ts";
 import { RpcHandlers } from "../rpc-handlers.ts";
 import { CodeEditor } from "../services/code-editor.ts";
 import { DesignFiles } from "../services/design-files.ts";
+import { DesignSkill } from "../services/design-skill.ts";
 import { CallingThread } from "../services/mcp/access.ts";
 import { rawTools } from "../services/mcp/raw-tools.ts";
 import { ToolkitHandlers } from "../services/mcp/route.ts";
@@ -181,6 +182,7 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
       );
     })
   ).pipe(
+    Layer.provideMerge(DesignSkill.layerTest),
     Layer.provideMerge(
       options.fileSystem
         ? Layer.effect(

@@ -593,7 +593,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   where each is read whole (`SkillsTold`); the slash commands are MCP prompts too.
 - **Design skill**: what the tool teaches agents about designing interfaces and their design
   systems, one skill, `skills/ultrapaint/`, named `ultrapaint` in the settings (server's `skills/`,
-  `SkillsService`). Its **core**, `SKILL.md`, holds every rule as a line with its value, the steps
+  `SkillsService`). The server reads its files at startup (`DesignSkill`), from the copy its build
+  ships beside the bundle, the checkout's from the sources, or the folder `ULTRAPAINT_SKILL_DIR`
+  names. Its **core**, `SKILL.md`, holds every rule as a line with its value, the steps
   of its four jobs (a screen or page, reviewing one, the design system, the words alone) and the
   table of **kinds**; a design thread is told it whole. Its **references**, `references/…`, hold
   what a rule line cannot: a topic's detail (`layout.md`, `surfaces.md`), a kind of screen
