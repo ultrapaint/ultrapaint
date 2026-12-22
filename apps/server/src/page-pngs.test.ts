@@ -318,7 +318,7 @@ describe("page PNGs", () => {
   const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
 
   it.effect(
-    "carry where their layers are, which `ultrapaint inspect` answers from the file alone (ADR 0008)",
+    "carry where their layers are, which `ultrapaint inspect` answers from the file alone (ADR 0009)",
     () =>
       Effect.gen(function* () {
         yield* sayingLayers;
@@ -347,9 +347,9 @@ describe("page PNGs", () => {
       );
       assert.isTrue(Buffer.from(bytes).includes(plain.subarray(33)));
       assert.deepStrictEqual(
-        (yield* fs.readDirectory(`${repo}/designs`)).filter((file) =>
-          file.startsWith("home.")
-        ),
+        (yield* fs.readDirectory(`${repo}/designs`))
+          .filter((file) => file.startsWith("home."))
+          .sort(),
         ["home.page.json", "home.page.png"]
       );
     }).pipe(Effect.provide(withPngs), Effect.scoped)

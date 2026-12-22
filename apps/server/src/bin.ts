@@ -357,7 +357,7 @@ serve.pipe(
     // `ultrapaint check` and `ultrapaint login`: a build check from a terminal (ADR 0017).
     checkCommand,
     loginCommand,
-    // `ultrapaint inspect <png> <x,y | id>`: the layers of a page's PNG, no server asked (ADR 0008).
+    // `ultrapaint inspect <png> <x,y | id>`: the layers of a page's PNG, no server asked (ADR 0009).
     inspectCommand,
   ]),
   Command.run({ version: VERSION }),

@@ -431,6 +431,15 @@ export const componentsDrawn = (
   return drawn;
 };
 
+/** The files of the components a tree is drawn from (`componentsDrawn`), in the files' order. */
+export const componentFilesDrawn = (
+  placed: ReadonlySet<string>,
+  files: readonly ComponentFile[]
+): readonly ComponentFile[] => {
+  const drawn = componentsDrawn(placed, files);
+  return files.filter(({ name }) => drawn.has(name));
+};
+
 /** The app components a tree places, by name, nested ones not included. */
 const appComponentsPlaced = (root: DesignNode): Set<string> => {
   const names = new Set<string>();

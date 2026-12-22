@@ -73,7 +73,7 @@ export const LayerMap = Schema.Struct({
 export type LayerMap = typeof LayerMap.Type;
 
 /** What a picture is drawn from. */
-export interface DrawnFrom {
+export interface DesignDrawn {
   readonly components: readonly ComponentFile[];
   /** The canvas's, which its pages are drawn in. */
   readonly defaults: PageDefaults | undefined;
@@ -167,7 +167,7 @@ const aboutLayers = ({
   designSystem,
   root,
   width,
-}: DrawnFrom): ReadonlyMap<string, About> => {
+}: DesignDrawn): ReadonlyMap<string, About> => {
   const breakpoints = breakpointsOf(designSystem);
   const at = breakpointAt(breakpoints, width)?.name ?? null;
   const ctx: StyleContext = {
@@ -232,7 +232,7 @@ const aboutLayers = ({
  */
 export const layerMapOf = (
   { height, layers, width }: PictureLayers,
-  from: DrawnFrom
+  from: DesignDrawn
 ): LayerMap => {
   const about = aboutLayers(from);
   const known = layers.filter(({ id }) => about.has(id));

@@ -22,7 +22,7 @@ const numbered = ({ map, number }: GivenPicture) =>
 const CHANGED =
   "The design has changed since this picture: this is how it was then. Take a new one to see it as it is.";
 const NOT_GIVEN =
-  "You had been given no picture of it, so it was drawn now: this is the design as it is.";
+  "No picture of it given to you by this tool is kept, so it was drawn now: this is the design as it is.";
 
 export const makeLayersAt = Effect.gen(function* () {
   const { project } = yield* makeLookup;
@@ -43,13 +43,15 @@ export const makeLayersAt = Effect.gen(function* () {
   const keep = Effect.fnUntraced(function* (
     { doc, nodeId }: Where,
     drawing: Drawing,
-    { layers }: LayeredPicture
+    { layers }: LayeredPicture,
+    asked: GivenPicture["asked"]
   ) {
     const agent = yield* asking;
     const { theme, width } = drawing.request;
     return yield* given((pictures) =>
       pictures.keep({
         agent,
+        asked,
         doc,
         drawnFrom: drawing.drawnFrom,
         map: mapOfDrawing(drawing, layers),
@@ -68,13 +70,16 @@ export const makeLayersAt = Effect.gen(function* () {
   ) {
     const drawing = yield* drawingOf(at, width, theme);
     const picture = yield* pictureOf(drawing);
-    const kept = yield* keep(at, drawing, picture);
+    const kept = yield* keep(at, drawing, picture, { theme, width });
     return { kept, picture, what: `${drawing.what} (${numbered(kept)})` };
   });
 
-  /** Whether the design is no longer what the picture was drawn from, or cannot be drawn. */
-  const changedSince = (at: Where, { drawnFrom, theme, width }: GivenPicture) =>
-    drawingOf(at, width, theme).pipe(
+  /**
+   * Whether the picture asked for again would be of another design, or cannot be drawn: asked as it
+   * was, so that a page's frame given another width or theme is a change too.
+   */
+  const changedSince = (at: Where, { asked, drawnFrom }: GivenPicture) =>
+    drawingOf(at, asked.width, asked.theme).pipe(
       Effect.option,
       Effect.map(
         (now) => Option.isNone(now) || now.value.drawnFrom !== drawnFrom
@@ -95,6 +100,7 @@ export const makeLayersAt = Effect.gen(function* () {
       );
     }
     const agent = yield* asking;
+    const outsider = (yield* CallingThread) === undefined;
     const last = yield* given((pictures) =>
       pictures.last({ agent, doc: at.doc, node: at.nodeId, theme, width })
     );
@@ -112,10 +118,11 @@ export const makeLayersAt = Effect.gen(function* () {
     const notes = [
       ...(last === null ? [NOT_GIVEN] : []),
       ...(last !== null && (yield* changedSince(at, last)) ? [CHANGED] : []),
-      // Agents that cannot be told apart: another's picture may have taken the place of this one's.
-      ...(agent === undefined && picture.tookPlace
+      // Agents outside the editor may share a session or have none, and a chat's subagents its
+      // thread: the picture may be one another was given.
+      ...(last !== null && (outsider || last.oneOfSeveral)
         ? [
-            `Another picture of it was given before picture ${picture.number}: if yours has another number, take a new one.`,
+            `Picture ${last.number} is the last one given of it: if yours has another number, take it again first.`,
           ]
         : []),
     ];
