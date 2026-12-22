@@ -180,6 +180,27 @@ describe("what a character offers in the prompt (ADR 0019)", () => {
     expect(options()).toEqual([]);
   });
 
+  it("offers no more for the word it was closed over with Escape, until it is asked", async () => {
+    await type("/im");
+    expect(options()).toHaveLength(1);
+    await pressKey("Escape");
+    await type("p");
+    expect(options()).toEqual([]);
+    act(() => {
+      prompt()?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          code: "Space",
+          ctrlKey: true,
+          key: " ",
+        })
+      );
+    });
+    await settled();
+    expect(options()).toHaveLength(1);
+  });
+
   it("offers nothing for a colour's code or an address", async () => {
     await type("make it #fff for me@home");
     expect(options()).toEqual([]);
@@ -195,7 +216,7 @@ describe("a place picked in the prompt", () => {
     expect(attached()).toEqual(["Home"]);
     expect(
       container.querySelectorAll("[aria-label='Remove Home']").length
-    ).toBeLessThanOrEqual(1);
+    ).toBe(0);
     expect(prompts()).toHaveLength(0);
   });
 

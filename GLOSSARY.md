@@ -751,6 +751,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   **steps** folded
   and named in words) and the agent's last message, its **answer**.
   **Show every step** (the person's `everyStep`) shows the transcript as the agent reported it.
+- **Prompt token**: a name in the composer's text that is moved, copied and deleted as one piece
+  (ADR 0019, `apps/web/src/lib/prompt-tokens.ts`): a place chosen with `@` or `#`, which is one of
+  the prompt's attachments for as long as it is named, or the command the prompt starts with. The
+  draft holds it as text (`@Home`, `/implement`).
+  _Avoid_: token (alone), which is the design system's.
 - **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and
   its Review chip. A chat's **skills** are the design skills its briefing tells (`Thread.skills`,
   the project's defaults when absent, none for **No design skill**); `toldSkills` is what was told.
