@@ -298,6 +298,15 @@ describe("a bar of the timeline", () => {
     expect(useEditor.getState().selection).toMatchObject({ nodeId: "hero" });
   });
 
+  it("selects its element when it is let go: the panel that opens would move the lane under a drag", async () => {
+    await pointer(slider("Hi, delay"), "pointerdown", 200);
+    await pointer(slider("Hi, delay"), "pointermove", 370);
+    expect(useEditor.getState().selection).toBeNull();
+    await pointer(slider("Hi, delay"), "pointerup", 370);
+    expect(useEditor.getState().selection).toMatchObject({ nodeId: "hero" });
+    expect(edits()).toEqual([["Change delay", 300, 300]]);
+  });
+
   it("is put back by Escape in the middle of a drag, which goes no further", async () => {
     const heard = vi.fn();
     window.addEventListener("keydown", heard);

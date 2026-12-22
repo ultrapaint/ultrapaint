@@ -954,10 +954,8 @@ const TrackBars = ({
   const long = Math.max(instant ? 4 : 8, arrive * perMs);
   // The end's handle, a third of a short bar at most, so its body still moves.
   const handle = Math.min(8, long / 3);
-  const press = (e: PointerEvent<HTMLElement>) => {
-    timeline.press(e, bar.id);
-    select({ frame, nodeId: track.id });
-  };
+  const press = (e: PointerEvent<HTMLElement>) =>
+    timeline.press(e, bar.id, () => select({ frame, nodeId: track.id }));
   return (
     <div className="pointer-events-none relative h-7">
       {again.map((at) => (
@@ -1069,7 +1067,7 @@ const PressMarker = ({
       {moved ? (
         <span
           className="absolute top-0 z-10 whitespace-nowrap bg-sidebar pl-1 font-body-small text-foreground tabular-nums"
-          style={{ left: left + 8 }}
+          style={{ left: left + 12 }}
         >
           {label} after {formatMs(after)}
         </span>
