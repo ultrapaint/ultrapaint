@@ -62,6 +62,15 @@ const Keymap = () => {
   return null;
 };
 
+let unmount: (() => void) | null = null;
+
+/** The window's listeners on, until the test ends. */
+const mountKeymap = () => {
+  const mounted = createRoot(document.createElement("div"));
+  act(() => mounted.render(createElement(Keymap)));
+  unmount = () => act(() => mounted.unmount());
+};
+
 const WINDOW_SCOPES = ["always", "editor", "canvas"];
 
 /** Every chord a binding is pressed with, as written for the platform. */
@@ -137,6 +146,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  unmount?.();
+  unmount = null;
   vi.restoreAllMocks();
   useKeybindings.getState().resetAll();
   document.body.innerHTML = "";
@@ -353,8 +364,7 @@ describe("the scopes", () => {
   });
 
   it("leave Enter to a button the keyboard reached, until the pointer is pressed", () => {
-    const mounted = createRoot(document.createElement("div"));
-    act(() => mounted.render(createElement(Keymap)));
+    mountKeymap();
     const editText = commandList().find((c) => c.id === "editText");
     const run = vi
       .spyOn(editText as { run: () => boolean }, "run")
@@ -378,7 +388,6 @@ describe("the scopes", () => {
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(enter()).toBe(false);
     expect(run).toHaveBeenCalledOnce();
-    act(() => mounted.unmount());
   });
 
   it("leave a key to the control that took it", () => {
@@ -389,6 +398,28 @@ describe("the scopes", () => {
 
     option.addEventListener("keydown", (e) => e.preventDefault());
     expect(pressed()).toBe(false);
+  });
+
+  it("leave a key to the list it closes, held down too, and take the next one", () => {
+    mountKeymap();
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    list.addEventListener("keydown", () => {
+      list.hidden = true;
+    });
+    document.body.append(list);
+    const pressed = (target: Element, repeat = false) =>
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "h", repeat })
+      );
+
+    pressed(list);
+    expect(list.hidden).toBe(true);
+    pressed(document.body, true);
+    expect(useEditor.getState().mode).toBe("select");
+
+    pressed(document.body);
+    expect(useEditor.getState().mode).toBe("pan");
   });
 
   it("keep the canvas's keys off the presentation, and give the browser its zoom keys there", () => {

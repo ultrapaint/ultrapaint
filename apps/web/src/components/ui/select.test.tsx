@@ -7,6 +7,7 @@ import {
 import { act, type ComponentProps, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { overlayOpen } from "../../lib/keys.ts";
 import { OptionSelect } from "./select.tsx";
 
 (
@@ -104,6 +105,15 @@ it("gives the focus back to the composer's field, chosen or not", async () => {
   expect(options()).toHaveLength(3);
   await pressKey("Escape");
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
+});
+
+it("takes the editor's keys while it is open, and gives them back once closed", async () => {
+  const { open } = await model();
+  await open();
+  expect(overlayOpen()).toBe(true);
+  await pressKey("Escape");
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(overlayOpen()).toBe(false);
 });
 
 it("runs an action in its list, and keeps the value", async () => {

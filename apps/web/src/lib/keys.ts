@@ -283,12 +283,15 @@ export const matchesChord = (chord: Chord, e: KeyPress): boolean =>
 /**
  * Dialogs, menus and select popups are not page-blocking the way native confirm/prompt were, so
  * while one is open keys must not reach the canvas (Backspace would delete the selection behind
- * it). They are only mounted while open; focus can stay on the trigger, so the target is no guide.
+ * it). Focus can stay on the trigger, so the target is no guide. Most are only mounted while open;
+ * a select's list stays once closed, `hidden`.
  */
 export const overlayOpen = () =>
-  document.querySelector(
-    '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]'
-  ) !== null;
+  [
+    ...document.querySelectorAll(
+      '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]'
+    ),
+  ].some((overlay) => overlay.closest("[hidden]") === null);
 
 /**
  * The event is aimed at a field that takes keys of its own: text, a select, an editable node, or
