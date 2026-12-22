@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +14,7 @@ import {
   setPlatform,
 } from "../platform.ts";
 import { useProject } from "../state/project.ts";
+import { pressEnter } from "../testing/press-enter.ts";
 import {
   closeRemoteProject,
   RemoteProjectDialog,
@@ -295,5 +300,29 @@ describe("the project menu (ADR 0005)", () => {
     );
     await act(() => Promise.resolve());
     expect(written).toEqual(["/work/shop-admin"]);
+  });
+});
+
+describe("the project menu from the keyboard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens on Enter, goes to the item typed, and gives its button the focus back on Escape", async () => {
+    setPlatform(null);
+    draw();
+    act(() => projectButton()?.focus());
+    await pressEnter();
+    expect(document.activeElement?.textContent).toBe("Project settings");
+    await pressKey("c");
+    expect(document.activeElement?.textContent).toBe("Copy path");
+    await pressKey("Escape");
+    expect(document.body.querySelector("[role=menu]")).toBeNull();
+    expect(document.activeElement).toBe(projectButton());
+    await settled();
+    expect(useProject.getState().settingsOpen).toBe(false);
   });
 });
