@@ -47,6 +47,8 @@ describe("the default look", () => {
     for (const meta of SYSTEM_COMPONENTS) {
       const spec = defaultLookOf(meta.name);
       expect(Schema.decodeUnknownSync(SystemComponentFile)(spec)).toEqual(spec);
+      // A component without a look of its own (`families/`) is drawn as bare parts.
+      expect(spec?.base).not.toEqual({});
       const parts = new Set(meta.slots.map((s) => s.name));
       const styled = [
         ...Object.keys(spec?.base ?? {}),

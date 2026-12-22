@@ -1,0 +1,73 @@
+/** What a family's catalogue is written with (ADR 0015): an entry's shape, and its props by kind. */
+import type { JsonValue } from "@ultrapaint/contracts/base";
+import type { PropMeta } from "@ultrapaint/contracts/catalogue";
+
+/** A part of a system component. */
+export interface SystemComponentSlot {
+  /**
+   * The design puts nodes in it: an instance's children marked with this `slot`. The one marked
+   * `default` takes the children that name no slot.
+   */
+  readonly holds?: "nodes" | "default";
+  readonly label: string;
+  /** How a slot that holds nodes lays them out. */
+  readonly layout?: "row" | "column" | "block";
+  /** `root`, or the part's `data-slot`. */
+  readonly name: string;
+  /**
+   * A look can leave it out (`hidden`): a part that shows something, not one that does
+   * something. A behavioural part (a trigger, a popup, an item, a tab list) is never optional.
+   */
+  readonly optional?: true;
+}
+
+export interface SystemComponentMeta {
+  readonly category: string;
+  readonly description: string;
+  /** The props a new instance starts with. */
+  readonly example: Readonly<Record<string, JsonValue>>;
+  readonly name: string;
+  readonly props: readonly PropMeta[];
+  /** Its parts, the root first. */
+  readonly slots: readonly SystemComponentSlot[];
+  /** The states its look can be given for (`COMPONENT_STATES`). */
+  readonly states: readonly string[];
+  /** Its items can be drawn by a template of design nodes (`item`): a Select's, a Menu's. */
+  readonly templatedItems?: true;
+  /** The text a new instance shows, for one that shows text. */
+  readonly text?: string;
+  /** Variant axes and their members; the first member is the default. */
+  readonly variants: Readonly<Record<string, readonly string[]>>;
+}
+
+export const prop = (
+  name: string,
+  kind: PropMeta["type"]["kind"],
+  extra: Pick<PropMeta, "defaultValue"> & {
+    readonly members?: readonly string[];
+  } = {}
+): PropMeta => ({
+  name,
+  type: {
+    kind,
+    ...(extra.members && { members: extra.members }),
+  },
+  ...(extra.defaultValue !== undefined && {
+    defaultValue: extra.defaultValue,
+  }),
+});
+
+export const text = (name: string, defaultValue?: string) =>
+  prop(name, "string", {
+    ...(defaultValue !== undefined && { defaultValue }),
+  });
+export const flag = (name: string) =>
+  prop(name, "boolean", { defaultValue: false });
+export const choice = (name: string, members: readonly string[]) =>
+  prop(name, "enum", { defaultValue: members[0], members });
+export const list = (name: string) => prop(name, "list");
+
+export const OPEN = flag("open");
+export const DISABLED = flag("disabled");
+
+export const SIZES = ["md", "sm", "lg"] as const;

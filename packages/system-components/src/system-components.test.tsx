@@ -26,6 +26,50 @@ describe("the catalogue", () => {
   });
 });
 
+/** The props that draw a part its example leaves out: a spinner while loading, a picked item. */
+const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
+  Button: { loading: true },
+  Checkbox: { checked: true },
+  Select: { value: "Active" },
+  Toast: { description: "They are live now." },
+};
+/** The parts only a browser draws: a picture once it is loaded. */
+const LOADED = new Set(["avatar-image"]);
+
+describe("every system component", () => {
+  it.each(SYSTEM_COMPONENTS)("draws each of $name's parts", (meta) => {
+    const View = SYSTEM_COMPONENT_VIEWS[meta.name] as (
+      props: Record<string, unknown>
+    ) => React.ReactNode;
+    const drawn = new Set<string | null>();
+    // A filled header stands in for the title and the description, so both are drawn.
+    for (const filled of [true, false]) {
+      const slots = meta.slots.filter((s) => filled && s.holds === "nodes");
+      const at = frame();
+      draw(
+        at,
+        false,
+        <View
+          {...meta.example}
+          {...DRAWN_WITH[meta.name]}
+          open
+          slots={Object.fromEntries(slots.map((s) => [s.name, s.label]))}
+        >
+          Content
+        </View>
+      );
+      for (const part of at.shadow.querySelectorAll("[data-slot]")) {
+        drawn.add(part.getAttribute("data-slot"));
+      }
+    }
+    expect(
+      meta.slots
+        .map((s) => s.name)
+        .filter((name) => !(drawn.has(name) || LOADED.has(name)))
+    ).toEqual([]);
+  });
+});
+
 const Dialog = SYSTEM_COMPONENT_VIEWS.Dialog as (
   props: Record<string, unknown>
 ) => React.ReactNode;
