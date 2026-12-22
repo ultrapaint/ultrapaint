@@ -7,14 +7,8 @@ import {
   Frame,
   Plus,
 } from "lucide-react";
-import {
-  type ChangeEvent,
-  type DragEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  useState,
-} from "react";
-import { Input } from "@/components/ui/input";
+import { type DragEvent, type MouseEvent, useState } from "react";
+import { InlineEditInput, useInlineEdit } from "@/components/ui/inline-edit";
 import {
   Popover,
   PopoverContent,
@@ -34,6 +28,7 @@ import {
   reorderCanvases,
 } from "../lib/canvas-actions.ts";
 import { pickFigmaFile } from "../lib/import-figma.ts";
+import { scopeKeyDown } from "../lib/keymap.ts";
 import { useBoard } from "../state/board.ts";
 import { showMenu, useContextMenu } from "../state/context-menu.ts";
 import { useEditor } from "../state/editor.ts";
@@ -41,47 +36,10 @@ import { useProject } from "../state/project.ts";
 
 const CANVAS_DRAG_TYPE = "application/x-ultrapaint-canvas";
 
-/** A name typed in place: Enter keeps it, Escape or leaving the field drops it. */
-export const InlineInput = ({
-  className,
-  onCancel,
-  onSubmit,
-  value,
-}: {
-  className?: string;
-  onCancel: () => void;
-  onSubmit: (value: string) => void;
-  value: string;
-}) => {
-  const [draft, setDraft] = useState(value);
-  const onChange = (e: ChangeEvent<HTMLInputElement>) =>
-    setDraft(e.target.value);
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // The canvas has keys of its own; typing is the field's.
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      onCancel();
-    }
-    if (e.key === "Enter") {
-      onSubmit(draft);
-    }
-  };
-  return (
-    <Input
-      autoFocus
-      className={cn("h-5", className)}
-      onBlur={onCancel}
-      onChange={onChange}
-      onClick={(e: MouseEvent) => e.stopPropagation()}
-      onKeyDown={onKeyDown}
-      value={draft}
-    />
-  );
-};
-
 /**
  * The canvases of the project, as Figma lists the pages of a file: one opens at a time, and each
- * has its own pages, their URLs and its loose nodes. Dragged to reorder; double-clicked to rename.
+ * has its own pages, their URLs and its loose nodes. Dragged to reorder; double-clicked, or Enter
+ * pressed on it, to rename.
  */
 const CanvasList = ({
   canvases,
@@ -158,7 +116,11 @@ const CanvasRow = ({
   onDragOver: (e: DragEvent) => void;
   onOpen: () => void;
 }) => {
-  const [renaming, setRenaming] = useState(false);
+  const { edit, editing } = useInlineEdit({
+    onSave: (_name, name) => renameCanvas(canvas, name),
+    textOf: () => canvas.name,
+  });
+  const renaming = editing !== null;
   // Its pages as the Pages panel lists them: a page's variants and states are not pages.
   const count = useProject(
     (s) =>
@@ -181,10 +143,7 @@ const CanvasRow = ({
     e.dataTransfer.setData(CANVAS_DRAG_TYPE, canvas.id);
     e.dataTransfer.effectAllowed = "move";
   };
-  const rename = (name: string) => {
-    setRenaming(false);
-    renameCanvas(canvas, name);
-  };
+  const rename = () => edit.start("name");
   // The canvas shown stays open on a click, so a double click on it still renames it in place;
   // from a board view it takes the page canvas back.
   const open = () => {
@@ -193,6 +152,8 @@ const CanvasRow = ({
       onOpen();
     }
   };
+  // The keys of a row of Layers: the command list's (`focusBindings.canvasRow`).
+  const onKeyDown = scopeKeyDown("canvasRow", () => ({ open, rename }));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: the row's buttons raise the menu from the keyboard, and it bubbles here.
     <div
@@ -216,10 +177,10 @@ const CanvasRow = ({
         {current ? <Check className="size-4" /> : null}
       </span>
       {renaming ? (
-        <InlineInput
-          onCancel={() => setRenaming(false)}
-          onSubmit={rename}
-          value={canvas.name}
+        <InlineEditInput
+          aria-label={`Name of ${canvas.name}`}
+          className="h-5"
+          edit={edit}
         />
       ) : (
         <Tooltip>
@@ -232,7 +193,9 @@ const CanvasRow = ({
                 )}
                 data-row-button
                 onClick={open}
-                onDoubleClick={() => setRenaming(true)}
+                onDoubleClick={rename}
+                onKeyDown={onKeyDown}
+                ref={(el) => edit.returnFocusTo(el)}
                 type="button"
               />
             }

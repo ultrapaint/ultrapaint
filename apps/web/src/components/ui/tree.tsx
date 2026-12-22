@@ -17,6 +17,7 @@ import {
   MinusIcon,
   RotateCwIcon,
 } from "lucide-react";
+import type { ComponentProps, KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 import { rowClass } from "./looks.ts";
 import { partsLook } from "./styled.ts";
@@ -73,16 +74,105 @@ const look = partsLook<TreePrimitive>(
   }
 );
 
-/** Rows that hold rows, opened and folded from the chevron each label starts with. Named by `aria-label`. */
-const Tree: typeof RootPrimitive = (props) => (
-  <PartAttributesProvider attributes={look} primitive={tree}>
-    <RootPrimitive {...props} />
-  </PartAttributesProvider>
-);
+/** The keys that walk a tree and fold it, pressed alone. */
+const WALK_KEYS: ReadonlySet<string> = new Set([
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "End",
+  "Home",
+]);
+
+const isRow = (target: EventTarget) =>
+  (target as Element).getAttribute("role") === "treeitem";
+
+const held = (e: KeyboardEvent) =>
+  e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+
+/** Every other key a row acts on: it presses, picks, searches by name, or walks further. */
+const isRowKey = (e: KeyboardEvent) =>
+  e.key === "Enter" ||
+  WALK_KEYS.has(e.key) ||
+  (e.key.length === 1 &&
+    (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() === "a"));
+
+type TreeProps = ComponentProps<typeof RootPrimitive> & {
+  /** Draws no look of its own: the rows bring theirs. */
+  bare?: boolean;
+  /**
+   * The rows answer the keys that walk and fold the tree, which stop there, and no other: Enter,
+   * Space and letters go on to whoever listens around the tree.
+   */
+  walkOnly?: boolean;
+};
+
+/**
+ * Rows that hold rows, opened and folded from the chevron each label starts with. Named by
+ * `aria-label`.
+ */
+const Tree = ({
+  bare = false,
+  onKeyDown,
+  onKeyDownCapture,
+  walkOnly = false,
+  ...props
+}: TreeProps) => {
+  const root = (
+    <RootPrimitive
+      {...props}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        // At either end of the tree too, where an arrow has nowhere to go.
+        if (walkOnly && isRow(e.target) && WALK_KEYS.has(e.key) && !held(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onKeyDownCapture={(e) => {
+        onKeyDownCapture?.(e);
+        // A row leaves alone a key that is already prevented.
+        if (
+          walkOnly &&
+          isRow(e.target) &&
+          isRowKey(e) &&
+          !(WALK_KEYS.has(e.key) && !held(e))
+        ) {
+          e.preventDefault();
+        }
+      }}
+    />
+  );
+  return bare ? (
+    root
+  ) : (
+    <PartAttributesProvider attributes={look} primitive={tree}>
+      {root}
+    </PartAttributesProvider>
+  );
+};
 
 /** The rows a branch holds. */
 const TreeGroup = GroupPrimitive;
-const TreeItem = ItemPrimitive;
+
+type TreeItemProps = ComponentProps<typeof ItemPrimitive> & {
+  /**
+   * Whether Tab reaches this row, for a tree that keeps one itself. Without it, it is the row last
+   * focused, else the one selected.
+   */
+  tabStop?: boolean;
+};
+
+const TreeItem = ({ tabStop, ...props }: TreeItemProps) => (
+  <ItemPrimitive
+    {...props}
+    {...(tabStop !== undefined && {
+      // Only what is on the element itself is put over the row's own `tabindex`.
+      render: <div tabIndex={tabStop ? 0 : -1} />,
+    })}
+  />
+);
+
 /** A row's box, for a tree that is `checkable`: it comes right before the row's label. */
 const TreeItemCheckbox = CheckboxPrimitive;
 /** What opens the row, which every label starts with: a chevron, a spinner while the rows it holds load, and a way to try again once they did not. */

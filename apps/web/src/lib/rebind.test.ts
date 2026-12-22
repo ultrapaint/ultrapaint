@@ -72,8 +72,8 @@ describe("a command given keys of the person's", () => {
   });
 
   it("is given keys of a Layers row, which are reached apart from the window's", () => {
-    expect(recordKeys(binding("undo"), "f2")).toBeNull();
-    expect(keysOf("layers:rename")).toBe("F2");
+    expect(recordKeys(binding("undo"), "shift+enter")).toBeNull();
+    expect(keysOf("layers:add")).toBe(isMac ? "⇧↩" : "Shift+Enter");
   });
 
   it("works where it says by the keys of a focus scope too", () => {

@@ -79,9 +79,9 @@ const row = (): LayerRow & { calls: string[] } => {
       node: { id: "cta", type: "text" } as never,
       parent: null,
     },
+    move: (step) => calls.push(`move:${step}`),
     rename: () => calls.push("rename"),
     select: (add) => calls.push(add ? "add" : "select"),
-    walk: (key) => calls.push(`walk:${key}`),
   };
 };
 
@@ -181,17 +181,27 @@ describe("every key shown has a handler", () => {
     const target = row();
     expect(pressRow("f2", target)).toEqual({ prevented: true, stopped: true });
     pressRow("enter", target);
+    pressRow("mod+enter", target);
     pressRow("space", target);
     pressRow("shift+enter", target);
-    pressRow("arrowdown", target);
-    pressRow("home", target);
+    pressRow("shift+space", target);
+    for (const key of ["arrowup", "arrowdown", "arrowright", "arrowleft"]) {
+      expect(pressRow(`alt+${key}`, target)).toEqual({
+        prevented: true,
+        stopped: true,
+      });
+    }
     expect(target.calls).toEqual([
+      "rename",
       "rename",
       "select",
       "select",
       "add",
-      "walk:ArrowDown",
-      "walk:Home",
+      "add",
+      "move:up",
+      "move:down",
+      "move:in",
+      "move:out",
     ]);
     const spied = focusBindings.layersRow.map((b) =>
       vi.spyOn(b as FocusBinding<"layersRow">, "run").mockReturnValue(true)
@@ -200,9 +210,20 @@ describe("every key shown has a handler", () => {
       for (const text of chordTexts(b, isMac)) {
         spied[i]?.mockClear();
         pressRow(text, target);
-        expect(spied[i], text).toHaveBeenCalledWith(target, expect.any(String));
+        expect(spied[i], text).toHaveBeenCalledWith(target);
       }
     }
+  });
+
+  it("leaves the keys that walk and fold the tree to the tree", () => {
+    const target = row();
+    for (const key of ["arrowdown", "arrowleft", "home"]) {
+      expect(pressRow(key, target)).toEqual({
+        prevented: false,
+        stopped: false,
+      });
+    }
+    expect(target.calls).toEqual([]);
   });
 
   it("lets a key through that the row does not take, or one pressed in a field of the row", () => {
@@ -232,7 +253,8 @@ describe("chords in scopes that overlap", () => {
     const lists: readonly (readonly (
       | CommandSpec
       | FocusBinding<"layersRow">
-    )[])[] = [commandList(), focusBindings.layersRow];
+      | FocusBinding<"canvasRow">
+    )[])[] = [commandList(), ...Object.values(focusBindings)];
     for (const list of lists) {
       for (const b of list) {
         for (const text of chordTexts(b, mac)) {
@@ -426,13 +448,19 @@ describe("the shortcut sheet", () => {
     expect(layers.map((s) => s.title)).toEqual([
       "Go to the previous, next, first or last layer",
       "Fold or open a layer, or go to its parent or first child",
+      "Move the layer up",
+      "Move the layer down",
+      "Move the layer into the one above it",
+      "Move the layer out of its parent",
       "Select the layer",
       "Add the layer to the selection",
       "Rename the layer",
       "Hide or show the layer",
       "Lock or unlock the layer",
     ]);
-    expect(layers.find((s) => s.title === "Rename the layer")?.keys).toBe("F2");
+    expect(layers.find((s) => s.title === "Rename the layer")?.keys).toBe(
+      "Enter"
+    );
     expect(layers.find((s) => s.title === "Hide or show the layer")?.keys).toBe(
       isMac ? "⇧⌘H" : "Ctrl+Shift+H"
     );
