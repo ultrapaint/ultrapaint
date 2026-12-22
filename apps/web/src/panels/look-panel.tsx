@@ -5,6 +5,7 @@
  */
 
 import type { TokenPreset } from "@ultrapaint/contracts/token-presets";
+import { hexOf, parseColor } from "@ultrapaint/contracts/token-value";
 import {
   type Corners,
   type Density,
@@ -21,6 +22,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { ColorPick } from "../components/color-pick.tsx";
 import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
@@ -58,21 +60,25 @@ const choices = <T extends string>(...values: readonly T[]) =>
     value,
   }));
 
-/** The brand colour: a swatch that opens the system's picker, and its hex to type. */
+/** A colour picked as `#rrggbb`, all a look is made from. */
+const asHex = (css: string) => {
+  const color = parseColor(css);
+  return color ? hexOf(color).slice(0, 7) : css;
+};
+
+/** The brand colour: a swatch that opens the picker, and its hex to type. */
 const BrandColour = ({ brand }: { brand: string }) => {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <div className="flex items-center gap-2">
-      <span className="relative size-7 shrink-0 overflow-hidden rounded-md ring-1 ring-border">
-        <span className="absolute inset-0" style={{ background: brand }} />
-        <input
-          aria-label="Pick the brand colour"
-          className="absolute inset-0 cursor-pointer opacity-0"
-          onChange={(e) => setDials({ brand: e.target.value })}
-          type="color"
-          value={HEX_RE.test(brand) ? brand : "#000000"}
-        />
-      </span>
+      <ColorPick
+        label="the brand colour"
+        onCancel={(from) => from && setDials({ brand: from })}
+        onPreview={(color) => setDials({ brand: asHex(color) })}
+        onSet={(color) => setDials({ brand: asHex(color) })}
+        opaque
+        value={brand}
+      />
       <Input
         aria-label="Brand colour"
         onBlur={() => setTyped(null)}

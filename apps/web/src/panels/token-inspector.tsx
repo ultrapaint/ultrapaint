@@ -54,11 +54,11 @@ import {
 } from "@/components/ui/tooltip";
 import { type Pick, pickId } from "../boards/pick.ts";
 import { FOUNDATIONS } from "../boards/system-boards.ts";
+import { ColorPick } from "../components/color-pick.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
 import { takenName } from "../lib/new-token.ts";
-import { pickerHex } from "../lib/picker-hex.ts";
 import {
   ownValueIn,
   rampEdits,
@@ -68,7 +68,7 @@ import {
   usesOf,
   valueOp,
 } from "../lib/token-ops.ts";
-import { type FieldTokenKind, Swatch } from "../lib/token-options.tsx";
+import type { FieldTokenKind } from "../lib/token-options.tsx";
 import { pickOf, pickOnBoard, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import {
@@ -147,30 +147,19 @@ const ThemeValue = ({
   return (
     <Row label={theme.charAt(0).toUpperCase() + theme.slice(1)}>
       {isColor ? (
-        // The picker covers the swatch: a click anywhere on it opens the picker.
-        <span
-          className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring"
-          style={{ background: drawn }}
-        >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <input
-                  aria-label={`${name} in ${theme}`}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                  // Drawn as it is dragged; committed once the picker is left.
-                  onBlur={commit}
-                  onChange={(e) => type(e.target.value)}
-                  type="color"
-                  value={pickerHex(drawn)}
-                />
-              }
-            />
-            <TooltipContent>
-              Pick {name} in {theme}
-            </TooltipContent>
-          </Tooltip>
-        </span>
+        <ColorPick
+          drawn={{ css: drawn }}
+          label={`${name} in ${theme}`}
+          onCancel={cancel}
+          onPreview={type}
+          onSet={(color) => {
+            typing.current = null;
+            setTyped(null);
+            commitEdits([opOf(color)]);
+          }}
+          theme={theme}
+          value={drawn}
+        />
       ) : null}
       <Input
         aria-label={`${name}'s value in ${theme}`}
@@ -335,7 +324,14 @@ const RampSection = ({ ds, name }: { ds: DesignSystem; name: string }) => {
       ) : (
         <>
           <Row label="From">
-            <Swatch color={made ? base : undefined} />
+            <ColorPick
+              label="the ramp's colour"
+              onCancel={(from) => setBase(from ?? base)}
+              onPreview={setBase}
+              onSet={setBase}
+              opaque
+              value={base}
+            />
             <Input
               aria-label="The colour the ramp is made from"
               onChange={(e) => setBase(e.target.value)}
