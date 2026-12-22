@@ -203,16 +203,15 @@ export class PageVariants extends Context.Service<
           // A page whose folder cannot be listed has no variants to read: it is read as it is.
           Effect.orElseSucceed((): string[] => [])
         );
-        const files = new Set(
-          names.map((n) => toPosix(path.relative(root, path.join(dir, n))))
-        );
         const variants: PageVariant[] = [];
+        // The page is in the folder, or its variants are pages of their own.
+        const files = new Set(names.includes(basename(doc)) ? [doc] : []);
         for (const name of names) {
-          const rel = toPosix(path.relative(root, path.join(dir, name)));
           const suffix = suffixOf(name);
           if (suffix === null || !name.startsWith(`${stem}@`)) {
             continue;
           }
+          const rel = toPosix(path.relative(root, path.join(dir, name)));
           const layout = yield* layoutRead(yield* canvasOfFile(rel));
           // Its canvas's states not known, a `@name` file may be one: it is read as a page.
           if (layout === null || !isFoldedVariant(rel, files, layout)) {

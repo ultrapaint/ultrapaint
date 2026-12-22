@@ -102,8 +102,11 @@ const IMAGE_EXTENSIONS = new Set([
 ]);
 /** The largest image a design takes, uploaded or, for a picture, from the web (ADR 0008). */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
-/** How many documents' trees are kept by their text, so the same text is parsed once. */
-const PARSED_KEPT = 64;
+/**
+ * How much text's trees are kept, in characters, so the same text is parsed once: every page of a
+ * large project (a hundred pages are some 3 million), which one listing reads in turn.
+ */
+const PARSED_CHARS_KEPT = 8_000_000;
 
 /** What a document is on disk: its text, and the tree it holds when it holds one. */
 interface Loaded {
@@ -270,23 +273,33 @@ export class DocumentService extends Context.Service<
       /**
        * The latest documents read, by their text's hash: an edit reads its document before the
        * step, in it, and again to tell the editor, and the text is the same each time but the last,
-       * which the step wrote and knows the tree of.
+       * which the step wrote and knows the tree of. The least recently read go first.
        */
       const parsedByHash = new Map<
         string,
-        Effect.Success<ReturnType<typeof parseDocument>>
+        {
+          readonly length: number;
+          readonly parsed: Effect.Success<ReturnType<typeof parseDocument>>;
+        }
       >();
+      let parsedLength = 0;
+      const dropParsed = (key: string) => {
+        parsedLength -= parsedByHash.get(key)?.length ?? 0;
+        parsedByHash.delete(key);
+      };
       const keepParsed = (
         key: string,
+        length: number,
         parsed: Effect.Success<ReturnType<typeof parseDocument>>
       ) => {
-        parsedByHash.delete(key);
-        parsedByHash.set(key, parsed);
-        if (parsedByHash.size > PARSED_KEPT) {
-          const [oldest] = parsedByHash.keys();
-          if (oldest !== undefined) {
-            parsedByHash.delete(oldest);
+        dropParsed(key);
+        parsedByHash.set(key, { length, parsed });
+        parsedLength += length;
+        for (const oldest of parsedByHash.keys()) {
+          if (parsedLength <= PARSED_CHARS_KEPT || oldest === key) {
+            break;
           }
+          dropParsed(oldest);
         }
       };
 
@@ -301,11 +314,11 @@ export class DocumentService extends Context.Service<
         const hash = hashContent(text);
         const key = `${canvas === null ? "page" : "canvas"}:${hash}`;
         const parsed =
-          parsedByHash.get(key) ??
+          parsedByHash.get(key)?.parsed ??
           (yield* canvas === null
             ? parseDocument(text)
             : parseDocument(text, (t) => canvasFiles.read(canvas, t)));
-        keepParsed(key, parsed);
+        keepParsed(key, text.length, parsed);
         const loaded: Loaded =
           "problem" in parsed
             ? { hash, problem: parsed.problem, root: null, text }
@@ -577,7 +590,7 @@ export class DocumentService extends Context.Service<
             Effect.mapError(refused(page))
           );
           const text = serialiseDocument(document);
-          keepParsed(`page:${hashContent(text)}`, {
+          keepParsed(`page:${hashContent(text)}`, text.length, {
             filled: false,
             root: document.root,
           });

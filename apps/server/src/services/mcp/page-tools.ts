@@ -278,8 +278,12 @@ export const PageToolsLive = PageTools.toLayer(
       project
         .use(
           Effect.gen(function* () {
-            const { root } = yield* (yield* DocumentService).get(doc);
             const sets = yield* (yield* VariationsService).sets(doc);
+            // Most pages have none, and are not read to say so.
+            if (Object.keys(sets).length === 0) {
+              return [];
+            }
+            const { root } = yield* (yield* DocumentService).get(doc);
             return root === null ? [] : variationNames(sets[root.id]);
           })
         )
@@ -399,18 +403,21 @@ export const PageToolsLive = PageTools.toLayer(
             )
         );
         const framesOf = new Map(drawn);
-        const listed = yield* Effect.forEach(pages.pages, (page) =>
-          Effect.map(variationsOfPage(page.id), (variations) => {
-            const frame = framesOf.get(page.canvas)?.[page.path];
-            return {
-              canvas: page.canvas,
-              file: page.file,
-              name: page.name,
-              ...(page.route !== undefined && { route: page.route }),
-              ...(variations.length > 0 && { variations }),
-              ...(frame && { bounds: boundsOf(frame), frame: boxOf(frame) }),
-            };
-          })
+        const listed = yield* Effect.forEach(
+          pages.pages,
+          (page) =>
+            Effect.map(variationsOfPage(page.id), (variations) => {
+              const frame = framesOf.get(page.canvas)?.[page.path];
+              return {
+                canvas: page.canvas,
+                file: page.file,
+                name: page.name,
+                ...(page.route !== undefined && { route: page.route }),
+                ...(variations.length > 0 && { variations }),
+                ...(frame && { bounds: boundsOf(frame), frame: boxOf(frame) }),
+              };
+            }),
+          { concurrency: 8 }
         );
         return { pages: listed };
       }),
