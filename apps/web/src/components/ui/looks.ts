@@ -5,7 +5,11 @@
 
 /** A control of several parts, disabled: it fades once, and the disabled parts in it not again. */
 export const fadedClass =
-  "data-disabled:opacity-50 data-disabled:**:disabled:opacity-100";
+  "data-disabled:opacity-50 data-disabled:**:data-disabled:opacity-100 data-disabled:**:disabled:opacity-100";
+
+/** A focus ring that stands off what it is around, so it shows beside any fill and any colour. */
+export const ringOffClass =
+  "outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid focus-visible:outline-offset-2";
 
 /**
  * The box around a field's own parts, a grey fill with no edge at rest. The edge shows on hover, and
@@ -79,5 +83,4 @@ export const segmentClass =
   "min-w-0 rounded-xs bg-transparent text-center tabular-nums outline-none [field-sizing:content] focus:bg-ring/25 data-[type=literal]:whitespace-pre data-[type=literal]:px-px data-empty:text-muted-foreground data-[type=literal]:text-muted-foreground";
 
 /** A link in the editor's text. */
-export const linkClass =
-  "rounded-xs text-foreground underline decoration-foreground/30 underline-offset-3 outline-none transition-colors hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring";
+export const linkClass = `${ringOffClass} rounded-xs text-foreground underline decoration-foreground/30 underline-offset-3 transition-colors hover:decoration-foreground`;

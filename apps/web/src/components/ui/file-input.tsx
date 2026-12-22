@@ -10,7 +10,7 @@ import type { VariantProps } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { type buttonVariants, partButtonVariants } from "./button.tsx";
 import { fadedClass, fieldBoxButtonClass } from "./looks.ts";
 import { classed, type Styled } from "./styled.ts";
 
@@ -33,7 +33,7 @@ function FileInputDropzone({
     <DropzonePrimitive
       className={cn(
         fadedClass,
-        "flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-foreground/25 border-dashed p-4 text-center font-body text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-dragging:data-drag-reject:border-destructive data-dragging:data-drag-reject:text-destructive data-dragging:border-ring data-dragging:border-solid data-dragging:bg-accent data-dragging:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+        "flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-foreground/25 border-dashed p-4 text-center font-body text-muted-foreground transition-colors data-dragging:data-drag-reject:border-destructive data-dragging:data-drag-reject:bg-destructive/10 data-dragging:data-drag-reject:text-destructive data-dragging:border-ring data-dragging:border-solid data-dragging:bg-accent data-dragging:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
         className
       )}
       {...props}
@@ -41,7 +41,7 @@ function FileInputDropzone({
   );
 }
 
-/** Opens the system's file picker. */
+/** Opens the system's file picker. In the drop area it is in the middle, and out of it at the start. */
 function FileInputTrigger({
   className,
   size = "default",
@@ -51,8 +51,9 @@ function FileInputTrigger({
   return (
     <TriggerPrimitive
       className={cn(
-        "text-foreground",
-        buttonVariants({ className, size, variant })
+        partButtonVariants({ size, variant }),
+        "text-foreground [[data-slot=file-input]>&]:self-start",
+        className
       )}
       {...props}
     />
@@ -62,7 +63,7 @@ function FileInputTrigger({
 function FileInputList({ className, ...props }: Styled<typeof ListPrimitive>) {
   return (
     <ListPrimitive
-      className={cn("flex w-full flex-col empty:hidden", className)}
+      className={cn("flex w-full flex-col gap-0.5 empty:hidden", className)}
       {...props}
     />
   );
@@ -76,7 +77,7 @@ function FileInputItem({
   return (
     <ItemPrimitive
       className={classed(
-        "flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pl-2 font-field outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
+        `${fadedClass} flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pl-2 font-field outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0`,
         className
       )}
       {...props}

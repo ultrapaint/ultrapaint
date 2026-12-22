@@ -34,7 +34,7 @@ function RatingItem({
   return (
     <ItemPrimitive
       className={cn(
-        "relative flex size-control-sm shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring data-disabled:cursor-default data-readonly:cursor-default",
+        "relative flex size-control-sm shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring data-disabled:cursor-default data-readonly:cursor-default",
         className
       )}
       {...props}
@@ -42,7 +42,7 @@ function RatingItem({
       <Icon aria-hidden className="size-4" />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-1 start-1 w-[calc(var(--rating-fill,0)*--spacing(4))] overflow-hidden text-primary"
+        className="pointer-events-none absolute inset-y-1 start-1 w-[calc(var(--rating-fill,0)*--spacing(4))] overflow-hidden text-foreground"
         data-name="rating-fill"
       >
         <Icon className="size-4 fill-current" />

@@ -14,8 +14,9 @@ import {
 } from "@ui-sdk/react/color-picker";
 import { PipetteIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
-import { fadedClass, fieldBoxClass } from "./looks.ts";
+import { partButtonVariants } from "./button.tsx";
+import { inputClass } from "./input.tsx";
+import { fadedClass, ringOffClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
 /** A colour, by its area, its channels or its text. Named by `aria-label`, or by its field's label. */
@@ -39,7 +40,7 @@ function ColorPickerArea({
   return (
     <AreaPrimitive
       className={cn(
-        "relative h-36 w-full cursor-crosshair touch-none rounded-md [background:var(--color-area-background)] data-disabled:pointer-events-none",
+        "relative h-36 w-full cursor-crosshair touch-none rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] [background:var(--color-area-background)] data-disabled:pointer-events-none",
         className
       )}
       {...props}
@@ -61,8 +62,7 @@ function ColorPickerAreaCanvas({
 }
 
 /** A thumb is on any colour at all, its own included: a white ring with a dark edge shows on each. */
-const thumbClass =
-  "size-4 -translate-1/2 cursor-grab rounded-full border-2 border-white bg-(--color-picker-color) shadow-[0_0_0_1px_rgb(0_0_0/0.45),inset_0_0_0_1px_rgb(0_0_0/0.25)] outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 active:cursor-grabbing";
+const thumbClass = `${ringOffClass} size-4 -translate-1/2 cursor-grab rounded-full border-2 border-white bg-(--color-picker-color) shadow-[0_0_0_1px_rgb(0_0_0/0.45),inset_0_0_0_1px_rgb(0_0_0/0.25)] after:absolute after:-inset-1.5 after:content-[''] active:cursor-grabbing`;
 
 function ColorPickerAreaThumb({
   className,
@@ -118,17 +118,14 @@ function ColorPickerSliderThumb({
   );
 }
 
-const inputClass = cn(
-  fieldBoxClass,
-  "px-2 tabular-nums focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-destructive"
-);
+const numberClass = cn(inputClass, "tabular-nums");
 
 /** The colour as text, in any form CSS reads. */
 function ColorPickerInput({
   className,
   ...props
 }: Omit<Styled<typeof InputPrimitive>, "children">) {
-  return <InputPrimitive className={cn(inputClass, className)} {...props} />;
+  return <InputPrimitive className={cn(numberClass, className)} {...props} />;
 }
 
 /** One channel's number. */
@@ -137,7 +134,7 @@ function ColorPickerChannelInput({
   ...props
 }: Omit<Styled<typeof ChannelInputPrimitive>, "children">) {
   return (
-    <ChannelInputPrimitive className={cn(inputClass, className)} {...props} />
+    <ChannelInputPrimitive className={cn(numberClass, className)} {...props} />
   );
 }
 
@@ -148,9 +145,10 @@ function ColorPickerEyeDropper({
 }: Styled<typeof EyeDropperPrimitive>) {
   return (
     <EyeDropperPrimitive
+      aria-label="Pick a colour from the screen"
       className={cn(
-        buttonVariants({ size: "icon", variant: "ghost" }),
-        "cursor-pointer data-disabled:pointer-events-none data-unsupported:hidden",
+        partButtonVariants({ size: "icon", variant: "ghost" }),
+        "data-unsupported:hidden",
         className
       )}
       {...props}
@@ -203,7 +201,8 @@ function ColorPickerSwatchItem({
   return (
     <SwatchItemPrimitive
       className={cn(
-        "size-6 shrink-0 cursor-pointer rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] outline-none hover:shadow-[inset_0_0_0_1px_var(--color-input-hover)] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-1 data-disabled:pointer-events-none data-selected:outline-2 data-selected:outline-foreground data-selected:outline-offset-1 data-selected:focus-visible:outline-ring",
+        ringOffClass,
+        "size-6 shrink-0 cursor-pointer rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] hover:shadow-[inset_0_0_0_1px_var(--color-input-hover)] focus-visible:outline-offset-1 data-disabled:pointer-events-none data-selected:outline-2 data-selected:outline-foreground data-selected:outline-solid data-selected:outline-offset-1 data-selected:focus-visible:outline-ring",
         className
       )}
       style={{ ...swatchStyle, ...style }}

@@ -143,7 +143,6 @@ const ContrastSlider = ({ colors }: { colors: PendingColors }) => {
         setDragged(value);
         preview(colors, { ...system, contrast: value });
       }}
-      surface="popover"
       value={dragged ?? contrast}
     />
   );

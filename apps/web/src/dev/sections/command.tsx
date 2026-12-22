@@ -9,6 +9,7 @@ import {
   CommandItemIcon,
   CommandItemText,
   CommandList,
+  CommandPage,
   CommandSeparator,
   CommandShortcut,
   CommandStatus,
@@ -80,6 +81,22 @@ export default () => (
       <Command className={SURFACE} items={data}>
         {search}
         <CommandList />
+      </Command>
+    </Specimen>
+    <Specimen className="w-72" name="A command that opens a page of others">
+      <Command className={SURFACE}>
+        {search}
+        <CommandList>
+          <CommandPage>
+            <CommandItem page="theme" value="theme">
+              Change the theme
+            </CommandItem>
+          </CommandPage>
+          <CommandPage value="theme">
+            <CommandItem value="light">Light</CommandItem>
+            <CommandItem value="dark">Dark</CommandItem>
+          </CommandPage>
+        </CommandList>
       </Command>
     </Specimen>
     <Specimen className="w-72" name="Nothing found">

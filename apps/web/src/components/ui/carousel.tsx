@@ -16,7 +16,7 @@ import {
   PlayIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { partButtonVariants } from "./button.tsx";
 import type { Styled } from "./styled.ts";
 
 /** Slides, one page of them in view. Named by `aria-label`. */
@@ -66,10 +66,7 @@ function CarouselItem({ className, ...props }: Styled<typeof ItemPrimitive>) {
   );
 }
 
-const stepClass = cn(
-  buttonVariants({ size: "icon", variant: "ghost" }),
-  "cursor-pointer data-disabled:pointer-events-none"
-);
+const stepClass = partButtonVariants({ size: "icon", variant: "ghost" });
 
 function CarouselPrevious({
   children = (
@@ -147,6 +144,7 @@ function CarouselIndicator({
   );
 }
 
+/** Starts the slides going round, and stops them: its name is what a press does. */
 function CarouselPlayToggle({
   children,
   className,
@@ -164,6 +162,12 @@ function CarouselPlayToggle({
             aria-hidden
             className="group-data-playing/carousel:hidden"
           />
+          <span className="sr-only group-data-playing/carousel:hidden">
+            Play
+          </span>
+          <span className="sr-only not-group-data-playing/carousel:hidden">
+            Pause
+          </span>
         </>
       )}
     </PlayTogglePrimitive>

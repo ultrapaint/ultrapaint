@@ -13,7 +13,7 @@ function OTPInput({ className, ...props }: Styled<typeof RootPrimitive>) {
   return (
     <RootPrimitive
       className={cn(
-        "group/otp-input flex w-fit items-center gap-2 data-disabled:opacity-50",
+        "group/otp-input flex w-fit items-center gap-2 data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
@@ -38,7 +38,7 @@ function OTPInputSlot({
   return (
     <SlotPrimitive
       className={cn(
-        "group/otp-input-slot relative flex size-control items-center justify-center rounded-md border border-transparent bg-muted font-field tabular-nums transition-colors group-hover/otp-input:not-data-active:border-input-hover group-has-aria-invalid/otp-input:border-destructive data-active:border-ring data-active:ring-1 data-active:ring-ring",
+        "group/otp-input-slot relative flex size-control items-center justify-center rounded-md border border-transparent bg-muted font-field tabular-nums transition-colors group-hover/otp-input:not-data-active:border-input-hover group-has-aria-invalid/otp-input:border-destructive group-has-aria-invalid/otp-input:ring-2 group-has-aria-invalid/otp-input:ring-destructive/20 data-active:border-ring data-active:ring-1 data-active:ring-ring dark:group-has-aria-invalid/otp-input:ring-destructive/40",
         className
       )}
       {...props}

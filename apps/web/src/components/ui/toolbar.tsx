@@ -8,8 +8,8 @@ import {
 } from "@ui-sdk/react/toolbar";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
-import { fieldBoxClass } from "./looks.ts";
+import { type buttonVariants, partButtonVariants } from "./button.tsx";
+import { inputClass } from "./input.tsx";
 import type { Styled } from "./styled.ts";
 
 /**
@@ -37,11 +37,7 @@ function ToolbarButton({
 }: Styled<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
-      className={cn(
-        buttonVariants({ size, variant }),
-        "data-disabled:pointer-events-none",
-        className
-      )}
+      className={partButtonVariants({ className, size, variant })}
       {...props}
     />
   );
@@ -55,11 +51,7 @@ function ToolbarLink({
 }: Styled<typeof LinkPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <LinkPrimitive
-      className={cn(
-        buttonVariants({ size, variant }),
-        "data-disabled:pointer-events-none",
-        className
-      )}
+      className={partButtonVariants({ className, size, variant })}
       {...props}
     />
   );
@@ -72,8 +64,8 @@ function ToolbarInput({
   return (
     <InputPrimitive
       className={cn(
-        fieldBoxClass,
-        "w-20 px-2 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-destructive",
+        inputClass,
+        "w-20 data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}

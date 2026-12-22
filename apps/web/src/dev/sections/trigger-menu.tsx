@@ -60,5 +60,14 @@ export default () => (
         />
       </TriggerMenu>
     </Specimen>
+    <Specimen className="w-72" name="Invalid">
+      <TriggerMenu triggers={triggers}>
+        <TriggerMenuInput
+          aria-invalid
+          aria-label="Message"
+          placeholder="Type @ to name a page"
+        />
+      </TriggerMenu>
+    </Specimen>
   </>
 );

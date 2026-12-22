@@ -31,7 +31,12 @@ export default () => (
       />
     </Specimen>
     <Specimen name="Month and year to pick">
-      <Calendar aria-label="Start" defaultValue="2026-10-16" {...month}>
+      <Calendar
+        aria-label="Start"
+        defaultValue="2026-10-16"
+        monthFormat="short"
+        {...month}
+      >
         <div className="flex items-center gap-1">
           <CalendarPrevious />
           <CalendarMonthSelect />

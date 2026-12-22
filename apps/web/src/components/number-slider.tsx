@@ -18,7 +18,6 @@ export const NumberSlider = ({
   min,
   onCommit,
   onDrag,
-  surface,
   value,
 }: {
   "aria-label": string;
@@ -27,8 +26,6 @@ export const NumberSlider = ({
   min: number;
   onCommit: (value: number) => void;
   onDrag: (value: number) => void;
-  /** The surface the slider sits on, which the focus ring stands off from. */
-  surface: "popover" | "sidebar";
   value: number;
 }) => (
   <div className={cn("flex min-w-0 items-center gap-2", className)}>
@@ -46,12 +43,7 @@ export const NumberSlider = ({
           <SliderIndicator />
           <SliderThumb
             aria-label={ariaLabel}
-            className={cn(
-              "size-3.5 after:-inset-1.5",
-              surface === "popover"
-                ? "has-[:focus-visible]:ring-offset-popover"
-                : "has-[:focus-visible]:ring-offset-sidebar"
-            )}
+            className="size-3.5 after:-inset-1.5"
           />
         </SliderTrack>
       </SliderControl>

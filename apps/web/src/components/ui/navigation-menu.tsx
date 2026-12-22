@@ -51,7 +51,7 @@ function NavigationMenuTrigger({
     <TriggerPrimitive
       className={cn(
         buttonVariants({ variant: "ghost" }),
-        "group/navigation-menu-trigger cursor-pointer bg-clip-border text-muted-foreground focus-visible:border-transparent focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent data-open:text-foreground",
+        "group/navigation-menu-trigger cursor-pointer border-0 px-[11px] text-muted-foreground focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent data-open:text-foreground",
         className
       )}
       {...props}
@@ -138,7 +138,7 @@ function NavigationMenuViewport({
   );
 }
 
-/** The line under the open name, or under the current page's. */
+/** The line under the open name, or under the current page's; in a list that goes down, before it. */
 function NavigationMenuIndicator({
   className,
   ...props
@@ -146,7 +146,7 @@ function NavigationMenuIndicator({
   return (
     <IndicatorPrimitive
       className={cn(
-        "pointer-events-none absolute bottom-0 left-(--active-item-left) h-0.5 w-(--active-item-width) rounded-full bg-primary opacity-0 data-visible:opacity-100",
+        "pointer-events-none absolute rounded-full bg-primary opacity-0 data-[orientation=vertical]:top-(--active-item-top) data-[orientation=horizontal]:bottom-0 data-[orientation=horizontal]:left-(--active-item-left) data-[orientation=vertical]:left-0 data-[orientation=horizontal]:h-0.5 data-[orientation=vertical]:h-(--active-item-height) data-[orientation=horizontal]:w-(--active-item-width) data-[orientation=vertical]:w-0.5 data-visible:opacity-100",
         className
       )}
       {...props}

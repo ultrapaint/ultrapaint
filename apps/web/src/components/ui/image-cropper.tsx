@@ -10,13 +10,13 @@ import {
   ImageCropperZoom as ZoomPrimitive,
 } from "@ui-sdk/react/image-cropper";
 import {
-  FlipHorizontal2Icon,
-  FlipVertical2Icon,
   ImageOffIcon,
   RotateCwIcon,
+  TrianglesCenterlineDashedHorizontalIcon,
+  TrianglesCenterlineDashedVerticalIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { partButtonVariants } from "./button.tsx";
 import { fadedClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
@@ -34,7 +34,7 @@ function ImageCropper({ className, ...props }: Styled<typeof RootPrimitive>) {
   );
 }
 
-/** The whole picture, at its own shape once it has loaded; a broken one in its place when it does not. */
+/** The whole picture, at its own shape once it has loaded; one that does not load says so in its place. */
 function ImageCropperViewport({
   children,
   className,
@@ -49,10 +49,10 @@ function ImageCropperViewport({
       {...props}
     >
       {children}
-      <ImageOffIcon
-        aria-hidden
-        className="absolute inset-0 m-auto hidden size-5 text-muted-foreground group-data-error/image-cropper-viewport:block"
-      />
+      <span className="absolute inset-0 hidden flex-col items-center justify-center gap-2 p-4 text-center font-body text-muted-foreground group-data-error/image-cropper-viewport:flex">
+        <ImageOffIcon aria-hidden className="size-4" />
+        The picture did not load
+      </span>
     </ViewportPrimitive>
   );
 }
@@ -72,7 +72,10 @@ function ImageCropperImage({
   );
 }
 
-/** What is kept: its white edge has a dark one around it, and what is outside it is dimmed. */
+/**
+ * What is kept: its white edge has a dark one around it, and what is outside it is dimmed. Focused,
+ * its edge is wider and has the ring in it, all inside, as it may be as large as the picture.
+ */
 function ImageCropperSelection({
   className,
   ...props
@@ -80,7 +83,7 @@ function ImageCropperSelection({
   return (
     <SelectionPrimitive
       className={cn(
-        "shadow-[0_0_0_1px_rgb(0_0_0/0.45),0_0_0_100vmax_rgb(0_0_0/0.5)] outline-1 outline-white -outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring data-[shape=circle]:rounded-full",
+        "shadow-[0_0_0_1px_rgb(0_0_0/0.45),0_0_0_100vmax_rgb(0_0_0/0.5)] outline-1 outline-white -outline-offset-1 focus-visible:shadow-[inset_0_0_0_4px_white,inset_0_0_0_5px_rgb(0_0_0/0.45),0_0_0_1px_rgb(0_0_0/0.45),0_0_0_100vmax_rgb(0_0_0/0.5)] focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-3 data-[shape=circle]:rounded-full",
         className
       )}
       {...props}
@@ -96,7 +99,7 @@ function ImageCropperGrid({
   return (
     <GridPrimitive
       className={cn(
-        "pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 overflow-hidden rounded-[inherit] opacity-0 transition-opacity duration-150 data-dragging:opacity-100",
+        "pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 overflow-hidden rounded-[inherit] opacity-0! transition-opacity duration-150 data-dragging:opacity-100!",
         className
       )}
       {...props}
@@ -111,7 +114,7 @@ function ImageCropperGrid({
   );
 }
 
-/** Beside the selection, not in it: resizes it from its `position`. */
+/** Beside the selection, not in it: resizes it from its `position`. Focused, it is a dot of the ring in a white edge. */
 function ImageCropperHandle({
   className,
   ...props
@@ -119,7 +122,7 @@ function ImageCropperHandle({
   return (
     <HandlePrimitive
       className={cn(
-        "-translate-1/2 size-2.5 rounded-xs border border-black/45 bg-white outline-none after:absolute after:-inset-2 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring data-dragging:ring-2 data-dragging:ring-ring",
+        "-translate-1/2 size-2.5 rounded-xs border border-black/45 bg-white outline-none after:absolute after:-inset-2 after:content-[''] focus-visible:border-white focus-visible:bg-ring focus-visible:shadow-[0_0_0_2px_white,0_0_0_3px_rgb(0_0_0/0.6)] data-dragging:border-white data-dragging:bg-ring data-dragging:shadow-[0_0_0_2px_white,0_0_0_3px_rgb(0_0_0/0.6)]",
         className
       )}
       {...props}
@@ -143,10 +146,7 @@ function ImageCropperZoom({
   );
 }
 
-const toolClass = cn(
-  buttonVariants({ size: "icon", variant: "ghost" }),
-  "cursor-pointer"
-);
+const toolClass = partButtonVariants({ size: "icon", variant: "ghost" });
 
 /** A quarter turn clockwise. */
 function ImageCropperRotate({
@@ -155,7 +155,11 @@ function ImageCropperRotate({
   ...props
 }: Styled<typeof RotatePrimitive>) {
   return (
-    <RotatePrimitive className={cn(toolClass, className)} {...props}>
+    <RotatePrimitive
+      aria-label="Rotate"
+      className={cn(toolClass, className)}
+      {...props}
+    >
       {children}
     </RotatePrimitive>
   );
@@ -168,10 +172,16 @@ function ImageCropperFlip({
   direction = "horizontal",
   ...props
 }: Styled<typeof FlipPrimitive>) {
+  // The icons are named for their centre line, which the picture turns over.
   const Icon =
-    direction === "horizontal" ? FlipHorizontal2Icon : FlipVertical2Icon;
+    direction === "horizontal"
+      ? TrianglesCenterlineDashedVerticalIcon
+      : TrianglesCenterlineDashedHorizontalIcon;
   return (
     <FlipPrimitive
+      aria-label={
+        direction === "horizontal" ? "Flip horizontally" : "Flip vertically"
+      }
       className={cn(toolClass, className)}
       direction={direction}
       {...props}

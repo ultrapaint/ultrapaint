@@ -14,14 +14,18 @@ import { OptionSelect } from "../option-select.tsx";
 import { Segmented } from "../segmented.tsx";
 import {
   Autocomplete,
+  AutocompleteArrow,
   AutocompleteContent,
   AutocompleteInput,
+  AutocompleteList,
+  AutocompleteTrigger,
 } from "./autocomplete.tsx";
 import { Button } from "./button.tsx";
 import {
   DatePicker,
   DatePickerContent,
   DatePickerInput,
+  DatePickerPreset,
   DatePickerTrigger,
 } from "./date-picker.tsx";
 import {
@@ -35,11 +39,16 @@ import {
   Drawer,
   DrawerClose,
   DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHandle,
+  DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "./drawer.tsx";
 import {
   HoverCard,
+  HoverCardArrow,
   HoverCardContent,
   HoverCardTrigger,
 } from "./hover-card.tsx";
@@ -49,6 +58,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "./input-group.tsx";
+import { Listbox, ListboxItem } from "./listbox.tsx";
 import {
   Menu,
   MenuCheckboxItem,
@@ -82,6 +92,7 @@ import { Textarea } from "./textarea.tsx";
 import { toast } from "./toast.tsx";
 import { Toggle } from "./toggle.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
+import { Tree, TreeItem, TreeItemLabel } from "./tree.tsx";
 import {
   TriggerMenu,
   TriggerMenuContent,
@@ -316,23 +327,35 @@ describe("the editor's controls", () => {
   });
 });
 
+/** Parts by their `data-slot`, each with one of the classes of our look. */
+type Look = Record<string, string>;
+
 /**
- * The parts a wrapper draws, each by its `data-slot` with one of the classes of our look. They are
- * looked for in the wrapper's section of the Controls page, which draws them all.
+ * The parts each wrapper draws at rest, looked for in its section of the Controls page. Every
+ * wrapper has an entry here or, when all it draws is over the editor, a test of it opened.
  */
-const PARTS: Record<string, Record<string, string>> = {
+const PARTS: Record<string, Look> = {
   accordion: {
     accordion: "flex-col",
+    "accordion-header": "flex",
     "accordion-panel": "overflow-hidden",
     "accordion-trigger": "font-control",
   },
+  alert: { alert: "rounded-lg", "alert-title": "font-body-medium" },
   autocomplete: {
     "autocomplete-clear": "size-control-sm",
     "autocomplete-input": "bg-muted",
     "autocomplete-label": "font-heading-xsmall",
     "autocomplete-trigger": "size-control-sm",
   },
-  avatar: { avatar: "rounded-full", "avatar-fallback": "size-full" },
+  avatar: {
+    avatar: "rounded-full",
+    "avatar-fallback": "size-full",
+    "avatar-image": "object-cover",
+  },
+  badge: { badge: "h-5" },
+  bubble: { "bubble-content": "rounded-lg" },
+  button: { button: "font-control" },
   calendar: {
     "calendar-day": "size-7",
     "calendar-grid": "border-separate",
@@ -354,6 +377,8 @@ const PARTS: Record<string, Record<string, string>> = {
     "carousel-previous": "size-control",
     "carousel-viewport": "rounded-lg",
   },
+  checkbox: { checkbox: "size-4" },
+  collapsible: { "collapsible-panel": "font-body" },
   "color-picker": {
     "color-picker": "flex-col",
     "color-picker-area": "rounded-md",
@@ -368,6 +393,7 @@ const PARTS: Record<string, Record<string, string>> = {
     "color-picker-swatch-item": "size-6",
     "color-picker-swatches": "flex-wrap",
   },
+  combobox: { "combobox-input": "font-field" },
   command: {
     command: "flex-col",
     "command-empty": "text-muted-foreground",
@@ -392,6 +418,9 @@ const PARTS: Record<string, Record<string, string>> = {
     "date-picker-input": "bg-transparent",
     "date-picker-trigger": "size-control-sm",
   },
+  drawer: { "drawer-shortcut": "text-muted-foreground" },
+  empty: { "empty-title": "font-heading-xsmall" },
+  field: { "field-label": "font-heading-xsmall" },
   "file-input": {
     "file-input": "flex-col",
     "file-input-dropzone": "border-dashed",
@@ -412,15 +441,23 @@ const PARTS: Record<string, Record<string, string>> = {
     "image-cropper-viewport": "bg-muted",
     "image-cropper-zoom": "appearance-none",
   },
+  input: { input: "bg-muted" },
+  "input-group": { "input-group": "bg-muted" },
+  kbd: { kbd: "h-5" },
+  label: { label: "font-heading-xsmall" },
   listbox: {
     listbox: "overflow-y-auto",
+    "listbox-group": "flex-col",
     "listbox-group-label": "font-body-small",
     "listbox-item": "font-field",
     "listbox-item-icon": "size-3.5",
     "listbox-item-indicator": "absolute",
     "listbox-separator": "bg-border",
   },
+  marker: { marker: "font-body-small" },
+  menu: { "menu-context-trigger": "select-none" },
   menubar: { menubar: "gap-0.5" },
+  message: { message: "font-body" },
   meter: {
     meter: "grid",
     "meter-indicator": "bg-primary",
@@ -434,6 +471,7 @@ const PARTS: Record<string, Record<string, string>> = {
     "navigation-menu-link": "min-h-control",
     "navigation-menu-list": "gap-0.5",
     "navigation-menu-trigger": "font-control",
+    "navigation-menu-viewport": "bg-popover",
   },
   "number-input": {
     "number-input": "flex-col",
@@ -451,6 +489,8 @@ const PARTS: Record<string, Record<string, string>> = {
   },
   pagination: {
     "pagination-ellipsis": "size-control",
+    "pagination-first": "size-control",
+    "pagination-last": "size-control",
     "pagination-link": "font-control",
     "pagination-next": "size-control",
     "pagination-previous": "size-control",
@@ -465,6 +505,7 @@ const PARTS: Record<string, Record<string, string>> = {
     "progress-indicator": "bg-primary",
     "progress-label": "font-heading-xsmall",
     "progress-track": "bg-foreground/15",
+    "progress-value": "tabular-nums",
   },
   radio: {
     radio: "size-4",
@@ -477,11 +518,19 @@ const PARTS: Record<string, Record<string, string>> = {
     "resizable-handle": "bg-border",
     "resizable-panel": "overflow-hidden",
   },
+  "scroll-area": { "scroll-area-viewport": "scrollbar-thin" },
   "segmented-control": {
     "segmented-control": "bg-muted",
     "segmented-control-indicator": "bg-card",
     "segmented-control-item": "font-control",
   },
+  select: { "select-trigger": "bg-muted" },
+  separator: { separator: "bg-border" },
+  slider: {
+    "slider-thumb": "bg-foreground",
+    "slider-track": "bg-foreground/15",
+  },
+  spinner: { spinner: "animate-spin" },
   stepper: {
     stepper: "flex-col",
     "stepper-description": "font-body-small",
@@ -495,6 +544,9 @@ const PARTS: Record<string, Record<string, string>> = {
     "stepper-title": "font-control",
     "stepper-trigger": "rounded-full",
   },
+  switch: { "switch-thumb": "bg-background" },
+  tabs: { "tabs-tab": "font-control" },
+  textarea: { textarea: "bg-muted" },
   "time-input": {
     "time-input": "bg-muted",
     "time-input-segment": "tabular-nums",
@@ -508,6 +560,7 @@ const PARTS: Record<string, Record<string, string>> = {
     "timeline-time": "text-muted-foreground",
     "timeline-title": "font-control",
   },
+  toggle: { toggle: "font-control" },
   "token-input": {
     "token-input-editor": "bg-muted",
     "token-input-token": "font-control",
@@ -548,6 +601,25 @@ const PARTS: Record<string, Record<string, string>> = {
   },
 };
 
+/** Wrappers that draw nothing in their section until it is opened. */
+const OVERLAYS = [
+  "alert-dialog",
+  "dialog",
+  "overlays",
+  "popover",
+  "toast",
+  "tooltip",
+];
+
+/** The parts of `look` that are not drawn, or are drawn without their class. */
+const amiss = (look: Look) =>
+  Object.entries(look)
+    .filter(([slot, name]) => {
+      const part = document.querySelector(`[data-slot=${slot}]`);
+      return !part?.getAttribute("class")?.split(WHITESPACE).includes(name);
+    })
+    .map(([slot]) => slot);
+
 const sectionOf = (file: string) => {
   const Section = CONTROLS.find((control) => control.file === file)?.Section;
   if (!Section) {
@@ -557,21 +629,46 @@ const sectionOf = (file: string) => {
 };
 
 describe("a wrapper's parts", () => {
+  it("are each looked for, whichever the wrapper", () => {
+    expect([...Object.keys(PARTS), ...OVERLAYS].sort()).toEqual(
+      CONTROLS.map(({ file }) => file).sort()
+    );
+  });
+
   it.each(Object.entries(PARTS))(
     "%s draws its parts in our look",
-    (file, parts) => {
+    (file, look) => {
       act(() => root.render(sectionOf(file)));
-      const drawnIn = Object.fromEntries(
-        Object.keys(parts).map((slot) => {
-          const part = document.querySelector(`[data-slot=${slot}]`);
-          return [slot, part?.getAttribute("class")?.split(WHITESPACE)];
-        })
-      );
-      for (const [slot, look] of Object.entries(parts)) {
-        expect(drawnIn[slot], slot).toContain(look);
-      }
+      expect(amiss(look)).toEqual([]);
     }
   );
+
+  it.each([
+    [
+      "listbox",
+      <Listbox aria-label="Weight" defaultValue="bold" key="listbox">
+        <ListboxItem value="bold">
+          {({ selected }) => (selected ? "Bold, chosen" : "Bold")}
+        </ListboxItem>
+      </Listbox>,
+      "Bold, chosen",
+    ],
+    [
+      "tree",
+      <Tree aria-label="Layers" defaultExpanded={["header"]} key="tree">
+        <TreeItem branch value="header">
+          <TreeItemLabel>
+            {({ expanded }) => (expanded ? "Header, open" : "Header")}
+          </TreeItemLabel>
+        </TreeItem>
+      </Tree>,
+      "Header, open",
+    ],
+  ])("%s draws a row from a function of its state", (_, node, text) => {
+    act(() => root.render(node));
+    expect(host.textContent).toContain(text);
+    expect(host.querySelector("svg")).not.toBeNull();
+  });
 });
 
 /** Draws `node` and answers the button that opens it, focused as a press leaves it. */
@@ -653,8 +750,14 @@ const drawer = (
   <Drawer>
     <DrawerTrigger>Settings</DrawerTrigger>
     <DrawerContent>
-      <DrawerTitle>Settings</DrawerTitle>
-      <DrawerClose>Done</DrawerClose>
+      <DrawerHandle />
+      <DrawerHeader>
+        <DrawerTitle>Settings</DrawerTitle>
+        <DrawerDescription>What this project uses.</DrawerDescription>
+      </DrawerHeader>
+      <DrawerFooter>
+        <DrawerClose>Done</DrawerClose>
+      </DrawerFooter>
     </DrawerContent>
   </Drawer>
 );
@@ -663,7 +766,9 @@ const datePicker = (
   <DatePicker>
     <DatePickerInput aria-label="Due" />
     <DatePickerTrigger />
-    <DatePickerContent />
+    <DatePickerContent>
+      <DatePickerPreset value="2026-10-14">Today</DatePickerPreset>
+    </DatePickerContent>
   </DatePicker>
 );
 
@@ -729,6 +834,54 @@ describe("what opens over the editor", () => {
       expect(document.activeElement).toBe(opener);
     }
   );
+
+  it.each<[string, ReactNode, Look]>([
+    [
+      "a drawer",
+      drawer,
+      {
+        "drawer-backdrop": "bg-black/30",
+        "drawer-description": "text-muted-foreground",
+        "drawer-footer": "justify-end",
+        "drawer-handle": "cursor-grab",
+        "drawer-header": "flex-col",
+        "drawer-title": "font-heading-small",
+      },
+    ],
+    [
+      "a date picker's calendar",
+      datePicker,
+      { "date-picker-preset": "h-control-sm" },
+    ],
+    [
+      "a hover card",
+      <HoverCard defaultOpen key="hover-card">
+        <HoverCardTrigger href="#checkout">Checkout</HoverCardTrigger>
+        <HoverCardContent>
+          <HoverCardArrow />
+          <button type="button">Open</button>
+        </HoverCardContent>
+      </HoverCard>,
+      { "hover-card-arrow": "rotate-45", "hover-card-content": "bg-popover" },
+    ],
+    [
+      "an autocomplete",
+      <Autocomplete items={fruits} key="autocomplete">
+        <AutocompleteInput aria-label="Fruit" />
+        <AutocompleteTrigger />
+        <AutocompleteContent>
+          <AutocompleteArrow />
+          <AutocompleteList />
+        </AutocompleteContent>
+      </Autocomplete>,
+      { "autocomplete-arrow": "rotate-45", "autocomplete-item": "font-field" },
+    ],
+  ])("%s draws what is in it in our look", async (_, node, look) => {
+    act(() => root.render(node));
+    act(() => host.querySelector("button")?.click());
+    await settled();
+    expect(amiss(look)).toEqual([]);
+  });
 
   it("a hover card opens over a link the pointer rests on, and closes once it leaves", async () => {
     act(() =>

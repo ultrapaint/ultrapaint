@@ -407,7 +407,6 @@ const CustomTheme = ({
             setDragged(contrast);
             preview({ contrast });
           }}
-          surface="sidebar"
           value={dragged ?? own.contrast}
         />
       </div>
