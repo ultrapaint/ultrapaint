@@ -7,7 +7,9 @@
  * (`setFrame`), a node in one "Resize" edit. A cancelled pointer or Escape puts it back as it was,
  * and saves nothing. A node on the canvas moved by its name is a drag (`drag.ts`, which knows
  * where it lands), followed the same way. The frames selected as wholes (those picked together, or
- * a page) are moved as well by a press inside one that travels (`movesFrames`, ADR 0024).
+ * a page) are moved as well by a press inside one that travels (`movesFrames`, ADR 0024). What a
+ * gesture moves or sizes is **carried** (`carryFrame` and its siblings), as the arrow keys carry it
+ * (`frame-keys.ts`).
  */
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -41,6 +43,7 @@ import {
   doneDrawingFrame,
   drawingFrame,
   hold,
+  holdAgain,
   holdUntil,
   setFrame,
   setFrames,
@@ -57,6 +60,7 @@ import {
   type Gesture,
   putBackGesture,
 } from "./pointer-gesture.ts";
+import { sayMoved, saySized } from "./say-box.ts";
 import {
   holdsFree,
   type Snapped,
@@ -83,7 +87,7 @@ interface PointerAt {
 }
 
 /** A press on a frame's name or corner, as its chrome hands it on. */
-interface Press extends PointerAt {
+export interface Press extends PointerAt {
   button: number;
   currentTarget: EventTarget;
   pointerId: number;
@@ -117,7 +121,16 @@ export const followLooseDrag = (
   followPointer(e, {
     cancel: cancelDrag,
     move: (ev) => moveDrag(ev.clientX, ev.clientY, ev.altKey, holdsFree(ev)),
-    up: () => endDrag(),
+    up: () => {
+      const { copy, drop } = useDrag.getState();
+      endDrag();
+      // Held where it was let go: said when that is on the canvas, not in a frame, and elsewhere.
+      const at = useEditor.getState().held[node.frame];
+      const { x, y } = node.origin;
+      if (at && !(copy || drop) && (at.x !== x || at.y !== y)) {
+        sayMoved([node.frame]);
+      }
+    },
   });
   beginDrag(
     { ...node, kind: "loose" },
@@ -140,7 +153,12 @@ const movedBy = (from: PressedAt, to: PressedAt) => {
   };
 };
 
-const roundBox = (b: Box): Box => ({
+/** The least a side is sized to: a page's frame, a node on the canvas, an element of a page. */
+export const PAGE_LEAST = 120;
+export const NODE_LEAST = 8;
+export const ELEMENT_LEAST = 1;
+
+export const roundBox = (b: Box): Box => ({
   height: Math.round(b.height),
   width: Math.round(b.width),
   x: Math.round(b.x),
@@ -148,9 +166,59 @@ const roundBox = (b: Box): Box => ({
 });
 
 /**
+ * Something of the canvas on its way elsewhere, by the pointer (this module) or by the arrow keys
+ * (`frame-keys.ts`): drawn there and saved nowhere, until it is let go, one undo step, or put back.
+ */
+export interface Carried {
+  /** Draws it as it was, and saves nothing. */
+  readonly cancel: () => void;
+  /** Saves it where it is drawn; nothing when it was never drawn elsewhere. */
+  readonly save: () => void;
+}
+
+/** What is carried box by box: a page's frame, a node on the canvas or an element of a page. */
+export interface CarriedBox extends Carried {
+  readonly show: (box: Box) => void;
+}
+
+/**
+ * A page's frame (or a view's) moved or sized. Carried from now: its frame is the one a layout
+ * pushed meanwhile does not move.
+ */
+export const carryFrame = (pageId: string, start: FrameLayout) => {
+  let moved = false;
+  drawingFrame(pageId);
+  return {
+    // Shown where it was, as saved, or as a layout pushed meanwhile has it; nothing is sent.
+    cancel: () => {
+      const pushed = doneDrawingFrame();
+      if (pushed) {
+        showFrame(pushed.page, pushed.frame);
+      } else {
+        showFrame(pageId, start);
+      }
+    },
+    // Saved as drawn, the save winning over a layout pushed meanwhile; not moved, shown as
+    // that layout has it.
+    save: () => {
+      const pushed = doneDrawingFrame();
+      const f = useEditor.getState().frames[pageId];
+      if (moved && f) {
+        setFrame(pageId, { ...f, ...roundBox(f) });
+      } else if (pushed) {
+        showFrame(pushed.page, pushed.frame);
+      }
+    },
+    show: (frame: Partial<FrameLayout>) => {
+      moved = true;
+      showFrame(pageId, { ...start, ...frame });
+    },
+  };
+};
+
+/**
  * Moves or sizes a page's frame (or a view's): drawn as it goes, saved once when let go. Moved, the
- * lines it snaps to are shown as it goes, and taken away when it is let go or put back. Followed
- * from now: its frame is the one drawn by a gesture.
+ * lines it snaps to are shown as it goes, and taken away when it is let go or put back.
  */
 const frameGesture = (
   pageId: string,
@@ -159,18 +227,12 @@ const frameGesture = (
   start: FrameLayout,
   from: PressedAt
 ): Gesture => {
+  const carried = carryFrame(pageId, start);
   let moved = false;
-  drawingFrame(pageId);
   return {
-    // Shown where it was, as saved, or as a layout pushed meanwhile has it; nothing is sent.
     cancel: () => {
       clearSnapGuides();
-      const pushed = doneDrawingFrame();
-      if (pushed) {
-        showFrame(pushed.page, pushed.frame);
-      } else {
-        showFrame(pageId, start);
-      }
+      carried.cancel();
     },
     move: (e) => {
       const { dx, dy } = movedBy(from, e);
@@ -180,30 +242,28 @@ const frameGesture = (
       if (kind === "move") {
         const to = { ...start, x: start.x + dx, y: start.y + dy };
         const placed = placeFrame(to, pageId, onGrid, e);
-        showFrame(pageId, placed.frame);
+        carried.show(placed.frame);
         showSnapGuides(placed.guides);
         return;
       }
-      const resized = resizeFrom(start, corner, dx, dy, 120, e.shiftKey);
-      showFrame(pageId, {
-        ...start,
+      const resized = resizeFrom(start, corner, dx, dy, PAGE_LEAST, e.shiftKey);
+      carried.show({
         ...(onGrid
-          ? snapBox(resized, start, corner, 120, e.shiftKey)
+          ? snapBox(resized, start, corner, PAGE_LEAST, e.shiftKey)
           : resized),
         preset: "custom",
       });
     },
-    // Saved as drawn, the save winning over a layout pushed meanwhile; not moved, shown as
-    // that layout has it.
     up: () => {
       clearSnapGuides();
-      const pushed = doneDrawingFrame();
-      const s = useEditor.getState();
-      const f = s.frames[pageId];
+      carried.save();
+      const f = useEditor.getState().frames[pageId];
       if (moved && f) {
-        setFrame(pageId, { ...f, ...roundBox(f) });
-      } else if (pushed) {
-        showFrame(pushed.page, pushed.frame);
+        if (kind === "move") {
+          sayMoved([pageId]);
+        } else {
+          saySized(f, pageId);
+        }
       }
     },
   };
@@ -239,18 +299,18 @@ export const nameClickSelects = (detail: number | undefined): boolean => {
 };
 
 /**
- * Moves the frames picked together (`canvas-picks.ts`) by a press on any one's name or inside it:
- * pages by their frames, saved as one step, nodes on the canvas held where they go until their
- * documents have them. A locked node stays where it is.
+ * Pages and nodes on the canvas moved together: pages by their frames, saved as one step, nodes
+ * held where they go until their documents have them. A locked node stays where it is; `ids` are
+ * those that move.
  */
-const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
+export const carryFrames = (picked: readonly string[]) => {
   const s = useEditor.getState();
   const boxes = allFrames();
-  const pages = ids.flatMap((id) => {
+  const pages = picked.flatMap((id) => {
     const frame = s.frames[id];
     return frameRefOf(id).kind === "page" && frame ? [{ frame, id }] : [];
   });
-  const nodes = ids.flatMap((id) => {
+  const nodes = picked.flatMap((id) => {
     const ref = frameRefOf(id);
     const box = boxes[id];
     return ref.kind === "node" && box && !isFrameLocked(id)
@@ -258,18 +318,42 @@ const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
       : [];
   });
   let moved = false;
-  movedPicks = false;
   return {
     cancel: () => {
       for (const page of pages) {
         showFrame(page.id, page.frame);
       }
       for (const node of nodes) {
-        hold(node.id, node.before);
+        holdAgain(node.id, node.before);
       }
     },
-    move: (e) => {
-      const { dx, dy } = movedBy(from, e);
+    ids: [...pages, ...nodes].map(({ id }) => id),
+    save: () => {
+      if (!moved) {
+        return;
+      }
+      const { frames } = useEditor.getState();
+      const placed = pages.flatMap((page) => {
+        const f = frames[page.id];
+        return f ? [[page.id, { ...f, ...roundBox(f) }] as const] : [];
+      });
+      // Nodes alone leave the layout as it is: a save of it would be a step of its own.
+      if (placed.length > 0) {
+        setFrames(placed);
+      }
+      const { held } = useEditor.getState();
+      for (const node of nodes) {
+        const to = held[node.id];
+        if (to?.x !== undefined && to.y !== undefined) {
+          const box = { x: Math.round(to.x), y: Math.round(to.y) };
+          holdUntil(node.id, { ...node.box, ...box }, () =>
+            updateNodes([{ frame: node.id, nodeId: node.nodeId }], box, "Move")
+          );
+        }
+      }
+    },
+    /** Draws them this far from where they were. */
+    show: (dx: number, dy: number) => {
       moved = true;
       for (const page of pages) {
         showFrame(page.id, {
@@ -282,27 +366,26 @@ const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
         hold(node.id, { ...node.box, x: node.box.x + dx, y: node.box.y + dy });
       }
     },
+  };
+};
+
+/** Moves the frames picked together by a press on any one's name or inside it. */
+const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
+  const carried = carryFrames(ids);
+  let moved = false;
+  movedPicks = false;
+  return {
+    cancel: carried.cancel,
+    move: (e) => {
+      const { dx, dy } = movedBy(from, e);
+      moved = true;
+      carried.show(dx, dy);
+    },
     up: () => {
-      if (!moved) {
-        return;
-      }
-      movedPicks = true;
-      const { frames } = useEditor.getState();
-      setFrames(
-        pages.flatMap((page) => {
-          const f = frames[page.id];
-          return f ? [[page.id, { ...f, ...roundBox(f) }] as const] : [];
-        })
-      );
-      const { held } = useEditor.getState();
-      for (const node of nodes) {
-        const to = held[node.id];
-        if (to?.x !== undefined && to.y !== undefined) {
-          const box = { x: Math.round(to.x), y: Math.round(to.y) };
-          holdUntil(node.id, { ...node.box, ...box }, () =>
-            updateNodes([{ frame: node.id, nodeId: node.nodeId }], box, "Move")
-          );
-        }
+      carried.save();
+      if (moved) {
+        movedPicks = true;
+        sayMoved(carried.ids);
       }
     },
   };
@@ -332,35 +415,19 @@ export const movesFrames = (
 };
 
 /**
- * Sizes a node on the canvas, which gives it a fixed size: held at the size it is given while the
- * pointer moves, so its frame draws it so; kept there once let go until its document has it.
+ * A node on the canvas sized, which gives it a fixed size: held at the box it is given, so its frame
+ * draws it so; kept there once let go until its document has it.
  */
-const followNodeResize = (
-  frame: string,
-  nodeId: string,
-  corner: Corner,
-  start: Box,
-  from: Press
-) => {
-  const before = useEditor.getState().held[frame];
+export const carryNode = (frame: string, nodeId: string): CarriedBox => {
+  const before = useEditor.getState().held[frame] ?? null;
   let to: Box | null = null;
-  followPointer(from, {
+  return {
     // Drawn as it was held before, its document's size when it was not.
-    cancel: () => hold(frame, before ?? null),
-    move: (e) => {
-      const { dx, dy } = movedBy(from, e);
-      const resized = resizeFrom(start, corner, dx, dy, 8, e.shiftKey);
-      to = roundBox(
-        snapsToGrid(holdsFree(e))
-          ? snapBox(resized, start, corner, 8, e.shiftKey)
-          : resized
-      );
-      hold(frame, to);
-    },
-    up: () => {
+    cancel: () => holdAgain(frame, before),
+    save: () => {
       const resized = to;
       if (!resized || useEditor.getState().canvas === null) {
-        hold(frame, before ?? null);
+        holdAgain(frame, before);
         return;
       }
       const { height, width, x, y } = resized;
@@ -368,7 +435,54 @@ const followNodeResize = (
         updateNodes([{ frame, nodeId }], { height, width, x, y }, "Resize")
       );
     },
-  });
+    show: (box) => {
+      to = box;
+      hold(frame, box);
+    },
+  };
+};
+
+/** Sizes a node on the canvas by a corner of its frame. */
+const followNodeResize = (
+  frame: string,
+  nodeId: string,
+  corner: Corner,
+  start: Box,
+  from: Press
+) =>
+  followPointer(
+    from,
+    sizeGesture(frame, carryNode(frame, nodeId), from, (dx, dy, e) => {
+      const resized = resizeFrom(start, corner, dx, dy, NODE_LEAST, e.shiftKey);
+      return snapsToGrid(holdsFree(e))
+        ? snapBox(resized, start, corner, NODE_LEAST, e.shiftKey)
+        : resized;
+    })
+  );
+
+/** A corner dragged: what it sizes is drawn at `boxOf` the pointer's way, and its size said once. */
+const sizeGesture = (
+  frame: string,
+  carried: CarriedBox,
+  from: PressedAt,
+  boxOf: (dx: number, dy: number, e: PointerAt) => Box,
+  nodeId?: string
+): Gesture => {
+  let to: Box | null = null;
+  return {
+    cancel: carried.cancel,
+    move: (e) => {
+      const { dx, dy } = movedBy(from, e);
+      to = roundBox(boxOf(dx, dy, e));
+      carried.show(to);
+    },
+    up: () => {
+      carried.save();
+      if (to) {
+        saySized(to, frame, nodeId);
+      }
+    },
+  };
 };
 
 /**
@@ -376,7 +490,7 @@ const followNodeResize = (
  * the Pan tool pans. Taken, it goes no further, a gesture still followed is put back, and the
  * pointer's events go to the canvas until it is let go.
  */
-const takesElementPress = (e: Press): boolean => {
+export const takesElementPress = (e: Press): boolean => {
   const s = useEditor.getState();
   if (e.button !== 0 || s.spacePan || s.mode === "pan") {
     return false;
@@ -391,10 +505,31 @@ const takesElementPress = (e: Press): boolean => {
 };
 
 /**
- * Sizes an element inside a page by a corner of its selection (ADR 0024), which gives it a fixed
- * width and height at the view's breakpoint: drawn at the size the pointer gives it while it
- * moves, saved in one "Resize" edit when let go. Put back, it keeps its size.
+ * An element inside a page sized, which gives it a fixed width and height at the view's breakpoint:
+ * drawn at the size it is given, saved in one "Resize" edit when let go. Put back, it keeps what a
+ * size let go of before and still being saved gives it.
  */
+export const carryElement = (frame: string, nodeId: string): CarriedBox => {
+  const before = useHeldSizes.getState().byFrame[frame];
+  let to: Pick<Box, "height" | "width"> | null = null;
+  return {
+    cancel: () => holdSize(frame, isSaving(before) ? before : null),
+    save: () => {
+      const resized = to;
+      if (resized) {
+        holdSizeUntil(frame, { ...resized, nodeId }, () =>
+          updateNodes([{ frame, nodeId }], { ...resized }, "Resize")
+        );
+      }
+    },
+    show: ({ height, width }) => {
+      to = { height, width };
+      holdSize(frame, { height, nodeId, width });
+    },
+  };
+};
+
+/** Sizes an element inside a page by a corner of its selection (ADR 0024). */
 export const beginNodeResize = (
   e: Press,
   frame: string,
@@ -405,25 +540,17 @@ export const beginNodeResize = (
   if (!takesElementPress(e)) {
     return;
   }
-  let to: Box | null = null;
-  followPointer(e, {
-    cancel: () => holdSize(frame, null),
-    move: (ev) => {
-      const { dx, dy } = movedBy(e, ev);
-      to = roundBox(resizeFrom(rect, corner, dx, dy, 1, ev.shiftKey));
-      holdSize(frame, { height: to.height, nodeId, width: to.width });
-    },
-    up: () => {
-      const resized = to;
-      if (!resized) {
-        return;
-      }
-      const { height, width } = resized;
-      holdSizeUntil(frame, { height, nodeId, width }, () =>
-        updateNodes([{ frame, nodeId }], { height, width }, "Resize")
-      );
-    },
-  });
+  followPointer(
+    e,
+    sizeGesture(
+      frame,
+      carryElement(frame, nodeId),
+      e,
+      (dx, dy, ev) =>
+        resizeFrom(rect, corner, dx, dy, ELEMENT_LEAST, ev.shiftKey),
+      nodeId
+    )
+  );
 };
 
 /** The spacing band being dragged, which the chrome keeps drawn with its value in the pill. */

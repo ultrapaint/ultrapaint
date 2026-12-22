@@ -104,9 +104,10 @@ import { saidZoom } from "./say-zoom.ts";
 import {
   arrowKey,
   editSelectedText,
+  farArrowKey,
   openSelectionMenuByKey,
-  panByKey,
   stepBack,
+  stepIn,
   undoOrRedo,
 } from "./shortcuts.ts";
 import { createThread } from "./start-thread.ts";
@@ -845,15 +846,18 @@ const keyOnlyCommands = (): CommandSpec[] => [
     offered: keyOnly,
     // Enter uses the variation in the preview while a thing's variations are open (ADR 0021).
     // The Pen's path ends there, a vector opened for its points closes, and a vector selected
-    // opens for them (ADR 0027).
+    // opens for them (ADR 0027). A page or a frame selected as a whole is stepped into, its
+    // arrows moving it (ADR 0024).
     run: () =>
       variationsKey("Enter") ||
       endPen() ||
       vectorEditKey("Enter") ||
       editSelectedText() ||
-      editSelectedVector(),
+      editSelectedVector() ||
+      stepIn(),
     scope: "canvas",
-    sheetTitle: "Edit the text, or the points of a vector",
+    sheetTitle:
+      "Edit the text or the points of a vector, or select the first element of a page",
     title: "Edit the text",
   },
   {
@@ -876,7 +880,7 @@ const keyOnlyCommands = (): CommandSpec[] => [
     offered: keyOnly,
     run: (pressed) => arrowKey(pressed ?? ""),
     scope: "canvas",
-    title: "Select the previous or next element, or pan",
+    title: "Select the previous or next element, move a frame, or pan",
   },
   {
     fixed: true,
@@ -887,7 +891,7 @@ const keyOnlyCommands = (): CommandSpec[] => [
     // While a thing's variations are open, ← and → move its preview through them (ADR 0021).
     run: (pressed) => variationsKey(pressed ?? "") || arrowKey(pressed ?? ""),
     scope: "canvas",
-    title: "Select the parent or the first child, or pan",
+    title: "Select the parent or the first child, move a frame, or pan",
   },
   {
     fixed: true,
@@ -900,10 +904,9 @@ const keyOnlyCommands = (): CommandSpec[] => [
       "shift+arrowright",
     ],
     offered: keyOnly,
-    run: (pressed) =>
-      vectorEditKey(pressed ?? "", true) || panByKey(pressed ?? "", true),
+    run: (pressed) => farArrowKey(pressed ?? ""),
     scope: "canvas",
-    title: "Move the points selected ten pixels, or pan far",
+    title: "Move the points or the frame selected ten pixels, or pan far",
   },
   {
     // On the canvas only, which has no field: a focused row of a panel gets the browser's own

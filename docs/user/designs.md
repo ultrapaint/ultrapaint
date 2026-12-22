@@ -56,16 +56,22 @@ them, the project opens at its new place, and the old folder is kept until you r
 The **Layers** panel shows the whole canvas at once, as a design tool does: every page with its
 tree, and the nodes placed on the canvas beside them. A node inside a page follows the page's
 layout; a node on the canvas has its own position. Drag one from one to the other, in the layers
-or on the canvas. The tree is walked with the arrow keys, and with Alt they move the layer itself:
-up and down among its siblings, right into the layer above it, left out of its parent. A layer is
-renamed with a double-click or Enter, selected from the keyboard with ⌘Enter (Ctrl+Enter), hidden
-with its eye and locked with its lock, so a click on the canvas passes it by; the field at the top
-finds layers by name, text or component. A canvas is renamed in the list of canvases the same way.
+or on the canvas. In the layers, and on the canvas inside a page, the tree is walked with the arrow
+keys; in the layers they move the layer itself with Alt: up and down among its siblings, right into
+the layer above it, left out of its parent. A layer is renamed with a double-click or Enter,
+selected from the keyboard with ⌘Enter (Ctrl+Enter), hidden with its eye and locked with its lock,
+so a click on the canvas passes it by; the field at the top finds layers by name, text or component.
+A canvas is renamed in the list of canvases the same way.
 
 Dragging on the empty canvas draws a selection box, as in Figma: the pages and the nodes placed on
 the canvas it touches are picked together (Shift adds to what is picked), moved together by
 dragging any one's name, deleted together with Delete, and a page's menu acts on every page
 picked. A box drawn from inside a page selects that page's elements instead.
+
+The arrow keys move the page, the canvas node or everything picked by a pixel, and by ten with
+Shift; Enter steps into a page. Tab goes to the handles on the corners of what is selected, where
+the arrow keys resize it, by ten with Shift. However long a key is held, undo takes the page back in
+one step, and Escape before it is let go puts it back.
 
 Several elements selected at once are changed together everywhere, in the inspector (where the
 fields they differ on say "Mixed"), the menus, the selection's bar and the keys, as one undo step.

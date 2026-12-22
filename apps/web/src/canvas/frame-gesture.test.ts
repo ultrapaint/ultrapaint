@@ -54,6 +54,12 @@ vi.mock("../lib/keys.ts", async (keys) => ({
   },
 }));
 
+const said = vi.hoisted(() => vi.fn<(text: string) => void>());
+vi.mock("@ui-sdk/core", async (core) => ({
+  ...(await core<typeof import("@ui-sdk/core")>()),
+  announce: said,
+}));
+
 const box = { height: 100, width: 200, x: 10, y: 20 };
 
 describe("resizeFrom", () => {
@@ -295,6 +301,37 @@ describe("a frame gesture", () => {
     expect(listeners.size).toBe(0);
     await layoutSaved();
     expect(saved()).toEqual([{ [home.path]: { ...start, x: 30, y: 41 } }]);
+  });
+
+  /** What is said of `id` moved or sized by the pointer, released or cancelled (ADR 0024). */
+  const saidOf = (
+    id: string,
+    kind: "move" | "resize",
+    end: "pointercancel" | "pointerup" = "pointerup"
+  ) => {
+    said.mockClear();
+    beginFrameGesture(press(0, 0), id, kind);
+    fire("pointermove", 30.3, 40.7);
+    fire(end, 30.3, 40.7);
+    return said.mock.calls.map(([text]) => text);
+  };
+
+  it.each([
+    ["a frame moved", home.id, "move", "home moved to 30, 41."],
+    ["a frame sized", home.id, "resize", "home resized to 1470 by 941."],
+    ["a node moved", NODE, "move", "Hi moved to 130, 141."],
+    ["a node sized", NODE, "resize", "Hi resized to 80 by 81."],
+  ] as const)("says where %s was let go", (_what, id, kind, text) => {
+    expect(saidOf(id, kind)).toEqual([text]);
+  });
+
+  it("says where several moved together were let go", () => {
+    useCanvasPicks.setState({ ids: [home.id, NODE] });
+    expect(saidOf(NODE, "move")).toEqual(["2 frames moved to 30, 41."]);
+  });
+
+  it("says nothing of what is put back", () => {
+    expect(saidOf(home.id, "move", "pointercancel")).toEqual([]);
   });
 
   it("begins nothing on a press of the right button, so the name's context menu is its own, not the canvas's", () => {

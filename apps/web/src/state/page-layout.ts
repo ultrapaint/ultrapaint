@@ -72,6 +72,16 @@ export const hold = (frame: string, box: Partial<Box> | null) =>
 export const showFrame = (pageId: string, frame: FrameLayout) =>
   useEditor.setState((s) => ({ frames: framesWith(s.frames, pageId, frame) }));
 
+/** What is held while its save is on its way to the document (`holdUntil`). */
+const holdsSaving = new WeakSet<Partial<Box>>();
+
+/**
+ * Puts a node on the canvas back as it was `before` a gesture: held for a save still on its way,
+ * else drawn from its document, that save having arrived meanwhile.
+ */
+export const holdAgain = (frame: string, before: Partial<Box> | null) =>
+  hold(frame, before && holdsSaving.has(before) ? before : null);
+
 /**
  * Keeps a node on the canvas at `box` while `commit` takes it to its document, then leaves it to
  * the document: drawn from the document alone, it would jump back to where it was for as long as
@@ -84,10 +94,12 @@ export const holdUntil = async <T>(
   commit: () => Promise<T>
 ): Promise<T> => {
   const held = { ...box };
+  holdsSaving.add(held);
   hold(frame, held);
   try {
     return await commit();
   } finally {
+    holdsSaving.delete(held);
     if (useEditor.getState().held[frame] === held) {
       hold(frame, null);
     }
