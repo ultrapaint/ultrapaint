@@ -3,7 +3,8 @@
  * file that sleeps, runs on the live clock or retries says why, in a `// real clock:` comment
  * (the real clock is the behaviour under test: a real watcher, a process, a socket) or a
  * `// fake clock:` one (a timer `vi.useFakeTimers` fakes), on the line itself or in the comment
- * just above it. Run by the root's `pnpm test`, with Node's own test runner.
+ * just above it. And no package depends on a library ui-sdk took the place of (ADR 0023). Run by
+ * the root's `pnpm test`, with Node's own test runner.
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -19,11 +20,17 @@ const REASON_RE = /\/\/ (real|fake) clock:/;
 const COMMENT_RE = /^\s*\/\//;
 const SELF = path.relative(ROOT, import.meta.filename);
 
+/** The libraries ui-sdk took the place of (ADR 0023): Biome refuses their import, this file their install. */
+const REPLACED_RE = /^(@base-ui\/|@floating-ui\/|sonner$)/;
+/** Each list of refused imports `biome.json` holds: an override's stands in place of the one above it. */
+const REFUSED_IMPORTS_RE =
+  /"noRestrictedImports": \{[^\]]*?"group": (\[[^\]]*\])/g;
+
 /**
- * The test files git has: tracked, or new and not ignored. A checkout inside this one (a
- * worktree, a clone kept for reference) is not the repository's, and git does not list into it.
+ * The files git has that match `patterns`: tracked, or new and not ignored. A checkout inside this
+ * one (a worktree, a clone kept for reference) is not the repository's, and git does not list into it.
  */
-const testFiles = (root: string): string[] =>
+const filesOf = (root: string, ...patterns: string[]): string[] =>
   execFileSync(
     "git",
     [
@@ -33,8 +40,7 @@ const testFiles = (root: string): string[] =>
       "--others",
       "--exclude-standard",
       "--",
-      "*.test.ts",
-      "*.test.tsx",
+      ...patterns,
     ],
     { cwd: root, encoding: "utf8" }
   )
@@ -57,7 +63,7 @@ const explained = (lines: readonly string[], at: number) => {
 
 /** Every line of the repository's tests that waits on time without saying why, as `file:line`. */
 const unexplainedWaits = (root: string): string[] =>
-  testFiles(root).flatMap((file) => {
+  filesOf(root, "*.test.ts", "*.test.tsx").flatMap((file) => {
     const rel = path.relative(root, file);
     if (rel === SELF) {
       return [];
@@ -69,6 +75,52 @@ const unexplainedWaits = (root: string): string[] =>
         : []
     );
   });
+
+/** The replaced libraries a `package.json` asks for, in any of its lists. */
+const replacedIn = (manifest: Record<string, unknown>): string[] =>
+  Object.entries(manifest)
+    .filter(([list]) => list.endsWith("ependencies"))
+    .flatMap(([, names]) => Object.keys(names as object))
+    .filter((name) => REPLACED_RE.test(name));
+
+test("no package depends on a library ui-sdk took the place of", () => {
+  const manifests = filesOf(ROOT, "package.json", "*/package.json");
+  assert.ok(manifests.length > 1);
+  assert.deepEqual(
+    manifests.flatMap((file) =>
+      replacedIn(JSON.parse(readFileSync(file, "utf8"))).map(
+        (name) => `${path.relative(ROOT, file)}: ${name}`
+      )
+    ),
+    []
+  );
+});
+
+test("Biome refuses them in each of its lists of refused imports", () => {
+  const config = readFileSync(path.join(ROOT, "biome.json"), "utf8");
+  const refused = [...config.matchAll(REFUSED_IMPORTS_RE)].map(([, group]) =>
+    JSON.parse(group ?? "[]")
+  );
+  assert.equal(
+    refused.length,
+    config.split('"noRestrictedImports"').length - 1
+  );
+  for (const group of refused) {
+    assert.deepEqual(group, ["@base-ui/**", "@floating-ui/**", "sonner"]);
+  }
+});
+
+test("the guard finds a replaced library in any list of dependencies", () => {
+  assert.deepEqual(
+    replacedIn({
+      dependencies: { "@base-ui/react": "1", react: "19" },
+      devDependencies: { "@floating-ui/dom": "1", "sonner-like": "1" },
+      name: "sonner",
+      peerDependencies: { sonner: "2" },
+    }),
+    ["@base-ui/react", "@floating-ui/dom", "sonner"]
+  );
+});
 
 test("no test waits on time without saying why the real clock is what it tests", () => {
   assert.deepEqual(unexplainedWaits(ROOT), []);
