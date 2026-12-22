@@ -11,8 +11,9 @@ import {
 } from "@ultrapaint/shared/link";
 import { toast } from "@/components/ui/toast";
 import { useDocuments } from "../state/documents.ts";
-import { pagesOfCanvas, useEditor } from "../state/editor.ts";
+import { pagesOfCanvas, type Selection, useEditor } from "../state/editor.ts";
 import { goTo } from "../state/location.ts";
+import { updateSelection } from "./node-actions.ts";
 import {
   basePageOf,
   DRAFT_HINT,
@@ -117,6 +118,27 @@ export const describeLink = (
 
 /** The link a field writes for a page: its file, which no change of URL breaks. */
 export const linkToPage = (page: Page) => page.path;
+
+/**
+ * Sets where a node leads: a page's file, back, a URL or another site; `null` for nowhere. To a
+ * draft, once it is given a route (ADR 0011). Whether it was set.
+ */
+export const linkNode = async (
+  node: Selection,
+  link: string | null
+): Promise<boolean> => {
+  const pages = pagesOfCanvas(useEditor.getState().canvas);
+  const led = link === null ? undefined : pageOfLink(pages, link);
+  if (led && isDraft(led, pages) && !(await editPageUrl(led))) {
+    return false;
+  }
+  const saved = await updateSelection(
+    { link },
+    link === null ? "Remove the link" : "Link",
+    node
+  );
+  return Boolean(saved);
+};
 
 /** Every linked node of a document, for the presentation's hotspots. */
 export const linkedNodesOf = (doc: string | null): string[] => {

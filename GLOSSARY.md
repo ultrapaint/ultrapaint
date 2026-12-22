@@ -1026,7 +1026,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   the connection opens (ADR 0019); a read of the **server data** is no failure, and is read again
   at that open; any other request tells the person to try again.
 - **Pointer gesture**: what a press on the canvas begins and its release ends, a marquee, a drag,
-  a frame gesture, a group or text drawn, a pan (the web's `pointer-gesture`, ADR 0024): followed
+  a frame gesture, a group or text drawn, a link drawn out, a pan (the web's `pointer-gesture`, ADR 0024): followed
   on the window by the pointer that pressed, whatever it crosses, let go on its release or its
   first move with no button held; put back with a cancelled pointer, when the window loses the
   focus, by Escape or by the next press: what it moved or picked as it was, a pan keeping the view
@@ -1056,6 +1056,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   the same.
 - **Corner handle**: the button on each corner of what is selected (the web's `CornerHandle`,
   ADR 0024), dragged by the pointer, or moved by the arrows once Tab gives it the focus.
+- **Link handle**: the round button beside an element of a page while the Presentation tab is open
+  (the web's `LinkHandle`, ADR 0012), dragged onto the page the element goes to, or pressed with
+  Enter to choose it with the arrows.
+  _Avoid_: port, connector; hotspot (what can be pressed in the presentation).
 - **Space pan**: the hand Space held over a canvas gives, whatever the tool (`spacePan`, ADR 0024):
   the key is the pan's alone while it pans, never a focused control's, and the pan ends on its
   release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the same

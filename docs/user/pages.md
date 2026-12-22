@@ -17,7 +17,9 @@ page's URL is given, changed and taken off in its menu on the canvas (**Set URLâ
 **Remove URL**) or in the right panel's **Presentation** tab. Any node in a page can link to another
 page (it keeps leading there when the page is renamed or its URL changes), to a URL with its
 parameters, back, or to another site: in the right panel's **Presentation** tab, its right-click menu
-or the selection's bar. The presentation's bar, at the bottom, has **Back**, **Forward** and
+or the selection's bar. While that tab is open the selected element also has a round handle at its
+right edge: drag it onto the page to link to, or press Enter on it, choose the page with the arrow
+keys and press Enter again. The presentation's bar, at the bottom, has **Back**, **Forward** and
 **Restart**, the URL, the device it is tried on (a phone, a tablet or a desktop, without changing
 the design), **Show hotspots** for what can be pressed (a press on nothing flashes it too), and
 **Comment** for the page you are on. The presentation is one frame: pressing a link swaps the page

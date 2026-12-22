@@ -16,6 +16,20 @@ through (below).
 Its bar, at the bottom where the canvas has its tools, is one stop of Tab: the arrows go through the
 history, the address (left from the ends of its text), the devices, the hotspots and Comment.
 
+## A link is made in a field or on the canvas
+
+While the Presentation tab is open, an element of a page selected alone has a **link handle** at its
+right edge (`link-handle`). Dragged onto a page's frame, anywhere on it, it links the element to that
+page; let go over nothing or over its own page, it writes nothing. From the keyboard, Enter on the
+handle begins the link, the arrows go from page to page, Enter links and Escape cancels. Both write
+what **Goes to** writes: the page's file, a draft being given its route first. The
+handle is not offered where Goes to is not: on a page, beside the pages, and on a text whose words
+link. It belongs to the Presentation tab because a line out of every element selected would be in
+the way of designing it.
+
+Which page an arrow goes to is ui-sdk's (`nearestInDirection`). Its whole connect joins elements
+of the document near their middles, and a page off the screen has none.
+
 ## A track is a node's field, and an animation is what plays as one
 
 A node's `animation` field (`packages/contracts/src/animation.ts`) is one **track** or a list
