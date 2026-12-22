@@ -17,6 +17,8 @@ export class EditorsConnected extends Context.Service<
   {
     /** Counts one editor until the surrounding scope closes: its socket's request. */
     readonly hold: Effect.Effect<void, never, Scope.Scope>;
+    /** How many editors are connected now. */
+    readonly connected: Effect.Effect<number>;
     /** Done once no editor is connected: at once when none is. */
     readonly noneLeft: Effect.Effect<void>;
   }
@@ -26,6 +28,7 @@ export class EditorsConnected extends Context.Service<
     Effect.gen(function* () {
       const count = yield* SubscriptionRef.make(0);
       return EditorsConnected.of({
+        connected: SubscriptionRef.get(count),
         hold: Effect.acquireRelease(
           SubscriptionRef.update(count, (n) => n + 1),
           () => SubscriptionRef.update(count, (n) => n - 1)

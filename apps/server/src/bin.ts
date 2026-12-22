@@ -301,6 +301,7 @@ const serve = Command.make(
           // The name mDNS gives the machine on the local network.
           `${hostname()}.local`,
         ],
+        arch: process.arch,
         env: Object.fromEntries(
           Object.entries(process.env).flatMap(([name, value]) =>
             value === undefined ? [] : [[name, value]]
@@ -308,6 +309,7 @@ const serve = Command.make(
         ),
         home: userHome,
         path: process.env.PATH ?? "",
+        platform: process.platform,
         tmpdir: tmpdir(),
         uid: process.getuid?.(),
       },

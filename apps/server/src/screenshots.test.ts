@@ -1,14 +1,45 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Option, Ref, Stream } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { EventBus } from "./events.ts";
+import {
+  BrowserUnavailable,
+  PictureBrowser,
+} from "./services/picture-browser.ts";
 import { type ScreenshotFailure, Screenshots } from "./services/screenshots.ts";
+import { aPicturePage } from "./testing/pictures.ts";
 
 /** A 1×1 PNG, as an editor would deliver it. */
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-const world = Screenshots.layer.pipe(Layer.provideMerge(EventBus.layer));
+const world = Screenshots.layer.pipe(
+  Layer.provideMerge(PictureBrowser.layerTest),
+  Layer.provideMerge(EventBus.layer)
+);
+
+/**
+ * A server whose browser starts at once, the first time saying it was downloaded, and counts its
+ * starts; the picture page is `aPicturePage`, which the test opens itself.
+ */
+const withBrowser = () => {
+  const started = { count: 0 };
+  const layer = Screenshots.layer.pipe(
+    Layer.provideMerge(
+      PictureBrowser.layerWith(
+        Effect.sync(() => {
+          started.count += 1;
+          return {
+            ...(started.count === 1 && { note: "downloaded a browser" }),
+            stopped: Effect.never,
+          };
+        })
+      )
+    ),
+    Layer.provideMerge(EventBus.layer)
+  );
+  return { layer, started };
+};
 
 const request = {
   canvas: "",
@@ -177,5 +208,94 @@ describe("Screenshots", () => {
         const shot = yield* screenshots.capture(request);
         assert.isAbove(shot.png.length, 0);
       }).pipe(Effect.provide(world), Effect.scoped)
+  );
+});
+
+describe("Screenshots with no editor open", () => {
+  it.effect(
+    "has the server's browser draw it, saying so once when the browser was downloaded",
+    () => {
+      const browser = withBrowser();
+      return Effect.gen(function* () {
+        const screenshots = yield* Screenshots;
+        const served = yield* aPicturePage;
+        const first = yield* screenshots.capture(request);
+        const second = yield* screenshots.capture(request);
+        assert.isAbove(first.png.length, 0);
+        assert.strictEqual(first.note, "downloaded a browser");
+        assert.isUndefined(second.note);
+        assert.lengthOf(served, 2);
+        // Held between the two: started once.
+        assert.strictEqual(browser.started.count, 1);
+      }).pipe(Effect.provide(browser.layer), Effect.scoped);
+    }
+  );
+
+  it.effect("asks an open editor first, and starts no browser", () => {
+    const browser = withBrowser();
+    return Effect.gen(function* () {
+      const screenshots = yield* Screenshots;
+      const served = yield* aPicturePage;
+      yield* anEditor;
+      yield* screenshots.capture(request);
+      assert.lengthOf(served, 0);
+      assert.strictEqual(browser.started.count, 0);
+    }).pipe(Effect.provide(browser.layer), Effect.scoped);
+  });
+
+  it.effect(
+    "says there is no browser, and what to install, when none can be had",
+    () =>
+      Effect.gen(function* () {
+        const screenshots = yield* Screenshots;
+        const failure = yield* Effect.flip(screenshots.capture(request));
+        assert.isTrue(failure.noBrowser);
+        assert.include(failure.message, "install Google Chrome or Chromium");
+      }).pipe(Effect.provide(world), Effect.scoped)
+  );
+
+  it.effect("says why, at once, when the browser stops before drawing it", () =>
+    Effect.gen(function* () {
+      const crashed = yield* Deferred.make<never, BrowserUnavailable>();
+      const failure = yield* Effect.gen(function* () {
+        const screenshots = yield* Screenshots;
+        const asked = yield* Effect.forkChild(
+          Effect.flip(screenshots.capture(request)),
+          { startImmediately: true }
+        );
+        yield* Deferred.fail(
+          crashed,
+          new BrowserUnavailable({ message: "the browser stopped with code 1" })
+        );
+        return yield* Fiber.join(asked);
+      }).pipe(
+        Effect.provide(
+          Screenshots.layer.pipe(
+            Layer.provideMerge(
+              PictureBrowser.layerWith(
+                Effect.succeed({ stopped: Deferred.await(crashed) })
+              )
+            ),
+            Layer.provideMerge(EventBus.layer)
+          )
+        )
+      );
+      assert.include(failure.message, "stopped with code 1");
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect(
+    "says the browser did not open its page, after 30 seconds without one",
+    () =>
+      Effect.gen(function* () {
+        const screenshots = yield* Screenshots;
+        const asked = yield* Effect.forkChild(
+          Effect.flip(screenshots.capture(request)),
+          { startImmediately: true }
+        );
+        yield* TestClock.adjust("30 seconds");
+        const failure = yield* Fiber.join(asked);
+        assert.include(failure.message, "did not open its picture page");
+      }).pipe(Effect.provide(withBrowser().layer), Effect.scoped)
   );
 });

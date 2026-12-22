@@ -45,7 +45,6 @@ import {
   onThread,
   promptThread,
   ThreadFixture,
-  ThreadTest,
   type ThreadTestServices,
   threadTest,
   threadWhen,
@@ -53,30 +52,22 @@ import {
 import { turnEnded, turnsEnded } from "./testing/turns.ts";
 
 /**
- * A test on its own thread services, on a project with `settings`, on the test clock from
- * `TEST_EPOCH` (docs/TESTING.md rule 3).
+ * A test on its own thread services, on a project with `settings` and every service, as the
+ * composition root builds it: the review reads the pages and their documents, and asks for their
+ * pictures. With no editor the test plays, nothing draws them: the server has no browser here.
+ * On the test clock from `TEST_EPOCH` (docs/TESTING.md rule 3).
  */
 const test = <A, E>(
   name: string,
   body: () => Effect.Effect<A, E, ThreadTestServices>,
   settings?: Partial<Settings>
-) =>
-  perTest(settings ? threadTest({ settings }) : ThreadTest).effect(name, body);
-
-/**
- * A test whose project has every service, as the composition root builds it: an editor the test
- * plays draws its pages, which the review reads and their documents.
- */
-const drawnTest = <A, E>(
-  name: string,
-  body: () => Effect.Effect<A, E, ThreadTestServices>
-) => perTest(threadTest({ fullProject: true })).effect(name, body);
+) => perTest(threadTest({ fullProject: true, settings })).effect(name, body);
 
 const PAGE = "designs/home.page.json";
 const REQUEST = "A calm settings page";
 
 /**
- * A reviewer's major. In `content`, which a page with no picture (no editor is open here) keeps at
+ * A reviewer's major. In `content`, which a page with no picture (nothing draws one here) keeps at
  * its severity: one on how the page looks would count as minor (UP-221).
  */
 const finding = (title: string) => ({
@@ -365,7 +356,7 @@ describe("a design's review", () => {
       );
       assert.include(said, REQUEST);
       assert.include(said, PAGE);
-      assert.include(said, "no editor was open to draw it");
+      assert.include(said, "no browser to draw pictures with");
       assert.include(said, '"type":"page"');
       // Nothing the checks measured (ADR 0020).
       assert.notInclude(said, "What the checks measured");
@@ -611,9 +602,14 @@ describe("a design's review", () => {
         (t) => t.status === "running"
       );
       const [round] = reviewsOf(items);
-      assert.deepStrictEqual(round?.withoutPictures, [
-        { file: PAGE, why: "no editor was open to draw it." },
-      ]);
+      assert.deepStrictEqual(
+        round?.withoutPictures?.map(({ file }) => file),
+        [PAGE]
+      );
+      assert.include(
+        round?.withoutPictures?.[0]?.why,
+        "no browser to draw pictures with"
+      );
       assert.deepStrictEqual(
         round?.findings.map((f) => [f.title, f.severity]),
         [
@@ -1319,44 +1315,40 @@ describe("what the product chose (ADR 0020)", () => {
     return shown;
   });
 
-  drawnTest(
-    "is told the review models: DESIGN.md's sections and the components, after the rules and before the request",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const { repo } = yield* ThreadFixture;
-        yield* fs.writeFileString(path.join(repo, "DESIGN.md"), DESIGN_MD);
-        yield* writeComponentFile(path.join(repo, "designs"), {
-          name: "PlanCard",
-          origin: "app",
-          properties: [],
-          slots: [],
-          tree: { children: [], id: "r", type: "row" },
-          version: 1,
-        });
-        const shown = yield* shownToReviewer;
-        assert.include(
-          shown,
-          "## Overview\n\nQuiet paper for a careful team.\n\n## Colors\n\nInk is for text, never for fills.\n</design-md>"
-        );
-        assert.notInclude(shown, "name: Handout");
-        assert.notInclude(shown, "#1E1A14");
-        assert.include(shown, "<components>\n- Button");
-        assert.include(shown, "\n- PlanCard (app)\n");
-        const at = (text: string) => shown.indexOf(text);
-        assert.isTrue(at("</rules>") < at("<design-md>"));
-        assert.isTrue(at("</design-md>") < at("## What the person asked"));
-      }).pipe(Effect.scoped)
-  );
+  test("is told the review models: DESIGN.md's sections and the components, after the rules and before the request", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ThreadFixture;
+      yield* fs.writeFileString(path.join(repo, "DESIGN.md"), DESIGN_MD);
+      yield* writeComponentFile(path.join(repo, "designs"), {
+        name: "PlanCard",
+        origin: "app",
+        properties: [],
+        slots: [],
+        tree: { children: [], id: "r", type: "row" },
+        version: 1,
+      });
+      const shown = yield* shownToReviewer;
+      assert.include(
+        shown,
+        "## Overview\n\nQuiet paper for a careful team.\n\n## Colors\n\nInk is for text, never for fills.\n</design-md>"
+      );
+      assert.notInclude(shown, "name: Handout");
+      assert.notInclude(shown, "#1E1A14");
+      assert.include(shown, "<components>\n- Button");
+      assert.include(shown, "\n- PlanCard (app)\n");
+      const at = (text: string) => shown.indexOf(text);
+      assert.isTrue(at("</rules>") < at("<design-md>"));
+      assert.isTrue(at("</design-md>") < at("## What the person asked"));
+    }).pipe(Effect.scoped));
 
-  drawnTest("is told nothing of when the project has no DESIGN.md", () =>
+  test("is told nothing of when the project has no DESIGN.md", () =>
     Effect.gen(function* () {
       const shown = yield* shownToReviewer;
       assert.include(shown, "## What the person asked");
       assert.notInclude(shown, "<design-md>");
       assert.notInclude(shown, "<components>");
-    }).pipe(Effect.scoped)
-  );
+    }).pipe(Effect.scoped));
 });
 
 describe("a question left for the designer (ADR 0020)", () => {
@@ -1590,7 +1582,7 @@ describe("a decline put to the person (ADR 0020)", () => {
       assert.include(turn.texts.join("\n"), '"gap":16');
     }));
 
-  perTest(threadTest({ mcp: true })).effect(
+  perTest(threadTest({ fullProject: true, mcp: true })).effect(
     "names the editor's question tool to a designer that has its tools",
     () =>
       Effect.gen(function* () {
@@ -1605,274 +1597,247 @@ describe("a decline put to the person (ADR 0020)", () => {
 });
 
 describe("the checks' findings", () => {
-  drawnTest(
-    "go to the designer after the reviewers', each marked as a check's with what it measured",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer } = yield* designed({ padding: 13 });
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([finding("Loud title")], false));
-        yield* reviewing.turn.end();
-        const told = (yield* designer.nextTurn).texts.join("\n");
-        assert.include(
-          told,
-          "1. **Loud title** (the settings groups; content, major)"
-        );
-        assert.include(
-          told,
-          "2. **Rows touching in “Files”** (the rows of “Files”; a check's, spacing): touching rows: rows of 28px"
-        );
-        assert.include(
-          told,
-          "3. **Hand-set spacing 13px on c_1** (c_1 (`padding`); a check's, spacing): off the system: 13px spacing, 1 place"
-        );
-      }).pipe(Effect.scoped)
-  );
+  test("go to the designer after the reviewers', each marked as a check's with what it measured", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer } = yield* designed({ padding: 13 });
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([finding("Loud title")], false));
+      yield* reviewing.turn.end();
+      const told = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(
+        told,
+        "1. **Loud title** (the settings groups; content, major)"
+      );
+      assert.include(
+        told,
+        "2. **Rows touching in “Files”** (the rows of “Files”; a check's, spacing): touching rows: rows of 28px"
+      );
+      assert.include(
+        told,
+        "3. **Hand-set spacing 13px on c_1** (c_1 (`padding`); a check's, spacing): off the system: 13px spacing, 1 place"
+      );
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "leave out groups set too close, read near 10 to 20% real (ADR 0020)",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([GROUPS, TOUCHING]);
-        const { designer } = yield* designed();
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([finding("Loud title")], false));
-        yield* reviewing.turn.end();
-        const told = (yield* designer.nextTurn).texts.join("\n");
-        assert.include(told, "2. **Rows touching in “Files”**");
-        assert.notInclude(told, "System components");
-        assert.notInclude(told, "too close");
-      }).pipe(Effect.scoped)
-  );
+  test("leave out groups set too close, read near 10 to 20% real (ADR 0020)", () =>
+    Effect.gen(function* () {
+      yield* anEditor([GROUPS, TOUCHING]);
+      const { designer } = yield* designed();
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([finding("Loud title")], false));
+      yield* reviewing.turn.end();
+      const told = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(told, "2. **Rows touching in “Files”**");
+      assert.notInclude(told, "System components");
+      assert.notInclude(told, "too close");
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "are measured on the review's picture and shown to no reviewer",
-    () =>
-      Effect.gen(function* () {
-        const asked = yield* anEditor([GROUPS, TOUCHING]);
-        yield* designed({ padding: 13 });
-        const reviewing = yield* nextReviewer;
-        const shown = reviewing.turn.texts.join("\n");
-        for (const measured of [
-          "App components",
-          "Files",
-          "27px",
-          "off the system",
-          "What the checks measured",
-        ]) {
-          assert.notInclude(shown, measured);
-        }
-        assert.deepStrictEqual(
-          (yield* Ref.get(asked)).map((r) => r.checks),
-          [true]
-        );
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-      }).pipe(Effect.scoped)
-  );
+  test("are measured on the review's picture and shown to no reviewer", () =>
+    Effect.gen(function* () {
+      const asked = yield* anEditor([GROUPS, TOUCHING]);
+      yield* designed({ padding: 13 });
+      const reviewing = yield* nextReviewer;
+      const shown = reviewing.turn.texts.join("\n");
+      for (const measured of [
+        "App components",
+        "Files",
+        "27px",
+        "off the system",
+        "What the checks measured",
+      ]) {
+        assert.notInclude(shown, measured);
+      }
+      assert.deepStrictEqual(
+        (yield* Ref.get(asked)).map((r) => r.checks),
+        [true]
+      );
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "show the reviewers a page's views in a theme, each drawn in it (ADR 0011)",
-    () =>
-      Effect.gen(function* () {
-        const asked = yield* anEditor();
-        const fs = yield* FileSystem.FileSystem;
-        const { repo } = yield* ThreadFixture;
-        yield* fs.makeDirectory(path.join(repo, "designs"), {
-          recursive: true,
-        });
-        yield* fs.writeFileString(
-          path.join(repo, "designs/canvas.json"),
-          JSON.stringify({
-            frames: {
-              "home.page.json": {
-                height: 900,
-                preset: "desktop",
-                views: [
-                  { height: 844, id: "w390", width: 390, x: 1520, y: 0 },
-                  {
-                    height: 844,
-                    id: "w390-dark",
-                    theme: "dark",
-                    width: 390,
-                    x: 1990,
-                    y: 0,
-                  },
-                ],
-                width: 1440,
-                x: 0,
-                y: 0,
-              },
+  test("show the reviewers a page's views in a theme, each drawn in it (ADR 0011)", () =>
+    Effect.gen(function* () {
+      const asked = yield* anEditor();
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ThreadFixture;
+      yield* fs.makeDirectory(path.join(repo, "designs"), {
+        recursive: true,
+      });
+      yield* fs.writeFileString(
+        path.join(repo, "designs/canvas.json"),
+        JSON.stringify({
+          frames: {
+            "home.page.json": {
+              height: 900,
+              preset: "desktop",
+              views: [
+                { height: 844, id: "w390", width: 390, x: 1520, y: 0 },
+                {
+                  height: 844,
+                  id: "w390-dark",
+                  theme: "dark",
+                  width: 390,
+                  x: 1990,
+                  y: 0,
+                },
+              ],
+              width: 1440,
+              x: 0,
+              y: 0,
             },
-            version: 1,
-          })
-        );
-        yield* designed();
-        const reviewing = yield* nextReviewer;
-        assert.include(
-          reviewing.turn.texts.join("\n"),
-          "The same page in the dark theme, 390px wide:"
-        );
-        assert.deepStrictEqual(
-          (yield* Ref.get(asked)).map((r) => [r.width, r.theme]),
-          [
-            [1440, undefined],
-            [390, "dark"],
-          ]
-        );
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-      }).pipe(Effect.scoped)
-  );
-
-  drawnTest(
-    "are sent alone when the reviewers approve, the review still ending approved",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer, threadId } = yield* designed();
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-        const fixing = yield* designer.nextTurn;
-        const told = fixing.texts.join("\n");
-        assert.include(told, "is over");
-        assert.include(told, "1. **Rows touching in “Files”**");
-        yield* fixing.end();
-        const { items } = yield* threadWhen(threadId, turnsEnded(2));
-        const rounds = reviewsOf(items);
-        assert.strictEqual(rounds.length, 1);
-        assert.strictEqual(rounds[0]?.end?.reason, "approved");
-        // Every page drawn: the round names none as reviewed without its picture (UP-221).
-        assert.isUndefined(rounds[0]?.withoutPictures);
-      }).pipe(Effect.scoped)
-  );
-
-  drawnTest(
-    "ask the person nothing of them, only a review model's finding is (ADR 0020)",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer } = yield* designed();
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-        const told = (yield* designer.nextTurn).texts.join("\n");
-        assert.include(told, "Rows touching");
-        assert.notInclude(told, "question tool");
-        assert.notInclude(told, "Declined by the user");
-      }).pipe(Effect.scoped)
-  );
-
-  drawnTest(
-    "keep a decline on the round and in the findings log with the check's kind",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer, threadId } = yield* designed({
-          review: { findingsLog: true },
-        });
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-        const fixing = yield* designer.nextTurn;
-        yield* fixing.say(
-          "Declined: Rows touching in “Files” — the rows are one strip by design"
-        );
-        yield* fixing.end();
-        const { items } = yield* threadWhen(threadId, turnsEnded(2));
-        assert.deepStrictEqual(
-          reviewsOf(items)[0]?.findings.map((f) => [
-            f.title,
-            f.check,
-            f.reviewer,
-            f.severity,
-            f.declined,
-          ]),
-          [
-            [
-              "Rows touching in “Files”",
-              "touching-rows",
-              "check",
-              "minor",
-              "the rows are one strip by design",
-            ],
-          ]
-        );
-        const lines = yield* logged;
-        assert.strictEqual(lines.length, 1);
-        assert.deepInclude(lines[0], {
-          check: "touching-rows",
-          designer: {
-            did: "declined",
-            reason: "the rows are one strip by design",
           },
-          title: "Rows touching in “Files”",
-        });
-      }).pipe(Effect.scoped)
-  );
+          version: 1,
+        })
+      );
+      yield* designed();
+      const reviewing = yield* nextReviewer;
+      assert.include(
+        reviewing.turn.texts.join("\n"),
+        "The same page in the dark theme, 390px wide:"
+      );
+      assert.deepStrictEqual(
+        (yield* Ref.get(asked)).map((r) => [r.width, r.theme]),
+        [
+          [1440, undefined],
+          [390, "dark"],
+        ]
+      );
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "log a reviewer's minor finding left beside them as not asked about, not as fixed",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer, threadId } = yield* designed({
-          review: { findingsLog: true },
-        });
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(
-          answer(
-            [{ ...finding("Caption a touch large"), severity: "minor" }],
-            true
-          )
-        );
-        yield* reviewing.turn.end();
-        const fixing = yield* designer.nextTurn;
-        assert.notInclude(fixing.texts.join("\n"), "Caption a touch large");
-        yield* fixing.end();
-        yield* threadWhen(threadId, turnsEnded(2));
-        const lines = yield* logged;
-        assert.deepStrictEqual(
-          lines.map((l) => [l.title, l.designer]),
+  test("are sent alone when the reviewers approve, the review still ending approved", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer, threadId } = yield* designed();
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+      const fixing = yield* designer.nextTurn;
+      const told = fixing.texts.join("\n");
+      assert.include(told, "is over");
+      assert.include(told, "1. **Rows touching in “Files”**");
+      yield* fixing.end();
+      const { items } = yield* threadWhen(threadId, turnsEnded(2));
+      const rounds = reviewsOf(items);
+      assert.strictEqual(rounds.length, 1);
+      assert.strictEqual(rounds[0]?.end?.reason, "approved");
+      // Every page drawn: the round names none as reviewed without its picture (UP-221).
+      assert.isUndefined(rounds[0]?.withoutPictures);
+    }).pipe(Effect.scoped));
+
+  test("ask the person nothing of them, only a review model's finding is (ADR 0020)", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer } = yield* designed();
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+      const told = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(told, "Rows touching");
+      assert.notInclude(told, "question tool");
+      assert.notInclude(told, "Declined by the user");
+    }).pipe(Effect.scoped));
+
+  test("keep a decline on the round and in the findings log with the check's kind", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer, threadId } = yield* designed({
+        review: { findingsLog: true },
+      });
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say(
+        "Declined: Rows touching in “Files” — the rows are one strip by design"
+      );
+      yield* fixing.end();
+      const { items } = yield* threadWhen(threadId, turnsEnded(2));
+      assert.deepStrictEqual(
+        reviewsOf(items)[0]?.findings.map((f) => [
+          f.title,
+          f.check,
+          f.reviewer,
+          f.severity,
+          f.declined,
+        ]),
+        [
           [
-            ["Caption a touch large", { did: "unanswered" }],
-            ["Rows touching in “Files”", { did: "fixed" }],
-          ]
-        );
-      }).pipe(Effect.scoped)
-  );
+            "Rows touching in “Files”",
+            "touching-rows",
+            "check",
+            "minor",
+            "the rows are one strip by design",
+          ],
+        ]
+      );
+      const lines = yield* logged;
+      assert.strictEqual(lines.length, 1);
+      assert.deepInclude(lines[0], {
+        check: "touching-rows",
+        designer: {
+          did: "declined",
+          reason: "the rows are one strip by design",
+        },
+        title: "Rows touching in “Files”",
+      });
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "leave a design approved with a declined one left, which is not sent again",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([TOUCHING]);
-        const { designer, threadId } = yield* designed();
-        const first = yield* nextReviewer;
-        yield* first.turn.say(answer([finding("Uneven gap")], false));
-        yield* first.turn.end();
-        const fixing = yield* designer.nextTurn;
-        yield* fixing.say(
-          "Evened the gap.\n\nDeclined: Rows touching in “Files” — one strip by design"
-        );
-        yield* fixing.end();
-        const second = yield* nextReviewer;
-        yield* second.turn.say(answer([], true));
-        yield* second.turn.end();
-        const { items } = yield* threadWhen(threadId, reviewEnded);
-        const rounds = reviewsOf(items);
-        assert.strictEqual(rounds[1]?.end?.reason, "approved");
-        // Listed in the round as the decline it was, carried, and not sent.
-        assert.deepStrictEqual(
-          rounds[1]?.findings.map((f) => [f.title, f.declined, f.carried]),
-          [["Rows touching in “Files”", "one strip by design", true]]
-        );
-        // The person's request and the first round's findings: nothing more is asked.
-        assert.strictEqual(items.filter((i) => i.kind === "user").length, 2);
-      }).pipe(Effect.scoped)
-  );
+  test("log a reviewer's minor finding left beside them as not asked about, not as fixed", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer, threadId } = yield* designed({
+        review: { findingsLog: true },
+      });
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(
+        answer(
+          [{ ...finding("Caption a touch large"), severity: "minor" }],
+          true
+        )
+      );
+      yield* reviewing.turn.end();
+      const fixing = yield* designer.nextTurn;
+      assert.notInclude(fixing.texts.join("\n"), "Caption a touch large");
+      yield* fixing.end();
+      yield* threadWhen(threadId, turnsEnded(2));
+      const lines = yield* logged;
+      assert.deepStrictEqual(
+        lines.map((l) => [l.title, l.designer]),
+        [
+          ["Caption a touch large", { did: "unanswered" }],
+          ["Rows touching in “Files”", { did: "fixed" }],
+        ]
+      );
+    }).pipe(Effect.scoped));
+
+  test("leave a design approved with a declined one left, which is not sent again", () =>
+    Effect.gen(function* () {
+      yield* anEditor([TOUCHING]);
+      const { designer, threadId } = yield* designed();
+      const first = yield* nextReviewer;
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say(
+        "Evened the gap.\n\nDeclined: Rows touching in “Files” — one strip by design"
+      );
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      yield* second.turn.say(answer([], true));
+      yield* second.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      const rounds = reviewsOf(items);
+      assert.strictEqual(rounds[1]?.end?.reason, "approved");
+      // Listed in the round as the decline it was, carried, and not sent.
+      assert.deepStrictEqual(
+        rounds[1]?.findings.map((f) => [f.title, f.declined, f.carried]),
+        [["Rows touching in “Files”", "one strip by design", true]]
+      );
+      // The person's request and the first round's findings: nothing more is asked.
+      assert.strictEqual(items.filter((i) => i.kind === "user").length, 2);
+    }).pipe(Effect.scoped));
 
   test("hold a finding declined in one of the thread's runs back from the next, carried in its round", () =>
     Effect.gen(function* () {
@@ -1957,7 +1922,7 @@ describe("the checks' findings", () => {
       assert.notInclude(told, "13px");
     }));
 
-  drawnTest("go nowhere when no review model could score the design", () =>
+  test("go nowhere when no review model could score the design", () =>
     Effect.gen(function* () {
       yield* anEditor([TOUCHING]);
       const { threadId } = yield* designed();
@@ -1967,40 +1932,33 @@ describe("the checks' findings", () => {
       const { items } = yield* threadWhen(threadId, reviewEnded);
       assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "no-scores");
       assert.strictEqual(items.filter((i) => i.kind === "user").length, 1);
-    }).pipe(Effect.scoped)
-  );
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "leave the round as it was when the editor answers with no findings: the reviewers' and the document's go on",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor();
-        const { designer } = yield* designed({ padding: 13 });
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([finding("Uneven gap")], false));
-        yield* reviewing.turn.end();
-        const told = (yield* designer.nextTurn).texts.join("\n");
-        assert.include(told, "1. **Uneven gap**");
-        assert.include(told, "2. **Hand-set spacing 13px on c_1**");
-        assert.notInclude(told, "3. ");
-      }).pipe(Effect.scoped)
-  );
+  test("leave the round as it was when the editor answers with no findings: the reviewers' and the document's go on", () =>
+    Effect.gen(function* () {
+      yield* anEditor();
+      const { designer } = yield* designed({ padding: 13 });
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([finding("Uneven gap")], false));
+      yield* reviewing.turn.end();
+      const told = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(told, "1. **Uneven gap**");
+      assert.include(told, "2. **Hand-set spacing 13px on c_1**");
+      assert.notInclude(told, "3. ");
+    }).pipe(Effect.scoped));
 
-  drawnTest(
-    "are none on a page with neither fault: an approval asks the designer nothing",
-    () =>
-      Effect.gen(function* () {
-        yield* anEditor([]);
-        const { threadId } = yield* designed();
-        const reviewing = yield* nextReviewer;
-        yield* reviewing.turn.say(answer([], true));
-        yield* reviewing.turn.end();
-        const { items } = yield* threadWhen(threadId, reviewEnded);
-        assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "approved");
-        assert.deepStrictEqual(reviewsOf(items)[0]?.findings, []);
-        assert.strictEqual(items.filter((i) => i.kind === "user").length, 1);
-      }).pipe(Effect.scoped)
-  );
+  test("are none on a page with neither fault: an approval asks the designer nothing", () =>
+    Effect.gen(function* () {
+      yield* anEditor([]);
+      const { threadId } = yield* designed();
+      const reviewing = yield* nextReviewer;
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "approved");
+      assert.deepStrictEqual(reviewsOf(items)[0]?.findings, []);
+      assert.strictEqual(items.filter((i) => i.kind === "user").length, 1);
+    }).pipe(Effect.scoped));
 });
 
 describe("no review", () => {

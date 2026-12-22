@@ -17,6 +17,7 @@ import {
 import { RpcClient, type RpcClientError, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 import { ServerConfig, type StorageTarget } from "../config.ts";
+import { EditorsConnected } from "../editors-connected.ts";
 import { EventBus } from "../events.ts";
 import { ListenPort } from "../listen-port.ts";
 import { runCommand } from "../process.ts";
@@ -105,6 +106,8 @@ export class TestEnv extends Context.Service<
       typeof UltrapaintRpcs,
       RpcClientError.RpcClientError
     >;
+    /** How many editors the server counts as connected (ADR 0003). */
+    readonly editors: Effect.Effect<number>;
     /**
      * How many subscriptions the server has held since it started: an editor's stream is heard
      * from once this goes up, counted from the start so that none is missed.
@@ -225,14 +228,16 @@ export const makeTestServer = (
       const env = Layer.effect(
         TestEnv,
         Effect.gen(function* () {
-          const [client, port, events] = yield* Effect.all([
+          const [client, port, events, editors] = yield* Effect.all([
             RpcClient.make(UltrapaintRpcs),
             listening,
             EventBus,
+            EditorsConnected,
           ]);
           const follows = yield* countFollows(events.followed);
           return {
             client,
+            editors: editors.connected,
             follows,
             home,
             port,

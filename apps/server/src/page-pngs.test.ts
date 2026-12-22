@@ -6,6 +6,7 @@ import { DocumentService } from "./services/documents.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { aPicturePage, aServersBrowser } from "./testing/pictures.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
 
 /** A 1×1 PNG, as an editor would deliver it. */
@@ -211,5 +212,42 @@ describe("page PNGs", () => {
         Effect.scoped
       );
     }
+  );
+
+  it.effect(
+    "are drawn by the server's own browser with no editor open, and again when a page changes",
+    () =>
+      Effect.gen(function* () {
+        const served = yield* aPicturePage;
+        const first = yield* refreshed;
+        assert.deepStrictEqual(first.drawn, ["designs/home.page.png"]);
+        // An outside agent changes the page.
+        yield* project(
+          Effect.flatMap(DocumentService, (d) =>
+            d.apply({
+              edits: [
+                {
+                  doc: "home.page.json",
+                  ops: [
+                    { id: "heading", op: "update", set: { text: "Welcome" } },
+                  ],
+                },
+              ],
+            })
+          )
+        );
+        const second = yield* refreshed;
+        assert.deepStrictEqual(second.drawn, ["designs/home.page.png"]);
+        assert.deepStrictEqual(second.stale, []);
+        assert.lengthOf(served, 2);
+      }).pipe(
+        Effect.provide(
+          ProjectTest({
+            pictureBrowser: aServersBrowser,
+            settings: { pagePngs: true },
+          })
+        ),
+        Effect.scoped
+      )
   );
 });

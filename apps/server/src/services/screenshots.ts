@@ -1,10 +1,11 @@
 /**
- * Pictures of nodes, for agents that want to see what they made.
+ * Pictures of nodes, for agents that want to see what they made (ADR 0008).
  *
- * The server has no browser to draw with; the editor has one, and a preview in it that draws with
- * the design's look, its components and design system. So a picture is asked of every editor that is
- * open, and the first to draw it answers. An editor that cannot (its preview is not running)
- * says why, and the request fails only once every editor asked has said so.
+ * A picture is drawn by the editor's preview, which draws with the design's look, its components
+ * and design system. So a picture is asked of every editor that is open, and the first to draw it
+ * answers. An editor that cannot (its preview is not running) says why, and the request fails only
+ * once every editor asked has said so. While no editor is open, the server's own browser draws it
+ * (`PictureBrowser`), on the editor's picture page, with the same code.
  *
  * An editor that does not answer at all has a preview that is still starting, before any picture
  * was drawn, or one that stopped drawing, after one was. Stopped, it is still asked, so one that
@@ -23,6 +24,7 @@ import {
   Duration,
   Effect,
   Layer,
+  PubSub,
   Schema,
   Stream,
   SubscriptionRef,
@@ -30,23 +32,29 @@ import {
 import { EventBus } from "../events.ts";
 import { makeId } from "../ids.ts";
 import { PNG_DATA_URL } from "../png-text.ts";
+import { PictureBrowser } from "./picture-browser.ts";
 
 export class ScreenshotFailure extends Schema.TaggedError<ScreenshotFailure>()(
   "ScreenshotFailure",
   {
     /**
      * The editors answered that they could not draw this one: another node may still be drawn.
-     * Absent when no editor is open or none answered in time, which stops every picture.
+     * Absent when nothing could draw it or nothing answered in time, which stops every picture.
      */
     drawsOthers: Schema.optional(Schema.Boolean),
     message: Schema.String,
-    /** No editor is open to draw it: whoever asked says where one is opened (UP-122). */
-    noEditor: Schema.optional(Schema.Boolean),
+    /**
+     * No editor is open and the server's browser could not be had: the message says why and what
+     * to install.
+     */
+    noBrowser: Schema.optional(Schema.Boolean),
   }
 ) {}
 
 /** A picture, and the images it could not draw, by the design's `src` or `url()` (ADR 0008). */
 export interface Picture {
+  /** What the asker is told beside it: that a browser was downloaded to draw it. */
+  readonly note?: string;
   readonly png: Uint8Array;
   readonly undrawn: readonly string[];
 }
@@ -70,6 +78,8 @@ const STALLED_WAIT_SECONDS = 5;
 const STARTING = `the editor did not draw it in ${WAIT_SECONDS} seconds; its preview may still be starting`;
 const STALLED =
   "the editor's preview has stopped drawing pictures; ask the person to reload the editor";
+/** How long the server's browser takes to open its picture page, past starting. */
+const OPENING_SECONDS = 30;
 
 interface Pending {
   readonly deferred: Deferred.Deferred<CheckedPicture, ScreenshotFailure>;
@@ -81,7 +91,7 @@ interface Pending {
 export class Screenshots extends Context.Service<
   Screenshots,
   {
-    /** A PNG of the node, drawn by one of the open editors. */
+    /** A PNG of the node, drawn by one of the open editors, else by the server's browser. */
     readonly capture: (
       request: Omit<ScreenshotRequest, "requestId" | "checks">
     ) => Effect.Effect<Picture, ScreenshotFailure>;
@@ -92,10 +102,15 @@ export class Screenshots extends Context.Service<
     readonly captureChecked: (
       request: Omit<ScreenshotRequest, "requestId" | "checks">
     ) => Effect.Effect<CheckedPicture, ScreenshotFailure>;
-    /** An editor's answer to a request. One that nobody waits for any more is dropped. */
+    /** An editor's or the picture page's answer to a request. One nobody waits for is dropped. */
     readonly deliver: (result: ScreenshotResult) => Effect.Effect<void>;
     /** How many editors can draw, now and whenever that changes. */
     readonly editors: Stream.Stream<number>;
+    /**
+     * The requests the server's browser is to draw, for its picture page: asked only while no
+     * editor is open.
+     */
+    readonly pictureRequests: Stream.Stream<ScreenshotRequest>;
     /** The requests, for one editor: while it listens, it counts as able to answer. */
     readonly requests: Stream.Stream<ScreenshotRequest>;
   }
@@ -104,8 +119,15 @@ export class Screenshots extends Context.Service<
     Screenshots,
     Effect.gen(function* () {
       const events = yield* EventBus;
+      const browser = yield* PictureBrowser;
       const pending = new Map<string, Pending>();
       const editors = yield* SubscriptionRef.make(0);
+      /** Picture pages listening: the server's browser's, once it opened it. */
+      const drawers = yield* SubscriptionRef.make(0);
+      const toDraw = yield* Effect.acquireRelease(
+        PubSub.unbounded<ScreenshotRequest>(),
+        PubSub.shutdown
+      );
       /** Since an editor last started listening: one reloaded may be starting again. */
       let preview: PreviewState = "starting";
 
@@ -122,25 +144,96 @@ export class Screenshots extends Context.Service<
         )
       );
 
-      const ask = Effect.fnUntraced(function* (
-        request: Omit<ScreenshotRequest, "requestId">
+      // Subscribed before it is counted: a request sent once it counts reaches it.
+      const pictureRequests = Stream.unwrap(
+        Effect.gen(function* () {
+          const subscription = yield* PubSub.subscribe(toDraw);
+          yield* Effect.acquireRelease(
+            SubscriptionRef.update(drawers, (n) => n + 1),
+            () => SubscriptionRef.update(drawers, (n) => n - 1)
+          );
+          return Stream.fromSubscription(subscription);
+        })
+      );
+
+      /** Sends the request to `count` drawers with `send`, and waits for the first picture. */
+      const firstPicture = Effect.fnUntraced(function* (
+        request: Omit<ScreenshotRequest, "requestId">,
+        count: number,
+        send: (request: ScreenshotRequest) => Effect.Effect<unknown>
       ) {
-        const listening = yield* SubscriptionRef.get(editors);
-        if (listening === 0) {
-          return yield* new ScreenshotFailure({
-            // What to do about it is the asker's to say: `get_screenshot` names the editor's address.
-            message: "no editor is open to draw it",
-            noEditor: true,
-          });
-        }
         const requestId = yield* makeId("shot");
         const deferred = yield* Deferred.make<
           CheckedPicture,
           ScreenshotFailure
         >();
-        pending.set(requestId, { deferred, problems: [], waiting: listening });
-        yield* events.publish("screenshot", { ...request, requestId });
+        pending.set(requestId, { deferred, problems: [], waiting: count });
+        yield* send({ ...request, requestId });
         return yield* Deferred.await(deferred).pipe(
+          Effect.ensuring(Effect.sync(() => pending.delete(requestId)))
+        );
+      });
+
+      /**
+       * Drawn by the server's browser, started for it when it is not running: it is held while it
+       * draws, so its quiet minute starts after the last picture.
+       */
+      const inBrowser = Effect.fnUntraced(function* (
+        request: Omit<ScreenshotRequest, "requestId">
+      ) {
+        const held = yield* browser.hold.pipe(
+          Effect.mapError(
+            ({ message }) => new ScreenshotFailure({ message, noBrowser: true })
+          )
+        );
+        /** `effect`, or the browser did not do `what` in `seconds`. */
+        const within =
+          (seconds: number, what: string) =>
+          <A, E>(effect: Effect.Effect<A, E>) =>
+            Effect.timeoutOrElse(effect, {
+              duration: Duration.seconds(seconds),
+              orElse: () =>
+                Effect.fail(
+                  new ScreenshotFailure({
+                    message: `the server's browser did not ${what} in ${seconds} seconds`,
+                  })
+                ),
+            });
+        const opened = SubscriptionRef.changes(drawers).pipe(
+          Stream.filter((n) => n > 0),
+          Stream.take(1),
+          Stream.runDrain,
+          within(OPENING_SECONDS, "open its picture page")
+        );
+        const drawn = Effect.andThen(opened, () =>
+          Effect.flatMap(SubscriptionRef.get(drawers), (count) =>
+            firstPicture(request, count, (asked) =>
+              PubSub.publish(toDraw, asked)
+            )
+          ).pipe(within(WAIT_SECONDS, "draw it"))
+        );
+        const picture = yield* Effect.raceFirst(
+          drawn,
+          held.stopped.pipe(
+            Effect.mapError(({ message }) => new ScreenshotFailure({ message }))
+          )
+        );
+        return held.note === undefined
+          ? picture
+          : { ...picture, note: held.note };
+      }, Effect.scoped);
+
+      const ask = Effect.fnUntraced(function* (
+        request: Omit<ScreenshotRequest, "requestId">
+      ) {
+        const listening = yield* SubscriptionRef.get(editors);
+        // An open editor is asked first: it is drawing already.
+        if (listening === 0) {
+          return yield* inBrowser(request);
+        }
+        return yield* firstPicture(request, listening, (asked) =>
+          events.publish("screenshot", asked)
+        ).pipe(
           Effect.timeoutOrElse({
             duration: Duration.seconds(
               preview === "stalled" ? STALLED_WAIT_SECONDS : WAIT_SECONDS
@@ -153,16 +246,15 @@ export class Screenshots extends Context.Service<
                 preview = "stalled";
                 return yield* new ScreenshotFailure({ message: STALLED });
               }),
-          }),
-          Effect.ensuring(Effect.sync(() => pending.delete(requestId)))
+          })
         );
       });
 
       const capture = Effect.fn("Screenshots.capture")(function* (
         request: Omit<ScreenshotRequest, "requestId" | "checks">
       ) {
-        const { png, undrawn } = yield* ask(request);
-        return { png, undrawn };
+        const { findings: _, ...picture } = yield* ask(request);
+        return picture satisfies Picture;
       });
 
       const captureChecked = Effect.fn("Screenshots.captureChecked")(function* (
@@ -214,6 +306,7 @@ export class Screenshots extends Context.Service<
         captureChecked,
         deliver,
         editors: SubscriptionRef.changes(editors),
+        pictureRequests,
         requests,
       });
     })

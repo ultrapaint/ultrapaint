@@ -29,7 +29,7 @@ import {
   Scope,
   Stream,
 } from "effect";
-import { Foundation, projectLayer, ThreadsLayer } from "../composition.ts";
+import { foundation, projectLayer, ThreadsLayer } from "../composition.ts";
 import { ServerConfig } from "../config.ts";
 import { EventBus } from "../events.ts";
 import { ListenPort } from "../listen-port.ts";
@@ -38,6 +38,7 @@ import { DesignFiles } from "../services/design-files.ts";
 import { DesignSkill } from "../services/design-skill.ts";
 import { EditService } from "../services/edit.ts";
 import { History } from "../services/history.ts";
+import { PictureBrowser } from "../services/picture-browser.ts";
 import { ProjectPaths } from "../services/project-paths.ts";
 import { SkillsService } from "../services/skills.ts";
 import { AgentSandbox } from "../services/threads/agent-sandbox.ts";
@@ -326,7 +327,7 @@ export const threadTest = (
         Layer.provideMerge(
           projectOf(repo, options.settings ?? {}, options.fullProject === true)
         ),
-        Layer.provideMerge(Foundation),
+        Layer.provideMerge(foundation(PictureBrowser.layerTest)),
         Layer.provideMerge(
           ServerConfig.layerTest({
             briefing: true,

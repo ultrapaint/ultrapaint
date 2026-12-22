@@ -120,6 +120,11 @@ const dropped = (cause: Cause.Cause<unknown>) =>
   Cause.squash(cause) instanceof RpcClientError.RpcClientError;
 
 interface ConnectionOptions {
+  /**
+   * The server events this page listens to, every one when not given. The picture page follows
+   * none, so it is never sent an editor's requests to draw (ADR 0008).
+   */
+  events?: readonly EventName[];
   onState?: (state: ConnectionState) => void;
   /**
    * The server's WebSocket, or how each session finds it: a page told its server later (the app's
@@ -205,7 +210,7 @@ const runSession = (options: ConnectionOptions, hooks: SessionHooks) =>
     // sees "open", and a change between a snapshot and its subscription would be lost.
     const streamEnded = yield* Deferred.make<void>();
     const subscribe = client as unknown as StreamCall;
-    for (const event of eventNames) {
+    for (const event of options.events ?? eventNames) {
       yield* subscribe(`events.${event}`, undefined).pipe(
         Stream.runForEach((payload) =>
           Effect.sync(() => hooks.onEvent(event, payload))

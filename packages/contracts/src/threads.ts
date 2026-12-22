@@ -722,11 +722,11 @@ export const RoundFinding = Schema.Struct({
 });
 export type RoundFinding = typeof RoundFinding.Type;
 
-/** A page a review round judged from its document alone, and why the editor drew no picture of it. */
+/** A page a review round judged from its document alone, and why no picture of it was drawn. */
 export const PageWithoutPicture = Schema.Struct({
   /** Repository-relative, as the round's `pages`. */
   file: Schema.String,
-  /** Why: "no editor was open to draw it.", or what the editor said when it couldn't. */
+  /** Why: what the editor, or the server's browser with no editor open, said when it couldn't. */
   why: Schema.String,
 });
 export type PageWithoutPicture = typeof PageWithoutPicture.Type;

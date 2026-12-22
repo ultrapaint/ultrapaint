@@ -130,6 +130,8 @@ export class ServerConfig extends Context.Service<
        * away. Asked on every request, since an address comes and goes with a network.
        */
       readonly addresses: () => readonly string[];
+      /** The processor's architecture, as Node names it (`x64`, `arm64`). */
+      readonly arch: string;
       /**
        * The environment the server was started in, without what only the server is given (the
        * desktop's agent runtime, Electron's switch to Node): what an agent, and a command it asks
@@ -138,6 +140,8 @@ export class ServerConfig extends Context.Service<
       readonly env: Readonly<Record<string, string>>;
       readonly home: string;
       readonly path: string;
+      /** The operating system, as Node names it (`linux`, `darwin`, `win32`). */
+      readonly platform: string;
       /** The system's temporary directory, as `os.tmpdir()` says. */
       readonly tmpdir: string;
       /** The user's id; none on a platform without them. */
@@ -241,9 +245,11 @@ export class ServerConfig extends Context.Service<
         ...rest,
         machine: {
           addresses: () => [],
+          arch: process.arch,
           env: {},
           home: tmpdir(),
           path: "",
+          platform: process.platform,
           tmpdir: tmpdir(),
           uid: process.getuid?.(),
           ...machine,

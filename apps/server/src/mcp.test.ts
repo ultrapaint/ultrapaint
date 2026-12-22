@@ -51,13 +51,13 @@ import {
   initializeLegacy,
   toolCaller,
 } from "./testing/mcp.ts";
+import { aPicturePage, aServersBrowser } from "./testing/pictures.ts";
 import {
   callRawTool,
   callTool,
   ProjectFixture,
   ProjectTest,
   type ProjectTestOptions,
-  TEST_PORT,
 } from "./testing/project.ts";
 
 /** A file of the design skill a resource names by its URI. */
@@ -3579,33 +3579,46 @@ describe("get_screenshot", () => {
     parameters: Parameters<typeof callRawTool<typeof GetScreenshot>>[1]
   ) => callRawTool(GetScreenshot, parameters);
 
-  inAProject("says at once that no editor is open to draw it", () =>
-    Effect.gen(function* () {
-      const alone = yield* shoot({ route: "/home" });
-      assert.include(textOf(alone), "no editor is open");
-      // A server that does not serve the editor itself (`--dev`'s, which Vite serves) names none.
-      assert.include(
-        textOf(alone),
-        "ask the person to open the project in Ultrapaint"
-      );
-      assert.include(
-        textOf(yield* shoot({ node: "nowhere", route: "/home" })),
-        "no node nowhere"
-      );
-    })
-  );
-
-  toolTest({ webDist: "/web" })(
-    "with no editor open, names the editor's address where the server serves it (UP-122)",
+  inAProject(
+    "with no editor open and no browser to be had, says what to install, and that the agent can go on without it",
     () =>
       Effect.gen(function* () {
         const alone = textOf(yield* shoot({ route: "/home" }));
-        assert.include(alone, "no editor is open");
         assert.include(
           alone,
-          `open http://127.0.0.1:${TEST_PORT}/ in a browser you can drive, or ask the person to`
+          "no editor is open, and the server has no browser to draw it with"
         );
+        assert.include(alone, "install Google Chrome or Chromium");
         assert.include(alone, "go on without the picture");
+        assert.include(
+          textOf(yield* shoot({ node: "nowhere", route: "/home" })),
+          "no node nowhere"
+        );
+      })
+  );
+
+  toolTest({ pictureBrowser: aServersBrowser })(
+    "with no editor open, has the server's own browser draw it",
+    () =>
+      Effect.gen(function* () {
+        const served = yield* aPicturePage;
+        const shot = yield* shoot({ route: "/home", width: 390 });
+        assert.isTrue(
+          shot instanceof McpSchema.CallToolResult && shot.isError === false
+        );
+        const [image] =
+          shot instanceof McpSchema.CallToolResult ? shot.content : [];
+        assert.strictEqual(image?.type, "image");
+        assert.deepStrictEqual(
+          served.map(({ scale, width }) => ({ scale, width })),
+          [{ scale: undefined, width: 390 }]
+        );
+        // The picture page is no editor.
+        const screenshots = yield* Screenshots;
+        assert.deepStrictEqual(
+          Option.getOrNull(yield* Stream.runHead(screenshots.editors)),
+          0
+        );
       })
   );
 
@@ -3775,7 +3788,7 @@ describe("get_screenshot with saveTo (ADR 0008)", () => {
     ...more,
   });
   /** Two pages, read about then home on the canvas, home with a view at a phone's width. */
-  const inAFlow = toolTest({
+  const flow = {
     files: {
       "designs/about.page.json": JSON.stringify({
         root: { children: [], id: "about", type: "page" },
@@ -3791,7 +3804,8 @@ describe("get_screenshot with saveTo (ADR 0008)", () => {
         version: 1,
       }),
     },
-  });
+  } satisfies ProjectTestOptions;
+  const inAFlow = toolTest(flow);
 
   /**
    * The test is the editor: it draws every picture asked but the first `refused`, which it says
@@ -3929,14 +3943,35 @@ describe("get_screenshot with saveTo (ADR 0008)", () => {
       })
   );
 
-  inAFlow("with no editor open, fails saying an open editor draws them", () =>
-    Effect.gen(function* () {
-      const alone = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
-      assert.include(textOf(alone), "no editor is open");
-      const fs = yield* FileSystem.FileSystem;
-      const { repo } = yield* ProjectFixture;
-      assert.isFalse(yield* fs.exists(path.join(repo, "exports")));
-    })
+  inAFlow(
+    "with no editor open and no browser to be had, fails saying what to install, and writes nothing",
+    () =>
+      Effect.gen(function* () {
+        const alone = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.include(textOf(alone), "no editor is open");
+        assert.include(textOf(alone), "install Google Chrome or Chromium");
+        const fs = yield* FileSystem.FileSystem;
+        const { repo } = yield* ProjectFixture;
+        assert.isFalse(yield* fs.exists(path.join(repo, "exports")));
+      })
+  );
+
+  toolTest({ ...flow, pictureBrowser: aServersBrowser })(
+    "with no editor open, has the server's own browser draw every page",
+    () =>
+      Effect.gen(function* () {
+        const served = yield* aPicturePage;
+        const answer = yield* callRawTool(GetScreenshot, { saveTo: "exports" });
+        assert.isFalse(
+          answer instanceof McpSchema.CallToolResult && answer.isError
+        );
+        assert.deepStrictEqual(yield* filesIn("exports"), [
+          "01-about@1440.png",
+          "02-home@1440.png",
+          "02-home@390.png",
+        ]);
+        assert.lengthOf(served, 3);
+      })
   );
 });
 

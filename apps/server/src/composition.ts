@@ -4,10 +4,12 @@
  * the same layers with their own (`testing/project.ts`, `testing/threads.ts`).
  *
  * The adapters are the seams that have a second one for tests: how an agent is started and
- * confined (`AgentLauncher`, `AgentSandbox`), and how the designs' changes are heard
- * (`DesignFiles`: a watch of the directory, or only what a test tells it).
+ * confined (`AgentLauncher`, `AgentSandbox`), how the designs' changes are heard
+ * (`DesignFiles`: a watch of the directory, or only what a test tells it), and the browser that
+ * draws pictures while no editor is open (`PictureBrowser`).
  */
 import type { Settings } from "@ultrapaint/contracts/settings";
+import type { FileSystem, Path } from "effect";
 import { Layer } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "./app-log.ts";
@@ -47,6 +49,7 @@ import { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
 import { PagesService } from "./services/pages.ts";
 import { PatternService } from "./services/patterns.ts";
+import { PictureBrowser } from "./services/picture-browser.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
@@ -106,7 +109,21 @@ export interface Adapters<Agents> {
     never,
     ServerConfig | ChildProcessSpawner.ChildProcessSpawner
   >;
+  /** The browser that draws pictures while no editor is open (ADR 0008). */
+  readonly pictureBrowser: PictureBrowserLayer;
 }
+
+/** What the browser that draws pictures is built on. */
+type PictureBrowserLayer = Layer.Layer<
+  PictureBrowser,
+  never,
+  | AppLog
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | ListenPort
+  | Path.Path
+  | ServerConfig
+>;
 
 /** The server's adapters: the sandboxed agent process, and a watch of the designs. */
 export const ServerAdapters = {
@@ -114,6 +131,7 @@ export const ServerAdapters = {
   codeEditor: CodeEditor.layer,
   designFiles: DesignFiles.layer,
   outsideAgents: OutsideAgents.layer,
+  pictureBrowser: PictureBrowser.layer,
 } satisfies Adapters<AgentLauncher | AgentSandbox>;
 
 /** The services of the project the settings describe. */
@@ -182,28 +200,31 @@ export const projectLayer = (
 
 /**
  * The services every other one is built on: the settings, the storage, the log and the events,
- * and the port the server listens on. None of them needs a project.
+ * and the port the server listens on. None of them needs a project. Pictures are drawn by an
+ * open editor, else by `pictureBrowser`.
  */
-export const Foundation = ProfileService.layer.pipe(
-  // What the editor has selected, which the agents outside it may ask for (ADR 0003).
-  Layer.provideMerge(EditorSelection.layer),
-  // Each thread's source page, which its session keeps and the tools read (UP-171).
-  Layer.provideMerge(SourcePages.layer),
-  Layer.provideMerge(SnapshotStore.layer),
-  Layer.provideMerge(Screenshots.layer),
-  // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
-  Layer.provideMerge(RemoteFiles.layer),
-  Layer.provideMerge(SettingsService.layer),
-  // The person's keys: the keychain, or files of their folder (ADR 0028).
-  Layer.provideMerge(SecretStore.layer),
-  // Code sources outside the repository: what a folder is as one, Clone and Locate… (ADR 0028).
-  Layer.provideMerge(CodeSources.layer),
-  Layer.provideMerge(SetupService.layer),
-  Layer.provideMerge(Storage.layer),
-  Layer.provideMerge(AppLog.layer),
-  Layer.provideMerge(EventBus.layer),
-  Layer.provideMerge(ListenPort.layer)
-);
+export const foundation = (pictureBrowser: PictureBrowserLayer) =>
+  ProfileService.layer.pipe(
+    // What the editor has selected, which the agents outside it may ask for (ADR 0003).
+    Layer.provideMerge(EditorSelection.layer),
+    // Each thread's source page, which its session keeps and the tools read (UP-171).
+    Layer.provideMerge(SourcePages.layer),
+    Layer.provideMerge(SnapshotStore.layer),
+    Layer.provideMerge(Screenshots.layer),
+    Layer.provideMerge(pictureBrowser),
+    // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
+    Layer.provideMerge(RemoteFiles.layer),
+    Layer.provideMerge(SettingsService.layer),
+    // The person's keys: the keychain, or files of their folder (ADR 0028).
+    Layer.provideMerge(SecretStore.layer),
+    // Code sources outside the repository: what a folder is as one, Clone and Locate… (ADR 0028).
+    Layer.provideMerge(CodeSources.layer),
+    Layer.provideMerge(SetupService.layer),
+    Layer.provideMerge(Storage.layer),
+    Layer.provideMerge(AppLog.layer),
+    Layer.provideMerge(EventBus.layer),
+    Layer.provideMerge(ListenPort.layer)
+  );
 
 /**
  * The agent threads, on what they are given: the briefing, the slash commands, the launcher
@@ -248,5 +269,5 @@ export const ApplicationLayer = <Agents>(adapters: Adapters<Agents>) =>
         projectLayer(settings, adapters.designFiles)
       )
     ),
-    Layer.provideMerge(Foundation)
+    Layer.provideMerge(foundation(adapters.pictureBrowser))
   );

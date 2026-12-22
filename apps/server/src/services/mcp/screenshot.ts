@@ -20,12 +20,14 @@ import { findNode, findPath } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { McpSchema, Tool } from "effect/ai";
 import { makeWriteAtomic } from "../../atomic-write.ts";
-import { connectHost, ServerConfig } from "../../config.ts";
-import { ListenPort } from "../../listen-port.ts";
 import { readPngText, withPngText } from "../../png-text.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
-import { type ScreenshotFailure, Screenshots } from "../screenshots.ts";
+import {
+  type Picture,
+  type ScreenshotFailure,
+  Screenshots,
+} from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { type Given, makeLookup, type Where } from "./lookup.ts";
 import { makeSourcePageLookup } from "./source-page-lookup.ts";
@@ -77,10 +79,16 @@ export const GetScreenshot = Tool.make("get_screenshot", {
  * The line beside a picture: what it shows, and the images it could not draw (ADR 0008), so a
  * place left empty or grey is not read as the design.
  */
-const whatItShows = (what: string, undrawn: readonly string[]) =>
-  undrawn.length === 0
-    ? what
-    : `${what}\nImages that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`;
+const whatItShows = (what: string, { note, undrawn }: Picture) =>
+  [
+    what,
+    ...(undrawn.length > 0
+      ? [
+          `Images that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`,
+        ]
+      : []),
+    ...(note === undefined ? [] : [note]),
+  ].join("\n");
 
 /** The text chunk an exported PNG is marked with: one without it is never written over. */
 const EXPORTED = "ultrapaint-export";
@@ -107,25 +115,17 @@ export const screenshotTool = Effect.gen(function* () {
     withheldWhy,
   } = yield* makeLookup;
   const sources = yield* makeSourcePageLookup;
-  const { host, webDist } = yield* ServerConfig;
-  const listening = yield* ListenPort;
 
   /**
-   * Why there is no picture, for the agent: with no editor open, where it opens one (UP-122), the
-   * address where this server serves the editor, else the project in the person's Ultrapaint.
+   * Why there is no picture, for the agent: with no editor open and no browser for the server to
+   * draw with, why, and what to install (ADR 0008).
    */
-  const noPicture = Effect.fnUntraced(function* (failure: ScreenshotFailure) {
-    if (failure.noEditor !== true) {
-      return yield* missing(failure.message);
-    }
-    const open =
-      webDist === undefined
-        ? "ask the person to open the project in Ultrapaint"
-        : `open http://${connectHost(host)}:${yield* listening.get}/ in a browser you can drive, or ask the person to`;
-    return yield* missing(
-      `no editor is open to draw it, and pictures are drawn by the editor's preview: ${open}, then ask again, or go on without the picture and say so`
+  const noPicture = (failure: ScreenshotFailure) =>
+    missing(
+      failure.noBrowser === true
+        ? `no editor is open, and the server has no browser to draw it with: ${failure.message}; then ask again, or go on without the picture and say so`
+        : failure.message
     );
-  });
 
   /** A picture the editor draws, or why not, in the agent's words. */
   const pictured = <A>(capture: Effect.Effect<A, ScreenshotFailure>) =>
@@ -270,8 +270,9 @@ export const screenshotTool = Effect.gen(function* () {
 
   /**
    * The screens of the page, or of every page of the canvas, written into `saveTo` (ADR 0008).
-   * A picture that cannot be had fails the call, as it would every other: no editor is open, or
-   * its preview is not drawing. A page the editor could not draw is named, and the rest written.
+   * A picture that cannot be had fails the call, as it would every other: an open editor's
+   * preview is not drawing, or with none open the server has no browser to draw with. A page that
+   * could not be drawn is named, and the rest written.
    * A file of the same name is written over only when it is an export too.
    */
   const save = Effect.fnUntraced(function* (
@@ -301,6 +302,8 @@ export const screenshotTool = Effect.gen(function* () {
         Effect.orElseSucceed(() => false)
       );
     const written: string[] = [];
+    /** What a picture was told beside it: a browser downloaded to draw it. */
+    const notes = new Set<string>();
     // A Fresh round's original is not drawn for its chat (ADR 0021), and named as not drawn.
     const withheldDocs = yield* withheld;
     const isWithheld = (asked: (typeof screens)[number]) =>
@@ -335,6 +338,9 @@ export const screenshotTool = Effect.gen(function* () {
         )
       );
       written.push(paths.relative(file));
+      if (drawn.note !== undefined) {
+        notes.add(drawn.note);
+      }
     }
     const notDrawn = `Not drawn:\n${missed.join("\n")}`;
     if (written.length === 0) {
@@ -343,6 +349,7 @@ export const screenshotTool = Effect.gen(function* () {
     return [
       `Wrote ${written.length} PNG${written.length === 1 ? "" : "s"} at 2×, in the canvas's order:\n${written.join("\n")}`,
       ...(missed.length > 0 ? [notDrawn] : []),
+      ...notes,
     ].join("\n");
   });
 
@@ -369,7 +376,7 @@ export const screenshotTool = Effect.gen(function* () {
             new McpSchema.CallToolResult({
               content: [
                 { data: picture.png, mimeType: "image/png", type: "image" },
-                { text: whatItShows(what, picture.undrawn), type: "text" },
+                { text: whatItShows(what, picture), type: "text" },
               ],
               isError: false,
             })
