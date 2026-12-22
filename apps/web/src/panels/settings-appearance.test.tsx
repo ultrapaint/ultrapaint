@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
+import "../testing/fake-browser.ts";
+import { pressKey } from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, usePreferences } from "../state/preferences.ts";
+import { useTheme } from "../state/theme.ts";
 import { AppearanceSection } from "./settings-appearance.tsx";
 
 (
@@ -23,13 +26,31 @@ describe("Settings › Appearance's Agents at work", () => {
   beforeEach(() => {
     act(() => usePreferences.getState().setAll(DEFAULT_PREFERENCES));
     container = document.createElement("div");
+    document.body.append(container);
+    // fake clock: ui-sdk moves the focus among the choices a frame after a key.
+    vi.useFakeTimers();
     mounted = createRoot(container);
     act(() => mounted.render(<AppearanceSection />));
   });
 
   afterEach(() => {
     act(() => mounted.unmount());
+    container.remove();
+    act(() => useTheme.getState().set("system"));
+    vi.useRealTimers();
     usePreferences.getState().setAll(DEFAULT_PREFERENCES);
+  });
+
+  it("picks a theme with the arrow keys", async () => {
+    const themes = [
+      ...container.querySelectorAll<HTMLElement>(
+        "[aria-label=Theme] [role=radio]"
+      ),
+    ];
+    act(() => themes[0]?.focus());
+    await pressKey("ArrowRight");
+    expect(useTheme.getState().preference).toBe("light");
+    expect(document.activeElement).toBe(themes[1]);
   });
 
   it("sits under Motion", () => {
