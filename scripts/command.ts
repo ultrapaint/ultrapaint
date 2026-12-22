@@ -396,10 +396,12 @@ export const main = (args: readonly string[]): void => {
   const dev = args.includes("--dev");
   const serverArgs = args.filter((arg) => !OWN_FLAGS.has(arg));
   // `ultrapaint new <folder>` writes a design and ends: its output is the answer, as for --help;
-  // `ultrapaint login <url>` too, once the person closes the browser window it opens.
+  // `ultrapaint login <url>` too, once the person closes the browser window it opens, and
+  // `ultrapaint inspect <png> <x,y | id>`, which reads the file and needs no server.
   const informational =
     serverArgs[0] === "new" ||
     serverArgs[0] === "login" ||
+    serverArgs[0] === "inspect" ||
     serverArgs.some((arg) => INFORMATIONAL.has(arg));
   // Asked for by whoever runs the command: the ready line is passed on as it is, and that one
   // opens the editor (the desktop app, over SSH too), not a browser here.

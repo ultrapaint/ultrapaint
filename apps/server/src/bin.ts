@@ -23,6 +23,7 @@ import {
   type StorageTarget,
 } from "./config.ts";
 import { EditorsConnected } from "./editors-connected.ts";
+import { inspectCommand } from "./inspect-command.ts";
 import { mcpCommand } from "./mcp-command.ts";
 import { newCommand } from "./new-command.ts";
 import { liveRun } from "./run-file.ts";
@@ -356,6 +357,8 @@ serve.pipe(
     // `ultrapaint check` and `ultrapaint login`: a build check from a terminal (ADR 0017).
     checkCommand,
     loginCommand,
+    // `ultrapaint inspect <png> <x,y | id>`: the layers of a page's PNG, no server asked (ADR 0008).
+    inspectCommand,
   ]),
   Command.run({ version: VERSION }),
   Effect.provide(NodeServices.layer),
