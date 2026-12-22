@@ -231,7 +231,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
     const tasks = yield* AgentTasks;
     const sync = yield* DesignSystemSyncService;
     const check = yield* makeBuildCheck;
-    const { readable } = yield* makeLookup;
+    const { readable, withheld } = yield* makeLookup;
 
     /** The design an agent named, by the one rule for design targets. */
     const targetOf = Effect.fnUntraced(function* (
@@ -267,7 +267,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
             ...(design._tag === "Page" && { canvas: design.page.canvas }),
           },
           // Asked over MCP: the agent has the tools.
-          { tools: true }
+          { tools: true, withheld: yield* withheld }
         )
         .pipe(
           Effect.map(({ pictures, text }) => ({ pictures, text })),

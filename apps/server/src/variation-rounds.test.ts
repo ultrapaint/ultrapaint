@@ -617,6 +617,33 @@ inProject(
 );
 
 inProject(
+  "a chat given a page's implement task is not given its withheld state",
+  () =>
+    Effect.gen(function* () {
+      const { id: threadId } = yield* Effect.flatMap(ThreadSessions, (t) =>
+        t.create()
+      );
+      const empty = yield* inProjectOf(
+        Effect.flatMap(PagesService, (p) => p.createState(HOME, "Empty"))
+      );
+      const read = Effect.map(
+        callTool(
+          EditorTools,
+          "handoff",
+          { action: "read", target: HOME },
+          threadId
+        ),
+        ({ text }) => text
+      );
+      assert.include(yield* read, empty.id);
+      yield* Effect.flatMap(ThreadStore, (t) =>
+        t.update(threadId, { withheld: [empty.id] })
+      );
+      assert.notInclude(yield* read, empty.id);
+    })
+);
+
+inProject(
   "a fresh round's chat searches past the original, named skipped",
   () =>
     Effect.gen(function* () {

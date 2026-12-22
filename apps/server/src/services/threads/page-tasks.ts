@@ -621,9 +621,12 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
    * design implemented before is given with what changed since, its behaviour notes and its
    * states, a page with its open comments and its pictures; the agent answers those, checks its
    * build of a page against the design until it holds, writes where its code still departs from it
-   * on the page (UP-235), and marks it implemented.
+   * on the page (UP-235), and marks it implemented. A state among the `withheld` is left out.
    */
-  const implement = ({ canvas, extra, target }: ImplementTask) =>
+  const implement = (
+    { canvas, extra, target }: ImplementTask,
+    withheld?: ReadonlySet<string>
+  ) =>
     project.use(
       Effect.gen(function* () {
         const designTargets = yield* DesignTargets;
@@ -647,6 +650,7 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
           comments: yield* designTargets.comments(design),
           extra,
           notes,
+          withheld,
         });
       })
     );
@@ -1135,9 +1139,10 @@ the tokens, so each theme shows it as drawn.
       readonly comments: readonly Note[];
       readonly extra: string | undefined;
       readonly notes: readonly Note[];
+      readonly withheld: ReadonlySet<string> | undefined;
     }
   ) {
-    const { comments, extra, notes } = asked;
+    const { comments, extra, notes, withheld } = asked;
     const { settings } = yield* ProjectPaths;
     const state = yield* Effect.orElseSucceed(
       (yield* DocumentService).get(page.id),
@@ -1148,7 +1153,7 @@ the tokens, so each theme shows it as drawn.
     const styles = designSystem?.typography.styles ?? [];
     const before = yield* since(page.id);
     const states = familyOf(pages, page).filter(
-      (p) => p.state !== undefined && p.id !== page.id
+      (p) => p.state !== undefined && p.id !== page.id && !withheld?.has(p.id)
     );
     const used = usedComponents(state?.root);
     const owned = files.filter((c) => used.has(c.name));
