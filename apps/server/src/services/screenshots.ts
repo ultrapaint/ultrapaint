@@ -4,8 +4,9 @@
  * A picture is drawn by the editor's preview, which draws with the design's look, its components
  * and design system. So a picture is asked of every editor that is open, and the first to draw it
  * answers. An editor that cannot (its preview is not running) says why, and the request fails only
- * once every editor asked has said so. While no editor is open, the server's own browser draws it
- * (`PictureBrowser`), on the editor's picture page, with the same code.
+ * once every editor asked has said so. While no editor is open, the server's own browser draws it,
+ * or the desktop app's hidden window (`PictureBrowser`), on the editor's picture page, with the
+ * same code.
  *
  * An editor that does not answer at all has a preview that is still starting, before any picture
  * was drawn, or one that stopped drawing, after one was. Stopped, it is still asked, so one that
@@ -181,8 +182,6 @@ export class Screenshots extends Context.Service<
       const browser = yield* PictureBrowser;
       const pending = new Map<string, Pending>();
       const editors = yield* SubscriptionRef.make(0);
-      /** Picture pages listening: the server's browser's, once it opened it. */
-      const drawers = yield* SubscriptionRef.make(0);
       const toDraw = yield* Effect.acquireRelease(
         PubSub.unbounded<ScreenshotRequest>(),
         PubSub.shutdown
@@ -208,8 +207,8 @@ export class Screenshots extends Context.Service<
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(toDraw);
           yield* Effect.acquireRelease(
-            SubscriptionRef.update(drawers, (n) => n + 1),
-            () => SubscriptionRef.update(drawers, (n) => n - 1)
+            SubscriptionRef.update(browser.pages, (n) => n + 1),
+            () => SubscriptionRef.update(browser.pages, (n) => n - 1)
           );
           return Stream.fromSubscription(subscription);
         })
@@ -255,14 +254,14 @@ export class Screenshots extends Context.Service<
                   })
                 ),
             });
-        const opened = SubscriptionRef.changes(drawers).pipe(
+        const opened = SubscriptionRef.changes(browser.pages).pipe(
           Stream.filter((n) => n > 0),
           Stream.take(1),
           Stream.runDrain,
           within(OPENING_SECONDS, "open its picture page")
         );
         const drawn = Effect.andThen(opened, () =>
-          Effect.flatMap(SubscriptionRef.get(drawers), (count) =>
+          Effect.flatMap(SubscriptionRef.get(browser.pages), (count) =>
             firstPicture(request, count, (asked) =>
               PubSub.publish(toDraw, asked)
             )

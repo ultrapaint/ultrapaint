@@ -200,6 +200,12 @@ export class ServerConfig extends Context.Service<
     readonly keychain: KeychainTool | null;
     /** Whether agents are given the editor's own MCP server to call. */
     readonly mcp: boolean;
+    /**
+     * Whether the desktop app, which reads this server's stdout, opens a hidden window for it to
+     * draw pictures in while no editor is open, in place of a browser (`--picture-window`, ADR
+     * 0008). Not over SSH, where the app is on another machine.
+     */
+    readonly pictureWindow: boolean;
     /** The port asked for; with 0 the system picks one, which `ListenPort` says once known. */
     readonly port: number;
     /**
@@ -250,6 +256,7 @@ export class ServerConfig extends Context.Service<
         host: "127.0.0.1",
         keychain: null,
         mcp: false,
+        pictureWindow: false,
         port: 0,
         readyJson: false,
         storage: { mode: "ephemeral" },

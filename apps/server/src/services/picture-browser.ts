@@ -8,10 +8,19 @@
  * runtime is. It is started for the first picture, kept open while pictures are drawn, and
  * stopped a quiet minute after the last one, and with the server, through the handle that
  * started it.
+ *
+ * Started by the desktop app, the server asks the app for a hidden window of its own instead, on
+ * the same page and for as long: no browser of the person's is started and none is downloaded.
+ * Only when that window does not open does the server start its own.
  */
 import { createHash } from "node:crypto";
 import {
+  type PictureWindowRequest,
+  pictureWindowLine,
+} from "@ultrapaint/contracts/picture-window";
+import {
   Clock,
+  Console,
   Context,
   Deferred,
   Duration,
@@ -20,11 +29,13 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Option,
   Path,
   Schema,
   Scope,
   Semaphore,
   Stream,
+  SubscriptionRef,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../app-log.ts";
@@ -55,6 +66,11 @@ export type LaunchBrowser = Effect.Effect<
 
 /** How long the browser stays open after the last picture it drew. */
 export const QUIET = Duration.minutes(1);
+
+/** How long the desktop app's window is waited for: Vite's first page is slow under `--dev`. */
+const WINDOW_SECONDS = 20;
+/** How long a window let go may take to leave, so that it is not taken for the next one. */
+const LEAVING = Duration.seconds(3);
 
 /** What the person installs where no browser can be had. */
 const INSTALL = "install Google Chrome or Chromium";
@@ -534,6 +550,76 @@ const launchHere = Effect.gen(function* () {
   });
 });
 
+/**
+ * The desktop app's hidden window, asked for on stdout, else the browser `own` starts when the
+ * window does not open. The app does not answer: the window is there once its picture page listens
+ * to the server, and gone once it no longer does.
+ */
+const inWindow = Effect.fnUntraced(function* (
+  own: LaunchBrowser,
+  pages: SubscriptionRef.SubscriptionRef<number>
+) {
+  const log = yield* AppLog;
+  const ask = (pictureWindow: PictureWindowRequest["pictureWindow"]) =>
+    Console.log(pictureWindowLine({ pictureWindow }));
+  const until = (there: boolean) =>
+    SubscriptionRef.changes(pages).pipe(
+      Stream.filter((n) => n > 0 === there),
+      Stream.take(1),
+      Stream.runDrain
+    );
+  const letGo = Effect.andThen(
+    ask("close"),
+    Effect.timeoutOption(until(false), LEAVING)
+  );
+
+  const window = Effect.gen(function* () {
+    // One an earlier run of this server left, killed before it could let it go.
+    if ((yield* SubscriptionRef.get(pages)) > 0) {
+      yield* letGo;
+    }
+    yield* Effect.acquireRelease(ask("open"), () => letGo);
+    yield* until(true);
+    yield* log.log(
+      "server",
+      "info",
+      "the desktop app opened a hidden window to draw pictures while no editor is open"
+    );
+    return {
+      stopped: Effect.andThen(
+        until(false),
+        Effect.fail(
+          new BrowserUnavailable({
+            message:
+              "the desktop app's window for pictures closed before it drew this one: ask for it again",
+          })
+        )
+      ),
+    } satisfies HeldBrowser;
+  });
+
+  const launch: LaunchBrowser = Effect.gen(function* () {
+    const scope = yield* Scope.fork(yield* Effect.scope);
+    const opened = yield* window.pipe(
+      Scope.provide(scope),
+      Effect.timeoutOption(Duration.seconds(WINDOW_SECONDS))
+    );
+    if (Option.isSome(opened)) {
+      return opened.value;
+    }
+    yield* Scope.close(scope, Exit.void);
+    const why = `the desktop app's window for pictures did not open in ${WINDOW_SECONDS} seconds`;
+    yield* log.log("server", "warn", `${why}: the server starts a browser`);
+    return yield* own.pipe(
+      Effect.mapError(
+        ({ message }) =>
+          new BrowserUnavailable({ message: `${why}, and ${message}` })
+      )
+    );
+  });
+  return launch;
+});
+
 export class PictureBrowser extends Context.Service<
   PictureBrowser,
   {
@@ -542,10 +628,15 @@ export class PictureBrowser extends Context.Service<
      * scope is: a quiet minute after the last hold is let go, it is stopped.
      */
     readonly hold: Effect.Effect<HeldBrowser, BrowserUnavailable, Scope.Scope>;
+    /** How many picture pages listen for requests: the browser's, once it opened it. */
+    readonly pages: SubscriptionRef.SubscriptionRef<number>;
   }
 >()("ultrapaint/server/PictureBrowser") {
-  /** The service, on what starts a browser. */
-  static readonly make = Effect.fnUntraced(function* (launch: LaunchBrowser) {
+  /** The service, on what starts a browser, and the picture pages listening. */
+  static readonly make = Effect.fnUntraced(function* (
+    launch: LaunchBrowser,
+    pages: SubscriptionRef.SubscriptionRef<number>
+  ) {
     const served = yield* Effect.scope;
     const lock = yield* Semaphore.make(1);
     /** The browser running, in a scope of its own that stopping it closes. */
@@ -656,17 +747,37 @@ export class PictureBrowser extends Context.Service<
         )
     );
 
-    return PictureBrowser.of({ hold });
+    return PictureBrowser.of({ hold, pages });
   });
 
-  /** The service on a browser started by `launch`: a test's. */
+  /** The service on a browser started by `launch`. */
   static readonly layerWith = (launch: LaunchBrowser) =>
-    Layer.effect(PictureBrowser, PictureBrowser.make(launch));
+    Layer.effect(
+      PictureBrowser,
+      Effect.flatMap(SubscriptionRef.make(0), (pages) =>
+        PictureBrowser.make(launch, pages)
+      )
+    );
 
-  /** The browser on this machine. */
-  static readonly layer = Layer.effect(
-    PictureBrowser,
-    Effect.flatMap(launchHere, PictureBrowser.make)
+  /** The service on the desktop app's window, else on a browser started by `own`. */
+  static readonly layerInWindow = (own: LaunchBrowser) =>
+    Layer.effect(
+      PictureBrowser,
+      Effect.gen(function* () {
+        const pages = yield* SubscriptionRef.make(0);
+        return yield* PictureBrowser.make(yield* inWindow(own, pages), pages);
+      })
+    );
+
+  /** The app's window where the desktop app offers one, else the browser on this machine. */
+  static readonly layer = Layer.unwrap(
+    Effect.gen(function* () {
+      const { pictureWindow } = yield* ServerConfig;
+      const own = yield* launchHere;
+      return pictureWindow
+        ? PictureBrowser.layerInWindow(own)
+        : PictureBrowser.layerWith(own);
+    })
   );
 
   /** No browser at all: a test that draws with an editor or not at all. */
