@@ -9,6 +9,19 @@
     "rules": {
       "nursery": {
         "useReactCompiler": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["@base-ui/**", "@floating-ui/**", "sonner"],
+                "message": "Ultrapaint is built on ui-sdk alone (ADR 0023): use its component, popup or toast."
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -83,7 +96,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@base-ui/**", "sonner"],
+                    "group": ["@base-ui/**", "@floating-ui/**", "sonner"],
                     "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
                   },
                   {
@@ -116,7 +129,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@base-ui/**", "sonner"],
+                    "group": ["@base-ui/**", "@floating-ui/**", "sonner"],
                     "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
                   },
                   {
@@ -143,7 +156,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@base-ui/**", "sonner"],
+                    "group": ["@base-ui/**", "@floating-ui/**", "sonner"],
                     "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
                   }
                 ]
