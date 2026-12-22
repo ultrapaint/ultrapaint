@@ -32,8 +32,9 @@ rest: the pages and their routes, a component's props, variants and slots, the c
 canvas (a big page as an outline first, then a part at a time). It can add and rename pages through
 it, answer a comment where it was left, say which page it is working on so you can watch it, and
 take a screenshot of a page or a node to check its own work. Screenshots are drawn by the editor's
-preview, or, with no editor open, by a browser the server starts on its own: your Chrome or
-Chromium, or a headless Chrome it downloads once. It can also ask which layers are at a point of the
+preview. With no editor open, a hidden window of the desktop app draws them, or, without the app, a
+browser the server starts on its own: your Chrome or Chromium, or a headless Chrome it downloads
+once. It can also ask which layers are at a point of the
 last screenshot it took, with their tokens, so it finds the node it sees without reading the page.
 When a decision is yours it asks you on a card
 in the chat, and waits for your answers in the same turn; you can also decline. Any MCP server the

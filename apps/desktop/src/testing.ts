@@ -213,6 +213,14 @@ export const fakeShell = (recorded: Recorded) =>
           recordEvent(recorded, `show ${path}`);
           return Option.none();
         }),
+      openPictureWindow: (url) =>
+        Effect.asVoid(
+          Effect.acquireRelease(
+            Effect.sync(() => recordEvent(recorded, `open window ${url}`)),
+            () =>
+              Effect.sync(() => recordEvent(recorded, `close window ${url}`))
+          )
+        ),
       pickFile: (title) =>
         Effect.sync(() => {
           recorded.pickers.push(title);
@@ -223,14 +231,6 @@ export const fakeShell = (recorded: Recorded) =>
           recorded.pickers.push(title);
           return Option.fromNullishOr(recorded.picks.shift());
         }),
-      pictureWindow: (url) =>
-        Effect.asVoid(
-          Effect.acquireRelease(
-            Effect.sync(() => recordEvent(recorded, `open window ${url}`)),
-            () =>
-              Effect.sync(() => recordEvent(recorded, `close window ${url}`))
-          )
-        ),
       revealPath: (path) =>
         Effect.sync(() => recordEvent(recorded, `reveal ${path}`)),
       show: (project) => Effect.sync(() => recorded.shown.push(project)),

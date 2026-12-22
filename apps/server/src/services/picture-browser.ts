@@ -1,5 +1,5 @@
 /**
- * The server's own browser, which draws the pictures agents ask for while no editor is open
+ * The server's browser, which draws the pictures agents ask for while no editor is open
  * (ADR 0008). It shows the editor's picture page, which draws each picture with the code an
  * editor draws with, so a picture is the same whoever draws it.
  *
@@ -9,7 +9,7 @@
  * stopped a quiet minute after the last one, and with the server, through the handle that
  * started it.
  *
- * Started by the desktop app, the server asks the app for a hidden window of its own instead, on
+ * Started by the desktop app, the server asks the app for its picture window instead, hidden, on
  * the same page and for as long: no browser of the person's is started and none is downloaded.
  * Only when that window does not open does the server start its own.
  */
@@ -141,8 +141,8 @@ const downloadUrl = ({ platform }: BrowserDownload) =>
 
 /** How long the download may take: a slow connection still brings 130 MB. */
 const DOWNLOAD_MINUTES = 15;
-/** How long a download that failed is not tried again. */
-const RETRY_DOWNLOAD = Duration.minutes(5);
+/** How long a download that failed, or a window that did not open, is not tried again. */
+const RETRY = Duration.minutes(5);
 
 /** The system the server runs on, as Node names it. */
 export interface BrowserSystem {
@@ -429,7 +429,7 @@ export const findBrowserHere = Effect.gen(function* () {
     folder: string
   ) {
     const now = yield* Clock.currentTimeMillis;
-    if (refused && now - refused.at < Duration.toMillis(RETRY_DOWNLOAD)) {
+    if (refused && now - refused.at < Duration.toMillis(RETRY)) {
       return yield* refused.why;
     }
     yield* downloadInto(wanted, folder).pipe(
@@ -550,8 +550,19 @@ const launchHere = Effect.gen(function* () {
   });
 });
 
+/** Waits until a picture page listens, or until none does. */
+export const untilListening = (
+  pages: SubscriptionRef.SubscriptionRef<number>,
+  there: boolean
+) =>
+  SubscriptionRef.changes(pages).pipe(
+    Stream.filter((n) => n > 0 === there),
+    Stream.take(1),
+    Stream.runDrain
+  );
+
 /**
- * The desktop app's hidden window, asked for on stdout, else the browser `own` starts when the
+ * The desktop app's picture window, asked for on stdout, else the browser `own` starts when the
  * window does not open. The app does not answer: the window is there once its picture page listens
  * to the server, and gone once it no longer does.
  */
@@ -562,54 +573,53 @@ const inWindow = Effect.fnUntraced(function* (
   const log = yield* AppLog;
   const ask = (pictureWindow: PictureWindowRequest["pictureWindow"]) =>
     Console.log(pictureWindowLine({ pictureWindow }));
-  const until = (there: boolean) =>
-    SubscriptionRef.changes(pages).pipe(
-      Stream.filter((n) => n > 0 === there),
-      Stream.take(1),
-      Stream.runDrain
-    );
   const letGo = Effect.andThen(
     ask("close"),
-    Effect.timeoutOption(until(false), LEAVING)
+    Effect.timeoutOption(untilListening(pages, false), LEAVING)
   );
 
+  // One an earlier run of this server left, killed before it could let it go (`tsx watch`).
+  yield* ask("close");
+
   const window = Effect.gen(function* () {
-    // One an earlier run of this server left, killed before it could let it go.
-    if ((yield* SubscriptionRef.get(pages)) > 0) {
-      yield* letGo;
-    }
     yield* Effect.acquireRelease(ask("open"), () => letGo);
-    yield* until(true);
+    yield* untilListening(pages, true);
     yield* log.log(
       "server",
       "info",
-      "the desktop app opened a hidden window to draw pictures while no editor is open"
+      "the desktop app opened its picture window, as no editor is open"
     );
     return {
       stopped: Effect.andThen(
-        until(false),
+        untilListening(pages, false),
         Effect.fail(
           new BrowserUnavailable({
             message:
-              "the desktop app's window for pictures closed before it drew this one: ask for it again",
+              "the desktop app's picture window closed before it drew this one: ask for it again",
           })
         )
       ),
     } satisfies HeldBrowser;
   });
 
+  const why = `the desktop app's picture window did not open in ${WINDOW_SECONDS} seconds`;
+  /** When it last did not open: it is not asked for again for a while, each picture waiting. */
+  let unopened: number | undefined;
   const launch: LaunchBrowser = Effect.gen(function* () {
-    const scope = yield* Scope.fork(yield* Effect.scope);
-    const opened = yield* window.pipe(
-      Scope.provide(scope),
-      Effect.timeoutOption(Duration.seconds(WINDOW_SECONDS))
-    );
-    if (Option.isSome(opened)) {
-      return opened.value;
+    const now = yield* Clock.currentTimeMillis;
+    if (unopened === undefined || now - unopened >= Duration.toMillis(RETRY)) {
+      const scope = yield* Scope.fork(yield* Effect.scope);
+      const opened = yield* window.pipe(
+        Scope.provide(scope),
+        Effect.timeoutOption(Duration.seconds(WINDOW_SECONDS))
+      );
+      if (Option.isSome(opened)) {
+        return opened.value;
+      }
+      yield* Scope.close(scope, Exit.void);
+      unopened = yield* Clock.currentTimeMillis;
+      yield* log.log("server", "warn", `${why}: the server starts a browser`);
     }
-    yield* Scope.close(scope, Exit.void);
-    const why = `the desktop app's window for pictures did not open in ${WINDOW_SECONDS} seconds`;
-    yield* log.log("server", "warn", `${why}: the server starts a browser`);
     return yield* own.pipe(
       Effect.mapError(
         ({ message }) =>
@@ -624,11 +634,11 @@ export class PictureBrowser extends Context.Service<
   PictureBrowser,
   {
     /**
-     * The browser on the picture page, started when it is not running, and kept open while the
-     * scope is: a quiet minute after the last hold is let go, it is stopped.
+     * The browser on the picture page, or the picture window in its place: started when it is not
+     * running, and kept open while the scope is: a quiet minute after the last hold is let go, it is stopped.
      */
     readonly hold: Effect.Effect<HeldBrowser, BrowserUnavailable, Scope.Scope>;
-    /** How many picture pages listen for requests: the browser's, once it opened it. */
+    /** How many picture pages listen for requests: the browser's or the window's, once open. */
     readonly pages: SubscriptionRef.SubscriptionRef<number>;
   }
 >()("ultrapaint/server/PictureBrowser") {

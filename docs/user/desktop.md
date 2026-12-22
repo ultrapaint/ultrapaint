@@ -4,7 +4,9 @@ The same editor in a window of its own, with a list of projects and a switcher i
 the project's name ([ADR 0005](../adr/0005-a-command-in-the-repository-and-a-desktop-app-around-it.md)). It starts each project's server
 itself and brings the agents' adapters with it, so the editor needs no Node.js of yours. It finds
 `claude` and `codex` on the `PATH` your login shell has. A project whose server the command
-already runs is opened in it, and left running.
+already runs is opened in it, and left running. While a project's editor is not open, the pictures
+its agents ask for are drawn in a hidden window of the app's own, so the app needs no browser of
+yours for them; a server that ran already draws them with its own.
 
 Node.js 22.12 or newer is needed only to make a new application (Sync's **Start an
 application…**, or `ultrapaint new` with code): its packages are installed and it runs with it.

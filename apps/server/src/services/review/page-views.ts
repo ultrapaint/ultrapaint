@@ -1,7 +1,7 @@
 /**
  * The pages as a review model is shown them (ADR 0020): each page's design document, and its
  * picture as the editor draws it at its frame's size (as `get_screenshot` draws a page). An open
- * editor draws the pictures, else the server's own browser (ADR 0008): a page neither could draw
+ * editor draws the pictures, else the server's browser (ADR 0008): a page neither could draw
  * goes without one, and the review says why. Beside them, for the designer and never for the reviewers (ADR 0020), what
  * the checks measured: the values its document sets by hand where the design system has a token,
  * and what the editor measured on the page it drew, when it could, on what the turns changed

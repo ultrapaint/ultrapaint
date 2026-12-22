@@ -166,8 +166,8 @@ describe("the browser the server draws with", () => {
 });
 
 /**
- * A browser that starts at once and runs until it is stopped, or `crash` stops it; `gone` is
- * done once the last one started is put away.
+ * A browser that starts at once and runs until it is stopped, or `crash` stops it; for the last
+ * one started, `watched` is done once its stopping is waited for, and `gone` once it is put away.
  */
 const aFakeBrowser = Effect.gen(function* () {
   const started = yield* Ref.make(0);
@@ -176,6 +176,7 @@ const aFakeBrowser = Effect.gen(function* () {
     yield* Deferred.make<never, BrowserUnavailable>()
   );
   const gone = yield* Ref.make(yield* Deferred.make<void>());
+  const watched = yield* Ref.make(yield* Deferred.make<void>());
   const launch = Effect.gen(function* () {
     yield* Ref.update(started, (n) => n + 1);
     const putAway = yield* Deferred.make<void>();
@@ -188,9 +189,16 @@ const aFakeBrowser = Effect.gen(function* () {
     );
     const crashed = yield* Deferred.make<never, BrowserUnavailable>();
     yield* Ref.set(crash, crashed);
-    return { stopped: Deferred.await(crashed) };
+    const waitedFor = yield* Deferred.make<void>();
+    yield* Ref.set(watched, waitedFor);
+    return {
+      stopped: Effect.andThen(
+        Deferred.succeed(waitedFor, undefined),
+        Deferred.await(crashed)
+      ),
+    };
   });
-  return { crash, gone, launch, started, stopped };
+  return { crash, gone, launch, started, stopped, watched };
 });
 
 /** Holds the browser for as long as it takes, then lets it go. */
@@ -255,13 +263,12 @@ describe("the server's browser", () => {
       const fake = yield* aFakeBrowser;
       yield* Effect.gen(function* () {
         yield* draws;
-        // Its watching, forked as it started, is under way before it crashes.
-        yield* Effect.yieldNow;
+        yield* Deferred.await(yield* Ref.get(fake.watched));
         yield* Deferred.fail(
           yield* Ref.get(fake.crash),
           new BrowserUnavailable({ message: "it crashed" })
         );
-        yield* Effect.yieldNow;
+        yield* Deferred.await(yield* Ref.get(fake.gone));
         assert.strictEqual(yield* Ref.get(fake.stopped), 1);
       }).pipe(Effect.provide(PictureBrowser.layerWith(fake.launch)));
     })
@@ -304,9 +311,11 @@ describe("the server's browser", () => {
 /**
  * The desktop app at the other end of the server's stdout: it opens a window for each request
  * while `opens` holds, whose picture page connects to the server, and closes it when told to.
- * `asked` is what the server asked for, in order, and `letGo` is done once it lets a window go.
+ * `atStart` is what the server asked for as it started, `asked` what it did since, in order, and
+ * `letGo` is done once it lets a window go.
  */
 const anApp = (opens = true) => {
+  const atStart: PictureWindowRequest["pictureWindow"][] = [];
   const asked: PictureWindowRequest["pictureWindow"][] = [];
   const letGo = Deferred.makeUnsafe<void>();
   let pages: SubscriptionRef.SubscriptionRef<number> | undefined;
@@ -318,8 +327,12 @@ const anApp = (opens = true) => {
         return;
       }
       const { pictureWindow } = request.value;
+      if (!pages) {
+        atStart.push(pictureWindow);
+        return;
+      }
       asked.push(pictureWindow);
-      if (pages && opens) {
+      if (opens) {
         Effect.runSync(
           SubscriptionRef.set(pages, pictureWindow === "open" ? 1 : 0)
         );
@@ -350,10 +363,10 @@ const anApp = (opens = true) => {
         ),
         Effect.provideService(Console.Console, console)
       );
-  return { asked, letGo, loseWindow, serves };
+  return { asked, atStart, letGo, loseWindow, serves };
 };
 
-describe("the desktop app's window", () => {
+describe("the desktop app's picture window", () => {
   it.effect(
     "draws in place of the server's browser, and is let go a quiet minute after the last picture",
     () =>
@@ -420,8 +433,18 @@ describe("the desktop app's window", () => {
         const { message } = yield* Fiber.join(drawing);
         assert.strictEqual(
           message,
-          "the desktop app's window for pictures did not open in 20 seconds, and no browser was found"
+          "the desktop app's picture window did not open in 20 seconds, and no browser was found"
         );
+        // Not waited for again by each picture asked meanwhile, then tried again.
+        assert.strictEqual((yield* Effect.flip(draws)).message, message);
+        assert.deepStrictEqual(app.asked, ["open", "close"]);
+        yield* TestClock.adjust("5 minutes");
+        const again = yield* Effect.forkChild(Effect.flip(draws), {
+          startImmediately: true,
+        });
+        yield* TestClock.adjust("20 seconds");
+        yield* Fiber.join(again);
+        assert.deepStrictEqual(app.asked, ["open", "close", "open", "close"]);
       }).pipe(app.serves(refused));
     })
   );
@@ -444,7 +467,7 @@ describe("the desktop app's window", () => {
           );
           assert.strictEqual(
             message,
-            "the desktop app's window for pictures closed before it drew this one: ask for it again"
+            "the desktop app's picture window closed before it drew this one: ask for it again"
           );
           yield* Deferred.await(app.letGo);
           yield* draws;
@@ -454,16 +477,13 @@ describe("the desktop app's window", () => {
   );
 
   it.effect(
-    "left by a server that was killed is let go before another is asked for",
+    "left by a run of the server that was killed is let go as the next starts",
     () =>
       Effect.gen(function* () {
         const app = anApp();
-        yield* Effect.gen(function* () {
-          const { pages } = yield* PictureBrowser;
-          yield* SubscriptionRef.set(pages, 1);
-          yield* draws;
-          assert.deepStrictEqual(app.asked, ["close", "open"]);
-        }).pipe(app.serves((yield* aFakeBrowser).launch));
+        yield* Effect.void.pipe(app.serves((yield* aFakeBrowser).launch));
+        assert.deepStrictEqual(app.atStart, ["close"]);
+        assert.deepStrictEqual(app.asked, []);
       })
   );
 });

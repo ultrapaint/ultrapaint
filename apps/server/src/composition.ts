@@ -5,8 +5,8 @@
  *
  * The adapters are the seams that have a second one for tests: how an agent is started and
  * confined (`AgentLauncher`, `AgentSandbox`), how the designs' changes are heard
- * (`DesignFiles`: a watch of the directory, or only what a test tells it), and the browser that
- * draws pictures while no editor is open (`PictureBrowser`).
+ * (`DesignFiles`: a watch of the directory, or only what a test tells it), and the browser or
+ * window that draws pictures while no editor is open (`PictureBrowser`).
  */
 import type { Settings } from "@ultrapaint/contracts/settings";
 import type { FileSystem, Path } from "effect";

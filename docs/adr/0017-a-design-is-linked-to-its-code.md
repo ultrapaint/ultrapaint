@@ -86,7 +86,7 @@ would build from instead of the design.
 
 `handoff`'s `check` takes a page (its route, file or link) and the address the build runs at, and
 `ultrapaint check <link> --url <url> [--width …] [--theme …]` asks the same of the project's server
-from a terminal or a CI job. The editor draws the page (with no editor open, the server's own
+from a terminal or a CI job. The editor draws the page (with no editor open, the server's
 browser does, ADR 0008); a second browser of the server's opens the build at the frame's width
 and theme and at each view's (a dark theme reaching it as a dark colour scheme, the one thing a
 build can be asked for), waits for its faces, and records every element it shows (box,

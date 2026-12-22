@@ -3640,7 +3640,7 @@ describe("get_screenshot", () => {
   );
 
   toolTest({ pictureBrowser: aServersBrowser })(
-    "with no editor open, has the server's own browser draw it",
+    "with no editor open, has the server's browser draw it",
     () =>
       Effect.gen(function* () {
         const served = yield* aPicturePage;
@@ -3999,7 +3999,7 @@ describe("get_screenshot with saveTo (ADR 0008)", () => {
   );
 
   toolTest({ ...flow, pictureBrowser: aServersBrowser })(
-    "with no editor open, has the server's own browser draw every page",
+    "with no editor open, has the server's browser draw every page",
     () =>
       Effect.gen(function* () {
         const served = yield* aPicturePage;

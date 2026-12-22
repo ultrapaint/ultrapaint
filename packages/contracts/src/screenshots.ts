@@ -10,14 +10,14 @@ import { RenderMode } from "./preview.ts";
 export const REMOTE_FILE_ROUTE = "/api/remote-file";
 
 /**
- * The query the picture page's socket carries (`/ws?pictures`, ADR 0008): the server's own
+ * The query the picture page's socket carries (`/ws?pictures`, ADR 0008): the server's
  * browser draws there while no editor is open, and the server counts it as no editor.
  */
 export const PICTURE_SOCKET = "pictures";
 
 /**
  * A picture an agent asked for, drawn with the preview: by the editors that are open, the first
- * that manages answering, or by the server's own browser when none is (ADR 0008).
+ * that manages answering, or by the server's browser when none is (ADR 0008).
  */
 export const ScreenshotRequest = Schema.Struct({
   /** Canvas whose own assets relative image paths are looked for in first. */

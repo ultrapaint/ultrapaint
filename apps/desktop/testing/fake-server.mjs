@@ -5,7 +5,8 @@
  *   ready   prints a log line, then a ready line, and stays until it is stopped
  *   silent  says why on stderr and exits without a ready line
  *   draws   as `ready`, asking for a window for pictures before and after its ready line; each
- *           request of its `/ask/<open|close>` asks again, and `/exit` ends it
+ *           request of its `/ask/<open|close>` asks again, `/read` answers once all it wrote was
+ *           read, and `/exit` ends it
  *   attached  as `draws`, its ready line that of a server running already
  *   chatty  as `ready`, then writes more on stdout than a pipe holds; its `/api/health` answers
  *           once all of it was read, with one agent at work
@@ -39,6 +40,14 @@ const token = "fake-token";
 let port = 4999;
 const draws = ["draws", "attached"].includes(process.env.FAKE_SERVER);
 const ask = (pictureWindow) => console.log(JSON.stringify({ pictureWindow }));
+/** Writes more than a pipe holds; done once it was read, and all before it. */
+const more = () =>
+  new Promise((resolve) =>
+    process.stdout.write(
+      "a line after the ready line\n".repeat(40_000),
+      resolve
+    )
+  );
 /** Done once what was written after the ready line was read. */
 let read = Promise.resolve();
 if (process.env.FAKE_SERVER === "chatty") {
@@ -52,9 +61,14 @@ if (process.env.FAKE_SERVER === "chatty") {
 }
 
 if (draws) {
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     if (request.url === "/exit") {
       process.exit(0);
+    }
+    if (request.url === "/read") {
+      await more();
+      response.end();
+      return;
     }
     ask(request.url.split("/").at(-1));
     response.end();
@@ -75,11 +89,6 @@ console.log(
   })
 );
 if (process.env.FAKE_SERVER === "chatty") {
-  read = new Promise((resolve) =>
-    process.stdout.write(
-      "a line after the ready line\n".repeat(40_000),
-      resolve
-    )
-  );
+  read = more();
 }
 setInterval(() => undefined, 1000);

@@ -926,14 +926,15 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`Screenshots`, `PreviewState`): still asked, but waited for 5 seconds, not 30, and the agent
   told to have the person reload the editor, until a picture is drawn again. Before its first
   picture it is _starting_, and an unanswered request says it may be.
-- **Server's browser**: the browser the server starts to draw pictures while no editor is open
-  (ADR 0008, `PictureBrowser`). It is the person's Chrome, Chromium or Edge, else a pinned
+- **Server's browser**: the browser the server holds to draw pictures while no editor is open
+  (ADR 0008, `PictureBrowser`): the **picture window** when the desktop app started the server, else
+  one the server starts, _the server's own_. Its own is the person's Chrome, Chromium or Edge, else a pinned
   headless Chrome downloaded once into `~/.cache/ultrapaint/browsers`. It shows the **picture
   page** (`picture.html`, `servePictures`), which draws with an editor's code and is no editor
   (`/ws?pictures`). It stops a quiet minute after the last picture. _Avoid_ "headless editor": the
   page has no editor in it.
 - **Picture window**: the hidden window the desktop app opens on the picture page for a server it
-  started, in place of the server's browser (ADR 0008, `openPictureWindow`, `Shell.pictureWindow`).
+  started, in place of a browser of the server's own (ADR 0008, `Shell.openPictureWindow`).
   The server asks for it, and lets it go, with a line on its stdout (`PictureWindowRequest`).
 - **Undrawn image**: an image a picture could not have (ADR 0008, `undrawn`): a mask or a
   fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
