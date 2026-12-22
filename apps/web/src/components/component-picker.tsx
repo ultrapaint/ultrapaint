@@ -91,7 +91,7 @@ const PickerBody = ({ request }: { request: PickRequest }) => {
           placeholder="Search components…"
           spellCheck={false}
         />
-        <CommandEmpty className="py-8">
+        <CommandEmpty className="not-empty:py-8">
           No components match “{query.trim()}”
         </CommandEmpty>
         <CommandList className="max-h-[min(50vh,22rem)]">
