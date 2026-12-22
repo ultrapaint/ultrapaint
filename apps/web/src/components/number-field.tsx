@@ -2,7 +2,7 @@
  * A number typed, stepped or scrubbed (ADR 0012), for values tuned by feel where a slider cannot
  * land on 0.1 or exactly 20, on ui-sdk's number input: the value is typed and committed with Enter
  * or on leaving; ↑ and ↓ step it by `step`, with Shift by ten steps and with Alt by the fine one;
- * its label, dragged sideways, scrubs it a step a pixel. A key held or a scrub is committed once,
+ * its label, where it has one, dragged sideways, scrubs it a step a pixel. A key held or a scrub is committed once,
  * when let go. Empty, it shows what it is when unset (`placeholder`), and an emptied field unsets
  * it when `optional`.
  */
@@ -72,6 +72,7 @@ export const NumberField = ({
   onCommit,
   optional = false,
   placeholder,
+  precision,
   step = 1,
   suffix,
   title,
@@ -80,16 +81,18 @@ export const NumberField = ({
   className?: string;
   /** Off: nothing typed or scrubbed; `title` says why. */
   disabled?: boolean;
-  /** The Alt step and the precision a value is kept at; a tenth of `step` when absent. */
+  /** The Alt step; a tenth of `step` when absent. */
   fine?: number;
-  /** The scrub handle before the value: a letter or an icon. */
-  label: React.ReactNode;
+  /** The scrub handle before the value: a letter or an icon. None, and it is typed or stepped. */
+  label?: React.ReactNode;
   max?: number;
   min?: number;
   onCommit: (value: number | undefined) => void;
   /** Emptied, it unsets the value rather than refusing. */
   optional?: boolean;
   placeholder?: string;
+  /** The finest decimal a value is kept at; the Alt step's when absent. */
+  precision?: number;
   step?: number;
   /** The unit after the value: ms, °. */
   suffix?: string;
@@ -98,16 +101,16 @@ export const NumberField = ({
   value: number | undefined;
 }) => {
   const finest = fine ?? step / 10;
-  const bounds = { fine: finest, max, min };
+  const kept = precision ?? finest;
+  const bounds = { fine: kept, max, min };
   // ui-sdk steps along a grid it also rounds a typed value to. Its grid is the finest decimal, so a
   // typed 13 stays 13 in a field that steps by 10, and each of its steps is one of ours (`stepped`).
   const grid =
-    10 **
-    -Math.max(decimalsOf(finest), min === undefined ? 0 : decimalsOf(min));
-  const kept = value ?? null;
+    10 ** -Math.max(decimalsOf(kept), min === undefined ? 0 : decimalsOf(min));
+  const saved = value ?? null;
   /** The value while it is typed, stepped or scrubbed; undefined at rest. */
   const [live, setLive] = useState<number | null>();
-  const shown = live === undefined ? kept : live;
+  const shown = live === undefined ? saved : live;
   /** While Escape leaves the field: what is typed is not taken. */
   const dropping = useRef<boolean>(false);
 
@@ -138,7 +141,7 @@ export const NumberField = ({
     }
     const steps = reason === "scrub" || reason === "step-key";
     const to = steps && next !== null ? stepped(next, reason, event) : next;
-    const show = () => setLive(to === kept ? undefined : to);
+    const show = () => setLive(to === saved ? undefined : to);
     // Its last move and its end can come in one frame: the end reads the value the move drew.
     if (reason === "scrub") {
       flushSync(show);
@@ -177,13 +180,15 @@ export const NumberField = ({
     >
       <NumberInputGroup title={title}>
         {/* A drag on the label scrubs; the keyboard steps from the field itself. */}
-        <NumberInputScrubArea aria-hidden className="pr-1" pixelsPerStep={1}>
-          {label}
-          <NumberInputScrubAreaCursor />
-        </NumberInputScrubArea>
+        {label ? (
+          <NumberInputScrubArea aria-hidden className="pr-1" pixelsPerStep={1}>
+            {label}
+            <NumberInputScrubAreaCursor />
+          </NumberInputScrubArea>
+        ) : null}
         <NumberInputControl
           aria-label={title}
-          className="pr-1 pl-0"
+          className={label ? "pr-1 pl-0" : undefined}
           onBlur={() => setLive(undefined)}
           onChange={(e) => {
             // A comma is the decimal point, whatever the language of the page.

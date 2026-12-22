@@ -103,3 +103,17 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(container.textContent).toContain("ada.png");
   });
 });
+
+describe("a number prop in the inspector", () => {
+  it("keeps the decimals it is typed with", () => {
+    show(placed("Textarea", { rows: 3 }));
+    typeAndLeave(field("rows") as HTMLInputElement, "0.125");
+    expect(set).toEqual([["rows", 0.125]]);
+  });
+
+  it("is unset when emptied", () => {
+    show(placed("Textarea", { rows: 3 }));
+    typeAndLeave(field("rows") as HTMLInputElement, "");
+    expect(set).toEqual([["rows", null]]);
+  });
+});

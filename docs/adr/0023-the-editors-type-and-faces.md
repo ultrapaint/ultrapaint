@@ -79,6 +79,11 @@ its `layer.css`. In `apps/web`, Biome refuses an import of `@ui-sdk/react` outsi
 anywhere. A page mounts one `OverlayHost`, which draws what `toast()` says.
 Every ui-sdk component that draws something has its wrapper before a feature needs it, so none is
 styled on the spot, and each is shown in its states on the Controls page (`docs/development.md`).
+The editor's fields and pickers are among them: a number, a colour, a choice among a few, a select,
+suggestions under a field, the prompt with its tokens and a drop of files run on ui-sdk's through
+`components/ui`, and what is ours (steps, units, unset values, a colour's notation) is in the
+component over the wrapper (`number-field.tsx`, `color-pick.tsx`). The browser's own select, number,
+colour and radio are drawn nowhere (`native-fields.test.ts`).
 The system components are ui-sdk's too, drawn inside their frames (ADR 0015), with wrappers and looks
 of their own: the editor's controls and the designs' change apart.
 
@@ -102,6 +107,14 @@ What the wrappers settle over ui-sdk:
 - A toast goes in its time also while the window is not the one in use.
 - The box around a field and its icons (`input-group.tsx`) is plain markup: ui-sdk's own takes a
   press in a popup opened from inside it for one on the box, and closes the popup.
+- A number steps by our steps, not along ui-sdk's grid, which would round a typed value to it; a key
+  held or a scrub is one edit, when let go.
+- A colour is held in OKLCH while it is picked, the one space ui-sdk's picker keeps wide, and
+  its channels are our number fields.
+- A file dragged over the canvas is the canvas's own: ui-sdk refuses, for the whole page, a file no
+  drop zone of its own has taken, so the canvas keeps the drag from reaching it.
+- A composition begun in a prompt just emptied has its caret placed anew (`token-input.tsx`): ui-sdk
+  leaves the browser's stale, and the input method would write its text twice.
 - A shortcut is written by the editor's own `lib/keys.ts`, which knows its chords, not by ui-sdk's
   key formatting.
 

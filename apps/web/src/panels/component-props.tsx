@@ -14,6 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { NumberField } from "../components/number-field.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
 import { useComponents } from "../state/components.ts";
 import { Row, Section, useDraft } from "./inspector-fields.tsx";
@@ -160,6 +161,7 @@ const EnumControl = ({
   );
 };
 
+/** A prop's number, kept with the decimals it is typed with; emptied, the prop is unset. */
 const NumberControl = ({
   name,
   value,
@@ -170,35 +172,16 @@ const NumberControl = ({
   value: JsonValue;
   mixed: boolean;
   onSet: SetProp;
-}) => {
-  const [draft, setDraft] = useDraft<string>();
-  const onBlur = () => {
-    if (draft === null) {
-      return;
-    }
-    const n = Number(draft);
-    setDraft(null);
-    if (draft === "") {
-      onSet(name, null);
-    } else if (Number.isFinite(n)) {
-      onSet(name, n);
-    }
-  };
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
-    setDraft(e.target.value);
-  return (
-    <Input
-      aria-label={name}
-      className="tabular-nums"
-      onBlur={onBlur}
-      onChange={onChange}
-      onKeyDown={blurOnEnter}
-      placeholder={mixed ? MIXED : undefined}
-      type="number"
-      value={draft ?? (typeof value === "number" ? String(value) : "")}
-    />
-  );
-};
+}) => (
+  <NumberField
+    onCommit={(next) => onSet(name, next ?? null)}
+    optional
+    placeholder={mixed ? MIXED : undefined}
+    precision={0.000_001}
+    title={name}
+    value={typeof value === "number" ? value : undefined}
+  />
+);
 
 const TextControl = ({
   name,
