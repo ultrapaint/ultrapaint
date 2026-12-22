@@ -1,34 +1,34 @@
 ---
 colors:
-  background: oklch(0.99 0.001 80)
-  foreground: oklch(0.21 0.006 60)
-  muted-foreground: oklch(0.53 0.01 65)
+  background: oklch(0.99 0.002 75)
+  foreground: oklch(0.277 0.002 75)
+  muted-foreground: oklch(0.483 0.002 75)
   primary: oklch(0.53 0.21 263)
-  primary-foreground: oklch(0.99 0 0)
+  primary-foreground: oklch(1 0 0)
   brand: oklch(0.53 0.21 263)
-  brand-foreground: oklch(0.99 0 0)
-  secondary: oklch(0.945 0.003 80)
-  secondary-foreground: oklch(0.21 0.006 60)
-  muted: oklch(0.955 0.003 80)
-  accent: oklch(0.935 0.004 80)
-  accent-foreground: oklch(0.21 0.006 60)
+  brand-foreground: oklch(1 0 0)
+  secondary: oklch(0.937 0.002 75)
+  secondary-foreground: oklch(0.277 0.002 75)
+  muted: oklch(0.961 0.002 75)
+  accent: oklch(0.914 0.002 75)
+  accent-foreground: oklch(0.277 0.002 75)
   card: oklch(1 0 0)
   popover: oklch(1 0 0)
-  border: oklch(0.21 0.006 60 / 10%)
-  input: oklch(0.88 0.005 70)
-  input-hover: oklch(0.78 0.005 70)
+  border: oklch(0.873 0.002 75)
+  input: oklch(0.803 0.002 75)
+  input-hover: oklch(0.588 0.002 75)
   ring: oklch(0.53 0.21 263)
   destructive: oklch(0.55 0.21 27)
-  success: oklch(0.6 0.15 155)
-  warning: oklch(0.7 0.15 70)
+  success: oklch(0.514 0.142 150)
+  warning: oklch(0.548 0.114 80)
   canvas: oklch(0.945 0.004 80)
   board: oklch(0.95 0.012 262)
   blueprint: oklch(0.95 0.025 250)
   blueprint-ink: oklch(0.5 0.13 255 / 14%)
   blueprint-line: oklch(0.47 0.15 258 / 85%)
   specimen: oklch(0.965 0.003 80)
-  sidebar: oklch(0.995 0.001 80)
-  rail: oklch(0.955 0.004 80)
+  sidebar: oklch(1 0 0)
+  rail: oklch(0.961 0.002 75)
   selection: "#3d7bff"
   component: "#8b5cf6"
   agent: "#ec4899"
@@ -143,12 +143,12 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
 
 ## Colors
 
-- Neutrals are warm graphite (hue 70, chroma under 0.006). In dark a surface higher up is lighter:
-  canvas, panel, card, popover. In light the panels are warm white over a paper-grey canvas.
+- Neutrals are warm graphite (hue 70 to 80, chroma under 0.006). In dark the panels, cards
+  and popovers are lighter than the canvas under them. In light they are white over a paper-grey
+  canvas.
 - Two text colours: {colors.foreground} for what is read first (names, values, titles, labels of
   actions); {colors.muted-foreground} for what qualifies it (sizes, routes, times, hints,
-  descriptions, placeholders, idle icons). Light's {colors.muted-foreground} is chosen quiet: about
-  4.4:1 on a selected row, and kept there rather than darkened to 4.5.
+  descriptions, placeholders, idle icons), about 6:1 on a panel and 5:1 on a selected row.
 - {colors.primary} (ultramarine) is the one colour of the chrome: the one primary button of a view,
   a checked switch or checkbox, a chosen day, the filled part of a slider, a meter or a progress
   bar, the current step, the line at a navigation's open name, the active tool, the focus ring.
@@ -168,7 +168,7 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   fading out towards the right, its drawn lines in the room past the +, and a line of its blue along
   the window's top: `oklch(0.22 0.06 257)`, `oklch(0.85 0.06 245 / 12%)` and `oklch(0.88 0.07 245 /
   80%)` in dark. It stays under what sits on it: its papers keep the tabs' muted names at least as
-  readable as the plain strip (4.6:1 in light, 5.8:1 in dark), its grid is faint and its drawing at
+  readable as the plain strip (5.6:1 in light, 6.1:1 in dark), its grid is faint and its drawing at
   half strength. Never anywhere else, nor in the release; nothing in it moves.
 - The canvas's own language: {colors.selection} on a plain element, {colors.component} on a
   component instance, {colors.agent} on an agent's work and an agent working (the rail's dot), and
@@ -256,11 +256,16 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   `destructive` for delete, apart from the others.
 - A text field, a text area, a select and a number field are filled ({colors.muted}) with no
   edge at rest, in every surface: the fill, the value and the chevron say it is a field. On hover
-  an edge in {colors.input-hover} (about 2:1); on focus a 2px solid edge in {colors.ring} (the
-  border and a 1px ring), the one part held to 3:1. A composer's box (a chat's, the start
+  an edge in {colors.input-hover} (about 4:1); on focus a 2px solid edge in {colors.ring} (the
+  border and a 1px ring). A composer's box (a chat's, the start
   screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}
   at rest, the edge of the tray under it, since its fill is barely a step off the panel and a
   placeholder is all it holds when empty.
+- Keyboard focus is a 2px solid ring in {colors.ring} on every control, never a tint of it nor a
+  fill alone. Around a control filled with a strong colour (the primary button, a switch, the active
+  tool, an open comment's pin) it stands 2px off, or it would be lost in the fill; a destructive
+  button's is {colors.destructive}. In a menu or a list that opens, where the pointer and the keys
+  move one highlight, the highlight is the row's fill.
 - Tabs: a segmented control (muted track, raised chip) to switch views inside a card.
 - Tooltips: a short name and the keys. One that has more to say than a name (why a control is
   off, where a value comes from, what a status means) says it in a sentence or two, the
