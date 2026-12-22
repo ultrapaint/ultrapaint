@@ -102,7 +102,8 @@ type TreeProps = ComponentProps<typeof RootPrimitive> & {
   bare?: boolean;
   /**
    * The rows answer the keys that walk and fold the tree, which stop there, and no other: Enter,
-   * Space and letters go on to whoever listens around the tree.
+   * Space and letters go on to whoever listens around the tree, prevented so that the rows leave
+   * them alone. `data-walk-only` on the tree says so to who reads that as a key taken.
    */
   walkOnly?: boolean;
 };
@@ -120,6 +121,7 @@ const Tree = ({
 }: TreeProps) => {
   const root = (
     <RootPrimitive
+      data-walk-only={walkOnly || undefined}
       {...props}
       onKeyDown={(e) => {
         onKeyDown?.(e);
