@@ -338,7 +338,7 @@ export const PromptText = ({
           variant="plain"
         />
         <TriggerMenuStatus />
-        <TriggerMenuContent>
+        <TriggerMenuContent side="top">
           <TriggerMenuList>
             {({ items }) =>
               (items as TriggerMenuData).map((entry) => {
