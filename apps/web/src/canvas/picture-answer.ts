@@ -15,8 +15,8 @@ export type PictureAnswer = Omit<ScreenshotResult, "requestId">;
 /**
  * The picture asked for, the images it could not draw (ADR 0008), and with `checks` what the
  * checks measured on it (ADR 0020): the review's picture of a page; with `elements`, every element
- * of the page drawn, for the build check (ADR 0017). A drawing that throws is
- * answered with its message, so the server is not left waiting.
+ * of the page drawn, for the build check (ADR 0017); with `layers`, where each layer is in it. A
+ * drawing that throws is answered with its message, so the server is not left waiting.
  */
 export const answerPicture = async (
   request: ScreenshotRequest,
@@ -26,11 +26,13 @@ export const answerPicture = async (
     const {
       elements,
       findings,
+      layers,
       picture: dataUrl,
       undrawn,
     } = await drawPicture(request.root, designSystem, {
       canvas: request.canvas,
       height: request.height,
+      layers: request.layers === true,
       measure: request.checks === true,
       mode: request.mode,
       record: request.elements === true,
@@ -44,6 +46,7 @@ export const answerPicture = async (
           dataUrl,
           ...(elements !== undefined && { elements }),
           ...(findings !== undefined && { findings }),
+          ...(layers !== undefined && { layers }),
           ...(undrawn.length > 0 && { undrawn }),
         }
       : {

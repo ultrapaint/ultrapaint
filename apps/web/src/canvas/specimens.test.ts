@@ -1,6 +1,9 @@
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
+import type {
+  PictureLayers,
+  RenderedFinding,
+} from "@ultrapaint/contracts/screenshots";
 import type {
   FrameEvents,
   FramePicture,
@@ -29,6 +32,19 @@ let checks: () => readonly RenderedFinding[] = () => [];
 vi.mock("./rendered-checks.ts", () => ({
   renderedChecks: () => checks(),
 }));
+
+/** Where the frame of a test's preview reads its layers, when asked (`layersIn`'s own tests). */
+const LAYERS: PictureLayers = {
+  height: 40,
+  layers: [
+    {
+      box: { height: 40, width: 90, x: 0, y: 0 },
+      id: "n",
+      size: { height: 40, width: 90 },
+    },
+  ],
+  width: 90,
+};
 
 /**
  * A preview whose frame draws on its own turn, as React does, and is captured as `picture`, every
@@ -69,12 +85,18 @@ const fakePreview = (
           }
           queueMicrotask(() => options.events.rendered?.(request.renderId));
         },
-        screenshot: (_nodeId?: string, scale?: number) => {
+        screenshot: (_nodeId?: string, scale?: number, layers?: boolean) => {
           scales.push(scale);
           return (
             captures.shift()?.() ??
             Promise.resolve(
-              picture === null ? null : { dataUrl: picture, undrawn }
+              picture === null
+                ? null
+                : {
+                    dataUrl: picture,
+                    undrawn,
+                    ...(layers === true && { layers: LAYERS }),
+                  }
             )
           );
         },
@@ -209,6 +231,15 @@ describe("drawPicture", () => {
       picture: "data:image/png;base64,AA",
       undrawn: [],
     });
+  });
+
+  it("gives where each layer is in the picture, only when asked (ADR 0008)", async () => {
+    preview = fakePreview("data:image/png;base64,AA").value;
+    const drawn = drawPicture(node, null, { canvas: "l", layers: true });
+    const plain = drawPicture(node, null, { canvas: "l" });
+    await vi.runAllTimersAsync();
+    expect((await drawn).layers).toEqual(LAYERS);
+    expect(await plain).not.toHaveProperty("layers");
   });
 
   it("captures at the scale asked, a person's export at 2 (ADR 0008), and at the frame's own otherwise", async () => {

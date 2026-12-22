@@ -34,6 +34,11 @@ export const ScreenshotRequest = Schema.Struct({
   elements: Schema.optional(Schema.Boolean),
   /** The viewport, in CSS pixels: a page is drawn at its frame's size. */
   height: Schema.Number,
+  /**
+   * Whether the editor also reads where each layer is in the picture it draws (ADR 0008): the
+   * picture's layers come back with it.
+   */
+  layers: Schema.optional(Schema.Boolean),
   /** `page` draws a page as a window shows it; `fit` a node on the canvas at its own size. */
   mode: RenderMode,
   /** The node the picture is cropped to, drawn in place inside `root`; all of it when absent. */
@@ -130,6 +135,27 @@ export const RecordedElement = Schema.Struct({
 });
 export type RecordedElement = typeof RecordedElement.Type;
 
+/**
+ * One layer a picture shows (ADR 0008): the node, or the layer of an app component's instance, by
+ * its id; where the picture shows it, in the picture's own pixels and as far as it is seen there;
+ * and its whole size, in CSS pixels. A node drawn in several places, a menu and what opens it, is
+ * there once for each.
+ */
+export const LayerBox = Schema.Struct({
+  box: FindingBox,
+  id: Schema.String,
+  size: Schema.Struct({ height: Schema.Number, width: Schema.Number }),
+});
+export type LayerBox = typeof LayerBox.Type;
+
+/** The layers of a picture, from the back to the front, and the picture's size in its pixels. */
+export const PictureLayers = Schema.Struct({
+  height: Schema.Number,
+  layers: Schema.Array(LayerBox),
+  width: Schema.Number,
+});
+export type PictureLayers = typeof PictureLayers.Type;
+
 /** An editor's answer: the picture, or why it could not draw one. */
 export const ScreenshotResult = Schema.Struct({
   /** PNG data URL. */
@@ -144,6 +170,11 @@ export const ScreenshotResult = Schema.Struct({
    * that does not measure, or when its measuring failed: the picture stands alone.
    */
   findings: Schema.optional(Schema.Array(RenderedFinding)),
+  /**
+   * With a picture asked with `layers`, where each layer is in it; absent from an editor that
+   * does not read them, or when its reading failed: the picture stands alone.
+   */
+  layers: Schema.optional(PictureLayers),
   problem: Schema.optional(Schema.String),
   requestId: Schema.String,
   /**

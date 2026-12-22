@@ -12,6 +12,7 @@ import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode, TextRun } from "@ultrapaint/contracts/document";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { RenderMode } from "@ultrapaint/contracts/preview";
+import type { PictureLayers } from "@ultrapaint/contracts/screenshots";
 import type { WordsRange } from "@ultrapaint/design-document/text-runs";
 
 /** Attribute the renderer writes on every node it draws: the node's id in the document. */
@@ -213,11 +214,13 @@ export interface FrameRuntime {
    * A picture of what the frame draws, or of nodes of it in place, at `scale` image pixels to a
    * CSS pixel when given (ADR 0008): 1 for a whole page and 2 for a node on the canvas or a small
    * crop otherwise. Several nodes are cut out as one, the smallest box holding every one that
-   * draws (ADR 0010). A frame away from the screen is laid out while the picture is taken.
+   * draws (ADR 0010). A frame away from the screen is laid out while the picture is taken. With
+   * `layers`, where each layer is in the picture comes with it.
    */
   readonly screenshot: (
     nodeIds?: string | readonly string[],
-    scale?: number
+    scale?: number,
+    layers?: boolean
   ) => Promise<FramePicture | null>;
   readonly scrollIntoView: (nodeId: string) => void;
   /** How the frame is shown from now on: what is left out stays as it was. */
@@ -232,6 +235,8 @@ export interface FrameRuntime {
 export interface FramePicture {
   /** PNG data URL. */
   readonly dataUrl: string;
+  /** Where each layer is in it, when asked; absent when they could not be read. */
+  readonly layers?: PictureLayers;
   /** By the design's `src` or `url()`, each once; empty when it drew them all. */
   readonly undrawn: readonly string[];
 }

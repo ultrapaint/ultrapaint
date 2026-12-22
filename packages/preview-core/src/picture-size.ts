@@ -51,9 +51,21 @@ export const drawnScale = (
 };
 
 /**
+ * Image pixels to a CSS pixel in `drawn`, the picture of an element `origin` wide asked at
+ * `scale`: `scale` itself, or what a picture drawn smaller than asked tells by its width.
+ */
+export const ratioOf = (
+  origin: Pick<Size, "width">,
+  drawn: Pick<Size, "width">,
+  scale: number
+): number =>
+  drawn.width < Math.floor(origin.width * scale) - 1
+    ? drawn.width / origin.width
+    : scale;
+
+/**
  * Where `node` is cut from `drawn`, the picture of the element at `origin` asked at `scale`, in
- * the picture's pixels: at the scale it was drawn at, which a picture drawn smaller than asked
- * tells by its width, and inside the picture. Null when nothing of `node` is in it.
+ * the picture's pixels: at the scale it was drawn at (`ratioOf`), and inside the picture. Null when nothing of `node` is in it.
  */
 export const cropOf = (
   node: Box,
@@ -61,8 +73,7 @@ export const cropOf = (
   drawn: Size,
   scale: number
 ): Box | null => {
-  const shrunk = drawn.width < Math.floor(origin.width * scale) - 1;
-  const ratio = shrunk ? drawn.width / origin.width : scale;
+  const ratio = ratioOf(origin, drawn, scale);
   const x = Math.max(0, Math.floor((node.x - origin.x) * ratio));
   const y = Math.max(0, Math.floor((node.y - origin.y) * ratio));
   const width = Math.min(drawn.width - x, Math.ceil(node.width * ratio));

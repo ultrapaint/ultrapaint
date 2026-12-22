@@ -103,7 +103,7 @@ export const paintsNothing = (el: Element, style: CSSStyleDeclaration) =>
  * leaving it. All of it is `position: fixed`, paints nothing and holds nothing, and measuring a
  * component that opens one together with it reports the viewport instead of the popup.
  */
-const isPopupChrome = (el: Element): boolean => {
+export const isPopupChrome = (el: Element): boolean => {
   const style = getComputedStyle(el);
   return style.position === "fixed" && paintsNothing(el, style);
 };
