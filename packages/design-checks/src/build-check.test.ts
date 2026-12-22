@@ -530,6 +530,31 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+/** A page of one button, its label set on a line no taller than its letters (`line-height: 1`). */
+const buttonPage = (label: string) =>
+  `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;width:1440px;height:900px;padding:16px;box-sizing:border-box;align-items:flex-start;font:24px/1 sans-serif"><button data-ed-node="pause" style="all:unset;display:flex;background:#2563eb;padding:9px 16px">${label}</button></div></body>`;
+const BUTTON_LAYERS: DesignLayers = {
+  label: { name: "Pause", type: "text" },
+  pause: { name: "Button", type: "row" },
+  root: { name: "Page", type: "page" },
+};
+
+describe.skipIf(CHROME === undefined)("a label with tight lines", () => {
+  it(
+    "is found at the insets its box has, held by the box itself or in an element of its own",
+    async () => {
+      const design = await recorded(
+        buttonPage('<span data-ed-node="label">Pause</span>'),
+        undefined
+      );
+      const build = await recorded(buttonPage("Pause"), undefined);
+      const check = checkBuild(design, build, BUTTON_LAYERS);
+      assert.deepStrictEqual(check.differences, [], checkText(check));
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 /** An element as the browser records it, with the looks every element here shares. */
 const element = (
   shown: Pick<
@@ -761,5 +786,27 @@ describe("a build checked against its design, element by element", () => {
     assert.lengthOf(check.differences, 1, checkText(check));
     assert.strictEqual(missing?.kind, "missing", checkText(check));
     assert.strictEqual(missing?.layer?.id, "hero", checkText(check));
+  });
+
+  it("leaves the background of a page with no fill to the application", () => {
+    const [page, ...rest] = statusPage(false, STATUS);
+    const painted = [{ ...page, fill: "#ffffff" } as RecordedElement, ...rest];
+    const check = checkBuild(statusPage(true, STATUS), painted, STATUS_LAYERS);
+    assert.deepStrictEqual(check.differences, [], checkText(check));
+  });
+
+  it("finds a page's own fill changed in the build", () => {
+    const filled = (ids: boolean, fill: string) => {
+      const [page, ...rest] = statusPage(ids, STATUS);
+      return [{ ...page, fill } as RecordedElement, ...rest];
+    };
+    const check = checkBuild(
+      filled(true, "#ffffff"),
+      filled(false, "#111111"),
+      STATUS_LAYERS
+    );
+    const [changed] = check.differences;
+    assert.lengthOf(check.differences, 1, checkText(check));
+    assert.strictEqual(changed?.what, "fill", checkText(check));
   });
 });

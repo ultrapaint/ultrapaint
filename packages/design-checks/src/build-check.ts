@@ -759,6 +759,13 @@ export const checkBuild = (
       }
     }
   };
+  /**
+   * Whether the layer drawn at `at` is filled alike. A page with no fill leaves its background to
+   * the application, which may paint its own.
+   */
+  const sameFill = (at: number, mine?: string, theirs?: string) =>
+    sameColour(mine, theirs) ||
+    (mine === undefined && layers[D[at]?.id ?? ""]?.type === "page");
   /** The looks of `d` with its same-box wrappers, once for each stack. */
   const compareStack = (d: Node, b: Node) => {
     const stack = stackOf(D, dTexts, d);
@@ -773,7 +780,7 @@ export const checkBuild = (
     const at = d.text === "" ? layerOf(d) : d.i;
     const differs = (what: string, design: string, build: string) =>
       found.push({ at, build, buildAt: b.i, design, kind: "look", what });
-    if (!sameColour(mine.fill, theirs.fill)) {
+    if (!sameFill(at, mine.fill, theirs.fill)) {
       differs("fill", mine.fill ?? "none", theirs.fill ?? "none");
     }
     if (!sameBorder(mine.border, theirs.border)) {

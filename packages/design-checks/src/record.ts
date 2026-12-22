@@ -232,9 +232,8 @@ export const recordInBrowser = (
     const right = Math.max(...rects.map((r) => r.right));
     const glyphs = (rects[0] as DOMRect).height;
     const line = Number.parseFloat(style.lineHeight) * scale;
-    const leading = Number.isFinite(line)
-      ? Math.max(0, (line - glyphs) / 2)
-      : 0;
+    // Below zero where the line is shorter than its glyphs, which then stand out of it.
+    const leading = Number.isFinite(line) ? (line - glyphs) / 2 : 0;
     return {
       height: round((bottom - top + 2 * leading) / scale),
       width: round((right - left) / scale),
