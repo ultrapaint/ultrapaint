@@ -4,7 +4,7 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import {
-  componentsDrawn,
+  componentFilesDrawn,
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
 import {
@@ -209,14 +209,8 @@ export class PagePngs extends Context.Service<
           hashes.set(file.name, hash);
           return hash;
         };
-        const componentsOf = (placed: ReadonlySet<string>) => {
-          const drawn = componentsDrawn(placed, components);
-          return components
-            .filter(({ name }) => drawn.has(name))
-            .map(hashOf)
-            .sort()
-            .join();
-        };
+        const componentsOf = (placed: ReadonlySet<string>) =>
+          componentFilesDrawn(placed, components).map(hashOf).sort().join();
         const layouts = new Map<string, CanvasLayout | null>();
         const layoutOf = Effect.fnUntraced(function* (canvas: string) {
           if (!layouts.has(canvas)) {

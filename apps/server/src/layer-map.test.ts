@@ -8,7 +8,7 @@ import type { ComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { LayerBox } from "@ultrapaint/contracts/screenshots";
 import {
-  type DrawnFrom,
+  type DesignDrawn,
   LAYERS_CHUNK,
   layerMapIn,
   layerMapOf,
@@ -41,7 +41,7 @@ const page = (
 const mapOf = (
   root: DesignNode,
   layers: readonly LayerBox[],
-  from: Partial<DrawnFrom> = {}
+  from: Partial<DesignDrawn> = {}
 ) =>
   layerMapOf(
     {
@@ -155,7 +155,7 @@ describe("what is said of a layer", () => {
   const lineOf = (
     node: DesignNode,
     id = node.id,
-    from: Partial<DrawnFrom> = {}
+    from: Partial<DesignDrawn> = {}
   ) => saidOf(mapOf(page([node]), [box(id, [10, 20, 60, 30])], from), id) ?? "";
 
   it("is a system component's props, and the fill, radius and text its look gives that variant", () => {

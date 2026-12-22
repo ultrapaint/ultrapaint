@@ -10,7 +10,7 @@ import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { Page, PageDefaults } from "@ultrapaint/contracts/pages";
 import type { PictureLayers } from "@ultrapaint/contracts/screenshots";
 import {
-  componentsDrawn,
+  componentFilesDrawn,
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
 import { findNode, findPath } from "@ultrapaint/design-document/tree";
@@ -179,8 +179,10 @@ export const makeDrawings = Effect.gen(function* () {
     const files = yield* reported(
       project.use(Effect.flatMap(ComponentService, (c) => c.components))
     );
-    const drawn = componentsDrawn(componentsPlaced(plan.request.root), files);
-    const components = files.filter(({ name }) => drawn.has(name));
+    const components = componentFilesDrawn(
+      componentsPlaced(plan.request.root),
+      files
+    );
     return {
       ...plan,
       components,

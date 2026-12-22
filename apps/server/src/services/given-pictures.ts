@@ -2,8 +2,9 @@
  * The pictures `get_screenshot` gave, as `at` reads them (ADR 0008): an agent asks what is at a
  * point of the picture it has in front of it, so the point is read against that picture's layer
  * map, not against the design as it became since. Each agent has its own: a chat by its thread, an
- * agent outside the editor by its MCP session. Those that have none share one place, and are told
- * the picture's number, to know it by.
+ * agent outside the editor by its MCP session. Several agents can still be one here (those outside
+ * with no session, those behind one relay, the subagents of a chat), so each picture has a number,
+ * to know it by.
  *
  * The last picture of each screen, in memory: gone with the project's services, when a picture is
  * taken again. A picture of a task, a review or a check is not one an agent asked for, and is not
@@ -24,6 +25,11 @@ export interface PictureOf {
 }
 
 interface NewPicture extends PictureOf {
+  /** The width and the theme it was asked with, undefined for the page's own: as it would be again. */
+  readonly asked: {
+    readonly theme: string | undefined;
+    readonly width: number | undefined;
+  };
   /** What it was drawn from, as a hash: another one means the design changed since. */
   readonly drawnFrom: string;
   /** Null when the editor that drew it did not say where its layers are. */
@@ -33,8 +39,8 @@ interface NewPicture extends PictureOf {
 export interface GivenPicture extends NewPicture {
   /** Counted from 1 in the project: the caption beside the picture says it. */
   readonly number: number;
-  /** Whether another of the same screen, drawn from something else, was given before it. */
-  readonly tookPlace: boolean;
+  /** Whether a different picture of the same page or node was given before it, at any width. */
+  readonly oneOfSeveral: boolean;
 }
 
 /** Which picture is asked for: a width or a theme left out is any, the latest. */
@@ -62,16 +68,20 @@ export class GivenPictures extends Context.Service<
       Ref.make({ count: 0, given: new Map<string, GivenPicture>() }),
       (kept) =>
         GivenPictures.of({
-          keep: (picture) =>
+          keep: Effect.fn("GivenPictures.keep")((picture: NewPicture) =>
             Ref.modify(kept, ({ count, given }) => {
               const key = keyOf(picture);
-              const before = given.get(key);
               const now: GivenPicture = {
                 ...picture,
                 number: count + 1,
-                tookPlace:
-                  before !== undefined &&
-                  (before.tookPlace || before.drawnFrom !== picture.drawnFrom),
+                oneOfSeveral: [...given.values()].some(
+                  (before) =>
+                    before.agent === picture.agent &&
+                    before.doc === picture.doc &&
+                    before.node === picture.node &&
+                    (before.oneOfSeveral ||
+                      before.drawnFrom !== picture.drawnFrom)
+                ),
               };
               // The latest last: the order is what `last` and the letting go read.
               const rest = [...given].filter(([other]) => other !== key);
@@ -80,20 +90,23 @@ export class GivenPictures extends Context.Service<
                 [key, now] as const,
               ]);
               return [now, { count: count + 1, given: next }];
-            }),
-          last: ({ agent, doc, node, theme, width }) =>
-            Effect.map(
-              Ref.get(kept),
-              ({ given }) =>
-                [...given.values()].findLast(
-                  (picture) =>
-                    picture.agent === agent &&
-                    picture.doc === doc &&
-                    picture.node === node &&
-                    (theme === undefined || picture.theme === theme) &&
-                    (width === undefined || picture.width === width)
-                ) ?? null
-            ),
+            })
+          ),
+          last: Effect.fn("GivenPictures.last")(
+            ({ agent, doc, node, theme, width }: Wanted) =>
+              Effect.map(
+                Ref.get(kept),
+                ({ given }) =>
+                  [...given.values()].findLast(
+                    (picture) =>
+                      picture.agent === agent &&
+                      picture.doc === doc &&
+                      picture.node === node &&
+                      (theme === undefined || picture.theme === theme) &&
+                      (width === undefined || picture.width === width)
+                  ) ?? null
+              )
+          ),
         })
     )
   );

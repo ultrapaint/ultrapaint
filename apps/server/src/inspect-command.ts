@@ -1,5 +1,5 @@
 /**
- * `ultrapaint inspect <png> <x,y | node id>` (ADR 0008): what is at a point of a page's PNG, or
+ * `ultrapaint inspect <png> <x,y | node id>` (ADR 0009): what is at a point of a page's PNG, or
  * where a layer is in it, read from the layer map the PNG carries. It reads the file and nothing
  * else: no server runs, no project is looked for, so an agent with only a shell can ask.
  */
@@ -86,6 +86,6 @@ export const inspectCommand = Command.make(
   )
 ).pipe(
   Command.withDescription(
-    "Say which layers are at a point of a page's PNG, or where a layer is in it, from the file alone (ADR 0008)"
+    "Say which layers are at a point of a page's PNG, or where a layer is in it, from the file alone (ADR 0009)"
   )
 );

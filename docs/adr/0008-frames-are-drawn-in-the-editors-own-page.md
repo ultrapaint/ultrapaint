@@ -146,14 +146,20 @@ The point is of the picture the agent has in front of it, so it is read against 
 as it became since:
 
 - The answer says when what the picture was drawn from has changed, by a hash of the request, the
-  canvas's defaults, the design system and the components drawn. It says so too when the agent had
-  been given no picture and it was drawn now.
-- An agent is its thread, or outside the editor its MCP session. Agents that have neither, on the
-  protocol's stateless revision, share one place; each picture has a number, in its caption and in
-  the answer, and the answer says when another picture took the place of an earlier one.
+  canvas's defaults, the design system and the components drawn. The request is made again as the
+  agent made it, so a frame given another width or theme is a change too. The answer also says when
+  no picture is kept and it was drawn now.
+- An agent is its thread, or outside the editor its MCP session. The server cannot always tell two
+  apart: those on the protocol's stateless revision have neither and share one place, those behind
+  one relay share its session, a chat's subagents its thread. So each picture has a number, in its
+  caption and in the answer, and the answer says to compare it: always outside the editor, and in a
+  chat once it was given different pictures of the same page or node.
 - A page withheld from a chat (ADR 0021) is refused before any picture is looked for, one given
   before the round included.
 - They are kept in memory, the last 60. A task's or a review's pictures are not kept.
+
+The costs: every picture an agent takes and every page's PNG has its layers measured, whether or
+not a point is asked; and an image file replaced under the same name is not seen as a change.
 
 Rejected: drawing the page again at each `at`, which answers for another design than the one
 looked at; and numbered marks drawn on the picture, which hide it and ask for a picture each time.

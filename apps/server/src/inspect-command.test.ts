@@ -1,4 +1,4 @@
-/** `ultrapaint inspect` (ADR 0008): a PNG's layer map asked from the file, no server running. */
+/** `ultrapaint inspect` (ADR 0009): a PNG's layer map asked from the file, no server running. */
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
