@@ -61,8 +61,8 @@ Start from on pages, containers and instances (a text's or an image's takes are 
 
 A Fresh round runs in a new chat that has never seen the original: its working copy holds the
 node's id, type and size alone (an instance becomes a column, its component being today's design
-too), and `read_page` and `get_screenshot` refuse the original page to that chat for as long as
-it lives. A picture the person attaches is theirs to give. The agent can
+too), and `read_page`, `get_screenshot` and `handoff`'s `read` and `check` refuse the original
+page to that chat for as long as it lives. A picture the person attaches is theirs to give. The agent can
 still open the file from its shell; that is accepted, the task forbidding it. Fresh also has
 `keep`: `system` (the default) or `brand`, which frees spacing, radius and density and leaves
 values outside the system for the checks to name. `/variations` reads both as `start=` and

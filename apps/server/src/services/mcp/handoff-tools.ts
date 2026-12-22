@@ -34,6 +34,7 @@ import { codeDirection } from "../sync-readings.ts";
 import { HANDOFF_ACTIONS, TOOLS } from "../threads/agent-ways.ts";
 import { AgentTasks } from "../threads/tasks.ts";
 import { makeBuildCheck } from "./build-check.ts";
+import { makeLookup } from "./lookup.ts";
 import {
   AnyObject,
   doing,
@@ -230,6 +231,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
     const tasks = yield* AgentTasks;
     const sync = yield* DesignSystemSyncService;
     const check = yield* makeBuildCheck;
+    const { readable } = yield* makeLookup;
 
     /** The design an agent named, by the one rule for design targets. */
     const targetOf = Effect.fnUntraced(function* (
@@ -252,8 +254,12 @@ export const HandoffToolsLive = HandoffTools.toLayer(
      * The task that implements a design, or why there is none, in the failure's own words. A
      * page's canvas goes with its id: a page of another canvas may answer to it (UP-234).
      */
-    const read = (design: DesignTarget) =>
-      tasks
+    const read = Effect.fnUntraced(function* (design: DesignTarget) {
+      // Its task carries the design's tree and pictures: a Fresh round's chat gets neither (ADR 0021).
+      if (design._tag === "Page") {
+        yield* readable({ doc: design.page.id, file: design.page.file });
+      }
+      return yield* tasks
         .task(
           {
             _tag: "Implement",
@@ -267,6 +273,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
           Effect.map(({ pictures, text }) => ({ pictures, text })),
           Effect.catchTag("TaskFailure", (failure) => missing(failure.message))
         );
+    });
 
     /**
      * A design marked implemented by the files that draw it, or, with no files, a page kept as an

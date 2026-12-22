@@ -526,7 +526,9 @@ export const makeLookup = Effect.gen(function* () {
     `${file} is withheld from this chat: it is the original of a fresh round made here, whose takes are drawn from the content brief in its task, never from the original's tree or picture`;
 
   /** Where a tool reads, refused when it is withheld from the calling thread (`withheld`). */
-  const readable = Effect.fnUntraced(function* <W extends Where>(at: W) {
+  const readable = Effect.fnUntraced(function* <
+    W extends Pick<Where, "doc" | "file">,
+  >(at: W) {
     return (yield* withheld).has(at.doc)
       ? yield* missing(withheldWhy(at.file))
       : at;
