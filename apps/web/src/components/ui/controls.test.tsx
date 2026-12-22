@@ -20,6 +20,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./dialog.tsx";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "./hover-card.tsx";
 import { Input } from "./input.tsx";
 import {
   InputGroup,
@@ -289,12 +294,40 @@ const PARTS: Record<string, Record<string, string>> = {
     "accordion-trigger": "font-control",
   },
   avatar: { avatar: "rounded-full", "avatar-fallback": "size-full" },
+  "date-input": {
+    "date-input": "bg-muted",
+    "date-input-segment": "tabular-nums",
+  },
+  "file-input": {
+    "file-input": "flex-col",
+    "file-input-dropzone": "border-dashed",
+    "file-input-item": "min-h-control",
+    "file-input-item-remove": "size-control-sm",
+    "file-input-list": "flex-col",
+    "file-input-trigger": "h-control",
+  },
+  "hover-card": { "hover-card-trigger": "underline" },
+  menubar: { menubar: "gap-0.5" },
   meter: {
     meter: "grid",
     "meter-indicator": "bg-primary",
     "meter-label": "font-heading-xsmall",
     "meter-track": "bg-foreground/15",
     "meter-value": "tabular-nums",
+  },
+  "number-input": {
+    "number-input": "flex-col",
+    "number-input-control": "font-field",
+    "number-input-decrement": "size-control-sm",
+    "number-input-group": "bg-muted",
+    "number-input-increment": "size-control-sm",
+    "number-input-scrub-area": "cursor-ew-resize",
+  },
+  "otp-input": {
+    "otp-input": "w-fit",
+    "otp-input-group": "gap-1",
+    "otp-input-separator": "text-muted-foreground",
+    "otp-input-slot": "size-control",
   },
   pagination: {
     "pagination-ellipsis": "size-control",
@@ -319,10 +352,49 @@ const PARTS: Record<string, Record<string, string>> = {
     "radio-indicator": "size-1.5",
   },
   rating: { rating: "inline-flex", "rating-item": "size-control-sm" },
+  resizable: {
+    resizable: "size-full",
+    "resizable-handle": "bg-border",
+    "resizable-panel": "overflow-hidden",
+  },
   "segmented-control": {
     "segmented-control": "bg-muted",
     "segmented-control-indicator": "bg-card",
     "segmented-control-item": "font-control",
+  },
+  stepper: {
+    stepper: "flex-col",
+    "stepper-description": "font-body-small",
+    "stepper-indicator": "size-control-sm",
+    "stepper-item": "grid",
+    "stepper-list": "flex",
+    "stepper-next": "bg-primary",
+    "stepper-panel": "font-body",
+    "stepper-previous": "h-control",
+    "stepper-separator": "bg-foreground/15",
+    "stepper-title": "font-control",
+    "stepper-trigger": "rounded-full",
+  },
+  "time-input": {
+    "time-input": "bg-muted",
+    "time-input-segment": "tabular-nums",
+  },
+  timeline: {
+    timeline: "flex-col",
+    "timeline-connector": "bg-foreground/15",
+    "timeline-description": "font-body-small",
+    "timeline-item": "grid",
+    "timeline-marker": "rounded-full",
+    "timeline-time": "text-muted-foreground",
+    "timeline-title": "font-control",
+  },
+  toolbar: {
+    toolbar: "items-center",
+    "toolbar-button": "font-control",
+    "toolbar-group": "gap-0.5",
+    "toolbar-input": "bg-muted",
+    "toolbar-link": "size-control",
+    "toolbar-separator": "bg-border",
   },
 };
 
@@ -446,6 +518,31 @@ describe("what opens over the editor", () => {
       expect(document.activeElement).toBe(opener);
     }
   );
+
+  it("a hover card opens over a link the pointer rests on, and closes once it leaves", async () => {
+    act(() =>
+      root.render(
+        <HoverCard>
+          <HoverCardTrigger href="#checkout">Checkout</HoverCardTrigger>
+          <HoverCardContent>Three pages.</HoverCardContent>
+        </HoverCard>
+      )
+    );
+    const link = host.querySelector("a");
+    const point = async (type: string) => {
+      // Far from the card, which stays open while the pointer is on its way to it.
+      act(() => {
+        link?.dispatchEvent(new PointerEvent(type, { clientX: 900 }));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    };
+
+    await point("pointerenter");
+    expect(openPart("hover-card-content")?.textContent).toBe("Three pages.");
+
+    await point("pointerleave");
+    expect(openPart("hover-card-content")).toBeNull();
+  });
 
   it("closes one at a time on Escape, the innermost first", async () => {
     await drawn(dialog);

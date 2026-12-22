@@ -14,6 +14,13 @@ it("a control whose input has the focus is told of it on itself", () => {
   );
 });
 
+it("a control that names which of its fields has the focus is told of it too", () => {
+  expect(forced(".a:has(:is(input,[role=x]):focus-visible)")).toBe(
+    ".a:is(:has(:is(input,[role=x]):is(:focus-visible,[data-force~=focus-visible])),[data-force~=focus-visible])"
+  );
+  expect(forced(".a:has(svg)")).toBe(".a:has(svg)");
+});
+
 it("a class that has a state in its name keeps it", () => {
   const name = ".hover\\:x, .has-\\[input\\:focus-visible\\]\\:y";
   expect(forced(name)).toBe(name);

@@ -7,14 +7,15 @@
 const STATE_RE = /(?<!\\):(hover|focus-visible|focus|active)(?![\w-])/g;
 
 /** A control whose focus is on an input it holds: the control itself names the state. */
-const HOLDS_FOCUS_RE = /(?<!\\):has\(\*?:focus-visible\)/g;
+const HAS_RE =
+  /(?<!\\):has\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)/g;
+const FOCUS_RE = /(?<!\\):focus-visible/;
 
 /** `selector`, also matching the elements that name its states: `:hover` is `:is(:hover,[data-force~=hover])`. */
 export const forced = (selector: string) =>
   selector
-    .replaceAll(
-      HOLDS_FOCUS_RE,
-      ":is(:has(:focus-visible),[data-force~=focus-visible])"
+    .replaceAll(HAS_RE, (has) =>
+      FOCUS_RE.test(has) ? `:is(${has},[data-force~=focus-visible])` : has
     )
     .replaceAll(STATE_RE, ":is(:$1,[data-force~=$1])");
 

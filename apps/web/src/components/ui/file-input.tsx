@@ -1,0 +1,105 @@
+import {
+  FileInputDropzone as DropzonePrimitive,
+  FileInputItem as ItemPrimitive,
+  FileInputItemRemove as ItemRemovePrimitive,
+  FileInputList as ListPrimitive,
+  FileInput as RootPrimitive,
+  FileInputTrigger as TriggerPrimitive,
+} from "@ui-sdk/react/file-input";
+import type { VariantProps } from "class-variance-authority";
+import { XIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/cn";
+import { buttonVariants } from "./button.tsx";
+import { fieldBoxButtonClass } from "./looks.ts";
+import { classed, type Styled } from "./styled.ts";
+
+/** Files chosen, dropped or pasted. */
+function FileInput({ className, ...props }: Styled<typeof RootPrimitive>) {
+  return (
+    <RootPrimitive
+      className={cn("flex w-full flex-col gap-2", className)}
+      {...props}
+    />
+  );
+}
+
+/** Where files are dropped: its edge says whether it takes them. */
+function FileInputDropzone({
+  className,
+  ...props
+}: Styled<typeof DropzonePrimitive>) {
+  return (
+    <DropzonePrimitive
+      className={cn(
+        "flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-foreground/25 border-dashed p-4 text-center font-body text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-dragging:data-drag-reject:border-destructive data-dragging:data-drag-reject:text-destructive data-dragging:border-ring data-dragging:border-solid data-dragging:bg-accent data-dragging:text-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Opens the system's file picker. */
+function FileInputTrigger({
+  className,
+  size = "default",
+  variant = "outline",
+  ...props
+}: Styled<typeof TriggerPrimitive> & VariantProps<typeof buttonVariants>) {
+  return (
+    <TriggerPrimitive
+      className={cn(buttonVariants({ className, size, variant }))}
+      {...props}
+    />
+  );
+}
+
+function FileInputList({ className, ...props }: Styled<typeof ListPrimitive>) {
+  return (
+    <ListPrimitive
+      className={cn("flex w-full flex-col empty:hidden", className)}
+      {...props}
+    />
+  );
+}
+
+/** One file, drawn for each: its children are a function of the file. */
+function FileInputItem({
+  className,
+  ...props
+}: ComponentProps<typeof ItemPrimitive>) {
+  return (
+    <ItemPrimitive
+      className={classed(
+        "flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pl-2 font-field outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function FileInputItemRemove({
+  children = <XIcon aria-hidden />,
+  className,
+  ...props
+}: Styled<typeof ItemRemovePrimitive>) {
+  return (
+    <ItemRemovePrimitive
+      className={cn(fieldBoxButtonClass, "mr-px ml-auto", className)}
+      {...props}
+    >
+      {children}
+    </ItemRemovePrimitive>
+  );
+}
+
+export {
+  FileInput,
+  FileInputDropzone,
+  FileInputItem,
+  FileInputItemRemove,
+  FileInputList,
+  FileInputTrigger,
+};
