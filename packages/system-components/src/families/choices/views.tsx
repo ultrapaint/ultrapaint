@@ -3,17 +3,38 @@
 // tsx in development with its own tsconfig, which tsx applies to its own files alone (ADR 0010).
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import { Rating, RatingItem } from "@ui-sdk/react/rating";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+  SliderValue,
+} from "@ui-sdk/react/slider";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useId } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
   items,
   marksOf,
+  named,
+  num,
+  rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
+  startKey,
+  startsAt,
   str,
   tabStop,
+  useFieldLabel,
+  useFocusMark,
 } from "../views-kit.tsx";
 
 function SystemCheckbox(props: SystemComponentProps) {
@@ -137,9 +158,182 @@ function SystemRadioGroup(props: SystemComponentProps) {
   );
 }
 
+/** A button that stays on. Its press is its own: a link on the instance goes with it. */
+function SystemToggle(props: SystemComponentProps) {
+  const pressed = bool(props.pressed);
+  return (
+    <Toggle
+      defaultPressed={pressed}
+      disabled={bool(props.disabled)}
+      key={String(pressed)}
+      render={<button {...rootOf(props, "toggle")} type="button" />}
+    >
+      {props.children}
+    </Toggle>
+  );
+}
+
+/** The labels of a list prop, each once. */
+const labelsOf = (value: unknown) => [
+  ...new Set(items(value).map((item) => item.label)),
+];
+
+function SystemToggleGroup(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const multiple = bool(props.multiple);
+  const designed = labelsOf(props.value);
+  const value = multiple ? designed : designed.slice(0, 1);
+  const { label, named: name } = useFieldLabel(props, "Options");
+  return (
+    <div {...rootOf(props, "field")}>
+      {label}
+      <ToggleGroup
+        {...name}
+        {...startsAt(interactive, value)}
+        disabled={bool(props.disabled)}
+        key={startKey(interactive, value.join())}
+        multiple={multiple}
+        orientation={
+          str(props.orientation) === "vertical" ? "vertical" : "horizontal"
+        }
+      >
+        {labelsOf(props.items).map((option) => (
+          <Toggle
+            key={option}
+            render={named("toggle-group-item", "button")}
+            value={option}
+          >
+            {option}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+}
+
+function SystemSegmentedControl(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const labels = labelsOf(props.items);
+  const designed = str(props.value) || labels[0] || "";
+  const { label, named: name } = useFieldLabel(props, "Options");
+  return (
+    <div {...rootOf(props, "field")}>
+      {label}
+      <SegmentedControl
+        {...name}
+        {...startsAt(interactive, designed)}
+        disabled={bool(props.disabled)}
+        key={startKey(interactive, designed)}
+      >
+        {labels.map((option) => (
+          <SegmentedControlItem key={option} value={option}>
+            {option}
+          </SegmentedControlItem>
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}
+
+/** A slider's label and value over its track; its thumb holds the input that takes the keys. */
+function SystemSlider(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const min = num(props.min, 0);
+  const value = num(props.value, min);
+  const { label, named: name } = useFieldLabel(props, "Value");
+  return (
+    <Slider
+      {...startsAt(interactive, value)}
+      disabled={bool(props.disabled)}
+      key={startKey(interactive, String(value))}
+      max={num(props.max, 100)}
+      min={min}
+      render={<div {...rootOf(props, "field")} />}
+      step={num(props.step, 1)}
+      // The thumb stays inside the track at both of its ends.
+      thumbAlignment="edge"
+    >
+      {(str(props.label) || bool(props.showValue)) && (
+        <div data-system="field-head">
+          {label}
+          {bool(props.showValue) && <SliderValue />}
+        </div>
+      )}
+      <SliderControl>
+        <SliderTrack>
+          <SliderIndicator />
+        </SliderTrack>
+        <SliderThumb {...name} render={<div {...useFocusMark()} />} />
+      </SliderControl>
+    </Slider>
+  );
+}
+
+/** A star, drawn on 24. */
+const STAR =
+  "m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z";
+const Star = ({ filled = false }: { readonly filled?: boolean }) => (
+  <svg aria-hidden viewBox="0 0 24 24">
+    <path
+      d={STAR}
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeLinejoin="round"
+      style={{ strokeWidth: "var(--icon-stroke, 2)" }}
+    />
+  </svg>
+);
+
+/** A star filled from its start as far as the score reaches it (ui-sdk's `--rating-fill`). */
+function RatingStar() {
+  return (
+    <RatingItem render={<span {...useFocusMark()} />}>
+      <Star />
+      <span
+        data-slot="rating-fill"
+        style={{
+          clipPath: "inset(0 calc((1 - var(--rating-fill)) * 100%) 0 0)",
+          inset: 0,
+          padding: "inherit",
+          position: "absolute",
+        }}
+      >
+        <Star filled />
+      </span>
+    </RatingItem>
+  );
+}
+
+function SystemRating(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const value = num(props.value, 0);
+  const { label, named: name } = useFieldLabel(props, "Rating");
+  return (
+    <div {...rootOf(props, "field")}>
+      {label}
+      <Rating
+        {...name}
+        {...startsAt(interactive, value || null)}
+        disabled={bool(props.disabled)}
+        key={startKey(interactive, String(value))}
+        max={num(props.max, 5)}
+        readOnly={bool(props.readOnly)}
+        step={bool(props.halves) ? 0.5 : 1}
+      >
+        <RatingStar />
+      </Rating>
+    </div>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const CHOICES_VIEWS: SystemComponentViews = {
   Checkbox: SystemCheckbox,
   RadioGroup: SystemRadioGroup,
+  Rating: SystemRating,
+  SegmentedControl: SystemSegmentedControl,
+  Slider: SystemSlider,
   Switch: SystemSwitch,
+  Toggle: SystemToggle,
+  ToggleGroup: SystemToggleGroup,
 };

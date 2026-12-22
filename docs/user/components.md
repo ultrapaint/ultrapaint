@@ -5,8 +5,10 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
 
 - **System components** are Ultrapaint's own, on ui-sdk
   ([ADR 0015](../adr/0015-components-system-and-app-and-their-instances.md)): Button, Badge, Spinner, Avatar, Card,
-  Separator, Input, Textarea, Checkbox, Switch, RadioGroup, Tabs, Select, Menu, Popover, Tooltip,
-  Dialog and Toast. Their behaviour is fixed; their look is your design system's.
+  Separator, Label, Field, Input, Textarea, Checkbox, Switch, RadioGroup, Toggle, ToggleGroup,
+  SegmentedControl, Slider, Rating, Tabs, Select, Menu, Popover, Tooltip, Dialog and Toast. A Field
+  puts a label, a description and an error around the control you place in it. Their behaviour is
+  fixed; their look is your design system's.
 - **App components** are yours, built from system components and other app components: a
   pricing card, a site header.
 

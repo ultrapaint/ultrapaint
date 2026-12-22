@@ -1,4 +1,5 @@
 // The server renders the views, so these run in Node, with no document (ADR 0010).
+import type { JsonValue } from "@ultrapaint/contracts/base";
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ClassWriter } from "@ultrapaint/contracts/node-style";
@@ -129,6 +130,37 @@ describe("restingMarkupOf", () => {
     expect(
       parts.filter((e) => e.attributes["data-slot"] === "radio-indicator")
     ).toHaveLength(1);
+  });
+
+  it("draws a control where the design's value has it: the segment picked, the slider's track filled, the stars", () => {
+    const drawn = (component: string, props: Record<string, JsonValue>) =>
+      elementsOf(restingMarkupOf(component, props, [])).map(
+        (e) => e.attributes
+      );
+    expect(
+      drawn("SegmentedControl", { items: ["Day", "Week"], value: "Week" })
+        .filter((a) => a["data-slot"] === "segmented-control-item")
+        .map((a) => a["aria-checked"])
+    ).toEqual(["false", "true"]);
+    expect(
+      drawn("ToggleGroup", { items: ["Bold", "Italic"], value: ["Bold"] })
+        .filter((a) => a["data-slot"] === "toggle-group-item")
+        .map((a) => a["aria-pressed"])
+    ).toEqual(["true", "false"]);
+    expect(
+      drawn("Slider", { label: "Volume", value: 40 }).find(
+        (a) => a["data-slot"] === "slider-indicator"
+      )?.style
+    ).toContain("width:40%");
+    expect(
+      drawn("Rating", { halves: true, max: 3, value: 1.5 })
+        .filter((a) => a["data-slot"] === "rating-item")
+        .map((a) => a.style)
+    ).toEqual([
+      expect.stringContaining("--rating-fill:1"),
+      expect.stringContaining("--rating-fill:0.5"),
+      expect.stringContaining("--rating-fill:0"),
+    ]);
   });
 
   it("knows no component that is not a system component", () => {

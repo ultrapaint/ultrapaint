@@ -23,4 +23,10 @@ export const FIELDS_LAYOUT = `
   :is([data-slot="input"], [data-slot="textarea"])::placeholder { color: var(--color-muted-foreground); }
   :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):disabled,
   [data-slot="select-trigger"][data-disabled] { cursor: not-allowed; }
+  [data-system="label"] { display: inline-flex; align-items: center; line-height: 1.25; }
+  [data-slot="field-required"] { margin-inline-start: 0.25rem; }
+  [data-slot="field-content"] { display: flex; flex-direction: column; min-width: 0; }
+  /* As tall as a control: where the design is still to put one. */
+  [data-slot="field-content"]:empty { min-height: 2.25rem; }
+  :is([data-slot="field-description"], [data-slot="field-error"]) { margin: 0; }
 `;

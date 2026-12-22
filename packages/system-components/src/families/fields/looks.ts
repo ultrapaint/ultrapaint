@@ -10,6 +10,26 @@ import {
 } from "../looks-kit.ts";
 
 export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
+  Field: {
+    base: {
+      "field-content": { gap: "0.5rem" },
+      "field-description": {
+        color: "$field-description-text",
+        fontSize: "0.875rem",
+      },
+      "field-error": { color: "$field-error-text", fontSize: "0.875rem" },
+      "field-label": label("field"),
+      "field-required": { color: "$field-required" },
+      root: { gap: "0.375rem" },
+    },
+    colors: {
+      "field-description-text": "color-muted-foreground",
+      "field-error-text": "color-destructive",
+      "field-label-text": "color-foreground",
+      "field-required": "color-destructive",
+    },
+    states: { disabled: { "field-label": UNUSABLE } },
+  },
   Input: {
     base: {
       "field-label": label("input"),
@@ -37,6 +57,17 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
         sm: { input: { height: "2rem" } },
       },
     },
+  },
+  Label: {
+    base: {
+      "label-required": { color: "$label-required" },
+      root: { ...label("label"), color: "$label-text", gap: "0.25rem" },
+    },
+    colors: {
+      "label-required": "color-destructive",
+      "label-text": "color-foreground",
+    },
+    states: { disabled: { root: UNUSABLE } },
   },
   Textarea: {
     base: {

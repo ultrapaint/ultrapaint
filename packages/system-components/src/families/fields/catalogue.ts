@@ -66,4 +66,53 @@ export const FIELDS: readonly SystemComponentMeta[] = [
     states: ["hover", "focus", "disabled", "invalid"],
     variants: {},
   },
+  {
+    category: "Forms",
+    description:
+      "The name of a control placed beside it. Most form components have a label of their own.",
+    example: {},
+    name: "Label",
+    props: [flag("required"), DISABLED],
+    slots: [
+      { holds: "default", label: "Label", layout: "row", name: ROOT_SLOT },
+      { label: "Required mark", name: "label-required", optional: true },
+    ],
+    states: ["disabled"],
+    text: "Label",
+    variants: {},
+  },
+  {
+    category: "Forms",
+    description:
+      "A label, a description and an error around the control placed in it, which they name and describe.",
+    example: {
+      description: "We only write about your order.",
+      error: "Enter an email address.",
+      label: "Email",
+    },
+    name: "Field",
+    props: [
+      text("label"),
+      text("description"),
+      text("error"),
+      flag("required"),
+      flag("invalid"),
+      DISABLED,
+    ],
+    slots: [
+      { label: "Field", name: ROOT_SLOT },
+      { label: "Label", name: "field-label", optional: true },
+      { label: "Required mark", name: "field-required", optional: true },
+      {
+        holds: "default",
+        label: "Control",
+        layout: "column",
+        name: "field-content",
+      },
+      { label: "Description", name: "field-description", optional: true },
+      { label: "Error", name: "field-error", optional: true },
+    ],
+    states: ["disabled", "invalid"],
+    variants: {},
+  },
 ];

@@ -1,4 +1,38 @@
-import { type Look, label, line, ROUND, ring, UNUSABLE } from "../looks-kit.ts";
+import type { PartStyle } from "@ultrapaint/contracts/components";
+import {
+  accentColors,
+  accented,
+  type Look,
+  label,
+  line,
+  pad,
+  ROUND,
+  ring,
+  UNUSABLE,
+} from "../looks-kit.ts";
+
+/** A toggle, alone or in a group: quiet until it is on. */
+const toggle = (at: string): PartStyle => ({
+  border: line("transparent"),
+  color: `$${at}-text`,
+  fill: "transparent",
+  fontSize: "0.875rem",
+  fontWeight: 500,
+  gap: "0.5rem",
+  height: "2.25rem",
+  padding: pad(0, "0.75rem"),
+  radius: "$radius-md",
+});
+const toggleColors = (at: string) => ({
+  ...accentColors(at, "checked"),
+  [`${at}-border`]: "color-input",
+  [`${at}-ring`]: "color-ring",
+  [`${at}-text`]: "color-muted-foreground",
+  [`${at}-text-hover`]: "color-foreground",
+});
+/** Each size's height and padding, of a toggle and of a segment. */
+const SMALL: PartStyle = { height: "2rem", padding: pad(0, "0.625rem") };
+const LARGE: PartStyle = { height: "2.75rem", padding: pad(0, "1rem") };
 
 export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
   Checkbox: {
@@ -72,6 +106,129 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
       },
     },
   },
+  Rating: {
+    base: {
+      "field-label": label("rating"),
+      rating: { gap: "0.125rem" },
+      "rating-fill": { color: "$rating-star-filled" },
+      "rating-item": {
+        color: "$rating-star",
+        height: "1.5rem",
+        padding: "0.125rem",
+        radius: "$radius-sm",
+        width: "1.5rem",
+      },
+      root: { gap: "0.375rem" },
+    },
+    colors: {
+      "rating-label-text": "color-foreground",
+      "rating-ring": "color-ring",
+      "rating-star": "color-muted-foreground",
+      // Not `rating-fill`: ui-sdk says on each star how full it is under that name.
+      "rating-star-filled": "color-primary",
+    },
+    states: {
+      disabled: { "rating-item": UNUSABLE },
+      focus: { "rating-item": { shadow: ring("rating").shadow } },
+    },
+    variants: {
+      size: {
+        lg: { "rating-item": { height: "2rem", width: "2rem" } },
+        sm: { "rating-item": { height: "1.25rem", width: "1.25rem" } },
+      },
+    },
+  },
+  SegmentedControl: {
+    base: {
+      "field-label": label("segmented-control"),
+      root: { gap: "0.375rem" },
+      "segmented-control": {
+        fill: "$segmented-control-fill",
+        gap: "0.125rem",
+        padding: "0.125rem",
+        radius: "$radius-md",
+      },
+      "segmented-control-item": {
+        border: line("transparent"),
+        color: "$segmented-control-text",
+        fill: "transparent",
+        fontSize: "0.875rem",
+        fontWeight: 500,
+        gap: "0.5rem",
+        height: "2rem",
+        padding: pad(0, "0.75rem"),
+        radius: "$radius-sm",
+      },
+    },
+    colors: {
+      "segmented-control-fill": "color-muted",
+      "segmented-control-fill-checked": "color-background",
+      "segmented-control-label-text": "color-foreground",
+      "segmented-control-ring": "color-ring",
+      "segmented-control-text": "color-foreground",
+    },
+    states: {
+      checked: {
+        "segmented-control-item": {
+          fill: "$segmented-control-fill-checked",
+          shadow: "$shadow-sm",
+        },
+      },
+      disabled: { "segmented-control-item": UNUSABLE },
+      focus: { "segmented-control-item": ring("segmented-control") },
+    },
+    variants: {
+      size: {
+        lg: {
+          "segmented-control-item": {
+            height: "2.5rem",
+            padding: pad(0, "1rem"),
+          },
+        },
+        sm: {
+          "segmented-control-item": {
+            height: "1.75rem",
+            padding: pad(0, "0.625rem"),
+          },
+        },
+      },
+    },
+  },
+  Slider: {
+    base: {
+      "field-label": label("slider"),
+      root: { gap: "0.5rem" },
+      "slider-control": { height: "1.25rem" },
+      "slider-indicator": { fill: "$slider-fill", radius: ROUND },
+      "slider-thumb": {
+        border: line("$slider-thumb-border"),
+        fill: "$slider-thumb",
+        height: "1.25rem",
+        radius: ROUND,
+        shadow: "$shadow-sm",
+        width: "1.25rem",
+      },
+      "slider-track": {
+        fill: "$slider-track",
+        height: "0.375rem",
+        radius: ROUND,
+      },
+      "slider-value": { color: "$slider-value-text", fontSize: "0.875rem" },
+    },
+    colors: {
+      "slider-fill": "color-primary",
+      "slider-label-text": "color-foreground",
+      "slider-ring": "color-ring",
+      "slider-thumb": "color-background",
+      "slider-thumb-border": "color-primary",
+      "slider-track": "color-input",
+      "slider-value-text": "color-muted-foreground",
+    },
+    states: {
+      disabled: { "slider-control": UNUSABLE },
+      focus: { "slider-thumb": ring("slider") },
+    },
+  },
   Switch: {
     base: {
       root: { fontSize: "0.875rem", gap: "0.5rem" },
@@ -98,6 +255,62 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     states: {
       checked: { switch: { fill: "$switch-fill-checked" } },
       disabled: { switch: UNUSABLE },
+    },
+  },
+  Toggle: {
+    base: { root: toggle("toggle") },
+    colors: toggleColors("toggle"),
+    states: {
+      checked: { root: accented("toggle", "checked") },
+      disabled: { root: UNUSABLE },
+      focus: { root: ring("toggle") },
+      hover: { root: { color: "$toggle-text-hover" } },
+    },
+    variants: {
+      size: { lg: { root: LARGE }, sm: { root: SMALL } },
+      variant: { outline: { root: { border: line("$toggle-border") } } },
+    },
+  },
+  ToggleGroup: {
+    base: {
+      "field-label": label("toggle-group"),
+      root: { gap: "0.375rem" },
+      "toggle-group": {
+        border: line("$toggle-group-border"),
+        direction: "row",
+        gap: "0.125rem",
+        padding: "0.125rem",
+        radius: "$radius-md",
+      },
+      "toggle-group-item": {
+        ...toggle("toggle-group"),
+        height: "2rem",
+        radius: "$radius-sm",
+      },
+    },
+    colors: {
+      ...toggleColors("toggle-group"),
+      "toggle-group-label-text": "color-foreground",
+    },
+    states: {
+      checked: { "toggle-group-item": accented("toggle-group", "checked") },
+      disabled: { "toggle-group-item": UNUSABLE },
+      focus: { "toggle-group-item": ring("toggle-group") },
+      hover: { "toggle-group-item": { color: "$toggle-group-text-hover" } },
+    },
+    variants: {
+      orientation: { vertical: { "toggle-group": { direction: "column" } } },
+      size: {
+        lg: {
+          "toggle-group-item": { height: "2.5rem", padding: pad(0, "1rem") },
+        },
+        sm: {
+          "toggle-group-item": {
+            height: "1.75rem",
+            padding: pad(0, "0.625rem"),
+          },
+        },
+      },
     },
   },
 };

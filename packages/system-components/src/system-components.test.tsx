@@ -30,6 +30,8 @@ describe("the catalogue", () => {
 const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Button: { loading: true },
   Checkbox: { checked: true },
+  Field: { invalid: true, required: true },
+  Label: { required: true },
   Select: { value: "Active" },
   Toast: { description: "They are live now." },
 };

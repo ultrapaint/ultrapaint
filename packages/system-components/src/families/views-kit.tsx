@@ -5,7 +5,14 @@
  * What the families' views are drawn with (`components.tsx`, ADR 0015): what the renderer gives a
  * view, the marks its parts carry, a popup's place in the frame, and the glyphs.
  */
-import { type CSSProperties, createElement, type ReactNode } from "react";
+import {
+  type CSSProperties,
+  createElement,
+  type FocusEvent,
+  type ReactNode,
+  useId,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useComponentFrame } from "../frame.ts";
 
@@ -46,6 +53,15 @@ export const marksOf = (props: SystemComponentProps) => {
   return marks;
 };
 
+/** What the instance's own element carries: its marks and box, and the layout it takes (`data-system`). */
+export const rootOf = (props: SystemComponentProps, system: string) => ({
+  ...marksOf(props),
+  "data-slot": "root",
+  "data-system": system,
+  onClickCapture: props.onClickCapture,
+  style: props.style,
+});
+
 /**
  * The marks a portalled part carries: the node's (so it is pointed at and measured as the
  * instance), and the component's for the looks as a portal (`data-ed-p`), not as its root.
@@ -62,6 +78,8 @@ export const str = (value: unknown, fallback = ""): string => {
   return typeof value === "number" ? String(value) : fallback;
 };
 export const bool = (value: unknown) => value === true;
+export const num = (value: unknown, fallback: number): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
 /**
  * A list prop: an array of labels or of `{ label, image }`, or a string of comma-separated items
  * as a person might type it.
@@ -165,5 +183,54 @@ export const Cross = () => (
 );
 
 /** A field's label, when it has one. */
-export const FieldLabel = ({ text }: { readonly text: string }) =>
-  text ? <span data-slot="field-label">{text}</span> : null;
+export const FieldLabel = ({
+  id,
+  text,
+}: {
+  readonly id?: string | undefined;
+  readonly text: string;
+}) =>
+  text ? (
+    <span data-slot="field-label" id={id}>
+      {text}
+    </span>
+  ) : null;
+
+/**
+ * The label of a control that no `<label>` can point at (a group, a slider): what draws it, and
+ * what the control says to be named by it, or by `fallback` when the design gives no label.
+ */
+export const useFieldLabel = (
+  props: SystemComponentProps,
+  fallback: string
+) => {
+  const id = useId();
+  const text = str(props.label);
+  return {
+    label: <FieldLabel id={id} text={text} />,
+    named: text ? { "aria-labelledby": id } : { "aria-label": fallback },
+  };
+};
+
+/**
+ * A control's value: designed, it is the design's; running, it is where the person starts. A
+ * control given it takes `startKey` as its key, so that it starts again when either changes.
+ */
+export const startsAt = <T,>(interactive: boolean, value: T) =>
+  interactive ? { defaultValue: value } : { value };
+export const startKey = (interactive: boolean, designed: string) =>
+  interactive ? `run:${designed}` : "designed";
+
+/**
+ * What a part says when the keys have the focus inside it, on a control of ui-sdk's that is not
+ * drawn: a look's `focus` is found on the part.
+ */
+export const useFocusMark = () => {
+  const [marked, setMarked] = useState(false);
+  return {
+    "data-focus-visible": marked ? "" : undefined,
+    onBlur: () => setMarked(false),
+    onFocus: (event: FocusEvent<HTMLElement>) =>
+      setMarked(event.target.matches(":focus-visible")),
+  };
+};

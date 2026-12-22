@@ -112,8 +112,29 @@ const PRESSED = [
   },
 ] as const;
 
+/** What a component is drawn with where a label, two items and one of them picked draw too little. */
+const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
+  Checkbox: { checked: true },
+  Field: {
+    description: "Description",
+    error: "Error",
+    invalid: true,
+    required: true,
+  },
+  Label: { required: true },
+  Rating: { value: 3 },
+  Slider: { showValue: true, value: 40 },
+  Switch: { checked: true },
+  Tooltip: { content: "Content" },
+};
 /** The parts ui-sdk needs that no look styles. */
-const UNSTYLED = new Set(["select-item-text", "select-list"]);
+const UNSTYLED = new Set([
+  "rating-radio",
+  "select-item-text",
+  "select-list",
+  "slider-input",
+  "slider-thumb-input",
+]);
 /** The parts a component draws only for what the test below does not give it. */
 const OPTIONAL = new Set([
   "avatar-image",
@@ -137,12 +158,11 @@ describe("the starter's components", () => {
       await draw(
         name,
         {
-          checked: name === "Checkbox" || name === "Switch" || undefined,
-          content: name === "Tooltip" ? "Content" : undefined,
           items: ["One", "Two"],
           label: "Label",
           open: true,
           value: "One",
+          ...DRAWN_WITH[name],
           ...popup?.props,
         },
         popup?.children
@@ -239,6 +259,67 @@ describe("the starter's components", () => {
     expect(part("tab-panel")?.hidden).toBe(false);
     expect(part("tab-panel")?.textContent).toBe("Content");
     expect(part("tab-panel")?.getAttribute("aria-labelledby")).toBe(two?.id);
+  });
+
+  it.each([
+    { is: "pressed", name: "Toggle", of: "root", says: "onPressedChange" },
+    { is: "pressed", name: "ToggleGroup", of: "toggle-group-item" },
+    { is: "checked", name: "SegmentedControl", of: "segmented-control-item" },
+  ])(
+    "$name is turned on by a press, and says so once",
+    async ({ is, name, of, says = "onValueChange" }) => {
+      const changed = vi.fn<() => void>();
+      await draw(
+        name,
+        { [says]: changed, ...(of !== "root" && { items: ["One", "Two"] }) },
+        () => "Bold"
+      );
+      const last = () =>
+        [...document.querySelectorAll(`[data-slot="${of}"]`)].at(-1) ?? null;
+      expect(last()?.hasAttribute(`data-${is}`)).toBe(false);
+      await press(last());
+      expect(last()?.hasAttribute(`data-${is}`)).toBe(true);
+      expect(changed).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("Slider moves by its step with the arrow keys, and says the number", async () => {
+    const onValueChange = vi.fn<(value: number) => void>();
+    await draw("Slider", {
+      label: "Volume",
+      onValueChange,
+      showValue: true,
+      step: 5,
+      value: 40,
+    });
+    act(() =>
+      document.querySelector<HTMLElement>('input[type="range"]')?.focus()
+    );
+    await pressKey("ArrowRight");
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(45);
+    expect(part("slider-value")?.textContent).toBe("45");
+  });
+
+  it("Rating takes the star pressed, by halves when it is asked to", async () => {
+    const onValueChange = vi.fn<(value: number | null) => void>();
+    await draw("Rating", { halves: true, onValueChange, value: 1 });
+    await press(document.querySelector('[aria-label="2.5 stars"]'));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(2.5);
+  });
+
+  it("Field names, describes and disables the control placed in it", async () => {
+    await draw(
+      "Field",
+      { description: "Where we write.", disabled: true, label: "Email" },
+      () => createElement("input")
+    );
+    const input = document.querySelector("input");
+    expect(input?.labels?.[0]?.textContent).toBe("Email");
+    expect(
+      document.getElementById(input?.getAttribute("aria-describedby") ?? "")
+        ?.textContent
+    ).toBe("Where we write.");
+    expect(input?.disabled).toBe(true);
   });
 
   it("Select is named by its placeholder where it has no label", async () => {
