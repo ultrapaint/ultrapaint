@@ -60,6 +60,7 @@ const program = Effect.gen(function* () {
           uid: process.getuid?.(),
         },
         mcp: true,
+        pictureWindow: false,
         port,
         readyJson: false,
         // The repository's own configuration, read and never written; the threads' state in a

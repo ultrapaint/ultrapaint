@@ -190,6 +190,12 @@ const serve = Command.make(
       Flag.withDescription("Do not offer agents the editor's own MCP server"),
       Flag.withDefault(false)
     ),
+    pictureWindow: Flag.Boolean("picture-window").pipe(
+      Flag.withDescription(
+        "With --ready-json: ask whatever reads stdout for a window to draw pictures in while no editor is open, one line of JSON each time, instead of starting a browser (the desktop app gives it)"
+      ),
+      Flag.withDefault(false)
+    ),
     port: Flag.Int("port").pipe(
       Flag.withDescription("Port to listen on; 0 picks a free one"),
       Flag.withFallbackConfig(Config.Int("ULTRAPAINT_PORT")),
@@ -239,6 +245,7 @@ const serve = Command.make(
     noBriefing,
     noDiscovery,
     noMcp,
+    pictureWindow,
     port,
     readyJson,
     sessionDir,
@@ -316,6 +323,7 @@ const serve = Command.make(
         uid: process.getuid?.(),
       },
       mcp: !noMcp,
+      pictureWindow,
       // 0 is bound as it is: the system picks the port, and the ready line says which.
       port,
       readyJson,
@@ -342,7 +350,7 @@ const serve = Command.make(
       })
     );
     return yield* served.pipe(
-      // With the ready line on stdout, stdout carries nothing else.
+      // With the ready line on stdout, stdout carries nothing else but what the app is asked for.
       Effect.provideService(Logger.LogToStderr, readyJson)
     );
   })

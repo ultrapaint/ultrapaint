@@ -3,7 +3,23 @@ import { createServer } from "node:http";
 import { deflateRawSync } from "node:zlib";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, FileSystem, Layer, Ref, Scope } from "effect";
+import {
+  type PictureWindowRequest,
+  readPictureWindowLine,
+} from "@ultrapaint/contracts/picture-window";
+import {
+  Console,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Ref,
+  Scope,
+  SubscriptionRef,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { AppLog } from "./app-log.ts";
 import { ServerConfig } from "./config.ts";
@@ -16,6 +32,7 @@ import {
   BrowserUnavailable,
   chooseBrowser,
   installedBrowsers,
+  type LaunchBrowser,
   PictureBrowser,
 } from "./services/picture-browser.ts";
 import { waitFor } from "./testing/wait-for.ts";
@@ -281,6 +298,173 @@ describe("the server's browser", () => {
       assert.strictEqual(yield* Ref.get(fake.started), 1);
       assert.strictEqual(yield* Ref.get(fake.stopped), 1);
     })
+  );
+});
+
+/**
+ * The desktop app at the other end of the server's stdout: it opens a window for each request
+ * while `opens` holds, whose picture page connects to the server, and closes it when told to.
+ * `asked` is what the server asked for, in order, and `letGo` is done once it lets a window go.
+ */
+const anApp = (opens = true) => {
+  const asked: PictureWindowRequest["pictureWindow"][] = [];
+  const letGo = Deferred.makeUnsafe<void>();
+  let pages: SubscriptionRef.SubscriptionRef<number> | undefined;
+  const console = Object.assign(Object.create(globalThis.console), {
+    log: (line: string) => {
+      const request = readPictureWindowLine(line);
+      // The server's log, which goes the same way here.
+      if (Option.isNone(request)) {
+        return;
+      }
+      const { pictureWindow } = request.value;
+      asked.push(pictureWindow);
+      if (pages && opens) {
+        Effect.runSync(
+          SubscriptionRef.set(pages, pictureWindow === "open" ? 1 : 0)
+        );
+      }
+      if (pictureWindow === "close") {
+        Deferred.doneUnsafe(letGo, Effect.void);
+      }
+    },
+  });
+  /** The window crashes, or its page goes: its connection is gone. */
+  const loseWindow = Effect.flatMap(PictureBrowser, (browser) =>
+    SubscriptionRef.set(browser.pages, 0)
+  );
+  /** `effect`, on a server offered this app's windows, whose own browser `own` starts. */
+  const serves =
+    (own: LaunchBrowser) =>
+    <A, E>(effect: Effect.Effect<A, E, PictureBrowser | Scope.Scope>) =>
+      Effect.gen(function* () {
+        ({ pages } = yield* PictureBrowser);
+        return yield* effect;
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          PictureBrowser.layerInWindow(own).pipe(
+            Layer.provide(AppLog.layer),
+            Layer.provide(EventBus.layer)
+          )
+        ),
+        Effect.provideService(Console.Console, console)
+      );
+  return { asked, letGo, loseWindow, serves };
+};
+
+describe("the desktop app's window", () => {
+  it.effect(
+    "draws in place of the server's browser, and is let go a quiet minute after the last picture",
+    () =>
+      Effect.gen(function* () {
+        const own = yield* aFakeBrowser;
+        const app = anApp();
+        yield* Effect.gen(function* () {
+          assert.deepStrictEqual(app.asked, []);
+          yield* draws;
+          yield* draws;
+          yield* TestClock.adjust("59 seconds");
+          assert.deepStrictEqual(app.asked, ["open"]);
+          yield* TestClock.adjust("1 second");
+          assert.deepStrictEqual(app.asked, ["open", "close"]);
+          yield* draws;
+          assert.deepStrictEqual(app.asked, ["open", "close", "open"]);
+        }).pipe(app.serves(own.launch));
+        assert.strictEqual(yield* Ref.get(own.started), 0);
+      })
+  );
+
+  it.effect("is let go with the server", () =>
+    Effect.gen(function* () {
+      const app = anApp();
+      yield* draws.pipe(app.serves((yield* aFakeBrowser).launch));
+      assert.deepStrictEqual(app.asked, ["open", "close"]);
+    })
+  );
+
+  it.effect(
+    "gives way to the server's own browser when its page has not opened in 20 seconds",
+    () =>
+      Effect.gen(function* () {
+        const own = yield* aFakeBrowser;
+        const app = anApp(false);
+        yield* Effect.gen(function* () {
+          const drawing = yield* Effect.forkChild(draws, {
+            startImmediately: true,
+          });
+          yield* TestClock.adjust("19 seconds");
+          assert.strictEqual(yield* Ref.get(own.started), 0);
+          yield* TestClock.adjust("1 second");
+          yield* Fiber.join(drawing);
+          // Not to be drawn in by surprise, should it open after all.
+          assert.deepStrictEqual(app.asked, ["open", "close"]);
+          assert.strictEqual(yield* Ref.get(own.started), 1);
+          yield* TestClock.adjust("1 minute");
+          assert.strictEqual(yield* Ref.get(own.stopped), 1);
+        }).pipe(app.serves(own.launch));
+      })
+  );
+
+  it.effect("says why neither it nor a browser of the server's draws", () =>
+    Effect.gen(function* () {
+      const app = anApp(false);
+      const refused = Effect.fail(
+        new BrowserUnavailable({ message: "no browser was found" })
+      );
+      yield* Effect.gen(function* () {
+        const drawing = yield* Effect.forkChild(Effect.flip(draws), {
+          startImmediately: true,
+        });
+        yield* TestClock.adjust("20 seconds");
+        const { message } = yield* Fiber.join(drawing);
+        assert.strictEqual(
+          message,
+          "the desktop app's window for pictures did not open in 20 seconds, and no browser was found"
+        );
+      }).pipe(app.serves(refused));
+    })
+  );
+
+  it.effect(
+    "closed under a picture, fails it with why, and opens again for the next",
+    () =>
+      Effect.gen(function* () {
+        const app = anApp();
+        yield* Effect.gen(function* () {
+          const { message } = yield* Effect.scoped(
+            Effect.gen(function* () {
+              const { stopped } = yield* (yield* PictureBrowser).hold;
+              const drawing = yield* Effect.forkChild(Effect.flip(stopped), {
+                startImmediately: true,
+              });
+              yield* app.loseWindow;
+              return yield* Fiber.join(drawing);
+            })
+          );
+          assert.strictEqual(
+            message,
+            "the desktop app's window for pictures closed before it drew this one: ask for it again"
+          );
+          yield* Deferred.await(app.letGo);
+          yield* draws;
+          assert.deepStrictEqual(app.asked, ["open", "close", "open"]);
+        }).pipe(app.serves((yield* aFakeBrowser).launch));
+      })
+  );
+
+  it.effect(
+    "left by a server that was killed is let go before another is asked for",
+    () =>
+      Effect.gen(function* () {
+        const app = anApp();
+        yield* Effect.gen(function* () {
+          const { pages } = yield* PictureBrowser;
+          yield* SubscriptionRef.set(pages, 1);
+          yield* draws;
+          assert.deepStrictEqual(app.asked, ["close", "open"]);
+        }).pipe(app.serves((yield* aFakeBrowser).launch));
+      })
   );
 });
 
