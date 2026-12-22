@@ -11,7 +11,7 @@ import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { buttonVariants } from "./button.tsx";
-import { fieldBoxButtonClass } from "./looks.ts";
+import { fadedClass, fieldBoxButtonClass } from "./looks.ts";
 import { classed, type Styled } from "./styled.ts";
 
 /** Files chosen, dropped or pasted. */
@@ -32,7 +32,8 @@ function FileInputDropzone({
   return (
     <DropzonePrimitive
       className={cn(
-        "flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-foreground/25 border-dashed p-4 text-center font-body text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-dragging:data-drag-reject:border-destructive data-dragging:data-drag-reject:text-destructive data-dragging:border-ring data-dragging:border-solid data-dragging:bg-accent data-dragging:text-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+        fadedClass,
+        "flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-foreground/25 border-dashed p-4 text-center font-body text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-dragging:data-drag-reject:border-destructive data-dragging:data-drag-reject:text-destructive data-dragging:border-ring data-dragging:border-solid data-dragging:bg-accent data-dragging:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
         className
       )}
       {...props}
@@ -49,7 +50,10 @@ function FileInputTrigger({
 }: Styled<typeof TriggerPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <TriggerPrimitive
-      className={cn(buttonVariants({ className, size, variant }))}
+      className={cn(
+        "text-foreground",
+        buttonVariants({ className, size, variant })
+      )}
       {...props}
     />
   );

@@ -15,7 +15,7 @@ export default () => (
     <MessageGroup className="w-full">
       <Message>
         <MessageAvatar>
-          <Avatar size="sm">
+          <Avatar size="lg">
             <AvatarFallback>MO</AvatarFallback>
           </Avatar>
         </MessageAvatar>
