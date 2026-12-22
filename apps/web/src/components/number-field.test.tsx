@@ -199,6 +199,18 @@ describe("an emptied number field", () => {
   });
 });
 
+it("shows its unit after the value, which is typed without it", async () => {
+  const { committed, input, leave, type } = await field({
+    suffix: "ms",
+    value: 200,
+  });
+  expect(input.value).toBe("200");
+  expect(input.closest("[title=Width]")?.textContent).toContain("ms");
+  await type("250");
+  await leave();
+  expect(committed).toEqual([250]);
+});
+
 describe("a number field's keys", () => {
   it("step it by a step, ten with Shift and the fine one with Alt", async () => {
     const { committed, press } = await field({ fine: 1, step: 10, value: 3 });
@@ -236,6 +248,23 @@ describe("a number field's keys", () => {
     });
     await press("ArrowUp");
     expect(committed).toEqual([6]);
+  });
+
+  it("move the caret with Home and End, and leave the value", async () => {
+    const { committed, input, press } = await field({
+      max: 100,
+      min: 0,
+      value: 50,
+    });
+    act(() => input.focus());
+    await press("End");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    await press("Home", { shiftKey: true });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+    await press("Home");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 0]);
+    expect(input.value).toBe("50");
+    expect(committed).toEqual([]);
   });
 
   it("stop at the bounds", async () => {
