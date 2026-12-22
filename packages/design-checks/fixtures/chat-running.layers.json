@@ -1,0 +1,386 @@
+{
+  "c_sin": {
+    "height": "fill",
+    "name": "Transcript",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_sio": {
+    "name": "Bottom",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_sip": {
+    "height": 860,
+    "name": "Chat panel",
+    "type": "column",
+    "width": 340
+  },
+  "c_zof1bme": {
+    "name": "Column",
+    "type": "column"
+  },
+  "c_zof2jd0": {
+    "crossAlign": "end",
+    "name": "Your message",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zog535o": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Column",
+    "type": "column",
+    "width": 24
+  },
+  "c_zog95wb": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zogex7d": {
+    "name": "Page",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zogsfgz": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zogtzmf": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zogzm7p": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zoh10dmp": {
+    "name": "Turn card",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_zoh1cp11": {
+    "name": "Composer",
+    "type": "column",
+    "width": "fill"
+  },
+  "i_zoga19q": {
+    "height": 24,
+    "name": "Button",
+    "type": "instance"
+  },
+  "i_zoh1133g": {
+    "height": 24,
+    "name": "Stop",
+    "type": "instance",
+    "width": 24
+  },
+  "i_zoh14tm3": {
+    "height": 24,
+    "name": "Attach",
+    "type": "instance",
+    "width": 24
+  },
+  "i_zoh1nelt": {
+    "height": 24,
+    "name": "Back",
+    "type": "instance",
+    "width": 24
+  },
+  "i_zoh1qgby": {
+    "height": 24,
+    "name": "More",
+    "type": "instance",
+    "width": 24
+  },
+  "img_zogbta7": {
+    "height": 14,
+    "name": "crosshair",
+    "type": "image",
+    "width": 14
+  },
+  "img_zogfn1p": {
+    "height": 14,
+    "name": "check",
+    "type": "image",
+    "width": 14
+  },
+  "img_zogoac9": {
+    "height": 14,
+    "name": "circle",
+    "type": "image",
+    "width": 14
+  },
+  "img_zogu56i": {
+    "height": 14,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh12gn2": {
+    "height": 14,
+    "name": "square",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh15vk0": {
+    "height": 14,
+    "name": "paperclip",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh17i9u": {
+    "height": 14,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh19nld": {
+    "height": 14,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh1fy2w": {
+    "height": 12,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 12
+  },
+  "img_zoh1ka4l": {
+    "height": 12,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 12
+  },
+  "img_zoh1o5lv": {
+    "height": 14,
+    "name": "chevron-left",
+    "type": "image",
+    "width": 14
+  },
+  "img_zoh1rhh7": {
+    "height": 14,
+    "name": "ellipsis",
+    "type": "image",
+    "width": 14
+  },
+  "r_sgf": {
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Header",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_siq": {
+    "align": "center",
+    "crossAlign": "start",
+    "height": "fill",
+    "name": "Stage",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zog3e85": {
+    "height": 2,
+    "name": "Row",
+    "type": "row",
+    "width": 10
+  },
+  "r_zog446l": {
+    "height": 12,
+    "name": "Row",
+    "type": "row",
+    "width": 8
+  },
+  "r_zog6pj9": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 40,
+    "name": "Picture",
+    "type": "row",
+    "width": 56
+  },
+  "r_zogdww6": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zogio8r": {
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zogj6do": {
+    "height": 6,
+    "name": "Row",
+    "type": "row",
+    "width": 6
+  },
+  "r_zogkmjf": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 14,
+    "name": "Row",
+    "type": "row",
+    "width": 14
+  },
+  "r_zogn61q": {
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zogrcmk": {
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zogws9f": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zogyov6": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zoh16ppo": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zoh1an5i": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Model",
+    "type": "row"
+  },
+  "r_zoh1b2g4": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zoh1g48v": {
+    "crossAlign": "center",
+    "height": 24,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_zoh1hi34": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_zoh1lvkg": {
+    "crossAlign": "center",
+    "height": 24,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_zoh1mpi4": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Tray",
+    "type": "row",
+    "width": "fill"
+  },
+  "root": {
+    "align": "center",
+    "crossAlign": "center",
+    "direction": "column",
+    "name": "Page",
+    "type": "page"
+  },
+  "t_zof069z": {
+    "name": "Make the pricing page feel calmer: three",
+    "type": "text"
+  },
+  "t_zog7kqh": {
+    "name": "Pricing",
+    "type": "text"
+  },
+  "t_zog8ufk": {
+    "name": "Being edited",
+    "type": "text"
+  },
+  "t_zogcr3j": {
+    "name": "Following",
+    "type": "text"
+  },
+  "t_zoggue5": {
+    "name": "Outline",
+    "type": "text"
+  },
+  "t_zoghvqz": {
+    "name": "3 sections",
+    "type": "text"
+  },
+  "t_zoglwlu": {
+    "name": "Build",
+    "type": "text"
+  },
+  "t_zogm92o": {
+    "name": "FAQ \u00b7 2 of 3",
+    "type": "text"
+  },
+  "t_zogppdn": {
+    "name": "Review",
+    "type": "text"
+  },
+  "t_zogq06k": {
+    "name": "Standard",
+    "type": "text"
+  },
+  "t_zogv41m": {
+    "name": "Writing the questions",
+    "type": "text"
+  },
+  "t_zogxfc8": {
+    "name": "2m 47s",
+    "type": "text"
+  },
+  "t_zoh13ef1": {
+    "height": 52,
+    "name": "Queue a follow-up\u2026",
+    "type": "text"
+  },
+  "t_zoh1820u": {
+    "name": "Opus 5.5",
+    "type": "text"
+  },
+  "t_zoh1d7mi": {
+    "name": "Skills",
+    "type": "text"
+  },
+  "t_zoh1ebut": {
+    "name": "Ultrapaint",
+    "type": "text"
+  },
+  "t_zoh1ii8g": {
+    "name": "Review",
+    "type": "text"
+  },
+  "t_zoh1jt0i": {
+    "name": "Standard",
+    "type": "text"
+  },
+  "t_zoh1pajm": {
+    "name": "Redesign the pricing page",
+    "type": "text",
+    "width": "fill"
+  }
+}

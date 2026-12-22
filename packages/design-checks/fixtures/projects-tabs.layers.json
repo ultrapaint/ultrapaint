@@ -1,0 +1,526 @@
+{
+  "c_00061": {
+    "name": "Column",
+    "type": "column"
+  },
+  "c_00067": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_00069": {
+    "height": "fill",
+    "name": "Left card",
+    "type": "column",
+    "width": 400
+  },
+  "img_00001": {
+    "height": 16,
+    "name": "house",
+    "type": "image",
+    "width": 16
+  },
+  "img_00009": {
+    "height": 14,
+    "name": "x",
+    "type": "image",
+    "width": 14
+  },
+  "img_00010": {
+    "height": 11,
+    "name": "boxes",
+    "type": "image",
+    "width": 11
+  },
+  "img_00014": {
+    "height": 14,
+    "name": "loader-circle",
+    "type": "image",
+    "width": 14
+  },
+  "img_00015": {
+    "height": 11,
+    "name": "book-open",
+    "type": "image",
+    "width": 11
+  },
+  "img_00021": {
+    "height": 13,
+    "name": "ultrapaint-mark",
+    "type": "image",
+    "width": 13
+  },
+  "img_00029": {
+    "height": 16,
+    "name": "plus",
+    "type": "image",
+    "width": 16
+  },
+  "img_00033": {
+    "height": 11,
+    "name": "boxes",
+    "type": "image",
+    "width": 11
+  },
+  "img_00036": {
+    "height": 16,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 16
+  },
+  "img_00039": {
+    "height": 22,
+    "name": "ultrapaint-mark",
+    "type": "image",
+    "width": 22
+  },
+  "img_00042": {
+    "height": 16,
+    "name": "search",
+    "type": "image",
+    "width": 16
+  },
+  "img_00044": {
+    "height": 16,
+    "name": "panel-left",
+    "type": "image",
+    "width": 16
+  },
+  "img_00047": {
+    "height": 16,
+    "name": "frame",
+    "type": "image",
+    "width": 16
+  },
+  "img_00050": {
+    "height": 16,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 16
+  },
+  "img_00053": {
+    "height": 18,
+    "name": "sparkles",
+    "type": "image",
+    "width": 18
+  },
+  "img_00055": {
+    "height": 18,
+    "name": "layers",
+    "type": "image",
+    "width": 18
+  },
+  "img_00057": {
+    "height": 18,
+    "name": "library-big",
+    "type": "image",
+    "width": 18
+  },
+  "img_00059": {
+    "height": 18,
+    "name": "message-circle",
+    "type": "image",
+    "width": 18
+  },
+  "img_00064": {
+    "height": 16,
+    "name": "square-pen",
+    "type": "image",
+    "width": 16
+  },
+  "n_at2h1h": {
+    "crossAlign": "stretch",
+    "direction": "column",
+    "name": "Page",
+    "type": "page"
+  },
+  "r_00002": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Home",
+    "type": "row",
+    "width": 32
+  },
+  "r_00003": {
+    "crossAlign": "center",
+    "height": 12,
+    "name": "Row",
+    "type": "row",
+    "width": 12
+  },
+  "r_00004": {
+    "crossAlign": "center",
+    "height": 12,
+    "name": "Row",
+    "type": "row",
+    "width": 12
+  },
+  "r_00005": {
+    "crossAlign": "center",
+    "height": 12,
+    "name": "Row",
+    "type": "row",
+    "width": 12
+  },
+  "r_00006": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_00007": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 16
+  },
+  "r_00008": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 4
+  },
+  "r_00011": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Project icon",
+    "type": "row",
+    "width": 16
+  },
+  "r_00013": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Tab, shop-admin, current",
+    "type": "row",
+    "width": 192
+  },
+  "r_00016": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Project icon",
+    "type": "row",
+    "width": 16
+  },
+  "r_00018": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Tab, docs-site",
+    "type": "row",
+    "width": 192
+  },
+  "r_00019": {
+    "crossAlign": "center",
+    "height": 8,
+    "name": "Row",
+    "type": "row",
+    "width": 8
+  },
+  "r_00020": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Slot",
+    "type": "row",
+    "width": 20
+  },
+  "r_00022": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Favicon",
+    "type": "row",
+    "width": 16
+  },
+  "r_00024": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Tab, ultrapaint",
+    "type": "row",
+    "width": 192
+  },
+  "r_00026": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Project icon",
+    "type": "row",
+    "width": 16
+  },
+  "r_00028": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Tab, bike-shop",
+    "type": "row",
+    "width": 192
+  },
+  "r_00030": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 28,
+    "name": "New tab",
+    "type": "row",
+    "width": 28
+  },
+  "r_00031": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00032": {
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Tabs",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00034": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Project icon",
+    "type": "row",
+    "width": 16
+  },
+  "r_00037": {
+    "crossAlign": "center",
+    "name": "Project menu",
+    "type": "row"
+  },
+  "r_00040": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Mark",
+    "type": "row",
+    "width": 32
+  },
+  "r_00041": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00043": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row",
+    "width": 28
+  },
+  "r_00045": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row",
+    "width": 28
+  },
+  "r_00046": {
+    "crossAlign": "center",
+    "height": 48,
+    "name": "Title row, as in the browser",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00049": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00051": {
+    "crossAlign": "center",
+    "height": 36,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00052": {
+    "crossAlign": "center",
+    "name": "Canvas",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00054": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 36,
+    "name": "Row",
+    "type": "row",
+    "width": 36
+  },
+  "r_00056": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 36,
+    "name": "Row",
+    "type": "row",
+    "width": 36
+  },
+  "r_00058": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 36,
+    "name": "Row",
+    "type": "row",
+    "width": 36
+  },
+  "r_00060": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 36,
+    "name": "Row",
+    "type": "row",
+    "width": 36
+  },
+  "r_00063": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00065": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row",
+    "width": 28
+  },
+  "r_00066": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00068": {
+    "crossAlign": "start",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00070": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00072": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_00074": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_00076": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_00077": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_00078": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_00079": {
+    "crossAlign": "center",
+    "height": 1,
+    "name": "Row",
+    "type": "row",
+    "width": 400
+  },
+  "r_00080": {
+    "crossAlign": "start",
+    "height": "fill",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_9ze0tr1": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Slot",
+    "type": "row",
+    "width": 20
+  },
+  "r_9ze19ml": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Slot",
+    "type": "row",
+    "width": 20
+  },
+  "r_9ze2qna": {
+    "height": 20,
+    "name": "Slot",
+    "type": "row",
+    "width": 20
+  },
+  "t_00012": {
+    "name": "shop-admin",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_00017": {
+    "name": "docs-site",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_00023": {
+    "name": "ultrapaint",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_00025": {
+    "name": "B",
+    "type": "text"
+  },
+  "t_00027": {
+    "name": "bike-shop",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_00035": {
+    "name": "shop-admin",
+    "type": "text"
+  },
+  "t_00038": {
+    "name": "Divider",
+    "type": "text"
+  },
+  "t_00048": {
+    "name": "Checkout",
+    "type": "text"
+  },
+  "t_00062": {
+    "name": "Agents",
+    "type": "text"
+  },
+  "t_00071": {
+    "name": "Canvas",
+    "type": "text"
+  },
+  "t_00073": {
+    "name": "Design system",
+    "type": "text"
+  },
+  "t_00075": {
+    "name": "Animations",
+    "type": "text"
+  }
+}

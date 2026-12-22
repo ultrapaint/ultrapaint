@@ -68,7 +68,7 @@ const CanvasSummary = Schema.Struct({
 
 export const GetContext = Tool.make("get_context", {
   description:
-    "The project: root, designs directory, canvases, and the nodes selected in the editor; list_pages has the pages and their variations. Call it first unless told the pages.",
+    "The project: root, designs directory, canvases, and the nodes selected in the editor; list_pages has the pages. Call it first unless told the pages.",
   failure: ToolFailure,
   success: Schema.Struct({
     canvases: Schema.Array(CanvasSummary),

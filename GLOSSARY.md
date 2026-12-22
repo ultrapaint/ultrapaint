@@ -655,6 +655,13 @@ The file is longer than one read, so search it for a term's bold name or read it
   sticky, or is a filled or bordered band across the page at its parent's top or bottom), and a
   block made only of such blocks, as set apart by its edges, and measures it against no neighbour
   (`LaidBlock`, UP-219).
+- **Build check**: a running build held against its page's design by what each shows (ADR 0017):
+  `handoff`'s `check` and `ultrapaint check`, the pairing and comparing in `design-checks`'
+  `build-check.ts` over the elements `record.ts` reads on both sides, the build read by the
+  server's `BuildBrowser`. It reports each **difference** by the design's layer and id with the
+  two values, its **knock-ons** listed under the mistake they follow from, and a side-by-side
+  picture numbered on both. Given a PNG of the build it compares pictures only. Not one of the
+  **design checks**, which measure a drawn page against rules.
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
   contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
   and rounded or filled rows touching, measured by the editor on the page it draws for the review,

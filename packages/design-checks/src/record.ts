@@ -1,0 +1,362 @@
+/**
+ * What a build check compares (ADR 0017): every element a page shows, as a person sees it, read
+ * inside the page. The editor reads it on the frame it drew, the server's browser on the running
+ * build, and both with this one function, sent to the page as its source: it is plain DOM code
+ * that reaches nothing outside itself (no imports, no names of this module), takes JSON and gives
+ * JSON back, as the functions of `in-page.ts` are.
+ */
+
+/** The direction an element lays out its children, as a browser draws them. */
+export type Flow = "row" | "column" | "grid" | "block";
+
+/**
+ * One element the page shows: its box in CSS pixels from the root's top left corner, what it
+ * looks like, its own words, and what it is to a reader (its role and label, an image's file).
+ * Colours are `#rrggbb`, or `#rrggbbaa` when not opaque, whatever the page wrote them in.
+ */
+export interface RecordedElement {
+  readonly alt?: string;
+  /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
+  readonly border?: string;
+  readonly color: string;
+  readonly depth: number;
+  /** Its background colour; absent when none shows. A gradient is `gradient`. */
+  readonly fill?: string;
+  /** How it lays out what it holds: a flex row or column, a grid, or blocks one under another. */
+  readonly flow: Flow;
+  /** The first face it asks for, in lower case. */
+  readonly fontFamily: string;
+  readonly fontSize: number;
+  readonly fontWeight: number;
+  readonly height: number;
+  /** The design's layer it draws, read from the id attribute asked for; absent in a build. */
+  readonly id?: string;
+  /** What a reader is told it is: its `aria-label`. */
+  readonly label?: string;
+  /** The nearest recorded element holding it, by its place in the list; -1 for none. */
+  readonly parent: number;
+  /** Its corners' radius, the largest; 999 when the corners are fully round. */
+  readonly radius: number;
+  /** What it is to a reader: its `role`, else what its tag is (`button`, `link`, `heading`). */
+  readonly role?: string;
+  /** An image's file, the last part of its address. */
+  readonly src?: string;
+  readonly tag: string;
+  /**
+   * The words it shows itself, outside its children, as shown (in capitals when it shows them
+   * so): a field's placeholder or value too. Empty when it shows none.
+   */
+  readonly text: string;
+  readonly width: number;
+  /**
+   * Where its own words sit, as lines of its line height: absent when it shows none, or shows them
+   * in a field. A button that holds its label directly has its padding around these.
+   */
+  readonly words?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What is read, and how much: the attribute that names layers, and a bound on the elements. */
+export interface RecordOptions {
+  /** The attribute holding a design's layer id: `data-ed-node` on a frame the editor drew. */
+  readonly idAttribute?: string;
+  /** At most this many elements are read, the first in the page's order. */
+  readonly limit?: number;
+}
+
+/**
+ * The elements shown under `root`, outermost first: an element of the page, or a shadow root, as
+ * a frame of the editor is, whose host is its origin. Elements not shown (`display: none`, hidden,
+ * fully clear, clipped to a pixel) are left out with all they hold; one with no box of its own
+ * (`display: contents`, no width and no height) is left out and what it holds is read as its
+ * parent's. An `svg` is read as one element.
+ */
+export const recordInBrowser = (
+  root: Element | ShadowRoot,
+  options: RecordOptions = {}
+): RecordedElement[] => {
+  const idAttribute = options.idAttribute ?? "data-ed-node";
+  const limit = options.limit ?? 6000;
+  const host = root instanceof ShadowRoot ? root.host : root;
+  const origin = host.getBoundingClientRect();
+  // A frame drawn smaller or larger than its CSS size reads in its own pixels.
+  const scale =
+    host instanceof HTMLElement && host.offsetWidth > 0
+      ? origin.width / host.offsetWidth
+      : 1;
+  const round = (n: number) => Math.round(n * 10) / 10;
+
+  // Any colour a page writes, as the screen shows it: drawn on a pixel and read back.
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const paint = canvas.getContext("2d", { willReadFrequently: true });
+  const colours = new Map<string, string | undefined>();
+  const hex = (n: number) => n.toString(16).padStart(2, "0");
+  const colourOf = (css: string): string | undefined => {
+    if (colours.has(css)) {
+      return colours.get(css);
+    }
+    let read: string | undefined;
+    if (paint) {
+      paint.clearRect(0, 0, 1, 1);
+      paint.fillStyle = "#000";
+      paint.fillStyle = css;
+      paint.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0, a = 0] = paint.getImageData(0, 0, 1, 1).data;
+      read =
+        a === 0
+          ? undefined
+          : `#${hex(r)}${hex(g)}${hex(b)}${a === 255 ? "" : hex(a)}`;
+    }
+    colours.set(css, read);
+    return read;
+  };
+
+  const IMPLICIT: Record<string, string> = {
+    a: "link",
+    button: "button",
+    h1: "heading",
+    h2: "heading",
+    h3: "heading",
+    h4: "heading",
+    h5: "heading",
+    h6: "heading",
+    img: "img",
+    input: "textbox",
+    nav: "navigation",
+    select: "combobox",
+    textarea: "textbox",
+  };
+  const fieldRoles: Record<string, string> = {
+    checkbox: "checkbox",
+    radio: "radio",
+    range: "slider",
+  };
+
+  const radiusOf = (style: CSSStyleDeclaration, w: number, h: number) => {
+    const corners = [
+      style.borderTopLeftRadius,
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+      style.borderBottomLeftRadius,
+    ].map((corner) => {
+      const first = corner.split(" ")[0] ?? "0";
+      const n = Number.parseFloat(first) || 0;
+      return first.endsWith("%") ? (n / 100) * Math.min(w, h) : n;
+    });
+    const most = Math.max(...corners);
+    return most > 0 && most >= Math.min(w, h) / 2 - 0.5 ? 999 : round(most);
+  };
+
+  const borderOf = (style: CSSStyleDeclaration) => {
+    let widest = 0;
+    let colour: string | undefined;
+    for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+      const width = Number.parseFloat(style[`border${side}Width`]) || 0;
+      const drawn = style[`border${side}Style`] !== "none";
+      const seen = colourOf(style[`border${side}Color`]);
+      if (drawn && seen !== undefined && width > widest) {
+        widest = width;
+        colour = seen;
+      }
+    }
+    return colour === undefined ? undefined : `${round(widest)} ${colour}`;
+  };
+
+  const flowOf = (style: CSSStyleDeclaration): Flow => {
+    if (style.display.endsWith("flex")) {
+      return style.flexDirection.startsWith("column") ? "column" : "row";
+    }
+    return style.display.endsWith("grid") ? "grid" : "block";
+  };
+
+  const shownText = (text: string, transform: string) => {
+    const words = text.replace(/\s+/g, " ").trim().slice(0, 120);
+    if (transform === "uppercase") {
+      return words.toUpperCase();
+    }
+    if (transform === "lowercase") {
+      return words.toLowerCase();
+    }
+    if (transform === "capitalize") {
+      return words.replace(
+        /(^|\s)(\S)/g,
+        (_, space, c) => space + c.toUpperCase()
+      );
+    }
+    return words;
+  };
+
+  const ownText = (el: Element) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      return el.value || el.placeholder;
+    }
+    let text = "";
+    for (const node of el.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        text += node.textContent ?? "";
+      }
+    }
+    return text;
+  };
+
+  // The lines its own words take: the words' extent across, and each line's height down, as the
+  // words' glyphs sit centred in their line.
+  const wordsOf = (el: Element, style: CSSStyleDeclaration) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      return;
+    }
+    const range = document.createRange();
+    let rects: DOMRect[] = [];
+    for (const node of el.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+        range.selectNodeContents(node);
+        rects = [...rects, ...range.getClientRects()].filter(
+          (r) => r.width > 0 && r.height > 0
+        );
+      }
+    }
+    if (rects.length === 0) {
+      return;
+    }
+    const top = Math.min(...rects.map((r) => r.top));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    const left = Math.min(...rects.map((r) => r.left));
+    const right = Math.max(...rects.map((r) => r.right));
+    const glyphs = (rects[0] as DOMRect).height;
+    const line = Number.parseFloat(style.lineHeight) * scale;
+    const leading = Number.isFinite(line)
+      ? Math.max(0, (line - glyphs) / 2)
+      : 0;
+    return {
+      height: round((bottom - top + 2 * leading) / scale),
+      width: round((right - left) / scale),
+      x: round((left - origin.left) / scale),
+      y: round((top - leading - origin.top) / scale),
+    };
+  };
+
+  // Shown: not hidden, and not clipped to a pixel or less, as words kept for screen readers are.
+  const hidden = (tag: string, style: CSSStyleDeclaration, rect: DOMRect) =>
+    tag === "script" ||
+    tag === "style" ||
+    tag === "template" ||
+    tag === "head" ||
+    style.display === "none" ||
+    style.visibility === "hidden" ||
+    Number(style.opacity) === 0 ||
+    (rect.width <= 1 && rect.height <= 1 && style.overflow !== "visible");
+
+  // How it looks: its fill, border, corners and the face of its words.
+  const looksOf = (
+    style: CSSStyleDeclaration,
+    width: number,
+    height: number
+  ) => {
+    const background = colourOf(style.backgroundColor);
+    const fill =
+      style.backgroundImage.includes("gradient") && background === undefined
+        ? "gradient"
+        : background;
+    const border = borderOf(style);
+    return {
+      ...(fill === undefined ? {} : { fill }),
+      ...(border === undefined ? {} : { border }),
+      color: colourOf(style.color) ?? "#00000000",
+      fontFamily: (style.fontFamily.split(",")[0] ?? "")
+        .trim()
+        .replace(/^["']|["']$/g, "")
+        .toLowerCase(),
+      fontSize: Number.parseFloat(style.fontSize) || 0,
+      fontWeight: Number.parseFloat(style.fontWeight) || 400,
+      radius: radiusOf(style, width, height),
+    };
+  };
+
+  // What it is to a reader: its role, its label, and an image's file and alt text.
+  const meaningOf = (el: Element, tag: string) => {
+    const field =
+      tag === "input"
+        ? (fieldRoles[(el as HTMLInputElement).type] ?? "textbox")
+        : IMPLICIT[tag];
+    const role = el.getAttribute("role") ?? field;
+    const label = el.getAttribute("aria-label");
+    const image = el instanceof HTMLImageElement ? el : null;
+    const address = image ? image.currentSrc || image.src : "";
+    const src = (address.split("#")[0] ?? "").split("?")[0] ?? "";
+    return {
+      ...(role ? { role } : {}),
+      ...(label ? { label: label.trim() } : {}),
+      ...(src ? { src: src.slice(src.lastIndexOf("/") + 1) } : {}),
+      ...(image?.alt ? { alt: image.alt.trim() } : {}),
+    };
+  };
+
+  const recordOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    parent: number,
+    depth: number
+  ): RecordedElement => {
+    const width = round(rect.width / scale);
+    const height = round(rect.height / scale);
+    const id = el.getAttribute(idAttribute);
+    const text = shownText(ownText(el), style.textTransform);
+    const words = text === "" ? undefined : wordsOf(el, style);
+    return {
+      ...(id ? { id } : {}),
+      depth,
+      flow: flowOf(style),
+      height,
+      parent,
+      tag,
+      width,
+      x: round((rect.left - origin.left) / scale),
+      y: round((rect.top - origin.top) / scale),
+      ...looksOf(style, width, height),
+      text,
+      ...(words ? { words } : {}),
+      ...meaningOf(el, tag),
+    };
+  };
+
+  const records: RecordedElement[] = [];
+  const visit = (el: Element, parent: number, depth: number) => {
+    const tag = el.tagName.toLowerCase();
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    if (records.length >= limit || hidden(tag, style, rect)) {
+      return;
+    }
+    let here = parent;
+    // A box with no width and no height draws nothing itself; one with either takes space.
+    if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
+      records.push(recordOf(el, tag, style, rect, parent, depth));
+      here = records.length - 1;
+    }
+    if (tag === "svg") {
+      return;
+    }
+    const inner = here === parent ? depth : depth + 1;
+    for (const child of el.children) {
+      visit(child, here, inner);
+    }
+  };
+  if (root instanceof ShadowRoot) {
+    for (const child of root.children) {
+      visit(child, -1, 0);
+    }
+  } else {
+    visit(root, -1, 0);
+  }
+  return records;
+};

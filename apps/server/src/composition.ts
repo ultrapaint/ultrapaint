@@ -21,6 +21,7 @@ import {
   ProjectManager,
   type ProjectRequirements,
 } from "./project.ts";
+import { BuildBrowser } from "./services/build-browser.ts";
 import { CanvasFiles } from "./services/canvas-files.ts";
 import { CodeEditor } from "./services/code-editor.ts";
 import { CodeSide } from "./services/code-side.ts";
@@ -213,6 +214,8 @@ export const foundation = (pictureBrowser: PictureBrowserLayer) =>
     Layer.provideMerge(SnapshotStore.layer),
     Layer.provideMerge(Screenshots.layer),
     Layer.provideMerge(pictureBrowser),
+    // The browser a build check reads the build in, as it runs (ADR 0017).
+    Layer.provideMerge(BuildBrowser.layer),
     // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
     Layer.provideMerge(RemoteFiles.layer),
     Layer.provideMerge(SettingsService.layer),

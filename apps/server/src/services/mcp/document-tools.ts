@@ -185,7 +185,7 @@ const Match = Schema.Struct({
 
 const ReadPage = Tool.make("read_page", {
   description:
-    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. /orders#c_8x2k1q names page and node. variation: one not in use, by name. match ($token, CSS or px): the nodes holding it, every page's without route.",
+    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. /orders#c_8x2k1q names page and node. variation: an unused one. match ($token, CSS or px): the nodes holding it, every page's without route.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
@@ -232,7 +232,7 @@ const ReadPage = Tool.make("read_page", {
 
 const ReadCanvas = Tool.make("read_canvas", {
   description:
-    "The loose nodes of a canvas, placed beside its pages rather than in one, with x and y; change them with apply_operations, loose: true.",
+    "The loose nodes of a canvas, placed beside its pages, not in one, with x and y; change them with apply_operations, loose: true.",
   failure: ToolFailure,
   parameters: Schema.Struct({ canvas: opt(Schema.String) }),
   success: Schema.Struct({ hash: Schema.String, nodes: Json }),
@@ -266,7 +266,7 @@ const ApplyOperations = Tool.make("apply_operations", {
 {op:"makeComponent", ids, name}, alone: siblings made an app component
 {op:"combine", ids, operation}: sibling vectors by union, subtract, intersect or exclude; {op:"flatten"|"cornersFromCurves", id}
 "inst/layer" is a layer of an app instance: update, setProps, remove (hides) override that instance alone
-Inserting into an instance showing "text" makes the text its first child. Numbers are pixels, "$name" a token, else CSS. Size an instance with width, height, padding, never className. expectedHash (read_page's) refuses a changed page. "copies": ids it had to change.`,
+Inserting into an instance showing "text" puts that text first. Numbers are pixels, "$name" a token, else CSS. Size an instance with width, height, padding, never className. expectedHash (read_page's) refuses a changed page. "copies": ids it had to change.`,
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the project has several canvases. */

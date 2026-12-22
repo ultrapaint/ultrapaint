@@ -27,6 +27,11 @@ export const ScreenshotRequest = Schema.Struct({
    * rendered checks' findings come back with the picture.
    */
   checks: Schema.optional(Schema.Boolean),
+  /**
+   * Whether the editor also records every element of the page it draws, for the build check
+   * (ADR 0017): they come back with the picture.
+   */
+  elements: Schema.optional(Schema.Boolean),
   /** The viewport, in CSS pixels: a page is drawn at its frame's size. */
   height: Schema.Number,
   /** `page` draws a page as a window shows it; `fit` a node on the canvas at its own size. */
@@ -87,10 +92,53 @@ export const RenderedFinding = Schema.Union([
 ]);
 export type RenderedFinding = typeof RenderedFinding.Type;
 
+/**
+ * One element a drawn page or a running build shows, for the build check (ADR 0017), as
+ * `@ultrapaint/design-checks/record` reads it: its box in CSS pixels, its looks, its own words,
+ * and what it is to a reader. `id` is the design's layer, on the page the editor drew.
+ */
+export const RecordedElement = Schema.Struct({
+  alt: Schema.optional(Schema.String),
+  border: Schema.optional(Schema.String),
+  color: Schema.String,
+  depth: Schema.Number,
+  fill: Schema.optional(Schema.String),
+  flow: Schema.Literals(["row", "column", "grid", "block"]),
+  fontFamily: Schema.String,
+  fontSize: Schema.Number,
+  fontWeight: Schema.Number,
+  height: Schema.Number,
+  id: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+  parent: Schema.Number,
+  radius: Schema.Number,
+  role: Schema.optional(Schema.String),
+  src: Schema.optional(Schema.String),
+  tag: Schema.String,
+  text: Schema.String,
+  width: Schema.Number,
+  words: Schema.optional(
+    Schema.Struct({
+      height: Schema.Number,
+      width: Schema.Number,
+      x: Schema.Number,
+      y: Schema.Number,
+    })
+  ),
+  x: Schema.Number,
+  y: Schema.Number,
+});
+export type RecordedElement = typeof RecordedElement.Type;
+
 /** An editor's answer: the picture, or why it could not draw one. */
 export const ScreenshotResult = Schema.Struct({
   /** PNG data URL. */
   dataUrl: Schema.optional(Schema.String),
+  /**
+   * With a picture asked with `elements`, every element of the page drawn; absent from an editor
+   * that does not record them.
+   */
+  elements: Schema.optional(Schema.Array(RecordedElement)),
   /**
    * With a picture asked with `checks`, what the checks measured on it; absent from an editor
    * that does not measure, or when its measuring failed: the picture stands alone.

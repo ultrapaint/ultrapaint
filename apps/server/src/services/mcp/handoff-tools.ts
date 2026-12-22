@@ -33,6 +33,7 @@ import { PagesService } from "../pages.ts";
 import { codeDirection } from "../sync-readings.ts";
 import { HANDOFF_ACTIONS, TOOLS } from "../threads/agent-ways.ts";
 import { AgentTasks } from "../threads/tasks.ts";
+import { makeBuildCheck } from "./build-check.ts";
 import {
   AnyObject,
   doing,
@@ -52,7 +53,7 @@ const componentNamed = (target: string) => {
 
 const Handoff = Tool.make("handoff", {
   description:
-    'Designs and code. "list": all; "read": target\'s task; "mark": target implemented by files ([]: no code draws it); "note": text on target (node), behaviour designs can\'t show, or plain where code departs; "change": component target by change {op,…}; "export"/"import": tokens to code/to design, named or all changed.',
+    '"list": all; "read": target\'s task; "mark": target implemented by files ([]: no code draws it); "note": text on target (node), behaviour designs can\'t show, or plain where code departs; "change": component target by change {op,…}; "export"/"import": tokens to code/design, named or all changed; "check": page target vs build at url (or PNG).',
   failure: ToolFailure,
   parameters: Schema.Struct({
     action: Schema.Literals(HANDOFF_ACTIONS),
@@ -67,10 +68,20 @@ const Handoff = Tool.make("handoff", {
     /** A page (URL or file), or a component as component:Button. */
     target: opt(Schema.String),
     text: opt(Schema.String),
+    /** A theme the check reads the page in; every one of its views' by default. */
+    theme: opt(Schema.String),
     /** Token names, `color-primary` or `color-primary@dark` for one theme. */
     tokens: opt(Schema.Array(Schema.String)),
+    /** Where the build runs, or a PNG file of it (a check of pictures only). */
+    url: opt(Schema.String),
+    /** One of the page's widths the check reads it at; every one by default. */
+    width: opt(Schema.Finite),
   }),
-  success: Schema.Struct({ text: Schema.String }),
+  success: Schema.Struct({
+    /** A check's side-by-side pictures, each answered as an image (`route.ts`). */
+    pictures: opt(Schema.Array(Schema.Uint8Array)),
+    text: Schema.String,
+  }),
 }).annotateMerge(doing("destructive"));
 
 /** A design's line in the list: what it is, where it stands, and what implements it. */
@@ -218,6 +229,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
     const pages = project.service(PagesService);
     const tasks = yield* AgentTasks;
     const sync = yield* DesignSystemSyncService;
+    const check = yield* makeBuildCheck;
 
     /** The design an agent named, by the one rule for design targets. */
     const targetOf = Effect.fnUntraced(function* (
@@ -457,10 +469,16 @@ export const HandoffToolsLive = HandoffTools.toLayer(
         plain,
         target,
         text,
+        theme,
         tokens,
+        url,
+        width,
       }) {
         if (action === "list") {
           return yield* list;
+        }
+        if (action === "check") {
+          return yield* check({ canvas, target, theme, url, width });
         }
         if (action === "export" || action === "import") {
           return yield* tokensTo(action, tokens ?? []);

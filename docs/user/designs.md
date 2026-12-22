@@ -84,8 +84,8 @@ for the selected element, written by the server through the project's style syst
 ## Designs and the code that implements them
 
 The design is what the UI looks like and which states it has; the code is what it does
-([ADR 0017](../adr/0017-a-design-is-linked-to-its-code.md)). The editor never runs your application,
-but it keeps the link between the two:
+([ADR 0017](../adr/0017-a-design-is-linked-to-its-code.md)). The editor never runs your application
+(it only reads one when asked to check it), but it keeps the link between the two:
 
 - **Status.** A page is a draft, ready (**Mark ready to implement** in the Code tab's ⋯ menu, **Mark ready to
   implement** in its menu), implemented, or changed since: the design, the code or both. The
@@ -118,6 +118,17 @@ but it keeps the link between the two:
 - **Design and implement chats.** A chat designs: its agent may write the designs directory
   only, and a request about behaviour becomes a behaviour note. A chat started with
   `/implement` (the **Implement** button) implements, and may write the whole repository.
+- **Checking a build against its design.** An agent that built a page checks it with
+  `handoff`'s `check`, giving the page and the address the build runs at; from a terminal or CI,
+  `ultrapaint check <link> --url http://localhost:5173/orders` does the same (`--width` and
+  `--theme` pick one view). It lists every difference by the design's layer (`*Search* (c_4):
+  inset left 8 → 2`, `*Pink dot* (c_9) is missing`), what followed from each under it, and a
+  picture of the two side by side, numbered on both. Other tags, extra wrappers, margins for gaps
+  and a slightly different face are not differences. The command exits 1 on any difference, 0 on
+  none, 2 when the check could not be made. A build behind a login: run `ultrapaint login <url>`
+  once and sign in in the window it opens; later checks use that session. Or hand the agent's
+  picture of the build in as the URL (a PNG file): the check then compares the pictures only, and
+  says so.
 - **Agents outside the editor.** Connected through `claude mcp add` (**Connect** in **Settings** ›
   **Connections**), an agent is told how to use `handoff`: what there is to implement, drafts
   included, the task for one, marking it implemented, writing a behaviour note on a page or a

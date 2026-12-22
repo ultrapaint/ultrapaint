@@ -18,6 +18,7 @@
     "@google/design.md": "0.4.0",
     "@ultrapaint/acp": "workspace:*",
     "@ultrapaint/contracts": "workspace:*",
+    "@ultrapaint/design-checks": "workspace:*",
     "@ultrapaint/design-document": "workspace:*",
     "@ultrapaint/design-md": "workspace:*",
     "@ultrapaint/figma-import": "workspace:*",

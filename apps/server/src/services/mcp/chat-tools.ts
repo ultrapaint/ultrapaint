@@ -102,7 +102,7 @@ const ChatsAnswer = Schema.Struct({
 
 export const Chats = Tool.make("chats", {
   description:
-    "List or read any chat. Start other chats only when the user asks: start (prompt; title, agent, model), then send, wait (for its turn's end) or stop one you started.",
+    "List or read any chat. Start other chats only when the user asks: start (prompt; title, agent, model), then send, wait (its turn's end) or stop one you started.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     action: Schema.Literals(CHATS_ACTIONS),

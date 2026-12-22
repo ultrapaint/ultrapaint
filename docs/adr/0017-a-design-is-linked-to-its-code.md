@@ -32,9 +32,52 @@ page…]` has an agent find the files that draw each unlinked page and mark them
 `handoff`'s actions are `list` (every design, ready, implemented or changed first, drafts and then
 explorations after), `read` (a design's implementation task, as `/implement` writes it), `mark`
 (implemented with its files; refused while tokens the design uses wait for the code, ADR 0013),
-`note`, `change` (below), and `export`/`import` of token values. An agent outside the editor uses
+`note`, `change` (below), `export`/`import` of token values, and `check` (below). An agent outside the editor uses
 the same link through it. One tool rather than several, to fit the MCP tools' character budget
 (ADR 0003).
+
+## A build is checked against its design by what shows, without ids
+
+`handoff`'s `check` takes a page (its route, file or link) and the address the build runs at, and
+`ultrapaint check <link> --url <url> [--width …] [--theme …]` asks the same of the project's server
+from a terminal or a CI job. The editor draws the page (with no editor open, the server's own
+browser does, ADR 0008); a second browser of the server's opens the build at the frame's width
+and theme and at each view's (a dark theme reaching it as a dark colour scheme, the one thing a
+build can be asked for), waits for its faces, and records every element it shows (box,
+computed looks, own words, role and label, image). `design-checks` pairs the two lists and
+compares them (`build-check.ts`); the records are `record.ts`'s, read the same way on both sides.
+
+- **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by
+  its place beside the nearest once-written text sharing its box. Boxes holding texts pair by
+  their texts, deepest first, and a box whose one text the build draws in the same element (a
+  button holding its label) pairs with that element, its words measured where they sit. Textless
+  boxes pair by their place within their parent's pair and their size; a control by its role and
+  label, an image by its file or alt text.
+- **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
+  are compared on an element together with the wrappers drawn at its place, so other tags and
+  extra wrappers match. Spacing is measured between boxes (insets, and gaps along the direction),
+  never read from CSS, so margins standing for a gap match; the side the layout leaves free, or
+  the one after a text, is not compared, so a wider face is not a spacing mistake. Sizes are
+  compared where the design fixes them, and order among paired siblings.
+- **Reporting.** Each difference names the design's layer, its id and the two values (`*New
+  order* (new): radius 6 → 999`); a difference that follows from another (a gap grown around a
+  missing element) is listed under it. The report gives how many layers were found in the build,
+  and one picture, the design on the left and the build on the right, the differences numbered on
+  both. The command prints the report, keeps the pictures in files, and exits 1 on any
+  difference, 0 on none and 2 when the check could not be made.
+- **An address that does not answer** is an error that says so (and a 401 or 403 says how to log
+  in), never an empty report. A build that sends the check to another page (a sign-in page) is
+  compared as it showed, and the report says where it went, which counts as a difference.
+- **Logins.** `ultrapaint login <url>` opens a browser window on the build for the person to sign
+  in, and keeps that profile in the state directory (`build-session`); every later check reads the
+  build in it, one at a time, and closes it as a person would so what the build renews is kept.
+  Or the agent hands in a picture of its build (a PNG file as `url`): the check then compares the
+  pictures alone, names the smallest layer around each place they differ, and says it compared
+  pictures only.
+
+Rejected: matching by ids written into the build (it asks every implementation to carry the
+design's ids, which an adopted project does not); comparing pictures alone (it says where, never
+what: a text, a fill or a spacing). Interactions and motion are not checked.
 
 ## *Code changed* is a flag; a design is updated from its code only on the person's prompt
 

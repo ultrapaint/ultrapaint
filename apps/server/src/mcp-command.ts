@@ -459,23 +459,13 @@ export const makeRouting = <R>(options: {
   });
 };
 
-const relayStdio = Effect.fnUntraced(function* (
-  serve: Option.Option<string>,
-  /** `--user-dir`: where the person's folder is, which keeps the tools a server listed last. */
-  userDirIn: Option.Option<string>
-) {
-  const stdio = yield* Stdio.Stdio;
-  const fs = yield* FileSystem.FileSystem;
-  const designSkill = designSkillResultOf(yield* DesignSkill);
-  const path = yield* Path.Path;
-  const cwd = process.cwd();
-  const userHome = process.env.HOME || homedir();
-  // From where the command was started, not from each project's folder.
-  const userDirGiven = Option.getOrUndefined(
-    Option.map(userDirIn, (given) => path.resolve(cwd, given))
-  );
-  /** The project whose configuration is found from `dir` upwards: its folder and state. */
-  const projectAt = (dir: string) =>
+/**
+ * The project whose configuration is found from a folder upwards, its folder and its state, and
+ * the person's folder: `--user-dir` as given, absolute, else where the desktop app moved it.
+ */
+export const projectFinder =
+  (userDirGiven: string | undefined, userHome: string, path: Path.Path) =>
+  (dir: string) =>
     Effect.map(
       resolveStorage({
         config: undefined,
@@ -502,6 +492,23 @@ const relayStdio = Effect.fnUntraced(function* (
         userDir,
       })
     );
+
+const relayStdio = Effect.fnUntraced(function* (
+  serve: Option.Option<string>,
+  /** `--user-dir`: where the person's folder is, which keeps the tools a server listed last. */
+  userDirIn: Option.Option<string>
+) {
+  const stdio = yield* Stdio.Stdio;
+  const fs = yield* FileSystem.FileSystem;
+  const designSkill = designSkillResultOf(yield* DesignSkill);
+  const path = yield* Path.Path;
+  const cwd = process.cwd();
+  const userHome = process.env.HOME || homedir();
+  // From where the command was started, not from each project's folder.
+  const userDirGiven = Option.getOrUndefined(
+    Option.map(userDirIn, (given) => path.resolve(cwd, given))
+  );
+  const projectAt = projectFinder(userDirGiven, userHome, path);
   const here = yield* projectAt(cwd);
   const toolsFile = path.join(here.userDir, KEPT_TOOLS_FILE);
 
