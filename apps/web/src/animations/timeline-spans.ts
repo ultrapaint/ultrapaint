@@ -79,8 +79,8 @@ interface State {
   draft: SpansDraft<TimelineSpan> | null;
   /** Dragged off the marks, while Alt is held. */
   free: boolean;
-  /** Moved by a key that is down, or let go and being saved. */
-  held: Moved | null;
+  /** Moved by a key that is down, or by a key or a drag let go and being saved: one of each span. */
+  held: readonly Moved[];
   spans: TimelineSpan[];
 }
 
@@ -96,45 +96,66 @@ interface Options {
   readonly write: (span: TimelineSpan, edge: Edge) => Promise<unknown>;
 }
 
-const edgeOf = (draft: SpansDraft<TimelineSpan>): Edge =>
-  draft.action === "resize" ? "end" : "start";
+const edgeOf = (action: SpansDraft<TimelineSpan>["action"]): Edge =>
+  action === "resize" ? "end" : "start";
 
 const createTimelineSpans = (initial: Options) => {
   let options = initial;
   const store = createStore<State>(() => ({
     draft: null,
     free: false,
-    held: null,
+    held: [],
     spans: [...initial.spans],
   }));
   const { getState: get, setState: set } = store;
   const marks = () => (get().free ? 0 : options.marks);
 
-  const spanOf = (id: string) => get().spans.find((s) => s.id === id);
+  /** A span where it is now: as the design has it, or as it is held. */
+  const current = (id: string) => get().spans.find((s) => s.id === id);
+  const heldOf = (id: string) => get().held.find((m) => m.span.id === id);
 
-  /** Reads the spans as the design has them, but for the one held. */
-  const read = () => {
-    const { held } = get();
-    set({
-      spans: options.spans.map((s) => (held?.span.id === s.id ? held.span : s)),
-    });
-  };
-  const hold = (held: Moved | null) => {
-    set({ held });
+  /** Reads the spans as the design has them, but for those held. */
+  const read = () =>
+    set({ spans: options.spans.map((s) => heldOf(s.id)?.span ?? s) });
+  const hold = (moved: Moved) => {
+    const others = get().held.filter((m) => m.span.id !== moved.span.id);
+    set({ held: [...others, moved] });
     read();
   };
 
-  const save = async (moved: Moved) => {
-    await options.write(moved.span, moved.edge);
-    // Another key or drag may have taken it on since: that one is saved in its turn.
-    if (get().held === moved) {
-      hold(null);
+  /** The saves under way, one after another: each is made from what the one before it left. */
+  let saves: Promise<unknown> = Promise.resolve();
+
+  /** Lets go of what is held once the design has it: saved in its turn, if it `changed`. */
+  const letGo = async (moved: Moved, changed: boolean) => {
+    if (changed) {
+      saves = saves.then(() => options.write(moved.span, moved.edge));
     }
+    await saves;
+    // Another key or drag may have taken it on since: that one lets go of it in its turn.
+    set({ held: get().held.filter((m) => m !== moved) });
+    read();
   };
 
+  /** How far past the end of the bar its handle was pressed, in ms: a drag keeps it there. */
+  let grab = 0;
+
   /** Where a drag has a span: `to` is where the pointer has it, off the marks. */
-  const dragged = (to: TimelineSpan, edge: Edge) =>
-    spanAt(spanOf(to.id) ?? to, edge, to[edge], marks());
+  const dragged = (to: TimelineSpan, edge: Edge) => {
+    const from = current(to.id) ?? to;
+    if (to === from) {
+      return from;
+    }
+    // ui-sdk stops an end at the start: there the bar has no length, wherever its handle is held.
+    const held = edge === "end" && to.end > to.start ? grab : 0;
+    return spanAt(from, edge, to[edge] - held, marks());
+  };
+
+  let trackEl: HTMLElement | null = null;
+  const timeAt = (clientX: number) => {
+    const box = trackEl?.getBoundingClientRect();
+    return box ? ((clientX - box.left) / box.width) * options.max : 0;
+  };
 
   const destroyers: (() => void)[] = [];
   const spans = createSpans<State, TimelineSpan>(
@@ -152,16 +173,17 @@ const createTimelineSpans = (initial: Options) => {
       createAutoScroll: false,
       draft: "draft",
       key: "spans",
-      label: (span) => {
-        const { draft } = get();
-        const edge = draft ? edgeOf(draft) : "start";
-        return options.label(dragged(span, edge), edge);
-      },
+      // Said once it is dropped or put back, when it is where it stays.
+      label: (span) =>
+        options.label(
+          current(span.id) ?? span,
+          edgeOf(get().draft?.action ?? "move")
+        ),
       max: () => options.max,
       minSize: () => 0,
       set: (next, { action, id }) => {
-        const edge = action === "resize" ? "end" : "start";
-        const from = spanOf(id);
+        const edge = edgeOf(action);
+        const from = current(id);
         const to = next.find((s) => s.id === id);
         const span = to && dragged(to, edge);
         if (!(from && span) || timeOf(span, edge) === timeOf(from, edge)) {
@@ -169,7 +191,7 @@ const createTimelineSpans = (initial: Options) => {
         }
         const moved = { edge, span } as const;
         hold(moved);
-        save(moved);
+        letGo(moved, true);
         return true;
       },
       // The marks are `spanAt`'s: a step would keep a bar from being shorter than one.
@@ -177,21 +199,15 @@ const createTimelineSpans = (initial: Options) => {
     }
   );
 
-  /** What the arrow keys moved had when the first of them went down. */
-  let before: number | null = null;
+  /** What the arrow keys move, and what its edge set when the first of them went down. */
+  let keyed: { readonly before: number; readonly moved: Moved } | null = null;
 
   /** The key is let go, or the focus gone: what it moved is saved, one undo step. */
   const release = () => {
-    const { held } = get();
-    if (before === null || held === null) {
-      return;
-    }
-    const changed = timeOf(held.span, held.edge) !== before;
-    before = null;
-    if (changed) {
-      save(held);
-    } else {
-      hold(null);
+    if (keyed) {
+      const { before, moved } = keyed;
+      keyed = null;
+      letGo(moved, timeOf(moved.span, moved.edge) !== before);
     }
   };
 
@@ -213,7 +229,7 @@ const createTimelineSpans = (initial: Options) => {
     },
     /** ← and → on a focused span move its edge, and go no further. */
     key: (e: KeyboardEvent, id: string, edge: Edge) => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") {
+      if (!isArrow(e)) {
         // Shift and Alt change the step of a key that is down; any other finds what it moved saved.
         if (e.key !== "Shift" && e.key !== "Alt") {
           release();
@@ -222,30 +238,42 @@ const createTimelineSpans = (initial: Options) => {
       }
       e.preventDefault();
       e.stopPropagation();
-      const from = spanOf(id);
+      const from = current(id);
       if (!from || get().draft) {
         return;
       }
-      before ??= timeOf(from, edge);
       const by = e.key === "ArrowLeft" ? -stepOf(e) : stepOf(e);
-      hold({ edge, span: spanAt(from, edge, from[edge] + by, 0) });
+      const moved = { edge, span: spanAt(from, edge, from[edge] + by, 0) };
+      keyed = { before: keyed?.before ?? timeOf(from, edge), moved };
+      hold(moved);
     },
-    /** The span moved in `state`, by a pointer or a key, until the design has it. */
-    moved: ({ draft, held }: State): Moved | null => {
-      const to = draft?.spans.find((s) => s.id === draft.id);
-      if (!(draft && to)) {
-        return held;
+    keyUp: (e: KeyboardEvent) => {
+      if (isArrow(e)) {
+        release();
       }
-      const edge = edgeOf(draft);
+    },
+    /** A span moved in `state`, by a pointer or a key, until the design has it. */
+    moved: ({ draft, held }: State, id: string): Moved | null => {
+      const to = draft?.id === id && draft.spans.find((s) => s.id === id);
+      if (!(draft && to)) {
+        return held.find((m) => m.span.id === id) ?? null;
+      }
+      const edge = edgeOf(draft.action);
       return { edge, span: dragged(to, edge) };
     },
     /**
      * A press on a span, or on its end (`data-span-edge`): a drag follows it. `after` runs once it is
-     * let go and what it moved is read, as whatever it opens may move the timeline.
+     * let go and what it moved is read, as whatever it opens may move the timeline; at once for
+     * another button, which drags nothing.
      */
     press: (e: PointerEvent<HTMLElement>, id: string, after?: () => void) => {
       release();
+      if (e.button !== 0) {
+        after?.();
+        return;
+      }
       set({ free: e.altKey });
+      grab = timeAt(e.clientX) - (current(id)?.end ?? 0);
       // What is pressed holds the pointer, and so its cursor, until it is let go.
       const unbind = spans.bindSpan(e.currentTarget, id);
       spans.spanPointerdown(e.nativeEvent, id);
@@ -255,18 +283,22 @@ const createTimelineSpans = (initial: Options) => {
         pressed?.abort();
         const over = new AbortController();
         pressed = over;
-        const letGo = () => {
-          over.abort();
-          after();
+        const up = ({ pointerId }: globalThis.PointerEvent) => {
+          if (pointerId === e.pointerId) {
+            over.abort();
+            after();
+          }
         };
-        window.addEventListener("pointerup", letGo, over);
-        window.addEventListener("pointercancel", letGo, over);
+        window.addEventListener("pointerup", up, over);
+        window.addEventListener("pointercancel", up, over);
       }
     },
     release,
     store,
-    track: (el: HTMLElement | null) =>
-      el ? spans.bindTrack(el, TRACK) : undefined,
+    track: (el: HTMLElement | null) => {
+      trackEl = el;
+      return el ? spans.bindTrack(el, TRACK) : undefined;
+    },
     update: (next: Options) => {
       const other = next.spans !== options.spans;
       options = next;
@@ -277,11 +309,14 @@ const createTimelineSpans = (initial: Options) => {
   };
 };
 
+const isArrow = (e: KeyboardEvent) =>
+  e.key === "ArrowLeft" || e.key === "ArrowRight";
+
 const stepOf = (e: KeyboardEvent) => {
-  if (e.altKey) {
-    return KEY_STEP_FINE;
+  if (e.shiftKey) {
+    return KEY_STEP_LARGE;
   }
-  return e.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
+  return e.altKey ? KEY_STEP_FINE : KEY_STEP;
 };
 
 /** The spans of a timeline, and what moves them. */
@@ -290,8 +325,10 @@ export const useTimelineSpans = (options: Options) => {
   useLayoutEffect(() => timeline.update(options));
   // A drag under way as the timeline goes is put back.
   useEffect(() => timeline.destroy, [timeline]);
+  const state = useStore(timeline.store);
   return {
-    moved: timeline.moved(useStore(timeline.store)),
+    /** A span on its way, by its id. */
+    movedOf: (id: string) => timeline.moved(state, id),
     timeline,
     /** For the element as wide as the time from 0 to `max`, which a drag is followed on. */
     trackRef: timeline.track,

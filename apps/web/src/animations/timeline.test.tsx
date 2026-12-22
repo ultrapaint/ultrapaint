@@ -14,6 +14,7 @@ import { useBoard } from "../state/board.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
+import { select, selectMany } from "../state/selection.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { StageTimeline } from "./timeline.tsx";
 
@@ -162,6 +163,35 @@ const tap = async (name: string, key: string, init = {}) => {
   await settled();
 };
 
+/** The nodes each edit of the page set. */
+const edited = () =>
+  fakeApi.calls
+    .filter((c) => c.method === "documents.apply")
+    .map((c) =>
+      (c.input as Written).edits.flatMap((e) => e.ops.map((op) => op.id))
+    );
+interface Written {
+  edits: { ops: { id: string; set: object }[] }[];
+}
+
+/** The server's answer to an edit: the page with the hero as it was set. */
+const written = (input: unknown) => {
+  const [op] = (input as Written).edits[0]?.ops ?? [];
+  const now = useDocuments.getState().docs[HOME] ?? homeDoc;
+  const page = now.root as unknown as { children: { id: string }[] };
+  const change = {
+    ...now,
+    hash: `${now.hash}+`,
+    root: {
+      ...now.root,
+      children: page.children.map((n) =>
+        n.id === op?.id ? { ...n, ...op.set } : n
+      ),
+    },
+  };
+  return { changes: [change], created: [] } as never;
+};
+
 /** What each edit of the page wrote: its undo step's name, the delay and the duration. */
 const edits = () =>
   fakeApi.calls
@@ -179,7 +209,7 @@ interface HeroAnimation {
   transition: { duration: number };
 }
 
-/** What each write of the saved animations sent: its undo step's name, and when Buy is pressed. */
+/** What each write of the saved animations sent: its undo step's name, and the animations. */
 const pressWrites = () =>
   fakeApi.calls
     .filter((c) => c.method === "canvas.setAnimations")
@@ -188,8 +218,25 @@ const pressWrites = () =>
         animations: readonly SavedAnimation[];
         label: string;
       };
-      return [label, animations[0]?.presses[0]?.after];
+      return [label, animations];
     });
+
+/** Checkout with Buy pressed `after` ms after the entrance; straight after it when left out. */
+const pressedAfter = (after?: number) => [
+  "Change press time",
+  [
+    {
+      ...checkout,
+      presses: [after === undefined ? { node: "buy" } : { after, node: "buy" }],
+    },
+  ],
+];
+
+/** What a screen reader was told last. */
+const heard = () =>
+  [...document.querySelectorAll("[aria-live]")]
+    .map((el) => el.textContent)
+    .join("");
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -203,24 +250,7 @@ beforeEach(() => {
     }
   );
   fakeApi.respond("canvas.setAnimations", () => undefined);
-  // The server's answer: the page with the hero's animation as it was written.
-  fakeApi.respond("documents.apply", ({ edits: made }) => {
-    const [op] = made[0]?.ops ?? [];
-    const set = op?.op === "update" ? op.set : {};
-    const now = useDocuments.getState().docs[HOME] ?? homeDoc;
-    const page = now.root as unknown as { children: { id: string }[] };
-    const change = {
-      ...now,
-      hash: `${now.hash}+`,
-      root: {
-        ...now.root,
-        children: page.children.map((n) =>
-          n.id === "hero" ? { ...n, ...set } : n
-        ),
-      },
-    };
-    return { changes: [change], created: [] } as never;
-  });
+  fakeApi.respond("documents.apply", written);
   useEditor.setState({
     canvas: "main",
     frames: {
@@ -292,10 +322,48 @@ describe("a bar of the timeline", () => {
     expect(edits()).toEqual([["Change duration", 120, 1280]]);
   });
 
-  it("writes nothing when it is pressed and not moved, and selects its element", async () => {
+  it("keeps its end where it was held, wherever on the handle that was", async () => {
+    await drag("Hi, duration", 413, 417, { altKey: true });
+    expect(edits()).toEqual([["Change duration", 120, 304]]);
+  });
+
+  it("writes nothing when it is pressed and not moved", async () => {
     await drag("Hi, delay", 200, 201);
     expect(edits()).toEqual([]);
-    expect(useEditor.getState().selection).toMatchObject({ nodeId: "hero" });
+  });
+
+  it("sets its own element alone, others selected with it", async () => {
+    act(() =>
+      selectMany([
+        { frame: HOME, nodeId: "buy" },
+        { frame: HOME, nodeId: "hero" },
+      ])
+    );
+    await tap("Hi, delay", "ArrowRight");
+    await drag("Hi, delay", 200, 370);
+    expect(edited()).toEqual([["hero"], ["hero"]]);
+  });
+
+  it("does not select its element later, when a press of the other button is let go unheard", async () => {
+    await pointer(slider("Hi, delay"), "pointerdown", 200, {
+      button: 2,
+      buttons: 2,
+    });
+    act(() => select({ frame: HOME, nodeId: "buy" }));
+    await pointer(document.body, "pointerup", 0);
+    expect(useEditor.getState().selection).toMatchObject({ nodeId: "buy" });
+  });
+
+  it("is said where it is dropped, and when it is put back", async () => {
+    await drag("Hi, delay", 200, 370);
+    act(() => vi.advanceTimersByTime(200));
+    expect(heard()).toContain("Hi, delay 300 ms");
+
+    await pointer(slider("Hi, duration"), "pointerdown", 595);
+    await pointer(slider("Hi, duration"), "pointermove", 800);
+    await pressKey("Escape");
+    act(() => vi.advanceTimersByTime(200));
+    expect(heard()).toContain("Put back Hi, duration 300 ms");
   });
 
   it("selects its element when it is let go: the panel that opens would move the lane under a drag", async () => {
@@ -308,19 +376,19 @@ describe("a bar of the timeline", () => {
   });
 
   it("is put back by Escape in the middle of a drag, which goes no further", async () => {
-    const heard = vi.fn();
-    window.addEventListener("keydown", heard);
+    const reached = vi.fn();
+    window.addEventListener("keydown", reached);
     await pointer(slider("Hi, delay"), "pointerdown", 200);
     await pointer(slider("Hi, delay"), "pointermove", 400);
     expect(said("Hi, delay")).toBe("300 ms");
     act(() => slider("Hi, delay").focus());
     await pressKey("Escape");
     await pointer(slider("Hi, delay"), "pointerup", 400);
-    window.removeEventListener("keydown", heard);
+    window.removeEventListener("keydown", reached);
 
     expect(said("Hi, delay")).toBe("120 ms");
     expect(edits()).toEqual([]);
-    expect(heard).not.toHaveBeenCalled();
+    expect(reached).not.toHaveBeenCalled();
   });
 
   it("moves its delay by the arrows, 10 ms, 100 with Shift and 1 with Alt, the clock left where it is", async () => {
@@ -372,22 +440,66 @@ describe("a bar of the timeline", () => {
     expect(edits()).toEqual([["Change delay", 130, 300]]);
   });
 
-  it("goes on from where it is while the last step is being saved", async () => {
-    let answer: () => void = () => undefined;
-    fakeApi.respond(
-      "documents.apply",
-      () =>
-        new Promise((resolve) => {
-          answer = () => resolve({ changes: [], created: [] });
-        })
-    );
-    await tap("Hi, delay", "ArrowRight");
-    await tap("Hi, delay", "ArrowRight");
-    expect(edits().map(([, delay]) => delay)).toEqual([130, 140]);
-
-    // The design never took it: the bar is where the design has it.
-    act(() => answer());
+  it("is one undo step when Shift is let go before the arrow", async () => {
+    act(() => slider("Hi, delay").focus());
+    press("keydown", "ArrowRight", { shiftKey: true });
+    press("keyup", "Shift");
+    press("keydown", "ArrowRight", { repeat: true });
+    press("keyup", "ArrowRight");
     await settled();
+    expect(edits()).toEqual([["Change delay", 230, 300]]);
+  });
+
+  describe("while the last step is being saved", () => {
+    /** Answers the writes waiting, as the server does. */
+    let answer: () => Promise<void>;
+    beforeEach(() => {
+      const waiting: (() => void)[] = [];
+      fakeApi.respond(
+        "documents.apply",
+        (input) =>
+          new Promise((resolve) => {
+            waiting.push(() => resolve(written(input)));
+          })
+      );
+      answer = async () => {
+        act(() => waiting.shift()?.());
+        await settled();
+      };
+    });
+
+    it("goes on from where it is", async () => {
+      await tap("Hi, delay", "ArrowRight");
+      await tap("Hi, delay", "ArrowRight");
+      expect(said("Hi, delay")).toBe("140 ms");
+      await answer();
+      expect(said("Hi, delay")).toBe("140 ms");
+      await answer();
+      expect(edits().map(([, delay]) => delay)).toEqual([130, 140]);
+    });
+
+    it("keeps that step in the next one's write", async () => {
+      await tap("Hi, delay", "ArrowRight");
+      await tap("Hi, duration", "ArrowRight");
+      await answer();
+      await answer();
+      expect(edits()).toEqual([
+        ["Change delay", 130, 300],
+        ["Change duration", 130, 310],
+      ]);
+    });
+
+    it("stays there on a key that moves it no further", async () => {
+      await tap("Hi, delay", "ArrowLeft", { shiftKey: true });
+      await tap("Hi, delay", "ArrowLeft", { shiftKey: true });
+      await tap("Hi, delay", "ArrowLeft", { shiftKey: true });
+      expect(said("Hi, delay")).toBe("0 ms");
+    });
+  });
+
+  it("is where the design has it when the step cannot be saved", async () => {
+    fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
+    await tap("Hi, delay", "ArrowRight");
     expect(said("Hi, delay")).toBe("120 ms");
   });
 
@@ -402,14 +514,17 @@ describe("a bar of the timeline", () => {
 describe("the timeline's clock", () => {
   beforeEach(() => open(`entrance:${HOME}`));
 
-  it("is scrubbed by a press and a drag on the lane, and stepped by the arrows", async () => {
+  it("is scrubbed by a press and a drag on the lane", async () => {
     await pointer(slider("Time"), "pointerdown", 100);
     expect(useAnimations.getState().time).toBe(100);
     await pointer(slider("Time"), "pointermove", 250);
     await pointer(slider("Time"), "pointerup", 250);
-    await tap("Time", "ArrowRight", { shiftKey: true });
+    expect(useAnimations.getState().time).toBe(250);
+  });
 
-    expect(useAnimations.getState().time).toBe(350);
+  it("is stepped by the arrows with no bar focused, which moves none", async () => {
+    await tap("Time", "ArrowRight", { shiftKey: true });
+    expect(useAnimations.getState().time).toBe(100);
     expect(edits()).toEqual([]);
   });
 });
@@ -419,7 +534,7 @@ describe("a press mark of a saved animation", () => {
 
   it("dragged sets how long after the part before it the press happens, on a mark of the ruler", async () => {
     await drag("Press Buy", 520, 690);
-    expect(pressWrites()).toEqual([["Change press time", 280]]);
+    expect(pressWrites()).toEqual([pressedAfter(280)]);
     expect(said("Press Buy")).toBe("280 ms after the part before");
   });
 
@@ -429,9 +544,9 @@ describe("a press mark of a saved animation", () => {
     await tap("Press Buy", "ArrowLeft", { shiftKey: true });
 
     expect(pressWrites()).toEqual([
-      ["Change press time", 110],
-      ["Change press time", 10],
-      ["Change press time", undefined],
+      pressedAfter(110),
+      pressedAfter(10),
+      pressedAfter(),
     ]);
     expect(useAnimations.getState().time).toBe(0);
   });

@@ -16,6 +16,7 @@ import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
+  animationsOf,
   arrivalOf,
   repeatOf,
   type Track,
@@ -56,7 +57,7 @@ import { frameOf as editorFrameOf } from "../canvas/editor-frame.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
-import { updateSelection } from "../lib/node-actions.ts";
+import { updateNodesWith } from "../lib/node-actions.ts";
 import {
   SPEEDS,
   type Span,
@@ -300,6 +301,10 @@ const spansOf = (run: Run): TimelineSpan[] => [
   ...(run.animation.kind === "saved" ? run.presses.map(pressSpan) : []),
 ];
 
+/** What a bar's edge sets, as the Design tab's fields name it. */
+const EDGE_FIELD = { end: "Duration", start: "Delay" } as const;
+const edgeWord = (edge: Edge) => EDGE_FIELD[edge].toLowerCase();
+
 /** An animation with what its bar's edge sets: its delay, or its duration. */
 const withEdge = (animation: Animation, edge: Edge, ms: number): Animation =>
   edge === "start"
@@ -339,7 +344,7 @@ const sliderProps = (
   "aria-valuetext": said,
   onBlur: timeline.release,
   onKeyDown: (e: KeyboardEvent) => timeline.key(e, id, edge),
-  onKeyUp: timeline.release,
+  onKeyUp: timeline.keyUp,
   role: "slider",
   tabIndex: 0,
 });
@@ -370,8 +375,7 @@ const DragValue = ({
           : { left: to + 6 }
       }
     >
-      {moved.edge === "start" ? "Delay" : "Duration"}{" "}
-      {formatMs(timeOf(moved.span, moved.edge))}
+      {EDGE_FIELD[moved.edge]} {formatMs(timeOf(moved.span, moved.edge))}
     </span>
   ) : null;
 
@@ -560,46 +564,52 @@ const RunTimeline = ({
 
   /** The track a bar is of, by the bar's id. */
   const rowOf = (id: string) => rows.find((r) => barId(r.seg, r.track) === id);
+  /** The press a mark is of, by the mark's id. */
+  const pressAt = (id: string) =>
+    run.presses.find((p) => pressId(p.index) === id);
   const write = async (at: TimelineSpan, edge: Edge) => {
     const ms = timeOf(at, edge);
-    const press = run.presses.find((p) => pressId(p.index) === at.id);
+    const press = pressAt(at.id);
     if (press && saved !== null) {
       setSavedPressAfter(saved, press.index, ms);
       return;
     }
     const row = rowOf(at.id);
-    const page = row ? rootOf(row.segment.page) : null;
-    const node = row && page ? findNode(page, row.track.id) : null;
-    if (row && node) {
-      const { animation, id, index } = row.track;
-      await updateSelection(
-        {
-          animation: withAnimationAt(
-            node.animation,
-            index,
-            withEdge(animation, edge, ms)
-          ) as unknown as JsonValue,
+    if (row) {
+      const { id, index } = row.track;
+      // This element alone, whatever is selected, from the animation it has by now.
+      await updateNodesWith(
+        [{ frame: row.frame, nodeId: id }],
+        ({ animation }): Record<string, JsonValue> => {
+          const now = animationsOf(animation)[index];
+          return now
+            ? {
+                animation: withAnimationAt(
+                  animation,
+                  index,
+                  withEdge(now, edge, ms)
+                ) as unknown as JsonValue,
+              }
+            : {};
         },
-        edge === "start" ? "Change delay" : "Change duration",
-        { frame: row.frame, nodeId: id }
+        `Change ${edgeWord(edge)}`
       );
     }
   };
   const spans = useMemo(() => spansOf(run), [run]);
-  const { moved, timeline, trackRef } = useTimelineSpans({
+  const { movedOf, timeline, trackRef } = useTimelineSpans({
     label: (at, edge) => {
-      const press = run.presses.find((p) => pressId(p.index) === at.id);
+      const press = pressAt(at.id);
       const ms = timeOf(at, edge);
       return press
         ? `${pressLabel(press, rootOf)}, ${pressTime(ms)}`
-        : `${rowOf(at.id)?.track.name}, ${edge === "start" ? "delay" : "duration"} ${formatMs(ms)}`;
+        : `${rowOf(at.id)?.track.name}, ${edgeWord(edge)} ${formatMs(ms)}`;
     },
     marks: tick,
     max: total * REACH,
     spans,
     write,
   });
-  const movedOf = (id: string) => (moved?.span.id === id ? moved : null);
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys its buttons name, from its slider or a button of it
@@ -724,7 +734,7 @@ const RunTimeline = ({
                     isSelected(r) && "bg-accent",
                     solo && t.id !== solo.id && "opacity-40"
                   )}
-                  key={`${r.seg}:${t.id}:${t.index}`}
+                  key={barId(r.seg, t)}
                 >
                   <button
                     className="min-w-0 flex-1 truncate text-left"
@@ -842,7 +852,7 @@ const RunTimeline = ({
               return (
                 <TrackBars
                   faded={solo !== null && r.track.id !== solo.id}
-                  key={`${r.seg}:${r.track.id}:${r.track.index}`}
+                  key={barId(r.seg, r.track)}
                   moved={movedOf(barId(r.seg, r.track))}
                   perMs={perMs}
                   row={r}
@@ -976,7 +986,7 @@ const TrackBars = ({
         {...sliderProps(timeline, {
           edge: "start",
           id: bar.id,
-          label: `${track.name}, delay`,
+          label: `${track.name}, ${edgeWord("start")}`,
           max: total,
           ms: timeOf(bar, "start"),
         })}
@@ -984,7 +994,7 @@ const TrackBars = ({
           ringOffClass,
           "pointer-events-auto absolute top-1.5 h-4 cursor-grab rounded-sm bg-foreground/15 ring-1 ring-foreground/25 active:cursor-grabbing",
           selected && "bg-primary ring-primary",
-          faded && "opacity-40"
+          faded && "opacity-40 focus-visible:opacity-100"
         )}
         onPointerDown={press}
         style={{ left, width: long }}
@@ -994,7 +1004,7 @@ const TrackBars = ({
           {...sliderProps(timeline, {
             edge: "end",
             id: bar.id,
-            label: `${track.name}, duration`,
+            label: `${track.name}, ${edgeWord("end")}`,
             max: total,
             ms: arrive,
           })}
@@ -1002,7 +1012,7 @@ const TrackBars = ({
             ringOffClass,
             "pointer-events-auto absolute top-1.5 h-4 cursor-ew-resize rounded-r-sm bg-foreground/25",
             selected && "bg-primary-foreground/50",
-            faded && "opacity-40"
+            faded && "opacity-40 focus-visible:opacity-100"
           )}
           data-span-edge="end"
           onPointerDown={press}

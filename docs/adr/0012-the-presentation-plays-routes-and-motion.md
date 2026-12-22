@@ -184,13 +184,13 @@ page's comment pins, and an element's variations opened beside its page where th
 out, the frames in their way drawn aside as on the page canvas (ADR 0021); the comments of the
 canvas itself, beside the pages, stay on the page canvas. Until the page canvas's layout is read
 and no page of the Stage is laid out, it says its pages are loading rather than showing an empty
-board. Its tools are select and pan. Its timeline is docked at the canvas's
-foot and plays the animation, a press's from the press. A bar and a press mark move and resize by
-keyboard too, announced, on ui-sdk's spans (`createSpans`): a drag goes to the ruler's marks, or
-anywhere with Alt; the arrows go 10 ms, 100 with Shift and 1 with Alt; and each drag, and each key
-let go, is one undo step. The marks, a span's limits and the keys are the timeline's own
-(`apps/web/src/animations/timeline-spans.ts`): ui-sdk's step is also the shortest a span may be, and
-its keys save each press. The URL names it (`?view=stage&item=<animation key>`), and Back to
+board. Its tools are select and pan. Its timeline is docked at the canvas's foot and plays the
+animation, a press's from the press. A bar moves and resizes, and a press mark moves, by keyboard
+too, announced, on ui-sdk's spans (`createSpans`): a drag goes to the ruler's marks, or anywhere
+with Alt; the arrows go 10 ms, 100 with Shift and 1 with Alt; and each drag, and each key let go,
+is one undo step. The marks, a span's limits and the keys are the timeline's own
+(`apps/web/src/animations/timeline-spans.ts`): ui-sdk's step is also the shortest a span may be,
+and its keys save each press. The URL names it (`?view=stage&item=<animation key>`), and Back to
 canvas, Escape with nothing selected and the browser's history leave it as they leave a board.
 Layers on a Stage lists the Stage's pages alone; **Show all layers** (`showAllLayers`) lists the
 canvas's whole tree as on the page canvas, and each Stage opens without it. A layer of a page on
