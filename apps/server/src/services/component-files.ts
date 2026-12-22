@@ -447,9 +447,6 @@ export const problemOf = (
       ? systemProblemsOf(component, system)[0]
       : `${component.name} is no system component: an app component's file says origin "app"`;
   }
-  if (system) {
-    return `${component.name} is a system component's name: an app component takes another`;
-  }
   const own = appProblemOf(component);
   if (own) {
     return own;
@@ -472,6 +469,9 @@ export const problemOf = (
  * What is wrong with a component's file once a change is made to `before`, the file as it was,
  * that `before` was not wrong with, or nothing. A look whose file did not read can be changed
  * one thing at a time, its problems taken out one by one; no change adds one.
+ *
+ * An app component made before the system component of its name came is not wrong: it keeps its
+ * file, and the designs that place it draw as they did. No new one takes such a name.
  */
 export const problemAddedBy = (
   after: ComponentFile,
@@ -479,6 +479,12 @@ export const problemAddedBy = (
   others: readonly ComponentFile[]
 ): string | undefined => {
   const meta = systemComponentOf(after.name);
+  if (meta && after.origin === "app" && before?.origin !== "app") {
+    return `${after.name} is a system component's name: an app component takes another`;
+  }
+  if (after.origin === "system" && before?.origin === "app") {
+    return `${after.name} is one of this project's app components, whose file this look would take: its look stays the default`;
+  }
   if (!(meta && after.origin === "system" && before?.origin === "system")) {
     return problemOf(after, others);
   }
