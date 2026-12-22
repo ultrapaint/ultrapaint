@@ -61,7 +61,7 @@ Start from on pages, containers and instances (a text's or an image's takes are 
 
 A Fresh round runs in a new chat that has never seen the original: its working copy holds the
 node's id, type and size alone (an instance becomes a column, its component being today's design
-too), and `read_page`, `get_screenshot` and `handoff`'s `read` and `check` refuse the original
+too), and `read_page`, `get_screenshot` (its `at` too) and `handoff`'s `read` and `check` refuse the original
 page to that chat for as long as it lives; where the original is a state, `read` of its page
 leaves that state out. A picture the person attaches is theirs to give, and so is the task of an
 `/implement` they send. The agent can still open the file from its shell; that is accepted, the task forbidding it. Fresh also has

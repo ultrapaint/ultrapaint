@@ -925,6 +925,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
   answer and in `get_screenshot`'s. snapdom takes a picture's images (`pictureOf`), one from the
   web as a **remote file**.
+- **Layer map**: where each layer of a picture is, in the picture's own pixels, and what each is by
+  token (ADR 0008, `LayerMap` in the server's `layer-map.ts`): made of what the frame measured
+  (`PictureLayers`, `layersIn`) and the design it was drawn from. `get_screenshot`'s `at` answers
+  from the map of a **given picture**, the last one it gave the same agent of that page or node
+  (`GivenPictures`), known by its number; `ultrapaint inspect` from the map a page's PNG carries.
 - **Remote file**: a file from the web a picture draws, which the server fetches for the editor
   alone (ADR 0008, `RemoteFiles`, `GET /api/remote-file?url=`): an image, or a web font's
   stylesheet or file, so that a picture draws a design system's Google Font as the canvas does, in

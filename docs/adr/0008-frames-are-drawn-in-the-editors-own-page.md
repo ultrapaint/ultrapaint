@@ -125,6 +125,39 @@ error says why and what to install, and the agent goes on without the picture.
 
 The desktop app's project servers draw with this browser too.
 
+## A picture says which layers are at a point of it
+
+An agent sees something in a picture and has to find its node: guessed from the tree, that is wrong
+on repeated rows and costs the whole page to read. So a picture asked with `layers` comes with
+where each layer is in it (`layersIn`, `packages/preview-core/src/layers.ts`), read off the frame
+that drew it: every element drawn with a node's id, back to front as painted, in the picture's own
+pixels whatever its scale or crop, cut to what is seen of it. An open popup is inside its frame,
+so its layers are there too. The server joins it with the design the picture was drawn from
+into the **layer map** (`layer-map.ts`): each layer's name, what it is, its props, fill, radius and
+text by token.
+
+`get_screenshot`'s `at: "x,y"` answers from the map in words, no picture with it: the layer in front
+at the point, then what it is in, out to the page; then, apart, what those cover there, so a page
+under a dialog is not read as around it. It is a parameter and not a tool, for the budget
+(ADR 0003).
+
+The point is of the picture the agent has in front of it, so it is read against the last one
+`get_screenshot` gave that agent of that page or node (`GivenPictures`), never against the design
+as it became since:
+
+- The answer says when what the picture was drawn from has changed, by a hash of the request, the
+  canvas's defaults, the design system and the components drawn. It says so too when the agent had
+  been given no picture and it was drawn now.
+- An agent is its thread, or outside the editor its MCP session. Agents that have neither, on the
+  protocol's stateless revision, share one place; each picture has a number, in its caption and in
+  the answer, and the answer says when another picture took the place of an earlier one.
+- A page withheld from a chat (ADR 0021) is refused before any picture is looked for, one given
+  before the round included.
+- They are kept in memory, the last 60. A task's or a review's pictures are not kept.
+
+Rejected: drawing the page again at each `at`, which answers for another design than the one
+looked at; and numbered marks drawn on the picture, which hide it and ask for a picture each time.
+
 ## Considered options
 
 Patching html-to-image's wait on an animation frame (slower, and further from the page); keeping
