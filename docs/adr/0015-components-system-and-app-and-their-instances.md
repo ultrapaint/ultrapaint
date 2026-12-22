@@ -48,8 +48,9 @@ Every component is `components/<Name>.component.json` in the designs directory, 
 `usage`, and a body of its origin's. A system component with no file draws its default look
 (`packages/system-components/src/defaults.ts`, a file of the same format). No app component
 is made with a system component's name; one made before the system component of its name came keeps
-it and draws as it did, and that system component then keeps its default look. The server validates every file, whoever wrote it, and lists what is
-wrong beside it. A layout, text or image node is an element, not a component.
+it and draws as it did, and is that name's component in the project: the catalogue leaves the
+system one out. The server validates every file, whoever wrote it, and lists what is wrong beside
+it. A layout, text or image node is an element, not a component.
 
 ## A system component's file is its look; its behavioural parts are fixed
 
