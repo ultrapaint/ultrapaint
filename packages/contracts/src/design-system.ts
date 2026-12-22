@@ -459,6 +459,11 @@ export type DesignDocument = typeof DesignDocument.Type;
 export const FaceProblem = Schema.Struct({
   /** The face, as the font's value names it first (`Figtree Variable`). */
   face: Schema.String,
+  /**
+   * The file missing, when the source is there and a rule of its stylesheet for the face names a
+   * file that is not: from the repository's root, or from the package's folder.
+   */
+  file: Schema.optional(Schema.String),
   /** The font token: `font-sans`. */
   font: Schema.String,
   reason: Schema.Literals([
@@ -471,6 +476,26 @@ export const FaceProblem = Schema.Struct({
   source: Schema.optional(Schema.String),
 });
 export type FaceProblem = typeof FaceProblem.Type;
+
+/**
+ * The reasons that are the source's: what is there of it, which changes with no change of the
+ * design. (A Google Fonts source's `not-in-source` is read from its address, and does not.)
+ */
+const NOT_HAD: ReadonlySet<FaceProblem["reason"]> = new Set([
+  "missing-file",
+  "not-in-source",
+  "not-installed",
+]);
+
+/**
+ * The faces drawn in a fallback because what their source has now does not have them, and may
+ * yet. A face with another problem draws the same until the design system changes. Whatever keeps
+ * a picture by what it was drawn in counts these in, since the design system does not say.
+ */
+export const facesNotHad = (
+  faces: readonly FaceProblem[] | undefined
+): readonly FaceProblem[] =>
+  (faces ?? []).filter(({ reason }) => NOT_HAD.has(reason));
 
 /** What the editor reads: the design system, its document, and whether init has run. */
 export const DesignSystemState = Schema.Struct({

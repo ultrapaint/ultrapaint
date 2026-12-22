@@ -237,9 +237,10 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Font source**: where a design system's face is had, a font's `source` (ADR 0013; contracts'
   `font-source`): a Google Fonts stylesheet, a package installed in the project, or a file of the
   repository, the face or a stylesheet declaring it. The editor links a Google Fonts stylesheet and
-  asks the server for the rest (`FontFaces`, `GET /api/font?source=&file=`); a face that cannot be
-  loaded is a **face problem** (`DesignSystemState.faces`), listed over the Design system place
-  and in Problems.
+  asks the server for the rest (`FontFaces`, `GET /api/font?source=&file=`). A source is **had** when
+  the face can be loaded from it: the package or the file is there, whole, and has the face. A face
+  that cannot be loaded is a **face problem** (`DesignSystemState.faces`), which follows its source
+  as it changes, listed over the Design system place and in Problems.
 - **Text style**: a named size, weight and line height (and family and tracking) a text is set in
   as one thing (contracts' `TextStyle`, design-document's `text-styles`): attached, the text takes
   them all; detached, it carries them as its own fields. Its **steps** (ADR 0013) are its size and

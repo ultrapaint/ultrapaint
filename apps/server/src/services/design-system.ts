@@ -8,6 +8,7 @@ import {
   type DesignFinding,
   type DesignSystem,
   type DesignSystemState,
+  type FaceProblem,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import type {
@@ -33,7 +34,15 @@ import {
 } from "@ultrapaint/design-document/design-system-edits";
 import { linkTargetOf, pageOfLink } from "@ultrapaint/shared/link";
 import { systemDrawingOf } from "@ultrapaint/system-components/resting-markup";
-import { Context, Effect, FileSystem, Layer, Path, Stream } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Semaphore,
+  Stream,
+} from "effect";
 import { EventBus } from "../events.ts";
 import { makeStampedCache } from "../file-stamp.ts";
 import { CodeSide } from "./code-side.ts";
@@ -308,16 +317,20 @@ export class DesignSystemService extends Context.Service<
         Effect.map(filesRead, ({ designSystem }) => designSystem)
       );
 
-      const get: Effect.Effect<DesignSystemState> = Effect.gen(function* () {
+      /** The design system now, with the problems of its faces as `facesOf` gives them. */
+      const stateWith = Effect.fnUntraced(function* (
+        facesOf: (
+          designSystem: DesignSystem | null
+        ) => Effect.Effect<readonly FaceProblem[]>
+      ): Effect.fn.Return<DesignSystemState> {
         const { designSystem, problem, tokensNotes, tokensProblem } =
           yield* filesRead;
         const document = yield* designMd.document(designSystem);
+        // A face it names that cannot be loaded is drawn in a fallback: the page says so.
+        const faces = yield* facesOf(problem === null ? designSystem : null);
         if (problem !== null) {
           return { designSystem: null, document, problem };
         }
-        // A face it names that cannot be loaded is drawn in a fallback: the page says so.
-        const faces =
-          designSystem === null ? [] : yield* fonts.problems(designSystem);
         return {
           designSystem,
           document,
@@ -329,7 +342,12 @@ export class DesignSystemService extends Context.Service<
             notes: tokensNotes.map((n) => `${DESIGN_TOKENS_FILE}: ${n}`),
           }),
         };
-      }).pipe(Effect.withSpan("DesignSystemService.get"));
+      });
+      const get = stateWith((designSystem) =>
+        designSystem === null
+          ? Effect.succeed([])
+          : fonts.problems(designSystem)
+      ).pipe(Effect.withSpan("DesignSystemService.get"));
 
       /** What a step saves: the design system, DESIGN.md beside it, the baselines it moves. */
       interface Saving<R> {
@@ -614,6 +632,11 @@ export class DesignSystemService extends Context.Service<
         Effect.map(write(found.designSystem), (w) => w.designSystem)
       );
 
+      const reading = yield* Semaphore.make(1);
+      /** The design system to tell the editors of, its faces followed from here; one at a time. */
+      const getFollowed = stateWith(fonts.follow).pipe(reading.withPermits(1));
+      yield* Effect.forkScoped(getFollowed);
+
       let lastTold: string | null = null;
       // The one place the editor hears of a change, whoever made it: the tool's own writes, an
       // undo, an agent writing the files by hand, a checkout (the files), DESIGN.md, the code.
@@ -625,6 +648,8 @@ export class DesignSystemService extends Context.Service<
             .pipe(Stream.as(undefined)),
           designMd.changes,
           code.changes,
+          // A package or a file its fonts name their faces from (ADR 0013).
+          fonts.changes,
         ],
         { concurrency: "unbounded" }
       ).pipe(
@@ -634,7 +659,7 @@ export class DesignSystemService extends Context.Service<
             yield* mirror;
             // Told once per state: a component's file changing DESIGN.md's component tokens and
             // nothing else of the design system, or a change seen twice, is told once.
-            const state = yield* get;
+            const state = yield* getFollowed;
             const told = JSON.stringify(state);
             if (told !== lastTold) {
               lastTold = told;
