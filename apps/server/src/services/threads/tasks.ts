@@ -113,10 +113,13 @@ export interface AgentTask {
 /**
  * Who a task is written for: an agent that has the editor's tools, or not (the server's MCP
  * setting when it is not said), and the chat it runs in, which a round of variations belongs to.
+ * `withheld` are the pages that chat is not given (ADR 0021): an Implement task leaves out a state
+ * among them.
  */
 export interface TaskOptions {
   readonly thread?: string | undefined;
   readonly tools?: boolean | undefined;
+  readonly withheld?: ReadonlySet<string> | undefined;
 }
 
 export class AgentTasks extends Context.Service<
@@ -293,7 +296,7 @@ ${userAdds(extra)}</ultrapaint-task>`
 
         return Effect.fnUntraced(function* (
           request: TaskRequest,
-          thread: string | undefined
+          { thread, withheld }: TaskOptions
         ) {
           switch (request._tag) {
             case "Setup":
@@ -309,7 +312,7 @@ ${userAdds(extra)}</ultrapaint-task>`
             case "Flow":
               return yield* flow(request.extra);
             case "Implement":
-              return yield* pageTasks.implement(request);
+              return yield* pageTasks.implement(request, withheld);
             case "Adopt":
               return yield* pageTasks.adopt(request.targets);
             case "UpdateFromCode":
@@ -335,7 +338,7 @@ ${userAdds(extra)}</ultrapaint-task>`
       const task = (request: TaskRequest, options: TaskOptions = {}) =>
         ((options.tools ?? mcp) ? withTools : withoutTools)(
           request,
-          options.thread
+          options
         ).pipe(
           Effect.map((written) => ({
             purpose: taskPurpose(request),
