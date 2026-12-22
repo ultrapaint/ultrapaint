@@ -6,6 +6,7 @@ import type { InstanceNode } from "@ultrapaint/contracts/document";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { typed } from "../testing/typed.ts";
 import { ComponentProps } from "./component-props.tsx";
 
 (
@@ -45,11 +46,7 @@ const field = (name: string) =>
 const typeAndLeave = (input: HTMLInputElement, value: string) =>
   act(() => {
     input.focus();
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value"
-    )?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    typed(input, value);
     input.blur();
   });
 

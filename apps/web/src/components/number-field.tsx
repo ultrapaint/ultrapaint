@@ -55,6 +55,28 @@ const stepFor = (e: Event | undefined, step: number, fine: number) => {
   return keys?.altKey ? fine : step;
 };
 
+/**
+ * Home and End move the caret, as in any text, and with Shift select up to there: a bound is no
+ * place a value should jump to from a key that edits it.
+ */
+const moveCaret = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) {
+    return;
+  }
+  e.preventDefault();
+  const field = e.currentTarget;
+  const { selectionDirection, selectionEnd, selectionStart, value } = field;
+  const anchor =
+    selectionDirection === "backward" ? selectionEnd : selectionStart;
+  const to = e.key === "Home" ? 0 : value.length;
+  const kept = e.shiftKey ? (anchor ?? to) : to;
+  field.setSelectionRange(
+    Math.min(kept, to),
+    Math.max(kept, to),
+    to < kept ? "backward" : "forward"
+  );
+};
+
 /** The number typed in the field a key was pressed in, when what is typed reads as one. */
 const typedIn = (e: Event | undefined) => {
   const text = (e?.target as Partial<HTMLInputElement> | null)?.value?.trim();
@@ -126,9 +148,6 @@ export const NumberField = ({
   /** Where ui-sdk's move to `next` goes in steps of ours, from where the field is. */
   const stepped = (next: number, reason: string, event?: Event) => {
     const key = (event as Partial<KeyboardEvent> | undefined)?.key;
-    if (key === "Home" || key === "End") {
-      return next;
-    }
     const pressed = key === "ArrowDown" || key === "PageDown" ? -1 : 1;
     const steps =
       reason === "scrub" ? Math.round((next - (shown ?? 0)) / grid) : pressed;
@@ -206,6 +225,8 @@ export const NumberField = ({
               dropping.current = true;
               e.currentTarget.blur();
               dropping.current = false;
+            } else if (e.key === "Home" || e.key === "End") {
+              moveCaret(e);
             }
           }}
           placeholder={placeholder}
