@@ -12,10 +12,12 @@ import {
 import {
   CODE_SOURCE_NAME_RE,
   type CodeSource,
+  type CopyState,
   codeSourceName,
   type FolderReference,
   inCode,
   inRepository,
+  isCopy,
   MCP_NAME_RE,
   type McpReference,
   type Reference,
@@ -39,13 +41,20 @@ import {
 import { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../app-log.ts";
 import { makeWriteAtomic } from "../atomic-write.ts";
-import { isLoopback, ServerConfig } from "../config.ts";
+import { HTTP_URL_RE, inTheClear, ServerConfig } from "../config.ts";
 import { makeExists } from "../fs-exists.ts";
 import { runCommand } from "../process.ts";
 import { configText, toConfig, toSettings } from "./project-config.ts";
 import {
+  copyFolder,
+  copyProblems,
+  ReferenceCopies,
+  readCopyState,
+  readFolder,
+} from "./reference-copies.ts";
+import {
   holdsSecrets,
-  mcpOf,
+  keyedOf,
   seal,
   storeIds,
   told,
@@ -79,23 +88,8 @@ interface SettingsFile {
   readonly relative: boolean;
 }
 
-/** An MCP server's address: over http, on this computer or another. */
-const HTTP_URL_RE = /^https?:\/\/\S+$/;
-
 /** A header's or a variable's name. */
 const SECRET_NAME_RE = /^[A-Za-z0-9_-]+$/;
-
-/** An IPv6 address's brackets, as a URL's host name keeps them. */
-const BRACKETS_RE = /^\[|\]$/g;
-
-/** Whether an address is plain http to another computer, where a key would travel in the clear. */
-const inTheClear = (url: string): boolean => {
-  if (!URL.canParse(url)) {
-    return false;
-  }
-  const { hostname, protocol } = new URL(url);
-  return protocol === "http:" && !isLoopback(hostname.replace(BRACKETS_RE, ""));
-};
 
 /** What is wrong with where an MCP server is: an address or a command, one of the two. */
 const whereProblems = (reference: McpReference): string[] => {
@@ -118,7 +112,7 @@ const whereProblems = (reference: McpReference): string[] => {
 
 /** The keys a settings file holds as themselves, which a save would move to the person's store. */
 const writtenKeys = (settings: Settings): string[] =>
-  mcpOf(settings.references).flatMap((reference) =>
+  keyedOf(settings.references).flatMap((reference) =>
     (reference.secrets ?? []).flatMap((entry) =>
       entry.value === undefined || entry.value.trim() === ""
         ? []
@@ -154,6 +148,8 @@ export class SettingsService extends Context.Service<
     readonly adopt: (settings: Settings) => Effect.Effect<SettingsValidation>;
     /** Settings that arrived because someone else changed the configuration file. */
     readonly changes: Stream.Stream<Settings>;
+    /** Each time a copy's state changed in the settings in force: one was refreshed (ADR 0028). */
+    readonly copiesTold: Stream.Stream<void>;
     /** Whether the settings in force are detected ones nobody has saved. */
     readonly detected: Effect.Effect<boolean>;
     readonly get: Effect.Effect<Settings | null>;
@@ -162,6 +158,15 @@ export class SettingsService extends Context.Service<
      * the home. The briefing tells them and the sandbox opens them from this one list.
      */
     readonly readableReferences: Effect.Effect<readonly FolderReference[]>;
+    /**
+     * Makes the copy of the git or S3 reference named `name` again (ADR 0028), and tells the
+     * settings in force its new state. Fails when no such reference is in them.
+     */
+    readonly refreshReference: (
+      name: string
+    ) => Effect.Effect<CopyState, BadRequest>;
+    /** Refreshes the copies that are on and old, as a chat is about to read them. */
+    readonly freshen: Effect.Effect<void>;
     /** Saves an unsaved session to a new configuration file and keeps saving from then on. */
     readonly persist: (
       input: PersistInput
@@ -197,11 +202,13 @@ export class SettingsService extends Context.Service<
       const log = yield* AppLog;
       const { machine, userDir } = yield* ServerConfig;
       const secrets = yield* SecretStore;
+      const copies = yield* ReferenceCopies;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const yours = makeYourLayer(fs, path, userDir);
       const layerScope = yield* Effect.scope;
       const writeAtomic = makeWriteAtomic(fs, path);
       const external = yield* PubSub.unbounded<Settings>();
+      const copiesTold = yield* PubSub.sliding<void>(1);
       // Where the settings are kept changes one way at a time: a file that appears, a save to a
       // file and a rename each see the others' end, never their middle.
       const moving = yield* Semaphore.make(1);
@@ -274,8 +281,29 @@ export class SettingsService extends Context.Service<
         return { ...over, code };
       });
 
-      /** The settings as the editor is told them: each secret's state, never the secret. */
-      const tell = (settings: Settings) => told(secrets, machine.env, settings);
+      /**
+       * The settings as the editor is told them: each secret's state, never the secret, and when
+       * each copy was made.
+       */
+      const tell = Effect.fnUntraced(function* (settings: Settings) {
+        const withSecrets = yield* told(secrets, machine.env, settings);
+        const references = yield* Effect.forEach(
+          withSecrets.references,
+          (reference) => {
+            if (!isCopy(reference)) {
+              return Effect.succeed(reference);
+            }
+            const folder = copyFolder(path, userDir, settings.id, reference);
+            return folder === undefined
+              ? Effect.succeed(reference)
+              : Effect.map(
+                  readCopyState(fs, path, folder),
+                  (copy): Reference => ({ ...reference, copy })
+                );
+          }
+        );
+        return { ...withSecrets, references };
+      });
 
       /**
        * The settings with every secret given as itself moved to the person's store (ADR 0028), and
@@ -674,17 +702,31 @@ export class SettingsService extends Context.Service<
         return problems;
       };
 
-      /** Two MCP servers by one name: chats could not tell them apart. */
-      const sameServers = (references: readonly Reference[]) => {
+      /** Two named references by one name: chats, and the person turning one off, could not tell them apart. */
+      const referencesNamedTwice = (references: readonly Reference[]) => {
         const names = references.flatMap((reference) =>
-          reference.storage === "mcp" ? [reference.name] : []
+          reference.storage === "folder" ? [] : [reference.name]
         );
         return [
           ...new Set(
             names.filter((name, index) => names.indexOf(name) !== index)
           ),
-        ].map((name) => `Two MCP servers are named ${name}`);
+        ].map((name) => `Two references are named ${name}`);
       };
+
+      const problemsOf = Effect.fnUntraced(function* (reference: Reference) {
+        switch (reference.storage) {
+          case "folder":
+            return yield* referenceProblems(reference.path);
+          case "mcp":
+            return mcpProblems(reference);
+          case "git":
+          case "s3":
+            return copyProblems(reference);
+          default:
+            return reference satisfies never;
+        }
+      });
 
       const validate = Effect.fn("SettingsService.validate")(function* (
         settings: Settings,
@@ -713,13 +755,9 @@ export class SettingsService extends Context.Service<
         }
         problems.push(...sameNames(settings.code));
         for (const reference of settings.references) {
-          problems.push(
-            ...(reference.storage === "folder"
-              ? yield* referenceProblems(reference.path)
-              : mcpProblems(reference))
-          );
+          problems.push(...(yield* problemsOf(reference)));
         }
-        problems.push(...sameServers(settings.references));
+        problems.push(...referencesNamedTwice(settings.references));
         return {
           ok: problems.length === 0,
           problems,
@@ -1010,16 +1048,102 @@ export class SettingsService extends Context.Service<
         Effect.withSpan("SettingsService.renameConfig")
       );
 
+      /**
+       * The settings in force told again: each copy's state as it is now. Settings put in force
+       * meanwhile are left as they are, told already.
+       */
+      const retell = Effect.gen(function* () {
+        const before = yield* Ref.get(current);
+        if (before === null) {
+          return;
+        }
+        const again = yield* tell(before);
+        const kept = yield* Ref.modify(current, (now) =>
+          now === before ? [true, again] : [false, now]
+        );
+        if (kept) {
+          yield* PubSub.publish(copiesTold, undefined);
+        }
+      });
+
+      const refreshReference = Effect.fn("SettingsService.refreshReference")(
+        function* (name: string) {
+          const settings = yield* Ref.get(current);
+          const reference = settings?.references.find(
+            (each) => isCopy(each) && each.name === name
+          );
+          if (!(settings && reference && isCopy(reference))) {
+            return yield* new BadRequest({
+              message: `No repository or bucket is named ${name}`,
+            });
+          }
+          const state = yield* copies.refresh(settings.id, reference);
+          yield* retell;
+          return state;
+        }
+      );
+
+      /**
+       * The folders chats read: the folder references, and each copy that is on and has been
+       * made, at the folder in it the reference names.
+       */
+      const readable = Effect.gen(function* () {
+        const settings = yield* Ref.get(current);
+        const references = settings?.references ?? [];
+        const made = yield* Effect.forEach(
+          references.filter(isCopy),
+          (reference) => {
+            const folder = copyFolder(path, userDir, settings?.id, reference);
+            if (!reference.enabled || folder === undefined) {
+              return Effect.succeed([]);
+            }
+            const at = readFolder(path, folder, reference);
+            return Effect.map(
+              // A copy that cannot be looked at is not given: the chat reads the others.
+              Effect.orElseSucceed(fs.exists(at), () => false),
+              (there): FolderReference[] =>
+                there
+                  ? [
+                      {
+                        enabled: true,
+                        path: at,
+                        purpose: reference.purpose || reference.name,
+                        storage: "folder",
+                      },
+                    ]
+                  : []
+            );
+          }
+        );
+        return [
+          ...readableReferences(path, machine.home, references),
+          ...made.flat(),
+        ];
+      });
+
       return SettingsService.of({
         adopt,
         changes: Stream.fromPubSub(external),
+        copiesTold: Stream.fromPubSub(copiesTold),
         detected: Effect.sync(() => detected),
         followDesigns,
+        freshen: Effect.gen(function* () {
+          const settings = yield* Ref.get(current);
+          if (settings === null) {
+            return;
+          }
+          const refreshed = yield* copies.freshen(
+            settings.id,
+            settings.references.filter(isCopy)
+          );
+          if (refreshed) {
+            yield* retell;
+          }
+        }),
         get: Ref.get(current),
         persist,
-        readableReferences: Effect.map(Ref.get(current), (settings) =>
-          readableReferences(path, machine.home, settings?.references ?? [])
-        ),
+        readableReferences: readable,
+        refreshReference,
         renameConfig,
         set,
         validate,

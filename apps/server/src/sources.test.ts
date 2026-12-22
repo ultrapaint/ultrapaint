@@ -12,6 +12,7 @@ import { EventBus } from "./events.ts";
 import { runCommand } from "./process.ts";
 import { ProjectManager } from "./project.ts";
 import { projectFileOf } from "./services/project-file.ts";
+import { ReferenceCopies } from "./services/reference-copies.ts";
 import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
@@ -40,6 +41,7 @@ const settingsOf = (repo: string, userDir: string, home: string) => {
     stateDir: `${repo}/.ultrapaint`,
   };
   return SettingsService.layer.pipe(
+    Layer.provideMerge(ReferenceCopies.layer),
     Layer.provideMerge(SecretStore.layer),
     Layer.provideMerge(Storage.layer),
     Layer.provide(AppLog.layer),

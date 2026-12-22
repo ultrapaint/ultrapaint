@@ -557,6 +557,9 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       // repository, and a path outside it is left as it came.
       const relative = (file: string) =>
         path.isAbsolute(file) ? paths.relative(file) : file;
+      // The copies of git and S3 references the chat reads are made again when they are old
+      // (ADR 0028): one that cannot be keeps the last, and its row says why.
+      yield* settings.freshen;
       const agent = yield* launcher
         .launch({
           // Every thread writes the repository, a design thread too (ADR 0002), and the

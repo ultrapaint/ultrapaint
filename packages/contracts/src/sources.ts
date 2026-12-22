@@ -187,12 +187,166 @@ export const McpReference = Schema.Struct({
 });
 export type McpReference = typeof McpReference.Type;
 
-export const Reference = Schema.Union([FolderReference, McpReference]);
+/**
+ * What the editor is told of a copy reference's copy (ADR 0028), never written: when the copy
+ * chats read was made, and why the last refresh failed, if it did. A copy that cannot refresh is
+ * kept, and chats read it as it was.
+ */
+export const CopyState = Schema.Struct({
+  /** When the copy was made, as an ISO time; absent while there is none. */
+  at: Schema.optional(Schema.String),
+  /** Why the last refresh failed. */
+  problem: Schema.optional(Schema.String),
+});
+export type CopyState = typeof CopyState.Type;
+
+/** What a reference kept as a read-only copy is told, wherever it is kept. */
+const copied = {
+  /** What its row and chats call it, in the person's words. */
+  name: NonEmptyString,
+  /** What it is for, in the person's words: told to each chat with the copy's path. */
+  purpose: Schema.String,
+};
+
+/** A reference as the person has it, over what the settings file keeps: its switch, and whose. */
+const personal = {
+  /** What the editor is told of the copy chats read. Never written. */
+  copy: Schema.optional(CopyState),
+  /** Off: chats started from now on are not given it. For a shared one, off for this person only. */
+  enabled: Schema.Boolean,
+  /** Kept in the settings file for everyone in the project. */
+  shared: Schema.optional(Schema.Boolean),
+};
+
+/** A git repository's folder, kept as a read-only copy in the person's folder. */
+const gitPlace = {
+  ...copied,
+  /** The folder in it, from its root; all of it when absent. */
+  path: Schema.optional(RepoRelativePath),
+  /** The branch or tag; the remote's own default when absent. */
+  ref: Schema.optional(NonEmptyString),
+  /** What git clones it from: `acme/brand` for GitHub's, or any remote git takes. */
+  remote: NonEmptyString,
+  storage: Schema.Literal("git"),
+};
+
+/** A git reference as the settings file keeps it, for everyone in the project. */
+export const SharedGitReference = Schema.Struct(gitPlace);
+export type SharedGitReference = typeof SharedGitReference.Type;
+
+/**
+ * A git repository, or a folder in it, agents read (ADR 0028): cloned for the person into their
+ * folder, read-only, and refreshed on demand and before a chat when the copy is old. A GitHub
+ * repository is cloned with the `gh` CLI's sign-in, where the person has one.
+ */
+export const GitReference = Schema.Struct({ ...gitPlace, ...personal });
+export type GitReference = typeof GitReference.Type;
+
+/** An S3-compatible bucket's folder, kept as a read-only copy in the person's folder. */
+const s3Place = {
+  ...copied,
+  bucket: NonEmptyString,
+  /** The storage's address, `https://…`; AWS's own for the region when absent. */
+  endpoint: Schema.optional(NonEmptyString),
+  /** The folder in the bucket (`guidelines/`); all of it when absent. */
+  prefix: Schema.optional(Schema.String),
+  region: Schema.optional(NonEmptyString),
+  /** The person's keys, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, where they are. */
+  secrets: Schema.optional(Schema.Array(SecretEntry)),
+  storage: Schema.Literal("s3"),
+};
+
+/** The names of an S3 reference's keys, as AWS's tools name them. */
+export const S3_KEYS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] as const;
+
+/** An S3 reference as the settings file keeps it: the bucket, and where each person's key is. */
+export const SharedS3Reference = Schema.Struct(s3Place);
+export type SharedS3Reference = typeof SharedS3Reference.Type;
+
+/**
+ * An S3-compatible bucket, or a folder in it, agents read (ADR 0028), copied like a git
+ * reference. Its credentials are the person's keys (`secrets`), or an AWS profile of theirs
+ * (`profile`, from `~/.aws`) for a bucket of their own: a shared one takes keys from each
+ * person's store.
+ */
+export const S3Reference = Schema.Struct({
+  ...s3Place,
+  ...personal,
+  /** The AWS profile whose credentials it is read with, from the person's `~/.aws`. */
+  profile: Schema.optional(NonEmptyString),
+});
+export type S3Reference = typeof S3Reference.Type;
+
+export const Reference = Schema.Union([
+  FolderReference,
+  McpReference,
+  GitReference,
+  S3Reference,
+]);
 export type Reference = typeof Reference.Type;
 
+/** A reference the settings file may keep, for everyone in the project. */
+export const SharedReference = Schema.Union([
+  SharedMcpReference,
+  SharedGitReference,
+  SharedS3Reference,
+]);
+export type SharedReference = typeof SharedReference.Type;
+
+/** A reference that may be shared: every kind but a folder, which is a place on one computer. */
+export type ShareableReference = GitReference | McpReference | S3Reference;
+
+/** A reference kept as a read-only copy in the person's folder. */
+export type CopyReference = GitReference | S3Reference;
+
+/** A reference with keys: an MCP server's, or an S3 bucket's. */
+export type KeyedReference = McpReference | S3Reference;
+
+/** Whether a reference is kept as a copy chats read. */
+export const isCopy = (reference: Reference): reference is CopyReference =>
+  reference.storage === "git" || reference.storage === "s3";
+
+/** Whether a reference has keys of its own. */
+export const isKeyed = (reference: Reference): reference is KeyedReference =>
+  reference.storage === "mcp" || reference.storage === "s3";
+
 /** Whether a reference is kept in the settings file, for everyone in the project. */
-export const isShared = (reference: Reference): reference is McpReference =>
-  reference.storage === "mcp" && reference.shared === true;
+export const isShared = (
+  reference: Reference
+): reference is ShareableReference =>
+  reference.storage !== "folder" && reference.shared === true;
+
+/** The host of an endpoint, and its port: `storage.example.com:9000`. */
+const ENDPOINT_HOST_RE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/?#]+)/i;
+
+/**
+ * What a reference's keys are kept under in each person's store: an MCP server's name, or an S3
+ * bucket's with its endpoint's host, so two folders of one bucket take the same keys and a bucket
+ * of one name elsewhere takes its own.
+ */
+export const keysOwner = (
+  reference:
+    | { readonly name: string; readonly storage: "mcp" }
+    | {
+        readonly bucket: string;
+        readonly endpoint?: string | undefined;
+        readonly storage: "s3";
+      }
+): string => {
+  if (reference.storage === "mcp") {
+    return reference.name;
+  }
+  const match: RegExpExecArray | null = ENDPOINT_HOST_RE.exec(
+    reference.endpoint ?? ""
+  );
+  const host = match?.[1]?.toLowerCase();
+  return host === undefined
+    ? `s3:${reference.bucket}`
+    : `s3:${reference.bucket}@${host}`;
+};
+
+/** `acme/brand`: a GitHub repository by its owner and name, as a git reference's remote may be. */
+export const GITHUB_REPOSITORY_RE = /^[\w.-]+\/[\w.-]+$/;
 
 /** The name an MCP server reference may have: what chats and the store call it. */
 export const MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -232,16 +386,32 @@ export const sharedEntry = (
     : { name: entry.name, ...value };
 };
 
-/** An MCP reference as the settings file keeps it: no switch, no secret, nothing told. */
-export const sharedOf = ({
-  enabled: _enabled,
-  shared: _shared,
-  secrets,
-  ...server
-}: McpReference): SharedMcpReference => ({
-  ...server,
-  ...(secrets && { secrets: secrets.map(keptEntry) }),
-});
+/** A shared reference as the settings file keeps it: no switch, no secret, nothing told. */
+export const sharedOf = (reference: ShareableReference): SharedReference => {
+  switch (reference.storage) {
+    case "git": {
+      const { copy: _c, enabled: _e, shared: _s, ...kept } = reference;
+      return kept;
+    }
+    case "s3": {
+      const {
+        copy: _c,
+        enabled: _e,
+        profile: _p,
+        secrets,
+        shared: _s,
+        ...kept
+      } = reference;
+      return { ...kept, ...(secrets && { secrets: secrets.map(keptEntry) }) };
+    }
+    case "mcp": {
+      const { enabled: _e, secrets, shared: _s, ...kept } = reference;
+      return { ...kept, ...(secrets && { secrets: secrets.map(keptEntry) }) };
+    }
+    default:
+      return reference satisfies never;
+  }
+};
 
 /**
  * The person's layer over a project (ADR 0028): what is theirs alone for it, kept in their folder
@@ -255,7 +425,7 @@ export const YourLayerFile = Schema.Struct({
   code: Schema.optional(Schema.Array(CodeSource)),
   /** The shared references this person turned off, by name. */
   off: Schema.optional(Schema.Array(NonEmptyString)),
-  /** The person's own references: folders, and MCP servers kept for them alone. */
+  /** The person's own references: folders, and the servers, repositories and buckets kept for them alone. */
   references: Schema.optional(Schema.Array(Reference)),
 });
 export type YourLayerFile = typeof YourLayerFile.Type;

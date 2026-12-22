@@ -53,6 +53,7 @@ import { PictureBrowser } from "./services/picture-browser.ts";
 import { ProfileService } from "./services/profile.ts";
 import { ProjectImages } from "./services/project-images.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
+import { ReferenceCopies } from "./services/reference-copies.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
 import { ReviewLoop } from "./services/review/review-loop.ts";
 import { Screenshots } from "./services/screenshots.ts";
@@ -215,6 +216,8 @@ export const foundation = (pictureBrowser: PictureBrowserLayer) =>
     // Images and web fonts from the web, for the editor's pictures (ADR 0008, ADR 0008).
     Layer.provideMerge(RemoteFiles.layer),
     Layer.provideMerge(SettingsService.layer),
+    // The copies of git and S3 references chats read (ADR 0028).
+    Layer.provideMerge(ReferenceCopies.layer),
     // The person's keys: the keychain, or files of their folder (ADR 0028).
     Layer.provideMerge(SecretStore.layer),
     // Code sources outside the repository: what a folder is as one, Clone and Locate… (ADR 0028).

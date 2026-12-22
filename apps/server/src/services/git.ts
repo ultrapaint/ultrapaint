@@ -8,6 +8,20 @@ import { EventBus } from "../events.ts";
 import { runCommand } from "../process.ts";
 import { ProjectPaths } from "./project-paths.ts";
 
+/** Git never stops to ask for a password the editor has no way to type: it fails instead. */
+export const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" };
+
+const GITHUB_HTTPS_RE = /^https:\/\/github\.com\//i;
+
+/**
+ * What git is given to clone `url` with: for GitHub over https, the `gh` CLI's sign-in after the
+ * person's own helpers, so a private repository needs no token typed.
+ */
+export const githubSignIn = (url: string): readonly string[] =>
+  GITHUB_HTTPS_RE.test(url)
+    ? ["-c", "credential.https://github.com.helper=!gh auth git-credential"]
+    : [];
+
 /** Runs git and returns stdout and the exit code. Spawn failures surface as `CommandFailed`. */
 export const runGit = (
   cwd: string,

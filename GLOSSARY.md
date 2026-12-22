@@ -1386,7 +1386,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   designs only. Settings › Sources shows them, with the project file first.
   _Avoid_: data source, provider, integration.
 - **Storage provider**: what keeps a source (ADR 0028), a reference's `storage` and *Storage* in
-  Add source and **Move…**: today **Folder**, a folder of this computer, and **MCP server**, a
+  Add source and **Move…**: today **Folder**, a folder of this computer; **GitHub**
+  (`storage: "git"`), a repository or a folder of one; **S3-compatible** (`storage: "s3"`), a
+  bucket or a folder of one, both read through a **copy reference**; and **MCP server**, a
   server agents call (an **MCP reference**). A code source outside
   the repository is kept by git instead, shown by its remote (*GitHub · acme/api*). Not the
   `Storage` service, which keeps the project's own state (`managed`, `file`, `ephemeral`).
@@ -1395,11 +1397,17 @@ The file is longer than one read, so search it for a term's bold name or read it
   address or a command, what it is for, and its keys (`secrets`). The person's own, or shared in
   the settings file; each chat is given the ones that are on.
   _Avoid_: integration, connector, tool server.
-- **Secret reference**: where a key of an MCP reference comes from (ADR 0028, contracts'
+- **Copy reference**: a reference of a git repository or an S3-compatible bucket (ADR 0028,
+  contracts' `CopyReference`), read by agents from a copy the editor keeps in the person's folder
+  (`projects/<id>/references/`; `services/reference-copies.ts`), made when it is added, on
+  **Refresh**, and again as a chat starts once it is an hour old. Its `copy` says when it was made
+  and why the last try failed; it is told, never saved.
+  _Avoid_: mirror, cache, sync (for the reference).
+- **Secret reference**: where a key of an MCP reference or a bucket comes from (ADR 0028, contracts'
   `SecretRef`): `store`, the person's **secret store** (the keychain, or files of their folder
   where there is none; `secret-store`); `env`, a variable of the editor's environment; or
   `command`, a command that prints it. The settings file holds only the reference, and a shared
-  server only `store` ones.
+  server or bucket only `store` ones.
   _Avoid_: credential, token (for the reference), vault.
 - **Key keeping**: where the person's secret store keeps their keys on this computer (ADR 0028,
   `settings.keyKeeping`): `keychain`, the computer's own through the tool `ServerConfig.keychain`

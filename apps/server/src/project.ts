@@ -17,6 +17,7 @@ import {
 } from "@ultrapaint/contracts/settings";
 import { applySuggestions } from "@ultrapaint/contracts/setup";
 import {
+  type CopyState,
   type DesignsMove,
   type DesignsMoved,
   type DesignsPlace,
@@ -268,6 +269,10 @@ export class ProjectManager extends Context.Service<
      * where the first change writes it; null in a run that never saves.
      */
     readonly projectFile: Effect.Effect<ProjectFile | null>;
+    /** Makes a git or S3 reference's copy again, and tells the editor its new state (ADR 0028). */
+    readonly refreshReference: (
+      name: string
+    ) => Effect.Effect<CopyState, BadRequest>;
     /** Renames a configuration file still under its old name; returns the new path. */
     readonly renameConfig: Effect.Effect<string, BadRequest | Conflict>;
     /**
@@ -1022,6 +1027,11 @@ export class ProjectManager extends Context.Service<
           Stream.runForEach(() => publishInfo),
           Effect.forkIn(managerScope, { startImmediately: true })
         );
+        // A copy refreshed, on Refresh or before a chat: its row says so.
+        yield* settingsService.copiesTold.pipe(
+          Stream.runForEach(() => publishInfo),
+          Effect.forkIn(managerScope, { startImmediately: true })
+        );
 
         return Context.make(
           ProjectManager,
@@ -1035,6 +1045,7 @@ export class ProjectManager extends Context.Service<
             persist,
             planMove,
             projectFile,
+            refreshReference: settingsService.refreshReference,
             renameConfig,
             saveSetup,
             set,

@@ -320,6 +320,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "settings.persist": (input) => project.persist(input),
       "settings.planMove": ({ place }) => project.planMove(place),
       "settings.projectFile": () => project.projectFile,
+      "settings.refreshReference": ({ name }) => project.refreshReference(name),
       "settings.renameConfig": () => project.renameConfig,
       // A setting changed is a change too: an unsaved session saves on it (ADRs 0007 and 0004).
       "settings.set": (input) =>
