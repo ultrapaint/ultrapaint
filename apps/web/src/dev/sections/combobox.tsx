@@ -26,11 +26,11 @@ const Faces = ({
   invalid?: boolean;
 }) => (
   <Combobox<string> defaultValue="Figtree" disabled={disabled} items={faces}>
-    <InputGroup data-disabled={disabled} data-force={force}>
+    <InputGroup data-force={force}>
       <ComboboxInput
         aria-invalid={invalid}
         aria-label="Typeface"
-        className="h-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none disabled:opacity-50"
+        className="h-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none"
         data-name="input-group-control"
       />
       <InputGroupAddon align="inline-end" className="py-0 pr-1">

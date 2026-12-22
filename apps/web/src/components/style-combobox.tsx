@@ -268,7 +268,6 @@ const IdleCombobox = ({
       <InputGroup
         aria-label={title}
         className={cn("min-w-0 flex-1", className)}
-        data-disabled={disabled}
       >
         {leading ? (
           <InputGroupAddon className="py-0 pr-0 pl-2 font-body">
@@ -419,7 +418,6 @@ const ActiveCombobox = ({
         <InputGroup
           aria-label={title}
           className={cn("min-w-0 flex-1", className)}
-          data-disabled={disabled}
           ref={group}
         >
           {leading ? (
