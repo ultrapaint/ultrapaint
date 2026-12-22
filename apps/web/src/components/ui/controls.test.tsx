@@ -1049,6 +1049,12 @@ it("a group fades whole with its field, whose own fade it takes back", () => {
   expect(classes.filter((c) => c.endsWith("pointer-events-none"))).toEqual([]);
 });
 
+it("a primary button paints its whole box, under its clear edge too", () => {
+  expect(
+    classesOf({ name: "button", node: <Button>Save</Button>, slot: "button" })
+  ).not.toContain("bg-clip-padding");
+});
+
 it("a switch turns on Enter, as a press turns it", async () => {
   const control = await drawn(<Switch aria-label="Grid" />);
   expect(control.getAttribute("aria-checked")).toBe("true");
