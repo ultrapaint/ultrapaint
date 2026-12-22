@@ -441,6 +441,17 @@ describe("a pan let go of fast", () => {
 });
 
 describe("an arrow", () => {
+  it("is the canvas's again after a press on it, taken from a corner's handle", () => {
+    const handle = document.createElement("button");
+    handle.dataset.selectionHandle = "se";
+    ground().append(handle);
+    handle.focus();
+    ground().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(document.activeElement).toBe(document.body);
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    handle.remove();
+  });
+
   it("pans the way it scrolls a page, ten times as far with Shift, with nothing selected", () => {
     press("arrowdown");
     press("arrowright");
@@ -457,7 +468,9 @@ describe("an arrow", () => {
     expect(press("arrowdown").defaultPrevented).toBe(false);
     act(() => select(null));
     act(() => useCanvasPicks.setState({ ids: [HOME.id, "node:n1"] }));
-    expect(press("arrowdown").defaultPrevented).toBe(false);
+    // It moves them.
+    expect(press("arrowdown").defaultPrevented).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowDown" }));
     act(() => useCanvasPicks.setState({ ids: [] }));
     beside.focus();
     expect(press("arrowdown").defaultPrevented).toBe(false);

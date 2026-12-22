@@ -159,8 +159,38 @@ as a glide's do.
 
 With nothing selected or picked and the focus on the canvas, an arrow pans the way it scrolls a page
 (`panByKey`): 40 pixels of the screen, and ten times that with Shift, as Shift moves a vector's
-points ten times as far. With something selected the arrows walk its tree, and in a panel, a
-toolbar, the timeline, a field or a comment's replies, which scroll, they are its own.
+points ten times as far. With something selected as a whole on the canvas the arrows move it, inside
+a page they walk the tree (below), and in a panel, a toolbar, the timeline, a field or a comment's
+replies, which scroll, they are its own.
+
+## The arrows move and size what is selected, a held key one step
+
+An arrow moves a page's frame, a node on the canvas or the frames picked together by a pixel of the
+canvas, and by ten with Shift (`moveByKey`). It keeps off the grid and lines up with nothing, since
+nothing is aimed. An element inside a page is placed by its page's layout, so there the arrows walk
+the tree, and Enter steps into what is selected as a whole. A frame is a thing to place before it
+is the root of a tree: that is why the arrows are its place, and Enter its children.
+
+Each corner's handle is a button, and an arrow pressed on it takes the corner that way, the opposite
+one staying (`sizeByKey`). Tab stops at the four of what is selected alone, in the view it was
+selected in, right after what was clicked; every other frame's are no stop and are not read out. A
+press on the canvas, on a handle too, takes the focus from them, and so does letting go of what
+they size, so the arrows after either are the canvas's.
+
+What the keys do is what the pointer's gestures do: `carryFrame` and its siblings draw it as it goes
+and save it as a drag is saved: pages moved together are one step, and each node on the canvas picked
+with them one of its own. A key held saves once and so does each tap; Escape while it is held puts
+it back and does nothing else. A move or a size is said when it rests, whichever way it
+was made ("Home moved to 120, 40.").
+
+ui-sdk works out what a key does to a box (`createResize`) and says the announcements. The rest is
+ours:
+
+- **Moving, sizing, drawing and dropping by the pointer.** Each of ui-sdk's runs through a
+  drag session of its own, which `followPointer` cannot drive and the gesture rule above excludes.
+  The snap lines, the landing in a stack and the drag from the Library stay as they are with it.
+- **Moving by the keys.** ui-sdk's ask for ⌥, which measures here.
+- **What is drawn under a drag from the Library.** ui-sdk's preview adds nothing to it.
 
 ## Find in page pans to what it finds
 

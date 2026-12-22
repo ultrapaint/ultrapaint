@@ -52,6 +52,7 @@ import { screenPx, UNZOOM, useExactInv } from "./camera.ts";
 import { useHand } from "./canvas-ground.tsx";
 import { ChatButton, HeldChatButton } from "./chat-button.tsx";
 import { useChatKey } from "./click-keys.ts";
+import { CornerHandle } from "./corner-handle.tsx";
 import { frameOf, useFrameEvents } from "./editor-frame.ts";
 import type { Corner } from "./frame.tsx";
 import {
@@ -250,42 +251,6 @@ export const HeldChatChrome = ({ frameId }: { frameId: string }) => {
         <HeldChatButton target={{ frame: frameId, nodeId: hoverId }} />
       </div>
     </Box>
-  );
-};
-
-/** A corner's handle: a small white square edged in the selection's colour, on the outline. */
-const Handle = ({
-  color,
-  corner,
-  onPress,
-}: {
-  color: string;
-  corner: Corner;
-  onPress: (e: ReactPointerEvent, corner: Corner) => void;
-}) => {
-  const off = screenPx(-4);
-  const north = corner[0] === "n";
-  const west = corner[1] === "w";
-  return (
-    <div
-      className={cn(
-        "pointer-events-auto absolute rounded-[1px] bg-white",
-        corner === "nw" || corner === "se"
-          ? "cursor-nwse-resize"
-          : "cursor-nesw-resize"
-      )}
-      data-selection-handle={corner}
-      onPointerDown={(e) => onPress(e, corner)}
-      style={{
-        border: `${screenPx(1)} solid ${color}`,
-        bottom: north ? undefined : off,
-        height: screenPx(8),
-        left: west ? off : undefined,
-        right: west ? undefined : off,
-        top: north ? off : undefined,
-        width: screenPx(8),
-      }}
-    />
   );
 };
 
@@ -526,13 +491,19 @@ const ElementChrome = ({
   const { ask, shown } = useAskShown(inside);
   const held = useChatKeyOver(frameId) === node.id;
   const color = kindColor(selectionKindOf(node, inMain));
-  const onPress = (e: ReactPointerEvent, corner: Corner) =>
-    beginNodeResize(e, frameId, node.id, corner, rect);
   return (
     <Box rect={rect}>
       <SpacingBands box={rect} color={color} frameId={frameId} node={node} />
       {CORNERS.map((corner) => (
-        <Handle color={color} corner={corner} key={corner} onPress={onPress} />
+        <CornerHandle
+          color={color}
+          corner={corner}
+          key={corner}
+          offset={4}
+          onPress={(e) => beginNodeResize(e, frameId, node.id, corner, rect)}
+          sized={{ frame: frameId, node: { id: node.id, rect } }}
+          tabStop
+        />
       ))}
       <SizeTag color={color} frameId={frameId} label={sizeLabel(rect, node)} />
       <AskSlot

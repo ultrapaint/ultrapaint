@@ -1,6 +1,6 @@
 /**
  * What the editor's keys do that is no store's own: undo and redo through the server, walking the
- * selection's tree, panning by an arrow, letting go of what Escape lets go of, editing a text, the selection's menu,
+ * selection's tree, an arrow on the canvas, letting go of what Escape lets go of, editing a text, the selection's menu,
  * and the clipboard's events. Which key does what is the command list's (`commands.ts`);
  * `keymap.ts` hears the keys.
  */
@@ -8,12 +8,17 @@ import { childrenOf } from "@ultrapaint/design-document/tree";
 import { useEffect } from "react";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { cancelGesture } from "../canvas/frame-gesture.ts";
+import { ARROWS, moveByKey } from "../canvas/frame-keys.ts";
 import { endPen } from "../canvas/pen-tool.ts";
 import { isFollowing } from "../canvas/pointer-gesture.ts";
 import { vectorEditKey } from "../canvas/vector-edit.ts";
 import { pickOf, useBoard } from "../state/board.ts";
 import { panBy, windowPoint } from "../state/camera.ts";
-import { clearCanvasPicks, useCanvasPicks } from "../state/canvas-picks.ts";
+import {
+  clearCanvasPicks,
+  framesPickedNow,
+  useCanvasPicks,
+} from "../state/canvas-picks.ts";
 import { useComments } from "../state/comments.ts";
 import { api } from "../state/connection.ts";
 import { showMenu } from "../state/context-menu.ts";
@@ -204,13 +209,6 @@ const PAN_STEP = 40;
 /** How many times as far ⇧ takes an arrow, as it does a vector's points (`vectorEditKey`). */
 const PAN_FAR = 10;
 
-const ARROWS: Readonly<Record<string, { x: number; y: number }>> = {
-  ArrowDown: { x: 0, y: 1 },
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-};
-
 /** The focus is in what scrolls itself on the canvas, as a comment's replies do. */
 const inScroller = () =>
   Boolean(document.activeElement?.closest("[data-canvas-scroll]"));
@@ -238,9 +236,35 @@ export const panByKey = (key: string, far = false) => {
   return true;
 };
 
-/** An arrow on the canvas: moves the points selected in a vector opened for them, walks, or pans. */
+/** Moves what is selected as a whole on the canvas by an arrow, while the canvas has the focus. */
+const moveKey = (key: string, far = false) =>
+  onCanvasFocus() && !inScroller() && moveByKey(key, far);
+
+/**
+ * An arrow on the canvas: moves the points selected in a vector opened for them, or what is
+ * selected as a whole; walks the tree of an element inside it; or pans.
+ */
 export const arrowKey = (key: string) =>
-  vectorEditKey(key) || walkSelection(key) || panByKey(key);
+  vectorEditKey(key) || moveKey(key) || walkSelection(key) || panByKey(key);
+
+/** An arrow with ⇧: the points, or what is selected as a whole, ten times as far; or a far pan. */
+export const farArrowKey = (key: string) =>
+  vectorEditKey(key, true) || moveKey(key, true) || panByKey(key, true);
+
+/**
+ * Enter on a page or a node beside the pages selected as a whole, whose arrows move it: selects its
+ * first element, as → does inside it. False on anything else, and where there is none.
+ */
+export const stepIn = () => {
+  const s = useEditor.getState();
+  const node = framesPickedNow().length === 1 ? selected()?.node : undefined;
+  const [child] = node ? childrenOf(node) : [];
+  if (!(child && s.selection) || s.workspace === "presentation") {
+    return false;
+  }
+  select({ frame: s.selection.frame, nodeId: child.id });
+  return true;
+};
 
 /** A clipboard event the editor may take: nothing typed in, no text selected, no overlay. */
 const clipboardIsOurs = (e: ClipboardEvent) =>

@@ -67,6 +67,7 @@ import { AgentWorkOverlay, useFrameWork, useSkeletons } from "./agent-work.tsx";
 import { onScreen, screenPx, UNZOOM } from "./camera.ts";
 import { pointerResting, useHand } from "./canvas-ground.tsx";
 import { CARD_LIFT, commentCursor, FrameComments } from "./comments.tsx";
+import { CornerHandle } from "./corner-handle.tsx";
 import {
   frameOf,
   type RenderRequest,
@@ -780,63 +781,26 @@ export const ResizeHandles = ({
   root: DesignNode | null;
 }) => {
   const isSelected = useFrameSelected(frameId, isNode, root);
+  // Every view of the page shows its handles; Tab stops at those of the one selected in.
+  const selectedHere = useEditor((s) => s.selection?.frame === frameId);
+  const hand = useHand();
   return CORNERS.map((corner) => (
-    <ResizeHandle
+    <CornerHandle
+      className={cn(
+        !isSelected && "opacity-0",
+        !(isSelected || hand) && "group-hover/frame:opacity-100"
+      )}
+      color={kindColor("element")}
       corner={corner}
-      frameId={frameId}
       key={corner}
+      // Centred on the 2px outline, which is drawn just outside the frame's edge.
+      offset={5}
       onContextMenu={(e) => openFrameMenu(e, frameId, isNode, root)}
-      onDragStart={onDragStart}
-      shown={isSelected}
+      onPress={(e) => onDragStart(e, frameId, "resize", corner)}
+      sized={{ frame: frameId }}
+      tabStop={isSelected && selectedHere}
     />
   ));
-};
-
-/**
- * One corner's handle, as Figma draws it: a small white square edged in the selection's colour,
- * centred on the corner of the outline. Its size and place are screen pixels at any zoom.
- */
-const ResizeHandle = ({
-  corner,
-  frameId,
-  onContextMenu,
-  onDragStart,
-  shown,
-}: Pick<Props, "frameId" | "onDragStart"> & {
-  corner: Corner;
-  onContextMenu: (e: ReactMouseEvent) => void;
-  /** Shown whatever the pointer does: the frame is selected. */
-  shown: boolean;
-}) => {
-  const hand = useHand();
-  // Centred on the 2px outline, which is drawn just outside the frame's edge.
-  const off = screenPx(-5);
-  const north = corner[0] === "n";
-  const west = corner[1] === "w";
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: a shortcut for the pointer; the frame's name opens the same menu.
-    <div
-      className={cn(
-        "absolute rounded-[1px] bg-white",
-        corner === "nw" || corner === "se"
-          ? "cursor-nwse-resize"
-          : "cursor-nesw-resize",
-        !shown && "opacity-0",
-        !(shown || hand) && "group-hover/frame:opacity-100"
-      )}
-      onContextMenu={onContextMenu}
-      onPointerDown={(e) => onDragStart(e, frameId, "resize", corner)}
-      style={{
-        border: `${screenPx(1)} solid ${kindColor("element")}`,
-        bottom: north ? undefined : off,
-        height: screenPx(8),
-        left: west ? off : undefined,
-        right: west ? undefined : off,
-        top: north ? off : undefined,
-        width: screenPx(8),
-      }}
-    />
-  );
 };
 
 /** The header's height and its distance from the frame, on screen. */

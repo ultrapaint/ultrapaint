@@ -172,14 +172,16 @@ export const CanvasGround = ({
   /**
    * A press anywhere on the canvas takes the focus from what had it outside, the chat's composer
    * or a panel's field, as a click on the page would: the presses that draw a marquee or move a
-   * frame keep the browser from doing it, so the canvas does. Typing is the canvas's again.
+   * frame keep the browser from doing it, so the canvas does. Typing is the canvas's again. A
+   * corner's handle, which is on the canvas, gives it up too: the arrows move after a press.
    */
   const onDownCapture = (e: ReactPointerEvent) => {
     const focused = document.activeElement;
     if (
       focused instanceof HTMLElement &&
       focused !== document.body &&
-      !e.currentTarget.contains(focused)
+      (!e.currentTarget.contains(focused) ||
+        focused.matches("[data-selection-handle]"))
     ) {
       focused.blur();
     }

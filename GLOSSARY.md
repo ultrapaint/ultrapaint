@@ -1050,6 +1050,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn as it goes, saved once when let go (a page's frame rounded to the pixel, a node in one
   "Resize" edit). A cancelled pointer or Escape puts back whatever the pointer is doing, a drag or
   a group being drawn too, and saves nothing.
+- **Carried**: what a frame gesture or an arrow key moves or sizes, from the first step to the last
+  (the web's `Carried`, ADR 0024): shown as it goes, then saved once, or put back. The pointer's
+  gestures and the keys (`frame-keys`: `moveByKey`, `sizeByKey`) carry the same way, so both write
+  the same.
+- **Corner handle**: the button on each corner of what is selected (the web's `CornerHandle`,
+  ADR 0024), dragged by the pointer, or moved by the arrows once Tab gives it the focus.
 - **Space pan**: the hand Space held over a canvas gives, whatever the tool (`spacePan`, ADR 0024):
   the key is the pan's alone while it pans, never a focused control's, and the pan ends on its
   release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the same
@@ -1270,7 +1276,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   matches or shows keys (`keysNow`, `chordsNow`). **Recording** a shortcut takes the next chord
   pressed (`chordOf`) in Settings › Shortcuts (`ShortcutsSection`); `apps/web/src/lib/rebind.ts`
   says which chords are **refused** (another command's, the browser's, one that would type) and
-  which commands' keys are **fixed** (the clipboard's, the arrows that walk).
+  which commands' keys are **fixed** (the clipboard's, the arrows that move or walk).
   _Avoid_: keymap (the key handler, `apps/web/src/lib/keymap.ts`), hotkey.
 - **Menu action**: what a context-menu item does, a typed value run by `runMenuAction`.
 - **Opening**: a project from the click until its editor is ready, and what the splash shows of
