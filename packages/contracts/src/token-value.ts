@@ -366,6 +366,22 @@ const D50_TO_D65: Matrix = [
     1.330_365_926_242_124,
   ],
 ];
+/** The matrix that undoes another, by its cofactors. */
+const inverted = ([a, b, c]: Matrix): Matrix => {
+  const cross = (u: Vec, v: Vec): Vec => [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  const [x, y, z] = [cross(b, c), cross(c, a), cross(a, b)];
+  const determinant = a[0] * x[0] + a[1] * x[1] + a[2] * x[2];
+  const row = (i: 0 | 1 | 2): Vec => [
+    x[i] / determinant,
+    y[i] / determinant,
+    z[i] / determinant,
+  ];
+  return [row(0), row(1), row(2)];
+};
 const D50_WHITE: Vec = [0.964_295_676_429_567_7, 1, 0.825_104_602_510_460_2];
 
 const each = (v: Vec, f: (n: number) => number): Vec => [
@@ -392,6 +408,15 @@ const rec2020ToLinear = (n: number) => {
   return signed(n, (x) =>
     x < b * 4.5 ? x / 4.5 : ((x + a - 1) / a) ** (1 / 0.45)
   );
+};
+
+const linearToA98 = (n: number) => signed(n, (x) => x ** (256 / 563));
+const linearToProphoto = (n: number) =>
+  signed(n, (x) => (x <= 1 / 512 ? x * 16 : x ** (1 / 1.8)));
+const linearToRec2020 = (n: number) => {
+  const a = 1.099_296_826_809_44;
+  const b = 0.018_053_968_510_807;
+  return signed(n, (x) => (x < b ? x * 4.5 : a * x ** 0.45 - (a - 1)));
 };
 
 const hslToSrgb = (h: number, s: number, l: number): Vec => {
@@ -482,6 +507,25 @@ const unclampedSrgb = (color: Color): Vec => {
       return fromXyz(v);
     default:
       return v;
+  }
+};
+
+/** The RGB spaces wider than Display P3. */
+export type WideRgbSpace = "a98-rgb" | "prophoto-rgb" | "rec2020";
+
+/** The channels in a wide RGB space of a colour given in `xyz-d65`, past its edge as they may be. */
+export const toWideRgb = (space: WideRgbSpace, xyz: Color): Vec => {
+  const n = (c: Channel) => (c === "none" ? 0 : c);
+  const v: Vec = [n(xyz.channels[0]), n(xyz.channels[1]), n(xyz.channels[2])];
+  switch (space) {
+    case "a98-rgb":
+      return each(times(inverted(A98_TO_XYZ), v), linearToA98);
+    case "rec2020":
+      return each(times(inverted(REC2020_TO_XYZ), v), linearToRec2020);
+    default: {
+      const d50 = times(inverted(D50_TO_D65), v);
+      return each(times(inverted(PROPHOTO_TO_XYZ_D50), d50), linearToProphoto);
+    }
   }
 };
 

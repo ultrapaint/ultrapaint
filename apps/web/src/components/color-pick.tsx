@@ -2,13 +2,19 @@
  * The swatch of a colour field and the picker it opens: an area of lightness and chroma, the hue,
  * the opacity, each channel as a number, the screen's own colours where the browser can take one,
  * and the design system's colours, its palettes in rows (ADR 0024). The picker holds a colour in
- * OKLCH, so a wide one stays as it is; what it gives is written as the value was (ADR 0013).
+ * OKLCH, so a wide one stays as it is; what it gives is written as the value was (ADR 0023).
  */
 
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { defaultTheme, valueInTheme } from "@ultrapaint/contracts/themes";
 import { parseColor } from "@ultrapaint/contracts/token-value";
-import { type KeyboardEvent, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   ColorPicker,
@@ -252,6 +258,9 @@ const Picker = ({
     [ds, theme]
   );
   const [held, setHeld] = useState<Held | null>(null);
+  /** Takes back what is drawn and not yet set, should the picker close in the middle of a drag. */
+  const takeBack = useRef<(() => void) | null>(null);
+  useEffect(() => () => takeBack.current?.(), []);
   // A value that changed under the open picker, an undo or an agent's edit, is what it shows.
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
@@ -268,6 +277,7 @@ const Picker = ({
     writtenLike(opaque ? { ...color, alpha: 1 } : color, from);
   const set = (color: Color, shown = asOklch(color)) => {
     const gave = give(color);
+    takeBack.current = null;
     setHeld({ css: shown, from, gave, holding: false });
     if (gave === from) {
       onCancel(from);
@@ -286,13 +296,16 @@ const Picker = ({
         flushSync(() => setHeld({ css: next, from, gave, holding: true }));
         // Back where it began, a drag may end with nothing more said.
         if (gave === from) {
+          takeBack.current = null;
           onCancel(from);
         } else {
+          takeBack.current = () => onCancel(from);
           onPreview(gave);
         }
       }}
       onValueCommit={(next, { color, event }) => {
         if (event?.type === "pointercancel") {
+          takeBack.current = null;
           setHeld(null);
           onCancel(from);
           return;
