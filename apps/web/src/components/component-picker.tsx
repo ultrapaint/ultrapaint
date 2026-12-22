@@ -5,11 +5,18 @@
  * null.
  */
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
-import { Search } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { create } from "zustand";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandGroupLabel,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import { cn } from "@/lib/cn";
 import { librarySections } from "../lib/library-sections.ts";
 import { type Placed, placesComponent } from "../lib/swap.ts";
 import { useComponents } from "../state/components.ts";
@@ -54,12 +61,9 @@ export const pickComponent = (options: Omit<PickRequest, "id" | "resolve">) =>
     });
   });
 
-const rowId = (c: ComponentMeta) => `pick-${c.importFrom}-${c.name}`;
-
 const PickerBody = ({ request }: { request: PickRequest }) => {
   const catalogue = useComponents((s) => s.catalogue);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
   const { except } = request;
   const sections = useMemo(
     () =>
@@ -69,94 +73,46 @@ const PickerBody = ({ request }: { request: PickRequest }) => {
       ).filter((s) => s.items.length > 0),
     [catalogue, except, query]
   );
-  const found = sections.flatMap((s) => s.items);
-  const current = found[Math.min(active, found.length - 1)];
-
-  useEffect(() => {
-    if (current) {
-      document
-        .getElementById(rowId(current))
-        ?.scrollIntoView({ block: "nearest" });
-    }
-  }, [current]);
-
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const by = e.key === "ArrowDown" ? 1 : -1;
-      setActive((i) => (i + by + found.length) % Math.max(found.length, 1));
-    } else if (e.key === "Enter" && current) {
-      e.preventDefault();
-      settle(current);
-    }
-  };
-
   return (
     <>
       <PopoverTitle className="sr-only">{request.title}</PopoverTitle>
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
-        <Search className="size-4 shrink-0 text-muted-foreground" />
-        <input
-          aria-activedescendant={current ? rowId(current) : undefined}
-          aria-controls="component-picker-list"
-          aria-expanded
+      {/* The sections are searched as Components searches them, so the list filters nothing more. */}
+      <Command filter={false} onQueryChange={setQuery} query={query}>
+        <CommandInput
           aria-label="Search components"
-          autoComplete="off"
           autoFocus
-          className="h-full min-w-0 flex-1 bg-transparent font-body outline-none placeholder:text-muted-foreground"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
+          onKeyDown={(e) => {
+            // Escape puts the list away, whatever has been typed.
+            if (e.key === "Escape") {
+              e.preventDefault();
+              settle(null);
+            }
           }}
-          onKeyDown={onKeyDown}
           placeholder="Search components…"
-          role="combobox"
           spellCheck={false}
-          value={query}
         />
-      </div>
-      <div
-        className="max-h-[min(50vh,22rem)] overflow-y-auto p-1"
-        id="component-picker-list"
-        role="listbox"
-      >
-        {found.length === 0 ? (
-          <p className="px-2 py-8 text-center font-body-medium text-muted-foreground">
-            No components match “{query.trim()}”
-          </p>
-        ) : null}
-        {sections.map((section, i) => (
-          // biome-ignore lint/a11y/useSemanticElements: a group of the listbox's options, as the palette's.
-          <div aria-label={section.title} key={section.title} role="group">
-            <div
-              className={cn(
-                "px-2 pb-1 font-body-small text-muted-foreground",
-                i === 0 ? "pt-1" : "pt-3"
-              )}
-            >
-              {section.title}
-            </div>
-            {section.items.map((c) => (
-              // biome-ignore lint/a11y/useFocusableInteractive: the input keeps the focus; the active row is its aria-activedescendant.
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the input's arrows and Enter are the keys.
-              <div
-                aria-selected={c === current}
-                className={cn(
-                  "flex h-8 cursor-pointer items-center rounded-md px-2 font-body-medium",
-                  c === current && "bg-accent"
-                )}
-                id={rowId(c)}
-                key={rowId(c)}
-                onClick={() => settle(c)}
-                onPointerMove={() => setActive(found.indexOf(c))}
-                role="option"
-              >
-                <CutText className="min-w-0 flex-1 truncate">{c.name}</CutText>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+        <CommandEmpty className="py-8">
+          No components match “{query.trim()}”
+        </CommandEmpty>
+        <CommandList className="max-h-[min(50vh,22rem)]">
+          {sections.map((section) => (
+            <CommandGroup key={section.title}>
+              <CommandGroupLabel>{section.title}</CommandGroupLabel>
+              {section.items.map((c) => (
+                <CommandItem
+                  key={`${c.importFrom}/${c.name}`}
+                  onSelect={() => settle(c)}
+                  value={`${c.importFrom}/${c.name}`}
+                >
+                  <CutText className="min-w-0 flex-1 truncate">
+                    {c.name}
+                  </CutText>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </Command>
     </>
   );
 };

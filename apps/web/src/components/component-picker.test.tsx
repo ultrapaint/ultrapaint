@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useComponents } from "../state/components.ts";
+import { typed } from "../testing/typed.ts";
 import { ComponentPicker, pickComponent } from "./component-picker.tsx";
 
 (
@@ -54,9 +55,21 @@ const options = () =>
     (o) => o.textContent
   );
 const groups = () =>
-  [...document.querySelectorAll<HTMLElement>("[role=group]")].map((g) =>
-    g.getAttribute("aria-label")
+  [...document.querySelectorAll<HTMLElement>("[role=group]")].map(
+    (g) =>
+      document.getElementById(g.getAttribute("aria-labelledby") ?? "")
+        ?.textContent
   );
+
+const searchField = () => {
+  const field = document.querySelector<HTMLInputElement>(
+    'input[aria-label="Search components"]'
+  );
+  if (!field) {
+    throw new Error("no search field");
+  }
+  return field;
+};
 
 /** Opens the picker for swapping a Button, as its menu does. */
 const pickForButton = () => {
@@ -94,25 +107,61 @@ describe("the component picker (ADR 0015)", () => {
 
   it("answers with the component found and chosen from the keyboard", async () => {
     const answer = pickForButton();
-    const search = document.querySelector<HTMLInputElement>(
-      'input[aria-label="Search components"]'
-    );
-    act(() => {
-      if (search) {
-        Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value"
-        )?.set?.call(search, "bad");
-        search.dispatchEvent(new Event("input", { bubbles: true }));
-      }
+    const search = searchField();
+    await act(() => {
+      typed(search, "bad");
+      return Promise.resolve();
     });
     expect(options()).toEqual(["Badge"]);
     act(() => {
-      search?.dispatchEvent(
+      search.dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })
       );
     });
     expect((await answer)?.name).toBe("Badge");
+  });
+
+  it("walks the list with the arrows, from the last component round to the first", async () => {
+    const answer = pickForButton();
+    const [, second] = options();
+    const press = (key: string) =>
+      act(() => {
+        searchField().dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            key,
+          })
+        );
+        return Promise.resolve();
+      });
+    await press("ArrowUp");
+    await press("ArrowDown");
+    await press("ArrowDown");
+    await press("Enter");
+    // The one app component leads; the System components follow it by name.
+    expect((await answer)?.name).toBe(second);
+  });
+
+  it("says no component matches what was typed, and Escape puts it away all the same", async () => {
+    const answer = pickForButton();
+    const search = searchField();
+    await act(() => {
+      typed(search, "zzz");
+      return Promise.resolve();
+    });
+    expect(options()).toEqual([]);
+    expect(document.body.textContent).toContain("No components match “zzz”");
+    act(() => {
+      search.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          key: "Escape",
+        })
+      );
+    });
+    expect(await answer).toBeNull();
   });
 
   it("answers null when dismissed", async () => {
