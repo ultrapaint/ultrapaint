@@ -185,6 +185,25 @@ describe("a frame's host", () => {
     expect(body.hasAttribute("inert")).toBe(true);
   });
 
+  it("lets the browser find its text while asked, and still takes no input", () => {
+    const { body, host, runtime } = open("a", "light", {});
+    const words = document.createElement("p");
+    words.textContent = "Found here";
+    body.append(words);
+    const pressed = vi.fn();
+    words.addEventListener("click", pressed);
+    runtime.show({ findable: true });
+    expect(body.hasAttribute("inert")).toBe(false);
+    expect(host.style.pointerEvents).toBe("none");
+    words.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(pressed).not.toHaveBeenCalled();
+    // What the browser found is highlighted there: not left on the picture.
+    getSelection()?.selectAllChildren(words);
+    runtime.show({ findable: false });
+    expect(body.hasAttribute("inert")).toBe(true);
+    expect(getSelection()?.rangeCount).toBe(0);
+  });
+
   it("is where an event from the frame comes from, and nothing else is", () => {
     const { body } = open("a", "light");
     const outside = document.createElement("button");

@@ -3,9 +3,9 @@ import "../testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canvasPoint } from "../state/camera.ts";
 import { useEditor } from "../state/editor.ts";
 import { CanvasGround } from "./canvas-ground.tsx";
-import { canvasPoint } from "./drag.ts";
 
 vi.mock(
   "../state/connection.ts",

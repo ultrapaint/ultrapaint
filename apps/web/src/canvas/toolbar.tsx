@@ -78,10 +78,15 @@ import {
   insertNode,
   insertTarget,
 } from "../lib/node-actions.ts";
-import { zoomBy } from "../lib/shortcuts.ts";
+import { saidZoom } from "../lib/say-zoom.ts";
 import { openActions, useActions } from "../state/actions.ts";
 import { setBoardTheme, useBoard } from "../state/board.ts";
-import { nextView, zoomToFit, zoomToSelection } from "../state/camera.ts";
+import {
+  nextView,
+  zoomBy,
+  zoomToFit,
+  zoomToSelection,
+} from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useComments } from "../state/comments.ts";
 import { useComponents } from "../state/components.ts";
@@ -334,12 +339,14 @@ const onModeChange = (next: readonly unknown[]) => {
   }
 };
 
-const zoomOut = () => zoomBy(0.8);
-const zoomIn = () => zoomBy(1.25);
+const zoomOut = saidZoom(() => zoomBy(0.8));
+const zoomIn = saidZoom(() => zoomBy(1.25));
+const zoomFit = saidZoom(zoomToFit);
+const zoomSelection = saidZoom(zoomToSelection);
 const toggleGrid = () => useCanvasGrid.getState().toggle();
 
 const ZoomPresetItem = ({ pct }: { pct: number }) => {
-  const zoomTo = () => zoomBy(pct / 100 / nextView().zoom);
+  const zoomTo = saidZoom(() => zoomBy(pct / 100 / nextView().zoom));
   return (
     <MenuItem className="pl-8" onSelect={zoomTo}>
       {pct}%
@@ -390,12 +397,12 @@ const ZoomMenu = () => {
             Zoom out
             <MenuShortcut>{keysOf("zoomOut")}</MenuShortcut>
           </MenuItem>
-          <MenuItem onSelect={zoomToFit}>
+          <MenuItem onSelect={zoomFit}>
             <Maximize />
             Zoom to fit
             <MenuShortcut>{keysOf("zoomFit")}</MenuShortcut>
           </MenuItem>
-          <MenuItem onSelect={zoomToSelection}>
+          <MenuItem onSelect={zoomSelection}>
             <Scan />
             Zoom to selection
             <MenuShortcut>{keysOf("zoomSelection")}</MenuShortcut>

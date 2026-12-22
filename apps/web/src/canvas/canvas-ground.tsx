@@ -3,7 +3,8 @@
  * one camera moves (the layer under it, `useCamera`), panned by the pointer (the middle button,
  * Space held, the pan tool) and by the wheel, zoomed about the pointer with ⌘/Ctrl or a pinch,
  * with the cursors a pan shows, on the surface's background. A pan is followed from the press to
- * the release as every gesture on the canvas is (`pointer-gesture.ts`, ADR 0024). A press on
+ * the release as every gesture on the canvas is (`pointer-gesture.ts`, ADR 0024), and let go of
+ * fast it goes on a little (`throwView`). A press on
  * nothing is the surface's (`onGroundPress`); what else the pointer does on the ground is the
  * caller's.
  */
@@ -19,13 +20,18 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/cn";
-import { nextView, setViewSoon } from "../state/camera.ts";
+import { throwOf } from "../lib/viewport.ts";
+import {
+  groundIsAt,
+  nextView,
+  setViewSoon,
+  throwView,
+} from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useEditor } from "../state/editor.ts";
 import { type Surface, surfaceNow } from "../state/surface.ts";
 import { useCamera, useSpacePan, wheelView } from "./camera.ts";
 import { useWatchChatKey } from "./click-keys.ts";
-import { groundIsAt } from "./drag.ts";
 import { fromFrame } from "./from-frame.ts";
 import { dotsBackground, gridBackground } from "./grid.ts";
 import { useWatchMeasureKey } from "./measure-key.ts";
@@ -101,15 +107,12 @@ export const CanvasGround = ({
   const pixels = useRef<HTMLDivElement>(null);
   const pansAll = useEditor(pansAnywhere);
   const [panning, setPanning] = useState(false);
-  useCamera(ref, layer, usePattern(background), pixels);
+  const pane = useRef<HTMLDivElement>(null);
+  useCamera({ canvas: ref, layer, pane, pixels }, usePattern(background));
   useSpacePan();
   useWatchMeasureKey();
   useWatchChatKey();
 
-  // Where the ground is in the window, read when it is laid out anyway: a wheel event reading it
-  // would make the browser lay out again what the last zoom changed, once per event. A pointer
-  // move is placed on the canvas by the same measure (`canvasPoint`).
-  const origin = useRef({ left: 0, top: 0 });
   const sized = useEffectEvent((size: { height: number; width: number }) =>
     onSize?.(size)
   );
@@ -119,9 +122,8 @@ export const CanvasGround = ({
       return;
     }
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      origin.current = { left: rect.left, top: rect.top };
-      groundIsAt(origin.current);
+      const { height, left, top, width } = el.getBoundingClientRect();
+      groundIsAt({ height, left, top, width });
       sized({ height: el.clientHeight, width: el.clientWidth });
     };
     const ro = new ResizeObserver(measure);
@@ -139,14 +141,14 @@ export const CanvasGround = ({
         return;
       }
       e.preventDefault();
-      wheelView(e, origin.current);
+      wheelView(e);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", measure);
       el.removeEventListener("wheel", onWheel);
-      groundIsAt({ left: 0, top: 0 });
+      groundIsAt(null);
       pointerAt = null;
     };
   }, [ref]);
@@ -196,14 +198,24 @@ export const CanvasGround = ({
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const from = nextView();
     const { clientX, clientY } = e;
+    const thrown = throwOf();
+    thrown.add(e.nativeEvent);
     followPointer(e, {
       cancel: stopPan,
-      move: (ev) =>
+      move: (ev) => {
+        thrown.add(ev);
         setViewSoon({
           x: from.x + (ev.clientX - clientX),
           y: from.y + (ev.clientY - clientY),
-        }),
-      up: stopPan,
+        });
+      },
+      up: (ev) => {
+        stopPan();
+        const way = ev ? thrown.at(ev.timeStamp) : null;
+        if (ev && way) {
+          throwView(way, ev.timeStamp);
+        }
+      },
     });
     pans.current = true;
     setPanning(true);
@@ -243,13 +255,16 @@ export const CanvasGround = ({
         willChange: "transform",
       }}
     >
-      {/* Moved by the camera, not by rendering: see `useCamera`. */}
-      <div
-        className="absolute top-0 left-0"
-        ref={layer}
-        style={{ transformOrigin: "0 0" }}
-      >
-        {children}
+      {/* What find in page scrolls, turned into pans: a press goes through it to the ground. */}
+      <div className="pointer-events-none absolute inset-0" ref={pane}>
+        {/* Moved by the camera, not by rendering: see `useCamera`. */}
+        <div
+          className="pointer-events-auto absolute top-0 left-0"
+          ref={layer}
+          style={{ transformOrigin: "0 0" }}
+        >
+          {children}
+        </div>
       </div>
       {/* The pixel grid, over the frames, drawn by the camera once zoomed in far. */}
       <div

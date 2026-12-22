@@ -1,12 +1,12 @@
 import "../testing/fake-browser.ts";
 import type { Page } from "@ultrapaint/contracts/pages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { zoomBy } from "../lib/shortcuts.ts";
 import {
   measureViewportWith,
   nextView,
   setView,
   setViewSoon,
+  zoomBy,
   zoomNotches,
   zoomTargetOf,
   zoomToFit,

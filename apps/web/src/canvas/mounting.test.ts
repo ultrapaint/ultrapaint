@@ -13,18 +13,16 @@ describe("the frames near the screen", () => {
     };
     // At 100%, `near` starts 200px right of the screen; `beyond` 2400px.
     expect([
-      ...framesNear(boxes, { x: 0, y: 0, zoom: 1 }, screen, 400),
+      ...framesNear(boxes, { bottom: 1000, left: 0, right: 1600, top: 0 }, 400),
     ]).toEqual(["near", "on"]);
   });
 
-  it("follows the view: panned and zoomed out, the far frame comes near", () => {
+  it("follows what of the canvas is shown", () => {
     const boxes = { far: box(4000, 0) };
-    expect(framesNear(boxes, { x: 0, y: 0, zoom: 1 }, screen, 400).size).toBe(
-      0
-    );
-    expect(
-      framesNear(boxes, { x: -1000, y: 0, zoom: 0.5 }, screen, 400).has("far")
-    ).toBe(true);
+    const near = (left: number, right: number) =>
+      framesNear(boxes, { bottom: 1000, left, right, top: 0 }, 400);
+    expect(near(0, 1600).size).toBe(0);
+    expect(near(2000, 5200).has("far")).toBe(true);
   });
 });
 

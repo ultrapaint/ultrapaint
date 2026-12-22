@@ -12,10 +12,11 @@ import { idPrefix, makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
 import { insertNodesAt } from "../lib/node-actions.ts";
+import { canvasPoint } from "../state/camera.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
-import { canvasPoint, type Drop, placementAt, placeOfDrop } from "./drag.ts";
+import { type Drop, placementAt, placeOfDrop } from "./drag.ts";
 import { type EditorFrame, frameOf } from "./editor-frame.ts";
 
 type CreateTool = "group" | "text" | "shape";

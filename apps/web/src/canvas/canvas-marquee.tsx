@@ -7,9 +7,10 @@
  * followed from the press to the release as every gesture on the canvas is (`pointer-gesture.ts`,
  * ADR 0024). A marquee that begins inside a page is the page's (`use-frame-pointer.ts`).
  */
+import { announce } from "@ui-sdk/core";
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
 import { create } from "zustand";
-import { useInv } from "../state/camera.ts";
+import { canvasPoint, useInv } from "../state/camera.ts";
 import {
   framesPickedNow,
   pickedFrameOf,
@@ -18,7 +19,6 @@ import {
   useCanvasPicks,
 } from "../state/canvas-picks.ts";
 import { allFrames, surfaceNow } from "../state/surface.ts";
-import { canvasPoint } from "./drag.ts";
 import { followPointer } from "./pointer-gesture.ts";
 
 /** The marquee as drawn, in the canvas's coordinates; null while none is. */
@@ -113,6 +113,10 @@ const stop = () => {
   return was;
 };
 
+/** Tells a screen reader how many a marquee let go picked, here or inside a page. */
+export const sayPicked = (count: number) =>
+  announce(count === 0 ? "Nothing selected" : `${count} selected`);
+
 /** Let go: what it touched is picked, one frame selected; not moved, the ground was pressed. */
 const endCanvasMarquee = () => {
   const was = stop();
@@ -120,7 +124,9 @@ const endCanvasMarquee = () => {
     return;
   }
   if (was.moved) {
-    pickFrames(useCanvasPicks.getState().ids);
+    const { ids } = useCanvasPicks.getState();
+    pickFrames(ids);
+    sayPicked(ids.length);
   } else {
     surfaceNow().onGroundPress();
   }

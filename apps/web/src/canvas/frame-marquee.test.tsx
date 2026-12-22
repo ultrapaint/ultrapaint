@@ -116,6 +116,8 @@ const drawn = () => {
     : null;
 };
 
+const FRAME_MS = 16;
+
 /** A pointer event at a point, the left button held unless `buttons` says otherwise. */
 const pointer = (
   type: string,
@@ -139,7 +141,7 @@ const send = async (target: EventTarget, event: Event) => {
   act(() => {
     target.dispatchEvent(event);
   });
-  await act(() => new Promise((next) => requestAnimationFrame(next)));
+  await act(() => vi.advanceTimersByTimeAsync(FRAME_MS));
 };
 
 /** A press in the page at (x, y), dragged to each point in turn over the page's select layer. */
@@ -165,6 +167,12 @@ const selected = () => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
+    // fake clock: a frame is a timer of the fake clock set above.
+    setTimeout(() => cb(performance.now()), FRAME_MS)
+  );
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
   fakeApi.reset();
   useProject.setState({
     canvases: [{ home: "/", id: "main", name: "Main" }],
@@ -203,6 +211,10 @@ afterEach(() => {
   putBackGesture();
   act(() => mounted.unmount());
   ground.remove();
+  // What was to be said is said, and gone, so that the next test hears its own.
+  vi.advanceTimersByTime(10_000);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("a marquee drawn in a page", () => {
@@ -218,6 +230,10 @@ describe("a marquee drawn in a page", () => {
     await send(ground, pointer("pointerup", 90, 70));
     expect(drawn()).toBeNull();
     expect(selected()).toEqual(["t1"]);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(
+      document.querySelector('[data-ui-sdk-announcer=""]')?.textContent
+    ).toBe("1 selected");
     // The next press in the page begins a marquee of its own, where it is pressed.
     await pressAndDrag(
       { x: 300, y: 300 },
@@ -233,7 +249,7 @@ describe("a marquee drawn in a page", () => {
     // The page panned right under the pointer: it now reaches 5 pixels into the page, short of t1.
     act(() => useEditor.setState({ view: { x: 75, y: 0, zoom: 1 } }));
     // Drawn as it is let go: what it shows is what it selects.
-    await act(() => new Promise((next) => requestAnimationFrame(next)));
+    await act(() => vi.advanceTimersByTimeAsync(FRAME_MS));
     expect(drawn()).toEqual({ height: 60, width: 5, x: 0, y: 0 });
     await send(ground, pointer("pointerup", 80, 60));
     expect(drawn()).toBeNull();

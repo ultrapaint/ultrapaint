@@ -17,7 +17,8 @@
 export interface Gesture {
   cancel: () => void;
   move: (e: PointerEvent) => void;
-  up: () => void;
+  /** Let go; `e` is the release, absent when the window never heard it. */
+  up: (e?: PointerEvent) => void;
 }
 
 /** The press a gesture begins with: which pointer, and which of its buttons. */
@@ -95,9 +96,9 @@ export const followPointer = (press: Press, gesture: Gesture) => {
       putBack = null;
     }
   };
-  const letGo = () => {
+  const letGo = (e?: PointerEvent) => {
     stop();
-    gesture.up();
+    gesture.up(e);
     ended();
   };
   const move = (e: PointerEvent) => {
@@ -113,7 +114,7 @@ export const followPointer = (press: Press, gesture: Gesture) => {
   };
   const up = (e: PointerEvent) => {
     if (ours(e)) {
-      letGo();
+      letGo(e);
     }
   };
   const cancel = () => {

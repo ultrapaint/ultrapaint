@@ -36,7 +36,12 @@ import type { LayerItem, LayerStep } from "../panels/layer-tree.ts";
 import { shellPlatform } from "../platform.ts";
 import { openActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
-import { setView, zoomToFit, zoomToSelection } from "../state/camera.ts";
+import {
+  setView,
+  zoomBy,
+  zoomToFit,
+  zoomToSelection,
+} from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
 import { toggleCommenting, useComments } from "../state/comments.ts";
@@ -95,13 +100,14 @@ import {
   newPage,
   zoomToPage,
 } from "./page-actions.ts";
+import { saidZoom } from "./say-zoom.ts";
 import {
+  arrowKey,
   editSelectedText,
   openSelectionMenuByKey,
+  panByKey,
   stepBack,
   undoOrRedo,
-  walkSelection,
-  zoomBy,
 } from "./shortcuts.ts";
 import { createThread } from "./start-thread.ts";
 import { copyStyle, pasteStyle } from "./style-clipboard.ts";
@@ -515,7 +521,7 @@ const viewCommands = (): CommandSpec[] => [
     id: "zoomFit",
     keys: ["shift+1"],
     offered: onCanvas,
-    run: zoomToFit,
+    run: saidZoom(zoomToFit),
     scope: "canvas",
     title: "Zoom to fit",
   },
@@ -524,7 +530,7 @@ const viewCommands = (): CommandSpec[] => [
     id: "zoomSelection",
     keys: ["shift+2"],
     offered: onCanvas,
-    run: zoomToSelection,
+    run: saidZoom(zoomToSelection),
     scope: "canvas",
     title: "Zoom to the selection",
   },
@@ -533,7 +539,7 @@ const viewCommands = (): CommandSpec[] => [
     id: "zoom100",
     keys: ["shift+0"],
     offered: onCanvas,
-    run: () => setView({ zoom: 1 }),
+    run: saidZoom(() => setView({ zoom: 1 })),
     scope: "canvas",
     title: "Zoom to 100%",
   },
@@ -543,7 +549,7 @@ const viewCommands = (): CommandSpec[] => [
     id: "zoomIn",
     keys: ["mod+="],
     offered: onCanvas,
-    run: () => zoomBy(1.25),
+    run: saidZoom(() => zoomBy(1.25)),
     scope: "canvas",
     title: "Zoom in",
   },
@@ -552,7 +558,7 @@ const viewCommands = (): CommandSpec[] => [
     id: "zoomOut",
     keys: ["mod+-"],
     offered: onCanvas,
-    run: () => zoomBy(0.8),
+    run: saidZoom(() => zoomBy(0.8)),
     scope: "canvas",
     title: "Zoom out",
   },
@@ -868,11 +874,9 @@ const keyOnlyCommands = (): CommandSpec[] => [
     id: "selectSibling",
     keys: ["arrowup", "arrowdown"],
     offered: keyOnly,
-    // The points selected in a vector opened for them move instead (ADR 0027).
-    run: (pressed) =>
-      vectorEditKey(pressed ?? "") || walkSelection(pressed ?? ""),
+    run: (pressed) => arrowKey(pressed ?? ""),
     scope: "canvas",
-    title: "Select the previous or next element",
+    title: "Select the previous or next element, or pan",
   },
   {
     fixed: true,
@@ -881,12 +885,9 @@ const keyOnlyCommands = (): CommandSpec[] => [
     keys: ["arrowleft", "arrowright"],
     offered: keyOnly,
     // While a thing's variations are open, ← and → move its preview through them (ADR 0021).
-    run: (pressed) =>
-      variationsKey(pressed ?? "") ||
-      vectorEditKey(pressed ?? "") ||
-      walkSelection(pressed ?? ""),
+    run: (pressed) => variationsKey(pressed ?? "") || arrowKey(pressed ?? ""),
     scope: "canvas",
-    title: "Select the parent or the first child",
+    title: "Select the parent or the first child, or pan",
   },
   {
     fixed: true,
@@ -899,9 +900,10 @@ const keyOnlyCommands = (): CommandSpec[] => [
       "shift+arrowright",
     ],
     offered: keyOnly,
-    run: (pressed) => vectorEditKey(pressed ?? "", true),
+    run: (pressed) =>
+      vectorEditKey(pressed ?? "", true) || panByKey(pressed ?? "", true),
     scope: "canvas",
-    title: "Move the points selected ten pixels",
+    title: "Move the points selected ten pixels, or pan far",
   },
   {
     // On the canvas only, which has no field: a focused row of a panel gets the browser's own
