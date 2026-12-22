@@ -1,9 +1,10 @@
 import { assert } from "@effect/vitest";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
-import { Effect } from "effect";
+import { Effect, Path } from "effect";
+import { writeComponentFile } from "./testing/components.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
-import { ProjectRpc } from "./testing/project.ts";
+import { heardOf, ProjectRpc } from "./testing/project.ts";
 
 const OUTLINE_HOVER = {
   state: "hover" as const,
@@ -126,6 +127,38 @@ eachTest(ProjectRpc())(
             gone.components.map((e) => e.component?.name),
             "PricingCard"
           );
+        })
+    );
+
+    it.effect(
+      "keeps an app component that has a system component's name, and refuses that one's look its file",
+      () =>
+        Effect.gen(function* () {
+          const { client, repo } = yield* TestEnv;
+          const path = yield* Path.Path;
+          const LABEL_FILE = "components/Label.component.json";
+          const own: ComponentFile = {
+            name: "Label",
+            origin: "app",
+            properties: [],
+            slots: [],
+            tree: { children: [], id: "r", type: "row" },
+            version: 1,
+          };
+          yield* writeComponentFile(path.join(repo, "designs"), own);
+          yield* heardOf(`designs/${LABEL_FILE}`);
+          const read = Effect.map(client["components.list"](), (l) =>
+            l.components.find((e) => e.file === LABEL_FILE)
+          );
+          assert.strictEqual((yield* read)?.component?.origin, "app");
+          const refused = yield* Effect.flip(
+            client["components.fromDefault"]({ name: "Label" })
+          );
+          assert.include(
+            refused.message,
+            "one of this project's app components"
+          );
+          assert.strictEqual((yield* read)?.component?.origin, "app");
         })
     );
   }

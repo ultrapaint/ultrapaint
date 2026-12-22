@@ -10,8 +10,8 @@ design never needs the repository's code to be drawn.
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
 Menu, Dialog, Toast and the rest) are built on ui-sdk and run by the editor's own React in every
 frame. Their catalogue (`catalogue.ts`, no React) gives each one's props, variant axes, parts by
-`data-slot`, slots and the states a look can be given for. An instance names one with `from:
-"@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other origin
+`data-slot`, slots and the states a look can be given for. An instance names one with
+`from: "@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other origin
 does not read. "Primitive" means only ui-sdk's own building blocks, in code.
 
 Nothing of the repository runs on the canvas: no preview server, no generated entry, no sandbox.
@@ -46,8 +46,9 @@ looks are written against those names.
 Every component is `components/<Name>.component.json` in the designs directory, in one envelope:
 `version`, `name`, `origin` (`system` or `app`), `description`, `category`, behaviour `notes`,
 `usage`, and a body of its origin's. A system component with no file draws its default look
-(`packages/system-components/src/defaults.ts`, a file of the same format). An app component cannot
-take a system component's name. The server validates every file, whoever wrote it, and lists what is
+(`packages/system-components/src/defaults.ts`, a file of the same format). No app component
+is made with a system component's name; one made before the system component of its name came keeps
+it and draws as it did, and that system component then keeps its default look. The server validates every file, whoever wrote it, and lists what is
 wrong beside it. A layout, text or image node is an element, not a component.
 
 ## A system component's file is its look; its behavioural parts are fixed

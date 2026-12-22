@@ -243,16 +243,17 @@ export const makeLookup = Effect.gen(function* () {
     name: string,
     nodeId: string | undefined
   ) {
-    if (systemComponentOf(name)) {
-      return yield* missing(
-        `${name} is a system component, which has no tree: change its look with handoff's change, target component:${name}`
-      );
-    }
     const { components } = yield* reported(
       project.use(Effect.flatMap(ComponentService, (c) => c.list))
     );
     const file = componentFileOf(name);
     const entry = components.find((e) => e.file === file);
+    // An app component made before the system one of its name keeps its tree.
+    if (systemComponentOf(name) && entry?.component?.origin !== "app") {
+      return yield* missing(
+        `${name} is a system component, which has no tree: change its look with handoff's change, target component:${name}`
+      );
+    }
     if (entry?.problem !== undefined) {
       return yield* missing(`${file} does not read: ${entry.problem}`);
     }
