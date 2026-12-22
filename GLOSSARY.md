@@ -396,8 +396,8 @@ The file is longer than one read, so search it for a term's bold name or read it
     This design), the person's **Start from**: **This design** (a copy changed in place),
     **Different** (a copy whose layout each take changes) or **Fresh** (an empty copy drawn from
     the content brief alone, in a new chat that is never given the original). That chat is a
-    **Fresh chat** for as long as it lives: `read_page` and `get_screenshot` refuse it the
-    original (the thread's `withheld`). A Fresh round's **Keep** says what of the design system
+    **Fresh chat** for as long as it lives: `read_page`, `get_screenshot` and `handoff`'s `read`
+    and `check` refuse it the original (the thread's `withheld`). A Fresh round's **Keep** says what of the design system
     its takes keep: the **design system**, or the **brand only** (colours, typeface, logo). Each take follows a **direction** the agent names in its plan before the
     first take: a different layout model or main thing, or another answer to what should vary.
   - The **content brief** is a page, container or instance as words, written by the server for

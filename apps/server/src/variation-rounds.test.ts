@@ -600,6 +600,23 @@ inProject("a fresh round's chat is refused the original's picture", () =>
 );
 
 inProject(
+  "a fresh round's chat is refused the task that implements the original, which carries its tree and pictures",
+  () =>
+    Effect.gen(function* () {
+      const threadId = yield* freshChat;
+      const read = yield* Effect.flip(
+        callTool(
+          EditorTools,
+          "handoff",
+          { action: "read", target: HOME },
+          threadId
+        )
+      );
+      assert.include(read.message, `designs/${HOME} ${WITHHELD}`);
+    })
+);
+
+inProject(
   "a fresh round's chat searches past the original, named skipped",
   () =>
     Effect.gen(function* () {
