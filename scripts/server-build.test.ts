@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  appendFileSync,
   chmodSync,
   cpSync,
   existsSync,
@@ -16,6 +17,8 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -49,6 +52,7 @@ const outdir = path.join(pack, "server");
 const command = path.join(pack, "cli.ts");
 const PAGE = "<title>the editor's build</title>";
 const NO_SUCH_FLAG = /unrecognized flag/i;
+const NO_MCP = /has no ultrapaint mcp for/;
 const NO_SOURCES = /--dev runs a checkout's sources/;
 const state = path.join(pack, "state");
 const bin = path.join(pack, "bin");
@@ -67,6 +71,14 @@ const environment = () => ({
   PATH: `${bin}${path.delimiter}${process.env.PATH}`,
   XDG_STATE_HOME: state,
 });
+
+/** The relay for this system, as the build puts it beside the bundle. */
+const relay = path.join(
+  outdir,
+  "relay",
+  `${process.platform}-${process.arch}`,
+  "ultrapaint-relay"
+);
 
 /** A test that starts the command: capped, so that one that never answers fails instead. */
 const CAPPED = { timeout: 30_000 };
@@ -165,6 +177,135 @@ test("the package's command answers --version, and refuses --dev, which needs a 
   const dev = run("--dev");
   assert.equal(dev.status, 1);
   assert.match(dev.stderr, NO_SOURCES);
+});
+
+/** What the build's relay needs, on a machine with no cargo to build it. */
+const NEEDS_RELAY = "no cargo here to build the relay";
+
+/** Starts the package's `mcp` until the test ends, and asks it one thing. */
+const askMcp = async (
+  t: TestContext,
+  env: Readonly<Record<string, string | undefined>>,
+  asked: { readonly method: string; readonly params?: object }
+) => {
+  const child = spawn(process.execPath, [command, "mcp"], {
+    cwd: project,
+    env,
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const exited = once(child, "close");
+  t.after(async () => {
+    child.kill();
+    await exited;
+  });
+  const answered = once(createInterface(child.stdout), "line");
+  child.stdin.write(`${JSON.stringify({ id: 1, jsonrpc: "2.0", ...asked })}\n`);
+  const [line] = (await answered) as [string];
+  const { result } = JSON.parse(line) as { result: unknown };
+  return { child, exited, result };
+};
+
+test(
+  "the package's mcp is the relay, in the process the agent started, and answers it",
+  CAPPED,
+  async (t) => {
+    if (!existsSync(relay)) {
+      t.skip(NEEDS_RELAY);
+      return;
+    }
+    const asked = await askMcp(t, environment(), {
+      method: "initialize",
+      params: {
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+        protocolVersion: "2025-06-18",
+      },
+    });
+    const { child, exited } = asked;
+    const result = asked.result as {
+      serverInfo: { name: string; version: string };
+    };
+    assert.equal(result.serverInfo.name, "ultrapaint");
+    assert.equal(result.serverInfo.version, version);
+    // Nothing of Node is left in it.
+    if (process.platform === "linux") {
+      assert.equal(readlinkSync(`/proc/${child.pid}/exe`), relay);
+    }
+    child.stdin.end();
+    assert.deepEqual(await exited, [0, null]);
+  }
+);
+
+test(
+  "the package's mcp answers about the skill folder ULTRAPAINT_SKILL_DIR names",
+  CAPPED,
+  async (t) => {
+    if (!existsSync(relay)) {
+      t.skip(NEEDS_RELAY);
+      return;
+    }
+    const own = path.join(pack, "own-skill");
+    cpSync(PINNED, own, { recursive: true });
+    const said = "A line of the person's own.";
+    appendFileSync(path.join(own, "SKILL.md"), `\n${said}\n`);
+    const { result } = await askMcp(
+      t,
+      { ...environment(), ULTRAPAINT_SKILL_DIR: own },
+      {
+        method: "resources/read",
+        params: { uri: "skill://ultrapaint/SKILL.md" },
+      }
+    );
+    const { contents } = result as { contents: { text: string }[] };
+    assert.ok(contents[0]?.text.includes(said));
+  }
+);
+
+test(
+  "the package's mcp in an AppImage runs a copy that stays when the image goes",
+  CAPPED,
+  async (t) => {
+    if (!existsSync(relay)) {
+      t.skip(NEEDS_RELAY);
+      return;
+    }
+    // Linux alone has AppImages, and a way to see which program a process is.
+    if (process.platform !== "linux") {
+      t.skip("no AppImage here");
+      return;
+    }
+    const { child, result } = await askMcp(
+      t,
+      { ...environment(), APPDIR: pack },
+      { method: "ping" }
+    );
+    assert.deepEqual(result, {});
+    const program = readlinkSync(`/proc/${child.pid}/exe`);
+    assert.ok(program.startsWith(path.join(state, "ultrapaint", "relay")));
+    assert.deepEqual(readFileSync(program), readFileSync(relay));
+  }
+);
+
+test("the package's mcp says when the build has none for the system", () => {
+  const aside = path.join(pack, "relay-aside");
+  const relays = path.join(outdir, "relay");
+  const built = existsSync(relays);
+  if (built) {
+    renameSync(relays, aside);
+  }
+  try {
+    const asked = spawnSync(process.execPath, [command, "mcp"], {
+      cwd: project,
+      encoding: "utf8",
+      env: environment(),
+    });
+    assert.equal(asked.status, 1);
+    assert.match(asked.stderr, NO_MCP);
+  } finally {
+    if (built) {
+      renameSync(aside, relays);
+    }
+  }
 });
 
 test("a subcommand of the package's command takes no notice of --no-open", () => {

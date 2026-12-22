@@ -19,9 +19,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { parseSkillFile, skillFrontMatter } from "@ultrapaint/contracts/skills";
 
-/** The variable naming a skill folder of the person's own, read in place of the shipped one. */
-export const SKILL_DIR_ENV = "ULTRAPAINT_SKILL_DIR";
-
 /** The package the server takes the skill from, at the release its `package.json` pins. */
 export const SKILL_PACKAGE = "@ultrapaint/skills";
 

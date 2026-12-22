@@ -1,7 +1,8 @@
 /**
  * What the server's bundle starts at (`dist/bin.mjs`): `bin.ts`, its code kept compiled between
  * two starts. Compiling is most of what starting costs, and only code loaded after the cache is on
- * is kept, so this file loads nothing itself. The sources run `bin.ts` directly, under tsx.
+ * is kept, so this file loads next to nothing itself. `ultrapaint mcp` needs none of that code: it
+ * becomes the relay's program here (ADR 0003). The sources run `bin.ts` directly, under tsx.
  */
 import { readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { enableCompileCache, flushCompileCache } from "node:module";
@@ -10,6 +11,12 @@ import path from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { systemStateFolder } from "@ultrapaint/contracts/system-folders";
 import product from "../../../package.json" with { type: "json" };
+import { becomeRelay, startsRelay } from "./relay-program.ts";
+
+if (startsRelay(process.argv.slice(2))) {
+  // Coming back, it has no program for this system: the command itself says so (`mcp-command.ts`).
+  becomeRelay(process.argv.slice(3));
+}
 
 /**
  * Each release's compiled code apart, so that a release gone takes its own with it. In the

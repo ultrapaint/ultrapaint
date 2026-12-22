@@ -1,0 +1,20 @@
+{
+  "http://127.0.0.1:4770/?canvas=redesign&route=/vibe&node=c_1&project=/work/shop": "/work/shop",
+  "  https://design.example.com/editor?page=drafts/orders&project=/work/shop#top  ": "/work/shop",
+  "ultrapaint://app/?node=c-1&project=%2Fwork%2Fmy%20shop": "/work/my shop",
+  "http://localhost:4770/?route=/&project=/work/my+caf%C3%A9": "/work/my café",
+  "http://localhost:4770/?route&project=/work/shop": "/work/shop",
+  "http://localhost:4770/?route=/orders": null,
+  "http://localhost:4770/?route=/orders&project=": null,
+  "http://localhost:4770/?project=/work/shop": null,
+  "http://localhost:4770/?node=not%20one&project=/work/shop": null,
+  "http://localhost:4770/?node=&project=/work/shop": null,
+  "http://localhost:4770/?route=/orders&project=%zz": null,
+  "http://localhost:4770/?route=/orders&project=%ff": null,
+  "http://localhost:4770/#x?route=/orders&project=/work/shop": null,
+  "http://?route=/orders&project=/work/shop": null,
+  "see http://localhost:4770/?route=/orders&project=/work/shop": null,
+  "http://localhost:4770/?route=/orders&project=/work/shop and more": null,
+  "file:///work/index.html?route=/orders&project=/work/shop": null,
+  "/orders#c_1": null
+}

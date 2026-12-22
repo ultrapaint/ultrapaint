@@ -14,7 +14,7 @@
     "desktop:build": "pnpm -F @ultrapaint/desktop dist",
     "desktop:dev": "pnpm -F @ultrapaint/desktop dev",
     "dev": "node scripts/dev-runner.ts",
-    "format": "ultracite fix",
+    "format": "ultracite fix && pnpm -F @ultrapaint/relay format",
     "install:cli": "mkdir -p \"$HOME/.local/bin\" && ln -sf \"$PWD/scripts/cli.ts\" \"$HOME/.local/bin/ultrapaint\" && echo \"ultrapaint -> $HOME/.local/bin/ultrapaint (make sure that directory is on your PATH)\"",
     "lint": "ultracite check",
     "pack:local": "node scripts/pack.ts",

@@ -5,7 +5,8 @@ that reads one defines it.
 
 ## Typecheck
 
-`pnpm typecheck`: the root tsconfig, then every package's own `tsc --noEmit`.
+`pnpm typecheck`: the root tsconfig, then every package's own `tsc --noEmit`, and for `apps/relay`
+`cargo clippy` and `cargo fmt --check`.
 
 ## Full gate
 

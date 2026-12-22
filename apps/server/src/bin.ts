@@ -29,7 +29,8 @@ import { newCommand } from "./new-command.ts";
 import { showEditor } from "./open-editor.ts";
 import { liveRun } from "./run-file.ts";
 import { DesignSkill } from "./services/design-skill.ts";
-import { SKILL_DIR_ENV, skillFoldersOf } from "./skills/source.ts";
+import { SKILL_DIR_ENV } from "./skills/skill-dir-env.ts";
+import { skillFoldersOf } from "./skills/source.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
 
 /** The keychain tool of each system that has one Ultrapaint can reach (ADR 0028). */
@@ -79,12 +80,12 @@ const agentRuntime =
       );
 
 /**
- * The design skill, read from its folders when the server or `ultrapaint mcp` starts, before
- * either does anything else (ADR 0022): beside the bundle, where the build copies it, or the
- * checkout's when run from the sources; `ULTRAPAINT_SKILL_DIR` names a skill folder of the
- * person's own instead. A skill that cannot be read stops the command with the folder it looked in.
+ * The design skill, read from its folders when the server starts, before it does anything else
+ * (ADR 0022): beside the bundle, where the build copies it, or the checkout's when run from the
+ * sources; `ULTRAPAINT_SKILL_DIR` names a skill folder of the person's own instead. A skill that cannot be read stops the command with the folder it looked in.
  * It is a layer of its own rather than part of `ServerConfig` because `ultrapaint mcp`, which
- * serves the skill too, starts no server and has no `ServerConfig`.
+ * reads a skill folder of the person's own the same way, starts no server and has no
+ * `ServerConfig`.
  */
 const designSkill = DesignSkill.layer(
   skillFoldersOf(import.meta.dirname, {

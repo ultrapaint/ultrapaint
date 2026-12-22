@@ -42,18 +42,17 @@ const byPath = (a: { file: string }, b: { file: string }) => {
 };
 
 /**
- * The answer to a request about the design skill, as a project's server gives it without what the
- * revision adds: its result, or `undefined` when the request is not about the skill.
+ * What a request about the design skill is answered with, as a project's server answers it but for
+ * what the revision adds: the same whatever is asked, or by the address it asks for.
  */
-export type DesignSkillResult = (
-  method: string | undefined,
-  uri: string | undefined
-) => Record<string, unknown> | undefined;
+type SkillAnswer =
+  | { readonly result: object }
+  | { readonly byUri: Readonly<Record<string, object>> };
 
-/** The answers about the design skill, worked out once from the files it serves. */
-export const designSkillResultOf = (
+/** The answers about the design skill, by the request's method, from the files it serves. */
+export const designSkillAnswers = (
   skill: DesignSkillContent
-): DesignSkillResult => {
+): Readonly<Record<string, SkillAnswer>> => {
   /** The skill's files by path, in the order the extension lists them, each as a resource too. */
   const files = Object.entries(skill.servedFiles)
     .map(([file, text]) => {
@@ -103,34 +102,27 @@ export const designSkillResultOf = (
       children.set(folder, inFolder);
     }
   }
-  const folders = new Map(
-    [...children].map(([folder, inFolder]) => [folder, [...inFolder.values()]])
-  );
 
-  const texts = new Map(files.map(({ file, text }) => [skillUri(file), text]));
-
-  return (method, uri) => {
-    switch (method) {
-      case "skills/list":
-        return { skills: [entry] };
-      case "skills/get":
-        return uri === entry.uri ? { skill: entry } : undefined;
-      case "resources/list":
-        return { resources };
-      case "resources/templates/list":
-        return { resourceTemplates: [] };
-      case "resources/read": {
-        const text = uri === undefined ? undefined : texts.get(uri);
-        return text === undefined
-          ? undefined
-          : { contents: [{ mimeType: MARKDOWN, text, uri }] };
-      }
-      case "resources/directory/read": {
-        const listed = uri === undefined ? undefined : folders.get(uri);
-        return listed === undefined ? undefined : { resources: listed };
-      }
-      default:
-        return;
-    }
+  return {
+    "resources/directory/read": {
+      byUri: Object.fromEntries(
+        [...children].map(([folder, inFolder]) => [
+          folder,
+          { resources: [...inFolder.values()] },
+        ])
+      ),
+    },
+    "resources/list": { result: { resources } },
+    "resources/read": {
+      byUri: Object.fromEntries(
+        files.map(({ resource: { uri }, text }) => [
+          uri,
+          { contents: [{ mimeType: MARKDOWN, text, uri }] },
+        ])
+      ),
+    },
+    "resources/templates/list": { result: { resourceTemplates: [] } },
+    "skills/get": { byUri: { [entry.uri]: { skill: entry } } },
+    "skills/list": { result: { skills: [entry] } },
   };
 };

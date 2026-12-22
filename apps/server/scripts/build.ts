@@ -3,8 +3,11 @@
  * when it needs them (a dynamic `import` in the sources is a file of its own), Effect bundled in, the
  * DESIGN.md linter's configuration copied beside it, where the linter looks, and the design skill's
  * files, from the release the server pins (`@ultrapaint/skills`), which the server reads when it
- * starts (ADR 0022).
+ * starts (ADR 0022). Beside them goes the relay that `ultrapaint mcp` is (`relay/`, ADR 0003), for
+ * this machine, or for each `--system <platform>-<arch>` as a program any such system runs
+ * (`relay.ts`).
  */
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,5 +81,21 @@ for (const [from, to] of [
     recursive: true,
   });
 }
+
+// Asked for by the package and the installers, which run elsewhere than here.
+const systems = process.argv.flatMap((arg, i) =>
+  arg === "--system" ? ["--system", process.argv[i + 1] ?? ""] : []
+);
+rmSync(path.join(dist, "relay"), { force: true, recursive: true });
+execFileSync(
+  process.execPath,
+  [
+    path.join(import.meta.dirname, "relay.ts"),
+    "--outdir",
+    path.join(dist, "relay"),
+    ...systems,
+  ],
+  { stdio: "inherit" }
+);
 
 console.log("server built");

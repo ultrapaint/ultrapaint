@@ -793,8 +793,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   folder it works in, which every tool takes as `cwd` (or a project named by an editor link),
   says which project, and the command passes the messages to that project's server's `/mcp` with
   the project's token (ADR 0003); with no server running there, `initialize` it answers itself, as
-  that server would, and starts the server meanwhile (ADR 0003). It asks
-  `get_context` for the **editor selection** (`EditorSelection`): what the editor last said is
+  that server would, and starts the server meanwhile (ADR 0003). The command is the **relay**
+  (`apps/relay`), a small Rust program the process the agent started becomes; what it says of its
+  own is its **facts** (`relay.json`), written by the server's build (`relayFacts`). An outside
+  agent asks `get_context` for the **editor selection** (`EditorSelection`): what the editor last said is
   selected (`editor.select`), each node by its reference and name.
   **Connect** (Settings › Connections, `OutsideAgents`) registers Claude Code or Codex by running
   the agent's own line on the server's machine; the agent's own `mcp get ultrapaint` says

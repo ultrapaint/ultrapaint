@@ -36,13 +36,34 @@ const bundle = Effect.fn("bundle")(function* (at: string, app: string) {
   return { launcher, resources: yield* fs.realPath(resources) };
 });
 
-const run = (command: string, args: readonly string[] = ["mcp"]) =>
-  JSON.parse(execFileSync(command, args, { encoding: "utf8" })) as {
+const run = (
+  command: string,
+  args: readonly string[] = ["mcp"],
+  env: NodeJS.ProcessEnv = process.env
+) =>
+  JSON.parse(execFileSync(command, args, { encoding: "utf8", env })) as {
     app: string;
     args: readonly string[];
+    node?: string | null;
     serve: string;
-    web: string;
+    web?: string;
   };
+
+/** A stand-in for the relay's program, beside a server's bundle: says what it was given. */
+const relayBeside = Effect.fn("relayBeside")(function* (server: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dir = path.join(server, "relay", `${process.platform}-${process.arch}`);
+  yield* fs.makeDirectory(dir, { recursive: true });
+  const program = path.join(dir, "ultrapaint-relay");
+  yield* fs.writeFileString(
+    program,
+    `#!${process.execPath}
+console.log(JSON.stringify({ app: "relay", args: process.argv.slice(2), node: process.env.ELECTRON_RUN_AS_NODE ?? null, serve: process.env.ULTRAPAINT_SERVE }));`
+  );
+  yield* fs.chmod(program, 0o755);
+  return ["--facts", path.join(server, "relay", "relay.json"), "mcp"];
+});
 
 describe("the ultrapaint command the macOS app ships (ADR 0005)", () => {
   it.effect(
@@ -111,6 +132,32 @@ describe("the ultrapaint command the macOS app ships (ADR 0005)", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   );
 
+  it.effect(
+    "runs an agent's mcp as the relay itself, and anything else as the server",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const { launcher, resources } = yield* bundle(
+          path.join(root, `My "Apps" it's.app`),
+          "server"
+        );
+        const args = yield* relayBeside(path.join(resources, "app", "server"));
+        assert.deepStrictEqual(run(launcher), {
+          app: "relay",
+          args,
+          node: null,
+          serve: JSON.stringify([path.join(resources, "bin", "ultrapaint")]),
+        });
+        assert.strictEqual(run(launcher, ["mcp", "--help"]).app, "server");
+        assert.strictEqual(run(launcher, ["check"]).app, "server");
+        // Its facts are the build's: the server reads another skill first.
+        const own = { ...process.env, ULTRAPAINT_SKILL_DIR: "/a/skill" };
+        assert.strictEqual(run(launcher, ["mcp"], own).app, "server");
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
   it.effect("says so when the app it runs is gone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -131,6 +178,36 @@ describe("the ultrapaint command the macOS app ships (ADR 0005)", () => {
 });
 
 describe("the ultrapaint command the app writes (ADR 0003)", () => {
+  it.effect("runs an agent's mcp as the relay itself", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped();
+      const server = path.join(dir, "it's the app", "server");
+      const args = yield* relayBeside(server);
+      const launcher = path.join(dir, "ultrapaint");
+      yield* fs.writeFileString(
+        launcher,
+        launcherScript(
+          {
+            _tag: "Bundle",
+            executable: process.execPath,
+            serverBin: path.join(server, "bin.mjs"),
+            webDist: "/app/web",
+          },
+          launcher
+        )
+      );
+      yield* fs.chmod(launcher, 0o755);
+      assert.deepStrictEqual(run(launcher), {
+        app: "relay",
+        args,
+        node: null,
+        serve: JSON.stringify([launcher]),
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
   it.effect(
     "says how to install it again when the app it names has moved",
     () =>

@@ -1,6 +1,6 @@
 import { CONFIG_FILE_NAMES } from "@ultrapaint/contracts/settings";
 import { UserFolderLocationJson } from "@ultrapaint/contracts/user-folder";
-import { Config, Effect, FileSystem, Path, Schema } from "effect";
+import { Config, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { Flag } from "effect/cli";
 import type { StorageTarget } from "./config.ts";
 
@@ -138,4 +138,25 @@ export const resolveStorage = Effect.fn("resolveStorage")(function* (
     }
   }
   return ephemeral(true);
+});
+
+/**
+ * The project whose configuration is found from a folder upwards, its folder and its state, if
+ * there is one. The relay finds a message's the same way (`apps/relay/src/project.rs`, ADR 0003).
+ */
+export const projectAt = Effect.fnUntraced(function* (dir: string) {
+  const path = yield* Path.Path;
+  const { storage } = yield* resolveStorage({
+    config: undefined,
+    cwd: dir,
+    ephemeral: false,
+    home: undefined,
+    userHome: dir,
+  });
+  return storage.mode === "file"
+    ? Option.some({
+        dir: path.dirname(storage.configPath),
+        stateDir: storage.stateDir,
+      })
+    : Option.none();
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import editorLinks from "./editor-links.json" with { type: "json" };
 import {
   formatNodeRef,
   parseEditorLink,
@@ -203,4 +204,11 @@ describe("editor links", () => {
     expect(parseEditorLink("http://localhost:4643/?canvas=samples")).toBeNull();
     expect(parseEditorLink("http://localhost:4643/?node=a b")).toBeNull();
   });
+
+  it.each(Object.entries(editorLinks))(
+    "name the project the relay reads in them too (ADR 0003): %s",
+    (link, project) => {
+      expect(projectOfLink(link) ?? null).toBe(project);
+    }
+  );
 });

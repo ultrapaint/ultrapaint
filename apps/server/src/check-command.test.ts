@@ -10,6 +10,7 @@ import { Effect, FileSystem, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { checkAnswerOf } from "./check-command.ts";
 import { reportText } from "./services/mcp/build-check.ts";
+import { relay } from "./testing/relay.ts";
 
 const STARTS_WITH_NO_DIFFERENCES = /^No differences/;
 
@@ -164,17 +165,20 @@ const checkedAlone = (report: string) =>
     return { exit: Number(code), said };
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
-describe("ultrapaint check that starts the project's server", () => {
-  // real clock: the command is a process of its own.
-  it.live(
-    "ends with its report's exit code once it has printed it",
-    () =>
-      Effect.gen(function* () {
-        const report = reportOf(["1. *New order* (new): radius 6 → 999"]);
-        const { exit, said } = yield* checkedAlone(report);
-        assert.strictEqual(said.trim(), report.trim());
-        assert.strictEqual(exit, 1);
-      }),
-    60_000
-  );
-});
+describe.skipIf(relay === undefined)(
+  "ultrapaint check that starts the project's server",
+  () => {
+    // real clock: the command is a process of its own.
+    it.live(
+      "ends with its report's exit code once it has printed it",
+      () =>
+        Effect.gen(function* () {
+          const report = reportOf(["1. *New order* (new): radius 6 → 999"]);
+          const { exit, said } = yield* checkedAlone(report);
+          assert.strictEqual(said.trim(), report.trim());
+          assert.strictEqual(exit, 1);
+        }),
+      60_000
+    );
+  }
+);

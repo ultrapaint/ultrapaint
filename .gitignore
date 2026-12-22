@@ -7,6 +7,8 @@ dist
 *.log
 .DS_Store
 coverage
+# The relay as cargo builds it (apps/relay).
+apps/relay/target
 # The desktop app staged for Electron, and its installers.
 apps/desktop/build
 apps/desktop/release

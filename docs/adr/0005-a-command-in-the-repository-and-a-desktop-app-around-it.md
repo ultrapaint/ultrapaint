@@ -26,8 +26,10 @@ The package's command (`scripts/packed.ts`) is the server's process, not a paren
 Node kept for the length of a session, or beside every agent's `ultrapaint mcp`, costs memory and
 start time for nothing. So the server is what shows the editor to who started it (`--open`,
 `--no-open`): it prints the address and opens the browser, and it does so for a session already
-running too. The checkout's command (`scripts/command.ts`) keeps a process of its own, since its
-`--dev` runs two.
+running too. For `ultrapaint mcp` that process becomes the relay (`apps/server/src/entry.ts`, ADR
+0003), and the app's launchers start the relay's program with no Node before it. The checkout's
+command (`scripts/command.ts`) keeps a process of its own, since its `--dev` runs two; for `mcp` it
+builds the relay when it changed, and becomes it too.
 
 The editor's code goes compressed to a browser on another machine and as it is to one on this
 machine, where compressing takes longer than sending (`apps/server/src/editor-build.ts`).

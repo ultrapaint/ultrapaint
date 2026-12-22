@@ -19,8 +19,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  # The relay that `ultrapaint mcp` is (ADR 0003), a Rust program: the package on npm holds one for
+  # each system the command runs on. The desktop app's jobs each build their own.
+  relays:
     if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            systems: --system linux-x64 --system linux-arm64
+          - os: macos-26
+            systems: --system darwin-arm64 --system darwin-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          require-lockfile: true
+
+      - name: Build the relays
+        run: node apps/server/scripts/relay.ts --outdir "$RUNNER_TEMP/relays" ${{ matrix.systems }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: relays-${{ matrix.os }}
+          path: ${{ runner.temp }}/relays/*/ultrapaint-relay
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: relays
     runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -62,8 +92,14 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/relays
+          pattern: relays-*
+          merge-multiple: true
+
       - name: Pack
-        run: pnpm pack:local
+        run: pnpm pack:local --relays "$RUNNER_TEMP/relays"
 
       - name: Try the package
         env:
@@ -74,6 +110,7 @@ jobs:
           export PATH="$PNPM_HOME/bin:$PATH"
           pnpm add -g "./dist/ultrapaint-$VERSION.tgz"
           test "$(ultrapaint --version)" = "ultrapaint v$VERSION"
+          echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | ultrapaint mcp | grep -q '"result":{}'
 
       # The tag alone: the commit is main's own, so nothing is pushed to main.
       - name: Tag

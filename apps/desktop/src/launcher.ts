@@ -9,6 +9,7 @@
  *   app from where it is: Homebrew links it onto the PATH (ADR 0005), and the link follows the
  *   app through its updates, which put the new bundle where the old one was (ADR 0006).
  */
+import path from "node:path";
 
 /** Says the launcher is this app's: a second install writes over it, another is left alone. */
 export const MARK =
@@ -45,6 +46,20 @@ const gone = (app: string, again: string) => `if [ ! -x ${app} ]; then
 fi`;
 
 /**
+ * An agent's `ultrapaint mcp`, straight to the relay's program beside the server's bundle (ADR
+ * 0003), with neither Electron's binary nor Node started first. Anything else a launcher is asked
+ * for, and an app without the program, goes on to the server's bundle, which has the last word.
+ * `server` is the bundle's folder as `sh` reads it.
+ */
+const straightToRelay = (server: string) => {
+  // The app holds the program of the system it was built for, which is the one it runs on.
+  const program = `${server}/relay/${process.platform}-${process.arch}/ultrapaint-relay`;
+  return `if [ "$#" -eq 1 ] && [ "$1" = mcp ] && [ -z "$ULTRAPAINT_SKILL_DIR" ] && [ -x ${program} ]; then
+  exec ${program} --facts ${server}/relay/relay.json mcp
+fi`;
+};
+
+/**
  * The launcher the app writes: the server's bundle run as Node, the editor's build for it to
  * serve, and the launcher itself as the way `ultrapaint mcp` starts a project's server
  * (`ULTRAPAINT_SERVE`).
@@ -57,9 +72,10 @@ export const launcherScript = (app: CommandApp, at: string) => {
     return `#!/bin/sh
 ${MARK}
 ${gone(quoted(app.executable), again)}
+export ULTRAPAINT_SERVE=${serve}
+${straightToRelay(quoted(path.dirname(app.serverBin)))}
 export ELECTRON_RUN_AS_NODE=1
 export ULTRAPAINT_WEB_DIST=${quoted(app.webDist)}
-export ULTRAPAINT_SERVE=${serve}
 exec ${quoted(app.executable)} ${quoted(app.serverBin)} "$@"
 `;
   }
@@ -98,9 +114,10 @@ resources=\${bin%/*}
 contents=\${resources%/*}
 app="$contents/MacOS/"${quoted(executableName)}
 ${gone('"$app"', "install it again.")}
-export ELECTRON_RUN_AS_NODE=1
-export ULTRAPAINT_WEB_DIST="$resources/app/web"
 serve=$(printf '%s' "$bin/${NAME}" | sed 's/[\\\\"]/\\\\&/g')
 export ULTRAPAINT_SERVE="[\\"$serve\\"]"
+${straightToRelay('"$resources"/app/server')}
+export ELECTRON_RUN_AS_NODE=1
+export ULTRAPAINT_WEB_DIST="$resources/app/web"
 exec "$app" "$resources/app/server/bin.mjs" "$@"
 `;
