@@ -618,13 +618,18 @@ export class EditorFrame {
     return this.mount?.runtime.measure(nodeIds) ?? {};
   }
 
-  /** A picture of what the frame draws, or of nodes of it in place, cut out as one. */
+  /**
+   * A picture of what the frame draws, or of nodes of it in place, cut out as one; with `layers`,
+   * where each layer is in it comes with it.
+   */
   screenshot(
     nodeIds?: string | readonly string[],
-    scale?: number
+    scale?: number,
+    layers?: boolean
   ): Promise<FramePicture | null> {
     return (
-      this.mount?.runtime.screenshot(nodeIds, scale) ?? Promise.resolve(null)
+      this.mount?.runtime.screenshot(nodeIds, scale, layers) ??
+      Promise.resolve(null)
     );
   }
 

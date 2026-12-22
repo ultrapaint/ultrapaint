@@ -12,6 +12,7 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { RenderMode } from "@ultrapaint/contracts/preview";
 import type {
+  PictureLayers,
   RecordedElement,
   RenderedFinding,
 } from "@ultrapaint/contracts/screenshots";
@@ -22,6 +23,7 @@ import {
   breakpointsOf,
   resolveAtBreakpoint,
 } from "@ultrapaint/design-document/breakpoints";
+import type { FramePicture } from "@ultrapaint/preview-core/preview";
 import { frameOf, type OpenedFrame } from "./editor-frame.ts";
 import { thePreview } from "./preview-module.ts";
 import { renderedChecks } from "./rendered-checks.ts";
@@ -176,6 +178,8 @@ export interface MeasuredPicture {
   readonly elements?: readonly RecordedElement[];
   /** Absent when the checks could not run: the picture stands alone. */
   readonly findings?: readonly RenderedFinding[];
+  /** With `layers`, where each layer is in the picture (ADR 0008); absent when unread. */
+  readonly layers?: PictureLayers;
   /** A PNG data URL, or null when it could not be drawn. */
   readonly picture: string | null;
   /** The images the picture could not draw, as the design names them (ADR 0008). */
@@ -216,6 +220,8 @@ const recorded = (
 
 /** What is read on the drawn page besides its picture. */
 interface Readings {
+  /** Where each layer is in the picture, for asking what is at a point of it (ADR 0008). */
+  readonly layers: boolean;
   /** The checks' findings, for the review's picture (ADR 0020). */
   readonly measure: boolean;
   /** Every element, for the build check (ADR 0017). */
@@ -232,10 +238,11 @@ const defaultsWithin = (canvas: string) =>
  */
 const captureWithin = async (
   { nodeId, scale }: SpecimenOptions,
+  layers: boolean,
   close: () => void
 ) => {
   const picture = await within(
-    frameOf(FRAME).screenshot(nodeId, scale),
+    frameOf(FRAME).screenshot(nodeId, scale, layers),
     CAPTURE_MS,
     LATE
   );
@@ -246,12 +253,27 @@ const captureWithin = async (
   throw new Error("the preview could not draw it in time");
 };
 
+/** What is read on the page drawn in `host` once its picture was taken, as `readings` says. */
+const readOn = (
+  host: HTMLElement,
+  shot: FramePicture,
+  { measure, record }: Readings
+): Omit<MeasuredPicture, "picture" | "undrawn"> => {
+  const findings = measure ? measured(host) : undefined;
+  const elements = record ? recorded(host) : undefined;
+  return {
+    ...(findings !== undefined && { findings }),
+    ...(elements !== undefined && { elements }),
+    ...(shot.layers !== undefined && { layers: shot.layers }),
+  };
+};
+
 /** The node drawn in the frame nobody sees, captured, and read as `readings` says. */
 const draw = (
   node: DesignNode,
   designSystem: DesignSystem | null,
   options: SpecimenOptions,
-  { measure, record }: Readings
+  readings: Readings
 ): Promise<MeasuredPicture> => {
   const task = queue.then(async (): Promise<MeasuredPicture> => {
     const { close, host } = open(
@@ -280,17 +302,14 @@ const draw = (
       return { picture: null, undrawn: [] };
     }
     await settle();
-    const shot = await captureWithin(options, close);
-    const picture = shot?.dataUrl ?? null;
-    const undrawn = shot?.undrawn ?? [];
-    const findings = measure && picture !== null ? measured(host) : undefined;
-    const elements = record && picture !== null ? recorded(host) : undefined;
-    return {
-      picture,
-      undrawn,
-      ...(findings !== undefined && { findings }),
-      ...(elements !== undefined && { elements }),
-    };
+    const shot = await captureWithin(options, readings.layers, close);
+    return shot
+      ? {
+          picture: shot.dataUrl,
+          undrawn: shot.undrawn,
+          ...readOn(host, shot, readings),
+        }
+      : { picture: null, undrawn: [] };
   });
   // A picture that failed fails alone; the next one in line is still drawn.
   queue = task.catch(() => null);
@@ -306,29 +325,34 @@ export const drawSpecimen = (
   designSystem: DesignSystem | null,
   options: SpecimenOptions = {}
 ): Promise<string | null> =>
-  draw(node, designSystem, options, { measure: false, record: false }).then(
-    ({ picture }) => picture
-  );
+  draw(node, designSystem, options, {
+    layers: false,
+    measure: false,
+    record: false,
+  }).then(({ picture }) => picture);
 
 /**
  * A PNG of the node, and the images it could not draw (ADR 0008). With `measure`, for the
  * review's picture of a page, what the groups-apart and touching-rows checks measured on it once
  * its frame settled (ADR 0020); the picture alone when they could not run. With `record`, for the
- * build check, every element of the page drawn (ADR 0017).
+ * build check, every element of the page drawn (ADR 0017); with `layers`, where each layer is in
+ * the picture (ADR 0008).
  */
 export const drawPicture = (
   node: DesignNode,
   designSystem: DesignSystem | null,
   {
+    layers = false,
     measure = false,
     record = false,
     ...options
   }: SpecimenOptions & {
+    readonly layers?: boolean;
     readonly measure?: boolean;
     readonly record?: boolean;
   } = {}
 ): Promise<MeasuredPicture> =>
-  draw(node, designSystem, options, { measure, record });
+  draw(node, designSystem, options, { layers, measure, record });
 
 /** A short, stable key for what thumbnails were drawn from. */
 export const hashOf = (text: string) => {

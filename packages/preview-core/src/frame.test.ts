@@ -922,6 +922,25 @@ describe("a frame's picture", () => {
     expect(cuts).toEqual([[20, 40, 200, 80]]);
   });
 
+  it("reads where each layer is in a node's cut at its scale, when asked (ADR 0008)", async () => {
+    const { body, draw, runtime } = open("a", "light");
+    draw(() => undefined);
+    placed(body, { price: [10, 20, 100, 40], title: [200, 5, 50, 10] });
+    expect((await runtime.screenshot("price", 2))?.layers).toBeUndefined();
+    body.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1000);
+    expect((await runtime.screenshot("price", 2, true))?.layers).toEqual({
+      height: 80,
+      layers: [
+        {
+          box: { height: 80, width: 200, x: 0, y: 0 },
+          id: "price",
+          size: { height: 40, width: 100 },
+        },
+      ],
+      width: 200,
+    });
+  });
+
   it("draws a frame that is away from the screen as if it were on it, and puts it away again after", async () => {
     const { body, draw, host, runtime } = open("a", "light", { away: true });
     draw(() => undefined);

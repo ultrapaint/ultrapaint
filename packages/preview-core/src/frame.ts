@@ -41,8 +41,9 @@ import {
   writeStyle,
 } from "./frame-host.ts";
 import { elementAt, type HitScope } from "./hit.ts";
+import { layersIn } from "./layers.ts";
 import { pictureOf } from "./picture.ts";
-import { cropOf } from "./picture-size.ts";
+import { type Box, cropOf, ratioOf } from "./picture-size.ts";
 import type {
   FrameRect,
   FrameRuntime,
@@ -819,14 +820,15 @@ const mountFrame = (
   // ---- Pictures ----
   const capture = async (
     nodeIds: string | readonly string[] | undefined,
-    scale: number | undefined
+    scale: number | undefined,
+    layers: boolean
   ) => {
     const target = mode === "fit" ? canvas : body;
     pictures += 1;
     showShown();
     const restore = showPlaceholders([target, shadow]);
     try {
-      return await captureOf(target, nodeIds, scale);
+      return await captureOf(target, nodeIds, scale, layers);
     } finally {
       restore();
       pictures -= 1;
@@ -838,17 +840,43 @@ const mountFrame = (
   const named = (undrawn: readonly string[]) =>
     undrawn.map((url) => srcOf(input.assets, url));
 
+  /**
+   * Where each layer is in the picture `drawn` of `target`, or in the part of it cut out. A
+   * reading that failed costs the picture its layers, never itself.
+   */
+  const layersOf = (
+    target: HTMLElement,
+    drawn: { readonly height: number; readonly width: number },
+    scale: number,
+    crop: Box = { height: drawn.height, width: drawn.width, x: 0, y: 0 }
+  ) => {
+    const { zoom } = placement();
+    const { width } = target.getBoundingClientRect();
+    const ratio = ratioOf({ width: width / zoom }, drawn, scale);
+    try {
+      return { layers: layersIn(target, { crop, ratio, zoom }) };
+    } catch {
+      return {};
+    }
+  };
+
   const captureOf = async (
     target: HTMLElement,
     nodeIds: string | readonly string[] | undefined,
-    scale: number | undefined
+    scale: number | undefined,
+    layers: boolean
   ) => {
     if (nodeIds === undefined) {
+      const pixelRatio = scale ?? (mode === "fit" ? 2 : 1);
       const { canvas: drawn, undrawn } = await pictureOf(target, {
-        pixelRatio: scale ?? (mode === "fit" ? 2 : 1),
+        pixelRatio,
         remote: input.remoteFiles,
       });
-      return { dataUrl: drawn.toDataURL("image/png"), undrawn: named(undrawn) };
+      return {
+        dataUrl: drawn.toDataURL("image/png"),
+        undrawn: named(undrawn),
+        ...(layers && layersOf(target, drawn, pixelRatio)),
+      };
     }
     // Several are cut out as one: the smallest box holding every one of them that draws.
     const els = (typeof nodeIds === "string" ? [nodeIds] : nodeIds).flatMap(
@@ -878,7 +906,11 @@ const mountFrame = (
     cut
       .getContext("2d")
       ?.drawImage(whole, x, y, width, height, 0, 0, width, height);
-    return { dataUrl: cut.toDataURL("image/png"), undrawn: named(undrawn) };
+    return {
+      dataUrl: cut.toDataURL("image/png"),
+      undrawn: named(undrawn),
+      ...(layers && layersOf(target, whole, pixelRatio, crop)),
+    };
   };
 
   /** The element drawn under a point of the frame. */
@@ -896,7 +928,8 @@ const mountFrame = (
     measure,
     pageAt: (x, y) => pageChainAt(drawnAt(x, y)),
     render,
-    screenshot: (nodeIds, scale) => capture(nodeIds, scale).catch(() => null),
+    screenshot: (nodeIds, scale, layers = false) =>
+      capture(nodeIds, scale, layers).catch(() => null),
     scrollIntoView: (nodeId) => {
       elementsOf(nodeId, shadow)[0]?.scrollIntoView({ block: "nearest" });
     },
