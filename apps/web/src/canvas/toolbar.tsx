@@ -41,7 +41,6 @@ import type * as React from "react";
 import { type MouseEvent as ReactMouseEvent, useEffect } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ringOffButtonClass } from "@/components/ui/looks";
 import {
@@ -60,13 +59,18 @@ import {
 } from "@/components/ui/menu";
 import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
+  ToolbarButton,
+  Toolbar as ToolbarRow,
+  ToolbarSeparator,
+} from "@/components/ui/toolbar";
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { IconButton } from "../components/icon-button.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
+import { clickedByPointer } from "../lib/clicked-by-pointer.ts";
 import { keysOf } from "../lib/commands.ts";
 import {
   INSERTED_ELEMENTS,
@@ -89,6 +93,7 @@ import { useKeybindings } from "../state/keybindings.ts";
 import { useSurface } from "../state/surface.ts";
 import { ActionsBar } from "./actions-bar.tsx";
 import { useShapeKind } from "./create-tool.ts";
+import { ToolButton, useMenuFocus } from "./tool-button.tsx";
 import { TOOL } from "./tool-style.ts";
 import { UndoRedo } from "./undo-redo.tsx";
 import {
@@ -163,26 +168,21 @@ const ToolMenu = <V extends string>({
 }) => {
   // The items show the keys now: the person's, when they change them.
   useKeybindings((s) => s.overrides);
+  const { finalFocus, onOpenChange } = useMenuFocus();
   return (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button
-            aria-label={label}
-            className={TOOL_CARET}
-            size="icon"
-            variant="ghost"
-          />
-        }
+    <Menu onOpenChange={onOpenChange}>
+      <ToolbarButton
+        aria-label={label}
+        className={TOOL_CARET}
+        render={<MenuTrigger />}
+        size="icon"
       >
         <ChevronDown className="size-3!" />
-      </MenuTrigger>
+      </ToolbarButton>
       <MenuContent
         align="start"
         className="w-48"
-        // Closed, it gives the focus to nothing, as a press on the tools takes none
-        // (`keepFocusOff`): Space and the tools' keys stay the canvas's.
-        finalFocus="none"
+        finalFocus={finalFocus}
         side="top"
       >
         <MenuRadioGroup
@@ -361,28 +361,24 @@ const ZoomMenu = () => {
   const grid = useCanvasGrid((s) => s.visible);
   // The items show the keys now: the person's, when they change them.
   useKeybindings((s) => s.overrides);
+  const { finalFocus, onOpenChange } = useMenuFocus();
   return (
-    <Menu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <MenuTrigger
-              render={
-                <Button
-                  aria-label="Zoom"
-                  className="h-9 w-[4.5rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-open:bg-accent"
-                  variant="ghost"
-                />
-              }
-            />
-          }
-        >
-          <ZoomLevel />
-          <ChevronDown className="size-3.5! text-muted-foreground" />
-        </TooltipTrigger>
-        <TooltipContent side="top">Zoom</TooltipContent>
-      </Tooltip>
-      <MenuContent align="end" className="w-52" side="top">
+    <Menu onOpenChange={onOpenChange}>
+      <ToolButton
+        className="h-9 w-[4.5rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-open:bg-accent"
+        render={<MenuTrigger />}
+        size="default"
+        tooltip="Zoom"
+      >
+        <ZoomLevel />
+        <ChevronDown className="size-3.5! text-muted-foreground" />
+      </ToolButton>
+      <MenuContent
+        align="end"
+        className="w-52"
+        finalFocus={finalFocus}
+        side="top"
+      >
         <MenuGroup>
           <MenuItem onSelect={zoomIn}>
             <ZoomIn />
@@ -488,33 +484,29 @@ const InsertComponents = () => {
 };
 
 /** The first of the tools (ADR 0016): the elements a design is built of, in a plain menu. */
-const InsertMenu = ({ components = false }: { components?: boolean }) => (
-  <Menu>
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <MenuTrigger
-            render={
-              <Button
-                aria-label="Insert"
-                className={cn(TOOL, "data-open:bg-accent")}
-                size="icon"
-                variant="ghost"
-              />
-            }
-          />
-        }
+const InsertMenu = ({ components = false }: { components?: boolean }) => {
+  const { finalFocus, onOpenChange } = useMenuFocus();
+  return (
+    <Menu onOpenChange={onOpenChange}>
+      <ToolButton
+        className="data-open:bg-accent"
+        render={<MenuTrigger />}
+        tooltip="Insert"
       >
         <Plus />
-      </TooltipTrigger>
-      <TooltipContent side="top">Insert</TooltipContent>
-    </Tooltip>
-    <MenuContent align="start" className="w-48" side="top">
-      <InsertItems />
-      {components ? <InsertComponents /> : null}
-    </MenuContent>
-  </Menu>
-);
+      </ToolButton>
+      <MenuContent
+        align="start"
+        className="w-48"
+        finalFocus={finalFocus}
+        side="top"
+      >
+        <InsertItems />
+        {components ? <InsertComponents /> : null}
+      </MenuContent>
+    </Menu>
+  );
+};
 
 /**
  * The theme a board view's boards are drawn in, its first two (light and dark): not on Color,
@@ -576,7 +568,7 @@ const ThemeSwitch = () => {
 
 /** A short rule between the tools' groups, centred on their line. */
 const ToolbarDivider = () => (
-  <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-foreground/15" />
+  <ToolbarSeparator className="bg-foreground/15 data-[orientation=vertical]:h-6" />
 );
 
 /**
@@ -593,11 +585,9 @@ export const Toolbar = () => {
  * Search and ask, after the tools: what opens the Actions bar in their place, as ⌘K does.
  */
 const ActionsButton = () => (
-  <IconButton
-    className={TOOL}
+  <ToolButton
     label="Actions"
     onClick={openActions}
-    side="top"
     tooltip={
       <>
         Actions <CommandKeys id="palette" />
@@ -605,7 +595,7 @@ const ActionsButton = () => (
     }
   >
     <CommandIcon />
-  </IconButton>
+  </ToolButton>
 );
 
 /** What a tool adds to its button: the accent while it is in hand, and a focus ring clear of it. */
@@ -762,13 +752,12 @@ const EditTools = () => {
           </Tooltip>
         ))}
       </ToggleGroup>
-      <Button
+      <ToolbarButton
         className="ml-0.5 h-9 rounded-lg px-3"
         onClick={() => leaveVectorEdit()}
-        variant="ghost"
       >
         Done
-      </Button>
+      </ToolbarButton>
     </>
   );
 };
@@ -793,6 +782,21 @@ const keepFocusOff = (e: ReactMouseEvent<HTMLElement>) => {
   e.preventDefault();
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && focused !== document.body) {
+    focused.blur();
+  }
+};
+
+/**
+ * A toggle in a toolbar gives itself the focus as it is clicked, the press prevented or not: a
+ * click of the pointer lets go of it again. Enter's own click, which counts no press, keeps it.
+ */
+const letGoOfTool = (e: ReactMouseEvent<HTMLElement>) => {
+  const focused = document.activeElement;
+  if (
+    clickedByPointer(e) &&
+    focused instanceof HTMLElement &&
+    e.currentTarget.contains(focused)
+  ) {
     focused.blur();
   }
 };
@@ -823,14 +827,14 @@ const Tools = () => {
   const editingPoints = useVectorEdit((s) => s.target !== null);
 
   return (
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the presses and keys are kept off the tools' buttons, which stay reachable by Tab and Enter.
-    <div
+    // One stop of Tab; the arrows go between the tools, and Enter presses one.
+    <ToolbarRow
       aria-label="Tools"
       className="floating pointer-events-auto flex items-center gap-0.5 p-1"
+      onClick={letGoOfTool}
       onKeyDownCapture={keepSpaceOff}
       onKeyUpCapture={keepSpaceOff}
       onMouseDown={keepFocusOff}
-      role="toolbar"
     >
       {onBoard && !building ? null : (
         <>
@@ -864,6 +868,6 @@ const Tools = () => {
       <UndoRedo />
       <ToolbarDivider />
       <ZoomMenu />
-    </div>
+    </ToolbarRow>
   );
 };
