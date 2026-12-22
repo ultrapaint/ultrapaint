@@ -184,6 +184,7 @@ describe("page briefs", () => {
     "comments.json",
     "design-system.json",
     "components/Button.component.json",
+    "home.page.json",
   ]) {
     it.effect(`keep what they said while ${file} does not read`, () =>
       Effect.gen(function* () {
