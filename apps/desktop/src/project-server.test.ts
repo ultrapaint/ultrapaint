@@ -9,6 +9,7 @@ import {
   ProjectServer,
   serverEnv,
   serverVersion,
+  unusedForOf,
 } from "./project-server.ts";
 import { fakeShell, makeRecorded, type Recorded, until } from "./testing.ts";
 
@@ -258,41 +259,45 @@ describe("the picture window", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   );
 });
 
+/** A server that answers its health check with `health`, until the scope closes; its URL. */
+const answering = (health: Readonly<Record<string, unknown>>) =>
+  Effect.gen(function* () {
+    const server = createServer((_request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify(health));
+    });
+    const port = yield* Effect.callback<number>((resume) => {
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        resume(
+          Effect.succeed(
+            typeof address === "object" && address ? address.port : 0
+          )
+        );
+      });
+    });
+    yield* Effect.addFinalizer(() =>
+      Effect.callback<void>((resume) => {
+        server.close(() => resume(Effect.void));
+      })
+    );
+    return `http://127.0.0.1:${port}`;
+  });
+
 describe("agentsOf", () => {
   it.effect(
     "reads how many agents are at work and how many wait on the person, from the run it was told of only",
     () =>
       Effect.gen(function* () {
-        const server = createServer((_request, response) => {
-          response.setHeader("content-type", "application/json");
-          response.end(
-            JSON.stringify({
-              failed: 1,
-              finished: 3,
-              ok: true,
-              token: "run-1",
-              version: "1.2.3",
-              waiting: 1,
-              working: 2,
-            })
-          );
+        const url = yield* answering({
+          failed: 1,
+          finished: 3,
+          ok: true,
+          token: "run-1",
+          version: "1.2.3",
+          waiting: 1,
+          working: 2,
         });
-        const port = yield* Effect.callback<number>((resume) => {
-          server.listen(0, "127.0.0.1", () => {
-            const address = server.address();
-            resume(
-              Effect.succeed(
-                typeof address === "object" && address ? address.port : 0
-              )
-            );
-          });
-        });
-        yield* Effect.addFinalizer(() =>
-          Effect.callback<void>((resume) => {
-            server.close(() => resume(Effect.void));
-          })
-        );
-        const url = `http://127.0.0.1:${port}`;
         assert.deepStrictEqual(
           yield* agentsOf(url, "run-1"),
           Option.some({ failed: 1, finished: 3, waiting: 1, working: 2 })
@@ -307,5 +312,34 @@ describe("agentsOf", () => {
         assert.strictEqual(yield* serverVersion(url), "1.2.3");
         assert.isUndefined(yield* serverVersion("http://127.0.0.1:9"));
       }).pipe(Effect.scoped)
+  );
+});
+
+describe("unusedForOf", () => {
+  it.effect("reads how long nobody has used the run it was told of", () =>
+    Effect.gen(function* () {
+      const url = yield* answering({ token: "run-1", unusedFor: 42_000 });
+      assert.deepStrictEqual(
+        yield* unusedForOf(url, "run-1"),
+        Option.some(42_000)
+      );
+      assert.isTrue(Option.isNone(yield* unusedForOf(url, "run-2")));
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("is nothing for a server with an agent at work or waiting", () =>
+    Effect.gen(function* () {
+      for (const agents of [{ working: 1 }, { waiting: 1 }]) {
+        const url = yield* answering({
+          ...agents,
+          token: "run-1",
+          unusedFor: 42_000,
+        });
+        assert.deepStrictEqual(
+          yield* unusedForOf(url, "run-1"),
+          Option.some(0)
+        );
+      }
+    }).pipe(Effect.scoped)
   );
 });

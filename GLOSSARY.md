@@ -1277,14 +1277,22 @@ The file is longer than one read, so search it for a term's bold name or read it
   (ADR 0005; `ProjectStore.edit`, the bridge's `projects.edit`). _Avoid_: location, address.
 - **Open projects**: the projects open in the desktop app, one **tab** each in the order they
   were opened (ADR 0005; `OpenProjects`, `apps/desktop/src/open-projects.ts`). Each keeps its
-  server, started the first time its tab is shown and stopped when the tab closes or the app quits,
-  so a **switch** between tabs stops nothing; one change to a tab's server at a time, and a restart
+  server, started the first time its tab is shown and stopped when the tab closes, the app quits or
+  the project rests, so a **switch** between tabs stops nothing; one change to a tab's server at a time, and a restart
   of every server (or the person's folder moving) waits for those under way. Each has its **project
   view**, its editor in a view of its own, at most five kept loaded, the one seen least recently let
-  go past them, its server running. The tabs, and the one shown, are kept in `projects.json` and
+  go past them. The tabs, and the one shown, are kept in `projects.json` and
   come back at the next start, only the shown one started. A project view's bridge calls are
   answered for its own project (`Caller`), and what its editor keeps in the browser is keyed by the
   project's id (`projectId`). _Avoid_: page (a design document), workspace, window (there is one).
+- **Project at rest**: an open project nobody uses, its tab still there (ADR 0005): its project
+  view let go after a while out of sight, then its server stopped once nothing uses it. Showing its
+  tab starts it again where it was left, Undo included. One that holds something **unsent** (a
+  message, a comment, an answer, colours not applied; `state/unsent.ts`) keeps its view, and a
+  server with an agent at work, one waiting on the person or an agent outside using it goes on: a
+  server says for how long nothing has used it (`ServerUse`, `apps/server/src/server-use.ts`; the
+  health's `unusedFor`). A project whose server the app did not start does not rest.
+  _Avoid_: suspended, asleep, closed (its tab is not).
 - **Tab strip**: the tabs over the desktop app's window (ADR 0005): Home, the start page, then a
   tab per open project with its icon and name, a dot while an agent there waits on the person (a
   question, a permission), else a spinner while one works there, and the shown one's ×, then the
@@ -1387,6 +1395,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   wire's `file.changed` is one output of it. A change is told with its **writer** (`Writer`): a
   thread's agent (a file the editor wrote for it, an MCP call it made), the editor's user, or
   nobody known (what the watcher sees).
+- **Undo journal**: the project's steps back and forward (`services/edit.ts`), one for every editor
+  open on it. It outlives the server: written to the state folder as `undo.json` when the server
+  stops and taken from there when it starts, once (`apps/server/src/services/undo-journal.ts`,
+  ADR 0005), so a **project at rest** opens with its steps.
 - **Read under the journal**: what a step writes from a file, it reads inside the step, under the
   journal's lock (`tx.read`, `tx.readDocument` with a file's codec, `updateFile`), so an undo or
   another edit lands before it or after it and no module needs a lock of its own. Each file has

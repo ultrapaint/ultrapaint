@@ -2431,3 +2431,262 @@ describe("OpenProjects' news of the agents (ADR 0005)", () => {
       )
   );
 });
+
+describe("a project nobody uses (ADR 0005)", () => {
+  /** Two projects opened, `b` on screen, `a`'s page out of sight and holding nothing unsent. */
+  const twoOpen = Effect.fnUntraced(function* (folder = "/work/a") {
+    const store = yield* ProjectStore;
+    const open = yield* OpenProjects;
+    const a = yield* store.add(folder);
+    const b = yield* store.add("/work/b");
+    yield* open.open(a.id);
+    yield* open.openingDone(a.id, {});
+    yield* open.open(b.id);
+    yield* open.openingDone(b.id, {});
+    yield* open.holdsUnsent(a.id, false);
+    return { a, b, open, store };
+  });
+
+  /** A third project opened over the two, on screen: `a` is not among the last two shown. */
+  const threeOpen = Effect.fnUntraced(function* (folder?: string) {
+    const two = yield* twoOpen(folder);
+    const c = yield* two.store.add("/work/c");
+    yield* two.open.open(c.id);
+    yield* two.open.openingDone(c.id, {});
+    return { ...two, c };
+  });
+
+  it.effect(
+    "lets its page go, then stops its server, its tab staying, and starts it where it was when it is shown again",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a, open } = yield* threeOpen();
+          recorded.places[a.id] = "/?canvas=redesign&route=/vibe";
+          yield* TestClock.adjust("4 minutes");
+          assert.deepStrictEqual(recorded.drops, []);
+          yield* TestClock.adjust("90 seconds");
+          assert.deepStrictEqual(recorded.drops, [a.id]);
+          assert.include(recorded.events, "stop a");
+          assert.deepStrictEqual(tabsTold(recorded), [
+            "a idle",
+            "b idle",
+            "*c idle",
+          ]);
+          yield* open.show(a.id);
+          assert.deepStrictEqual(recorded.events.slice(-2), [
+            "stop a",
+            "start a",
+          ]);
+          assert.deepStrictEqual(recorded.views.slice(-2), [
+            { _tag: "Opening", at: "/?canvas=redesign&route=/vibe" },
+            {
+              _tag: "Editor",
+              at: "/?canvas=redesign&route=/vibe",
+              url: "http://127.0.0.1/a",
+            },
+          ]);
+        })
+      )
+  );
+
+  it.effect(
+    "keeps the pages of the last two shown for half an hour, gone back and forth between",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a, b, open } = yield* twoOpen();
+          yield* TestClock.adjust("25 minutes");
+          yield* open.show(a.id);
+          yield* open.holdsUnsent(b.id, false);
+          yield* TestClock.adjust("25 minutes");
+          assert.deepStrictEqual(recorded.drops, []);
+          assert.deepStrictEqual(recorded.events, ["start a", "start b"]);
+          yield* TestClock.adjust("6 minutes");
+          assert.deepStrictEqual(recorded.drops, [b.id]);
+          assert.strictEqual(recorded.events.at(-1), "stop b");
+        })
+      )
+  );
+
+  it.effect(
+    "keeps a page that holds something unsent, or never said whether it does, with its server",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a, open } = yield* threeOpen();
+          // b never said.
+          yield* open.holdsUnsent(a.id, true);
+          yield* TestClock.adjust("2 hours");
+          assert.deepStrictEqual(recorded.drops, []);
+          assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+          // Sent since, or taken back: it is let go.
+          yield* open.holdsUnsent(a.id, false);
+          yield* TestClock.adjust("1 minute");
+          assert.deepStrictEqual(recorded.drops, [a.id]);
+        })
+      )
+  );
+
+  it.effect("keeps a page that holds something unsent past the five kept", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const store = yield* ProjectStore;
+        const open = yield* OpenProjects;
+        const ids: string[] = [];
+        for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
+          const project = yield* store.add(`/work/${name}`);
+          ids.push(project.id);
+          yield* open.open(project.id);
+          yield* open.holdsUnsent(ids[0] ?? "", true);
+        }
+        assert.deepStrictEqual(recorded.drops, [ids[1]]);
+      })
+    )
+  );
+
+  it.effect(
+    "stops no server with an agent at work or waiting on the person, and counts from when it ended",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a } = yield* threeOpen();
+          recorded.working.a = 1;
+          yield* TestClock.adjust("1 hour");
+          recorded.working.a = 0;
+          recorded.waiting.a = 1;
+          yield* TestClock.adjust("1 hour");
+          assert.deepStrictEqual(recorded.drops, []);
+          recorded.waiting.a = 0;
+          yield* TestClock.adjust("4 minutes");
+          assert.deepStrictEqual(recorded.drops, []);
+          yield* TestClock.adjust("2 minutes");
+          assert.deepStrictEqual(recorded.drops, [a.id]);
+          assert.strictEqual(recorded.events.at(-1), "stop a");
+        })
+      )
+  );
+
+  it.effect(
+    "stops the server of a page let go already only a while after its agent ended",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          recorded.working.p1 = 1;
+          for (const name of ["p1", "p2", "p3", "p4", "p5", "p6"]) {
+            const { id } = yield* store.add(`/work/${name}`);
+            yield* open.open(id);
+            yield* open.openingDone(id, {});
+          }
+          yield* TestClock.adjust("1 hour");
+          recorded.working.p1 = 0;
+          yield* TestClock.adjust("4 minutes");
+          assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+          yield* TestClock.adjust("2 minutes");
+          assert.strictEqual(recorded.events.at(-1), "stop p1");
+        })
+      )
+  );
+
+  it.effect("leaves running a server something else uses", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const { a } = yield* threeOpen();
+        recorded.unusedFor.a = 20_000;
+        yield* TestClock.adjust("20 minutes");
+        assert.deepStrictEqual(recorded.drops, [a.id]);
+        assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+      })
+    )
+  );
+
+  it.effect("leaves running a server that does not say if it is used", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const { a } = yield* threeOpen();
+        recorded.silent.push("a");
+        yield* TestClock.adjust("20 minutes");
+        assert.deepStrictEqual(recorded.drops, [a.id]);
+        assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+      })
+    )
+  );
+
+  it.effect(
+    "keeps the page of a server the app did not start, which may run for that page alone",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a } = yield* threeOpen("/work/attached");
+          yield* TestClock.adjust("2 hours");
+          assert.notInclude(recorded.drops, a.id);
+          assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+        })
+      )
+  );
+
+  it.effect(
+    "lets the page of a project on another machine go, and leaves its server running",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { b, open, store } = yield* twoOpen();
+          const far = yield* store.addRemote({ host: "devbox", path: "~/s" });
+          for (const id of [far.id, b.id]) {
+            yield* open.open(id);
+            yield* open.openingDone(id, {});
+          }
+          const last = yield* store.add("/work/last");
+          yield* open.open(last.id);
+          yield* open.openingDone(last.id, {});
+          yield* open.holdsUnsent(far.id, false);
+          yield* TestClock.adjust("20 minutes");
+          assert.include(recorded.drops, far.id);
+          assert.deepStrictEqual(
+            recorded.events.filter((e) => e.startsWith("stop")),
+            ["stop a"]
+          );
+        })
+      )
+  );
+
+  it.effect(
+    "opens where it was once its editor, which did not load, is tried again",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a, open } = yield* threeOpen();
+          recorded.places[a.id] = "/?canvas=redesign&route=/vibe";
+          yield* TestClock.adjust("6 minutes");
+          yield* open.show(a.id);
+          yield* open.loadFailed(a.id, "connection refused");
+          yield* open.retryOpening(a.id);
+          assert.deepStrictEqual(recorded.views.at(-1), {
+            _tag: "Editor",
+            at: "/?canvas=redesign&route=/vibe",
+            url: "http://127.0.0.1/a",
+          });
+        })
+      )
+  );
+
+  it.effect(
+    "leaves the server running when its tab is shown as it is about to stop",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const { a, open } = yield* threeOpen();
+          recorded.whileUnusedAsked.a = open.show(a.id);
+          yield* TestClock.adjust("6 minutes");
+          assert.isFalse(recorded.events.some((e) => e.startsWith("stop")));
+          assert.strictEqual(recorded.shown.at(-1), a.id);
+          assert.deepStrictEqual(recorded.views.at(-1), {
+            _tag: "Editor",
+            url: "http://127.0.0.1/a",
+          });
+        })
+      )
+  );
+});

@@ -36,6 +36,34 @@ export const originOf = (address: string): string | null => {
   }
 };
 
+/** The start page, which is no place in the editor though the same scheme serves it. */
+export const START_PAGE = "welcome.html";
+
+/**
+ * Where in the editor an address is, its path, query and hash, whichever serves it; null for a
+ * page that is not the editor.
+ */
+export const placeOf = (address: string): string | null => {
+  if (!(address.startsWith("http") || address.startsWith(APP_EDITOR_URL))) {
+    return null;
+  }
+  const { hash, pathname, search } = new URL(address);
+  return pathname === `/${START_PAGE}` ? null : `${pathname}${search}${hash}`;
+};
+
+/** The editor at `url`, at `place` in it (`placeOf`); as it is when that is nowhere. */
+export const atPlace = (url: string, place: string | null | undefined) => {
+  if (!place) {
+    return url;
+  }
+  const next = new URL(url);
+  const at = new URL(place, "http://editor");
+  next.pathname = at.pathname;
+  next.search = at.search;
+  next.hash = at.hash;
+  return next.href;
+};
+
 /**
  * Whether an address is on the origin the app gave a view: the app's own pages, or the one
  * server its project's editor is at. Any other, a service of this machine on another port

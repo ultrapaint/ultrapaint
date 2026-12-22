@@ -55,6 +55,7 @@ import { drawnRootOf, nodeIn, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import { TaggedText, useAgentTag } from "./agent-tag.tsx";
 import { UNZOOM } from "./camera.ts";
 import { frameOf } from "./editor-frame.ts";
@@ -598,6 +599,7 @@ const Reply = ({
 const ReplyInput = ({ comment }: { comment: Comment }) => {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  useUnsent(text.trim() !== "");
   const taggable = comment.kind === "comment";
   const field = useRef<HTMLTextAreaElement>(null);
   const tag = useAgentTag({
@@ -726,6 +728,7 @@ const TextInput = ({
   tagging?: boolean;
 }) => {
   const [text, setText] = useState(initial);
+  useUnsent(text !== initial);
   const field = useRef<HTMLTextAreaElement>(null);
   const tag = useAgentTag({
     enabled: tagging,

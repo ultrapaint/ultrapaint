@@ -194,7 +194,7 @@ describe("landingOf", () => {
 describe("openStartCanvas", () => {
   it("opens the canvas and the place the URL names", async () => {
     fakeBrowser.visit("/?canvas=main&route=/pricing");
-    expect(openStartCanvas()).toBe(true);
+    expect(openStartCanvas()).toBe("main");
     await opened("main");
     expect(at()).toEqual({
       activePage: pricing.id,
@@ -331,13 +331,13 @@ describe("openStartCanvas", () => {
 
   it("opens nothing while there are no canvases, or once one is open", async () => {
     useProject.setState({ canvases: [], pages: [] });
-    expect(openStartCanvas()).toBe(false);
+    expect(openStartCanvas()).toBeNull();
     useProject.setState({
       canvases: [{ home: "/", id: "main", name: "Main" }],
       pages: mainPages,
     });
     await goTo({ canvas: "main" });
-    expect(openStartCanvas()).toBe(false);
+    expect(openStartCanvas()).toBeNull();
     expect(outOfStep()).toEqual([]);
   });
 });

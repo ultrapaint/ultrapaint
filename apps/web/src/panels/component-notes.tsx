@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { changeFile } from "../state/components.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 
 /**
  * The component's behaviour notes (ADR 0017): what its code must do that the design cannot show,
@@ -28,6 +29,7 @@ export const Notes = ({
   parts: readonly { readonly label?: string; readonly name: string }[];
 }) => {
   const [text, setText] = useState("");
+  useUnsent(text.trim() !== "");
   const [slot, setSlot] = useState(ROOT_SLOT);
   const notes = component.notes ?? [];
   const add = async () => {

@@ -90,6 +90,7 @@ import {
 } from "./state/editor-opening.ts";
 import { useImplementation } from "./state/implementation.ts";
 import { startIsolation } from "./state/isolation.ts";
+import { restoreViews, viewKept } from "./state/kept-views.ts";
 import {
   followHistory,
   openStartCanvas,
@@ -756,13 +757,15 @@ export const App = () => {
     }
   }, [configured, canvas]);
 
-  // The canvas the URL names, or the last one, or the first; the first view opens a margin past
-  // the panel's edge, as the canvas starts behind it. A board view the URL names opens over it,
-  // the page's camera put aside as it was set.
+  // The canvas the URL names, or the last one, or the first, at the view kept with the project
+  // (ADR 0005), else a margin past the panel's edge, as the canvas starts behind it. A board view
+  // the URL names opens over it, the page's camera put aside as it was set.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the canvases known and the one open decide.
   useEffect(() => {
-    if (configured && openStartCanvas()) {
-      setView({ x: leftCover + 80 });
+    const opened = configured ? openStartCanvas() : null;
+    if (opened !== null) {
+      restoreViews();
+      setView(viewKept(opened) ?? { x: leftCover + 80 });
       openBoardInUrl();
     }
   }, [configured, canvases, canvas, leftCover]);

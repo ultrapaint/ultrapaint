@@ -20,6 +20,7 @@ import {
   agentsOf,
   type RunningServer,
   serverVersion,
+  unusedForOf,
 } from "./project-server.ts";
 import type { SshProject } from "./projects.ts";
 import type { SshError } from "./ssh.ts";
@@ -220,6 +221,9 @@ export class RemoteProjects extends Context.Service<
             get token() {
               return live.server.ready.token;
             },
+            unusedFor: Effect.suspend(() =>
+              unusedForOf(live.server.url, live.server.ready.token)
+            ),
             get url() {
               return live.server.url;
             },

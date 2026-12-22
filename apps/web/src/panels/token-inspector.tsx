@@ -78,6 +78,7 @@ import {
 } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useProject } from "../state/project.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import { Row, Section, TextInput, TokenField } from "./inspector-fields.tsx";
 
 const FIRST_STEP = /-50$/;
@@ -476,6 +477,7 @@ const AddToken = ({
 }) => {
   const [name, setName] = useState(prefix);
   const [value, setValue] = useState("");
+  useUnsent(name !== prefix || value !== "");
   const taken = tokenOf(ds, name) !== undefined;
   const ready = name.length > prefix.length && value.trim() !== "" && !taken;
   const add = async () => {
@@ -757,6 +759,7 @@ export const FoundationActions = ({
   item: string;
 }) => {
   const [group, setGroup] = useState("");
+  useUnsent(group !== "");
   const foundation = FOUNDATIONS.find((f) => f.id === item);
   if (!foundation) {
     return null;

@@ -353,6 +353,11 @@ export const bridgeHandlers = (
   "projects.dismissNotice": (id) =>
     OpenProjects.use((o) => o.dismissNotice(id)),
   "projects.edit": (id, place) => editPlace(id, place),
+  "projects.holdsUnsent": (unsent) =>
+    ownProject(
+      (own) => OpenProjects.use((o) => o.holdsUnsent(own, unsent)),
+      undefined
+    ),
   "projects.inspect": (folder) => inspectFolder(folder),
   "projects.list": () =>
     Effect.gen(function* () {

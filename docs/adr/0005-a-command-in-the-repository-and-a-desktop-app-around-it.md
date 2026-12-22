@@ -119,11 +119,24 @@ editor keeps in storage per project is keyed by project. A link copied there nam
 `OpenProjects` holds every open project, each started and stopped through its own scope; a
 switch stops nothing. Tabs over the window (the window's title bar on a Mac) show a Home tab, then
 each project with a spinner while an agent works and a dot when one waits on the person. At most
-five editor pages are kept (`MAX_VIEWS`); past that the least recently seen is let go, its server
-still running. On restart every tab returns but only the last seen loads; the others start their
+five editor pages are kept (`MAX_VIEWS`); past that the least recently seen is let go. On restart every tab returns but only the last seen loads; the others start their
 server when chosen, so no agent runs unseen. Closing and quitting ask when agents are at work.
 The main process learns agents' news from each server's `/api/health`, so a let-go page still
 notifies.
+
+A project nobody uses gives its memory back and keeps its tab. Its page is let go after five
+minutes out of sight (thirty for the last two shown, gone back and forth between), then its server
+stops once nothing has used it for five more: no editor connected, no agent at work or waiting on
+the person, no agent outside calling its tools (`ServerUse`, the health's `unusedFor`). Shown
+again, the project opens at its place: the same canvas, page or board, at the same view
+(`kept-views.ts`), and Undo goes on from where it was, as the server keeps its undo journal in
+`undo.json` over a stop and takes it at its start, a step whose files changed meanwhile refused as
+ever (the view is kept in the browser's storage, so a page a server serves itself, as in
+Ultrapaint Dev, comes back on its canvas and page only: its address is another). A page that holds something unsent (a message, a comment, an answer, colours not applied)
+says so as it goes out of sight (`projects.holdsUnsent`) and is never let go, past `MAX_VIEWS`
+either. A server on another machine is never stopped: only its page rests. A project whose server
+the app did not start keeps both: the server `ultrapaint mcp` leaves behind runs while an editor is
+open on it, and that page may be the last.
 
 A project's `name` and `icon` live in `ultrapaint.config.json`, shared by the team and every
 machine. The sidebar's title row is the same in a browser and the app: the mark, a thin vertical

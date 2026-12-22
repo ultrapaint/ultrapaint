@@ -6,13 +6,27 @@ import {
   NotFound,
   Stale,
 } from "@ultrapaint/contracts/errors";
-import { Context, Effect, FileSystem, Layer, Path, Semaphore } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Semaphore,
+} from "effect";
 import { makeWriteAtomic } from "../atomic-write.ts";
 import { EventBus } from "../events.ts";
 import { makeExists } from "../fs-exists.ts";
 import { DesignFiles } from "./design-files.ts";
 import { CallingThread } from "./mcp/access.ts";
 import { ProjectPaths } from "./project-paths.ts";
+import {
+  type FileChange,
+  type FileMove,
+  type JournalEntry,
+  journalFile,
+} from "./undo-journal.ts";
 import { isWorkingCopy } from "./working-copies.ts";
 
 const JOURNAL_LIMIT = 200;
@@ -22,27 +36,6 @@ const JOURNAL_LIMIT = 200;
  * megabytes. The newest step is always kept.
  */
 const JOURNAL_CHARS = 32 * 1024 * 1024;
-
-/** One file as an action left it: `null` is a file that does not exist. */
-interface FileChange {
-  after: string | null;
-  before: string | null;
-  readonly file: string;
-}
-
-/** A file a step moved, by its name before and after. */
-interface FileMove {
-  readonly from: string;
-  readonly to: string;
-}
-
-/** One undo step: everything a single action changed, in every file it touched. */
-interface JournalEntry {
-  readonly changes: readonly FileChange[];
-  readonly label: string;
-  /** Files it moved: what names a file in one state names it differently in another. */
-  readonly moves?: readonly FileMove[];
-}
 
 /** The name `file` has after the steps, applied in order. */
 const forwardThrough = (entries: readonly JournalEntry[], file: string) =>
@@ -207,8 +200,14 @@ export class EditService extends Context.Service<
       const journalLock = yield* Semaphore.make(1);
       const exclusive = journalLock.withPermits(1);
 
-      let journal: JournalEntry[] = [];
-      let cursor = 0;
+      const kept = yield* journalFile;
+      const last = Option.getOrUndefined(yield* kept.take);
+      let journal: readonly JournalEntry[] = last?.entries ?? [];
+      let cursor = last?.cursor ?? 0;
+      // An edit under way as the project closes is recorded, or put back, before the steps are kept.
+      yield* Effect.addFinalizer(() =>
+        exclusive(Effect.suspend(() => kept.keep({ cursor, entries: journal })))
+      );
       let invalidated: UndoState["invalidated"];
 
       const snapshotState = (): UndoState => {

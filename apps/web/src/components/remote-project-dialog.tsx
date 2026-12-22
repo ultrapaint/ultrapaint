@@ -35,6 +35,7 @@ import {
   platform,
   type ShellProjects,
 } from "../platform.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 
 /** A project whose connection the dialog edits. */
 interface Editing {
@@ -96,6 +97,10 @@ const Form = ({
   // Opened with a field left empty: the empty ones say so.
   const [tried, setTried] = useState(false);
   const suggestions = useId();
+  const before = fieldsOf(editing);
+  useUnsent(
+    host !== before.host || path !== before.path || command !== before.command
+  );
 
   useEffect(() => {
     projects

@@ -38,9 +38,12 @@ import { Agents } from "./agents.ts";
 import {
   APP_EDITOR_URL,
   APP_SCHEME,
+  atPlace,
   nextPage,
   onOrigin,
   originOf,
+  placeOf,
+  START_PAGE,
 } from "./app-editor.ts";
 import { type BridgeInfo, INFO_CHANNEL } from "./bridge.ts";
 import {
@@ -480,7 +483,7 @@ const loadProjectView = (id: string, view: View) => {
   const step = nextPage(view, {
     ownEditor: ownEditor?.url,
     waiting: waitingViews.has(target),
-    welcome: appPage("welcome.html"),
+    welcome: appPage(START_PAGE),
   });
   if (step._tag === "Stay") {
     if (view._tag === "Editor") {
@@ -506,23 +509,23 @@ const loadProjectView = (id: string, view: View) => {
   }
   if (view._tag === "Opening") {
     // The splash of the project opening, drawn from its `opening`: on the app's own editor,
-    // which goes on to be the project's once told its server, or on the start page.
-    loadIn(target, step.url);
+    // which goes on to be the project's once told its server, or on the start page, which is
+    // no place in the editor.
+    loadIn(target, step.waits ? atPlace(step.url, view.at) : step.url);
     return;
   }
-  const next = new URL(view.url);
-  const was = target.webContents.getURL();
-  // The address it was at, in either editor: the server's (http) or the app's own.
-  if (
-    view.keepLocation &&
-    (was.startsWith("http") || was.startsWith(APP_EDITOR_URL))
-  ) {
-    const current = new URL(was);
-    next.pathname = current.pathname;
-    next.search = current.search;
-    next.hash = current.hash;
-  }
-  loadIn(target, next.href, id);
+  const place = view.keepLocation
+    ? placeOf(target.webContents.getURL())
+    : view.at;
+  loadIn(target, atPlace(view.url, place), id);
+};
+
+/** Lets go of a project view for as long as nobody looks at it; where its editor was. */
+const restProjectView = (id: string) => {
+  const target = projectViews.get(id);
+  const place = target ? placeOf(target.webContents.getURL()) : null;
+  dropProjectView(id);
+  return place;
 };
 
 /** Lets go of a project view; what it was told is kept for its next load. */
@@ -651,6 +654,7 @@ const ElectronShell = Layer.succeed(
         properties: ["openDirectory", "createDirectory"],
         title,
       }),
+    rest: (id) => Effect.sync(() => restProjectView(id)),
     revealPath: (file) => Effect.sync(() => shell.showItemInFolder(file)),
     show: (id) => Effect.sync(() => showOnScreen(id)),
     status: (id, status) =>
@@ -959,7 +963,7 @@ const makeWindow = () => {
 const makeViews = (over: BrowserWindow) => {
   home = makeView();
   over.contentView.addChildView(home);
-  loadIn(home, appPage("welcome.html"));
+  loadIn(home, appPage(START_PAGE));
   strip = makeView("#00000000");
   over.contentView.addChildView(strip);
   // Kept hidden for automated checks, which drive it through the DevTools protocol.

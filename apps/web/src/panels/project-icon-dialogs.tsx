@@ -30,6 +30,7 @@ import {
   tintOf,
 } from "../components/project-icon.tsx";
 import { api } from "../state/connection.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 
 /** The icons offered before anything is searched: what a project is often about. */
 const FIRST_ICONS: readonly IconName[] = [
@@ -367,6 +368,7 @@ const ChooseFileBody = ({
   const [missing, setMissing] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
+  useUnsent(typed !== "");
   useEffect(() => {
     api()
       .request("project.images", undefined)

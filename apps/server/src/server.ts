@@ -40,6 +40,7 @@ import { originAllowed, originRefused } from "./origins.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
 import { RpcHandlers } from "./rpc-handlers.ts";
 import { Announce } from "./run-file.ts";
+import { ServerUse } from "./server-use.ts";
 import { EditorSelection } from "./services/editor-selection.ts";
 import { FigmaImportService } from "./services/figma-import.ts";
 import { KeepToolList } from "./services/mcp/kept-tools.ts";
@@ -128,6 +129,7 @@ const RpcRoute = Layer.effectDiscard(
     const router = yield* HttpRouter.HttpRouter;
     const { allowedOrigins } = yield* ServerConfig;
     const editors = yield* EditorsConnected;
+    const use = yield* ServerUse;
     const selection = yield* EditorSelection;
     const { httpEffect, protocol } =
       yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
@@ -149,6 +151,7 @@ const RpcRoute = Layer.effectDiscard(
         // The socket's request lasts as long as the editor holds it open; the editor that goes
         // takes its selection along (ADR 0003), the others say theirs again as it changes.
         yield* editors.hold;
+        yield* use.hold;
         yield* Effect.addFinalizer(() => selection.set([]));
         return yield* httpEffect;
       })
@@ -245,21 +248,25 @@ const HealthRoute = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
     const { token, version } = yield* ServerConfig;
     const threads = yield* ThreadStore;
+    const use = yield* ServerUse;
     // The token says which run answers: whoever read a run file checks it against this one.
     // `working` counts the agents at work, for whoever is about to stop the server (the desktop
     // app asks before it does); `waiting` those that wait on the person, a question asked or a
     // permission undecided; `finished`, `failed` and `cancelled` the turns that ended so since
     // the server started, so that the desktop app tells of each, and of no cancel (ADR 0005).
+    // `unusedFor` is how long, in milliseconds, no editor nor agent's request has used it: the
+    // desktop app stops one of its own nobody uses.
     yield* router.add(
       "GET",
       "/api/health",
       Effect.flatMap(
-        Effect.all([threads.list, threads.turnsEnded]),
-        ([all, ended]) =>
+        Effect.all([threads.list, threads.turnsEnded, use.unusedFor]),
+        ([all, ended, unusedFor]) =>
           HttpServerResponse.json({
             ...ended,
             ok: true,
             token,
+            unusedFor,
             version,
             waiting: all.filter(isWaiting).length,
             working: all.filter((t) => isBusy(t.status)).length,
@@ -448,5 +455,6 @@ const Served = HttpRouter.serve(Routes, {
  */
 export const ServerLive = Layer.merge(Announce, KeepToolList).pipe(
   Layer.provide(Served),
-  Layer.provideMerge(EditorsConnected.layer)
+  Layer.provideMerge(EditorsConnected.layer),
+  Layer.provide(ServerUse.layer)
 );

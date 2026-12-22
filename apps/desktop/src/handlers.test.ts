@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
+import { TestClock } from "effect/testing";
 import { AgentSettings } from "./agent-settings.ts";
 import { Agents, makeRuntime } from "./agents.ts";
 import { Caller } from "./caller.ts";
@@ -384,6 +385,34 @@ describe("the bridge's handlers", () => {
           );
           yield* handlers["projects.close"](blog);
           assert.isNull(yield* handlers["projects.current"]());
+        })
+      )
+  );
+
+  it.effect(
+    "let the page go that says it holds nothing unsent, and keep the one that holds something",
+    () =>
+      withHandlers((handlers, recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const says = (id: string, unsent: boolean) =>
+            handlers["projects.holdsUnsent"](unsent).pipe(
+              Effect.provide(Caller.layer(id))
+            );
+          const ids: string[] = [];
+          for (const name of ["blog", "shop", "last"]) {
+            const { id } = yield* store.add(`/work/${name}`);
+            ids.push(id);
+            yield* handlers["projects.open"](id);
+            yield* handlers["projects.openingDone"]({}).pipe(
+              Effect.provide(Caller.layer(id))
+            );
+          }
+          const [blog = "", shop = ""] = ids;
+          yield* says(blog, true);
+          yield* says(shop, false);
+          yield* TestClock.adjust("1 hour");
+          assert.deepStrictEqual(recorded.drops, [shop]);
         })
       )
   );

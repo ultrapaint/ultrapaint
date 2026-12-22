@@ -60,6 +60,7 @@ import { Segmented } from "../components/segmented.tsx";
 import { platform } from "../platform.ts";
 import { api } from "../state/connection.ts";
 import { reportError, useProject } from "../state/project.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import {
   type Choice,
   Group,
@@ -665,6 +666,7 @@ const FolderForm = ({
   title,
 }: FolderFormProps & { onDone: () => void }) => {
   const [path, setPath] = useState("");
+  useUnsent(path !== "");
   const [problems, setProblems] = useState<readonly string[]>([]);
   const submit = async () => {
     const folder = path.trim().replace(TRAILING_SLASH_RE, "");
@@ -1113,6 +1115,7 @@ const KeyForm = ({
   server: KeyedReference;
 }) => {
   const [value, setValue] = useState("");
+  useUnsent(value.trim() !== "");
   const [problems, setProblems] = useState<readonly string[]>([]);
   const submit = async () => {
     if (!value.trim()) {
@@ -1827,6 +1830,7 @@ const AddSourceForm = ({
 }) => {
   const [storage, setStorage] = useState<StorageProvider>("folder");
   const [form, setForm] = useState<SourceForm>(EMPTY_FORM);
+  useUnsent(form !== EMPTY_FORM);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const keeping = useKeyKeeping();
   const set: SetField = (field) => (value) =>

@@ -100,7 +100,8 @@ describe("the settings in force", () => {
           );
           assert.notStrictEqual(yield* projectScope, scope);
           assert.strictEqual((yield* running).codeTokens, "auto");
-          assert.isUndefined(yield* undoLabel);
+          // Its undo journal is the project's still: the same files, in the same place (ADR 0005).
+          assert.strictEqual(yield* undoLabel, "Name the title");
         })
     );
 

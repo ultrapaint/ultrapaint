@@ -306,6 +306,21 @@ eachTest(Opened, {
   );
 
   it.effect(
+    "says in its health that it is used while an editor is open on it (ADR 0005)",
+    () =>
+      Effect.gen(function* () {
+        // This test's client is that editor.
+        const { port } = yield* TestEnv;
+        const health = yield* Effect.promise(() =>
+          fetch(`http://127.0.0.1:${port}/api/health`).then(
+            (r) => r.json() as Promise<{ readonly unusedFor?: number }>
+          )
+        );
+        assert.strictEqual(health.unusedFor, 0);
+      })
+  );
+
+  it.effect(
     "counts in its health the agents waiting on the person and the turns ended by how, beside those at work (ADR 0005)",
     () =>
       Effect.gen(function* () {

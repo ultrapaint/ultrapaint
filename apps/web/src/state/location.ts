@@ -405,13 +405,13 @@ export const pagesChanged = () => {
 
 /**
  * Opens the canvas the editor starts on, once the canvases are known: the one the URL names, at
- * the place it names, or the one opened last, or the first, on its home. False when there is
- * nothing to open, or a canvas is open already.
+ * the place it names, or the one opened last, or the first, on its home. The answer is the canvas
+ * opened; null when there is nothing to open, or a canvas is open already.
  */
-export const openStartCanvas = (): boolean => {
+export const openStartCanvas = (): string | null => {
   const { canvases } = useProject.getState();
   if (canvases.length === 0 || useEditor.getState().canvas !== null) {
-    return false;
+    return null;
   }
   const url = readUrl();
   const saved = localStorage.getItem(remembered());
@@ -437,7 +437,7 @@ export const openStartCanvas = (): boolean => {
       : { canvas },
     { keepBoard: url.board !== null }
   );
-  return true;
+  return canvas;
 };
 
 /**

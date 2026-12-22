@@ -11,6 +11,7 @@ import { useBoard } from "../state/board.ts";
 import { setView, zoomToFit } from "../state/camera.ts";
 import { api } from "../state/connection.ts";
 import { useEditor } from "../state/editor.ts";
+import { keepView, viewKept } from "../state/kept-views.ts";
 import { type GoTo, goTo, toPageCanvas } from "../state/location.ts";
 import { usePagePicks } from "../state/page-picks.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -20,9 +21,6 @@ import { startTask } from "./start-thread.ts";
 export const canvasById = (id: string): Canvas | undefined =>
   useProject.getState().canvases.find((c) => c.id === id);
 
-/** Where each canvas was looked at, so going back to one finds it as it was left. */
-const views = new Map<string, { x: number; y: number; zoom: number }>();
-
 /**
  * Opens a canvas the way the list does: at the view it was left at, or fitted to what is on it
  * the first time, as Figma keeps a view per page.
@@ -30,13 +28,10 @@ const views = new Map<string, { x: number; y: number; zoom: number }>();
 const showCanvas = async (id: string, at?: Omit<GoTo, "canvas">) => {
   // The canvas asked for is shown: a board view open gives way to it, its camera put back first.
   toPageCanvas();
-  const editor = useEditor.getState();
-  if (editor.canvas !== null) {
-    views.set(editor.canvas, editor.view);
-  }
+  keepView();
   usePagePicks.getState().clear();
   await goTo({ ...at, canvas: id });
-  const kept = views.get(id);
+  const kept = viewKept(id);
   if (kept) {
     setView(kept);
   } else {

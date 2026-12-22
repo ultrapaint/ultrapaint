@@ -51,6 +51,15 @@ or in the project menu of the project open, points the project at its folder aft
 app keeps the project, its tab and its session, and opens it again from there. A project whose folder is not
 there any more offers **Choose folder…** on the screen that says it didn't open.
 
+## Projects you leave open
+
+A tab can stay open as long as you like. When nothing has used a project for a while, the app
+frees its memory: its page goes after five minutes out of sight (thirty for the two you showed
+last), then its server, once no agent works, waits on you or reads its designs from outside. Show
+the tab and it opens where you left it: the canvas, the page, the view, and **Undo**. A message, a
+comment or an answer you have not sent keeps its project loaded. Over SSH only the page
+goes, and a project whose server the app did not start stays as it is.
+
 ## From the command line
 
 `ultrapaint new <folder>` writes a new project without the app: a configuration, a designs
