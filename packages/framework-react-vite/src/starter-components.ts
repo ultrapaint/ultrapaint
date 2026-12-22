@@ -2,9 +2,14 @@
  * The starter's components (ADR 0015): one for each of ultrapaint's system components, by the same
  * name, taking the same props, its parts marked with the system component's `data-slot`s (the root
  * `root`, as a look names it), its variants in a `cva` whose axes and members are the
- * system component's, and on Base UI where the system component is. A system component's slots are parts here: a
- * Dialog's footer is a `DialogFooter` among its children, as the Code tab writes it. Implementing
- * a design then gives each its component file's look, part by part.
+ * system component's, and on ui-sdk where the system component is. A system component's slots are
+ * parts here: a Dialog's footer is a `DialogFooter` among its children, as the Code tab writes it.
+ * Implementing a design then gives each its component file's look, part by part.
+ *
+ * An application installs ui-sdk as it is published, and this workspace patches it
+ * (`patches/@ui-sdk__*`): nothing here uses what the patches add. A part of ui-sdk's keeps its own
+ * `data-slot` over one it is given, so a part the catalogue names otherwise gets its name from the
+ * element it renders (`render={<div data-slot="select-popup" />}`).
  */
 import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
 
@@ -36,7 +41,7 @@ const CHEVRON_ICON = `<svg
 
 /** A popup's surface: a select's, a menu's, a popover's, edged as a dialog and a toast are. */
 const POPUP =
-  "origin-(--transform-origin) rounded-md border bg-popover text-popover-foreground text-sm shadow-lg outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0";
+  "inset-auto origin-(--transform-origin) rounded-md border bg-popover text-popover-foreground text-sm shadow-lg outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0";
 
 /** How a compound component finds its parts among its children. */
 const PARTS = `import { Children, isValidElement, type ReactNode } from "react";
@@ -82,6 +87,14 @@ export function itemsOf(items: readonly Item[] | string): { image?: string; labe
     .map((item) => (typeof item === "string" ? { label: item } : item))
     .filter((item) => item.label !== "");
 }
+`;
+
+/** Where a component puts what opens over the page. */
+const OVERLAY = `/**
+ * Where what opens over the page is rendered: the page's body, not beside its trigger, whose
+ * ancestors' text styles and spacing would reach it. The browser draws it above everything there.
+ */
+export const overlayContainer = () => (typeof document === "undefined" ? undefined : document.body);
 `;
 
 const BUTTON = `import { cva, type VariantProps } from "class-variance-authority";
@@ -225,8 +238,9 @@ function Spinner({
 export { Spinner, spinnerVariants };
 `;
 
-const AVATAR = `import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
+const AVATAR = `import { AvatarFallback, AvatarImage, Avatar as AvatarPrimitive } from "@ui-sdk/react/avatar";
 import { cva, type VariantProps } from "class-variance-authority";
+import type * as React from "react";
 import { cn } from "@/lib/cn";
 
 const avatarVariants = cva(
@@ -252,12 +266,17 @@ function Avatar({
   size = "md",
   src,
   ...props
-}: AvatarPrimitive.Root.Props & VariantProps<typeof avatarVariants> & { fallback?: string; src?: string }) {
+}: Omit<React.ComponentProps<typeof AvatarPrimitive>, "children" | "className"> &
+  VariantProps<typeof avatarVariants> & { className?: string; fallback?: string; src?: string }) {
   return (
-    <AvatarPrimitive.Root className={cn(avatarVariants({ className, size }))} data-slot="root" {...props}>
-      {src ? <AvatarPrimitive.Image className="size-full object-cover" data-slot="avatar-image" src={src} /> : null}
-      <AvatarPrimitive.Fallback data-slot="avatar-fallback">{fallback}</AvatarPrimitive.Fallback>
-    </AvatarPrimitive.Root>
+    <AvatarPrimitive
+      className={cn(avatarVariants({ className, size }))}
+      render={<span data-slot="root" />}
+      {...props}
+    >
+      {src ? <AvatarImage className="size-full object-cover" data-slot="avatar-image" src={src} /> : null}
+      <AvatarFallback data-slot="avatar-fallback">{fallback}</AvatarFallback>
+    </AvatarPrimitive>
   );
 }
 
@@ -328,8 +347,9 @@ function Card({
 export { Card, CardFooter, CardHeader };
 `;
 
-const SEPARATOR = `import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
+const SEPARATOR = `import { Separator as SeparatorPrimitive } from "@ui-sdk/react/separator";
 import { cva, type VariantProps } from "class-variance-authority";
+import type * as React from "react";
 import { cn } from "@/lib/cn";
 
 const separatorVariants = cva("shrink-0 bg-border", {
@@ -349,12 +369,13 @@ function Separator({
   className,
   orientation = "horizontal",
   ...props
-}: SeparatorPrimitive.Props & VariantProps<typeof separatorVariants>) {
+}: Omit<React.ComponentProps<typeof SeparatorPrimitive>, "className" | "orientation"> &
+  VariantProps<typeof separatorVariants> & { className?: string }) {
   return (
     <SeparatorPrimitive
       className={cn(separatorVariants({ className, orientation }))}
-      data-slot="root"
       orientation={orientation ?? "horizontal"}
+      render={<div data-slot="root" />}
       {...props}
     />
   );
@@ -464,23 +485,31 @@ function Textarea({
 export { Textarea };
 `;
 
-const CHECKBOX = `import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+const CHECKBOX = `import { CheckboxIndicator, Checkbox as CheckboxPrimitive } from "@ui-sdk/react/checkbox";
+import type * as React from "react";
 import { cn } from "@/lib/cn";
 
 /** A box that is ticked or not, with its label. */
-function Checkbox({ className, label, ...props }: CheckboxPrimitive.Root.Props & { label?: string }) {
+function Checkbox({
+  className,
+  label,
+  ...props
+}: Omit<React.ComponentProps<typeof CheckboxPrimitive>, "children" | "className"> & {
+  className?: string;
+  label?: string;
+}) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's control, inside the label, is a button with its role.
+    // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a button with its role.
     <label className={cn("inline-flex cursor-pointer items-center gap-2 text-sm", className)} data-slot="root">
-      <CheckboxPrimitive.Root
-        className="inline-grid size-4 shrink-0 place-items-center rounded-[0.25rem] border border-input bg-transparent text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+      <CheckboxPrimitive
+        className="inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-[0.25rem] border border-input bg-transparent text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
         data-slot="checkbox"
         {...props}
       >
-        <CheckboxPrimitive.Indicator className="flex" data-slot="checkbox-indicator">
+        <CheckboxIndicator className="flex" data-slot="checkbox-indicator">
           ${CHECK_ICON}
-        </CheckboxPrimitive.Indicator>
-      </CheckboxPrimitive.Root>
+        </CheckboxIndicator>
+      </CheckboxPrimitive>
       {label ? <span data-slot="field-label">{label}</span> : null}
     </label>
   );
@@ -489,24 +518,32 @@ function Checkbox({ className, label, ...props }: CheckboxPrimitive.Root.Props &
 export { Checkbox };
 `;
 
-const SWITCH = `import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+const SWITCH = `import { Switch as SwitchPrimitive, SwitchThumb } from "@ui-sdk/react/switch";
+import type * as React from "react";
 import { cn } from "@/lib/cn";
 
 /** A switch that is on or off, with its label. */
-function Switch({ className, label, ...props }: SwitchPrimitive.Root.Props & { label?: string }) {
+function Switch({
+  className,
+  label,
+  ...props
+}: Omit<React.ComponentProps<typeof SwitchPrimitive>, "children" | "className"> & {
+  className?: string;
+  label?: string;
+}) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's control, inside the label, is a button with its role.
+    // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a button with its role.
     <label className={cn("inline-flex cursor-pointer items-center gap-2 text-sm", className)} data-slot="root">
-      <SwitchPrimitive.Root
-        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+      <SwitchPrimitive
+        className="relative inline-flex cursor-pointer h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
         data-slot="switch"
         {...props}
       >
-        <SwitchPrimitive.Thumb
+        <SwitchThumb
           className="block size-4 rounded-full bg-background shadow-sm transition-transform data-checked:translate-x-4"
           data-slot="switch-thumb"
         />
-      </SwitchPrimitive.Root>
+      </SwitchPrimitive>
       {label ? <span data-slot="field-label">{label}</span> : null}
     </label>
   );
@@ -515,8 +552,7 @@ function Switch({ className, label, ...props }: SwitchPrimitive.Root.Props & { l
 export { Switch };
 `;
 
-const RADIO_GROUP = `import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
+const RADIO_GROUP = `import { Radio, RadioGroup as RadioGroupPrimitive, RadioIndicator } from "@ui-sdk/react/radio";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
@@ -559,24 +595,24 @@ function RadioGroup({
           {label}
         </span>
       ) : null}
-      <RadioGroupPrimitive<string>
+      <RadioGroupPrimitive
         aria-labelledby={label ? labelId : undefined}
         className={radioGroupVariants({ orientation })}
         data-slot="radio-group"
         defaultValue={value}
         disabled={disabled}
-        onValueChange={(next) => onValueChange?.(next)}
+        onValueChange={(next) => next !== null && onValueChange?.(next)}
       >
         {itemsOf(items).map((item) => (
-          // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's radio, inside the label, is a span with its role and an input.
+          // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's radio, inside the label, is a button with its role.
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm" data-slot="radio-item" key={item.label}>
-            <RadioPrimitive.Root
-              className="inline-grid size-4 shrink-0 place-items-center rounded-full border border-input bg-transparent outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+            <Radio
+              className="inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-full border border-input bg-transparent outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
               data-slot="radio"
               value={item.label}
             >
-              <RadioPrimitive.Indicator className="block size-2 rounded-full bg-primary" data-slot="radio-indicator" />
-            </RadioPrimitive.Root>
+              <RadioIndicator className="block size-2 rounded-full bg-primary" data-slot="radio-indicator" />
+            </Radio>
             <span className={cn("text-foreground", disabled && "opacity-50")} data-slot="radio-label">
               {item.label}
             </span>
@@ -590,59 +626,85 @@ function RadioGroup({
 export { RadioGroup, radioGroupVariants };
 `;
 
-const TABS = `import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import type * as React from "react";
+const TABS = `import { TabsIndicator, TabsList, TabsPanel, Tabs as TabsPrimitive, TabsTab } from "@ui-sdk/react/tabs";
+import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
 import { type Item, itemsOf } from "@/lib/items";
 
-/** Tabs, one panel at a time: the children are the selected tab's panel. */
+/** Tabs, one panel at a time: the children are the selected tab's panel, which \`onValueChange\` says. */
 function Tabs({
   children,
   className,
   items = [],
+  onValueChange,
   value,
 }: {
-  children?: React.ReactNode;
+  children?: ReactNode;
   className?: string;
   items?: readonly Item[] | string;
+  onValueChange?: (value: string) => void;
+  /** The tab it starts on; the first when not given. */
   value?: string;
 }) {
   const labels = itemsOf(items).map((item) => item.label);
-  const selected = value ?? labels[0];
+  const [selected, setSelected] = useState(value ?? labels[0]);
   return (
-    <TabsPrimitive.Root className={cn("flex flex-col gap-4", className)} data-slot="root" defaultValue={selected}>
-      <TabsPrimitive.List className="relative flex gap-1 border-b" data-slot="tabs-list">
+    <TabsPrimitive
+      activation="manual"
+      className={cn("flex flex-col gap-4", className)}
+      onValueChange={(next) => {
+        if (next !== null) {
+          setSelected(next);
+          onValueChange?.(next);
+        }
+      }}
+      render={<div data-slot="root" />}
+      value={selected}
+    >
+      <TabsList className="relative flex gap-1 border-b" data-slot="tabs-list">
         {labels.map((label) => (
-          <TabsPrimitive.Tab
-            className="cursor-pointer px-3 py-2 font-medium text-muted-foreground text-sm outline-none hover:text-foreground data-active:text-foreground"
-            data-slot="tab"
+          <TabsTab
+            className="cursor-pointer px-3 py-2 font-medium text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:text-foreground data-selected:text-foreground"
             key={label}
+            render={<button data-slot="tab" type="button" />}
             value={label}
           >
             {label}
-          </TabsPrimitive.Tab>
+          </TabsTab>
         ))}
-        <TabsPrimitive.Indicator
+        <TabsIndicator
           className="absolute bottom-[-1px] left-(--active-tab-left) h-0.5 w-(--active-tab-width) bg-primary transition-[left,width]"
           data-slot="tabs-indicator"
         />
-      </TabsPrimitive.List>
-      <TabsPrimitive.Panel className="flex flex-col gap-3" data-slot="tab-panel" value={selected}>
+      </TabsList>
+      <TabsPanel className="flex flex-col gap-3" render={<div data-slot="tab-panel" />} value={selected}>
         {children}
-      </TabsPrimitive.Panel>
-    </TabsPrimitive.Root>
+      </TabsPanel>
+    </TabsPrimitive>
   );
 }
 
 export { Tabs };
 `;
 
-const SELECT = `import { Select as SelectPrimitive } from "@base-ui/react/select";
+const SELECT = `import {
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectLabel,
+  SelectList,
+  Select as SelectPrimitive,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
 import { cn } from "@/lib/cn";
 import { type Item, itemsOf } from "@/lib/items";
+import { overlayContainer } from "@/lib/overlay";
 
 /** A choice of one among a list, which opens below its trigger. */
 function Select({
+  "aria-label": ariaLabel,
   className,
   disabled,
   items = [],
@@ -652,6 +714,8 @@ function Select({
   placeholder = "Choose…",
   value,
 }: {
+  /** What a select with no \`label\` is called; its placeholder when not given. */
+  "aria-label"?: string;
   className?: string;
   disabled?: boolean;
   items?: readonly Item[] | string;
@@ -663,67 +727,78 @@ function Select({
 }) {
   const options = itemsOf(items);
   return (
-    <SelectPrimitive.Root
+    <SelectPrimitive
+      container={overlayContainer()}
       defaultOpen={open}
       defaultValue={value ?? null}
       disabled={disabled}
       items={options.map((option) => ({ label: option.label, value: option.label }))}
-      onValueChange={onValueChange}
+      onValueChange={(next) => onValueChange?.(next)}
     >
       <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
         {label ? (
-          <SelectPrimitive.Label className="font-medium text-foreground text-sm leading-tight" data-slot="field-label">
+          <SelectLabel
+            className="font-medium text-foreground text-sm leading-tight"
+            render={<div data-slot="field-label" />}
+          >
             {label}
-          </SelectPrimitive.Label>
+          </SelectLabel>
         ) : null}
-        <SelectPrimitive.Trigger
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-popup-open:border-ring"
+        <SelectTrigger
+          aria-label={label ? undefined : (ariaLabel ?? placeholder)}
+          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-open:border-ring data-disabled:opacity-50"
           data-slot="select-trigger"
         >
-          <SelectPrimitive.Value
+          <SelectValue
             className="truncate data-placeholder:text-muted-foreground"
             data-slot="select-value"
             placeholder={placeholder}
           />
-          <SelectPrimitive.Icon className="flex text-muted-foreground" data-slot="select-icon">
+          <span aria-hidden="true" className="flex text-muted-foreground" data-slot="select-icon">
             ${CHEVRON_ICON}
-          </SelectPrimitive.Icon>
-        </SelectPrimitive.Trigger>
+          </span>
+        </SelectTrigger>
       </div>
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Positioner alignItemWithTrigger={false} className="z-50 outline-none" sideOffset={6}>
-          <SelectPrimitive.Popup
-            className="${POPUP} max-h-(--available-height) min-w-(--anchor-width) overflow-auto p-1"
-            data-slot="select-popup"
-          >
-            <SelectPrimitive.List>
-              {options.map((option) => (
-                <SelectPrimitive.Item
-                  className="relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pr-2 pl-7 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                  data-slot="select-item"
-                  key={option.label}
-                  value={option.label}
-                >
-                  <SelectPrimitive.ItemIndicator className="absolute left-2 flex" data-slot="select-item-indicator">
-                    ${CHECK_ICON}
-                  </SelectPrimitive.ItemIndicator>
-                  <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                </SelectPrimitive.Item>
-              ))}
-            </SelectPrimitive.List>
-          </SelectPrimitive.Popup>
-        </SelectPrimitive.Positioner>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
+      <SelectContent
+        align="center"
+        alignItemWithTrigger={false}
+        className="${POPUP} max-h-(--available-height) w-max min-w-(--anchor-width) max-w-(--available-width) overflow-auto p-1"
+        render={<div data-slot="select-popup" />}
+        sideOffset={6}
+      >
+        <SelectList>
+          {options.map((option) => (
+            <SelectItem
+              className="relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pr-2 pl-7 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+              data-slot="select-item"
+              key={option.label}
+              value={option.label}
+            >
+              <SelectItemIndicator className="absolute left-2 flex" data-slot="select-item-indicator">
+                ${CHECK_ICON}
+              </SelectItemIndicator>
+              <SelectItemText>{option.label}</SelectItemText>
+            </SelectItem>
+          ))}
+        </SelectList>
+      </SelectContent>
+    </SelectPrimitive>
   );
 }
 
 export { Select };
 `;
 
-const MENU = `import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+const MENU = `import {
+  MenuContent,
+  MenuItem,
+  Menu as MenuPrimitive,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
 import type * as React from "react";
 import { type Item, itemsOf } from "@/lib/items";
+import { overlayContainer } from "@/lib/overlay";
 
 /** A menu of actions, opened by its trigger: the children. An item \`-\` is a separator. */
 function Menu({
@@ -740,45 +815,49 @@ function Menu({
   open?: boolean;
 }) {
   return (
-    <MenuPrimitive.Root defaultOpen={open}>
-      <MenuPrimitive.Trigger
-        className="inline-flex items-center gap-2"
-        data-slot="root"
-        nativeButton={false}
-        render={<span />}
-      >
+    <MenuPrimitive container={overlayContainer()} defaultOpen={open}>
+      <MenuTrigger className="inline-flex items-center gap-2" render={<span data-slot="root" />}>
         {children}
-      </MenuPrimitive.Trigger>
-      <MenuPrimitive.Portal>
-        <MenuPrimitive.Positioner align={align} className="z-50 outline-none" sideOffset={6}>
-          <MenuPrimitive.Popup className="${POPUP} min-w-40 p-1" data-slot="menu-popup">
-            {itemsOf(items).map(({ label }, at) =>
-              label === "-" ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name.
-                <MenuPrimitive.Separator className="-mx-1 my-1 h-px bg-border" data-slot="menu-separator" key={\`-\${at}\`} />
-              ) : (
-                <MenuPrimitive.Item
-                  className="flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                  data-slot="menu-item"
-                  key={label}
-                  onClick={() => onSelect?.(label)}
-                >
-                  {label}
-                </MenuPrimitive.Item>
-              )
-            )}
-          </MenuPrimitive.Popup>
-        </MenuPrimitive.Positioner>
-      </MenuPrimitive.Portal>
-    </MenuPrimitive.Root>
+      </MenuTrigger>
+      <MenuContent
+        align={align}
+        className="${POPUP} max-h-(--available-height) w-max min-w-40 max-w-(--available-width) overflow-auto p-1"
+        render={<div data-slot="menu-popup" />}
+        sideOffset={6}
+      >
+        {itemsOf(items).map(({ label }, at) =>
+          label === "-" ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name.
+            <MenuSeparator className="-mx-1 my-1 h-px bg-border" data-slot="menu-separator" key={\`-\${at}\`} />
+          ) : (
+            <MenuItem
+              className="flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+              data-slot="menu-item"
+              key={label}
+              onSelect={() => {
+                onSelect?.(label);
+              }}
+            >
+              {label}
+            </MenuItem>
+          )
+        )}
+      </MenuContent>
+    </MenuPrimitive>
   );
 }
 
 export { Menu };
 `;
 
-const POPOVER = `import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+const POPOVER = `import {
+  PopoverContent,
+  Popover as PopoverPrimitive,
+  PopoverTitle,
+  PopoverTrigger as PopoverTriggerPrimitive,
+} from "@ui-sdk/react/popover";
 import type * as React from "react";
+import { overlayContainer } from "@/lib/overlay";
 import { part, split } from "@/lib/parts";
 
 /** What opens a popover. */
@@ -801,40 +880,38 @@ function Popover({
 }) {
   const [content, trigger] = split(children, PopoverTrigger);
   return (
-    <PopoverPrimitive.Root defaultOpen={open}>
-      <PopoverPrimitive.Trigger
-        className="inline-flex items-center gap-2"
-        data-slot="trigger"
-        nativeButton={false}
-        render={<span />}
-      >
+    <PopoverPrimitive container={overlayContainer()} defaultOpen={open} modal={false}>
+      <PopoverTriggerPrimitive className="inline-flex items-center gap-2" render={<span data-slot="trigger" />}>
         {trigger}
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Positioner className="z-50 outline-none" side={side} sideOffset={8}>
-          <PopoverPrimitive.Popup className="${POPUP} w-72 p-4" data-slot="popover">
-            {title ? (
-              <PopoverPrimitive.Title className="mb-2 font-semibold text-[0.9375rem]" data-slot="popover-title">
-                {title}
-              </PopoverPrimitive.Title>
-            ) : null}
-            <div className="flex flex-col gap-2" data-slot="popover-content">
-              {content}
-            </div>
-          </PopoverPrimitive.Popup>
-        </PopoverPrimitive.Positioner>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+      </PopoverTriggerPrimitive>
+      <PopoverContent
+        align="center"
+        className="${POPUP} w-72 p-4"
+        render={<div data-slot="popover" />}
+        side={side}
+        sideOffset={8}
+      >
+        {title ? (
+          <PopoverTitle className="mb-2 font-semibold text-[0.9375rem]" data-slot="popover-title">
+            {title}
+          </PopoverTitle>
+        ) : null}
+        <div className="flex flex-col gap-2" data-slot="popover-content">
+          {content}
+        </div>
+      </PopoverContent>
+    </PopoverPrimitive>
   );
 }
 
 export { Popover, PopoverTrigger };
 `;
 
-const TOOLTIP = `import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+const TOOLTIP = `import { TooltipContent, Tooltip as TooltipPrimitive, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import type * as React from "react";
+import { overlayContainer } from "@/lib/overlay";
 
-/** A hint that shows when its trigger, the children, is hovered or focused. */
+/** A hint that shows when its trigger, the children, is hovered or focused, and names them as a group. */
 function Tooltip({
   children,
   content,
@@ -847,32 +924,38 @@ function Tooltip({
   side?: "top" | "bottom" | "left" | "right";
 }) {
   return (
-    <TooltipPrimitive.Provider delay={300}>
-      <TooltipPrimitive.Root defaultOpen={open}>
-        <TooltipPrimitive.Trigger className="inline-flex items-center gap-2" data-slot="root" render={<span />}>
-          {children}
-        </TooltipPrimitive.Trigger>
-        <TooltipPrimitive.Portal>
-          <TooltipPrimitive.Positioner className="z-50" side={side} sideOffset={8}>
-            <TooltipPrimitive.Popup
-              className="max-w-64 origin-(--transform-origin) rounded-sm bg-primary px-2.5 py-1.5 text-primary-foreground text-xs leading-snug transition-[opacity,scale] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
-              data-slot="tooltip"
-            >
-              {content}
-            </TooltipPrimitive.Popup>
-          </TooltipPrimitive.Positioner>
-        </TooltipPrimitive.Portal>
-      </TooltipPrimitive.Root>
-    </TooltipPrimitive.Provider>
+    <TooltipPrimitive container={overlayContainer()} defaultOpen={open} delay={300} type="label">
+      <TooltipTrigger className="inline-flex items-center gap-2" render={<span data-slot="root" role="group" />}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent
+        align="center"
+        className="inset-auto w-max max-w-64 origin-(--transform-origin) rounded-sm bg-primary px-2.5 py-1.5 text-primary-foreground text-xs leading-snug transition-[opacity,scale] duration-100 data-ending-style:scale-95 data-starting-style:scale-95 data-ending-style:opacity-0 data-starting-style:opacity-0"
+        render={<div data-slot="tooltip" />}
+        side={side}
+        sideOffset={8}
+      >
+        {content}
+      </TooltipContent>
+    </TooltipPrimitive>
   );
 }
 
 export { Tooltip };
 `;
 
-const DIALOG = `import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+const DIALOG = `import {
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  Dialog as DialogPrimitive,
+  DialogTitle,
+  DialogTrigger as DialogTriggerPrimitive,
+} from "@ui-sdk/react/dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
+import { overlayContainer } from "@/lib/overlay";
 import { part, split } from "@/lib/parts";
 
 /** What opens the dialog. */
@@ -883,7 +966,7 @@ const DialogHeader = part("DialogHeader");
 const DialogFooter = part("DialogFooter");
 
 const dialogVariants = cva(
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-auto rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-b-0",
+  "fixed inset-auto top-1/2 left-1/2 flex max-h-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-auto rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-b-0",
   {
     defaultVariants: {
       size: "md",
@@ -916,65 +999,58 @@ function Dialog({
 }) {
   const [content, trigger, header, footer] = split(children, DialogTrigger, DialogHeader, DialogFooter);
   return (
-    <DialogPrimitive.Root defaultOpen={open}>
+    <DialogPrimitive container={overlayContainer()} defaultOpen={open}>
       {trigger.length > 0 ? (
-        <DialogPrimitive.Trigger
-          className="inline-flex items-center gap-2"
-          data-slot="trigger"
-          nativeButton={false}
-          render={<span />}
-        >
+        <DialogTriggerPrimitive className="inline-flex items-center gap-2" render={<span data-slot="trigger" />}>
           {trigger}
-        </DialogPrimitive.Trigger>
+        </DialogTriggerPrimitive>
       ) : null}
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop
-          className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
-          data-slot="dialog-backdrop"
-        />
-        <DialogPrimitive.Popup className={dialogVariants({ size })} data-slot="dialog">
-          {header.length > 0 || title || description ? (
-            <div className="flex flex-col gap-2 pr-6" data-slot="dialog-header">
-              {header.length > 0 ? (
-                header
-              ) : (
-                <>
-                  {title ? (
-                    <DialogPrimitive.Title className="font-semibold text-lg leading-snug" data-slot="dialog-title">
-                      {title}
-                    </DialogPrimitive.Title>
-                  ) : null}
-                  {description ? (
-                    <DialogPrimitive.Description className="text-muted-foreground text-sm" data-slot="dialog-description">
-                      {description}
-                    </DialogPrimitive.Description>
-                  ) : null}
-                </>
-              )}
-            </div>
-          ) : null}
-          {content.length > 0 ? (
-            <div className="flex flex-col gap-3" data-slot="dialog-content">
-              {content}
-            </div>
-          ) : null}
-          {footer.length > 0 ? (
-            <div className="flex justify-end gap-2 max-sm:flex-col-reverse" data-slot="dialog-footer">
-              {footer}
-            </div>
-          ) : null}
-          <DialogPrimitive.Close
-            aria-label="Close"
-            className="absolute top-4 right-4 grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            data-slot="dialog-close"
-          >
-            <svg aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Popup>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+      <DialogBackdrop
+        className="fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
+        data-slot="dialog-backdrop"
+      />
+      <DialogContent className={dialogVariants({ size })} render={<div data-slot="dialog" />}>
+        {header.length > 0 || title || description ? (
+          <div className="flex flex-col gap-2 pr-6" data-slot="dialog-header">
+            {header.length > 0 ? (
+              header
+            ) : (
+              <>
+                {title ? (
+                  <DialogTitle className="font-semibold text-lg leading-snug" data-slot="dialog-title">
+                    {title}
+                  </DialogTitle>
+                ) : null}
+                {description ? (
+                  <DialogDescription className="text-muted-foreground text-sm" data-slot="dialog-description">
+                    {description}
+                  </DialogDescription>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+        {content.length > 0 ? (
+          <div className="flex flex-col gap-3" data-slot="dialog-content">
+            {content}
+          </div>
+        ) : null}
+        {footer.length > 0 ? (
+          <div className="flex justify-end gap-2 max-sm:flex-col-reverse" data-slot="dialog-footer">
+            {footer}
+          </div>
+        ) : null}
+        <DialogClose
+          aria-label="Close"
+          className="absolute top-4 right-4 grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          data-slot="dialog-close"
+        >
+          <svg aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </DialogClose>
+      </DialogContent>
+    </DialogPrimitive>
   );
 }
 
@@ -1073,6 +1149,7 @@ export const STARTER_COMPONENTS: Readonly<Record<string, string>> = {
     ])
   ),
   "lib/items.ts": ITEMS,
+  "lib/overlay.ts": OVERLAY,
   "lib/parts.ts": PARTS,
 };
 

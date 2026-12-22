@@ -1,0 +1,275 @@
+// @vitest-environment happy-dom
+/**
+ * The starter's components as the application runs them: `vitest.config.ts` serves the sources the
+ * scaffold writes under `./.starter/`. What each imports and marks is read in `scaffold.test.ts`.
+ */
+import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
+import { SYSTEM_COMPONENTS } from "@ultrapaint/system-components/catalogue";
+import {
+  press,
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
+import {
+  act,
+  type ComponentType,
+  createElement,
+  type ReactNode,
+  StrictMode,
+} from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type Parts = Readonly<
+  Record<
+    string,
+    ComponentType<Record<string, unknown> & { children?: ReactNode }>
+  >
+>;
+
+let root: Root;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(async () => {
+  act(() => root.unmount());
+  await settled();
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** A starter component and its parts, from the source the scaffold writes. */
+const partsOf = (name: string): Promise<Parts> =>
+  import(
+    /* @vite-ignore */ `./.starter/components/ui/${applicationFileOf(name)}`
+  );
+
+/** Draws a starter component with `props`; `parts` puts its parts among its children. */
+const draw = async (
+  name: string,
+  props: Record<string, unknown> = {},
+  children: (parts: Parts) => ReactNode = () => "Content"
+) => {
+  const parts = await partsOf(name);
+  const View = parts[name];
+  if (!View) {
+    throw new Error(`the starter has no ${name}`);
+  }
+  act(() => {
+    root.render(
+      createElement(
+        StrictMode,
+        null,
+        createElement(View, props, children(parts))
+      )
+    );
+  });
+  await settled();
+};
+
+const part = (slot: string) =>
+  document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+const isOpen = (slot: string) => part(slot)?.hasAttribute("data-open") === true;
+
+/** Children whose first is the part called `name`, to press. */
+const withTrigger = (name: string) => (parts: Parts) => [
+  createElement(parts[name] ?? "i", { key: "trigger" }, "Open"),
+  "Content",
+];
+
+/** What a press opens: where it is pressed, what opens, and what it is drawn with. */
+const PRESSED = [
+  {
+    children: () => "Open",
+    name: "Menu",
+    popup: "menu-popup",
+    pressed: "root",
+    props: { items: ["Edit", "-", "Delete"] },
+  },
+  {
+    children: withTrigger("PopoverTrigger"),
+    name: "Popover",
+    popup: "popover",
+    pressed: "trigger",
+    props: { title: "Title" },
+  },
+  {
+    children: () => null,
+    name: "Select",
+    popup: "select-popup",
+    pressed: "select-trigger",
+    props: { items: ["One", "Two"], label: "Label" },
+  },
+  {
+    children: withTrigger("DialogTrigger"),
+    name: "Dialog",
+    popup: "dialog",
+    pressed: "trigger",
+    props: { description: "Description", title: "Title" },
+  },
+] as const;
+
+/** The parts ui-sdk needs that no look styles. */
+const UNSTYLED = new Set(["select-item-text", "select-list"]);
+/** The parts a component draws only for what the test below does not give it. */
+const OPTIONAL = new Set([
+  "avatar-image",
+  "button-spinner",
+  "card-description",
+  "card-footer",
+  "card-header",
+  "card-title",
+  "dialog-footer",
+  "input-icon",
+  "toast-description",
+]);
+
+describe("the starter's components", () => {
+  it.each(
+    SYSTEM_COMPONENTS.map((c) => [c.name, c.slots.map((s) => s.name)] as const)
+  )(
+    "%s is drawn with its parts named as the system component's, open as at rest",
+    async (name, slots) => {
+      const popup = PRESSED.find((p) => p.name === name);
+      await draw(
+        name,
+        {
+          checked: name === "Checkbox" || name === "Switch" || undefined,
+          content: name === "Tooltip" ? "Content" : undefined,
+          items: ["One", "Two"],
+          label: "Label",
+          open: true,
+          value: "One",
+          ...popup?.props,
+        },
+        popup?.children
+      );
+      const drawn = [...document.querySelectorAll("[data-slot]")];
+      const named = drawn.map((el) => el.getAttribute("data-slot") ?? "");
+      expect(
+        slots.filter((slot) => !(named.includes(slot) || OPTIONAL.has(slot)))
+      ).toEqual([]);
+      // ui-sdk adds the form's own fields, hidden, under names of its own.
+      const seen = drawn
+        .filter((el) => el.getAttribute("aria-hidden") !== "true")
+        .map((el) => el.getAttribute("data-slot") ?? "");
+      expect(
+        seen.filter((slot) => !(slots.includes(slot) || UNSTYLED.has(slot)))
+      ).toEqual([]);
+    }
+  );
+
+  it.each(PRESSED)(
+    "$name opens by a press on its trigger and closes by Escape, the focus back on it",
+    async ({ children, name, popup, pressed, props }) => {
+      await draw(name, props, children);
+      expect(isOpen(popup)).toBe(false);
+      await press(part(pressed));
+      expect(isOpen(popup)).toBe(true);
+      // On the page itself, out of whatever holds the trigger.
+      expect(
+        part(popup)?.closest("body > div")?.contains(part(pressed))
+      ).not.toBe(true);
+      await pressKey("Escape");
+      expect(isOpen(popup)).toBe(false);
+      expect(document.activeElement).toBe(part(pressed));
+    }
+  );
+
+  it("Tooltip opens when the focus reaches what it is on, and names it", async () => {
+    await draw("Tooltip", { content: "Saves the file" }, () =>
+      createElement("button", { type: "button" }, "Save")
+    );
+    expect(isOpen("tooltip")).toBe(false);
+    await pressKey("Tab");
+    act(() => document.querySelector("button")?.focus());
+    await settled();
+    expect(isOpen("tooltip")).toBe(true);
+    expect(part("root")?.getAttribute("aria-labelledby")).toBe(
+      part("tooltip")?.id
+    );
+    await pressKey("Escape");
+    expect(isOpen("tooltip")).toBe(false);
+  });
+
+  it.each([
+    { name: "Checkbox", of: "checkbox", props: { label: "Label" } },
+    { name: "Switch", of: "switch", props: { label: "Label" } },
+    {
+      name: "RadioGroup",
+      of: "radio",
+      props: { items: ["One", "Two"], label: "Label" },
+    },
+  ])(
+    "$name is ticked once by a press on its label",
+    async ({ name, of, props }) => {
+      const onValueChange = vi.fn<() => void>();
+      await draw(
+        name,
+        name === "RadioGroup"
+          ? { ...props, onValueChange }
+          : { ...props, onCheckedChange: onValueChange },
+        () => null
+      );
+      expect(part(of)?.hasAttribute("data-checked")).toBe(false);
+      await press(part(name === "RadioGroup" ? "radio-label" : "field-label"));
+      expect(part(of)?.hasAttribute("data-checked")).toBe(true);
+      expect(onValueChange).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("Tabs shows a tab's panel by a press on the tab, not when the arrows reach it", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw("Tabs", { items: ["One", "Two"], onValueChange });
+    const selected = () =>
+      document.querySelector('[data-slot="tab"][data-selected]')?.textContent;
+    const [one, two] =
+      document.querySelectorAll<HTMLElement>('[data-slot="tab"]');
+    act(() => one?.focus());
+    await pressKey("ArrowRight");
+    expect(document.activeElement).toBe(two);
+    expect(selected()).toBe("One");
+    await press(two ?? null);
+    expect(selected()).toBe("Two");
+    // The children are whichever tab's panel is picked: the application changes them as it is told.
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("Two");
+    expect(part("tab-panel")?.hidden).toBe(false);
+    expect(part("tab-panel")?.textContent).toBe("Content");
+    expect(part("tab-panel")?.getAttribute("aria-labelledby")).toBe(two?.id);
+  });
+
+  it("Select is named by its placeholder where it has no label", async () => {
+    await draw("Select", { items: ["One", "Two"] }, () => null);
+    expect(part("select-trigger")?.getAttribute("aria-label")).toBe("Choose…");
+  });
+
+  it("Select shows and says what was picked in it, and closes", async () => {
+    const onValueChange = vi.fn<(value: string | null) => void>();
+    await draw("Select", { items: ["One", "Two"], onValueChange }, () => null);
+    await press(part("select-trigger"));
+    await press(
+      document.querySelectorAll('[data-slot="select-item"]')[1] ?? null
+    );
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("Two");
+    expect(part("select-value")?.textContent).toBe("Two");
+    expect(isOpen("select-popup")).toBe(false);
+  });
+
+  it("Menu says what was picked in it, and closes", async () => {
+    const onSelect = vi.fn<(item: string) => void>();
+    await draw(
+      "Menu",
+      { items: ["Edit", "-", "Delete"], onSelect },
+      () => "Open"
+    );
+    await press(part("root"));
+    await press(
+      document.querySelectorAll('[data-slot="menu-item"]')[1] ?? null
+    );
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("Delete");
+    expect(isOpen("menu-popup")).toBe(false);
+  });
+});

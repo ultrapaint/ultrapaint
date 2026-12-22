@@ -852,6 +852,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`componentTakesChildren`): a node inserted or dropped into an instance fills that slot. The
   application's file and part names for a component are `applicationFileOf` and
   `applicationNameOf`, which the Code tab and the starter application share.
+- **Starter component**: a component of the starter application (`ultrapaint new --template
+  starter`; framework-react-vite's `starter-components.ts`): the application's own counterpart of
+  one system component, with its name, props, parts and variant axes, on ui-sdk where that is (ADR
+  0015).
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
   0015): Button, Input, Select, Menu, Popover, Tooltip, Dialog, Toast and the rest, on
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`

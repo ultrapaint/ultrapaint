@@ -65,8 +65,8 @@ goes, and a project whose server the app did not start stays as it is.
 `ultrapaint new <folder>` writes a new project without the app: a configuration, a designs
 directory and, with `--code app` (the default) or `--code root`, an application to design with
 (`--code none` for designs only). `--template starter` gives it a component for each system
-component; `--template blank` (the default) none. `--git` turns writing to git on, with
-`git init` and a first commit.
+component, those that need a library on ui-sdk; `--template blank` (the default) none. `--git`
+turns writing to git on, with `git init` and a first commit.
 
 ```bash
 ultrapaint new ~/Ultrapaint/Acme --template starter --code app --git

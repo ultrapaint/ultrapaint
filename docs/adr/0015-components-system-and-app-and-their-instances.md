@@ -189,3 +189,11 @@ adds and keeping a removed member while code uses it. On an app component it wri
 application component with a prop per property and children or a named prop per slot; each field
 some instance overrides becomes a prop too, so a component can gain props in code its file never
 declared (ADR 0017).
+
+The starter application (`ultrapaint new --template starter`) begins with a **starter component** for
+each system component: the same name, props, parts (`data-slot`) and variant axes, on ui-sdk where
+the system component is (`packages/framework-react-vite/src/starter-components.ts`). It installs
+ui-sdk at the exact release the editor runs on, as published, so a starter component uses none of
+the props this workspace's patches add, and a test refuses them. A new system component comes with
+its starter component; the package's tests ask for it. An application keeps the library it was
+generated on.

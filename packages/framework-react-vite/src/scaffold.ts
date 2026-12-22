@@ -1,7 +1,7 @@
 /**
  * A new application for a repository that has none (ADR 0013): Vite, React, TypeScript and
  * Tailwind v4, with a component for each of ultrapaint's system components (`starter-components.ts`,
- * ADR 0015): the same names, props, parts (`data-slot`) and variant axes, on Base UI where the
+ * ADR 0015): the same names, props, parts (`data-slot`) and variant axes, on ui-sdk where the
  * system component is, so a design implemented there maps one to one. The theme's `@theme` starts from
  * the tokens the caller gives (a Figma file's), else from the default look (ADR 0007), so a new
  * application is drawn as a new design is; the components use only the tokens the default look
@@ -58,7 +58,9 @@ const declarations = (tokens: Readonly<Record<string, string>>) =>
 const stylesheet = (tokens: Readonly<Record<string, string>>) => {
   const own = Object.keys(tokens).length > 0;
   const theme = own ? tokens : STARTER_TOKENS;
-  return `@import "tailwindcss";
+  // ui-sdk's layer is declared before Tailwind's, so any class wins over what ui-sdk adds.
+  return `@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -173,12 +175,21 @@ const html = (name: string) => `<!doctype html>
 `;
 
 /**
+ * The ui-sdk the starter's components are written on: the release the editor itself runs on, exactly,
+ * as the workspace's catalog pins it. A test holds the two together.
+ */
+const UI_SDK_VERSION = "0.1.0-beta.26";
+
+/**
  * The versions ultrapaint itself is built and tested with. A blank application leaves out
- * Base UI, which only the starter's components use; it keeps what a component written the
+ * ui-sdk, which only the starter's components use; it keeps what a component written the
  * shadcn way needs, for the first one implemented.
  */
 const dependenciesOf = (template: ScaffoldTemplate) => ({
-  ...(template === "starter" && { "@base-ui/react": "^1.8.0" }),
+  ...(template === "starter" && {
+    "@ui-sdk/core": UI_SDK_VERSION,
+    "@ui-sdk/react": UI_SDK_VERSION,
+  }),
   "class-variance-authority": "^0.7.1",
   clsx: "^2.1.1",
   react: "^19.3.0",
