@@ -1100,9 +1100,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   its case, text wrap and lines, as the inspector's own rows. The section's override mark for them is on its button (ADR 0015).
 - **Layers' tree**: the Layers panel's rows as data (the web's `layer-tree`): what a filter leaves
   of them, their **folds** (the rows flipped from pages open and layers folded, or folded among
-  what a filter finds), the way down to the selection a reveal opens, and where a dragged row
-  lands, as a node-actions `Place`; what it lists, an isolated tree, a board's or the pages
-  (`layerScope`). The panel draws it and forwards its events.
+  what a filter finds), the way down to the selection a reveal opens, and where a row
+  lands, dragged or moved one **step** by a key (up, down, in or out: `stepOf`), as a node-actions
+  `Place`; what it lists, an isolated tree, a board's or the pages (`layerScope`). The panel draws it and forwards its events.
 - **Showing a panel**: one verb a side, which brings a panel put away back and leaves the
   presentation (ADR 0016): `showRightPanel(tab)`, and `showLeftPanel` a tab of the rail's with what
   it is asked to show there, a **request** (a thread and its draft, a file's changes, a node to

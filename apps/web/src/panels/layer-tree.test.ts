@@ -1,8 +1,8 @@
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
 import { describe, expect, it } from "vitest";
+import type { DropPosition } from "../components/ui/row-drag.ts";
 import {
-  type DropPosition,
   dropOf,
   dropPositionAt,
   type Folds,
@@ -11,6 +11,7 @@ import {
   flip,
   isOpenIn,
   type LayerItem,
+  type LayerStep,
   layerScope,
   looseItem,
   NO_FOLDS,
@@ -21,7 +22,7 @@ import {
   pageKey,
   revealed,
   startsPageGroup,
-  treeMove,
+  stepOf,
   type VisibleRow,
   visibleRows,
   withQuery,
@@ -622,62 +623,96 @@ describe("dropping a layer", () => {
   });
 });
 
-describe("walking the tree with the keyboard", () => {
-  const rows: readonly VisibleRow[] = visibleRows(
-    items,
-    openUnless(new Set(["home#footer"]))
-  );
+describe("moving a layer by one step", () => {
+  /** A page: a hero of a title, a card and a box, then a footer; on the canvas two notes. */
+  const card = {
+    component: "Card",
+    from: "@ultrapaint/system",
+    id: "card",
+    type: "instance",
+  } as DesignNode;
+  const stepped: DesignNode = {
+    ...root,
+    children: [
+      column("hero", [text("title", "Welcome"), card, column("box", [])]),
+      column("footer", [text("legal", "All rights reserved"), button("cta")]),
+    ],
+  } as DesignNode;
+  /** The card draws an icon of its own, listed before what the page put in it. */
+  const tree: LayerItem[] = [
+    pageItem(page, stepped, (node) =>
+      node.id === "card" ? [text("icon", "Star")] : []
+    ),
+    looseItem("node:note", { ...text("note", "Remember"), x: 100, y: 200 }),
+    looseItem("node:list", {
+      ...column("list", [text("first", "First")]),
+      x: 400,
+      y: 50,
+    }),
+  ];
+  const holds = (node: DesignNode) =>
+    node.type === "column" || node.id === "card";
+  const step = (key: string, way: LayerStep, onCanvas = true) => {
+    const item = findItem(tree, key) as LayerItem;
+    const to = stepOf(tree, item, way, holds);
+    return to && dropOf(tree, item, to.over, to.position, undefined, onCanvas);
+  };
+  const into = (parent: string, index: number) => ({
+    frame: "home",
+    index,
+    kind: "into",
+    parent,
+  });
 
-  it("goes down and up through the rows that can be seen", () => {
-    expect(treeMove(rows, "home#cta", "ArrowDown")).toEqual({
-      focus: "home#footer",
+  it("goes before the one above it, or after the one below it, among its siblings", () => {
+    expect(step("home#card", "up")).toEqual(into("hero", 0));
+    expect(step("home#card", "down")).toEqual(into("hero", 2));
+    expect(step("home#hero", "down")).toEqual(into("root", 1));
+  });
+
+  it("stays where it is at either end of its siblings", () => {
+    expect(step("home#title", "up")).toBeNull();
+    expect(step("home#box", "down")).toBeNull();
+    expect(step("home#hero", "up")).toBeNull();
+  });
+
+  it("goes into the one above it, after what that holds", () => {
+    expect(step("home#footer", "in")).toEqual(into("hero", 3));
+    // The icon is the card's own, which nothing of the page's can go beside.
+    expect(step("home#box", "in")).toEqual(into("card", 0));
+  });
+
+  it("does not go into one that holds no children, nor with none above it", () => {
+    expect(step("home#card", "in")).toBeNull();
+    expect(step("home#title", "in")).toBeNull();
+  });
+
+  it("goes out of its parent to just after it, but never out of its page", () => {
+    expect(step("home#title", "out")).toEqual(into("root", 1));
+    expect(step("home#hero", "out")).toBeNull();
+  });
+
+  it("goes among the nodes on the canvas, and out onto it from one of them", () => {
+    expect(step("node:note#note", "down")).toEqual({
+      index: 1,
+      kind: "canvas",
     });
-    expect(treeMove(rows, "home#footer", "ArrowDown")).toEqual({
-      focus: "node:note#note",
-    });
-    expect(treeMove(rows, "home#hero", "ArrowUp")).toEqual({
-      focus: pageKey("home"),
+    expect(step("node:list#list", "up")).toEqual({ index: 0, kind: "canvas" });
+    // The page above the first of them is not a node to go past.
+    expect(step("node:note#note", "up")).toBeNull();
+    expect(step("node:list#first", "out")).toEqual({
+      at: { x: 400, y: 90 },
+      index: 2,
+      kind: "canvas",
     });
   });
 
-  it("stops at either end, where Home and End go", () => {
-    expect(treeMove(rows, "node:note#note", "ArrowDown")).toBeNull();
-    expect(treeMove(rows, "home#page", "ArrowUp")).toBeNull();
-    expect(treeMove(rows, "home#title", "Home")).toEqual({
-      focus: "home#page",
-    });
-    expect(treeMove(rows, "home#title", "End")).toEqual({
-      focus: "node:note#note",
-    });
+  it("does not leave the root of a tree listed alone", () => {
+    expect(step("node:list#first", "out", false)).toBeNull();
   });
 
-  it("opens a folded row to the right, then goes into it", () => {
-    expect(treeMove(rows, "home#footer", "ArrowRight")).toEqual({
-      expand: "home#footer",
-    });
-    expect(treeMove(rows, "home#hero", "ArrowRight")).toEqual({
-      focus: "home#title",
-    });
-    expect(treeMove(rows, "home#title", "ArrowRight")).toBeNull();
-  });
-
-  it("folds an open row to the left, else goes up to the row it is under", () => {
-    expect(treeMove(rows, "home#hero", "ArrowLeft")).toEqual({
-      collapse: "home#hero",
-    });
-    expect(treeMove(rows, "home#footer", "ArrowLeft")).toEqual({
-      focus: "home#page",
-    });
-    expect(treeMove(rows, "home#cta", "ArrowLeft")).toEqual({
-      focus: "home#hero",
-    });
-    expect(treeMove(rows, "node:note#note", "ArrowLeft")).toBeNull();
-  });
-
-  it("starts from the first row when the focus is on none", () => {
-    expect(treeMove(rows, "gone#row", "ArrowDown")).toEqual({
-      focus: "home#page",
-    });
-    expect(treeMove(rows, null, "Enter")).toBeNull();
+  it("moves neither a page nor a layer an instance draws of its own", () => {
+    expect(step(pageKey("home"), "down")).toBeNull();
+    expect(step("home#icon", "out")).toBeNull();
   });
 });

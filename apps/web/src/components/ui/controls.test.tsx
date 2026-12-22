@@ -590,6 +590,7 @@ const PARTS: Record<string, Look> = {
     "trigger-menu-input": "bg-muted",
     "trigger-menu-status": "sr-only",
   },
+  "virtual-rows": { "virtual-rows": "relative" },
   waterfall: {
     waterfall: "grid",
     "waterfall-axis": "h-control",
@@ -609,6 +610,7 @@ const PARTS: Record<string, Look> = {
 const OVERLAYS = [
   "alert-dialog",
   "dialog",
+  "inline-edit",
   "overlays",
   "popover",
   "toast",

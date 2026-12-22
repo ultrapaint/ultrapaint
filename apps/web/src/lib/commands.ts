@@ -32,7 +32,7 @@ import {
   vectorEditKey,
 } from "../canvas/vector-edit.ts";
 import { openShortcutSheet } from "../components/shortcut-sheet.tsx";
-import type { LayerItem } from "../panels/layer-tree.ts";
+import type { LayerItem, LayerStep } from "../panels/layer-tree.ts";
 import { shellPlatform } from "../platform.ts";
 import { openActions } from "../state/actions.ts";
 import { useAgents } from "../state/agents.ts";
@@ -133,11 +133,17 @@ export type WindowScope = "always" | "editor" | "canvas";
 /** A row of the Layers panel, which a key is pressed on. */
 export interface LayerRow {
   item: LayerItem;
+  /** Moves its layer past a sibling, into the one above it, or out of its parent. */
+  move: (step: LayerStep) => void;
   rename: () => void;
   /** Selects what it names, Shift adding it to the rest. */
   select: (add: boolean) => void;
-  /** Moves the tree's focus from it, or opens or folds it, by an arrow, Home or End. */
-  walk: (key: string) => void;
+}
+
+/** A canvas in the list of the project's canvases, which a key is pressed on. */
+export interface CanvasRow {
+  open: () => void;
+  rename: () => void;
 }
 
 /**
@@ -145,6 +151,7 @@ export interface LayerRow {
  * focus, and its host says what the key is pressed on (`scopeKeyDown` in `keymap.ts`).
  */
 export interface FocusTargets {
+  canvasRow: CanvasRow;
   layersRow: LayerRow;
 }
 export type FocusScope = keyof FocusTargets;
@@ -155,7 +162,7 @@ interface Bound {
   also?: readonly Keys[];
   /**
    * Its keys are what it acts by and cannot be changed: it reads which of them was pressed (the
-   * arrows walking a tree).
+   * arrows moving a selection), or leaves them to a tree that does.
    */
   fixed?: true;
   group: CommandGroup;
@@ -199,7 +206,7 @@ export type CommandSpec = Bound & {
 export interface FocusBinding<S extends FocusScope> extends Bound {
   keys: readonly Keys[];
   /** As a command's `Run`, on what the key was pressed on. */
-  run: (target: FocusTargets[S], pressed: string) => unknown;
+  run: (target: FocusTargets[S]) => unknown;
   scope: S;
   title: string;
 }
@@ -959,21 +966,45 @@ const rowNode = (row: LayerRow) => {
     : { at: { frame: item.frame, nodeId: item.node.id }, node: item.node };
 };
 
+/** Leaves a key to the tree, which walks and folds its rows itself. */
+const leftToTree = () => false;
+
 /**
  * The keys of what has the focus, by scope. A row of the Layers panel answers them as the WAI-ARIA
- * tree pattern has it: the arrows walk and fold the tree, Enter and Space select, F2 renames;
- * ⇧⌘H and ⇧⌘L hide and lock, as in Figma.
+ * tree pattern has it: the arrows walk and fold the tree, Enter and F2 rename, and ⌘Enter selects,
+ * as Space does where no canvas pans with it. With ⌥ the arrows move the layer itself, and ⇧⌘H
+ * and ⇧⌘L hide and lock it, as in Figma. A canvas in the list of them is renamed and opened by the
+ * same keys, its own Space aside, which is a button's.
  */
 export const focusBindings: {
   readonly [S in FocusScope]: readonly FocusBinding<S>[];
 } = {
+  canvasRow: [
+    {
+      also: ["f2"],
+      group: "Project",
+      id: "canvases:rename",
+      keys: ["enter"],
+      run: (row) => row.rename(),
+      scope: "canvasRow",
+      title: "Rename a canvas in the list",
+    },
+    {
+      group: "Project",
+      id: "canvases:open",
+      keys: ["mod+enter"],
+      run: (row) => row.open(),
+      scope: "canvasRow",
+      title: "Open a canvas in the list",
+    },
+  ],
   layersRow: [
     {
       fixed: true,
       group: "Layers",
       id: "layers:walk",
       keys: ["arrowup", "arrowdown", "home", "end"],
-      run: (row, pressed) => row.walk(pressed),
+      run: leftToTree,
       scope: "layersRow",
       title: "Go to the previous, next, first or last layer",
     },
@@ -982,15 +1013,47 @@ export const focusBindings: {
       group: "Layers",
       id: "layers:fold",
       keys: ["arrowleft", "arrowright"],
-      run: (row, pressed) => row.walk(pressed),
+      run: leftToTree,
       scope: "layersRow",
       title: "Fold or open a layer, or go to its parent or first child",
+    },
+    {
+      group: "Layers",
+      id: "layers:move-up",
+      keys: ["alt+arrowup"],
+      run: (row) => row.move("up"),
+      scope: "layersRow",
+      title: "Move the layer up",
+    },
+    {
+      group: "Layers",
+      id: "layers:move-down",
+      keys: ["alt+arrowdown"],
+      run: (row) => row.move("down"),
+      scope: "layersRow",
+      title: "Move the layer down",
+    },
+    {
+      group: "Layers",
+      id: "layers:move-in",
+      keys: ["alt+arrowright"],
+      run: (row) => row.move("in"),
+      scope: "layersRow",
+      title: "Move the layer into the one above it",
+    },
+    {
+      group: "Layers",
+      id: "layers:move-out",
+      keys: ["alt+arrowleft"],
+      run: (row) => row.move("out"),
+      scope: "layersRow",
+      title: "Move the layer out of its parent",
     },
     {
       also: ["space"],
       group: "Layers",
       id: "layers:select",
-      keys: ["enter"],
+      keys: ["mod+enter"],
       run: (row) => row.select(false),
       scope: "layersRow",
       title: "Select the layer",
@@ -1005,9 +1068,10 @@ export const focusBindings: {
       title: "Add the layer to the selection",
     },
     {
+      also: ["f2"],
       group: "Layers",
       id: "layers:rename",
-      keys: ["f2"],
+      keys: ["enter"],
       run: (row) => row.rename(),
       scope: "layersRow",
       title: "Rename the layer",

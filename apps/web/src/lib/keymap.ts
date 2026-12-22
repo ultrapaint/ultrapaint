@@ -2,7 +2,7 @@
  * The editor's key handler, made from the command list's bindings: a key pressed is matched
  * against the chords of the scopes it reaches, and the command it is runs by its own `run`, the
  * one the palette calls. The window has one listener, for `always`, `editor` and `canvas`; what
- * has the focus and keys of its own (a row of the Layers panel) hosts its scope with
+ * has the focus and keys of its own (a row of the Layers panel, a canvas in the list) hosts its scope with
  * `scopeKeyDown`, whose keys go first and stop there. A key a command declines (⌘D with nothing
  * selected) is left to the browser.
  */
@@ -105,7 +105,7 @@ export const scopeKeyDown =
       return;
     }
     const binding = bindingFor(e.nativeEvent, focusBindings[scope], [scope]);
-    if (binding && binding.run(target, e.key) !== false) {
+    if (binding && binding.run(target) !== false) {
       e.preventDefault();
       e.stopPropagation();
     }

@@ -4,9 +4,12 @@
  * selects what it names on the canvas, and rows are dragged to move nodes — inside a page,
  * between pages, onto the canvas and back. A layer is renamed in its row, hidden and locked from
  * it, and found by typing into the filter above the tree. The tree answers the keyboard as the
- * WAI-ARIA tree pattern has it: the arrows walk and fold it, Enter selects, F2 renames. Its keys
- * are the command list's (`focusBindings.layersRow`); the tree hosts their scope.
+ * WAI-ARIA tree pattern has it: the arrows walk and fold it. With Alt they move the layer
+ * instead, and Enter renames it. Those keys are the command list's (`focusBindings.layersRow`);
+ * the tree hosts their scope.
  */
+
+import { announce, treeReorderMessage } from "@ui-sdk/core";
 import { componentDocOf } from "@ultrapaint/contracts/component-names";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
@@ -34,8 +37,10 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
+  memo,
   type ReactNode,
   use,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -43,20 +48,39 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
+import {
+  type Edit,
+  InlineEditInput,
+  useInlineEdit,
+} from "@/components/ui/inline-edit";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import {
+  type DropPosition,
+  type LandingStore,
+  landingClass,
+  useLandingOn,
+  useRowDrag,
+} from "@/components/ui/row-drag";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { createTreeController, Tree, TreeItem } from "@/components/ui/tree";
+import {
+  useVirtualRows,
+  type VirtualRow,
+  VirtualRows,
+} from "@/components/ui/virtual-rows";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { FileProblem } from "../components/file-problem.tsx";
@@ -84,7 +108,11 @@ import {
   stageOpen,
   useBoard,
 } from "../state/board.ts";
-import { appComponentOf, useComponents } from "../state/components.ts";
+import {
+  appComponentOf,
+  holdsChildren,
+  useComponents,
+} from "../state/components.ts";
 import {
   type MenuTarget,
   openMenuAt,
@@ -107,17 +135,16 @@ import {
   useIsSelected,
   useSelectedPage,
 } from "../state/selection.ts";
-import { InlineInput } from "./canvases.tsx";
-import { type Dragging, rowDrag, rowDrop, useDropHere } from "./layer-drag.ts";
 import {
-  type DropPosition,
   dropOf,
+  dropPositionAt,
   type Folds,
   filterLayers,
   findItem,
   flip,
   isOpenIn,
   type LayerItem,
+  type LayerStep,
   layerKey,
   layerScope,
   NO_FOLDS,
@@ -126,12 +153,11 @@ import {
   pageKey,
   revealed,
   startsPageGroup,
-  treeMove,
+  stepOf,
   type VisibleRow,
   visibleRows,
   withQuery,
 } from "./layer-tree.ts";
-import { offsetsOf, useListWindow, windowOf } from "./list-window.ts";
 import { problemParts } from "./page-problem.ts";
 
 /**
@@ -162,10 +188,6 @@ interface Row {
 }
 
 const clearHover = () => useEditor.getState().setHover(null);
-
-/** The row a key names, once it is drawn. */
-const rowElement = (list: HTMLElement | null, key: string) =>
-  list?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? null;
 
 /** The frame a row's node is in: a row names the page, and the view of it the selection is in. */
 const rowFrame = (frame: string) =>
@@ -213,6 +235,22 @@ const selectedKeyOf = (
     : null;
 };
 
+/** The rows of all that is selected: a page's own, or each node's. */
+const useSelectedRows = (selectedPage: string | null) =>
+  useEditor(
+    useShallow(({ also, selection }) =>
+      selectedPage || !selection
+        ? [selectedKeyOf(selection, selectedPage)].filter((key) => key !== null)
+        : [
+            ...new Set(
+              [selection, ...also].map(({ frame, nodeId }) =>
+                layerKey(ownFrameOf(frame), nodeId)
+              )
+            ),
+          ]
+    )
+  );
+
 /**
  * The one row Tab reaches, the tree's focus roving among the others: the first of these that can
  * be seen, else the first row.
@@ -224,6 +262,18 @@ const tabStopOf = (
   wanted.find((key) => key !== null && rows.some((r) => r.key === key)) ??
   rows[0]?.key ??
   null;
+
+/** A layer as the tree walks it, drawn or not: a branch while it holds layers. */
+interface Branch {
+  readonly children?: Branch[];
+  readonly label: string;
+  readonly value: string;
+}
+const branchOf = (item: LayerItem): Branch => ({
+  label: item.page ? item.page.name : nodeLabel(item.node as DesignNode),
+  value: item.key,
+  ...(item.children.length > 0 && { children: item.children.map(branchOf) }),
+});
 
 /** The treeitem a key was pressed on, or the focus went to; null for a field or a button in it. */
 const treeItemKey = (target: EventTarget) => {
@@ -412,9 +462,6 @@ const HEADING = 56;
 const LIST_PAD = 4;
 /** The room below the last line: the panel's padding, kept under a list's last row. */
 const LIST_END = 8;
-/** Drawn beyond what is seen, either side, so a scroll shows rows already there. */
-const OVERSCAN = 300;
-
 /** What the panel shows instead of the tree, or null when there is one to show. */
 const emptyOf = (canvas: string | null, count: number) => {
   if (canvas === null) {
@@ -514,6 +561,31 @@ type Line =
   | { kind: "heading"; text: string }
   | { kind: "row"; row: VisibleRow; spaced: boolean };
 
+/** A row asked for: it is scrolled to once it is a line of the list. */
+interface Asked {
+  readonly focus: boolean;
+  readonly key: string;
+  /** It was moved, which is said once it is seen where. */
+  readonly moved?: true;
+}
+
+/** Says where a layer was moved: under what, and its place there. */
+const announceMoved = (rows: readonly VisibleRow[], row: VisibleRow) => {
+  const parent = rows.find(({ key }) => key === row.parent)?.item;
+  announce(
+    treeReorderMessage({
+      key: row.key,
+      label: branchOf(row.item).label,
+      level: row.level,
+      parent: parent && branchOf(parent).label,
+      position: row.position,
+      total: row.siblings,
+      type: "drop",
+    }),
+    { priority: "assertive" }
+  );
+};
+
 /**
  * Layers: the page canvas's pages and what is placed beside them, the pages of an animation's
  * Stage, or an app component's tree on its board; a board view with no tree has no layers, and
@@ -577,21 +649,16 @@ const LayerList = () => {
   );
   const selection = useEditor((s) => s.selection);
   const selectedPage = useSelectedPage();
+  const selected = useSelectedRows(selectedPage);
   const [folds, setFolds] = useState<Folds>(NO_FOLDS);
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
   /** How high each invalid page's message is drawn, by page, once it is measured. */
   const [problemHeights, setProblemHeights] = useState<
     Readonly<Record<string, number>>
   >({});
-  const listRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<LayerItem | null>(null);
-  /** A row to scroll to once it is drawn, and whether it takes the focus. */
-  const [scrollTo, setScrollTo] = useState<{
-    focus: boolean;
-    key: string;
-  } | null>(null);
-  const listed = useListWindow(listRef);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [controller] = useState(createTreeController);
+  const treeRef = useRef<HTMLDivElement>(null);
   // The tree is built again only when the documents change: a canvas holds thousands of layers,
   // and a selection or a fold changes none of them.
   const { heading, items, nodes, onCanvas } = useMemo(() => {
@@ -627,76 +694,89 @@ const LayerList = () => {
     focusKey,
     selectedKeyOf(selection, selectedPage),
   ]);
-
-  // The lines drawn, with where each starts: the heading goes over the first node on the canvas.
-  const lines: Line[] = [];
-  const heights: number[] = [];
-  let headed = false;
-  for (const [index, row] of rows.entries()) {
-    if (!headed && row.level === 1 && !row.item.page) {
-      headed = true;
-      lines.push({ kind: "heading", text: heading });
-      heights.push(HEADING);
-    }
-    const spaced = startsPageGroup(
-      rows,
-      index,
-      (page) =>
-        page.item.page !== undefined &&
-        docs[page.item.frame]?.problem !== undefined
-    );
-    lines.push({ kind: "row", row, spaced });
-    if (row.item.page) {
-      const problem = docs[row.item.frame]?.problem
-        ? (problemHeights[row.item.frame] ?? PROBLEM_GUESS)
-        : 0;
-      heights.push(PAGE_ROW + problem + (spaced ? PAGE_GAP : 0));
-    } else {
-      heights.push(NODE_ROW);
-    }
-  }
-  const tops = offsetsOf(heights);
-  const total = tops.at(-1) as number;
-  const { end, start } = windowOf(
-    tops,
-    listed.scrollTop - LIST_PAD,
-    listed.height,
-    OVERSCAN
+  const branches = useMemo(() => shown.map(branchOf), [shown]);
+  const open = useMemo(
+    () => rows.filter((row) => row.expanded).map((row) => row.key),
+    [rows]
   );
-  const lineOf = (key: string) =>
-    lines.findIndex((l) => l.kind === "row" && l.row.key === key);
 
-  useRevealSelection(items, setFolds, (key) => {
-    setFocusKey(key);
-    setScrollTo({ focus: false, key });
-  });
-
-  /** A row to focus once it is drawn: a row off screen is drawn after the list scrolls to it. */
-  const pendingFocus = useRef<string | null>(null);
-  /** The last row asked for that was scrolled to: each is scrolled to once. */
-  const scrolled = useRef<typeof scrollTo>(null);
-  // A row asked for is scrolled to once it is a line of the list, and takes the focus if asked.
-  useEffect(() => {
-    if (scrollTo && scrollTo !== scrolled.current) {
-      const index = lines.findIndex(
-        (l) => l.kind === "row" && l.row.key === scrollTo.key
-      );
-      if (index >= 0) {
-        listed.scrollIntoView(
-          LIST_PAD + (tops[index] as number),
-          LIST_PAD + (tops[index + 1] as number)
-        );
-        scrolled.current = scrollTo;
-        if (scrollTo.focus) {
-          pendingFocus.current = scrollTo.key;
-        }
+  // The lines drawn, with how high each is: the heading goes over the first node on the canvas.
+  const { lines, sizes } = useMemo(() => {
+    const drawn: Line[] = [];
+    const heights: VirtualRow[] = [];
+    let headed = false;
+    for (const [index, row] of rows.entries()) {
+      if (!headed && row.level === 1 && !row.item.page) {
+        headed = true;
+        drawn.push({ kind: "heading", text: heading });
+        heights.push({ key: "heading", size: HEADING });
       }
+      const spaced = startsPageGroup(
+        rows,
+        index,
+        (page) =>
+          page.item.page !== undefined &&
+          docs[page.item.frame]?.problem !== undefined
+      );
+      drawn.push({ kind: "row", row, spaced });
+      let size = NODE_ROW;
+      if (row.item.page) {
+        const problem = docs[row.item.frame]?.problem
+          ? (problemHeights[row.item.frame] ?? PROBLEM_GUESS)
+          : 0;
+        size = PAGE_ROW + problem + (spaced ? PAGE_GAP : 0);
+      }
+      heights.push({ key: row.key, size });
     }
-    const key = pendingFocus.current;
-    const element = key === null ? null : rowElement(listRef.current, key);
-    if (element) {
-      pendingFocus.current = null;
-      element.focus({ preventScroll: true });
+    return { lines: drawn, sizes: heights };
+  }, [docs, heading, problemHeights, rows]);
+
+  const { edit, editing } = useInlineEdit({
+    onSave: (key, name) => {
+      const item = findItem(items, key);
+      if (item?.page) {
+        renamePageTo(item.page, name);
+      } else if (item?.node) {
+        renameNodeTo(name, { frame: item.frame, nodeId: item.node.id });
+      }
+    },
+    textOf: (key) => {
+      const item = findItem(items, key);
+      return item ? branchOf(item).label : "";
+    },
+  });
+  const list = useVirtualRows({
+    keep: () => [tabStop, editing],
+    padding: LIST_PAD,
+    rows: sizes,
+  });
+  const treeRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      treeRef.current = el;
+      return list.connect(el);
+    },
+    [list]
+  );
+
+  const ask = (row: Asked) => {
+    setFocusKey(row.key);
+    setAsked(row);
+  };
+  useRevealSelection(items, setFolds, (key) => ask({ focus: false, key }));
+
+  /** The last row asked for that was scrolled to: each is scrolled to once. */
+  const answered = useRef<Asked | null>(null);
+  useEffect(() => {
+    if (!asked || asked === answered.current || !list.scrollTo(asked.key)) {
+      return;
+    }
+    answered.current = asked;
+    if (asked.focus) {
+      controller.focus(asked.key);
+    }
+    const row = asked.moved && rows.find(({ key }) => key === asked.key);
+    if (row) {
+      announceMoved(rows, row);
     }
   });
 
@@ -707,54 +787,97 @@ const LayerList = () => {
     if (findItem(shown, key) === null) {
       setFolds((f) => withQuery(f, ""));
     }
-    setRenaming(key);
-    setScrollTo({ focus: false, key });
+    edit.start(key);
+    ask({ focus: false, key });
   });
 
   const flipRows = (keys: readonly string[]) => setFolds((f) => flip(f, keys));
-  const toggle = (key: string) => flipRows([key]);
 
-  const focusRow = (key: string) => {
-    setFocusKey(key);
-    const element = rowElement(listRef.current, key);
-    if (element && lineOf(key) >= start && lineOf(key) < end) {
-      element.focus();
+  /**
+   * Moves a layer beside or inside another, where its row is shown, with the focus if the tree had
+   * it. Resolves to its row's key once that row is drawn there.
+   */
+  const moveTo = async (
+    item: LayerItem,
+    over: LayerItem,
+    position: DropPosition
+  ) => {
+    const place = dropOf(items, item, over, position, rowFrame, onCanvas);
+    if (!(item.node && place)) {
+      return item.key;
     }
-    setScrollTo({ focus: true, key });
+    const had = treeRef.current?.contains(document.activeElement) ?? false;
+    if (!(await moveNode({ frame: item.frame, nodeId: item.node.id }, place))) {
+      return item.key;
+    }
+    const key = selectedKeyOf(useEditor.getState().selection, null);
+    if (key === null) {
+      return item.key;
+    }
+    // The row may have been drawn again in its new place, and lost the focus.
+    const { activeElement } = document;
+    const free =
+      activeElement === document.body ||
+      treeRef.current?.contains(activeElement) === true;
+    // Drawn now: the next step is taken from what the list then shows.
+    flushSync(() => ask({ focus: had && free, key, moved: true }));
+    return key;
   };
 
-  /** The name is kept or dropped; a row that had the focus while it was typed gets it back. */
-  const endRename = (key: string) => {
-    const typing = listRef.current?.contains(document.activeElement) ?? false;
-    setRenaming(null);
-    if (typing) {
-      requestAnimationFrame(() => focusRow(key));
-    }
-  };
+  const { landings, onPointerDown } = useRowDrag({
+    // A page is placed on the canvas, and a layer of an instance is moved in its main component
+    // (ADR 0015).
+    canDrag: (key) => {
+      const item = findItem(shown, key);
+      return item?.node !== undefined && !(item.page || item.layer);
+    },
+    onDrop: (dragged, over, position) => {
+      const item = findItem(shown, dragged);
+      const onto = findItem(shown, over);
+      if (item && onto) {
+        moveTo(item, onto, position);
+      }
+    },
+    positionAt: (dragged, over, y): DropPosition | null => {
+      const item = findItem(shown, dragged);
+      const onto = findItem(shown, over);
+      return item && onto
+        ? dropPositionAt(item, onto, y, holdsChildren, onCanvas)
+        : null;
+    },
+  });
 
-  /** Moves the dragged row where it is dropped (`dropOf`). */
-  const onDrop = async (over: LayerItem, position: DropPosition) => {
-    const place =
-      drag && dropOf(items, drag, over, position, rowFrame, onCanvas);
-    if (drag?.node && place) {
-      await moveNode({ frame: drag.frame, nodeId: drag.node.id }, place);
-    }
+  /** Moves a layer one step, past or into the rows a filter leaves: what is seen is what moves. */
+  const stepFrom = (key: string, step: LayerStep): Promise<string> => {
+    const item = findItem(shown, key);
+    const next = item && stepOf(shown, item, step, holdsChildren);
+    return next ? moveTo(item, next.over, next.position) : Promise.resolve(key);
   };
-
-  /** Walks the tree from a row: the focus moves, or a row opens or folds. */
-  const walkFrom = (key: string, pressed: string) => {
-    const move = treeMove(rows, key, pressed);
-    if (move && "focus" in move) {
-      focusRow(move.focus);
-    } else if (move) {
-      // A row is opened only when folded, and folded only when open.
-      toggle("expand" in move ? move.expand : move.collapse);
+  const latestStep = useRef(stepFrom);
+  useLayoutEffect(() => {
+    latestStep.current = stepFrom;
+  });
+  /** The last step a key asked for: the row it was pressed on, and that row's key once moved. */
+  const stepping = useRef<Promise<{ from: string; to: string } | null>>(
+    Promise.resolve(null)
+  );
+  /** Takes a step once those pressed before it are taken: pressed twice, it goes two along. */
+  const moveBy = async (from: string, step: LayerStep) => {
+    const taken = stepping.current.then(async (last) => ({
+      from,
+      to: await latestStep.current(last?.from === from ? last.to : from, step),
+    }));
+    stepping.current = taken;
+    await taken;
+    // Once none waits the row's own key holds again: an undo gives a layer back the key it had.
+    if (stepping.current === taken) {
+      stepping.current = Promise.resolve(null);
     }
   };
 
   /**
-   * The tree's keys, for whichever row has the focus. They are kept from the canvas, whose own
-   * arrows walk the selection and whose Enter edits text.
+   * The keys of the row with the focus, before the tree's own. They are kept from the canvas,
+   * whose own arrows walk the selection and whose Enter edits text.
    */
   const onTreeKeyDown = scopeKeyDown("layersRow", (e) => {
     const key = treeItemKey(e.target);
@@ -762,14 +885,9 @@ const LayerList = () => {
     return item
       ? {
           item,
-          // F2 as a double-click: a layer of an instance is named in its main component.
-          rename: () => {
-            if (!item.layer) {
-              setRenaming(item.key);
-            }
-          },
+          move: (step) => moveBy(item.key, step),
+          rename: () => startRename(edit, item),
           select: (add) => selectItem(item, add),
-          walk: (pressed) => walkFrom(item.key, pressed),
         }
       : null;
   });
@@ -781,14 +899,37 @@ const LayerList = () => {
     }
   };
 
+  /** Opens and folds the rows the tree says changed. */
+  const onExpandedChange = (next: readonly string[]) => {
+    const were = new Set(open);
+    const are = new Set(next);
+    flipRows([
+      ...next.filter((key) => !were.has(key)),
+      ...open.filter((key) => !are.has(key)),
+    ]);
+  };
+
   const onQuery = (next: string) => setFolds((f) => withQuery(f, next));
 
   const onFilterDown = () => {
     const [first] = rows;
     if (first) {
-      focusRow(first.key);
+      ask({ focus: true, key: first.key });
     }
   };
+
+  const shared: Shared = useMemo(
+    () => ({
+      edit,
+      landings,
+      onProblemHeight: (page, height) =>
+        setProblemHeights((all) =>
+          all[page] === height ? all : { ...all, [page]: height }
+        ),
+      toggle: (key) => setFolds((f) => flip(f, [key])),
+    }),
+    [edit, landings]
+  );
 
   const canAddPage = canvas !== null && !board && !stage && !isolated;
   if (canvas !== null && !loaded) {
@@ -817,22 +958,6 @@ const LayerList = () => {
     );
   }
 
-  const shared: Shared = {
-    drag,
-    endRename,
-    onCanvas,
-    onDrop,
-    onProblemHeight: (page, height) =>
-      setProblemHeights((all) =>
-        all[page] === height ? all : { ...all, [page]: height }
-      ),
-    renaming,
-    setDrag,
-    setRenaming,
-    tabStop,
-    toggle,
-  };
-
   return (
     <div className="flex h-full flex-col">
       <LayersHeading canAddPage={canAddPage} onFlip={flipRows} rows={rows} />
@@ -848,131 +973,117 @@ const LayerList = () => {
           </Button>
         </div>
       ) : null}
-      <div
+      <Tree
         aria-label="Layers"
-        aria-multiselectable="true"
-        className="group/tree min-h-0 flex-1 overflow-auto"
+        bare
+        className="group/tree min-h-0 flex-1 select-none overflow-auto data-dragging:cursor-grabbing"
+        controller={controller}
+        expanded={open}
+        expandOnPress={false}
+        items={branches}
+        mode="multiple"
+        onExpandedChange={onExpandedChange}
         onFocus={onTreeFocus}
-        onKeyDown={onTreeKeyDown}
-        ref={listRef}
-        role="tree"
+        onHighlight={list.scrollTo}
+        onKeyDownCapture={onTreeKeyDown}
+        onPointerDown={onPointerDown}
+        ref={treeRefs}
+        value={selected}
+        walkOnly
       >
-        {/* Only the lines near what is seen are drawn; the rest is room. */}
-        <div
-          style={{
-            boxSizing: "border-box",
-            height: total + LIST_PAD + LIST_END,
-            paddingTop: LIST_PAD + (tops[start] ?? 0),
-          }}
-        >
-          {lines.slice(start, end).map((line) => {
+        <VirtualRows end={LIST_END} list={list}>
+          {(index) => {
+            const line = lines[index] as Line;
             if (line.kind === "heading") {
               return (
                 <div
                   className="flex items-end truncate pr-3 pb-2 font-heading-xsmall"
-                  key="heading"
-                  role="presentation"
                   style={{ height: HEADING, paddingLeft: NAME_EDGE }}
                 >
                   {line.text}
                 </div>
               );
             }
-            const { row } = line;
+            const { row, spaced } = line;
+            const renaming = editing === row.key;
             return row.item.page ? (
               <PageRow
-                expanded={row.expanded}
-                item={row.item}
-                key={row.key}
+                renaming={renaming}
                 row={row}
                 shared={shared}
-                spaced={line.spaced}
+                spaced={spaced}
+                tabStop={tabStop === row.key}
               />
             ) : (
               <LayerRow
-                expanded={row.expanded}
-                item={row.item}
-                key={row.key}
+                renaming={renaming}
                 row={row}
                 shared={shared}
+                tabStop={tabStop === row.key}
               />
             );
-          })}
-        </div>
-      </div>
+          }}
+        </VirtualRows>
+      </Tree>
     </div>
   );
 };
 
-interface Shared extends Dragging {
-  endRename: (key: string) => void;
+/** What every row is given, the same from one drawing of the list to the next. */
+interface Shared {
+  edit: Edit;
+  landings: LandingStore;
   /** An invalid page's message was drawn this high, by its page. */
   onProblemHeight: (page: string, height: number) => void;
-  /** The row whose name is being typed. */
-  renaming: string | null;
-  setRenaming: (key: string | null) => void;
-  /** The one row Tab reaches. */
-  tabStop: string | null;
   toggle: (key: string) => void;
 }
+
+/** Opens the field on a row's name; a layer of an instance is named in its main component (ADR 0015). */
+const startRename = (edit: Edit, item: LayerItem) => {
+  if (!item.layer) {
+    edit.start(item.key);
+  }
+};
 
 /** Whether the row's treeitem has the keyboard's focus: its name, cut short, shows itself whole. */
 const RowFocus = createContext(false);
 
 /**
- * A row's name, or the field its new name is typed into. The field opens with the name selected,
- * as a rename does in Figma, its text where the name was and in the name's weight; Enter keeps
- * what is typed, Escape or a click elsewhere drops it.
+ * A row's name, or the field its new name is typed into, its text where the name was and in the
+ * name's weight.
  */
 const RowName = ({
   className,
+  edit,
   item,
   label,
-  onRename,
-  shared,
+  renaming,
 }: {
   /** The name's text role, which the field keeps. */
   className: string;
+  edit: Edit;
   item: LayerItem;
   label: string;
-  onRename: (name: string) => void;
-  shared: Shared;
+  renaming: boolean;
 }) => {
   const focused = use(RowFocus);
-  if (shared.renaming === item.key) {
-    return (
-      // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: it only selects the name the field opens with.
-      <span
-        className="min-w-0 flex-1"
-        onFocus={(e) => (e.target as HTMLInputElement).select()}
-      >
-        {/* The field reaches 4px left, into the gap before the name: its border and padding
-            (1px and 3px) set its text where the name was. */}
-        <InlineInput
-          className={cn(
-            "-ml-1 h-6 w-[calc(100%+4px)] pr-1 pl-[3px]",
-            className
-          )}
-          onCancel={() => shared.endRename(item.key)}
-          onSubmit={(name) => {
-            shared.endRename(item.key);
-            onRename(name);
-          }}
-          value={label}
-        />
-      </span>
-    );
-  }
-  return (
-    // F2 renames from the keyboard.
+  return renaming ? (
+    <span className="min-w-0 flex-1">
+      {/* The field reaches 4px left, into the gap before the name: its border and padding
+          (1px and 3px) set its text where the name was. */}
+      <InlineEditInput
+        aria-label={`Name of ${label}`}
+        className={cn("-ml-1 h-6 w-[calc(100%+4px)] pr-1 pl-[3px]", className)}
+        edit={edit}
+      />
+    </span>
+  ) : (
+    // Enter renames from the keyboard.
     <CutText
       className={cn("min-w-0 truncate", className)}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        // A layer of an instance is named in its main component (ADR 0015).
-        if (!item.layer) {
-          shared.setRenaming(item.key);
-        }
+        startRename(edit, item);
       }}
       reveal={focused}
     >
@@ -989,40 +1100,34 @@ const RowName = ({
  * the keyboard's focus is on it, its name shows itself whole when cut (`RowFocus`): a press's
  * focus does not.
  */
-const TreeItem = ({
+const RowItem = ({
   children,
   describedBy,
-  item,
   label,
   onContextMenu,
   row,
-  selected,
-  shared,
   spaced = false,
+  tabStop,
 }: {
   children: ReactNode;
   /** The element that says more about the row than its name: an invalid page's message. */
   describedBy?: string | undefined;
-  item: LayerItem;
+  /** What the row is called, whatever else it shows. */
   label: string;
   onContextMenu: (e: MouseEvent) => void;
   row: VisibleRow;
-  selected: boolean;
-  shared: Shared;
   spaced?: boolean;
+  tabStop: boolean;
 }) => {
   const [focused, setFocused] = useState(false);
   return (
-    <div
+    <TreeItem
       aria-describedby={describedBy}
-      aria-expanded={row.expandable ? row.expanded : undefined}
       aria-label={label}
-      aria-level={row.level}
-      aria-posinset={row.position}
-      aria-selected={selected}
-      aria-setsize={row.siblings}
-      className="outline-none"
-      data-key={item.key}
+      // The next row is always seen a little, past the one with the focus: the browser scrolls a
+      // row it sees a part of by a row, and one it sees nothing of by half the panel.
+      className="scroll-my-1 outline-none"
+      data-key={row.key}
       onBlur={(e) => {
         if (e.target === e.currentTarget) {
           setFocused(false);
@@ -1041,12 +1146,12 @@ const TreeItem = ({
           setFocused(e.currentTarget.matches(":focus-visible"));
         }
       }}
-      role="treeitem"
       style={spaced ? { paddingTop: PAGE_GAP } : undefined}
-      tabIndex={shared.tabStop === item.key ? 0 : -1}
+      tabStop={tabStop}
+      value={row.key}
     >
       <RowFocus value={focused}>{children}</RowFocus>
-    </div>
+    </TreeItem>
   );
 };
 
@@ -1112,92 +1217,93 @@ const PageProblem = ({
 };
 
 /** A page's own row, with its menu, and why it cannot be drawn when its file is not a page. */
-const PageRow = ({
-  expanded,
-  item,
-  row: line,
-  shared,
-  spaced,
-}: {
-  expanded: boolean;
-  item: LayerItem;
-  row: VisibleRow;
-  shared: Shared;
-  spaced: boolean;
-}) => {
-  const page = item.page as Page;
-  const problem = useDocuments((s) => s.docs[page.id]?.problem);
-  const { key } = item;
-  const selected = useSelectedPage() === page.id;
-  const problemId = useId();
-  const dropHere = useDropHere(key);
-  const dropHandlers = rowDrop(item, shared);
-  const selectThePage = () => {
-    selectPage(page.id);
-  };
-  const target: MenuTarget = { kind: "page", pageId: page.id };
-  const onContextMenu = (e: MouseEvent) => {
-    selectThePage();
-    openMenuAt(e, target);
-  };
-  const row = (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: the treeitem around it takes the keys, through the tree.
-    <div
-      className={cn(
-        ROW,
-        "text-foreground",
-        rowTone(selected, false),
-        dropHere !== null && "ring-2 ring-primary ring-inset",
-        FOCUS_RING
-      )}
-      data-row={key}
-      onClick={() => selectItem(item, false)}
-      {...dropHandlers}
-      style={{ paddingLeft: ROW_PAD }}
-    >
-      <Chevron
-        collapsed={!expanded}
-        hidden={item.children.length === 0}
-        onToggle={() => shared.toggle(key)}
-      />
-      <RowName
-        className="font-body-medium"
-        item={item}
-        label={page.name}
-        onRename={(name) => renamePageTo(page, name)}
-        shared={shared}
-      />
-      {shared.renaming === key ? null : (
-        <>
-          <span className="ml-1 min-w-0 flex-1" />
-          <RowMenu label={page.name} onOpen={selectThePage} target={target} />
-        </>
-      )}
-    </div>
-  );
-  return (
-    <TreeItem
-      describedBy={problem ? problemId : undefined}
-      item={item}
-      label={page.name}
-      onContextMenu={onContextMenu}
-      row={line}
-      selected={selected}
-      shared={shared}
-      spaced={spaced}
-    >
-      {row}
-      {problem ? (
-        <PageProblem
-          file={page.file}
-          id={problemId}
-          onHeight={(height) => shared.onProblemHeight(page.id, height)}
-          problem={problem}
+const PageRow = memo(
+  ({
+    renaming,
+    row: line,
+    shared,
+    spaced,
+    tabStop,
+  }: {
+    renaming: boolean;
+    row: VisibleRow;
+    shared: Shared;
+    spaced: boolean;
+    /** Tab reaches this row. */
+    tabStop: boolean;
+  }) => {
+    const { expanded, item } = line;
+    const page = item.page as Page;
+    const problem = useDocuments((s) => s.docs[page.id]?.problem);
+    const { key } = item;
+    const selected = useSelectedPage() === page.id;
+    const problemId = useId();
+    const landing = useLandingOn(shared.landings, key);
+    const selectThePage = () => {
+      selectPage(page.id);
+    };
+    const target: MenuTarget = { kind: "page", pageId: page.id };
+    const onContextMenu = (e: MouseEvent) => {
+      selectThePage();
+      openMenuAt(e, target);
+    };
+    const row = (
+      // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: the treeitem around it takes the keys, through the tree.
+      <div
+        className={cn(
+          ROW,
+          "text-foreground",
+          rowTone(selected, false),
+          // Every drop on a page goes into it.
+          landing !== null && landingClass.inside,
+          FOCUS_RING
+        )}
+        data-row={key}
+        onClick={() => selectItem(item, false)}
+        style={{ paddingLeft: ROW_PAD }}
+      >
+        <Chevron
+          collapsed={!expanded}
+          hidden={item.children.length === 0}
+          onToggle={() => shared.toggle(key)}
         />
-      ) : null}
-    </TreeItem>
-  );
-};
+        <RowName
+          className="font-body-medium"
+          edit={shared.edit}
+          item={item}
+          label={page.name}
+          renaming={renaming}
+        />
+        {renaming ? null : (
+          <>
+            <span className="ml-1 min-w-0 flex-1" />
+            <RowMenu label={page.name} onOpen={selectThePage} target={target} />
+          </>
+        )}
+      </div>
+    );
+    return (
+      <RowItem
+        describedBy={problem ? problemId : undefined}
+        label={page.name}
+        onContextMenu={onContextMenu}
+        row={line}
+        spaced={spaced}
+        tabStop={tabStop}
+      >
+        {row}
+        {problem ? (
+          <PageProblem
+            file={page.file}
+            id={problemId}
+            onHeight={(height) => shared.onProblemHeight(page.id, height)}
+            problem={problem}
+          />
+        ) : null}
+      </RowItem>
+    );
+  }
+);
 
 /**
  * A row's fold button: 24px to point at, laid out in the 16px its level gives it, so it reaches
@@ -1343,31 +1449,44 @@ const RowToggle = ({
 );
 
 /** The lock, the eye and the menu at the end of a node's row. */
-const RowControls = ({ row }: { row: Row }) => {
-  const { frame } = row;
-  // Hidden or shown at the breakpoint of the view the selection is in (ADR 0011).
-  const node = useDrawnIn(row.node, frame);
+const RowControls = ({
+  drawn: node,
+  reached,
+  row: { frame, node: named },
+}: {
+  drawn: DesignNode;
+  /**
+   * The pointer has been on the row, or the focus in it: only then can a lock or an eye that is off
+   * show.
+   */
+  reached: boolean;
+  row: Row;
+}) => {
   const target = { frame, nodeId: node.id };
   return (
     <>
-      <RowToggle
-        command="layers:lock"
-        label={node.locked ? "Unlock" : "Lock"}
-        on={node.locked === true}
-        onToggle={() => setLocked(!node.locked, target)}
-      >
-        {node.locked ? <Lock /> : <LockOpen />}
-      </RowToggle>
-      <RowToggle
-        command="layers:hide"
-        label={node.hidden ? "Show" : "Hide"}
-        on={node.hidden === true}
-        onToggle={() => setHidden(!node.hidden, target)}
-      >
-        {node.hidden ? <EyeOff /> : <Eye />}
-      </RowToggle>
+      {reached || node.locked ? (
+        <RowToggle
+          command="layers:lock"
+          label={node.locked ? "Unlock" : "Lock"}
+          on={node.locked === true}
+          onToggle={() => setLocked(!node.locked, target)}
+        >
+          {node.locked ? <Lock /> : <LockOpen />}
+        </RowToggle>
+      ) : null}
+      {reached || node.hidden ? (
+        <RowToggle
+          command="layers:hide"
+          label={node.hidden ? "Show" : "Hide"}
+          on={node.hidden === true}
+          onToggle={() => setHidden(!node.hidden, target)}
+        >
+          {node.hidden ? <EyeOff /> : <Eye />}
+        </RowToggle>
+      ) : null}
       <RowMenu
-        label={nodeLabel(row.node)}
+        label={nodeLabel(named)}
         onOpen={() => select(target)}
         target={{ ...target, kind: "node" }}
       />
@@ -1375,122 +1494,123 @@ const RowControls = ({ row }: { row: Row }) => {
   );
 };
 
-const LayerRow = ({
-  expanded,
-  item,
-  row: visible,
-  shared,
-}: {
-  expanded: boolean;
-  item: LayerItem;
-  /** Where it is in the list: what it is written under, and whether that is hidden. */
-  row: VisibleRow;
-  shared: Shared;
-}) => {
-  const { frame, key } = item;
-  const { guides, hiddenAbove } = visible;
-  const node = item.node as DesignNode;
-  const row: Row = { frame, node };
-  const hasChildren = item.children.length > 0;
-  const selected = useIsSelected(frame, node.id);
-  const hovered = useEditor(
-    (s) =>
-      s.hover !== null &&
-      ownFrameOf(s.hover.frame) === frame &&
-      s.hover.nodeId === node.id
-  );
-  const dropHere = useDropHere(key);
-  const dragHandlers = rowDrag(item, shared);
-  const renaming = shared.renaming === key;
-  const label = nodeLabel(node);
-  const target = { frame, nodeId: node.id };
-  const drawn = useDrawnIn(node, frame);
+const LayerRow = memo(
+  ({
+    renaming,
+    row: visible,
+    shared,
+    tabStop,
+  }: {
+    renaming: boolean;
+    /** Where it is in the list: what it is written under, and whether that is hidden. */
+    row: VisibleRow;
+    shared: Shared;
+    /** Tab reaches this row. */
+    tabStop: boolean;
+  }) => {
+    const { expanded, guides, hiddenAbove, item } = visible;
+    const { frame, key } = item;
+    const node = item.node as DesignNode;
+    const row: Row = { frame, node };
+    const hasChildren = item.children.length > 0;
+    const selected = useIsSelected(frame, node.id);
+    const hovered = useEditor(
+      (s) =>
+        s.hover !== null &&
+        ownFrameOf(s.hover.frame) === frame &&
+        s.hover.nodeId === node.id
+    );
+    const landing = useLandingOn(shared.landings, key);
+    const label = nodeLabel(node);
+    const target = { frame, nodeId: node.id };
+    // Hidden or locked at the breakpoint of the view the selection is in (ADR 0011).
+    const drawn = useDrawnIn(node, frame);
 
-  /** Shift-click adds the row to the selection, or takes it out. */
-  const onClick = (e: MouseEvent) => selectItem(item, e.shiftKey);
-  const onMouseEnter = () => useEditor.getState().setHover(target);
-  const onContextMenu = (e: MouseEvent) => {
-    selectForMenu({ frame: rowFrame(frame), nodeId: node.id });
-    openMenuAt(e, { frame, kind: "node", nodeId: node.id });
-  };
+    /** Shift-click adds the row to the selection, or takes it out. */
+    const onClick = (e: MouseEvent) => selectItem(item, e.shiftKey);
+    const [reached, setReached] = useState(false);
+    const onMouseEnter = () => {
+      setReached(true);
+      useEditor.getState().setHover(target);
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      selectForMenu({ frame: rowFrame(frame), nodeId: node.id });
+      openMenuAt(e, { frame, kind: "node", nodeId: node.id });
+    };
 
-  const line = (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: the treeitem around it takes the keys, through the tree.
-    <div
-      className={cn(
-        ROW,
-        "font-body-medium text-foreground",
-        rowTone(selected, hovered),
-        dropHere === "inside" && "ring-2 ring-primary ring-inset",
-        dropHere === "before" &&
-          "shadow-[inset_0_2px_0_0_var(--color-primary)]",
-        dropHere === "after" &&
-          "shadow-[inset_0_-2px_0_0_var(--color-primary)]",
-        FOCUS_RING
-      )}
-      data-row={key}
-      draggable={!(renaming || item.layer)}
-      onClick={onClick}
-      {...dragHandlers}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={clearHover}
-      style={{ paddingLeft: ROW_PAD + guides.length * INDENT }}
-    >
-      {selected || hovered ? null : <DepthGuides ancestors={guides} />}
-      <Chevron
-        collapsed={!expanded}
-        hidden={!hasChildren}
-        onToggle={() => shared.toggle(key)}
-      />
-      {/* A hidden layer's name is muted, the eye marking it; faded, it would not be read. */}
-      <span
+    const line = (
+      // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: the treeitem around it takes the keys, through the tree.
+      <div
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2",
-          (drawn.hidden || hiddenAbove) && "text-muted-foreground"
+          ROW,
+          "font-body-medium text-foreground",
+          rowTone(selected, hovered),
+          landing && landingClass[landing],
+          FOCUS_RING
         )}
+        data-row={key}
+        onClick={onClick}
+        onFocus={() => setReached(true)}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={clearHover}
+        style={{ paddingLeft: ROW_PAD + guides.length * INDENT }}
       >
-        <NodeIcon
-          className="size-3.5 shrink-0 text-muted-foreground"
-          node={node}
+        {selected || hovered ? null : <DepthGuides ancestors={guides} />}
+        <Chevron
+          collapsed={!expanded}
+          hidden={!hasChildren}
+          onToggle={() => shared.toggle(key)}
         />
-        <RowName
-          className="font-body-medium"
-          item={item}
-          label={label}
-          onRename={(name) => renameNodeTo(name, target)}
-          shared={shared}
-        />
-        {node.slot && !renaming ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="min-w-0 max-w-[40%] shrink truncate font-body-small text-muted-foreground">
-                  {node.slot}
-                </span>
-              }
-            />
-            <TooltipContent>Fills the {node.slot} slot</TooltipContent>
-          </Tooltip>
-        ) : null}
-        {node.link && !renaming ? <LinkTag link={node.link} /> : null}
-      </span>
-      {renaming ? null : <RowControls row={row} />}
-    </div>
-  );
+        {/* A hidden layer's name is muted, the eye marking it; faded, it would not be read. */}
+        <span
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2",
+            (drawn.hidden || hiddenAbove) && "text-muted-foreground"
+          )}
+        >
+          <NodeIcon
+            className="size-3.5 shrink-0 text-muted-foreground"
+            node={node}
+          />
+          <RowName
+            className="font-body-medium"
+            edit={shared.edit}
+            item={item}
+            label={label}
+            renaming={renaming}
+          />
+          {node.slot && !renaming ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="min-w-0 max-w-[40%] shrink truncate font-body-small text-muted-foreground">
+                    {node.slot}
+                  </span>
+                }
+              />
+              <TooltipContent>Fills the {node.slot} slot</TooltipContent>
+            </Tooltip>
+          ) : null}
+          {node.link && !renaming ? <LinkTag link={node.link} /> : null}
+        </span>
+        {renaming ? null : (
+          <RowControls drawn={drawn} reached={reached} row={row} />
+        )}
+      </div>
+    );
 
-  return (
-    <TreeItem
-      item={item}
-      label={label}
-      onContextMenu={onContextMenu}
-      row={visible}
-      selected={selected}
-      shared={shared}
-    >
-      {line}
-    </TreeItem>
-  );
-};
+    return (
+      <RowItem
+        label={label}
+        onContextMenu={onContextMenu}
+        row={visible}
+        tabStop={tabStop}
+      >
+        {line}
+      </RowItem>
+    );
+  }
+);
 
 /**
  * Where a layer leads in the presentation, after its name: an arrow and the page it leads to, or a

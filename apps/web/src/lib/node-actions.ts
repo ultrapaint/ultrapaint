@@ -419,7 +419,7 @@ export const insertNodesAt = async (
 /**
  * Moves a node to a place, in its document or out of it into another, and selects it there. A
  * node on the canvas moved to a point of it, and no other place among its nodes, only changes
- * where it is, and stays selected as it was.
+ * where it is, and stays selected as it was. Resolves to whether it moved.
  */
 export const moveNode = (target: Selection, place: Place) =>
   moveNodes([{ target }], place);
@@ -510,18 +510,22 @@ const landingOps = (
  * that index counted among the place's nodes not moved. With a point, each lands at it moved by
  * its own offset. They are selected there. Nodes on the canvas moved to points of it, and no
  * other place among its nodes, only change where they are, and stay selected as they were.
+ * Resolves to whether they moved.
  */
-export const moveNodes = async (moving: readonly Moving[], place: Place) => {
+export const moveNodes = async (
+  moving: readonly Moving[],
+  place: Place
+): Promise<boolean> => {
   const { canvas } = useEditor.getState();
   const { docs } = useDocuments.getState();
   if (canvas === null) {
-    return;
+    return false;
   }
   const found = moving.flatMap((m) =>
     nodesOf([m.target]).map((f) => ({ ...f, offset: m.offset }))
   );
   if (found.length === 0) {
-    return;
+    return false;
   }
   const doc = docOfPlace(place, canvas);
   const loose = new Set(canvasNodes(docs, canvas).map((n) => n.id));
@@ -530,8 +534,7 @@ export const moveNodes = async (moving: readonly Moving[], place: Place) => {
     place.index === undefined &&
     found.every((f) => loose.has(f.node.id))
   ) {
-    await placeOnCanvas(found, place, doc);
-    return;
+    return placeOnCanvas(found, place, doc);
   }
   const indexes = indexesAt(
     place,
@@ -579,6 +582,7 @@ export const moveNodes = async (moving: readonly Moving[], place: Place) => {
       })
     );
   }
+  return result !== null;
 };
 
 /** Nodes on the canvas moved to points of it: where each is changes, and nothing else. */
@@ -586,14 +590,15 @@ const placeOnCanvas = async (
   found: readonly { node: DesignNode; offset?: Point }[],
   place: Place,
   doc: string
-) => {
+): Promise<boolean> => {
   const ops = found.flatMap(({ node, offset }): DocOp[] => {
     const { at } = offsetPlace(place, offset);
     return at ? [{ id: node.id, op: "update", set: { x: at.x, y: at.y } }] : [];
   });
-  if (ops.length > 0) {
-    await applyEdits([{ doc, ops }], "Move on the canvas");
-  }
+  return (
+    ops.length > 0 &&
+    (await applyEdits([{ doc, ops }], "Move on the canvas")) !== null
+  );
 };
 
 /**

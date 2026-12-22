@@ -1,9 +1,8 @@
 /**
  * The layers panel's tree as data: its rows, what a filter leaves of them, which rows are folded
- * and the ones a selection unfolds, the rows that can be seen, where the arrow keys go among
- * those, the way the WAI-ARIA tree pattern has it, and where a row dragged onto another lands.
- * Pure, so that it can be read — and tested — without an editor; the panel draws it and forwards
- * its events to it.
+ * and the ones a selection unfolds, the rows that can be seen, and where a row dragged onto another
+ * or moved by a key lands. Pure, so that it can be read — and tested — without an editor; the panel
+ * draws it and forwards its events to it.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { Page } from "@ultrapaint/contracts/pages";
@@ -12,6 +11,7 @@ import {
   findPath,
   nodeLabel,
 } from "@ultrapaint/design-document/tree";
+import type { DropPosition } from "../components/ui/row-drag.ts";
 import type { Place } from "../lib/node-actions.ts";
 
 /** A row of the panel and the rows written under it. */
@@ -388,70 +388,6 @@ export const visibleRows = (
     ];
   });
 
-/** What a key does to the tree: move the focus to a row, or open or fold one. */
-type TreeMove =
-  | { readonly focus: string }
-  | { readonly expand: string }
-  | { readonly collapse: string };
-
-/** The keys the tree moves on; the panel keeps them from the canvas, which has its own. */
-const TREE_KEYS: ReadonlySet<string> = new Set([
-  "ArrowDown",
-  "ArrowUp",
-  "ArrowRight",
-  "ArrowLeft",
-  "Home",
-  "End",
-]);
-
-const focusOn = (row: VisibleRow | undefined): TreeMove | null =>
-  row ? { focus: row.key } : null;
-
-/**
- * Where a key takes the focus from a row: down and up to the next and the previous row that can
- * be seen; right opens a folded row, then goes to its first row; left folds an open row, then
- * goes up to the row it is under; Home and End go to the first and the last. Null when the key
- * has nowhere to go. A focus on no row that can be seen starts again from the first.
- */
-export const treeMove = (
-  rows: readonly VisibleRow[],
-  current: string | null,
-  key: string
-): TreeMove | null => {
-  const at = rows.findIndex((r) => r.key === current);
-  const row = rows[at];
-  if (!row) {
-    return TREE_KEYS.has(key) ? focusOn(rows[0]) : null;
-  }
-  switch (key) {
-    case "ArrowDown":
-      return focusOn(rows[at + 1]);
-    case "ArrowUp":
-      return focusOn(rows[at - 1]);
-    case "Home":
-      return focusOn(rows[0]);
-    case "End":
-      return focusOn(rows.at(-1));
-    case "ArrowRight": {
-      if (!row.expandable) {
-        return null;
-      }
-      if (!row.expanded) {
-        return { expand: row.key };
-      }
-      const first = rows[at + 1];
-      return first?.parent === row.key ? focusOn(first) : null;
-    }
-    case "ArrowLeft":
-      if (row.expanded) {
-        return { collapse: row.key };
-      }
-      return row.parent === null ? null : { focus: row.parent };
-    default:
-      return null;
-  }
-};
-
 /** The rows that open for every folded branch to show one level more. */
 export const oneLevelOpen = (rows: readonly VisibleRow[]): string[] =>
   rows.filter((r) => r.expandable && !r.expanded).map((r) => r.key);
@@ -486,9 +422,6 @@ export const startsPageGroup = (
       hasBody(rows[index] as VisibleRow))
   );
 };
-
-/** Where a row dragged over another lands: just above it, inside it at the top, or just below. */
-export type DropPosition = "before" | "inside" | "after";
 
 /**
  * Whether a dragged row may land on another: a node's row, onto a page or another node's row,
@@ -619,4 +552,53 @@ export const dropOf = (
     index,
     kind: "canvas",
   };
+};
+
+/** One step a key moves a layer by: past a sibling, into the one above it, or out of its parent. */
+export type LayerStep = "up" | "down" | "in" | "out";
+
+/**
+ * Where a step takes a row, as the row it lands beside or inside, which `dropOf` then places as it
+ * does a drop there: before the sibling above it, after the one below it, into the one above it
+ * after what that holds, or after its parent. Null where there is nothing to step past, into or out
+ * of, and for a row that no drop moves: a page's, or a layer of an instance. Whether the row may
+ * land there is `dropOf`'s to say.
+ */
+export const stepOf = (
+  items: readonly LayerItem[],
+  item: LayerItem,
+  step: LayerStep,
+  holds: (node: DesignNode) => boolean
+): { over: LayerItem; position: DropPosition } | null => {
+  if (item.page || item.layer) {
+    return null;
+  }
+  const parent = pathTo(items, item.key)?.at(-2);
+  if (step === "out") {
+    return parent && !parent.page ? { over: parent, position: "after" } : null;
+  }
+  // The pages are listed among the nodes on the canvas, and an instance's own layers among those
+  // in its slots: neither is a sibling to step past.
+  const siblings = (parent?.children ?? items).filter(
+    (row) => !(row.page || row.layer)
+  );
+  const at = siblings.findIndex((row) => row.key === item.key);
+  if (step === "down") {
+    const below = siblings[at + 1];
+    return below ? { over: below, position: "after" } : null;
+  }
+  const above = siblings[at - 1];
+  if (!above) {
+    return null;
+  }
+  if (step === "up") {
+    return { over: above, position: "before" };
+  }
+  if (!(above.node && holds(above.node))) {
+    return null;
+  }
+  const last = above.children.findLast((row) => !row.layer);
+  return last
+    ? { over: last, position: "after" }
+    : { over: above, position: "inside" };
 };
