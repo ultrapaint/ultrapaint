@@ -30,6 +30,20 @@ export default defineConfig({
         tabs: fileURLToPath(new URL("./tabs.html", import.meta.url)),
         welcome: fileURLToPath(new URL("./welcome.html", import.meta.url)),
       },
+      output: {
+        // A project's icon is picked among every icon (`lucide-react/dynamic`), so each is an entry
+        // of its own: the few hundred the editor's own controls draw are kept in one file, rather
+        // than fetched one by one before the editor starts.
+        codeSplitting: {
+          groups: [
+            {
+              minShareCount: 2,
+              name: "icons",
+              test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
+            },
+          ],
+        },
+      },
     },
     sourcemap: true,
   },

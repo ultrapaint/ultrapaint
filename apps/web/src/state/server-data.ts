@@ -9,8 +9,9 @@
  * - The server's events reach every piece that declared them, from `followServer` on.
  * - A piece is read when its store asks, and from then on again at every connection open: news
  *   sent while the editor was away is lost, and reading again is how the editor catches up. The
- *   pieces read `atOpen` are read first, one after the other, at the first open too. A read its
- *   connection cut off (`dropped`) is no failure: it is read again at that open.
+ *   pieces read `atOpen` are read first, one after the other, at the first open too; what a store
+ *   asked for meanwhile is not read twice. A read its connection cut off (`dropped`) is no
+ *   failure: it is read again at that open.
  * - A piece of something chosen (the documents of the canvas open) reads what its `key` names
  *   now, and an answer for what is no longer chosen is dropped.
  * - Answers are taken in the order their reads began: one older than an answer taken, or than
@@ -85,6 +86,8 @@ interface Entry {
   /** The news (`news`) told while a read is on its way, in order. */
   readonly held: { readonly event: EventName; readonly payload: unknown }[];
   readonly piece: Piece<unknown, unknown>;
+  /** The connection open it was read at last, counted: 0 before the first. */
+  readAt: number;
   /** The reads on their way. */
   reading: number;
   /** How new what the store took last is: an answer older than that is dropped. */
@@ -93,6 +96,9 @@ interface Entry {
 
 /** Every piece followed, in the order declared: the order the pieces read `atOpen` are read in. */
 const entries = new Set<Entry>();
+
+/** The connection opens so far: a piece read since the latest one holds what the server has now. */
+let opens = 0;
 
 const viewed = () => useSnapshotView.getState().view;
 
@@ -112,6 +118,7 @@ const readEntry = async (entry: Entry) => {
   }
   entry.begun += 1;
   const at = entry.begun;
+  entry.readAt = opens;
   entry.reading += 1;
   try {
     let value: unknown;
@@ -154,6 +161,7 @@ export const follow = <T, K = undefined>(
     begun: 0,
     held: [],
     piece: piece as Piece<unknown, unknown>,
+    readAt: 0,
     reading: 0,
     taken: 0,
   };
@@ -200,8 +208,14 @@ const dispatch = (event: EventName, payload: unknown) => {
   }
 };
 
-/** What a connection open reads: the pieces read `atOpen` in turn, then every other asked for. */
+/**
+ * What a connection open reads: the pieces read `atOpen` in turn, then every other asked for. One
+ * its store read since the open (the editor's first reads, once the project is read) is on its way
+ * already, and is not read a second time.
+ */
 const readAtOpen = async (report: (error: unknown) => void) => {
+  opens += 1;
+  const open = opens;
   const all = [...entries];
   for (const entry of all) {
     if (entry.piece.atOpen?.()) {
@@ -212,7 +226,9 @@ const readAtOpen = async (report: (error: unknown) => void) => {
   }
   await Promise.all(
     all
-      .filter((e) => e.asked && !e.piece.atOpen && entries.has(e))
+      .filter(
+        (e) => e.asked && !e.piece.atOpen && e.readAt < open && entries.has(e)
+      )
       .map((e) => readEntry(e).catch(report))
   );
 };
