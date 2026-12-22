@@ -120,6 +120,15 @@ with what to do instead: put it in the project's folder and name it, where the a
 its own tools. Limits: 100 KB a text file (`TEXT_ATTACHMENT_LIMIT`, checked again on the wire), 200
 KB of text and 10 pictures a prompt, 50 MB a picture read.
 
+## What is named in a prompt is a token of its text
+
+`@`, `#` and `/` open a list at the caret: the pages, the design system, the agent's commands. What
+is picked is written as a token, copied and deleted whole, and what it names is attached; the token
+taken out, the attachment goes too. A draft and a sent prompt stay plain text: the token is its
+name in that text (`@Home`), read back as one while the attachment, or the command, is there
+(`lib/prompt-tokens.ts`). The cost: an attachment removed anywhere else leaves its name behind as
+text.
+
 ## An element goes to the chat only when it is added
 
 The selection no longer goes along with a prompt unattached: a designer selects for reasons

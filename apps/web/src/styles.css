@@ -403,10 +403,6 @@ body,
   user-select: none;
 }
 
-input[type="number"]::-webkit-inner-spin-button {
-  appearance: none;
-}
-
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;

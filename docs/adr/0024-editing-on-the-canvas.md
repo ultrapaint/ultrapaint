@@ -157,5 +157,7 @@ palette's option with its `shade`, so every colour field gets the grid with no c
 With nothing typed the combobox draws the other colours first, then a row per palette, each shade
 at its place among the eleven `RAMP_STEPS` so a column is one step (`splitPalettes`). To the
 combobox the swatches are options one after another, so the field moves its highlight itself: the
-arrows go along a row and by a column (`style-combobox.tsx`). The cost: a role group named like a
+arrows go along a row and by a column (`style-combobox.tsx`). The picker a colour field's swatch opens
+offers the same rows under its area and sliders (`color-pick.tsx`), on ui-sdk's swatches, each drawn
+as it is in the theme on show. The cost: a role group named like a
 ramp is drawn as a palette.

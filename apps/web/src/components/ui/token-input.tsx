@@ -52,7 +52,7 @@ function TokenInputEditor({
     <EditorPrimitive
       className={cn(
         variant === "field" ? textareaClass : "w-full outline-none",
-        "relative block max-h-60 cursor-text overflow-y-auto whitespace-pre-wrap break-words leading-[calc(1.5rem*var(--text-scale,1))]! data-disabled:pointer-events-none data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:inset-x-0 data-empty:before:px-[inherit] data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)]",
+        "relative block max-h-60 cursor-text overflow-y-auto whitespace-pre-wrap break-words data-disabled:pointer-events-none data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:inset-x-0 data-empty:before:px-[inherit] data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)]",
         className
       )}
       onCompositionStart={placeCaretAnew}
@@ -68,7 +68,7 @@ function TokenInputToken({
   return (
     <TokenPrimitive
       className={cn(
-        "-my-px inline-flex h-5 max-w-full select-none items-center gap-0.5 whitespace-nowrap rounded-sm bg-background px-1.5 align-middle font-control text-foreground ring-1 ring-border ring-inset not-in-data-disabled:not-in-data-readonly:has-data-[slot=token-input-token-remove]:pr-0.5 data-selected:bg-primary data-pending:text-muted-foreground data-selected:text-primary-foreground data-unresolved:text-destructive data-selected:ring-primary data-unresolved:ring-destructive [&_svg:not([class*='size-'])]:size-3 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "my-0.5 inline-flex h-5 max-w-full select-none items-center gap-0.5 whitespace-nowrap rounded-sm bg-background px-1.5 align-middle font-control text-foreground ring-1 ring-border ring-inset not-in-data-disabled:not-in-data-readonly:has-data-[slot=token-input-token-remove]:pr-0.5 data-selected:bg-primary data-pending:text-muted-foreground data-selected:text-primary-foreground data-unresolved:text-destructive data-selected:ring-primary data-unresolved:ring-destructive [&_svg:not([class*='size-'])]:size-3 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}
