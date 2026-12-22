@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { partButtonVariants } from "./button.tsx";
 import type { Styled } from "./styled.ts";
 
 /** Named by `aria-label`, as a page may hold more than one. */
@@ -52,8 +52,8 @@ function PaginationLink({ className, ...props }: Styled<typeof LinkPrimitive>) {
   return (
     <LinkPrimitive
       className={cn(
-        buttonVariants({ variant: "ghost" }),
-        "min-w-control cursor-pointer px-2 text-muted-foreground tabular-nums data-current:bg-accent data-current:text-foreground",
+        partButtonVariants({ variant: "ghost" }),
+        "min-w-control px-2 text-muted-foreground tabular-nums data-current:bg-accent data-current:text-foreground",
         className
       )}
       {...props}
@@ -61,10 +61,11 @@ function PaginationLink({ className, ...props }: Styled<typeof LinkPrimitive>) {
   );
 }
 
-const stepClass = cn(
-  buttonVariants({ size: "icon", variant: "ghost" }),
-  "cursor-pointer data-disabled:pointer-events-none"
-);
+const stepClass = partButtonVariants({
+  className: "text-muted-foreground",
+  size: "icon",
+  variant: "ghost",
+});
 
 function PaginationPrevious({
   className,

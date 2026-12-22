@@ -4,15 +4,18 @@ import { FORCED, Specimen } from "../specimen.tsx";
 const Both = ({
   disabled,
   force,
+  invalid,
   size,
 }: {
   disabled?: boolean;
   force?: string;
+  invalid?: boolean;
   size?: "default" | "sm";
 }) => (
   <div className="flex items-center gap-3">
     {[false, true].map((on) => (
       <Switch
+        aria-invalid={invalid}
         aria-label="Snap to grid"
         data-force={force}
         defaultChecked={on}
@@ -39,6 +42,9 @@ export default () => (
     ))}
     <Specimen name="Disabled">
       <Both disabled />
+    </Specimen>
+    <Specimen name="Invalid">
+      <Both invalid />
     </Specimen>
   </>
 );

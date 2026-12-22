@@ -1,5 +1,7 @@
 import { FileIcon, SquareIcon, TypeIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
+  createTreeController,
   Tree,
   TreeGroup,
   TreeItem,
@@ -28,6 +30,30 @@ const pages = [
   { label: "Pricing", value: "pricing" },
   { disabled: true, label: "Archive", value: "archive" },
 ];
+
+/** Opens a folder whose pages never come, and one whose pages fail to. */
+const Loaded = () => {
+  const [controller] = useState(() => createTreeController());
+  useEffect(() => {
+    controller.expand("drafts");
+    controller.expand("old");
+  }, [controller]);
+  return (
+    <Tree
+      aria-label="Folders"
+      controller={controller}
+      items={[
+        { children: [], label: "Drafts", value: "drafts" },
+        { children: [], label: "Old pages", value: "old" },
+      ]}
+      loadChildren={(value) =>
+        value === "old"
+          ? Promise.reject(new Error("no answer"))
+          : new Promise(() => undefined)
+      }
+    />
+  );
+};
 
 export default () => (
   <>
@@ -80,6 +106,9 @@ export default () => (
         items={pages}
         mode="none"
       />
+    </Specimen>
+    <Specimen name="Rows that load, and rows that did not">
+      <Loaded />
     </Specimen>
     <Specimen name="Hover and focus">
       <Tree aria-label="Layers">

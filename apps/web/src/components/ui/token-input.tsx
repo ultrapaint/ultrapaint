@@ -11,7 +11,10 @@ import { cn } from "@/lib/cn";
 import type { Styled } from "./styled.ts";
 import { textareaClass } from "./textarea.tsx";
 
-/** A text that holds tokens, each moved, deleted and copied as one piece: a file, a person. */
+/**
+ * A text that holds tokens, each moved, deleted and copied as one piece: a file, a person. A token
+ * is its label and the button that takes it out, unless `renderToken` draws another.
+ */
 const TokenInput = ({
   renderToken = (token) => (
     <TokenInputToken>

@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { usePreferences } from "../state/preferences.ts";
-import { followTheme } from "../state/theme.ts";
+import { followTheme, useTheme } from "../state/theme.ts";
 import { CONTROLS, ControlsPage, controlsOf } from "./controls-page.tsx";
 
 (
@@ -19,12 +19,20 @@ const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
 
+let unfollow: () => void;
+
 beforeEach(() => {
   vi.useFakeTimers();
+  unfollow = followTheme();
 });
 
 afterEach(() => {
   act(() => root.render(null));
+  act(() => {
+    useTheme.getState().set("system");
+    usePreferences.setState(usePreferences.getInitialState());
+  });
+  unfollow();
   vi.useRealTimers();
 });
 
@@ -72,8 +80,7 @@ it("shows each control in its section, under its name", () => {
   }
 });
 
-it("switches the theme and the colour preset as the editor's settings do", async () => {
-  const unfollow = followTheme();
+it("switches the theme as the editor's settings do", () => {
   act(() => root.render(<ControlsPage controls={[]} />));
   const themes = [...host.querySelectorAll<HTMLElement>("[role=radio]")];
   for (const [name, dark] of [
@@ -83,13 +90,13 @@ it("switches the theme and the colour preset as the editor's settings do", async
     act(() => themes.find((theme) => theme.textContent === name)?.click());
     expect(document.documentElement.classList.contains("dark")).toBe(dark);
   }
+});
 
+it("switches the colour preset as the editor's settings do", async () => {
+  act(() => root.render(<ControlsPage controls={[]} />));
   host.querySelector<HTMLElement>("[aria-label='Colour preset']")?.click();
   await settled();
   await pressKey("m");
   await pressKey("Enter");
   expect(usePreferences.getState().colorPreset).toBe("moss");
-  if (typeof unfollow === "function") {
-    unfollow();
-  }
 });

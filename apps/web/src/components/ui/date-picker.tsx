@@ -10,7 +10,7 @@ import {
 import { CalendarIcon, XIcon } from "lucide-react";
 import { createContext, use } from "react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { partButtonVariants } from "./button.tsx";
 import { CalendarMonths } from "./calendar.tsx";
 import {
   fieldBoxButtonClass,
@@ -66,7 +66,10 @@ function DatePickerTrigger({
   );
 }
 
-/** The calendar, or what is given in its place: its presets beside a `CalendarMonths`. */
+/**
+ * The calendar, or what is given in its place: its presets beside a `CalendarMonths`. What
+ * it holds of a calendar are the parts of `calendar.tsx`, which read the picker they are in.
+ */
 function DatePickerContent({
   align = "start",
   children,
@@ -93,7 +96,7 @@ function DatePickerHint({ className, ...props }: Styled<typeof HintPrimitive>) {
   return (
     <HintPrimitive
       className={cn(
-        "shrink-0 px-1 font-body-small text-muted-foreground",
+        "shrink-0 px-1 font-field text-muted-foreground",
         className
       )}
       {...props}
@@ -109,6 +112,7 @@ function DatePickerClear({
 }: Styled<typeof ClearPrimitive>) {
   return (
     <ClearPrimitive
+      aria-label="Clear"
       className={cn(fieldBoxButtonClass, "data-empty:invisible", className)}
       {...props}
     >
@@ -125,8 +129,8 @@ function DatePickerPreset({
   return (
     <PresetPrimitive
       className={cn(
-        buttonVariants({ size: "sm", variant: "ghost" }),
-        "cursor-pointer justify-start data-selected:bg-accent",
+        partButtonVariants({ size: "sm", variant: "ghost" }),
+        "justify-start data-selected:bg-accent",
         className
       )}
       {...props}

@@ -66,6 +66,16 @@ export default () => (
         <NavigationMenuViewport />
       </NavigationMenu>
     </Specimen>
+    <Specimen className="w-80" name="Down the side, and a line before it">
+      <NavigationMenu
+        aria-label="Editor, down the side"
+        className="w-40 pl-1"
+        orientation="vertical"
+      >
+        <Bar />
+        <NavigationMenuIndicator />
+      </NavigationMenu>
+    </Specimen>
     {FORCED.slice(0, 2).map(({ force, name }) => (
       <Specimen className="w-80" key={name} name={name}>
         <NavigationMenu aria-label={`Editor, ${name}`}>

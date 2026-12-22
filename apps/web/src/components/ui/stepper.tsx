@@ -14,7 +14,8 @@ import {
 import type { VariantProps } from "class-variance-authority";
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { buttonVariants } from "./button.tsx";
+import { type buttonVariants, partButtonVariants } from "./button.tsx";
+import { ringOffClass } from "./looks.ts";
 import { classed, type Styled } from "./styled.ts";
 
 /** A task in steps. Named by `aria-label`. */
@@ -57,7 +58,8 @@ function StepperTrigger({
   return (
     <TriggerPrimitive
       className={cn(
-        "cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-disabled:pointer-events-none",
+        ringOffClass,
+        "cursor-pointer rounded-full data-disabled:pointer-events-none",
         className
       )}
       {...props}
@@ -65,7 +67,7 @@ function StepperTrigger({
   );
 }
 
-/** The step's number, and a tick once it is done. */
+/** The step's number, and a tick over it once it is done. */
 function StepperIndicator({
   children,
   className,
@@ -79,7 +81,7 @@ function StepperIndicator({
       )}
       {...props}
     >
-      <span className="group-[[data-complete]:not([data-current])]/stepper-indicator:hidden">
+      <span className="group-[[data-complete]:not([data-current])]/stepper-indicator:sr-only">
         {children}
       </span>
       <CheckIcon
@@ -133,15 +135,7 @@ function StepperSeparator({
 }
 
 function StepperPanel({ className, ...props }: Styled<typeof PanelPrimitive>) {
-  return (
-    <PanelPrimitive
-      className={cn(
-        "rounded-md font-body outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <PanelPrimitive className={cn("font-body", className)} {...props} />;
 }
 
 function StepperPrevious({
@@ -152,7 +146,7 @@ function StepperPrevious({
 }: Styled<typeof PreviousPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <PreviousPrimitive
-      className={cn(buttonVariants({ className, size, variant }))}
+      className={partButtonVariants({ className, size, variant })}
       {...props}
     />
   );
@@ -166,7 +160,7 @@ function StepperNext({
 }: Styled<typeof NextPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <NextPrimitive
-      className={cn(buttonVariants({ className, size, variant }))}
+      className={partButtonVariants({ className, size, variant })}
       {...props}
     />
   );

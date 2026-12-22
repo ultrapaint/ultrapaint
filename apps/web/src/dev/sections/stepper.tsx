@@ -27,10 +27,16 @@ const steps = [
   { about: "What it takes", text: "Pick the tokens to keep.", title: "Tokens" },
 ];
 
-const list = (force?: string) => (
+const list = ({
+  disabled,
+  force,
+}: {
+  disabled?: string;
+  force?: string;
+} = {}) => (
   <StepperList>
     {steps.map(({ about, title }, i) => (
-      <StepperItem key={title} value={title}>
+      <StepperItem disabled={title === disabled} key={title} value={title}>
         <StepperTrigger data-force={i === 0 ? force : undefined}>
           <StepperIndicator>{i + 1}</StepperIndicator>
         </StepperTrigger>
@@ -66,6 +72,11 @@ export default () => (
         {list()}
       </Stepper>
     </Specimen>
+    <Specimen name="A step that cannot be chosen">
+      <Stepper aria-label="Set up" defaultValue="Folder" orientation="vertical">
+        {list({ disabled: "Server" })}
+      </Stepper>
+    </Specimen>
     {FORCED.slice(1, 2).map(({ force, name }) => (
       <Specimen key={name} name={name}>
         <Stepper
@@ -73,7 +84,7 @@ export default () => (
           defaultValue="Server"
           orientation="vertical"
         >
-          {list(force)}
+          {list({ force })}
         </Stepper>
       </Specimen>
     ))}

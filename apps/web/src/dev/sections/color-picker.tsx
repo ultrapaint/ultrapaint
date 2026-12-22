@@ -19,8 +19,12 @@ const SWATCHES = ["#3f7d58", "#c2553d", "#e0a33a", "#4a6fa5", "#ffffff"];
 
 const Whole = ({
   force,
+  invalid,
   ...props
-}: ComponentProps<typeof ColorPicker> & { force?: string }) => (
+}: ComponentProps<typeof ColorPicker> & {
+  force?: string;
+  invalid?: boolean;
+}) => (
   <ColorPicker aria-label="Fill" defaultValue="#3f7d58cc" {...props}>
     <ColorPickerArea>
       <ColorPickerAreaThumb data-force={force} />
@@ -33,7 +37,11 @@ const Whole = ({
     </ColorPickerSlider>
     <div className="flex items-center gap-1.5">
       <ColorPickerSwatch />
-      <ColorPickerInput aria-label="Hex" data-force={force} />
+      <ColorPickerInput
+        aria-invalid={invalid}
+        aria-label="Hex"
+        data-force={force}
+      />
       <ColorPickerEyeDropper />
     </div>
     <ColorPickerSwatches aria-label="Colours of the page">
@@ -95,6 +103,9 @@ export default () => (
     ))}
     <Specimen name="Disabled">
       <Whole disabled />
+    </Specimen>
+    <Specimen name="Invalid">
+      <Whole invalid />
     </Specimen>
   </>
 );

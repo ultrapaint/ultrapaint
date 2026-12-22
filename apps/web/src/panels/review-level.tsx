@@ -140,7 +140,7 @@ const LevelSlider = ({
             {at >= 0 ? (
               <SliderThumb
                 aria-label="Review"
-                className="size-4 transition-[box-shadow] duration-100 after:-inset-1 has-[:focus-visible]:ring-offset-popover"
+                className="size-4 after:-inset-1"
               />
             ) : null}
           </SliderTrack>

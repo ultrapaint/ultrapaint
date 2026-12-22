@@ -150,7 +150,9 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   descriptions, placeholders, idle icons). Light's {colors.muted-foreground} is chosen quiet: about
   4.4:1 on a selected row, and kept there rather than darkened to 4.5.
 - {colors.primary} (ultramarine) is the one colour of the chrome: the one primary button of a view,
-  a checked switch or checkbox, the active tool, the focus ring. Never on headings, icons or rows.
+  a checked switch or checkbox, a chosen day, the filled part of a slider, a meter or a progress
+  bar, the current step, the line at a navigation's open name, the active tool, the focus ring.
+  Never on headings, icons or rows.
   Ultramarine is the default accent; the person may pick another in Settings › Appearance (teal,
   green, orange or graphite), which takes its place in every role above and nowhere else.
 - Selected and hovered rows, the active tab, the current rail item: a neutral fill

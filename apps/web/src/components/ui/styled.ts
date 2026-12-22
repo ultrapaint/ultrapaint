@@ -26,6 +26,9 @@ export const classed = <State>(
     ? (state: State) => cn(classes, className(state))
     : cn(classes, className);
 
+/** A part's children, or ui-sdk's function of its state that answers them. */
+type Children = ReactNode | ((...state: unknown[]) => ReactNode);
+
 /**
  * What a `PartAttributesProvider` gives a component's parts: the class `look` has for each, and what
  * `drawn` puts in it. It reaches the parts ui-sdk draws itself from `items` as it does the ones a
@@ -40,7 +43,13 @@ export const partsLook =
   ): PartAttributes<P> =>
   (slot, props) => {
     const className = cn(look[slot], props.className as string | undefined);
-    const children = drawn?.[slot]?.(props.children as ReactNode | undefined);
+    const draw = drawn?.[slot];
+    const given = props.children as Children;
+    const children =
+      draw &&
+      (typeof given === "function"
+        ? (...state: unknown[]) => draw(given(...state))
+        : draw(given));
     return {
       ...props,
       ...(className && { className }),

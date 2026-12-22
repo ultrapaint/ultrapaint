@@ -52,6 +52,11 @@ export default () => (
         <FileInput defaultValue={files.slice(0, 1)}>{list(force)}</FileInput>
       </Specimen>
     ))}
+    <Specimen className="w-64" name="Disabled, with a file">
+      <FileInput defaultValue={files.slice(0, 1)} disabled>
+        {list()}
+      </FileInput>
+    </Specimen>
     <Specimen className="w-64" name="Files over it">
       <FileInput>
         <FileInputDropzone data-dragging="">

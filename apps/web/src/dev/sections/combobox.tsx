@@ -16,10 +16,19 @@ import { FORCED, Specimen } from "../specimen.tsx";
 
 const faces = ["Archivo", "Figtree", "Newsreader", "Work Sans"];
 
-const Faces = ({ disabled, force }: { disabled?: boolean; force?: string }) => (
+const Faces = ({
+  disabled,
+  force,
+  invalid,
+}: {
+  disabled?: boolean;
+  force?: string;
+  invalid?: boolean;
+}) => (
   <Combobox<string> defaultValue="Figtree" disabled={disabled} items={faces}>
     <InputGroup data-disabled={disabled} data-force={force}>
       <ComboboxInput
+        aria-invalid={invalid}
         aria-label="Typeface"
         className="h-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none disabled:opacity-50"
         data-name="input-group-control"
@@ -58,6 +67,9 @@ export default () => (
     ))}
     <Specimen name="Disabled">
       <Faces disabled />
+    </Specimen>
+    <Specimen name="Invalid">
+      <Faces invalid />
     </Specimen>
   </>
 );

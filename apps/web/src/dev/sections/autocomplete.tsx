@@ -1,6 +1,7 @@
 import { FileIcon } from "lucide-react";
 import {
   Autocomplete,
+  AutocompleteArrow,
   AutocompleteClear,
   AutocompleteContent,
   AutocompleteEmpty,
@@ -70,6 +71,20 @@ export default () => (
           </InputGroupAddon>
         </InputGroup>
         <AutocompleteContent>
+          <AutocompleteList />
+        </AutocompleteContent>
+      </Autocomplete>
+    </Specimen>
+    <Specimen name="With an arrow">
+      <Autocomplete items={pages}>
+        <InputGroup>
+          {input}
+          <InputGroupAddon align="inline-end" className="py-0 pr-0.5">
+            <AutocompleteTrigger />
+          </InputGroupAddon>
+        </InputGroup>
+        <AutocompleteContent sideOffset={8}>
+          <AutocompleteArrow />
           <AutocompleteList />
         </AutocompleteContent>
       </Autocomplete>

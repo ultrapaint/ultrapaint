@@ -66,6 +66,26 @@ export default () => (
         ))}
       </Listbox>
     </Specimen>
+    <Specimen name="Focus kept on the list">
+      <Listbox
+        aria-label="Weight"
+        data-force={FORCED[1].force}
+        defaultValue="Regular"
+        virtualFocus
+      >
+        {weights.map((weight) => (
+          <ListboxItem
+            key={weight}
+            render={
+              weight === "Medium" ? <div data-highlighted="" /> : undefined
+            }
+            value={weight}
+          >
+            {weight}
+          </ListboxItem>
+        ))}
+      </Listbox>
+    </Specimen>
     <Specimen className="w-72" name="In a row">
       <Listbox
         aria-label="Weight"

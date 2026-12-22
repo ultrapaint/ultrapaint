@@ -21,7 +21,7 @@ const row = "flex flex-wrap items-center gap-2";
 export default () => (
   <>
     {variants.map((variant) => (
-      <Specimen className="w-96" key={variant} name={variant}>
+      <Specimen className="w-120" key={variant} name={variant}>
         <div className={row}>
           <Button variant={variant}>Rest</Button>
           {FORCED.map(({ force, name }) => (
@@ -31,6 +31,9 @@ export default () => (
           ))}
           <Button disabled variant={variant}>
             Disabled
+          </Button>
+          <Button aria-invalid variant={variant}>
+            Invalid
           </Button>
         </div>
       </Specimen>

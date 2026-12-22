@@ -21,7 +21,7 @@ export const Specimen = ({
   </figure>
 );
 
-/** A control with its name beside it: a checkbox, a radio. */
+/** A control with its name beside it, which fades as the control does: a checkbox, a radio. */
 export const Choice = ({
   children,
   name,
@@ -32,7 +32,9 @@ export const Choice = ({
   // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside, whichever it is
   <label className="flex w-fit items-center gap-2 font-body">
     {children}
-    {name}
+    <span className="[:disabled~&]:opacity-50 [[data-disabled]~&]:opacity-50">
+      {name}
+    </span>
   </label>
 );
 

@@ -40,6 +40,17 @@ const buttonVariants = cva(
   }
 );
 
+/** A button that is a part of another control: ui-sdk disables some of them with `data-disabled` alone. */
+const partButtonVariants = ({
+  className,
+  ...look
+}: VariantProps<typeof buttonVariants> & { className?: string }) =>
+  cn(
+    buttonVariants(look),
+    "cursor-pointer data-disabled:pointer-events-none",
+    className
+  );
+
 /**
  * With a `pendingAnnouncement`, the button is pending while the promise its press returned runs:
  * it takes no second press, and a screen reader hears the announcement if that takes a while.
@@ -101,4 +112,10 @@ function ButtonLabel({
   );
 }
 
-export { Button, ButtonLabel, ButtonSpinner, buttonVariants };
+export {
+  Button,
+  ButtonLabel,
+  ButtonSpinner,
+  buttonVariants,
+  partButtonVariants,
+};

@@ -67,6 +67,7 @@ function DrawerHandle({
 }: Styled<typeof HandlePrimitive>) {
   return (
     <HandlePrimitive
+      aria-label="Resize"
       className={cn(
         "-my-3 flex h-6 w-16 shrink-0 cursor-grab items-center justify-center self-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
         className
