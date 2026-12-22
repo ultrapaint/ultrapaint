@@ -101,7 +101,8 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   label, an image by its file or alt text.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
-  extra wrappers match. Spacing is measured between boxes (insets, and gaps along the direction),
+  extra wrappers match. A page with no fill leaves its background to the application, so that is
+  not compared. Spacing is measured between boxes (insets, and gaps along the direction),
   never read from CSS, so margins standing for a gap match; the side the layout leaves free, or
   the one after a text, is not compared, so a wider face is not a spacing mistake. Sizes are
   compared where the design fixes them, and order among paired siblings.
@@ -110,7 +111,8 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   missing element) is listed under it. The report gives how many layers were found in the build,
   and one picture, the design on the left and the build on the right, the differences numbered on
   both. The command prints the report, keeps the pictures in files, and exits 1 on any
-  difference, 0 on none and 2 when the check could not be made.
+  difference, 0 on none and 2 when the check could not be made; a server it started stops with
+  it, unless an editor is connected.
 - **An address that does not answer** is an error that says so (and a 401 or 403 says how to log
   in), never an empty report. A build that sends the check to another page (a sign-in page) is
   compared as it showed, and the report says where it went, which counts as a difference.
