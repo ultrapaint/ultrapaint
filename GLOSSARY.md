@@ -1032,6 +1032,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   focus, by Escape or by the next press: what it moved or picked as it was, a pan keeping the view
   it reached. One at a time.
   _Avoid_: cancelled gesture, drag session.
+- **Throw**: a pan let go of fast, which goes on the way it went and slows to a stop (the web's
+  `throwView`, ADR 0024), until the next press, wheel, key or zoom.
+- **Findable**: a frame designed whose texts the browser's find in page can reach, being not inert
+  while the find field has the focus (`letFind`, ADRs 0008 and 0024).
 - **Select layer**: what a frame lays over its page while the select tool is on and Space is not
   held (the web's `SelectLayer`): where a press, a hover or a click in the page is heard. It goes
   while Space is held, so nothing a press begins may depend on it (ADR 0024). Not the element

@@ -44,6 +44,9 @@ its frame, not in the browser's top layer (ui-sdk's `inline`), and its `boundary
 (`packages/system-components/src/frame.ts`), so it sits where its page puts it whatever the camera
 does.
 
+A frame is not `inert` either while the browser's find field has the focus (`findable`), since find
+in page skips what is; the page still takes no pointer, and no event reaches a component (ADR 0024).
+
 ## A frame drawn once keeps its page, and the camera stays out of React
 
 A frame that leaves the screen is parked, not unmounted (`apps/web/src/canvas/editor-frame.ts`): its

@@ -13,14 +13,22 @@ import {
   useRef,
   useState,
 } from "react";
-import { isTyping, overlayOpen } from "../lib/keys.ts";
 import {
-  clampZoom,
+  isTyping,
+  matchesChord,
+  overlayOpen,
+  parseChord,
+} from "../lib/keys.ts";
+import { sayZoom } from "../lib/say-zoom.ts";
+import {
+  findIn,
   measureViewportWith,
-  nextView,
-  setViewSoon,
-  type Viewport,
+  panBy,
+  type SeenArea,
+  shownFrom,
+  type View,
   viewTarget,
+  zoomAt,
   zoomNotches,
 } from "../state/camera.ts";
 import { useDocuments } from "../state/documents.ts";
@@ -29,15 +37,9 @@ import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { allFrames } from "../state/surface.ts";
 import { useDrag } from "./drag.ts";
-import { isWarm, LOADING_MAX, onPoolChange } from "./editor-frame.ts";
+import { isWarm, LOADING_MAX, letFind, onPoolChange } from "./editor-frame.ts";
 import { pixelGridBackground } from "./grid.ts";
 import { framesNear, framesToShow, NEAR_MARGIN } from "./mounting.ts";
-
-interface View {
-  x: number;
-  y: number;
-  zoom: number;
-}
 
 /**
  * A length that keeps its size on screen whatever the zoom: `n` screen pixels, drawn in the
@@ -100,6 +102,63 @@ const paint = (
   }
 };
 
+/** What the browsers open their find field with, which the editor leaves to them. */
+const FIND_KEYS = ["mod+f", "f3"].map(parseChord);
+
+/** How soon after its key the find field has the focus: a window left later is left for another. */
+const FIND_OPENS_MS = 1000;
+
+/**
+ * Lets the browser's find in page reach every text of the canvas: a text it finds is panned to
+ * (`findIn`). It looks in nothing inert, and only where a person could scroll, so the frames are
+ * findable and the pane scrolls while the find field has the focus: from the window's losing it
+ * right after one of the find keys, until it has it back. While the window has the focus the pane
+ * never scrolls, by a key, the wheel or the focus either. `redrawn` is told when the layer is to be
+ * drawn again.
+ */
+const foundInPage = (pane: HTMLElement, redrawn: () => void) => {
+  let stop: (() => void) | null = null;
+  /** When the last key pressed was one a browser opens its find field with. */
+  let asked: number | null = null;
+  const onKey = (e: KeyboardEvent) => {
+    asked = FIND_KEYS.some((chord) => matchesChord(chord, e))
+      ? performance.now()
+      : null;
+  };
+  const away = () => {
+    if (stop || asked === null || performance.now() - asked > FIND_OPENS_MS) {
+      return;
+    }
+    pane.style.overflow = "scroll";
+    pane.style.scrollbarWidth = "none";
+    // Chrome makes a stop of Tab of what scrolls and holds nothing to focus.
+    pane.tabIndex = -1;
+    stop = findIn(pane, redrawn);
+    letFind(true);
+  };
+  const back = () => {
+    asked = null;
+    if (!stop) {
+      return;
+    }
+    stop();
+    stop = null;
+    letFind(false);
+    pane.style.overflow = "";
+    pane.style.scrollbarWidth = "";
+    pane.removeAttribute("tabindex");
+  };
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("blur", away);
+  window.addEventListener("focus", back);
+  return () => {
+    window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("blur", away);
+    window.removeEventListener("focus", back);
+    back();
+  };
+};
+
 /**
  * Keeps the layer of frames at the view, and the grid with it when it is shown, until the answer
  * is called. While the view moves the layer is promoted (`will-change`), so a pan or a zoom moves
@@ -109,17 +168,27 @@ const paint = (
  * follows the zoom a few times a gesture, and exactly at rest.
  */
 const follow = (
-  canvasEl: HTMLElement,
-  layerEl: HTMLElement,
-  background: Background | null,
-  pixelsEl: HTMLElement | null
+  {
+    canvasEl,
+    layerEl,
+    paneEl,
+    pixelsEl,
+  }: {
+    canvasEl: HTMLElement;
+    layerEl: HTMLElement;
+    paneEl: HTMLElement;
+    pixelsEl: HTMLElement | null;
+  },
+  background: Background | null
 ): (() => void) => {
   let settle: ReturnType<typeof setTimeout> | undefined;
   let drawnZoom: number | null = null;
   let moving = false;
+  // How far the pane is scrolled, while the browser may find a text in it (`foundInPage`).
+  let scrolled = { x: 0, y: 0 };
   const draw = (view: View) => {
     const { x, y, zoom } = view;
-    layerEl.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+    layerEl.style.transform = `translate(${x + scrolled.x}px, ${y + scrolled.y}px) scale(${zoom})`;
     // Every element of the layer is styled again when `--inv` changes: while the view moves it
     // follows the zoom only once it has drifted, a few times a gesture rather than every frame.
     if (
@@ -139,6 +208,10 @@ const follow = (
     }
   };
   draw(useEditor.getState().view);
+  const stopFinding = foundInPage(paneEl, () => {
+    scrolled = { x: paneEl.scrollLeft, y: paneEl.scrollTop };
+    draw(useEditor.getState().view);
+  });
   // The zoom the promoted layer was drawn at: zoomed in far past it, the layer is drawn again.
   let rasterZoom: number | null = null;
   const off = useEditor.subscribe((s, prev) => {
@@ -166,6 +239,7 @@ const follow = (
   });
   return () => {
     off();
+    stopFinding();
     clearTimeout(settle);
     layerEl.style.willChange = "";
     paint(canvasEl);
@@ -193,7 +267,7 @@ const coverOf = (rect: DOMRect, side: "left" | "right") => {
  * The part of the canvas that can be seen, in the canvas's own coordinates: the side panels float
  * over the canvas's edges, and what is fitted or zoomed into belongs in what is left between them.
  */
-const seenOf = (el: HTMLElement): Viewport => {
+const seenOf = (el: HTMLElement): SeenArea => {
   const rect = el.getBoundingClientRect();
   const left = coverOf(rect, "left");
   const right = coverOf(rect, "right");
@@ -210,22 +284,39 @@ export type Background = (view: View) => CSSProperties;
  * paints.
  */
 export const useCamera = (
-  canvas: RefObject<HTMLDivElement | null>,
-  layer: RefObject<HTMLDivElement | null>,
-  background: Background | null,
-  /** What draws the pixel grid over the frames, zoomed in far (`pixelGridBackground`). */
-  pixels: RefObject<HTMLDivElement | null>
+  {
+    canvas,
+    layer,
+    pane,
+    pixels,
+  }: {
+    canvas: RefObject<HTMLDivElement | null>;
+    layer: RefObject<HTMLDivElement | null>;
+    /** What holds the layer alone, and fills the canvas. */
+    pane: RefObject<HTMLDivElement | null>;
+    /** What draws the pixel grid over the frames, zoomed in far (`pixelGridBackground`). */
+    pixels: RefObject<HTMLDivElement | null>;
+  },
+  background: Background | null
 ) => {
   useLayoutEffect(() => {
     const el = canvas.current;
     return el ? measureViewportWith(() => seenOf(el)) : undefined;
   }, [canvas]);
   useLayoutEffect(() => {
-    if (!(canvas.current && layer.current)) {
+    if (!(canvas.current && layer.current && pane.current)) {
       return;
     }
-    return follow(canvas.current, layer.current, background, pixels.current);
-  }, [canvas, layer, background, pixels]);
+    return follow(
+      {
+        canvasEl: canvas.current,
+        layerEl: layer.current,
+        paneEl: pane.current,
+        pixelsEl: pixels.current,
+      },
+      background
+    );
+  }, [canvas, layer, background, pane, pixels]);
 };
 
 /**
@@ -244,38 +335,26 @@ const NOTCH_DELTA = 40;
 
 /**
  * A wheel over a canvas, the page canvas's or a board view's: a pan, or with ctrl or meta (a
- * pinch arrives with ctrl) a zoom about the pointer. `origin` is where the canvas is in the window.
+ * pinch arrives with ctrl) a zoom about the pointer.
  */
-export const wheelView = (
-  e: WheelEvent,
-  origin: { left: number; top: number }
-) => {
-  const { x, y, zoom } = nextView();
+export const wheelView = (e: WheelEvent) => {
   // A mouse wheel zooms on its own when the person chose so; a trackpad's two fingers still pan.
   const wheelZooms =
     usePreferences.getState().scrollWheel === "zoom" &&
     !e.shiftKey &&
     notchesOf(e) !== null;
   if (e.ctrlKey || e.metaKey || wheelZooms) {
-    const cx = e.clientX - origin.left;
-    const cy = e.clientY - origin.top;
+    const at = { x: e.clientX, y: e.clientY };
     // A mouse wheel zooms a step a notch, gliding; a pinch or a trackpad follows the fingers.
     const notches = notchesOf(e);
-    if (notches !== null) {
-      zoomNotches(notches, { x: cx, y: cy });
-      return;
+    sayZoom();
+    if (notches === null) {
+      zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), at);
+    } else {
+      zoomNotches(notches, at);
     }
-    const next = clampZoom(
-      zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))
-    );
-    const k = next / zoom;
-    setViewSoon({
-      x: cx - (cx - x) * k,
-      y: cy - (cy - y) * k,
-      zoom: next,
-    });
   } else {
-    setViewSoon({ x: x - e.deltaX, y: y - e.deltaY });
+    panBy(-e.deltaX, -e.deltaY);
   }
 };
 
@@ -373,9 +452,11 @@ const framesShownNext = (
   // frames shown stay while they are near, and only those where it goes are added.
   const target = viewTarget();
   const view = target ?? now;
-  const near = framesNear(boxes, view, seen, NEAR_MARGIN);
+  const nearTo = (at: View) =>
+    framesNear(boxes, shownFrom(at), NEAR_MARGIN / at.zoom);
+  const near = nearTo(view);
   if (target) {
-    for (const id of framesNear(boxes, now, seen, NEAR_MARGIN)) {
+    for (const id of nearTo(now)) {
       if (shown.has(id)) {
         near.add(id);
       }

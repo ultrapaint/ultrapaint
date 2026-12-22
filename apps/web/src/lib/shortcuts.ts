@@ -1,17 +1,19 @@
 /**
  * What the editor's keys do that is no store's own: undo and redo through the server, walking the
- * selection's tree, letting go of what Escape lets go of, editing a text, the selection's menu,
- * the clipboard's events, and the zoom kept to the part of the canvas the panels leave. Which key
- * does what is the command list's (`commands.ts`); `keymap.ts` hears the keys.
+ * selection's tree, panning by an arrow, letting go of what Escape lets go of, editing a text, the selection's menu,
+ * and the clipboard's events. Which key does what is the command list's (`commands.ts`);
+ * `keymap.ts` hears the keys.
  */
 import { childrenOf } from "@ultrapaint/design-document/tree";
 import { useEffect } from "react";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { cancelGesture } from "../canvas/frame-gesture.ts";
 import { endPen } from "../canvas/pen-tool.ts";
+import { isFollowing } from "../canvas/pointer-gesture.ts";
 import { vectorEditKey } from "../canvas/vector-edit.ts";
-import { clampZoom, nextView, setView, viewportSize } from "../state/camera.ts";
-import { clearCanvasPicks } from "../state/canvas-picks.ts";
+import { pickOf, useBoard } from "../state/board.ts";
+import { panBy, windowPoint } from "../state/camera.ts";
+import { clearCanvasPicks, useCanvasPicks } from "../state/canvas-picks.ts";
 import { useComments } from "../state/comments.ts";
 import { api } from "../state/connection.ts";
 import { showMenu } from "../state/context-menu.ts";
@@ -137,8 +139,8 @@ export const backToSelect = () => {
 /**
  * Escape: one step back from whatever is going on, the first of these that has something to put
  * away. What the pointer is doing (a frame moved or sized, a drag, a marquee, a group being drawn:
- * put back, nothing saved, the tool kept), a thing's variations open (closed, ADR 0021), an app
- * component edited in place (left), an open
+ * put back, nothing saved, the tool kept), a pan let go of fast that still goes on (stopped), a
+ * thing's variations open (closed, ADR 0021), an app component edited in place (left), an open
  * comment or the presentation's commenting (`dismiss`), what the main area holds besides (a board's
  * pick), then the selection (its parent, or let go at the top: a page's root, the page), then the
  * tool (`backToSelect`). False when none had anything, and the key is the browser's.
@@ -155,16 +157,6 @@ export const stepBack = (): boolean =>
   walkSelection("Escape") ||
   backToSelect();
 
-/** Where on screen a point of the canvas is. */
-const screenOf = (x: number, y: number) => {
-  const r = document.querySelector("[data-canvas]")?.getBoundingClientRect();
-  const { view } = useEditor.getState();
-  return {
-    x: (r?.left ?? 0) + view.x + x * view.zoom,
-    y: (r?.top ?? 0) + view.y + y * view.zoom,
-  };
-};
-
 /**
  * The context menu key, or ⇧F10, opens the menu of what is selected on the canvas, against it.
  * A focused row of a panel gets the browser's own contextmenu event instead, and opens its own.
@@ -175,7 +167,7 @@ const openSelectionMenu = (s: EditorState) => {
   const page = selectedPageNow();
   const pageBox = page ? frames[page] : undefined;
   if (page && pageBox) {
-    showMenu({ kind: "page", pageId: page }, screenOf(pageBox.x, pageBox.y));
+    showMenu({ kind: "page", pageId: page }, windowPoint(pageBox.x, pageBox.y));
     return true;
   }
   if (s.selection) {
@@ -186,11 +178,11 @@ const openSelectionMenu = (s: EditorState) => {
       return false;
     }
     const at = rect
-      ? screenOf(
+      ? windowPoint(
           box.x + rect.x + rect.width / 2,
           box.y + rect.y + rect.height / 2
         )
-      : screenOf(box.x, box.y);
+      : windowPoint(box.x, box.y);
     showMenu({ frame, kind: "node", nodeId }, at);
     return true;
   }
@@ -205,6 +197,50 @@ const onCanvasFocus = () =>
 /** The menu key, or ⇧F10, while the canvas has the focus; false when it opened no menu. */
 export const openSelectionMenuByKey = () =>
   onCanvasFocus() && openSelectionMenu(useEditor.getState());
+
+/** What an arrow pans by, in screen pixels: what one scrolls a page by. */
+const PAN_STEP = 40;
+
+/** How many times as far ⇧ takes an arrow, as it does a vector's points (`vectorEditKey`). */
+const PAN_FAR = 10;
+
+const ARROWS: Readonly<Record<string, { x: number; y: number }>> = {
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+};
+
+/** The focus is in what scrolls itself on the canvas, as a comment's replies do. */
+const inScroller = () =>
+  Boolean(document.activeElement?.closest("[data-canvas-scroll]"));
+
+/**
+ * Pans by an arrow the way it scrolls a page, with ⇧ (`far`) ten times as far: while the canvas
+ * has the focus and not what scrolls on it, nothing on it is selected or picked and no gesture goes on, whose own view it
+ * would move from under it. False otherwise.
+ */
+export const panByKey = (key: string, far = false) => {
+  const way = ARROWS[key];
+  if (
+    !(way && onCanvasFocus()) ||
+    inScroller() ||
+    isFollowing() ||
+    useEditor.getState().selection !== null ||
+    useCanvasPicks.getState().ids.length > 0 ||
+    pickOf(useBoard.getState()) !== null
+  ) {
+    return false;
+  }
+  const step = far ? PAN_STEP * PAN_FAR : PAN_STEP;
+  // The view goes that way: what is on the canvas goes the other.
+  panBy(-way.x * step, -way.y * step);
+  return true;
+};
+
+/** An arrow on the canvas: moves the points selected in a vector opened for them, walks, or pans. */
+export const arrowKey = (key: string) =>
+  vectorEditKey(key) || walkSelection(key) || panByKey(key);
 
 /** A clipboard event the editor may take: nothing typed in, no text selected, no overlay. */
 const clipboardIsOurs = (e: ClipboardEvent) =>
@@ -238,19 +274,4 @@ export const useClipboardEvents = () => {
       window.removeEventListener("paste", onPaste);
     };
   }, []);
-};
-
-export const zoomBy = (k: number) => {
-  // From the view as the next frame draws it, so a pan still waiting for that frame is kept.
-  const view = nextView();
-  const { width, height, x } = viewportSize();
-  const cx = x + width / 2;
-  const cy = height / 2;
-  const next = clampZoom(view.zoom * k);
-  const r = next / view.zoom;
-  setView({
-    x: cx - (cx - view.x) * r,
-    y: cy - (cy - view.y) * r,
-    zoom: next,
-  });
 };

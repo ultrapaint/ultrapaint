@@ -113,15 +113,64 @@ before. Two buttons fewer keep the tools short, and the tool in use is still the
 
 Escape puts away one thing at a time, the first that has something (`stepBack`): what the pointer
 is doing, an open comment or one being written, the selection's parent, and, once nothing is
-left, the tool: another tool than Select goes back to Select. A tooltip open when Escape is
-pressed closes and lets the key go on, so it never takes the press meant for the card or the
-selection under it.
+left, the tool: another tool than Select goes back to Select. A pan that goes on after it was let go
+of (`throwView`) is stopped before any of these, and before a field with the focus hears the key. A
+tooltip open when Escape is pressed closes and lets the key go on, so it never takes the press meant
+for the card or the selection under it.
 
 ## Zoom reaches single pixels, and a pixel grid shows them
 
 The canvas zooms from 5% to 25600%. From 400% a grid of the canvas's pixels is drawn over it,
 fading in until 1600%, one cell a pixel, in `--pixel-grid`. Zoom to fit and zoom to the selection
 stop at 400%, so they never jump into single pixels.
+
+## The viewport's numbers are ui-sdk's, its gestures ours
+
+Where the canvas is looked at from is worked out by ui-sdk's viewport (`lib/viewport.ts`): the zoom
+kept between its limits, a zoom about a point, a pan, a fit, a point of the window on the canvas
+and back, the part of the canvas shown. So are the speed a pan is let go of at and how far that
+takes it, the scrolling of a list under a drag near its edge, and the announcements. The camera
+(`state/camera.ts`) holds the view, takes it once a frame and flies; `canvas/camera.ts` writes the
+layer's transform, outside React.
+
+The editor drives the viewport by its functions and uses none of its handlers:
+
+- **A press** is followed by `followPointer`, since ui-sdk's own following ends with the element
+  that captured the pointer, and the gesture rule above does not.
+- **The wheel** tells a mouse's notches, which glide, from a trackpad's stream, and follows the
+  person's choice of what a wheel does.
+- **The keys** are the command list's, which a person may change (ADR 0004).
+- **Both marquees**, the ground's and a page's, are ours whole: ui-sdk's lasso starts from its own
+  press on the elements it is given, and cannot be driven. The canvas picks frames that are not
+  drawn, nodes behind a shadow root, and under a view that moves while the marquee is drawn.
+- **The transform** is ours: ui-sdk's would write the zoom where every element of the layer is
+  styled again, at each frame.
+
+## A pan goes on when it is thrown, and arrows pan
+
+A pan let go of at half a pixel a millisecond or more goes on the way it went, slowing to a stop in
+about a second (`throwView`). The speed is ui-sdk's, a curve fitted to the last moves, which reads a
+pan braked hard as one going back, and a click that jitters as fast: so it counts only when the
+pointer went that way as fast over its last twentieth of a second (`throwOf`). The next press, wheel, key or zoom stops it where it is, as leaving
+the window does; Escape stops it and does nothing else. The repeats of a key held since before the
+release are no news to it. A slow release, and a wheel, whose trackpad has a momentum of its own,
+are never a throw, and there is none with motion reduced. The frames where it will stop load first,
+as a glide's do.
+
+With nothing selected or picked and the focus on the canvas, an arrow pans the way it scrolls a page
+(`panByKey`): 40 pixels of the screen, and ten times that with Shift, as Shift moves a vector's
+points ten times as far. With something selected the arrows walk its tree, and in a panel, a
+toolbar, the timeline, a field or a comment's replies, which scroll, they are its own.
+
+## Find in page pans to what it finds
+
+The browser's find in page looks in no `inert` element, and scrolls what holds the text it found.
+So once the window loses the focus to the find field, within a second of ⌘F or F3, and until it has it
+back, the frames are findable (ADR 0008) and the layer's pane scrolls, and what it scrolls becomes a
+pan. While the window has the focus the pane never scrolls, so no key, focus or wheel moves the
+canvas a second way. The focus lost any other way changes nothing: styling every frame anew takes a
+tenth of a second with fifty of them, too much for each change of window. So a find opened from the
+browser's menu finds nothing in the frames, nor does any in a frame far off, which is not drawn.
 
 ## ⌥ measures, and measurements have a colour of their own
 

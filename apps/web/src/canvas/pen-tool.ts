@@ -20,10 +20,11 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
 import { insertNodesAt } from "../lib/node-actions.ts";
+import { canvasPoint } from "../state/camera.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
-import { canvasPoint, placementAt, placeOfDrop } from "./drag.ts";
+import { placementAt, placeOfDrop } from "./drag.ts";
 import { followPointer } from "./pointer-gesture.ts";
 
 interface PenStore {

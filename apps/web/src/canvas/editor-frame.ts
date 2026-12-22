@@ -161,6 +161,8 @@ const poolListeners = new Set<() => void>();
 let renders = 0;
 let clock = 0;
 let parking: HTMLElement | null = null;
+/** Whether the browser's find in page finds the frames' text (`letFind`). */
+let findable = false;
 
 const poolChanged = () => {
   for (const listener of poolListeners) {
@@ -215,6 +217,7 @@ export class EditorFrame {
   private shownAs: FrameShown = {
     away: false,
     className: "",
+    findable: false,
     interactive: false,
     still: false,
     style: "",
@@ -351,6 +354,7 @@ export class EditorFrame {
     this.shownAs = {
       ...this.shownAs,
       className: options.className ?? "",
+      findable,
       still: stillWhen(options.stillAsPicture, this.shownAs.interactive),
       style: options.style ?? "",
     };
@@ -686,6 +690,11 @@ export class EditorFrame {
     this.show({ away });
   }
 
+  /** Whether the browser's find in page finds its text. */
+  setFindable(on: boolean) {
+    this.show({ findable: on });
+  }
+
   private show(shown: Partial<FrameShown>) {
     this.shownAs = { ...this.shownAs, ...shown };
     this.mount?.runtime.show(shown);
@@ -699,6 +708,18 @@ export class EditorFrame {
  */
 export const frameOf = (id: string): EditorFrame =>
   frames.get(id) ?? new EditorFrame(id);
+
+/**
+ * Whether the browser's find in page finds the text of the frames, those opened from now on too:
+ * while the browser's find field has the focus (`foundInPage`). A frame that is a picture is inert,
+ * and the browser finds nothing in what is. Every frame is styled again for it.
+ */
+export const letFind = (on: boolean) => {
+  findable = on;
+  for (const frame of frames.values()) {
+    frame.setFindable(on);
+  }
+};
 
 /** Frame `id`'s error (`EditorFrame.error`) as it changes; null for no frame. */
 export const useFrameError = (id: string | null): PageError | null => {

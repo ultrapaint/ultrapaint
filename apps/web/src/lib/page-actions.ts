@@ -19,6 +19,7 @@ import { reportError, useProject } from "../state/project.ts";
 import { ensureEditable } from "../state/setup.ts";
 import { deleteNodes } from "./node-actions.ts";
 import { reveal } from "./reveal.ts";
+import { sayZoom } from "./say-zoom.ts";
 import { startTask } from "./start-thread.ts";
 
 /** What is said of a draft, a page without a route, wherever it is said (ADR 0011). */
@@ -50,7 +51,10 @@ export const pageById = (id: string): Page | undefined =>
 export const goToPage = (page: Page) => goTo({ page: page.id });
 
 /** Brings the page's frame into view on the canvas, selected. */
-export const zoomToPage = (page: Page) => reveal({ page: page.id });
+export const zoomToPage = (page: Page) => {
+  sayZoom();
+  return reveal({ page: page.id });
+};
 
 export const setPagePreset = (page: Page, preset: ViewportPreset) =>
   setPreset(page.id, preset);

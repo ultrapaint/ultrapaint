@@ -14,7 +14,6 @@ import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { pageOfLink } from "@ultrapaint/shared/link";
 import { toast } from "@/components/ui/toast";
 import { intersectionOf, unionOf } from "../canvas/boxes.ts";
-import { canvasPoint } from "../canvas/drag.ts";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { layersUnder } from "../canvas/hit-test.ts";
 import { sendComment } from "../canvas/send-to-agent.tsx";
@@ -29,7 +28,7 @@ import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 import { askLinkUrl } from "../components/link-field.tsx";
 import { markUnread, useAgents } from "../state/agents.ts";
 import { openBoard } from "../state/board.ts";
-import { viewportSize } from "../state/camera.ts";
+import { canvasPoint, viewportSize } from "../state/camera.ts";
 import { placeOnCanvas, useCanvasGrid } from "../state/canvas-grid.ts";
 import { useChatRename } from "../state/chat-rename.ts";
 import {
@@ -169,6 +168,7 @@ import {
   zoomToPage,
 } from "./page-actions.ts";
 import { reveal } from "./reveal.ts";
+import { sayZoom } from "./say-zoom.ts";
 import { startTask } from "./start-thread.ts";
 import { copyStyle, pasteStyle, useCopiedStyle } from "./style-clipboard.ts";
 import { swapInstance } from "./swap.ts";
@@ -699,6 +699,7 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
     case "lock":
       return setLocked(act.locked, sel);
     case "zoomTo":
+      sayZoom();
       return reveal(sel);
     case "delete":
       return deleteSelection(sel);

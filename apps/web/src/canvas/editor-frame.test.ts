@@ -122,6 +122,7 @@ describe("a frame opened in the editor's page", () => {
     expect(options.shown).toEqual({
       away: true,
       className: "x",
+      findable: false,
       interactive: true,
       still: false,
       style: "",
@@ -132,6 +133,21 @@ describe("a frame opened in the editor's page", () => {
       interactive: false,
       still: false,
     });
+  });
+});
+
+describe("the browser's find in page", () => {
+  it("finds the text of every frame while it is let, one opened meanwhile too", () => {
+    const { drawn, preview } = fakePreview();
+    m.frameOf("p1").open({ canvas: "c", holder: holder(), preview });
+    m.letFind(true);
+    expect(drawn[0]?.runtime.show).toHaveBeenLastCalledWith({ findable: true });
+    m.frameOf("p2").open({ canvas: "c", holder: holder(), preview });
+    expect(drawn[1]?.options.shown).toMatchObject({ findable: true });
+    m.letFind(false);
+    for (const { runtime } of drawn) {
+      expect(runtime.show).toHaveBeenLastCalledWith({ findable: false });
+    }
   });
 });
 

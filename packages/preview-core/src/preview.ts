@@ -247,6 +247,11 @@ export interface FrameShown {
   readonly away: boolean;
   /** The host's classes. */
   readonly className: string;
+  /**
+   * The browser's find in page finds its text, which it does not in what is inert. The page still
+   * responds to nothing: for while the browser's find field has the focus.
+   */
+  readonly findable: boolean;
   /** The page responds to input: the presentation, interact mode. Otherwise the pointer goes past. */
   readonly interactive: boolean;
   /**

@@ -264,6 +264,7 @@ const applyDefaults = (
 const NOT_SHOWN: FrameShown = {
   away: false,
   className: "",
+  findable: false,
   interactive: false,
   still: false,
   style: "",
@@ -470,7 +471,7 @@ const mountFrame = (
 
   // ---- Input ----
   const setInert = () => {
-    if (shown.interactive || editing) {
+    if (shown.interactive || shown.findable || editing) {
       body.removeAttribute(INERT);
     } else {
       body.setAttribute(INERT, "");
@@ -938,11 +939,14 @@ const mountFrame = (
         finishTextEdit(true);
       }
       const wasInteractive = shown.interactive;
+      const wasFindable = shown.findable;
       shown = { ...shown, ...next };
       showShown();
       setInert();
-      if (wasInteractive && !shown.interactive) {
-        // What the person selected in the running page is not left on the picture.
+      const picture = !(shown.interactive || shown.findable || editing);
+      if ((wasInteractive || wasFindable) && picture) {
+        // What the person selected in the running page is not left on the picture, nor what the
+        // browser found in it.
         clearBrowserSelection();
       }
       if (shown.interactive !== wasInteractive) {

@@ -4,6 +4,7 @@ import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { groundIsAt } from "../state/camera.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
@@ -68,11 +69,13 @@ beforeEach(() => {
     frames: { [FAR.id]: frame(5000), [NEAR.id]: frame(0) },
     view: { x: 0, y: 0, zoom: 1 },
   });
+  groundIsAt({ height: 800, left: 0, top: 0, width: 1000 });
   act(() => root.render(<Probe />));
 });
 
 afterEach(() => {
   act(() => root.render(null));
+  groundIsAt(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -94,6 +97,20 @@ describe("the frames in view", () => {
     frameGoesBy();
     expect(inViewNow()).toEqual([FAR.id, NEAR.id].sort());
   });
+
+  it.each([
+    ["just within", 0.2, true],
+    ["just beyond", 0.29, false],
+  ])(
+    "count one %s 400 pixels of the screen away, zoomed out",
+    (_, zoom, near) => {
+      // FAR begins at 5000 px: 1000 of the screen's at 20%, 1450 at 29%, past its 1000 and 400.
+      act(() => useEditor.setState({ view: { x: 0, y: 0, zoom } }));
+      act(() => vi.advanceTimersByTime(120));
+      frameGoesBy();
+      expect(inViewNow().includes(FAR.id)).toBe(near);
+    }
+  );
 
   it("follow a pan at once", () => {
     act(() => useEditor.setState({ view: { x: -4800, y: 0, zoom: 1 } }));

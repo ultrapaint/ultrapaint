@@ -106,6 +106,7 @@ const letGo = () =>
 let stop: () => void = () => undefined;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   useProject.setState({
     canvases: [{ home: "/", id: "main", name: "Main" }],
     pages: [HOME, ABOUT, SHOP],
@@ -139,6 +140,9 @@ beforeEach(() => {
 afterEach(() => {
   putBackGesture();
   stop();
+  // What was to be said is said, and gone, so that the next test hears its own.
+  vi.advanceTimersByTime(10_000);
+  vi.useRealTimers();
 });
 
 describe("framesTouching", () => {
@@ -177,6 +181,23 @@ describe("the marquee over the ground", () => {
     expect(useCanvasPicks.getState().ids).toHaveLength(3);
     // The pages among them are what a page's menu acts on.
     expect(usePagePicks.getState().ids).toEqual([ABOUT.id, HOME.id]);
+  });
+
+  it("says how many it picked once it is let go, and nothing while it is drawn", () => {
+    const said = () =>
+      document.querySelector('[data-ui-sdk-announcer=""]')?.textContent;
+    beginCanvasMarquee(at(-10, -10));
+    moveTo(450, 50);
+    vi.advanceTimersByTime(200);
+    expect(said() ?? "").toBe("");
+    letGo();
+    vi.advanceTimersByTime(200);
+    expect(said()).toBe("3 selected");
+    beginCanvasMarquee(at(1000, 1000));
+    moveTo(1100, 1100);
+    letGo();
+    vi.advanceTimersByTime(200);
+    expect(said()).toBe("Nothing selected");
   });
 
   it("selects the one frame it touches, as a click on its name would", () => {

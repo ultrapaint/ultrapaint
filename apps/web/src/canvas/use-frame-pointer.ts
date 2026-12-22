@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 import { toggleInChat } from "../lib/add-to-chat.ts";
+import { canvasPoint } from "../state/camera.ts";
 import { picksInside, picksWith, togglePick } from "../state/canvas-picks.ts";
 import { holdMenu, openMenuAt, showMenu } from "../state/context-menu.ts";
 import {
@@ -42,12 +43,12 @@ import {
 } from "../state/selection.ts";
 import { allFrames } from "../state/surface.ts";
 import { stepInto } from "../state/tree.ts";
+import { sayPicked } from "./canvas-marquee.tsx";
 import { addsToChat, deep } from "./click-keys.ts";
 import { placeComment } from "./comments.tsx";
 import {
   beginDrag,
   cancelDrag,
-  canvasPoint,
   type Dragged,
   type DraggedNode,
   endDrag,
@@ -696,6 +697,7 @@ export const useFramePointer = ({
         continue;
       }
       selectMany(hits.map((n) => ({ frame: frameId, nodeId: n.id })));
+      sayPicked(hits.length);
       return;
     }
   };

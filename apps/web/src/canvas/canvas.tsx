@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { isTyping } from "../lib/keys.ts";
+import { canvasPoint } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { openMenuAt } from "../state/context-menu.ts";
 import { canvasNodes, useDocuments } from "../state/documents.ts";
@@ -39,7 +40,6 @@ import {
 import {
   beginDrag,
   cancelDrag,
-  canvasPoint,
   endDrag,
   LIBRARY_MIME,
   landingPoint,

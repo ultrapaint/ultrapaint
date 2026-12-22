@@ -37,6 +37,7 @@ import {
   type Place,
 } from "../lib/node-actions.ts";
 import { placesComponent, swapInstance } from "../lib/swap.ts";
+import { canvasPoint } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { holdsChildren, useComponents } from "../state/components.ts";
 import {
@@ -168,27 +169,6 @@ export const landingPoint = (
 };
 
 // ---- Geometry ----
-
-/**
- * Where the ground is in the window, as the ground on screen measured it when it was laid out
- * (`CanvasGround`): a pointer move reading it off the DOM would make the browser lay out again
- * what the last move changed, once per event. The window's corner while no ground is on screen.
- */
-let ground = { left: 0, top: 0 };
-
-/** The ground on screen says where it is, whenever it is laid out; the window's corner as it goes. */
-export const groundIsAt = (origin: { left: number; top: number }) => {
-  ground = origin;
-};
-
-/** A pointer event's position in the canvas's own coordinates. */
-export const canvasPoint = (clientX: number, clientY: number) => {
-  const { x, y, zoom } = useEditor.getState().view;
-  return {
-    x: (clientX - ground.left - x) / zoom,
-    y: (clientY - ground.top - y) / zoom,
-  };
-};
 
 /** The frame under a canvas point: nodes on the canvas lie over pages. */
 const frameAt = (x: number, y: number, except?: string): string | null => {
