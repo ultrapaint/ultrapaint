@@ -167,6 +167,20 @@ describe("Space held over the canvas", () => {
     });
   });
 
+  it("does not pan by the repeats of a press a list took and closed on", () => {
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    document.body.append(list);
+    space("keydown");
+    list.remove();
+    space("keydown", { repeat: true });
+    expect(useEditor.getState().spacePan).toBe(false);
+    space("keyup");
+    space("keydown");
+    expect(useEditor.getState().spacePan).toBe(true);
+    space("keyup");
+  });
+
   it("is typed into a field, and never pans", () => {
     field.focus();
     const typed = space("keydown");

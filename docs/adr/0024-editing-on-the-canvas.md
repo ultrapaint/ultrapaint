@@ -86,8 +86,9 @@ by a corner's handle, whose right-click opens the frame's menu as its name's doe
 
 `useSpacePan` takes Space on the window before what has the focus: the press, its repeats and the
 release are prevented, so a focused control, which acts on Space, never clicks
-itself. Space is not the pan's while typing (`isTyping`, a frame's page included) or while a
-dialog, menu or the settings are open (`windowScopes`). The pan ends on release wherever the
+itself. Space is not the pan's while typing (`isTyping`, a frame's page included), while the focus
+is in the timeline, where it plays and pauses (ADR 0012, `data-space-plays`), or while a dialog,
+menu or the settings are open (`windowScopes`). The pan ends on release wherever the
 focus went, and when the window loses the focus or the page is hidden. H picks the Pan tool for
 good; Space pans with any tool, the Comment tool included.
 

@@ -279,12 +279,22 @@ export const wheelView = (
   }
 };
 
+/** The focus is in the timeline, which Space plays (`data-space-plays`). */
+const inTimeline = ({ target }: KeyboardEvent) =>
+  target instanceof Element && target.closest("[data-space-plays]") !== null;
+
 /**
  * Space held pans whatever the tool, while a canvas is on screen: unless it is typed into a field,
- * or a dialog, a menu or the settings are open, whose key it is then (as `windowScopes` has it).
+ * the focus is in the timeline, or a dialog, a menu or the settings are open, whose key it is then
+ * (as `windowScopes` has it).
  */
 const spacePans = (e: KeyboardEvent) =>
-  !(isTyping(e) || overlayOpen() || useProject.getState().settingsOpen);
+  !(
+    isTyping(e) ||
+    inTimeline(e) ||
+    overlayOpen() ||
+    useProject.getState().settingsOpen
+  );
 
 /**
  * Space held pans for as long as it is held. While it pans the key is the pan's alone: the window
@@ -296,12 +306,17 @@ const spacePans = (e: KeyboardEvent) =>
 export const useSpacePan = () => {
   useEffect(() => {
     const store = useEditor.getState;
+    // The Space now down is the pan's: a held key's repeats are for what its press was, so one
+    // that picked an option, its list then closed, never pans.
+    let ours = false;
     const down = (e: KeyboardEvent) => {
       if (e.code !== "Space") {
         return;
       }
-      // A held key's repeats are the pan's that its first press began.
-      if (!((e.repeat && store().spacePan) || spacePans(e))) {
+      if (!e.repeat) {
+        ours = spacePans(e);
+      }
+      if (!ours) {
         return;
       }
       e.preventDefault();

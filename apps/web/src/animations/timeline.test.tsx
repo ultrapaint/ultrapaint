@@ -9,6 +9,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSpacePan } from "../canvas/camera.ts";
 import { useAnimations } from "../state/animations.ts";
 import { useBoard } from "../state/board.ts";
 import { useDocuments } from "../state/documents.ts";
@@ -92,7 +93,13 @@ const open = (item: string) => {
   document.body.append(container);
   const made = createRoot(container);
   root = made;
-  act(() => made.render(<StageTimeline />));
+  act(() => made.render(<OnCanvas />));
+};
+
+/** The timeline as the canvas has it, Space held panning beside it. */
+const OnCanvas = () => {
+  useSpacePan();
+  return <StageTimeline />;
 };
 
 /** A bar, its end or a press mark, by its name. */
@@ -153,7 +160,14 @@ const press = (type: "keydown" | "keyup", key: string, init = {}) => {
   act(() => {
     document.activeElement?.dispatchEvent(event);
   });
+  return event;
 };
+
+/** A button of the timeline's bar, by how its name starts. */
+const button = (name: string) =>
+  document.querySelector<HTMLElement>(
+    `button[aria-label^="${name}"]`
+  ) as HTMLElement;
 
 /** A key pressed and let go on `name`. */
 const tap = async (name: string, key: string, init = {}) => {
@@ -526,6 +540,50 @@ describe("the timeline's clock", () => {
     await tap("Time", "ArrowRight", { shiftKey: true });
     expect(useAnimations.getState().time).toBe(100);
     expect(edits()).toEqual([]);
+  });
+
+  it.each(["Time", "Hi, delay"])(
+    "plays and pauses by Space with the focus on %s, and nothing pans",
+    async (name) => {
+      await tap(name, " ", { code: "Space" });
+      expect(useAnimations.getState().playing).toBe(true);
+      expect(useEditor.getState().spacePan).toBe(false);
+      await tap(name, " ", { code: "Space" });
+      expect(useAnimations.getState().playing).toBe(false);
+    }
+  );
+
+  it("plays once by a Space held down", () => {
+    act(() => slider("Time").focus());
+    press("keydown", " ", { code: "Space" });
+    press("keydown", " ", { code: "Space", repeat: true });
+    expect(useAnimations.getState().playing).toBe(true);
+  });
+
+  it("plays by Space on Play, which the key let go does not press again", () => {
+    act(() => button("Play").focus());
+    press("keydown", " ", { code: "Space" });
+    expect(press("keyup", " ", { code: "Space" }).defaultPrevented).toBe(true);
+    expect(useAnimations.getState().playing).toBe(true);
+  });
+
+  it("leaves a key pressed in the speed's list to the list", async () => {
+    act(() => useAnimations.getState().seek(100, { end: 400, start: 0 }));
+    const speed = button("Speed");
+    act(() => {
+      speed.focus();
+      speed.click();
+    });
+    await settled();
+    expect(document.activeElement?.closest('[role="listbox"]')).not.toBeNull();
+    press("keydown", "End");
+    expect(useAnimations.getState().time).toBe(100);
+  });
+
+  it("leaves Space to the pan while the focus is elsewhere", () => {
+    press("keydown", " ", { code: "Space" });
+    expect(useEditor.getState().spacePan).toBe(true);
+    expect(useAnimations.getState().playing).toBe(false);
   });
 });
 
