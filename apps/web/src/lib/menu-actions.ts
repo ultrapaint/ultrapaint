@@ -11,7 +11,6 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import { isBusy } from "@ultrapaint/contracts/threads";
 import { isLayerOf } from "@ultrapaint/design-document/instance-layers";
 import { nodeLabel } from "@ultrapaint/design-document/tree";
-import { pageOfLink } from "@ultrapaint/shared/link";
 import { toast } from "@/components/ui/toast";
 import { intersectionOf, unionOf } from "../canvas/boxes.ts";
 import { frameOf } from "../canvas/editor-frame.ts";
@@ -99,7 +98,7 @@ import { copyCode } from "./copy-code.ts";
 import { copyPng } from "./copy-png.ts";
 import { copySvg, saveSvg } from "./copy-svg.ts";
 import { exportScreens } from "./export-screens.ts";
-import { linkToPage } from "./links.ts";
+import { linkNode, linkToPage } from "./links.ts";
 import {
   type CanvasAction,
   type CanvasEntryAction,
@@ -141,7 +140,6 @@ import {
   setHidden,
   setLocked,
   unwrapSelection,
-  updateSelection,
   wrapSelection,
 } from "./node-actions.ts";
 import { copyNodeLink, copyNodeRef, copyPageLink } from "./node-links.ts";
@@ -543,26 +541,11 @@ const selectCommented = (frame: string, nodeId: string) => {
   return select(target);
 };
 
-/** Sets where a node leads: a page's file or back; `null` for nowhere. */
-/** Links the node; to a draft, once it is given a route (ADR 0011). */
-const setLink = async (sel: Selection, link: string | null) => {
-  const pages = pagesOfCanvas(useEditor.getState().canvas);
-  const led = link === null ? undefined : pageOfLink(pages, link);
-  if (led && isDraft(led, pages) && !(await editPageUrl(led))) {
-    return;
-  }
-  await updateSelection(
-    { link },
-    link === null ? "Remove the link" : "Link",
-    sel
-  );
-};
-
 /** Asks for a URL or another site for the node to lead to. */
 const askLink = async (sel: Selection) => {
   const link = await askLinkUrl(selected(nodeContext(sel))?.node.link);
   if (link !== null) {
-    await setLink(sel, link);
+    await linkNode(sel, link);
   }
 };
 
@@ -664,7 +647,7 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
     case "swap":
       return swapFromMenu(sel);
     case "link":
-      return setLink(sel, act.to);
+      return linkNode(sel, act.to);
     case "linkUrl":
       return askLink(sel);
     case "selectParent":

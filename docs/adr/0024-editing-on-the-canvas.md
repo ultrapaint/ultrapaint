@@ -47,7 +47,7 @@ Behaviour section for the page or element selected.
 ## A pointer gesture is followed on the window, from press to release
 
 Every gesture a press begins on the canvas (a marquee, a node drag, a frame moved or sized, a node
-sized, a group or text drawn, a pan) is followed by `apps/web/src/canvas/pointer-gesture.ts`
+sized, a group or text drawn, a link drawn out, a pan) is followed by `apps/web/src/canvas/pointer-gesture.ts`
 (`followPointer`): on the window, in the capture phase, for the `pointerId` that pressed. It ends on
 that pointer's release, or at its first move with no button held. It is put back (`putBackGesture`)
 when the browser cancels the pointer, the window loses the focus, by Escape and by the next press:
@@ -183,10 +183,10 @@ with them one of its own. A key held saves once and so does each tap; Escape whi
 it back and does nothing else. A move or a size is said when it rests, whichever way it
 was made ("Home moved to 120, 40.").
 
-ui-sdk works out what a key does to a box (`createResize`) and says the announcements. The rest is
-ours:
+ui-sdk works out what a key does to a box (`createResize`), which page an arrow goes to when a link
+is made (ADR 0012), and says the announcements. The rest is ours:
 
-- **Moving, sizing, drawing and dropping by the pointer.** Each of ui-sdk's runs through a
+- **Moving, sizing, drawing, linking and dropping by the pointer.** Each of ui-sdk's runs through a
   drag session of its own, which `followPointer` cannot drive and the gesture rule above excludes.
   The snap lines, the landing in a stack and the drag from the Library stay as they are with it.
 - **Moving by the keys.** ui-sdk's ask for ⌥, which measures here.

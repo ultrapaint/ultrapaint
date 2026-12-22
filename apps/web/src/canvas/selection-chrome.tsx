@@ -60,6 +60,7 @@ import {
   beginSpacingDrag,
   useSpacingDrag,
 } from "./frame-gesture.ts";
+import { LinkHandle } from "./link-handle.tsx";
 import { useMeasuring } from "./measure-key.ts";
 import {
   type Band,
@@ -505,6 +506,7 @@ const ElementChrome = ({
           tabStop
         />
       ))}
+      <LinkHandle color={color} frameId={frameId} node={node} />
       <SizeTag color={color} frameId={frameId} label={sizeLabel(rect, node)} />
       <AskSlot
         ask={ask}

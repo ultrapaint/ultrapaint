@@ -51,6 +51,7 @@ import { EmptyState } from "./empty-state.tsx";
 import { Frame } from "./frame.tsx";
 import { beginFrameGesture, cancelGesture } from "./frame-gesture.ts";
 import { addImages, imageFiles, setPastePoint } from "./items.ts";
+import { LinkOverlay } from "./link-handle.tsx";
 import { PenOverlay } from "./pen-overlay.tsx";
 import { endPen, hoverPen, pressPen } from "./pen-tool.ts";
 import {
@@ -353,6 +354,7 @@ export const Canvas = () => {
       <CanvasComments />
       <DragOverlay />
       <SnapOverlay />
+      <LinkOverlay />
       <CreateOverlay />
       <PenOverlay />
       <CanvasMarquee />
