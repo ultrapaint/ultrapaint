@@ -217,6 +217,8 @@ const STATE_SELECTORS: Record<ComponentState, readonly string[]> = {
     "[data-checked]",
     '[data-state="checked"]',
     '[aria-checked="true"]',
+    // A toggle that is on.
+    '[aria-pressed="true"]',
     ":checked",
   ],
   disabled: [":disabled", "[data-disabled]", '[aria-disabled="true"]'],

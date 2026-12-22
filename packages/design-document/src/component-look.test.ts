@@ -302,6 +302,16 @@ describe("lookCss", () => {
     );
   });
 
+  it("draws a pressed toggle as checked, by the mark a toggle has for being on", () => {
+    const css = lookCss(
+      [button({ states: { checked: { root: { fill: "red" } } } })],
+      ctx
+    );
+    expect(selectorsOf(css)[0]).toContain(
+      '[data-ed-c="Button"][aria-pressed="true"]'
+    );
+  });
+
   it("draws a selected part as active, whichever of the libraries' marks it carries", () => {
     const css = lookCss(
       [button({ states: { active: { tab: { fill: "red" } } } })],
