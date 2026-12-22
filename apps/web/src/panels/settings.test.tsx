@@ -73,6 +73,7 @@ describe("the settings save as they change (ADR 0004)", () => {
     fakeApi.respond("project.info", () => info);
     fakeApi.respond("pages.list", () => ({ canvases: [], pages: [] }));
     fakeApi.respond("edit.state", () => ({ canRedo: false, canUndo: false }));
+    fakeApi.respond("pages.companions", () => ({ brief: 0, png: 0 }));
     useProject.setState({
       info,
       loaded: true,
@@ -81,6 +82,7 @@ describe("the settings save as they change (ADR 0004)", () => {
       settingsSection: "sources",
     });
     container = document.createElement("div");
+    document.body.append(container);
     mounted = createRoot(container);
     act(() => {
       mounted.render(<SettingsPage />);
@@ -89,6 +91,7 @@ describe("the settings save as they change (ADR 0004)", () => {
 
   afterEach(() => {
     act(() => mounted.unmount());
+    container.remove();
   });
 
   it("a switch saves at once, with no Save button", async () => {
@@ -223,6 +226,114 @@ describe("the settings save as they change (ADR 0004)", () => {
         code: [{ ...REPOSITORY_CODE, stylesheets: ["app/src/index.css"] }],
       },
     ]);
+  });
+
+  it("the brief of every design is off, and saved as its switch turns on (ADR 0009)", async () => {
+    fakeApi.respond("settings.set", () => ({ ok: true, problems: [] }));
+    const toggle = container.querySelector<HTMLElement>(
+      "#settings-page-briefs"
+    );
+    expect(toggle?.getAttribute("aria-checked")).toBe("false");
+    act(() => toggle?.click());
+    await act(async () => {
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets()).toEqual([{ ...settings, pageBriefs: true }]);
+  });
+
+  describe("the files kept beside each design (ADR 0009)", () => {
+    const buttonOf = (id: string) =>
+      row(id)?.querySelector<HTMLButtonElement>("button:not([role=switch])") ??
+      null;
+
+    /** The window comes back, which reads how many there are again. */
+    const comesBack = () =>
+      act(async () => {
+        const before = fakeApi.calls.filter(
+          (c) => c.method === "pages.companions"
+        ).length;
+        window.dispatchEvent(new Event("focus"));
+        await fakeApi.requested("pages.companions", before + 1);
+      });
+
+    it("are not offered for removal while their setting is on", async () => {
+      fakeApi.respond("pages.companions", () => ({ brief: 2, png: 3 }));
+      act(() =>
+        useProject.setState({ settings: { ...settings, pageBriefs: true } })
+      );
+      await comesBack();
+      expect(buttonOf("settings-page-pngs")?.textContent).toBe("Remove 3 PNGs");
+      expect(buttonOf("settings-page-briefs")).toBeNull();
+    });
+
+    it("are removed together once their setting is off, and the focus stays in the row", async () => {
+      let briefs = 2;
+      fakeApi.respond("pages.companions", () => ({ brief: briefs, png: 0 }));
+      fakeApi.respond("pages.removeCompanions", () => {
+        briefs = 0;
+        return { left: 0, removed: 2 };
+      });
+      await comesBack();
+      expect(buttonOf("settings-page-pngs")).toBeNull();
+      const button = buttonOf("settings-page-briefs");
+      expect(button?.textContent).toBe("Remove 2 briefs");
+      await act(async () => {
+        button?.focus();
+        button?.click();
+        await fakeApi.requested("pages.removeCompanions");
+      });
+      await comesBack();
+      expect(
+        fakeApi.calls
+          .filter((c) => c.method === "pages.removeCompanions")
+          .map((c) => c.input)
+      ).toEqual([{ kind: "brief" }]);
+      expect(buttonOf("settings-page-briefs")).toBeNull();
+      expect(
+        row("settings-page-briefs")?.querySelector("[role=status]")?.textContent
+      ).toBe("Removed 2 briefs");
+      expect(document.activeElement?.id).toBe("settings-page-briefs");
+    });
+
+    it("that couldn't all be removed are counted, and the focus stays on the button", async () => {
+      let png = 2;
+      fakeApi.respond("pages.companions", () => ({ brief: 0, png }));
+      fakeApi.respond("pages.removeCompanions", () => {
+        png = 1;
+        return { left: 1, removed: 1 };
+      });
+      await comesBack();
+      const button = buttonOf("settings-page-pngs");
+      await act(async () => {
+        button?.focus();
+        button?.click();
+        await fakeApi.requested("pages.removeCompanions");
+      });
+      await comesBack();
+      expect(
+        row("settings-page-pngs")?.querySelector("[role=alert]")?.textContent
+      ).toBe("Couldn’t remove 1 of 2 PNGs. Try again.");
+      expect(buttonOf("settings-page-pngs")?.textContent).toBe("Remove 1 PNG");
+      expect(document.activeElement).toBe(buttonOf("settings-page-pngs"));
+    });
+
+    it("say under their row why they weren't removed", async () => {
+      fakeApi.respond("pages.companions", () => ({ brief: 0, png: 1 }));
+      fakeApi.respond("pages.removeCompanions", () =>
+        Promise.reject(new Error("The folder can’t be written."))
+      );
+      await comesBack();
+      await act(async () => {
+        buttonOf("settings-page-pngs")?.click();
+        await fakeApi.requested("pages.removeCompanions");
+      });
+      expect(
+        row("settings-page-pngs")?.querySelector("[role=alert]")?.textContent
+      ).toBe(
+        "Couldn’t remove the PNGs. Try again.The folder can’t be written."
+      );
+      expect(buttonOf("settings-page-pngs")?.textContent).toBe("Remove 1 PNG");
+    });
   });
 
   it("a change that wasn't saved says why under its row", async () => {
