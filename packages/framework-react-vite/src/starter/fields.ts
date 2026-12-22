@@ -124,7 +124,7 @@ function Label({
     >
       {children}
       {required ? (
-        <span aria-hidden="true" className="text-destructive" data-slot="label-required">
+        <span aria-label="required" className="text-destructive" data-slot="label-required" role="img">
           *
         </span>
       ) : null}
@@ -182,7 +182,7 @@ function Field({
         >
           {label}
           {required ? (
-            <span aria-hidden="true" className="ms-1 text-destructive" data-slot="field-required">
+            <span aria-label="required" className="ms-1 text-destructive" data-slot="field-required" role="img">
               *
             </span>
           ) : null}

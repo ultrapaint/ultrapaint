@@ -33,6 +33,7 @@ import {
   startsAt,
   str,
   tabStop,
+  useDisabled,
   useFieldLabel,
   useFocusMark,
 } from "../views-kit.tsx";
@@ -164,7 +165,7 @@ function SystemToggle(props: SystemComponentProps) {
   return (
     <Toggle
       defaultPressed={pressed}
-      disabled={bool(props.disabled)}
+      disabled={useDisabled(props)}
       key={String(pressed)}
       render={<button {...rootOf(props, "toggle")} type="button" />}
     >
@@ -181,23 +182,24 @@ const labelsOf = (value: unknown) => [
 function SystemToggleGroup(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const multiple = bool(props.multiple);
-  const designed = labelsOf(props.value);
+  const options = labelsOf(props.items);
+  const designed = labelsOf(props.value).filter((v) => options.includes(v));
   const value = multiple ? designed : designed.slice(0, 1);
-  const { label, named: name } = useFieldLabel(props, "Options");
+  const { label, nameProps } = useFieldLabel(props, "Options");
   return (
     <div {...rootOf(props, "field")}>
       {label}
       <ToggleGroup
-        {...name}
+        {...nameProps}
         {...startsAt(interactive, value)}
-        disabled={bool(props.disabled)}
+        disabled={useDisabled(props)}
         key={startKey(interactive, value.join())}
         multiple={multiple}
         orientation={
           str(props.orientation) === "vertical" ? "vertical" : "horizontal"
         }
       >
-        {labelsOf(props.items).map((option) => (
+        {options.map((option) => (
           <Toggle
             key={option}
             render={named("toggle-group-item", "button")}
@@ -214,13 +216,14 @@ function SystemToggleGroup(props: SystemComponentProps) {
 function SystemSegmentedControl(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const labels = labelsOf(props.items);
-  const designed = str(props.value) || labels[0] || "";
-  const { label, named: name } = useFieldLabel(props, "Options");
+  const asked = str(props.value);
+  const designed = labels.includes(asked) ? asked : (labels[0] ?? "");
+  const { label, nameProps } = useFieldLabel(props, "Options");
   return (
     <div {...rootOf(props, "field")}>
       {label}
       <SegmentedControl
-        {...name}
+        {...nameProps}
         {...startsAt(interactive, designed)}
         disabled={bool(props.disabled)}
         key={startKey(interactive, designed)}
@@ -240,7 +243,7 @@ function SystemSlider(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const min = num(props.min, 0);
   const value = num(props.value, min);
-  const { label, named: name } = useFieldLabel(props, "Value");
+  const { label, nameProps } = useFieldLabel(props, "Value");
   return (
     <Slider
       {...startsAt(interactive, value)}
@@ -263,7 +266,7 @@ function SystemSlider(props: SystemComponentProps) {
         <SliderTrack>
           <SliderIndicator />
         </SliderTrack>
-        <SliderThumb {...name} render={<div {...useFocusMark()} />} />
+        <SliderThumb {...nameProps} render={<div {...useFocusMark()} />} />
       </SliderControl>
     </Slider>
   );
@@ -289,36 +292,36 @@ function RatingStar() {
   return (
     <RatingItem render={<span {...useFocusMark()} />}>
       <Star />
-      <span
-        data-slot="rating-fill"
-        style={{
-          clipPath: "inset(0 calc((1 - var(--rating-fill)) * 100%) 0 0)",
-          inset: 0,
-          padding: "inherit",
-          position: "absolute",
-        }}
-      >
+      <span data-slot="rating-fill">
         <Star filled />
       </span>
     </RatingItem>
   );
 }
 
+/** The most stars a rating draws, whatever its `max` says. */
+const MOST_STARS = 20;
+
 function SystemRating(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
-  const value = num(props.value, 0);
-  const { label, named: name } = useFieldLabel(props, "Rating");
+  const readOnly = bool(props.readOnly);
+  const step = bool(props.halves) ? 0.5 : 1;
+  const given = num(props.value, 0);
+  // A score that is shown is drawn as it is (an average); one to be given is one a person can give.
+  const value = readOnly ? given : Math.round(given / step) * step;
+  const { label, nameProps } = useFieldLabel(props, "Rating");
   return (
     <div {...rootOf(props, "field")}>
       {label}
       <Rating
-        {...name}
+        // Read-only, it is a picture that ui-sdk names by its score, beside its label.
+        {...(readOnly ? {} : nameProps)}
         {...startsAt(interactive, value || null)}
         disabled={bool(props.disabled)}
         key={startKey(interactive, String(value))}
-        max={num(props.max, 5)}
-        readOnly={bool(props.readOnly)}
-        step={bool(props.halves) ? 0.5 : 1}
+        max={Math.min(num(props.max, 5), MOST_STARS)}
+        readOnly={readOnly}
+        step={step}
       >
         <RatingStar />
       </Rating>

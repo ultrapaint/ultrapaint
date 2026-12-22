@@ -147,7 +147,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     name: "Slider",
     props: [
       text("label"),
-      number("value", 0),
+      number("value"),
       number("min", 0),
       number("max", 100),
       number("step", 1),

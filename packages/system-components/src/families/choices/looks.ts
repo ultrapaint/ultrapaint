@@ -30,7 +30,7 @@ const toggleColors = (at: string) => ({
   [`${at}-text`]: "color-muted-foreground",
   [`${at}-text-hover`]: "color-foreground",
 });
-/** Each size's height and padding, of a toggle and of a segment. */
+/** A toggle's other sizes. */
 const SMALL: PartStyle = { height: "2rem", padding: pad(0, "0.625rem") };
 const LARGE: PartStyle = { height: "2.75rem", padding: pad(0, "1rem") };
 
@@ -109,14 +109,13 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
   Rating: {
     base: {
       "field-label": label("rating"),
-      rating: { gap: "0.125rem" },
       "rating-fill": { color: "$rating-star-filled" },
       "rating-item": {
         color: "$rating-star",
-        height: "1.5rem",
-        padding: "0.125rem",
+        height: "1.75rem",
+        padding: "0.25rem",
         radius: "$radius-sm",
-        width: "1.5rem",
+        width: "1.75rem",
       },
       root: { gap: "0.375rem" },
     },
@@ -133,8 +132,8 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     },
     variants: {
       size: {
-        lg: { "rating-item": { height: "2rem", width: "2rem" } },
-        sm: { "rating-item": { height: "1.25rem", width: "1.25rem" } },
+        lg: { "rating-item": { height: "2.25rem", width: "2.25rem" } },
+        sm: { "rating-item": { height: "1.5rem", width: "1.5rem" } },
       },
     },
   },
@@ -198,7 +197,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     base: {
       "field-label": label("slider"),
       root: { gap: "0.5rem" },
-      "slider-control": { height: "1.25rem" },
+      "slider-control": { height: "1.5rem" },
       "slider-indicator": { fill: "$slider-fill", radius: ROUND },
       "slider-thumb": {
         border: line("$slider-thumb-border"),
@@ -284,7 +283,8 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
       },
       "toggle-group-item": {
         ...toggle("toggle-group"),
-        height: "2rem",
+        // With the group's border and padding, as tall as a control of its size.
+        height: "1.875rem",
         radius: "$radius-sm",
       },
     },
@@ -302,11 +302,11 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
       orientation: { vertical: { "toggle-group": { direction: "column" } } },
       size: {
         lg: {
-          "toggle-group-item": { height: "2.5rem", padding: pad(0, "1rem") },
+          "toggle-group-item": { height: "2.375rem", padding: pad(0, "1rem") },
         },
         sm: {
           "toggle-group-item": {
-            height: "1.75rem",
+            height: "1.625rem",
             padding: pad(0, "0.625rem"),
           },
         },

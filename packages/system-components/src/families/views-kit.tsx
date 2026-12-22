@@ -5,6 +5,7 @@
  * What the families' views are drawn with (`components.tsx`, ADR 0015): what the renderer gives a
  * view, the marks its parts carry, a popup's place in the frame, and the glyphs.
  */
+import { useFieldControl } from "@ui-sdk/react/field";
 import {
   type CSSProperties,
   createElement,
@@ -198,18 +199,26 @@ export const FieldLabel = ({
 
 /**
  * The label of a control that no `<label>` can point at (a group, a slider): what draws it, and
- * what the control says to be named by it, or by `fallback` when the design gives no label.
+ * what names the control: its own label, else the Field's it is in, else `fallback`.
  */
 export const useFieldLabel = (
   props: SystemComponentProps,
   fallback: string
 ) => {
   const id = useId();
+  const inField = useFieldControl() !== null;
   const text = str(props.label);
+  const own = text ? { "aria-labelledby": id } : { "aria-label": fallback };
   return {
     label: <FieldLabel id={id} text={text} />,
-    named: text ? { "aria-labelledby": id } : { "aria-label": fallback },
+    nameProps: inField && !text ? {} : own,
   };
+};
+
+/** Whether a control is disabled: by its own prop, or by the Field it is in. */
+export const useDisabled = (props: SystemComponentProps) => {
+  const field = useFieldControl();
+  return bool(props.disabled) || field?.disabled === true;
 };
 
 /**

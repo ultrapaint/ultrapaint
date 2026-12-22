@@ -262,23 +262,35 @@ describe("the starter's components", () => {
   });
 
   it.each([
-    { is: "pressed", name: "Toggle", of: "root", says: "onPressedChange" },
-    { is: "pressed", name: "ToggleGroup", of: "toggle-group-item" },
-    { is: "checked", name: "SegmentedControl", of: "segmented-control-item" },
+    {
+      callback: "onPressedChange",
+      name: "Toggle",
+      slot: "root",
+      state: "pressed",
+    },
+    { name: "ToggleGroup", slot: "toggle-group-item", state: "pressed" },
+    {
+      name: "SegmentedControl",
+      slot: "segmented-control-item",
+      state: "checked",
+    },
   ])(
     "$name is turned on by a press, and says so once",
-    async ({ is, name, of, says = "onValueChange" }) => {
+    async ({ callback = "onValueChange", name, slot, state }) => {
       const changed = vi.fn<() => void>();
       await draw(
         name,
-        { [says]: changed, ...(of !== "root" && { items: ["One", "Two"] }) },
+        {
+          [callback]: changed,
+          ...(slot !== "root" && { items: ["One", "Two"] }),
+        },
         () => "Bold"
       );
       const last = () =>
-        [...document.querySelectorAll(`[data-slot="${of}"]`)].at(-1) ?? null;
-      expect(last()?.hasAttribute(`data-${is}`)).toBe(false);
+        [...document.querySelectorAll(`[data-slot="${slot}"]`)].at(-1) ?? null;
+      expect(last()?.hasAttribute(`data-${state}`)).toBe(false);
       await press(last());
-      expect(last()?.hasAttribute(`data-${is}`)).toBe(true);
+      expect(last()?.hasAttribute(`data-${state}`)).toBe(true);
       expect(changed).toHaveBeenCalledOnce();
     }
   );
@@ -321,6 +333,29 @@ describe("the starter's components", () => {
     ).toBe("Where we write.");
     expect(input?.disabled).toBe(true);
   });
+
+  it.each([
+    { item: "toggle-group-item", name: "ToggleGroup", slot: "toggle-group" },
+    {
+      item: "segmented-control-item",
+      name: "SegmentedControl",
+      slot: "segmented-control",
+    },
+  ])(
+    "$name in a disabled Field is named by it, and disabled",
+    async ({ item, name, slot }) => {
+      const View = (await partsOf(name))[name] ?? "i";
+      await draw("Field", { disabled: true, label: "Range" }, () =>
+        createElement(View, { items: ["Day", "Week"] })
+      );
+      expect(
+        document.getElementById(
+          part(slot)?.getAttribute("aria-labelledby") ?? ""
+        )?.textContent
+      ).toBe("Range");
+      expect(part(item)?.hasAttribute("data-disabled")).toBe(true);
+    }
+  );
 
   it("Select is named by its placeholder where it has no label", async () => {
     await draw("Select", { items: ["One", "Two"] }, () => null);

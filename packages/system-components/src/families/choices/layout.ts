@@ -33,6 +33,10 @@ export const CHOICES_LAYOUT = `
   [data-slot="slider-control"][data-disabled] { cursor: not-allowed; }
   [data-slot="rating"] { display: flex; width: fit-content; }
   [data-slot="rating-item"] { display: block; flex: none; transition: box-shadow 0.15s; }
+  [data-slot="rating-fill"] {
+    position: absolute; inset: 0; padding: inherit;
+    clip-path: inset(0 calc((1 - var(--rating-fill)) * 100%) 0 0);
+  }
   [data-slot="rating-item"] svg { display: block; width: 100%; height: 100%; }
   [data-slot="rating-item"] button { cursor: pointer; outline: 0; }
   [data-slot="rating-item"] button[data-disabled] { cursor: not-allowed; }

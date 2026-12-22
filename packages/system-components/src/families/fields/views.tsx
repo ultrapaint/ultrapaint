@@ -87,9 +87,9 @@ function Textarea(props: SystemComponentProps) {
   );
 }
 
-/** The mark of what must be filled in. The control says it to a screen reader, not this. */
+/** The mark of what must be filled in, which is read as the word in the control's name. */
 const Required = ({ slot }: { readonly slot: string }) => (
-  <span aria-hidden data-slot={slot}>
+  <span aria-label="required" data-slot={slot} role="img">
     *
   </span>
 );

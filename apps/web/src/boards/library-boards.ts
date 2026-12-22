@@ -76,6 +76,9 @@ export const rowAxisOf = (
   );
 };
 
+/** The states an instance is put in by a prop of the same name, which draws more than its look. */
+const PROP_STATES: readonly string[] = ["disabled", "invalid"];
+
 /**
  * The states a look is drawn in, of those its component can be given: those it sets, in every
  * member or in one, and the usual ones.
@@ -94,7 +97,7 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
   return COMPONENT_STATES.filter(
     (s) =>
       own.includes(s) &&
-      (set.has(s) || ["hover", "focus", "disabled", "invalid"].includes(s))
+      (set.has(s) || ["hover", "focus", ...PROP_STATES].includes(s))
   );
 };
 
@@ -369,7 +372,7 @@ const cellOf = (
     ...(variant && { [variant.axis]: variant.member }),
     ...(state && { [STATE_ATTRIBUTE]: state }),
     // What these draw besides their look: a Field shows its error while it is invalid.
-    ...((state === "disabled" || state === "invalid") && { [state]: true }),
+    ...(state && PROP_STATES.includes(state) && { [state]: true }),
   };
   return {
     align: "center",
