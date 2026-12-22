@@ -77,6 +77,13 @@ export interface RunningServer {
    */
   readonly exited: Effect.Effect<boolean>;
   readonly token: string;
+  /**
+   * How many milliseconds ago it was last of use to anyone, as its health check says: 0 with an
+   * editor open on it, an agent's request being answered, or an agent at work in it or waiting on
+   * the person. None when it does not answer or does not say (an older version), or another
+   * server answers in its place.
+   */
+  readonly unusedFor: Effect.Effect<Option.Option<number>>;
   readonly url: string;
   /**
    * The version of `ultrapaint` it runs, as its health check says; none when it does not answer
@@ -114,6 +121,7 @@ const Health = Schema.fromJsonString(
     failed: Schema.optional(Schema.Number),
     finished: Schema.optional(Schema.Number),
     token: Schema.optional(Schema.String),
+    unusedFor: Schema.optional(Schema.Number),
     version: Schema.optional(Schema.String),
     waiting: Schema.optional(Schema.Number),
     working: Schema.optional(Schema.Number),
@@ -159,6 +167,21 @@ export const agentsOf = (url: string, token: string) =>
           })
         : Option.none()
     )
+  );
+
+/**
+ * How long the server at `url` has been of no use to anyone, if it is the run with `token` and
+ * says so: `RunningServer.unusedFor`.
+ */
+export const unusedForOf = (url: string, token: string) =>
+  Effect.map(healthOf(url), (health) =>
+    Option.flatMap(health, (h) => {
+      if (h.token !== token || h.unusedFor === undefined) {
+        return Option.none<number>();
+      }
+      const busy = (h.working ?? 0) + (h.waiting ?? 0) > 0;
+      return Option.some(busy ? 0 : h.unusedFor);
+    })
   );
 
 /** How long a server may take to say it listens: a cold start compiles the server's sources. */
@@ -367,6 +390,7 @@ export class ProjectServer extends Context.Service<
                   Effect.orElseSucceed(() => false)
                 ),
             token: ready.token,
+            unusedFor: unusedForOf(ready.url, ready.token),
             url: ready.url,
             version: serverVersion(ready.url),
           } satisfies RunningServer;

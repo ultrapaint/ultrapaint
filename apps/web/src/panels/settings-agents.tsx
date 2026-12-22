@@ -67,6 +67,7 @@ import { DEFAULT_PREFERENCES, usePreferences } from "../state/preferences.ts";
 import { reportError } from "../state/project.ts";
 import { alternateChord, type SendKey, useSendKey } from "../state/send-key.ts";
 import { useSkills } from "../state/skills.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import { Group, Row, RowMessage, rowField, Status } from "./settings-group.tsx";
 
 /** A folder skill's file, shown as its folder. */
@@ -1204,6 +1205,7 @@ const ApiKeyField = ({
   onSave: (key: string) => void;
 }) => {
   const [key, setKey] = useState("");
+  useUnsent(key !== "");
   return (
     <div className="flex @xl:w-80 w-full gap-1">
       <Input

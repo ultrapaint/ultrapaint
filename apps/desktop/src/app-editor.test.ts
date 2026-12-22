@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   APP_EDITOR_URL,
   APP_ORIGIN,
+  atPlace,
   nextPage,
   onOrigin,
   originOf,
+  placeOf,
 } from "./app-editor.ts";
 
 describe("a view's origin", () => {
@@ -28,6 +30,24 @@ describe("a view's origin", () => {
     expect(onOrigin("https://example.com/", APP_ORIGIN)).toBe(false);
     // A view given none (the window's own page) shows nothing.
     expect(onOrigin("ultrapaint://app/", undefined)).toBe(false);
+  });
+});
+
+describe("where in the editor a page is", () => {
+  it("is taken from one server's address to another's, or to the app's own editor", () => {
+    const place = placeOf(
+      "http://127.0.0.1:45279/?canvas=redesign&route=/vibe#c_1"
+    );
+    expect(atPlace("http://127.0.0.1:5000/", place)).toBe(
+      "http://127.0.0.1:5000/?canvas=redesign&route=/vibe#c_1"
+    );
+    expect(placeOf(atPlace(APP_EDITOR_URL, place))).toBe(place);
+  });
+
+  it("is nowhere for a page that is not the editor", () => {
+    expect(placeOf("ultrapaint://app/welcome.html")).toBeNull();
+    expect(placeOf("")).toBeNull();
+    expect(atPlace(APP_EDITOR_URL, null)).toBe(APP_EDITOR_URL);
   });
 });
 

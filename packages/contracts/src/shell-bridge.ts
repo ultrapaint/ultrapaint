@@ -613,6 +613,12 @@ export const SHELL_BRIDGE = {
       saved: Schema.Boolean,
     })
   ),
+  /**
+   * Whether the calling view, as it goes out of sight, holds something the person began and that
+   * is kept nowhere else (a message, a comment or an answer not sent): the app lets a page nobody
+   * looks at go after a while, never one that does (ADR 0005).
+   */
+  "projects.holdsUnsent": invoke([Schema.Boolean], Schema.Void),
   /** What a folder holds: an Ultrapaint project, nothing, or anything else. */
   "projects.inspect": invoke([Schema.String], FolderKind),
   "projects.list": invoke([], Schema.Array(PlatformProject)),

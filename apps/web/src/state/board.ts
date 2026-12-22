@@ -208,6 +208,14 @@ export const editSelectedOnBoard = (frame: string) => {
 /** An item's key among the cameras and the picks. */
 const boardKey = (place: ViewPlace) => `${place.view}/${place.item}`;
 
+/** The camera every item was left at, the open one's as it is now. */
+export const boardCameras = (): BoardStore["cameras"] => {
+  const { cameras, open } = useBoard.getState();
+  return open
+    ? { ...cameras, [boardKey(open)]: useEditor.getState().view }
+    : cameras;
+};
+
 /**
  * The item a view opens on the first time: Color, and the Library's Overview. A Stage has none:
  * its URL names its animation.
@@ -339,15 +347,16 @@ export const openBoard = (place: ViewPlace, history: History = "push") => {
 
 /** The board view closed, its item's camera kept; what the page was left with is the answer. */
 const close = (): { left: Left | null } | null => {
-  const { cameras, left, open } = useBoard.getState();
+  const { left, open } = useBoard.getState();
   if (!open) {
     return null;
   }
+  const cameras = boardCameras();
   // Every level edited on a board goes with it.
   leaveTo(0);
   useBoard.setState({
     boards: NO_BOARDS,
-    cameras: { ...cameras, [boardKey(open)]: useEditor.getState().view },
+    cameras,
     frames: {},
     left: null,
     open: null,

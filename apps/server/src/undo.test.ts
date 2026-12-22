@@ -12,6 +12,7 @@ import {
   Path,
   Ref,
 } from "effect";
+import { ServerConfig } from "./config.ts";
 import { EventBus } from "./events.ts";
 import { DesignFiles } from "./services/design-files.ts";
 import {
@@ -22,6 +23,7 @@ import {
 } from "./services/edit.ts";
 import { CallingThread } from "./services/mcp/access.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
+import { Storage } from "./services/storage.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectRpc } from "./testing/project.ts";
@@ -195,8 +197,11 @@ eachTest(OnASlowDisk)("a hand-written page", (test) => {
   );
 });
 
-/** The journal alone, over a repository whose designs are in `designs/`. */
-const journalIn = (repo: string) =>
+/**
+ * The journal alone, over a repository whose designs are in `designs/`, its state kept in
+ * `stateDir`; built again, it is the next run of the server.
+ */
+const journalIn = (repo: string, stateDir = `${repo}/.ultrapaint`) =>
   EditService.layer.pipe(
     Layer.provideMerge(DesignFiles.layerTest),
     Layer.provide(
@@ -207,7 +212,15 @@ const journalIn = (repo: string) =>
           references: [],
           repoPath: repo,
         }),
-        EventBus.layer
+        EventBus.layer,
+        Storage.layer.pipe(
+          Layer.provide(
+            ServerConfig.layerTest({
+              cwd: repo,
+              storage: { home: stateDir, mode: "managed" },
+            })
+          )
+        )
       )
     ),
     Layer.provide(NodeServices.layer)
@@ -323,6 +336,84 @@ describe("the edit journal", () => {
           "A1"
         );
       }).pipe(Effect.provide(NodeServices.layer))
+  );
+});
+
+/** A repository with its designs directory, and a file of it with `text`. */
+const repoWith = (text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const repo = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    yield* fs.makeDirectory(path.join(repo, "designs"));
+    const file = path.join(repo, "designs/a.json");
+    yield* fs.writeFileString(file, text);
+    return { file, read: fs.readFileString(file), repo };
+  });
+
+const writeA = (text: string) =>
+  EditService.use((edit) =>
+    edit.transaction(`To ${text}`, (tx) => tx.write("designs/a.json", text))
+  );
+const undo = EditService.use((edit) => edit.undo);
+const redo = EditService.use((edit) => edit.redo);
+
+describe("undo across a stop of the server (ADR 0005)", () => {
+  it.effect("the steps made and those undone are there in the next run", () =>
+    Effect.gen(function* () {
+      const { read, repo } = yield* repoWith("one");
+      yield* writeA("two").pipe(
+        Effect.andThen(writeA("three")),
+        Effect.andThen(undo),
+        Effect.provide(journalIn(repo))
+      );
+      yield* Effect.gen(function* () {
+        assert.deepInclude(yield* EditService.use((edit) => edit.state), {
+          redoLabel: "To three",
+          undoLabel: "To two",
+        });
+        yield* redo;
+        assert.strictEqual(yield* read, "three");
+        yield* undo;
+        yield* undo;
+        assert.strictEqual(yield* read, "one");
+      }).pipe(Effect.provide(journalIn(repo)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  it.effect("a step whose file changed while no server ran is refused", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { file, read, repo } = yield* repoWith("one");
+      yield* writeA("two").pipe(Effect.provide(journalIn(repo)));
+      yield* fs.writeFileString(file, "by hand");
+      const refused = yield* undo.pipe(
+        Effect.provide(journalIn(repo)),
+        Effect.flip
+      );
+      assert.strictEqual(refused._tag, "Stale");
+      assert.strictEqual(yield* read, "by hand");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  it.effect(
+    "another repository's steps, or a file that is none, give no steps",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const one = yield* repoWith("one");
+        const other = yield* repoWith("one");
+        const state = yield* fs.makeTempDirectoryScoped();
+        yield* writeA("two").pipe(Effect.provide(journalIn(one.repo, state)));
+        assert.isNull(
+          yield* undo.pipe(Effect.provide(journalIn(other.repo, state)))
+        );
+        yield* fs.writeFileString(path.join(state, "undo.json"), "{ cut off");
+        assert.isNull(
+          yield* undo.pipe(Effect.provide(journalIn(one.repo, state)))
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   );
 });
 

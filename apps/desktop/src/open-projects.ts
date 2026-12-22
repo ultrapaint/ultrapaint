@@ -1,14 +1,18 @@
 /**
  * The projects open in the window (ADR 0005), one tab each in the order they were opened. Every
  * open project keeps its server, started in a scope of its own the first time its tab is shown
- * and stopped when the tab closes or the app quits; a switch between tabs stops nothing. A server
+ * and stopped when the tab closes, the app quits or nobody uses it for a while; a switch between
+ * tabs stops nothing by itself. A server
  * with an agent at work is stopped only once the person says so; a server the app attached to,
  * rather than started (D5), is left running and never asked about. A signal (SIGINT, SIGTERM)
  * asks nobody: it answers a question on screen no and stops the servers at once.
  *
  * Each open project has a project view, its editor; at most `MAX_VIEWS` are kept loaded, and past
- * them the view shown least recently is let go, its server still running, to load again when its
- * tab is next shown. A tab's server changes one change at a time (its lock), and a change to every
+ * them the view shown least recently is let go, to load again when its tab is next shown. A project nobody uses rests: its view is let go after `REST_AFTER` out of
+ * sight (`REST_RECENT_AFTER` for the last two shown, gone back and forth between), then the
+ * server the app started for it stops once it was of no use to anyone for as long, and its tab
+ * stays, starting it again when it is next shown. A view holding something not sent is never let
+ * go, nor one of a server the app attached to, and one that never said whether it does only past `MAX_VIEWS`. A tab's server changes one change at a time (its lock), and a change to every
  * server waits for those under way and holds the others back (the hold). The tabs, and the one shown, are kept in `projects.json` for the next start, which
  * brings every tab back and starts only the shown one's server.
  *
@@ -52,6 +56,7 @@ import {
   Clock,
   Context,
   Deferred,
+  Duration,
   Effect,
   Exit,
   FileSystem,
@@ -100,6 +105,21 @@ import { Shell, type View } from "./shell.ts";
 
 /** How many project views are kept loaded; past them the one seen least recently goes. */
 export const MAX_VIEWS = 5;
+
+/**
+ * How long a project is out of sight with no agent at work in it before its view is let go; and,
+ * from then, how long nobody uses its server before it stops.
+ */
+export const REST_AFTER = Duration.minutes(5);
+
+/** The same for the views of the last projects shown, which are gone back and forth between. */
+export const REST_RECENT_AFTER = Duration.minutes(30);
+
+/** How many projects are the last shown: the one on screen, and the one seen before it. */
+const RECENT = 2;
+
+/** How often the projects nobody uses are looked for. */
+const REST_EVERY = "30 seconds";
 
 /**
  * The hold's permits: a change to one tab's server takes one, a change to every server (a
@@ -248,6 +268,8 @@ interface ShownOpening {
 interface Tab {
   /** The agents at work in it and waiting on the person, as its server last said. */
   agents: AgentCounts;
+  /** Where its editor was when its view was let go, for its next load; null once it loads. */
+  at: string | null;
   /**
    * The start screen's prompt, until its editor takes it. Kept here rather than on the editor's
    * address, which could not hold its pictures.
@@ -273,6 +295,13 @@ interface Tab {
   running: Running | null;
   /** Whether its tab was on screen at any moment since the last poll: its news is its view's. */
   shownSincePoll: boolean;
+  /**
+   * Whether its view holds something not sent (`holdsUnsent`), as the view said since it was last
+   * shown; null when it did not say.
+   */
+  unsent: boolean | null;
+  /** When it was last on screen, or had an agent at work or waiting on the person. */
+  usedAt: number;
 }
 
 export class OpenProjects extends Context.Service<
@@ -323,6 +352,11 @@ export class OpenProjects extends Context.Service<
      * and the list show it from then on (ADR 0005).
      */
     readonly describe: (id: string, look: ProjectLook) => Effect.Effect<void>;
+    /**
+     * What an open project's view says as it goes out of sight: whether it holds something not
+     * sent, which letting it go would lose.
+     */
+    readonly holdsUnsent: (id: string, unsent: boolean) => Effect.Effect<void>;
     /** Whether an open project is on another machine: its view is shown none of this one's. */
     readonly isRemote: (id: string) => Effect.Effect<boolean>;
     /**
@@ -681,6 +715,18 @@ export class OpenProjects extends Context.Service<
                 attached: running.server.attached,
               });
 
+        /** Loads a view of a tab, where its editor was when the last one was let go. */
+        const loadIn = (tab: Tab, view: View) =>
+          Effect.suspend(() => {
+            const { at } = tab;
+            if (view._tag === "Editor" && !tab.opening) {
+              // There now: from here on the page itself knows where it is. While it opens, only
+              // once it is open (`openingDone`): a load that fails is made again there.
+              tab.at = null;
+            }
+            return shell.load(tab.id, at === null ? view : { ...view, at });
+          });
+
         /**
          * Loads a tab's editor in its view, when the view is still loaded and the tab still has
          * that server once the editor is known: a tab closed or a view let go meanwhile is not
@@ -700,20 +746,44 @@ export class OpenProjects extends Context.Service<
             const at = endpointOf(tab);
             const view = yield* editorOf(tab, running, options);
             if (own() && endpointOf(tab) === at) {
-              yield* shell.load(tab.id, view);
+              yield* loadIn(tab, view);
               return;
             }
           }
         });
 
-        /** Lets go of the views past the ones kept, the ones seen least recently. */
-        const trimViews = Effect.suspend(() => {
-          const past = views.slice(MAX_VIEWS);
-          views = views.slice(0, MAX_VIEWS);
-          return Effect.forEach(past, (id) => shell.drop(id), {
-            discard: true,
+        /** Lets go of a view nobody looks at: its tab stays, and loads it again when shown. */
+        const restView = (id: string) =>
+          Effect.suspend(() => {
+            views = views.filter((v) => v !== id);
+            return Effect.map(shell.rest(id), (at) => {
+              const tab = find(id);
+              if (tab) {
+                // Let go before its editor was there, it is still where it was to open.
+                tab.at = at ?? tab.at;
+              }
+            });
           });
-        });
+
+        /**
+         * Whether a tab's view is needed though nobody looks at it: it holds something not sent,
+         * or its server is one the app attached to, which may run for this page alone (the one
+         * `ultrapaint mcp` leaves behind ends with the last editor).
+         */
+        const keepsView = (tab: Tab | undefined) =>
+          tab?.unsent === true || tab?.running?.server.attached === true;
+
+        /**
+         * Lets go of the views past the ones kept, the ones seen least recently; one that is
+         * needed (`keepsView`) stays, past them or not.
+         */
+        const trimViews = Effect.suspend(() =>
+          Effect.forEach(
+            views.slice(MAX_VIEWS).filter((id) => !keepsView(find(id))),
+            restView,
+            { discard: true }
+          )
+        );
 
         /** Tells a tab's view its splash as it stands. */
         const tellOpening = (tab: Tab) =>
@@ -1050,7 +1120,7 @@ export class OpenProjects extends Context.Service<
             return false;
           }
           if (!views.includes(tab.id)) {
-            yield* shell.load(tab.id, view.view);
+            yield* loadIn(tab, view.view);
           }
           return true;
         });
@@ -1061,6 +1131,11 @@ export class OpenProjects extends Context.Service<
          */
         const showTab = Effect.fnUntraced(function* (id: string | null) {
           const tab = id === null ? undefined : find(id);
+          const now = yield* Clock.currentTimeMillis;
+          const left = shown === null ? undefined : find(shown);
+          if (left) {
+            left.usedAt = now;
+          }
           if (!tab) {
             shown = null;
             yield* shell.show(null);
@@ -1069,6 +1144,9 @@ export class OpenProjects extends Context.Service<
           }
           shown = tab.id;
           tab.shownSincePoll = true;
+          tab.usedAt = now;
+          // Written in from now on: it says again as it goes out of sight.
+          tab.unsent = null;
           seen = [tab.id, ...seen.filter((s) => s !== tab.id)];
           // Its news is in sight now.
           yield* clearNotice(tab.id);
@@ -1091,6 +1169,7 @@ export class OpenProjects extends Context.Service<
         /** A tab for `project`, not started. */
         const tabOf = (project: Project): Tab => ({
           agents: NO_AGENTS,
+          at: null,
           firstPrompt: null,
           heard: null,
           id: project.id,
@@ -1101,6 +1180,9 @@ export class OpenProjects extends Context.Service<
           project,
           running: null,
           shownSincePoll: false,
+          unsent: null,
+          // Shown, or its server started, before it is of any use: neither view nor server yet.
+          usedAt: 0,
         });
 
         /**
@@ -1483,7 +1565,17 @@ export class OpenProjects extends Context.Service<
             // view: its editor heard of it as it happened, when it may have been on screen.
             const ours = !tab.shownSincePoll;
             tab.shownSincePoll = tab.id === shown;
-            return news && ours ? tellNews(tab, running, news) : Effect.void;
+            const told =
+              news && ours ? tellNews(tab, running, news) : Effect.void;
+            return now.working + now.waiting > 0
+              ? Effect.andThen(used(tab), told)
+              : told;
+          });
+
+        /** A tab is of use now: on screen, or an agent at work in it. */
+        const used = (tab: Tab) =>
+          Effect.map(Clock.currentTimeMillis, (now) => {
+            tab.usedAt = now;
           });
 
         /** Asks each running server about its agents, for the tabs and the news. */
@@ -1513,6 +1605,79 @@ export class OpenProjects extends Context.Service<
         );
         yield* poll.pipe(
           Effect.repeat(Schedule.spaced(POLL_EVERY)),
+          Effect.forkScoped
+        );
+
+        /** Whether a tab is out of sight, with nothing of it starting, since `after` ago. */
+        const unseenFor = (tab: Tab, now: number, after: Duration.Duration) =>
+          tab.id !== shown &&
+          !(tab.launch || tab.opening) &&
+          now - tab.usedAt >= Duration.toMillis(after);
+
+        /** Whether a tab's view may go: nobody looks at it, and it said it holds nothing. */
+        const viewRests = (tab: Tab, now: number) => {
+          const after = views.slice(0, RECENT).includes(tab.id)
+            ? REST_RECENT_AFTER
+            : REST_AFTER;
+          return (
+            unseenFor(tab, now, after) &&
+            views.includes(tab.id) &&
+            tab.unsent === false &&
+            !keepsView(tab)
+          );
+        };
+
+        /** Whether a tab's server may stop, but for what the server itself says of its use. */
+        const serverRests = (tab: Tab, now: number) =>
+          isOpen(tab) &&
+          unseenFor(tab, now, REST_AFTER) &&
+          !views.includes(tab.id) &&
+          tab.project.kind === "local" &&
+          tab.running?.server.attached === false;
+
+        /**
+         * Stops the server of a tab whose view is gone, once it was of no use to anyone (an
+         * editor in a browser, an agent of another app, one of its own) for as long: under the
+         * tab's lock, so that a tab shown meanwhile starts it again.
+         */
+        const restServer = (tab: Tab, now: number) =>
+          ofTab(tab)(
+            Effect.gen(function* () {
+              const { running } = tab;
+              if (!(running && serverRests(tab, now))) {
+                return;
+              }
+              const unused = yield* running.server.unusedFor;
+              // Shown while it was asked: it is of use again.
+              if (
+                Option.isNone(unused) ||
+                unused.value < Duration.toMillis(REST_AFTER) ||
+                !serverRests(tab, now)
+              ) {
+                return;
+              }
+              yield* release(tab);
+              yield* tellTabs;
+            })
+          );
+
+        /** Lets the projects nobody uses rest: their views first, then their servers. */
+        const rest = Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          for (const tab of tabs) {
+            if (viewRests(tab, now)) {
+              yield* restView(tab.id);
+            }
+          }
+          yield* Effect.forEach(
+            tabs.filter((tab) => serverRests(tab, now)),
+            (tab) => restServer(tab, now),
+            { concurrency: "unbounded", discard: true }
+          );
+        });
+        // Beside the poll, which waits for no server to stop.
+        yield* rest.pipe(
+          Effect.repeat(Schedule.spaced(REST_EVERY)),
           Effect.forkScoped
         );
 
@@ -1612,6 +1777,13 @@ export class OpenProjects extends Context.Service<
               return shell.notice(null);
             }),
           edit,
+          holdsUnsent: (id, unsent) =>
+            Effect.sync(() => {
+              const tab = find(id);
+              if (tab) {
+                tab.unsent = unsent;
+              }
+            }),
           isRemote: (id) => Effect.sync(() => remoteIds.has(id)),
           loadFailed: Effect.fn("OpenProjects.loadFailed")(function* (
             id: string,
@@ -1653,6 +1825,7 @@ export class OpenProjects extends Context.Service<
               return;
             }
             tab.opening = null;
+            tab.at = null;
             yield* tellOpening(tab);
             yield* tellTabs;
             // The times are for the next estimate only: a list that cannot be written loses

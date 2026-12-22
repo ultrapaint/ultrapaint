@@ -59,6 +59,7 @@ import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
 import { giveBack } from "../state/queued-edit.ts";
 import { isComposing } from "../state/send-key.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import { targetOf } from "../state/variations.ts";
 
 /**
@@ -221,6 +222,7 @@ const AskField = ({
   targets: readonly Selection[];
 }) => {
   const [text, setText] = useState("");
+  useUnsent(text.trim() !== "");
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   // Opened by Make variations… or Make more…, at their count and start; else as left last.
   const [ask] = useState(() => freshAsk());

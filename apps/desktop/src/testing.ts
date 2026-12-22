@@ -27,7 +27,7 @@ export interface Recorded {
   declines: string[];
   /** What each question said at more length, in order. */
   details: string[];
-  /** The projects whose view was let go, in order. */
+  /** The projects whose view was let go, in order: closed, or resting. */
   drops: string[];
   events: string[];
   /** How many turns each folder's server says stopped on an error since it started. */
@@ -44,6 +44,8 @@ export interface Recorded {
   pickers: string[];
   /** Paths the next pickers return; cancelled when there are none left. */
   picks: string[];
+  /** Where in the editor each project's page is: what letting its view go to rest gives. */
+  places: Record<string, string>;
   /**
    * Each folder's latest server process, which a test makes exit (`exit`): the one it was then,
    * not the one a later start makes.
@@ -69,6 +71,8 @@ export interface Recorded {
   tabs: (readonly ShellTab[])[];
   /** A token a server is reached with in place of its own: a remote one reconnected, say. */
   tokens: Record<string, string>;
+  /** How long, in ms, each folder's server says nobody used it: an hour when a test says nothing. */
+  unusedFor: Record<string, number>;
   /** What was loaded in the projects' pages, in order: the last is the latest. */
   views: View[];
   /** Which project view each of `views` was loaded in. */
@@ -84,6 +88,8 @@ export interface Recorded {
   whileFocusAsked: Effect.Effect<void>[];
   /** What happens, once, while a server's health answer is on its way, by its name. */
   whileHealthAnswers: Record<string, Effect.Effect<void>>;
+  /** What happens, once, while a server says how long it was unused, by its name. */
+  whileUnusedAsked: Record<string, Effect.Effect<void>>;
   /** How many agents each folder's server says are at work. */
   working: Record<string, number>;
 }
@@ -103,6 +109,7 @@ export const makeRecorded = (): Recorded => ({
   openings: [],
   pickers: [],
   picks: [],
+  places: {},
   processes: {},
   questions: [],
   quiet: [],
@@ -113,12 +120,14 @@ export const makeRecorded = (): Recorded => ({
   statuses: [],
   tabs: [],
   tokens: {},
+  unusedFor: {},
   views: [],
   viewsIn: [],
   waiting: {},
   watchers: new Set(),
   whileFocusAsked: [],
   whileHealthAnswers: {},
+  whileUnusedAsked: {},
   working: {},
 });
 
@@ -231,6 +240,11 @@ export const fakeShell = (recorded: Recorded) =>
           recorded.pickers.push(title);
           return Option.fromNullishOr(recorded.picks.shift());
         }),
+      rest: (project) =>
+        Effect.sync(() => {
+          recorded.drops.push(project);
+          return recorded.places[project] ?? null;
+        }),
       revealPath: (path) =>
         Effect.sync(() => recordEvent(recorded, `reveal ${path}`)),
       show: (project) => Effect.sync(() => recorded.shown.push(project)),
@@ -294,6 +308,18 @@ const agentsIn = (recorded: Recorded, name: string) =>
     })
   );
 
+/** How long the fake server of `name` says nobody used it, as the test set it. */
+const unusedIn = (recorded: Recorded, name: string) =>
+  Effect.suspend(() => {
+    const busy = (recorded.working[name] ?? 0) + (recorded.waiting[name] ?? 0);
+    const said = recorded.silent.includes(name)
+      ? Option.none<number>()
+      : Option.some(busy > 0 ? 0 : (recorded.unusedFor[name] ?? 3_600_000));
+    const meanwhile = recorded.whileUnusedAsked[name] ?? Effect.void;
+    delete recorded.whileUnusedAsked[name];
+    return Effect.as(meanwhile, said);
+  });
+
 /** What a folder's server does as it stops: one named `lingering` takes 1 s. */
 const stopOf = (recorded: Recorded, name: string) =>
   Effect.andThen(
@@ -355,6 +381,7 @@ export const fakeServers = (recorded: Recorded) =>
             get token() {
               return recorded.tokens[name] ?? `token-${name}`;
             },
+            unusedFor: unusedIn(recorded, name),
             url: `http://127.0.0.1/${name}`,
             version: versionOf(recorded, name),
           };
@@ -400,6 +427,7 @@ export const fakeRemoteProjects = (recorded: Recorded) =>
             get token() {
               return recorded.tokens[name] ?? `token-${name}`;
             },
+            unusedFor: unusedIn(recorded, name),
             url: `http://127.0.0.1/${project.host}/${project.path.split("/").at(-1) ?? ""}`,
             version: versionOf(recorded, project.host),
           };

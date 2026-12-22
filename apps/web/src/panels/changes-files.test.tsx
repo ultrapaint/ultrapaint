@@ -3,11 +3,11 @@ import "../testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCommitDraft } from "../state/commit-draft.ts";
 import { useProject } from "../state/project.ts";
 import { followServer } from "../state/server-data.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { Changes } from "./changes.tsx";
-import { useCommitDraft } from "./changes-git.tsx";
 
 vi.mock(
   "../state/connection.ts",

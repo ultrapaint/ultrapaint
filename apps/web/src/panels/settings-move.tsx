@@ -31,6 +31,7 @@ import { ownProject } from "../lib/edit-connection.ts";
 import { platform } from "../platform.ts";
 import { api } from "../state/connection.ts";
 import { reportError, useProject } from "../state/project.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 import { type Choice, OptionList, Status } from "./settings-group.tsx";
 
 const TRAILING_SLASH_RE = /[/\\]+$/;
@@ -183,6 +184,7 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
   const [step, setStep] = useState<"storage" | "place">("storage");
   const [where, setWhere] = useState<PlaceKind>("folder");
   const [path, setPath] = useState("");
+  useUnsent(path !== "");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const { folders, pickFolder } = platform();
 

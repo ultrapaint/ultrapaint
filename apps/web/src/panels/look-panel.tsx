@@ -40,6 +40,7 @@ import {
 } from "../lib/look-page.ts";
 import { leaveBoard } from "../state/board.ts";
 import { hideLookPage, setDials, useLookPage } from "../state/look-page.ts";
+import { useUnsent } from "../state/unsent-forms.ts";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -170,6 +171,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
 const Describe = ({ busy }: { busy: boolean }) => {
   const [text, setText] = useState("");
   const [pictures, setPictures] = useState<readonly ImageChip[]>([]);
+  useUnsent(text.trim() !== "" || pictures.length > 0);
   const picker = useRef<HTMLInputElement>(null);
   // Sent with nothing written or shown: what is missing, under the field, until something is.
   const [missing, setMissing] = useState(false);

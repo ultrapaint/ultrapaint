@@ -8,6 +8,7 @@
 import { Effect, Layer } from "effect";
 import { McpSchema, McpServer, Toolkit } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { ServerUse } from "../../server-use.ts";
 import {
   CallingSession,
   CallingThread,
@@ -49,6 +50,7 @@ const MCP_SESSION_HEADER = "mcp-session-id";
 const TokenGate = HttpRouter.middleware(
   Effect.gen(function* () {
     const access = yield* McpAccess;
+    const use = yield* ServerUse;
     /** Who has been heard speaking which protocol revision, so each is logged once. */
     const heard = new Set<string>();
     return (handler) =>
@@ -76,7 +78,8 @@ const TokenGate = HttpRouter.middleware(
           Effect.provideService(
             CallingSession,
             request.headers[MCP_SESSION_HEADER]
-          )
+          ),
+          use.during
         );
       });
   })

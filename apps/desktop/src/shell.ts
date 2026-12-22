@@ -21,6 +21,8 @@ import { Context, type Effect, type Option, type Scope } from "effect";
 export type View =
   | {
       readonly _tag: "Editor";
+      /** Where in the editor to load it: where a page let go was (`rest`), its path and query. */
+      readonly at?: string;
       /**
        * The same project's editor again, after its server restarted: the page goes on where it
        * was (the settings section open, say), at the new server's address.
@@ -40,6 +42,8 @@ export type View =
        * on the start page.
        */
       readonly _tag: "Opening";
+      /** As an editor's: the app's own editor under the splash goes on from there. */
+      readonly at?: string;
     };
 
 /**
@@ -70,7 +74,7 @@ export class Shell extends Context.Service<
     }) => Effect.Effect<boolean>;
     /** Whether the window is in front, the person's keys going to it. */
     readonly focused: Effect.Effect<boolean>;
-    /** Lets go of a project view, which loads again when it is next shown; nothing without. */
+    /** Lets go of the project view of a closing tab; nothing without. */
     readonly drop: (project: string) => Effect.Effect<void>;
     /** Loads a view in a project view, making it when it has none. */
     readonly load: (project: string, view: View) => Effect.Effect<void>;
@@ -110,6 +114,11 @@ export class Shell extends Context.Service<
     readonly openPictureWindow: (
       url: string
     ) => Effect.Effect<void, never, Scope.Scope>;
+    /**
+     * Lets go of a project view for as long as nobody looks at it: where its editor was, for it to
+     * load there again when it is next shown (`View`'s `at`); null without a view, or an editor.
+     */
+    readonly rest: (project: string) => Effect.Effect<string | null>;
     /** Puts a project view on screen, its page loaded already; Home with `null`. */
     readonly show: (project: string | null) => Effect.Effect<void>;
     /**

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsent } from "../state/unsent-forms.ts";
 
 interface ConfirmOptions {
   confirmLabel?: string;
@@ -204,6 +205,7 @@ const PromptForm = ({
   onSettle: (value: string | null) => void;
 }) => {
   const [value, setValue] = useState(request.defaultValue ?? "");
+  useUnsent(value !== (request.defaultValue ?? ""));
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onSettle(value.trim() === "" ? null : value);

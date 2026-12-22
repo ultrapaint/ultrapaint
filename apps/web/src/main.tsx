@@ -5,6 +5,7 @@ import { OverlayHost } from "./components/ui/overlays.tsx";
 import { followAgentNotifications } from "./lib/agent-notifications.ts";
 import { openCanvas } from "./lib/canvas-actions.ts";
 import { openLookPage } from "./lib/look-page.ts";
+import { followOutOfSight } from "./lib/out-of-sight.ts";
 import { pageById, zoomToPage } from "./lib/page-actions.ts";
 import { followNotificationsPreference } from "./lib/project-notices.ts";
 import { followShellTab } from "./lib/shell-tab.ts";
@@ -70,6 +71,7 @@ followNotificationsPreference();
 followPersonPreferences();
 followProjectColorPresets();
 followShellTab();
+followOutOfSight();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <>

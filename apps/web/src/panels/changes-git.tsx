@@ -18,7 +18,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
@@ -29,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { type CommitDraft, useCommitDraft } from "../state/commit-draft.ts";
 import { api } from "../state/connection.ts";
 import { useProject } from "../state/project.ts";
 
@@ -134,22 +134,6 @@ export const changeName = (
   }
   return { name: file, where: path.split("/").slice(0, -1).join("/") };
 };
-
-/**
- * What the person chose of the commit, kept while the panel shows a diff or another tab: the
- * message, the designs' changes they unticked, the other files they ticked.
- */
-interface CommitDraft {
-  message: string;
-  ticked: ReadonlySet<string>;
-  unticked: ReadonlySet<string>;
-}
-
-export const useCommitDraft = create<CommitDraft>(() => ({
-  message: "",
-  ticked: new Set(),
-  unticked: new Set(),
-}));
 
 /** The files a commit takes: the designs' unless unticked, the others' only once ticked. */
 export const toCommit = (
