@@ -14,12 +14,25 @@ import { OptionSelect } from "../option-select.tsx";
 import { Segmented } from "../segmented.tsx";
 import { Button } from "./button.tsx";
 import {
+  DatePicker,
+  DatePickerContent,
+  DatePickerInput,
+  DatePickerTrigger,
+} from "./date-picker.tsx";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from "./dialog.tsx";
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "./drawer.tsx";
 import {
   HoverCard,
   HoverCardContent,
@@ -40,6 +53,15 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "./menu.tsx";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  NavigationMenuViewport,
+} from "./navigation-menu.tsx";
 import { OverlayHost } from "./overlays.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx";
 import {
@@ -294,9 +316,51 @@ const PARTS: Record<string, Record<string, string>> = {
     "accordion-trigger": "font-control",
   },
   avatar: { avatar: "rounded-full", "avatar-fallback": "size-full" },
+  calendar: {
+    "calendar-day": "size-7",
+    "calendar-grid": "border-separate",
+    "calendar-heading": "font-control",
+    "calendar-month-select": "bg-muted",
+    "calendar-next": "size-control-sm",
+    "calendar-previous": "size-control-sm",
+    "calendar-weekday": "text-muted-foreground",
+    "calendar-year-select": "bg-muted",
+  },
+  carousel: {
+    carousel: "flex-col",
+    "carousel-content": "gap-2",
+    "carousel-indicator": "size-6",
+    "carousel-indicator-group": "items-center",
+    "carousel-item": "basis-full",
+    "carousel-next": "size-control",
+    "carousel-play-toggle": "size-control",
+    "carousel-previous": "size-control",
+    "carousel-viewport": "rounded-lg",
+  },
+  "color-picker": {
+    "color-picker": "flex-col",
+    "color-picker-area": "rounded-md",
+    "color-picker-area-canvas": "size-full",
+    "color-picker-area-thumb": "border-white",
+    "color-picker-channel-input": "bg-muted",
+    "color-picker-eye-dropper": "size-control",
+    "color-picker-input": "bg-muted",
+    "color-picker-slider": "rounded-full",
+    "color-picker-slider-thumb": "border-white",
+    "color-picker-swatch": "size-control",
+    "color-picker-swatch-item": "size-6",
+    "color-picker-swatches": "flex-wrap",
+  },
   "date-input": {
     "date-input": "bg-muted",
     "date-input-segment": "tabular-nums",
+  },
+  "date-picker": {
+    "date-picker": "bg-muted",
+    "date-picker-clear": "size-control-sm",
+    "date-picker-hint": "text-muted-foreground",
+    "date-picker-input": "bg-transparent",
+    "date-picker-trigger": "size-control-sm",
   },
   "file-input": {
     "file-input": "flex-col",
@@ -307,6 +371,17 @@ const PARTS: Record<string, Record<string, string>> = {
     "file-input-trigger": "h-control",
   },
   "hover-card": { "hover-card-trigger": "underline" },
+  "image-cropper": {
+    "image-cropper": "flex-col",
+    "image-cropper-flip": "size-control",
+    "image-cropper-grid": "grid-cols-3",
+    "image-cropper-handle": "bg-white",
+    "image-cropper-image": "max-w-none",
+    "image-cropper-rotate": "size-control",
+    "image-cropper-selection": "outline-white",
+    "image-cropper-viewport": "bg-muted",
+    "image-cropper-zoom": "appearance-none",
+  },
   menubar: { menubar: "gap-0.5" },
   meter: {
     meter: "grid",
@@ -314,6 +389,13 @@ const PARTS: Record<string, Record<string, string>> = {
     "meter-label": "font-heading-xsmall",
     "meter-track": "bg-foreground/15",
     "meter-value": "tabular-nums",
+  },
+  "navigation-menu": {
+    "navigation-menu": "w-fit",
+    "navigation-menu-indicator": "bg-primary",
+    "navigation-menu-link": "min-h-control",
+    "navigation-menu-list": "gap-0.5",
+    "navigation-menu-trigger": "font-control",
   },
   "number-input": {
     "number-input": "flex-col",
@@ -499,17 +581,39 @@ const dialog = (
   </Dialog>
 );
 
+const drawer = (
+  <Drawer>
+    <DrawerTrigger>Settings</DrawerTrigger>
+    <DrawerContent>
+      <DrawerTitle>Settings</DrawerTitle>
+      <DrawerClose>Done</DrawerClose>
+    </DrawerContent>
+  </Drawer>
+);
+
+const datePicker = (
+  <DatePicker>
+    <DatePickerInput aria-label="Due" />
+    <DatePickerTrigger />
+    <DatePickerContent />
+  </DatePicker>
+);
+
 describe("what opens over the editor", () => {
   it.each([
     ["a menu", fruitMenu, "menu-content"],
     ["a select", fruitSelect, "select-content"],
     ["a popover", popover, "popover-content"],
     ["a dialog", dialog, "dialog-content"],
+    ["a drawer", drawer, "drawer-content"],
+    ["a date picker's calendar", datePicker, "date-picker-content"],
   ])(
     "%s opens from its button, and Escape closes it and gives the button its focus back",
     async (_, node, slot) => {
       const opener = await drawn(node);
-      expect(openPart(slot)).not.toBeNull();
+      expect(openPart(slot)?.className.split(WHITESPACE)).toContain(
+        "bg-popover"
+      );
       expect(document.activeElement).not.toBe(opener);
 
       await pressKey("Escape");
@@ -542,6 +646,28 @@ describe("what opens over the editor", () => {
 
     await point("pointerleave");
     expect(openPart("hover-card-content")).toBeNull();
+  });
+
+  it("a navigation menu's name opens its panel, and Escape closes it", async () => {
+    await drawn(
+      <NavigationMenu aria-label="Editor">
+        <NavigationMenuList>
+          <NavigationMenuItem value="help">
+            <NavigationMenuTrigger>Help</NavigationMenuTrigger>
+            <NavigationMenuContent>
+              <NavigationMenuLink href="#guides">Guides</NavigationMenuLink>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+        <NavigationMenuViewport />
+      </NavigationMenu>
+    );
+    const viewport = openPart("navigation-menu-viewport");
+    expect(viewport?.className.split(WHITESPACE)).toContain("bg-popover");
+    expect(viewport?.textContent).toBe("Guides");
+
+    await pressKey("Escape");
+    expect(openPart("navigation-menu-viewport")).toBeNull();
   });
 
   it("closes one at a time on Escape, the innermost first", async () => {
