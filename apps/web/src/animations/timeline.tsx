@@ -46,7 +46,7 @@ import { cn } from "@/lib/cn";
 import { frameOf as editorFrameOf } from "../canvas/editor-frame.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
 import {
   SPEEDS,

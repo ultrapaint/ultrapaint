@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/tooltip";
 import { promptDialog } from "../components/dialogs.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import {
   appComponentOf,
   changeFile,

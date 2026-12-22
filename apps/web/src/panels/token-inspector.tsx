@@ -56,7 +56,7 @@ import { type Pick, pickId } from "../boards/pick.ts";
 import { FOUNDATIONS } from "../boards/system-boards.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { takenName } from "../lib/new-token.ts";
 import { pickerHex } from "../lib/picker-hex.ts";
 import {

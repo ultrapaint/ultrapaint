@@ -39,8 +39,8 @@ import { cn } from "@/lib/cn";
 import { ColorField } from "../components/color-field.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import {
   withFamily,
   withMethod,

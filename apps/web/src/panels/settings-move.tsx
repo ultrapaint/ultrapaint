@@ -285,7 +285,7 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
               }
             }}
             options={PROVIDERS}
-            value="folder"
+            value={null}
           />
         </div>
         <DialogFooter>

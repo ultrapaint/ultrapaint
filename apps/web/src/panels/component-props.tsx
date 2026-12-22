@@ -14,7 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { useComponents } from "../state/components.ts";
 import { Row, Section, useDraft } from "./inspector-fields.tsx";
 

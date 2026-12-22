@@ -31,7 +31,7 @@ import {
 import { cn } from "@/lib/cn";
 import { composerBox, composerText } from "../components/composer-style.ts";
 import { StartFromControls } from "../components/start-from-controls.tsx";
-import { TrayChoice } from "../components/tray-choice.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import {
   askForVariations,
   askTaken,
@@ -177,8 +177,9 @@ const VariationsControl = ({
   onChange: (takes: number) => void;
   takes: number;
 }) => (
-  <TrayChoice
-    field={field}
+  <OptionSelect
+    finalFocus={() => field.current}
+    look="tray"
     name="Variations"
     onChange={(n) => onChange(Number(n))}
     options={TAKES}

@@ -18,11 +18,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
-import {
-  OptionSelect,
-  type SelectOption,
-} from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect, type SelectOption } from "../components/ui/select.tsx";
 import { useEditingBreakpoint } from "../lib/breakpoint-edits.ts";
 import { resetAt, showBy } from "../lib/node-actions.ts";
 import { useBreakpoints } from "../state/design-system.ts";

@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/cn";
+import { RadioCard, RadioGroup } from "@/components/ui/radio";
 import { CutPath } from "../components/cut-path.tsx";
 import {
   PROJECT_ICON_HEX,
@@ -151,32 +151,26 @@ const ChooseIconBody = ({
         <DialogTitle>Choose icon</DialogTitle>
       </DialogHeader>
       <Preview icon={chosen} project={project} />
-      <div
+      <RadioGroup
         aria-label="Colour"
-        className="flex flex-wrap gap-1"
-        role="radiogroup"
+        className="flex-row flex-wrap gap-1"
+        onValueChange={(next) => setColor(next as ProjectIconColor)}
+        value={color}
       >
         {PROJECT_ICON_COLORS.map((c) => (
-          // biome-ignore lint/a11y/useSemanticElements: a swatch, as a radio named by its colour
-          <button
-            aria-checked={c === color}
+          <RadioCard
             aria-label={c}
-            className={cn(
-              "flex size-7 items-center justify-center rounded-full border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              c === color && "border-foreground"
-            )}
+            className="flex size-7 items-center justify-center rounded-full border-2 border-transparent data-checked:border-foreground"
             key={c}
-            onClick={() => setColor(c)}
-            role="radio"
-            type="button"
+            value={c}
           >
             <span
               className="size-5 rounded-full"
               style={{ background: PROJECT_ICON_HEX[c] }}
             />
-          </button>
+          </RadioCard>
         ))}
-      </div>
+      </RadioGroup>
       <div className="flex flex-col gap-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -193,44 +187,36 @@ const ChooseIconBody = ({
             No icon is called “{query.trim()}”.
           </p>
         ) : (
-          <div
+          <RadioGroup
             aria-label="Icon"
             className="grid max-h-72 grid-cols-8 gap-1.5 overflow-y-auto"
-            role="radiogroup"
+            onValueChange={(next) => {
+              setName(next as IconName);
+              setMissing(null);
+            }}
+            value={name}
           >
-            {icons.map((icon) => {
-              const on = icon === name;
-              return (
-                // biome-ignore lint/a11y/useSemanticElements: an icon, as a radio named by its name
-                <button
-                  aria-checked={on}
-                  aria-label={icon}
-                  className={cn(
-                    "flex size-10 items-center justify-center rounded-lg border border-transparent text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  )}
-                  key={icon}
-                  onClick={() => {
-                    setName(icon);
-                    setMissing(null);
-                  }}
-                  role="radio"
-                  style={
-                    on
-                      ? {
-                          background: tintOf(color),
-                          borderColor: PROJECT_ICON_HEX[color],
-                          color: PROJECT_ICON_HEX[color],
-                        }
-                      : undefined
-                  }
-                  title={icon}
-                  type="button"
-                >
-                  <DynamicIcon name={icon} size={18} />
-                </button>
-              );
-            })}
-          </div>
+            {icons.map((icon) => (
+              <RadioCard
+                aria-label={icon}
+                className="flex size-10 items-center justify-center border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:-outline-offset-2"
+                key={icon}
+                style={
+                  icon === name
+                    ? {
+                        background: tintOf(color),
+                        borderColor: PROJECT_ICON_HEX[color],
+                        color: PROJECT_ICON_HEX[color],
+                      }
+                    : undefined
+                }
+                title={icon}
+                value={icon}
+              >
+                <DynamicIcon name={icon} size={18} />
+              </RadioCard>
+            ))}
+          </RadioGroup>
         )}
         <Missing>{missing}</Missing>
       </div>
@@ -292,28 +278,17 @@ const readLabel = (read: ImageRead | undefined) => {
 
 /** An image offered: its thumbnail, its path and its size, checked when chosen. */
 const ImageRow = ({
-  chosen,
-  onChoose,
   onRead,
   path,
   read,
 }: {
-  chosen: boolean;
-  onChoose: () => void;
   onRead: (read: ImageRead) => void;
   path: string;
   read: ImageRead | undefined;
 }) => (
-  // biome-ignore lint/a11y/useSemanticElements: an image with its thumbnail and size, as a radio
-  <button
-    aria-checked={chosen}
-    className={cn(
-      "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-      chosen && "bg-accent"
-    )}
-    onClick={onChoose}
-    role="radio"
-    type="button"
+  <RadioCard
+    className="flex w-full items-center gap-2.5 px-2.5 py-2 hover:bg-accent focus-visible:-outline-offset-2 data-checked:bg-accent"
+    value={path}
   >
     <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: its load, not the person's, says its size */}
@@ -341,10 +316,8 @@ const ImageRow = ({
     <span className="shrink-0 font-body-small text-muted-foreground">
       {readLabel(read)}
     </span>
-    <span className="flex size-4 shrink-0 items-center justify-center">
-      {chosen ? <Check className="size-4" /> : null}
-    </span>
-  </button>
+    <Check className="invisible size-4 shrink-0 group-data-checked/radio:visible" />
+  </RadioCard>
 );
 
 const LEADING_DOT_RE = /^\.\//;
@@ -413,10 +386,14 @@ const ChooseFileBody = ({
           Looking for images…
         </p>
       ) : (
-        <div
+        <RadioGroup
           aria-label="Images in the project"
-          className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
-          role="radiogroup"
+          className="max-h-72 gap-0.5 overflow-y-auto"
+          onValueChange={(next) => {
+            setChosen(next);
+            setMissing(null);
+          }}
+          value={chosen}
         >
           {listed.length === 0 ? (
             <p className="font-body-small text-muted-foreground">
@@ -425,12 +402,7 @@ const ChooseFileBody = ({
           ) : (
             listed.map((path) => (
               <ImageRow
-                chosen={path === chosen}
                 key={path}
-                onChoose={() => {
-                  setChosen(path);
-                  setMissing(null);
-                }}
                 onRead={(read) =>
                   setReads((known) => ({ ...known, [path]: read }))
                 }
@@ -439,7 +411,7 @@ const ChooseFileBody = ({
               />
             ))
           )}
-        </div>
+        </RadioGroup>
       )}
       {typing ? (
         <Input

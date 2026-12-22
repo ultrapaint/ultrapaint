@@ -48,7 +48,7 @@ describe("Settings › Appearance's Agents at work", () => {
   });
 
   it("has Animated picked, with no reset, until something else is", () => {
-    expect(button("Animated")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Animated")?.getAttribute("aria-checked")).toBe("true");
     expect(button("Reset Agents at work to its default")).toBeUndefined();
   });
 

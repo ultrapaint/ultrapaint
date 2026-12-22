@@ -9,7 +9,7 @@ import { basePageOf, editPageUrl, isDraft } from "../lib/page-actions.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
 import { promptDialog } from "./dialogs.tsx";
-import { OptionSelect, type SelectOption } from "./option-select.tsx";
+import { OptionSelect, type SelectOption } from "./ui/select.tsx";
 
 const NOWHERE = "";
 

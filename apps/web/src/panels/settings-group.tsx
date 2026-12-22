@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioCard, RadioGroup, RadioMark } from "@/components/ui/radio";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 
@@ -260,17 +261,9 @@ export interface Choice<T extends string> {
   value: T;
 }
 
-const CHOICE_STEPS: Record<string, number> = {
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -1,
-};
-
 /**
  * One setting's options as rows of a group, each with its line in view: a radio, the name and
- * its line; what only the chosen option takes (`children`) indented under it. Arrows move the
- * choice, as a radio group's do.
+ * its line; what only the chosen option takes (`children`) indented under it.
  */
 export const OptionList = <T extends string>({
   "aria-label": ariaLabel,
@@ -284,84 +277,48 @@ export const OptionList = <T extends string>({
   children?: React.ReactNode;
   onChange: (value: T) => void;
   options: readonly Choice<T>[];
-  value: T;
-}) => {
-  const list = useRef<HTMLDivElement>(null);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = CHOICE_STEPS[e.key];
-    if (step === undefined) {
-      return;
-    }
-    e.preventDefault();
-    const open = options.filter((o) => !o.disabled);
-    const at = open.findIndex((o) => o.value === value);
-    const next = open[(at + step + open.length) % open.length];
-    if (next) {
-      onChange(next.value);
-      list.current
-        ?.querySelector<HTMLElement>(`[data-choice="${next.value}"]`)
-        ?.focus();
-    }
-  };
-  return (
-    <div
-      aria-label={ariaLabel}
-      className="divide-y"
-      ref={list}
-      role="radiogroup"
-    >
-      {options.map((o) => {
-        const chosen = o.value === value;
-        return (
-          <div className="flex flex-col gap-3 px-4 py-3" key={o.value}>
-            {/* biome-ignore lint/a11y/useSemanticElements: an option with its line in view, as a radio */}
-            <button
-              aria-checked={chosen}
-              className="group flex items-start gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar disabled:opacity-60"
-              data-choice={o.value}
-              disabled={o.disabled}
-              onClick={() => onChange(o.value)}
-              onKeyDown={onKeyDown}
-              role="radio"
-              tabIndex={chosen ? 0 : -1}
-              type="button"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
-                  chosen
-                    ? "border-primary bg-primary"
-                    : "border-muted-foreground group-enabled:group-hover:border-foreground"
-                )}
-              >
-                {chosen ? (
-                  <span className="size-1.5 rounded-full bg-primary-foreground" />
+  /** Null before one is chosen. */
+  value: T | null;
+}) => (
+  <RadioGroup
+    aria-label={ariaLabel}
+    className="gap-0 divide-y"
+    onValueChange={(next) => next !== null && onChange(next as T)}
+    value={value}
+  >
+    {options.map((o) => {
+      const chosen = o.value === value;
+      return (
+        <div className="flex flex-col gap-3 px-4 py-3" key={o.value}>
+          <RadioCard
+            className="flex items-start gap-3 rounded-sm"
+            data-choice={o.value}
+            disabled={o.disabled}
+            value={o.value}
+          >
+            <RadioMark className="mt-0.5" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex items-center gap-2 font-body-semibold">
+                {o.label}
+                {o.tag ? (
+                  <span className="rounded-full bg-accent px-1.5 font-body-small-medium text-muted-foreground">
+                    {o.tag}
+                  </span>
                 ) : null}
               </span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex items-center gap-2 font-body-semibold">
-                  {o.label}
-                  {o.tag ? (
-                    <span className="rounded-full bg-accent px-1.5 font-body-small-medium text-muted-foreground">
-                      {o.tag}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-pretty font-body-small text-muted-foreground">
-                  {o.description}
-                </span>
+              <span className="text-pretty font-body-small text-muted-foreground">
+                {o.description}
               </span>
-            </button>
-            {chosen && children ? (
-              <div className="flex flex-col gap-3 pl-7">{children}</div>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-};
+            </span>
+          </RadioCard>
+          {chosen && children ? (
+            <div className="flex flex-col gap-3 pl-7">{children}</div>
+          ) : null}
+        </div>
+      );
+    })}
+  </RadioGroup>
+);
 
 /** "Add a folder" less its verb: the fields' names. */
 const ADD_RE = /^Add an? /;
