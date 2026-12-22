@@ -233,6 +233,23 @@ describe("the server's browser", () => {
     })
   );
 
+  it.effect("is put away when it stops by itself with nothing to draw", () =>
+    Effect.gen(function* () {
+      const fake = yield* aFakeBrowser;
+      yield* Effect.gen(function* () {
+        yield* draws;
+        // Its watching, forked as it started, is under way before it crashes.
+        yield* Effect.yieldNow;
+        yield* Deferred.fail(
+          yield* Ref.get(fake.crash),
+          new BrowserUnavailable({ message: "it crashed" })
+        );
+        yield* Effect.yieldNow;
+        assert.strictEqual(yield* Ref.get(fake.stopped), 1);
+      }).pipe(Effect.provide(PictureBrowser.layerWith(fake.launch)));
+    })
+  );
+
   it.effect("is started again once it stopped by itself", () =>
     Effect.gen(function* () {
       const fake = yield* aFakeBrowser;

@@ -553,7 +553,7 @@ export class PictureBrowser extends Context.Service<
       | {
           /** Whether it stopped by itself: the next hold starts another. */
           ended: boolean;
-          /** Done once it is stopped, which ends its watching. */
+          /** Done once it is put away whole, which ends its watching. */
           readonly putAway: Deferred.Deferred<void>;
           readonly scope: Scope.Closeable;
           readonly stopped: HeldBrowser["stopped"];
@@ -566,9 +566,10 @@ export class PictureBrowser extends Context.Service<
       const was = running;
       running = undefined;
       return was
-        ? Effect.andThen(
-            Deferred.succeed(was.putAway, undefined),
-            Scope.close(was.scope, Exit.void)
+        ? // Said last: it ends the watching, which may be what is putting it away.
+          Effect.andThen(
+            Scope.close(was.scope, Exit.void),
+            Deferred.succeed(was.putAway, undefined)
           )
         : Effect.void;
     });
