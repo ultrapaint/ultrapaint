@@ -178,10 +178,10 @@ press on the canvas, on a handle too, takes the focus from them, and so does let
 they size, so the arrows after either are the canvas's.
 
 What the keys do is what the pointer's gestures do: `carryFrame` and its siblings draw it as it goes
-and save it as a drag is saved: pages moved together are one step, and each node on the canvas picked
-with them one of its own. A key held saves once and so does each tap; Escape while it is held puts
-it back and does nothing else. A move or a size is said when it rests, whichever way it
-was made ("Home moved to 120, 40.").
+and save it as a drag is saved: pages moved together are one step, and the nodes on the canvas
+picked with them another, since pages are placed in the layout and nodes in their document. A key
+held saves once and so does each tap; Escape while it is held puts it back and does nothing else. A
+move or a size is said when it rests, whichever way it was made ("Home moved to 120, 40.").
 
 ui-sdk works out what a key does to a box (`createResize`), which page an arrow goes to when a link
 is made (ADR 0012), and says the announcements. The rest is ours:
