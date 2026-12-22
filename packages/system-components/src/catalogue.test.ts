@@ -62,6 +62,15 @@ describe("the catalogue", () => {
     ).toEqual(["trigger", "dialog-header", "dialog-content", "dialog-footer"]);
   });
 
+  it("leaves a name to the app component that has it: no system component is beside it", () => {
+    const label: AppComponentFile = { ...PLAN, name: "Label" };
+    expect(
+      catalogueOf([label])
+        .filter((c) => c.name === "Label")
+        .map((c) => c.importFrom)
+    ).toEqual(["#app"]);
+  });
+
   it.each([
     { name: "Label", slot: "root" },
     { name: "Field", slot: "field-content" },
@@ -143,15 +152,14 @@ describe("the catalogue", () => {
     ]);
   });
 
-  it("finds an instance's entry by its origin before its name", () => {
-    const shadowing = { ...PLAN, name: "Badge" };
-    const catalogue = catalogueOf([shadowing]);
+  it("finds an instance's entry by its origin and its name", () => {
+    const catalogue = catalogueOf([PLAN]);
     expect(
-      metaOf(catalogue, { component: "Badge", from: "#app" })?.importFrom
+      metaOf(catalogue, { component: "Plan", from: "#app" })?.importFrom
     ).toBe("#app");
     expect(
-      metaOf(catalogue, { component: "Badge", from: SYSTEM_FROM })?.importFrom
-    ).toBe(SYSTEM_FROM);
+      metaOf(catalogue, { component: "Plan", from: SYSTEM_FROM })
+    ).toBeUndefined();
   });
 
   it("lays an app component's slot out as its container turns in a member or at a breakpoint", () => {

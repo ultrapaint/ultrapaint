@@ -250,15 +250,18 @@ const appEntryOf = (file: AppComponentFile): ComponentMeta => ({
  * The catalogue (ADR 0001): what a design can place, over the project's component files. The
  * system components, each as the editor ships it laid out as its look says, then the app
  * components that read; the server gives it to the agents and the web to its panels, from the
- * same files.
+ * same files. A name is one component's: a project whose app component had it before the system
+ * component of that name came has its own, and not that one.
  */
 export const catalogueOf = (files: readonly ComponentFile[]): Catalogue => {
   const looks = new Map(systemComponentsIn(files).map((f) => [f.name, f]));
+  const apps = appComponentsIn(files);
+  const taken = new Set(apps.map((f) => f.name));
   return [
-    ...SYSTEM_COMPONENTS.map((meta) => {
+    ...SYSTEM_COMPONENTS.filter((meta) => !taken.has(meta.name)).map((meta) => {
       const look = looks.get(meta.name);
       return systemEntryOf(systemMetaIn(meta, look), look);
     }),
-    ...appComponentsIn(files).map(appEntryOf),
+    ...apps.map(appEntryOf),
   ];
 };
