@@ -49,7 +49,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   settings are detected and not saved yet, the Agents list with no chats offers *Check settings…*
   and a new chat's starters *Check what Ultrapaint found*, which put `/setup` in a new chat's
   composer for the person to send. In it an agent checks what detection found and saves it with
-  `save_setup` (the designs directory and `ultrapaint.config.json`, no code).
+  `save_setup` (the designs directory, `ultrapaint.config.json` and the **procedure** in
+  `AGENTS.md`, no code).
   _Avoid_: setup dialog, first-run setup.
 - **First-change save**: a session started in a folder with no configuration (not `--ephemeral`:
   storage's `saveOnChange`) writes `ultrapaint.config.json` into the folder on the first change
@@ -657,6 +658,15 @@ The file is longer than one read, so search it for a term's bold name or read it
   sticky, or is a filled or bordered band across the page at its parent's top or bottom), and a
   block made only of such blocks, as set apart by its edges, and measures it against no neighbour
   (`LaidBlock`, UP-219).
+- **Page companion**: a file the server keeps beside a page's own while a setting says so (ADR
+  0009; `page-companions`): its PNG (`<name>.page.png`, `pagePngs`) and its **page brief**. The
+  server knows its own from another's by what is written in it, and writes over and removes only
+  those.
+- **Page brief**: `<name>.page.md`, a page in words for an agent with a shell and the repository
+  only (ADR 0017; `PageBriefs`, `briefOf`), kept while `pageBriefs` is on.
+  _Avoid_: brief alone beside a round's **content brief** or a thread's **brief**.
+- **Procedure**: the paragraph setup adds to a project's `AGENTS.md` or `CLAUDE.md` on how its
+  designs are built and checked, with the editor and without it (ADR 0017; `procedure`).
 - **Build check**: a running build held against its page's design by what each shows (ADR 0017):
   `handoff`'s `check` and `ultrapaint check`, the pairing and comparing in `design-checks`'
   `build-check.ts` over the elements `record.ts` reads on both sides, the build read by the
@@ -941,7 +951,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`exportScreens`, `zipOf`); an agent writes them into a folder of the repository with
   `get_screenshot`'s `saveTo`. A picture request's **scale** is the image pixels to a CSS pixel it
   is drawn at (`ScreenshotRequest.scale`). _Avoid_: export alone, which is the design system's
-  values written to code; `pagePngs`, which keeps a picture beside each page file.
+  values written to code; `pagePngs` and `pageBriefs`, which keep a page's **companions** beside its file.
 - **The design's look**: the project's components and the stylesheet drawn from them and the
   design system (`designCss`), set once on the preview (`setLook`, which `followLook` keeps
   current) and shared by every frame; a board's own `css` is the only other stylesheet a frame
@@ -1390,7 +1400,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   _Avoid_: RepoPaths.
 - **Source**: where something of the project is kept (ADR 0028): a **storage provider** and a
   place in it.
-  The project has three kinds. Its **designs** are a folder (`designsDir`, with `pagePngs`). Its
+  The project has three kinds. Its **designs** are a folder (`designsDir`, with `pagePngs`
+  and `pageBriefs`). Its
   **code sources** (`code`, contracts' `sources`) are folders of the repository, `.` the
   repository itself, each with its applications, the first the main one, and the folders of its
   components and its stylesheets, all from the code source's own folder; others are named

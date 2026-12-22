@@ -52,6 +52,36 @@ explorations after), `read` (a design's implementation task, as `/implement` wri
 the same link through it. One tool rather than several, to fit the MCP tools' character budget
 (ADR 0003).
 
+## An agent outside the editor finds the procedure in the project, and a brief beside the page
+
+An agent that never opened the editor learns how a design is built from the file it reads anyway.
+Setup (`save_setup`, `ultrapaint new`) adds one short paragraph to the project's `AGENTS.md`, or to
+its `CLAUDE.md` when that is the one it has, and makes an `AGENTS.md` when it has neither: where the
+designs are, the way with the editor's tools (`/implement`, or `handoff` `read`, then `check`) and
+the way without them (the page's brief and its picture, then `ultrapaint check`). It is the
+person's file, so the paragraph is only added at its end, and a file that names `ultrapaint check`
+already is left as it is, whoever wrote that. A project with both files gets it in both, as each has
+its own readers; two names of one file, or one that imports the other, get it once, and a link that
+leads out of the repository is not followed. Moving the designs later does not rewrite it: it says
+that `designsDir`, in the settings file, has the folder, or, when the settings are kept outside the
+repository, the folder alone, and the person changes it. `save_setup` answers with the files it was
+added to.
+
+With `pageBriefs: true` (ADR 0004) the server keeps a **page brief**, `<name>.page.md`, beside each
+page file, as it keeps the PNGs (ADR 0009): the page's picture when PNGs are kept, its route,
+widths and themes, its behaviour notes and open comments, its states, the components it places,
+where it leads, its outline (the one a large page's Implement task has) and the command that
+checks the build. It holds no date and nothing in an order that varies, so it changes only when
+what it says does. An agent with a shell and the repository builds from it and checks the build,
+with no editor open.
+
+The brief says nothing the committed files beside it do not (the page, `comments.json`, the
+canvas), so it opens no design to a chat kept from it (ADR 0021): no tool serves it, a round's
+working copies have none, and a Fresh round's task forbids the original's with the original.
+
+Rejected: a committed HTML, JSX or SVG of each page, a second copy of the design that an agent
+would build from instead of the design.
+
 ## A build is checked against its design by what shows, without ids
 
 `handoff`'s `check` takes a page (its route, file or link) and the address the build runs at, and

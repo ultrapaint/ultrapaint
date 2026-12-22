@@ -60,6 +60,11 @@ Appearance holds the editor's own interface; how the canvas behaves (the grid, c
 wheel, a click on a component) is a section of its own, Canvas. A search finds any setting
 (`SETTINGS_INDEX`).
 
+Sources holds what the server keeps beside each design, both the project's and off by default:
+`pagePngs`, a PNG of every design, and `pageBriefs`, a brief of every design for agents that work
+without the editor (ADR 0009, 0017). A switch turned off removes nothing by itself: its row offers
+to remove the files it left.
+
 The person's preferences (theme, send key, the canvas's grid and comments, Appearance, changed
 shortcuts) are kept in `profile.json`'s `preferences`, not the browser alone: in the desktop app
 each project's editor is a page on its own port with its own storage. The browser keeps a copy that

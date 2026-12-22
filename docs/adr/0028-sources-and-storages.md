@@ -11,7 +11,7 @@ says where the project's own state is kept (`managed`, `file`, `ephemeral`).
 
 ## The settings file lists the designs and the code; references of a folder are the person's
 
-The settings file (ADR 0004) holds the designs folder (`designsDir`, with `pagePngs`) and the code
+The settings file (ADR 0004) holds the designs folder (`designsDir`, with `pagePngs` and `pageBriefs`) and the code
 sources (`code`, contracts' `sources`). A **code source** is a folder of the repository, `.` the
 repository itself, or a named one outside it (below), with its applications (several in a monorepo, the first the main one: imports
 resolve from it), the folders of its components and its stylesheets, each path from the code

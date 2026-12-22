@@ -11,7 +11,9 @@ Nothing starts on its own after that. While the settings are detected and not sa
 the rail, says so and offers **Set up** followed by the folder's name, and a new chat lists the same
 row first. It puts `/setup` in a new chat's composer; you send it. The agent checks what detection
 found against your code, saves it to `ultrapaint.config.json` with the designs directory, changes no
-file of your code, and tells you in a few lines what it found. You can also skip it and design
+file of your code, and tells you in a few lines what it found. Saving it adds a paragraph to your
+`AGENTS.md` (or the `CLAUDE.md` you have; `AGENTS.md` is made when you have neither) on how your
+designs are built and checked, so agents outside Ultrapaint know too. You can also skip it and design
 straight away.
 
 When the repository cannot be read for settings, the panels say **No folder open**: **Choose a

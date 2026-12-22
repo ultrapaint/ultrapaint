@@ -61,12 +61,21 @@ the server's own browser (ADR 0008). Each PNG carries a key of what it was drawn
 file, the components it draws as they look, the design system, the frame's size, the theme) in a
 `tEXt` chunk, and only pages whose key differs are redrawn, so an unchanged page never shows as a
 change in git. A PNG carrying no key of Ultrapaint's is never
-removed. The costs: a page changed when nothing can draw it, no editor open and no browser to be
+written over or removed. The costs: a page changed when nothing can draw it, no editor open and no browser to be
 had, keeps its old picture until one can; PNGs are binary files in git history.
 
 Each PNG also carries its picture's layer map (ADR 0008) in a `tEXt` chunk of its own, compressed.
 `ultrapaint inspect <png> <x,y | node id>` answers from it with the file alone: the layers at a
 point, or where a layer is. No file is written beside the PNG, which any viewer shows as before.
+
+The PNG and the **page brief** (`pageBriefs`, ADR 0017) are a page's **companions**: files the
+server keeps beside the page's own. Each is told from a file someone else put under that name by
+what is written in it (the PNG's key, the brief's first line), and only the server's own are written
+over or removed. A brief stays as it is while a file it says something of does not read: one written
+without the notes would say there are none. One goes when its page does. Turning the setting off leaves them, as they may be
+committed: the setting's row then offers to remove them together (`pages.removeCompanions`, which answers how
+many went and how many could not). The history (ADR 0018) keeps none, as each is made again from the
+page it restores; a file of someone else's under a brief's name it keeps as any other.
 
 ## A fill is one CSS background, read as layers
 

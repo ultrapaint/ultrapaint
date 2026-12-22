@@ -7,7 +7,7 @@ type after it is added to it.
 
 | Command | What it does |
 |---|---|
-| `/setup` | An agent checks the settings detected for this folder against the code and saves them, with the designs directory, to `ultrapaint.config.json` |
+| `/setup` | An agent checks the settings detected for this folder against the code and saves them, with the designs directory, to `ultrapaint.config.json`; how the designs are built is added to the project's `AGENTS.md`, or the `CLAUDE.md` it has, or both, once |
 | `/init` | An agent imports the repository's design system: its tokens, text styles and conventions, written as the design system and `DESIGN.md` |
 | `/implement <page>` | An agent writes a page (by URL or file), or a component (`/implement Button`), in your application, with your components and conventions |
 | `/implement --adopt [canvas or pages]` | An agent links pages already built in your application to the files that implement them, changing no code |
@@ -47,7 +47,7 @@ The agent's own slash commands are listed after these.
 | The ⚠ beside the project's name | Save the settings to `ultrapaint.config.json` |
 | A ⚠ on **Design system** and **Problems** on the rail | Something in the design system needs fixing: a step Sync waits on (settings to fix, drift to describe, Figma tokens to take), a file that doesn't read, or what `DESIGN.md`'s linter warns of |
 | **Settings** › **Design system** › **Ignored problems** | The warnings ignored for you or for the project, with **Show again** |
-| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…** and **Save a PNG of every design**; your code, its applications and component folders, and code in other folders, added with **Add code**; the references agents read, folders, GitHub repositories, S3-compatible buckets and MCP servers, added with **Add source**, with **Refresh** for a repository or a bucket, and your key for each server or bucket that needs one |
+| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…**, **Save a PNG of every design** and **Save a brief of every design**; your code, its applications and component folders, and code in other folders, added with **Add code**; the references agents read, folders, GitHub repositories, S3-compatible buckets and MCP servers, added with **Add source**, with **Refresh** for a repository or a bucket, and your key for each server or bucket that needs one |
 | **Settings** › **Design system** | The design system and `DESIGN.md`, with an agent to set them up or update them; the stylesheets Sync reads and writes |
 | **Settings** › **Preferences** | The editor's **Theme**, your **Display name** (for comments when git has none), the **Send key**, and **Keep findings** |
 | **Settings** › **Agents** | In the desktop app, **On this computer**; **New chats** (the agent, model, effort and permissions a chat starts with), **Review**, and **Design skills** |
@@ -70,6 +70,7 @@ The agent's own slash commands are listed after these.
 | `codeTokens` | `auto` to write a token changed in the design to the code at once; `manual` (the default) leaves it waiting in Sync for an export |
 | `ignoredProblems` | The warnings the team left as they are in **Problems**, by id; written by **Ignore for the project** and **Show again**, not by hand |
 | `pagePngs` | `true` to keep a PNG of every page beside its file (off by default) |
+| `pageBriefs` | `true` to keep a brief of every page beside its file, for agents that work without Ultrapaint (off by default) |
 | `review` | How designs are reviewed: `on`, `reviewModels` (each an `agentId`, a `model` and an optional `effort`, in the order they take turns), `eachRound` (`one`, `rotate` or `all`), `approval` (`all` or `one`) and a `goal`. Absent, Standard with the strongest model of each agent signed in |
 | `skills.disabled` | Design skills agents are not told: `ultrapaint` for the design skill, a project file's name for its own |
 | `skills.briefing` | How a design thread is told the design skill: `router` (the default) tells its core whole and has the agent read its references when the core sends it there; `full` tells the core and every reference whole; `summaries` tells each skill by its title and summary, read whole when needed |
