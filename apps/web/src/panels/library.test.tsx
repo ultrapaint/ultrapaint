@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import type { FaceProblem } from "@ultrapaint/contracts/design-system";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
@@ -37,6 +39,7 @@ const VIEW_KEY = "ultrapaint:library-view";
 const initialProject = useProject.getState();
 const initialComponents = useComponents.getState();
 const initialBoard = useBoard.getState();
+const initialDesignSystem = useDesignSystem.getState();
 
 let mounted: Root;
 let container: HTMLElement;
@@ -110,6 +113,7 @@ afterEach(() => {
   localStorage.removeItem(VIEW_KEY);
   useProject.setState(initialProject, true);
   useComponents.setState(initialComponents, true);
+  useDesignSystem.setState(initialDesignSystem, true);
   useBoard.setState(initialBoard, true);
   usePreferences.getState().reset("componentClick");
   drawSpecimen.mockReset();
@@ -134,6 +138,31 @@ describe("the Library's grid", () => {
     await choose("Grid");
     await settled();
     expect(drawSpecimen.mock.calls.length).toBe(first * 2);
+  });
+
+  it("keeps the thumbnails drawn in a fallback face apart from those in the face (ADR 0013)", async () => {
+    const keys: string[] = [];
+    fakeApi.respond("thumbnails.get", ({ key }) => {
+      keys.push(key);
+      return {};
+    });
+    act(() => mounted.render(<Library />));
+    await settled();
+    const notHad = {
+      face: "Brand",
+      font: "font-brand",
+      reason: "missing-file",
+      source: "fonts/Brand.woff2",
+    } as const;
+    await act(async () => useDesignSystem.setState({ faces: [notHad] }));
+    // One no source can give: it draws the same until the design system changes.
+    const none = { face: "Lora", font: "font-serif", reason: "no-source" };
+    await act(async () =>
+      useDesignSystem.setState({ faces: [none as FaceProblem] })
+    );
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(keys[0]);
   });
 
   it("opens a component's board from a click on its tile, by default (ADR 0016)", async () => {

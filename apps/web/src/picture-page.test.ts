@@ -1,6 +1,6 @@
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { ScreenshotRequest } from "@ultrapaint/contracts/screenshots";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { servePictures } from "./picture-page.ts";
 
 vi.mock("./canvas/picture-answer.ts", () => ({
@@ -9,10 +9,15 @@ vi.mock("./canvas/picture-answer.ts", () => ({
       ? { dataUrl: `data:image/png;base64,${request.requestId}` }
       : { problem: "it draws nothing" },
 }));
-vi.mock("./lib/fonts.ts", () => ({ loadFonts: () => undefined }));
+const { loadFonts } = vi.hoisted(() => ({ loadFonts: vi.fn() }));
+vi.mock("./lib/fonts.ts", () => ({ loadFonts }));
 vi.mock("./canvas/specimens.ts", () => ({
   provideCanvasDefaults: () => undefined,
 }));
+
+afterEach(() => {
+  loadFonts.mockReset();
+});
 
 const asked = (requestId: string, width = 1440): ScreenshotRequest => ({
   canvas: "",
@@ -28,7 +33,7 @@ const asked = (requestId: string, width = 1440): ScreenshotRequest => ({
  * keeps the answers. The design system is whatever `look.system` is when it is read.
  */
 const aServer = () => {
-  const look = { system: null as unknown };
+  const look = { faces: undefined as unknown, system: null as unknown };
   const answers: unknown[] = [];
   let serve: (request: ScreenshotRequest) => void = () => undefined;
   let delivered: () => void = () => undefined;
@@ -39,7 +44,10 @@ const aServer = () => {
     },
     request: (name: string, input: unknown) => {
       if (name === "designSystem.get") {
-        return Promise.resolve({ designSystem: look.system });
+        return Promise.resolve({
+          designSystem: look.system,
+          faces: look.faces,
+        });
       }
       if (name === "components.list") {
         return Promise.resolve({ components: [] });
@@ -85,5 +93,29 @@ describe("the server's picture page", () => {
     server.look.system = emptyDesignSystem();
     await server.send(asked("c"));
     expect(setLook).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads the faces for each picture, as their sources are had then (ADR 0013)", async () => {
+    const server = aServer();
+    const setLook = vi.fn();
+    const system = emptyDesignSystem();
+    const missing = [
+      {
+        face: "Brand",
+        font: "font-brand",
+        reason: "missing-file",
+        source: "fonts/Brand.woff2",
+      },
+    ];
+    server.look.system = system;
+    server.look.faces = missing;
+    servePictures(server.connection as never, { setLook });
+    await server.send(asked("a"));
+    expect(loadFonts).toHaveBeenLastCalledWith(system, missing);
+    // The file is added: the page kept open draws the next picture in it, its look the same.
+    server.look.faces = undefined;
+    await server.send(asked("b"));
+    expect(loadFonts).toHaveBeenLastCalledWith(system, undefined);
+    expect(setLook).toHaveBeenCalledTimes(1);
   });
 });

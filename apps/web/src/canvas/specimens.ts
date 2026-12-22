@@ -24,6 +24,7 @@ import {
   resolveAtBreakpoint,
 } from "@ultrapaint/design-document/breakpoints";
 import type { FramePicture } from "@ultrapaint/preview-core/preview";
+import { facesDeclared } from "../lib/fonts.ts";
 import { frameOf, type OpenedFrame } from "./editor-frame.ts";
 import { thePreview } from "./preview-module.ts";
 import { renderedChecks } from "./rendered-checks.ts";
@@ -281,11 +282,12 @@ const draw = (
       options.width ?? WIDTH,
       options.height ?? HEIGHT
     );
-    const defaults = inTheme(
-      await defaultsWithin(options.canvas ?? ""),
-      designSystem,
-      options.theme
-    );
+    // The capture waits for the faces the page has: one just declared is not among them yet.
+    const [read] = await Promise.all([
+      defaultsWithin(options.canvas ?? ""),
+      facesDeclared(),
+    ]);
+    const defaults = inTheme(read, designSystem, options.theme);
     // As the page is at the window's width: its breakpoints' values (ADR 0011).
     const breakpoints = breakpointsOf(designSystem);
     const at = breakpointAt(breakpoints, options.width ?? WIDTH)?.name;

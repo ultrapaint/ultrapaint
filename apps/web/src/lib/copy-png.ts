@@ -10,6 +10,7 @@ import { frameOf } from "../canvas/editor-frame.ts";
 import type { Selection } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";
 import { putOnClipboard, takesPictures } from "./clipboard-write.ts";
+import { facesDeclared } from "./fonts.ts";
 import { type PngScale, sizeText } from "./menu-model.ts";
 import { actedOn, outermost } from "./node-actions.ts";
 import { pngBytesOf } from "./png.ts";
@@ -50,10 +51,12 @@ export const copyPng = async (target: Selection, scale: PngScale) => {
   }
   const progress = toast.loading("Drawing the PNG…");
   // Asked now, in the click: the write opens before it is drawn.
-  const picture = frameOf(first.frame)
-    .screenshot(
-      nodes.map((n) => n.nodeId),
-      scale
+  const picture = facesDeclared()
+    .then(() =>
+      frameOf(first.frame).screenshot(
+        nodes.map((n) => n.nodeId),
+        scale
+      )
     )
     .then((drawn) => {
       const bytes = drawn && pngBytesOf(drawn.dataUrl);

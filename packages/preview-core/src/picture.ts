@@ -54,12 +54,25 @@ export interface PictureOptions {
   readonly remote: string;
 }
 
+/** The server's `remote` route for the file from the web at `url`, which is written encoded. */
+const remoteAddress = (remote: string, url: string) =>
+  `${new URL(remote, location.href).href}?url=${url}`;
+
+/** How many pictures the page has drawn. */
+let pictures = 0;
+
 /**
  * The server's `remote` route as snapdom's proxy: the address a file from the web is fetched at,
- * its URL appended. snapdom fetches the page's own files and the server's as they are.
+ * its URL in place of `{url}`. snapdom fetches the page's own files and the server's as they are.
+ *
+ * Each picture has a proxy of its own, by a fragment, which no request carries: snapdom remembers
+ * for eight seconds, by the file and the proxy, that a file could not be had, whatever its options
+ * say, and a face or an image had since would be missing from the next picture.
  */
-const proxyOf = (remote: string) =>
-  `${new URL(remote, location.href).href}?url=`;
+const proxyOf = (remote: string) => {
+  pictures += 1;
+  return `${remoteAddress(remote, "{url}")}#${pictures}`;
+};
 
 /**
  * Where a picture fetches the file at `url`, as snapdom does: one of the editor's own servers, or
@@ -72,7 +85,7 @@ const addressOf = (remote: string, url: string): string => {
   const fromWeb =
     (at.protocol === "http:" || at.protocol === "https:") &&
     !own.has(at.origin);
-  return fromWeb ? `${proxyOf(remote)}${encodeURIComponent(at.href)}` : at.href;
+  return fromWeb ? remoteAddress(remote, encodeURIComponent(at.href)) : at.href;
 };
 
 /** `css` with each file it names, which snapdom could not take in, drawn clear. */

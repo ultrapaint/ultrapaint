@@ -14,6 +14,12 @@ vi.mock(
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
 
+/** The faces the page is still declaring: none, unless a test holds them. */
+const { facesDeclared } = vi.hoisted(() => ({
+  facesDeclared: vi.fn(async () => undefined),
+}));
+vi.mock("./fonts.ts", () => ({ facesDeclared }));
+
 /** What the toasts said, the kind of each first, and the description when one was given. */
 const toasts: string[] = [];
 vi.mock("@/components/ui/toast", () => {
@@ -162,15 +168,19 @@ describe("Copy as PNG (ADR 0010)", () => {
     );
   });
 
-  it("opens the clipboard's write with the click, before the picture is drawn", async () => {
+  it("opens the clipboard's write with the click, before the faces are had and the picture drawn", async () => {
+    facesDeclared.mockImplementationOnce(() => {
+      events.push("faces waited for");
+      return Promise.resolve(undefined);
+    });
     const answer = frameAnswers({ dataUrl: PNG, undrawn: [] });
     const copied = copyPng(at("title"), 2);
     // Still in the click: the write is open, its picture on its way.
-    expect(events).toEqual(["write opened"]);
+    expect(events).toEqual(["faces waited for", "write opened"]);
     expect(clipboard).toBeNull();
     answer();
     await copied;
-    expect(events).toEqual(["write opened", "pictured"]);
+    expect(events).toEqual(["faces waited for", "write opened", "pictured"]);
     expect(clipboard).not.toBeNull();
   });
 

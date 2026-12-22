@@ -98,7 +98,9 @@ browser draws it with the same code (below). `pictureOf` (`packages/preview-core
 draws it with snapdom (`@zumer/snapdom`, pinned), which
 waits on no animation frame, so a picture comes from a tab in the background as from one in front.
 Nothing is cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet
-change under the same URL. A release of snapdom is taken on purpose, its pictures compared again.
+change under the same URL. snapdom still remembers for some seconds that a file could not be had,
+by its proxy too, so each picture has a proxy of its own (`proxyOf`): a face or an image had since
+is in the next one. A release of snapdom is taken on purpose, its pictures compared again.
 
 ## With no editor open, the server's own browser draws the picture
 
@@ -188,13 +190,14 @@ small subset files), and answers the editor alone (`fromEditor`). The canvas kee
 images directly; only pictures go through the route. One route serves every fetch because
 snapdom takes one proxy; widening the desktop app's `connect-src` would undo ADR 0005.
 
-An image a picture cannot have is drawn as the canvas draws one it cannot load: a mask or a
-fill's image clear, a photo grey (`drawUntaken`, `fallbackURL`), never a square of an icon's
-tint. The picture names them (`undrawn`, found by fetching each image alongside, `undrawnIn`),
-and `get_screenshot` adds one line saying so. A picture waits for the faces its text is drawn in
-(`facesLoaded`), at most as long as it waits for a file, so it shows the faces the design system
-names (ADR 0013), never a fallback the computer chose; a face that cannot be had is drawn in the
-page's fallback, and the Design system page and Problems name it.
+An image a picture cannot have is drawn as the canvas draws one it cannot load: a mask or a fill's
+image clear, a photo grey (`drawUntaken`, `fallbackURL`), never a square of an icon's tint. The
+picture names them (`undrawn`, found by fetching each image alongside, `undrawnIn`), and
+`get_screenshot` adds one line saying so. A picture waits for the stylesheets being read that
+declare faces (`facesDeclared`), then for the faces its text is drawn in (`facesLoaded`), each at
+most as long as it waits for a file, so it shows the faces the design system names (ADR 0013),
+never a fallback the computer chose; a face that cannot be had is drawn in the page's fallback, and
+the Design system page and Problems name it.
 
 ## A canvas exports its screens as PNG files at 2×
 

@@ -66,6 +66,7 @@ import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { pastedImages, sizeLabel } from "../lib/attach-files.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
+import { facesDeclared } from "../lib/fonts.ts";
 import { chordLabel } from "../lib/keys.ts";
 import { threadView } from "../lib/thread-view.ts";
 import {
@@ -128,6 +129,8 @@ const collectAttachments = async (
   if (!shotOf) {
     return attachments;
   }
+  // The picture waits for the faces the page has: one just declared is not among them yet.
+  await facesDeclared();
   const dataUrl = (await frameOf(shotOf.frameId).screenshot())?.dataUrl;
   if (!dataUrl) {
     throw new Error(`The screenshot of ${shotOf.name} couldn’t be taken`);

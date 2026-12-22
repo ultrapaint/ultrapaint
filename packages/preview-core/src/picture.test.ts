@@ -21,6 +21,9 @@ const REMOTE = "http://127.0.0.1:4100/api/remote-file";
 const ICON = "https://cdn.example/icons/heart.svg";
 const PHOTO = "https://avatars.example/u/1.png";
 const SVG_DATA = "data:image/svg+xml;base64,PHN2Zy8+";
+/** The server's route, the file's address in it, and a fragment, which no request carries. */
+const PROXY_RE =
+  /^http:\/\/127\.0\.0\.1:4100\/api\/remote-file\?url=\{url\}#\d+$/;
 const GIF_DATA_URL_RE = /^data:image\/gif/;
 const GIF_IN_STYLE_RE = /url\("data:image\/gif/;
 
@@ -97,8 +100,18 @@ describe("pictureOf", () => {
       embedFonts: true,
       invalidate: true,
       scale: 2,
-      useProxy: `${REMOTE}?url=`,
     });
+    expect(asked().useProxy).toMatch(PROXY_RE);
+  });
+
+  it("asks for a file again that an earlier picture could not have: snapdom remembers one by its proxy, which is each picture's own", async () => {
+    serving({});
+    const root = mounted("<p>Hi</p>");
+    await pictureOf(root, { pixelRatio: 1, remote: REMOTE });
+    const before = asked().useProxy;
+    await pictureOf(root, { pixelRatio: 1, remote: REMOTE });
+    expect(asked().useProxy).toMatch(PROXY_RE);
+    expect(asked().useProxy).not.toBe(before);
   });
 
   it("draws a mask and a fill's image snapdom could not take in clear, a photo grey, and keeps what is in the page", async () => {

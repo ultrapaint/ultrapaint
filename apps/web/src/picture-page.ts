@@ -31,17 +31,19 @@ export const servePictures = (
   let lookKey: string | null = null;
   /** The design system now, its look set on the preview when it changed. */
   const lookNow = async () => {
-    const [{ designSystem }, { components: entries }] = await Promise.all([
-      connection.request("designSystem.get", undefined),
-      connection.request("components.list", undefined),
-    ]);
+    const [{ designSystem, faces }, { components: entries }] =
+      await Promise.all([
+        connection.request("designSystem.get", undefined),
+        connection.request("components.list", undefined),
+      ]);
     const key = JSON.stringify([designSystem, entries]);
     if (key !== lookKey) {
       const components = componentsIn(entries);
       preview.setLook({ components, css: designCss(components, designSystem) });
-      loadFonts(designSystem);
       lookKey = key;
     }
+    // Every time: a face's source may be had now with the design system as it was.
+    loadFonts(designSystem, faces);
     return designSystem;
   };
   let queue: Promise<unknown> = Promise.resolve();

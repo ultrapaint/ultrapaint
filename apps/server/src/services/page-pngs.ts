@@ -1,5 +1,9 @@
 import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
+import {
+  type DesignSystemState,
+  facesNotHad,
+} from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
@@ -65,6 +69,25 @@ const pageRead = ({
 const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
 
 /**
+ * What every page is drawn in, hashed: the design system, and the faces whose source is not had,
+ * so that a page drawn in a fallback face is drawn again once it is (ADR 0013). With every face
+ * had, the key says nothing of them.
+ */
+const contextOf = ({
+  designSystem,
+  faces,
+}: Pick<DesignSystemState, "designSystem" | "faces">): string => {
+  const notHad = facesNotHad(faces);
+  return hashContent(
+    JSON.stringify([
+      DRAWING,
+      designSystem,
+      ...(notHad.length > 0 ? [notHad] : []),
+    ])
+  );
+};
+
+/**
  * A PNG of every page beside its file, when the project's `pagePngs` setting says so: a picture
  * of each screen that anyone browsing the repository sees, and that a pull request shows as an
  * image diff.
@@ -72,8 +95,10 @@ const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
  * The pictures are drawn by an open editor's preview, else by the server's own browser (ADR 0008),
  * at the size of the page's frame, with the design's look (its components and design system). Each PNG
  * carries the key of what it was drawn from — the page's file, the components it draws, the design
- * system, the frame's size and the theme — and is drawn again only when that changes: a page that did not change is never
- * rewritten, so it never shows up as a change. A page changed when nothing can draw it keeps its
+ * system, the faces it could not have, the frame's size and the theme — and is drawn again only
+ * when that changes: a page that did not change is never rewritten, so it never shows up as a
+ * change. One drawn in every face stays when a face is lost, and one drawn in a fallback is drawn
+ * again once the face is had. A page changed when nothing can draw it keeps its
  * old picture until an editor opens. A PNG this service wrote whose page is gone is removed; a PNG it
  * did not write is never touched.
  *
@@ -143,9 +168,9 @@ export class PagePngs extends Context.Service<
         }
         const { pages: all } = yield* pages.list;
         const system = yield* designSystem.get;
-        const context = hashContent(
-          JSON.stringify([DRAWING, system.designSystem])
-        );
+        const context = contextOf(system);
+        /** The same with every face had, as another machine may have them. */
+        const allHad = contextOf({ designSystem: system.designSystem });
         const components = yield* componentFiles.components;
         /** Each component's file, hashed the first time a page of this pass draws it. */
         const hashes = new Map<string, string>();
@@ -171,9 +196,9 @@ export class PagePngs extends Context.Service<
           // In the page's own theme, else its canvas's (ADR 0011).
           const { frame, theme } = pictureFrameOf(layout?.frames[page.path]);
           // The canvas's page defaults draw on every page of it (its fill, its type).
-          const keyFor = ({ hash, placed }: PageRead) =>
+          const keyFor = ({ hash, placed }: PageRead, drawnIn = context) =>
             hashContent(
-              `${context}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${theme === undefined ? "" : `:${theme}`}`
+              `${drawnIn}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${theme === undefined ? "" : `:${theme}`}`
             );
           return { defaults: layout?.defaults, frame, keyFor, theme };
         });
@@ -188,7 +213,11 @@ export class PagePngs extends Context.Service<
             return null;
           }
           const drawing = yield* drawingOf(page);
-          return (yield* keyOf(absPng)) === drawing.keyFor(read)
+          const key = yield* keyOf(absPng);
+          // One drawn in every face is kept when a face is lost: the fallback says less of the
+          // page, and a clone with nothing installed yet would write every PNG over.
+          return key === drawing.keyFor(read) ||
+            key === drawing.keyFor(read, allHad)
             ? null
             : drawing;
         });
