@@ -250,12 +250,16 @@ describe("a rating", () => {
 
 describe("a control in a field", () => {
   /** ui-sdk finds a field's control once its handlers are bound, in a microtask. */
-  const inField = async (control: React.ReactNode, disabled = false) => {
+  const inField = async (
+    control: React.ReactNode,
+    disabled = false,
+    label = "Range"
+  ) => {
     const at = frame();
     draw(
       at,
       true,
-      <Field disabled={disabled} label="Range">
+      <Field disabled={disabled} label={label}>
         {control}
       </Field>
     );
@@ -275,6 +279,30 @@ describe("a control in a field", () => {
     const at = await inField(control);
     expect(nameOf(at, part(at, slot))).toBe("Range");
     expect(part(at, slot)?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it.each([
+    { control: <ToggleGroup items={OPTIONS} />, name: "Options" },
+    { control: <SegmentedControl items={OPTIONS} />, name: "Options" },
+    { control: <Rating />, name: "Rating" },
+  ])(
+    "keeps a name of its own where the field has no label ($name)",
+    async ({ control, name }) => {
+      const at = await inField(control, false, "");
+      expect(at.body.querySelector(`[aria-label="${name}"]`)).not.toBeNull();
+      expect(at.body.querySelector("[aria-labelledby]")).toBeNull();
+    }
+  );
+
+  it("is named by the field's label and its score, for a rating that is shown", async () => {
+    const at = await inField(<Rating readOnly value={2.5} />);
+    const rating = part(at, "rating");
+    const [label, own] = (rating?.getAttribute("aria-labelledby") ?? "").split(
+      " "
+    );
+    expect(at.shadow.getElementById(label ?? "")?.textContent).toBe("Range");
+    expect(own).toBe(rating?.id);
+    expect(rating?.getAttribute("aria-label")).toBe("2.5 stars");
   });
 
   it.each([

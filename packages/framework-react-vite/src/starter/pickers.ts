@@ -12,6 +12,7 @@ const SELECT = `import {
   SelectValue,
 } from "@ui-sdk/react/select";
 import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
 import { type Item, itemsOf } from "@/lib/items";
 import { overlayContainer } from "@/lib/overlay";
 
@@ -27,7 +28,7 @@ function Select({
   placeholder = "Choose…",
   value,
 }: {
-  /** What a select with no \`label\` is called; its placeholder when not given. */
+  /** What a select that no label names is called; its placeholder when not given. */
   "aria-label"?: string;
   className?: string;
   disabled?: boolean;
@@ -39,6 +40,7 @@ function Select({
   value?: string;
 }) {
   const options = itemsOf(items);
+  const { labelledBy } = useInField(label);
   return (
     <SelectPrimitive
       container={overlayContainer()}
@@ -58,7 +60,7 @@ function Select({
           </SelectLabel>
         ) : null}
         <SelectTrigger
-          aria-label={label ? undefined : (ariaLabel ?? placeholder)}
+          aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder)}
           className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-open:border-ring data-disabled:opacity-50"
           data-slot="select-trigger"
         >

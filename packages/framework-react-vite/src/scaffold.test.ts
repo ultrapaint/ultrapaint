@@ -241,15 +241,15 @@ describe("its components", () => {
     Menu: ["menu"],
     Popover: ["popover"],
     RadioGroup: ["radio"],
-    Rating: ["field", "rating"],
-    SegmentedControl: ["field", "segmented-control"],
+    Rating: ["rating"],
+    SegmentedControl: ["segmented-control"],
     Select: ["select"],
     Separator: ["separator"],
     Slider: ["slider"],
     Switch: ["switch"],
     Tabs: ["tabs"],
     Toggle: ["field", "toggle"],
-    ToggleGroup: ["field", "toggle"],
+    ToggleGroup: ["toggle"],
     Tooltip: ["tooltip"],
   };
   const kebab = applicationFileOf;

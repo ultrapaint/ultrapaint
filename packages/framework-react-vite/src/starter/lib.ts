@@ -46,6 +46,29 @@ export function itemsOf(items: readonly Item[] | string): { image?: string; labe
 }
 `;
 
+/** What a control that no `<label>` can point at takes from the Field it is in. */
+const FIELD = `import { useFieldControl } from "@ui-sdk/react/field";
+import { useId } from "react";
+
+/**
+ * A control that no \`<label>\` can point at, a group or a slider: what names it, its own label
+ * (drawn with \`labelId\`) or else that of the Field it is in, and whether that Field is disabled.
+ */
+export function useInField(label?: string) {
+  const ownId = useId();
+  const labelId = useId();
+  const field = useFieldControl();
+  // A Field that has no label points at none.
+  const given: Record<string, string | undefined> | undefined = field?.props({});
+  return {
+    disabled: field?.disabled,
+    id: given?.id ?? ownId,
+    labelId,
+    labelledBy: label ? labelId : given?.["aria-labelledby"],
+  };
+}
+`;
+
 /** Where a component puts what opens over the page. */
 const OVERLAY = `/**
  * Where what opens over the page is rendered: the page's body, not beside its trigger, whose
@@ -56,6 +79,7 @@ export const overlayContainer = () => (typeof document === "undefined" ? undefin
 
 /** The modules, by file inside `src/`. */
 export const STARTER_LIB: Readonly<Record<string, string>> = {
+  "lib/field.ts": FIELD,
   "lib/items.ts": ITEMS,
   "lib/overlay.ts": OVERLAY,
   "lib/parts.ts": PARTS,

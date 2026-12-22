@@ -357,6 +357,44 @@ describe("the starter's components", () => {
     }
   );
 
+  it.each([
+    { label: "Range", name: "Range" },
+    { label: undefined, name: "Choose…" },
+  ])(
+    "Select in a Field labelled $label is named $name",
+    async ({ label, name }) => {
+      const Select = (await partsOf("Select")).Select ?? "i";
+      await draw("Field", { label }, () =>
+        createElement(Select, { items: ["One", "Two"] })
+      );
+      const trigger = part("select-trigger");
+      const by = trigger?.getAttribute("aria-labelledby");
+      expect(
+        by
+          ? document.getElementById(by)?.textContent
+          : trigger?.getAttribute("aria-label")
+      ).toBe(name);
+    }
+  );
+
+  it("Rating that is shown is named by its label and its score", async () => {
+    await draw("Rating", { label: "Quality", readOnly: true, value: 2.5 });
+    const rating = part("rating");
+    expect(rating?.getAttribute("aria-label")).toBe("2.5 stars");
+    expect(rating?.getAttribute("aria-labelledby")).toBe(
+      `${part("field-label")?.id} ${rating?.id}`
+    );
+  });
+
+  it("Rating to be given starts at a score a person can give", async () => {
+    await draw("Rating", { value: 1.6 });
+    expect(
+      document
+        .querySelector('[aria-label="2 stars"]')
+        ?.getAttribute("aria-checked")
+    ).toBe("true");
+  });
+
   it("Select is named by its placeholder where it has no label", async () => {
     await draw("Select", { items: ["One", "Two"] }, () => null);
     expect(part("select-trigger")?.getAttribute("aria-label")).toBe("Choose…");
