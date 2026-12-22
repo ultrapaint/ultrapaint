@@ -35,9 +35,12 @@ export type StorageTarget =
 /** `0.0.0.0` and `::` bind every interface; they are not addresses a client connects to. */
 const WILDCARDS = new Set(["0.0.0.0", "::"]);
 
+/** Whether `host` has the server listen on every interface of the machine. */
+export const isWildcard = (host: string): boolean => WILDCARDS.has(host);
+
 /** The address in a URL a client on this machine reaches a server bound to `host` at. */
 export const connectHost = (host: string): string => {
-  if (WILDCARDS.has(host)) {
+  if (isWildcard(host)) {
     return "127.0.0.1";
   }
   return host.includes(":") ? `[${host}]` : host;
@@ -74,14 +77,6 @@ export const hostNameOf = (host: string): string | undefined =>
 const LOOPBACK_ADDRESSES = ["localhost", "127.0.0.1", "::1"];
 
 /**
- * Whether a request may address a server bound to `host` by `name`, the host name of its `Host`
- * header. A page from a website can make its own name resolve to this machine (DNS rebinding),
- * and then its origin and the `Host` it sends agree; what it cannot do is send one of these.
- * Loopback always; bound to one address, that address; bound to every interface, every address
- * of the machine and its names. Beyond those, the names the user allowed (`--allowed-host`), for
- * a proxy or a name the machine has elsewhere: a name with a leading dot allows its subdomains.
- */
-/**
  * The addresses of the machine's network interfaces, as `os.networkInterfaces` reads them, or none
  * where they cannot be read: a service barred from netlink sockets
  * (systemd's `RestrictAddressFamilies`) is answered with an error for asking. Loopback is allowed without
@@ -100,18 +95,28 @@ export const interfaceAddresses = (
       ),
   });
 
+/**
+ * Whether a request may address a server bound to `host` by `name`, the host name of its `Host`
+ * header. A page from a website can make its own name resolve to this machine (DNS rebinding),
+ * and then its origin and the `Host` it sends agree; what it cannot do is send one of these.
+ * Loopback always; bound to one address, that address; bound to every interface, every address
+ * of the machine and its names. Beyond those, the names the user allowed (`--allowed-host`), for
+ * a proxy or a name the machine has elsewhere: a name with a leading dot allows its subdomains.
+ * The machine's addresses are asked for only where nothing else allows the name: reading them
+ * costs a millisecond or more with many interfaces, and the editor's opening is some 150 requests.
+ */
 export const isAllowedHost = (
   name: string,
   host: string,
-  addresses: readonly string[],
+  addresses: () => readonly string[],
   allowed: readonly string[] = []
 ): boolean => {
-  const own = WILDCARDS.has(host) ? addresses : [host];
-  const exact = [...LOOPBACK_ADDRESSES, ...own, ...allowed].flatMap(
-    (n) => hostNameOf(n.includes(":") ? `[${n}]` : n) ?? []
-  );
+  const among = (names: Iterable<string>) =>
+    [...names].some((n) => hostNameOf(n.includes(":") ? `[${n}]` : n) === name);
   return (
-    exact.includes(name) ||
+    among(LOOPBACK_ADDRESSES) ||
+    among(allowed) ||
+    among(isWildcard(host) ? addresses() : [host]) ||
     allowed.some(
       (n) =>
         n.startsWith(".") &&
@@ -201,6 +206,12 @@ export class ServerConfig extends Context.Service<
     /** Whether agents are given the editor's own MCP server to call. */
     readonly mcp: boolean;
     /**
+     * Once the server listens, whether it says where the editor is and opens the browser on it
+     * (`--open`), or only says so (`--no-open`). Left out, it does neither, as for the desktop
+     * app, or under `--dev`, where the command shows Vite's address itself (ADR 0005).
+     */
+    readonly open: boolean | undefined;
+    /**
      * Whether the desktop app, which reads this server's stdout, opens a hidden window for it to
      * draw pictures in while no editor is open, in place of a browser (`--picture-window`, ADR
      * 0008). Not over SSH, where the app is on another machine.
@@ -256,6 +267,7 @@ export class ServerConfig extends Context.Service<
         host: "127.0.0.1",
         keychain: null,
         mcp: false,
+        open: undefined,
         pictureWindow: false,
         port: 0,
         readyJson: false,

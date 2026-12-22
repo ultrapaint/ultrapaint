@@ -3,8 +3,9 @@ import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { DESIGN_SKILL, skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { AskUser } from "../services/mcp/ask-user.ts";
-import { EditorTools, MCP_INSTRUCTIONS } from "../services/mcp/route.ts";
+import { EditorTools } from "../services/mcp/route.ts";
 import { GetScreenshot } from "../services/mcp/screenshot.ts";
+import { MCP_INSTRUCTIONS } from "../services/mcp/server-info.ts";
 import { agentWays, SKILL_TOOL_TERMS } from "../services/threads/agent-ways.ts";
 import { reviewAnswered, skillTerms } from "../services/threads/skill-terms.ts";
 import {

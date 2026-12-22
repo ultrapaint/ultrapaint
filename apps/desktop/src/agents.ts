@@ -12,7 +12,7 @@
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { refusingHandlers, spawnAcpAgent } from "@ultrapaint/acp/acp-agent";
+import { spawnAcpAgent } from "@ultrapaint/acp/acp-agent";
 import {
   BUILT_IN_AGENTS,
   type BuiltInAgent,
@@ -20,6 +20,7 @@ import {
   type ExecutableSource,
   type SignInAnswer,
 } from "@ultrapaint/acp/built-in";
+import { refusingHandlers } from "@ultrapaint/acp/refusing-handlers";
 import {
   type AgentRuntime,
   type RuntimeAgent,

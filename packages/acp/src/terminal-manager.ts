@@ -1,7 +1,7 @@
 import { Effect, Exit, Fiber, Random, Scope, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { KILL_AFTER, signalOf } from "./acp-agent.ts";
 import { TerminalError } from "./errors.ts";
+import { KILL_AFTER, signalOf } from "./process-end.ts";
 import { type AgentLaunch, agentEnv } from "./sandbox.ts";
 
 const DEFAULT_OUTPUT_LIMIT = 1024 * 1024;

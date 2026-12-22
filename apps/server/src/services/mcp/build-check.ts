@@ -31,6 +31,7 @@ import { ProjectPaths } from "../project-paths.ts";
 import { type RecordedPicture, Screenshots } from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { makeLookup } from "./lookup.ts";
+import { NO_DIFFERENCES } from "./no-differences.ts";
 import { missing, reported } from "./tool-helpers.ts";
 
 /** What a check is asked. */
@@ -97,9 +98,6 @@ const sameAddress = (a: string, b: string) => {
   return page(a) === page(b);
 };
 const TRAILING_SLASH = /\/+$/;
-
-/** How a report that found nothing starts, which `ultrapaint check` exits 0 on. */
-export const NO_DIFFERENCES = "No differences";
 
 /** An address the check's browser reads; anything else names a picture of the build. */
 const ADDRESS = /^(https?|file):\/\//i;

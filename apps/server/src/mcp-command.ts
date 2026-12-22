@@ -54,7 +54,7 @@ import {
   MCP_INSTRUCTIONS,
   MCP_PROTOCOLS,
   MCP_SERVER_INFO,
-} from "./services/mcp/route.ts";
+} from "./services/mcp/server-info.ts";
 import {
   type DesignSkillResult,
   designSkillResultOf,

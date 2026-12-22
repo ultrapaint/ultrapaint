@@ -33,7 +33,7 @@ import {
   withFolder,
 } from "./mcp-relay.ts";
 import { KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
-import { MCP_INSTRUCTIONS } from "./services/mcp/route.ts";
+import { MCP_INSTRUCTIONS } from "./services/mcp/server-info.ts";
 import {
   designSkillResultOf,
   SKILLS_CAPABILITY,

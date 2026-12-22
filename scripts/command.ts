@@ -5,12 +5,11 @@
  * Everything the command does not know (`--config`, `--port`, `--help`…) goes to the server as
  * it is.
  *
- * It runs from a source checkout or from the package `pnpm pack:local` makes. In a checkout the
- * server runs from its sources under tsx, and the editor is built when it has no build or its
- * sources changed since. The package carries this file bundled as `cli.mjs`, with the server's
- * bundle in `server/` and the editor's build in `web/` next to it, and has no sources to run.
+ * This is a checkout's: the server runs from its sources under tsx, and the editor is built when
+ * it has no build or its sources changed since. The package `pnpm pack:local` makes has no sources
+ * to run, and a command of its own (`packed.ts`).
  *
- * `--dev`, in a checkout only, runs its sources instead of a build: the server under `tsx
+ * `--dev` runs the editor's sources too, instead of a build: the server under `tsx
  * watch`, which restarts it when a file changes, and the editor under Vite, which reloads it.
  * The browser opens on Vite's port, and Vite proxies the API and the socket to the server. A
  * session started without a configuration is kept in a directory the command owns, so the
@@ -38,7 +37,6 @@ import {
   Console,
   Deferred,
   Effect,
-  Fiber,
   FileSystem,
   Option,
   Schedule,
@@ -46,13 +44,17 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { interfaceAddresses, isWildcard } from "../apps/server/src/config.ts";
+import { showEditor } from "../apps/server/src/open-editor.ts";
 import { readPictureWindowLine } from "../packages/contracts/src/picture-window.ts";
+import {
+  ANSWERS,
+  ASKS_SERVER,
+  INFORMATIONAL,
+  serveEnvironment,
+} from "./command-line.ts";
 
-/** Whether this is the package's bundled `cli.mjs` rather than a checkout's sources. */
-const packaged = !import.meta.url.endsWith(".ts");
-const root = packaged
-  ? import.meta.dirname
-  : path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..");
 const serverDir = path.join(root, "apps", "server");
 const serverBin = path.join(serverDir, "src", "bin.ts");
 /**
@@ -75,7 +77,7 @@ const skillFiles = [
 // Otherwise tsx reads the tsconfig of the repository the command is run in.
 const serverTsconfig = path.join(serverDir, "tsconfig.json");
 const webDir = path.join(root, "apps", "web");
-const webDist = packaged ? path.join(root, "web") : path.join(webDir, "dist");
+const webDist = path.join(webDir, "dist");
 // The server is TypeScript that imports workspace packages as TypeScript; tsx runs it as it is.
 const tsx = () =>
   createRequire(path.join(serverDir, "package.json")).resolve("tsx/cli");
@@ -102,25 +104,20 @@ const vite = () => {
     ).bin.vite
   );
 };
-/** What starts the server, before its own flags: its bundle, or its sources under tsx. */
-const serverEntry = (): readonly string[] =>
-  packaged
-    ? [path.join(root, "server", "bin.mjs")]
-    : [tsx(), "--tsconfig", serverTsconfig, serverBin];
+/** What starts the server, before its own flags: its sources under tsx. */
+const serverEntry = (): readonly string[] => [
+  tsx(),
+  "--tsconfig",
+  serverTsconfig,
+  serverBin,
+];
 
 const DEFAULT_PORT = 4770;
-const INFORMATIONAL = new Set(["--help", "-h", "--version", "-v"]);
-/** Flags of the command itself; the server never sees them. */
-const OWN_FLAGS = new Set(["--dev", "--no-open"]);
-const OWN_HELP = packaged
-  ? `
-FLAGS OF THE COMMAND
-  --no-open            Do not open the browser
-`
-  : `
+/** Flags the command reads itself; whether to open the browser, it tells the server its own way. */
+const OWN_FLAGS = new Set(["--dev", "--open", "--no-open"]);
+const OWN_HELP = `
 FLAGS OF THE COMMAND
   --dev                Run the checkout's sources with hot reload instead of a build
-  --no-open            Do not open the browser
 
   With --dev, --host and --allowed-host apply to the editor's dev server too, and
   ULTRAPAINT_WEB_PORT is its port (default: the server's port plus one).
@@ -237,20 +234,6 @@ const flagValues = (args: readonly string[], name: string) =>
 /** An address as it goes into a URL: an IPv6 one in brackets. */
 const inUrl = (address: string) =>
   address.includes(":") ? `[${address}]` : address;
-
-/** The addresses the editor is reachable at when bound to every interface. */
-const machineAddresses = () =>
-  Object.values(networkInterfaces())
-    .flat()
-    .filter((net) => net?.family === "IPv4" && !net.internal)
-    .map((net) => net?.address ?? "");
-
-/** A URL at another address of the machine it names: the same port, as another machine reaches it. */
-const atAddress = (url: string, address: string) => {
-  const there = new URL(url);
-  there.hostname = address;
-  return there.origin;
-};
 
 interface RunOptions {
   readonly env?: Readonly<Record<string, string>>;
@@ -378,9 +361,6 @@ const editorStale = (built: string) => {
 
 /** The editor is served as a built bundle, built again when its sources have changed since. */
 const ensureEditor = Effect.gen(function* () {
-  if (packaged) {
-    return;
-  }
   const built = path.join(webDist, "index.html");
   const fresh = !existsSync(built);
   if (!(fresh || editorStale(built))) {
@@ -418,9 +398,7 @@ export const main = (args: readonly string[]): void => {
   // `ultrapaint login <url>` too, once the person closes the browser window it opens, and
   // `ultrapaint inspect <png> <x,y | id>`, which reads the file and needs no server.
   const informational =
-    serverArgs[0] === "new" ||
-    serverArgs[0] === "login" ||
-    serverArgs[0] === "inspect" ||
+    ANSWERS.has(serverArgs[0] ?? "") ||
     serverArgs.some((arg) => INFORMATIONAL.has(arg));
   // Asked for by whoever runs the command: the ready line is passed on as it is, and that one
   // opens the editor (the desktop app, over SSH too), not a browser here.
@@ -444,7 +422,7 @@ export const main = (args: readonly string[]): void => {
     flagValue(serverArgs, "--host") ??
     process.env.ULTRAPAINT_HOST ??
     "127.0.0.1";
-  const wildcard = host === "0.0.0.0" || host === "::";
+  const wildcard = isWildcard(host);
   // Where this machine reaches what is bound to `host`.
   const reach = wildcard ? "127.0.0.1" : inUrl(host);
   /** Where the server and the editor are, on these ports. */
@@ -459,15 +437,6 @@ export const main = (args: readonly string[]): void => {
     };
   };
   type Places = ReturnType<typeof placesAt>;
-  /**
-   * Where other machines reach the editor that answers at `url`, whose port is the one it
-   * listens on: port 0 is picked by the server, and known from its ready line only. Bound to one
-   * address, the editor's URL already names it.
-   */
-  const fromNetwork = (url: string) =>
-    wildcard
-      ? machineAddresses().map((address) => atAddress(url, address))
-      : [];
   /**
    * The ports as given. Port 0 is the server's to pick, except with `--dev`: `tsx watch` restarts
    * the server, which must come back where Vite proxies to, so both ports are picked here, once.
@@ -493,48 +462,23 @@ export const main = (args: readonly string[]): void => {
       return where.editorUrl;
     });
 
-  /**
-   * Where the editor is, once it answers: the server's ready line says so for a build; with
-   * `--dev`, the server and Vite are asked until they answer.
-   */
-  const editorReady = (where: Places, ready: Deferred.Deferred<string>) =>
-    dev
-      ? viteReady(where)
-      : Deferred.await(ready).pipe(Effect.timeout("2 minutes"));
-
-  // With the ready line asked for, stdout carries that line alone, and what the server asks the
-  // desktop app where it runs it: whoever else reads it may stop reading once it has the line.
-  const say = (line: string) =>
-    asked ? Console.error(line) : Console.log(line);
-
-  const openBrowser = (where: Places, ready: Deferred.Deferred<string>) =>
-    Effect.gen(function* () {
-      const url = yield* editorReady(where, ready);
-      yield* say(`[ultrapaint] ${url}`);
-      for (const address of fromNetwork(url)) {
-        yield* say(`[ultrapaint] from the network: ${address}`);
-      }
-      if (!open) {
-        return;
-      }
-      const opener: Record<string, readonly string[]> = {
-        darwin: ["open", url],
-        win32: ["cmd", "/c", "start", "", url],
-      };
-      const [command = "xdg-open", ...rest] = opener[process.platform] ?? [
-        "xdg-open",
-        url,
-      ];
-      // No browser to open is no reason to stop: the address is printed above.
-      yield* Effect.ignore(run(command, rest, root));
-    }).pipe(
-      // Said once; the processes' own output says why. A build is waited for by its ready line,
-      // and has no address before it: port 0 is the server's to pick.
+  /** With `--dev`, says where Vite serves the editor and opens the browser on it. */
+  const showVite = (where: Places) =>
+    viteReady(where).pipe(
+      Effect.flatMap((url) =>
+        showEditor({
+          addresses: () => interfaceAddresses(networkInterfaces),
+          host,
+          open,
+          // Stdout carries the ready line alone, and what the server asks the desktop app.
+          toStderr: asked,
+          url,
+        })
+      ),
+      // Said once; the processes' own output says why.
       Effect.catch(() =>
-        say(
-          dev
-            ? `[ultrapaint] ${where.editorUrl} did not answer in two minutes`
-            : "[ultrapaint] the server did not say where it listens in two minutes"
+        (asked ? Console.error : Console.log)(
+          `[ultrapaint] ${where.editorUrl} did not answer in two minutes`
         )
       )
     );
@@ -551,64 +495,29 @@ export const main = (args: readonly string[]): void => {
    */
   const relay = Effect.suspend(() =>
     run(process.execPath, [...serverEntry(), ...serverArgs], cwd, {
-      env: {
-        ULTRAPAINT_SERVE: JSON.stringify([
-          process.execPath,
-          ...process.execArgv,
-          process.argv[1] ?? "",
-        ]),
-      },
+      env: serveEnvironment(),
       withStdin: true,
     })
   );
 
   /**
-   * The server from its sources, serving the built editor. It says on stdout, in one line of
-   * JSON, where it listens once it does, and logs to stderr. A server already running for the
-   * project answers with its own line, from another process, and this one ends: the editor is
-   * that one's (PLAN-desktop D5).
+   * The server from its sources, serving the built editor. It says itself where the editor is and
+   * opens the browser on it, whether it is this server or one already running for the project
+   * (ADR 0005); with the ready line asked for, its stdout is that line's.
    */
-  const serve = (ready: Deferred.Deferred<string>) =>
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const child = yield* spawner.spawn(
-        ChildProcess.make(
-          process.execPath,
-          [
-            ...serverEntry(),
-            ...(givenWebDist ? [] : ["--web-dist", webDist]),
-            ...(asked ? [] : ["--ready-json"]),
-            ...serverArgs,
-          ],
-          {
-            cwd,
-            env: {},
-            extendEnv: true,
-            forceKillAfter: "3 seconds",
-            stderr: "inherit",
-            stdin: stopWithStdin ? "inherit" : "ignore",
-          }
-        )
-      );
-      yield* child.stdout.pipe(
-        Stream.decodeText(),
-        Stream.splitLines,
-        Stream.runForEach((line) =>
-          Option.match(decodeReady(line), {
-            onNone: () => passRequestOn(say)(line),
-            onSome: (found) =>
-              Effect.gen(function* () {
-                if (asked) {
-                  yield* Console.log(line);
-                }
-                yield* Deferred.succeed(ready, found.url);
-              }),
-          })
-        ),
-        Effect.forkScoped
-      );
-      return yield* child.exitCode;
-    });
+  const serve = Effect.suspend(() =>
+    run(
+      process.execPath,
+      [
+        ...serverEntry(),
+        ...(givenWebDist ? [] : ["--web-dist", webDist]),
+        ...(asked ? [] : [open ? "--open" : "--no-open"]),
+        ...serverArgs,
+      ],
+      cwd,
+      { withStdin: stopWithStdin }
+    )
+  );
 
   /**
    * The server under `tsx watch` and the editor under Vite, side by side, each under a guard that
@@ -729,7 +638,7 @@ export const main = (args: readonly string[]): void => {
 
   const program = Effect.gen(function* () {
     // `ultrapaint check` reaches the project's server as the relay does, starting one if none runs.
-    if (serverArgs[0] === "mcp" || serverArgs[0] === "check") {
+    if (ASKS_SERVER.has(serverArgs[0] ?? "")) {
       process.exitCode = Number(yield* relay);
       return;
     }
@@ -740,31 +649,16 @@ export const main = (args: readonly string[]): void => {
       }
       return;
     }
-    if (dev && packaged) {
-      yield* Console.error(
-        "[ultrapaint] --dev runs a checkout's sources, and this package has none"
-      );
-      process.exitCode = 1;
-      return;
-    }
-    const where = yield* places;
-    const ready = yield* Deferred.make<string>();
-    const opening = yield* Effect.forkScoped(openBrowser(where, ready));
     if (dev) {
+      const where = yield* places;
+      yield* Effect.forkScoped(showVite(where));
       process.exitCode = yield* develop(where);
       return;
     }
     if (!givenWebDist) {
       yield* ensureEditor;
     }
-    process.exitCode = Number(yield* serve(ready));
-    // A server that was running already ends this one at once: its editor is still opened.
-    if (process.exitCode === 0 && (yield* Deferred.isDone(ready))) {
-      yield* Fiber.join(opening).pipe(
-        Effect.timeout("10 seconds"),
-        Effect.ignore
-      );
-    }
+    process.exitCode = Number(yield* serve);
   });
 
   program.pipe(

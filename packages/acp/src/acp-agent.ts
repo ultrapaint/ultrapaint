@@ -54,13 +54,14 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   type AcpError,
-  AcpHostError,
+  type AcpHostError,
   AcpProcessExited,
   AcpRequestError,
   AcpSpawnError,
   type ResourceNotFound,
 } from "./errors.ts";
 import { BASELINE, negotiated } from "./negotiated.ts";
+import { KILL_AFTER, signalOf } from "./process-end.ts";
 import type { AgentLaunch } from "./sandbox.ts";
 import { makeUpdates, type Updates } from "./updates.ts";
 
@@ -147,30 +148,6 @@ export interface AcpHandlers {
     request: WriteTextFileRequest
   ) => Effect.Effect<void, AcpHostError>;
 }
-
-/**
- * What a host that does nothing for the agent answers: an agent started only to be asked
- * something (its models, a sign-in) is refused whatever it asks of the host, for `why`, and its
- * updates and output go nowhere.
- */
-export const refusingHandlers = (why: string): AcpHandlers => {
-  const refuse = () => Effect.fail(new AcpHostError({ message: why }));
-  return {
-    onElicitation: () => Effect.succeed({ action: "decline" }),
-    onPermission: () => Effect.succeed({ outcome: { outcome: "cancelled" } }),
-    onStderr: () => Effect.void,
-    onUpdate: () => Effect.void,
-    readTextFile: refuse,
-    terminal: {
-      create: refuse,
-      kill: () => Effect.void,
-      output: refuse,
-      release: () => Effect.void,
-      waitForExit: refuse,
-    },
-    writeTextFile: refuse,
-  };
-};
 
 /** A name and its value: a header sent to an MCP server, or a variable it is started with. */
 interface Named {
@@ -340,26 +317,6 @@ const nextMacrotask = Effect.callback<void>((resume) => {
   const handle = setImmediate(() => resume(Effect.void));
   return Effect.sync(() => clearImmediate(handle));
 });
-
-/**
- * How long a process asked to stop (SIGTERM, to its whole group) is given before it is killed:
- * an agent and the terminals it asks for alike.
- */
-export const KILL_AFTER = "3 seconds";
-
-/** `Process interrupted due to receipt of signal: 'SIGTERM'`, as the spawner says it. */
-const SIGNAL_RE = /signal: '(\w+)'/;
-
-/**
- * The signal a process the spawner says was interrupted was stopped by: an agent's, and a
- * terminal's command alike.
- */
-export const signalOf = (error: { readonly cause?: unknown }): string => {
-  const match: RegExpExecArray | null = Predicate.isError(error.cause)
-    ? SIGNAL_RE.exec(error.cause.message)
-    : null;
-  return match?.[1] ?? "SIGKILL";
-};
 
 /**
  * A response the editor wrote to the agent, by the id of the request it answers: what the stream

@@ -10,7 +10,6 @@
  * DESIGN.md is in `sync-sides.ts`.
  */
 
-import { lint } from "@google/design.md/linter";
 import { COMPONENTS_DIR } from "@ultrapaint/contracts/component-names";
 import {
   componentsIn,
@@ -57,6 +56,7 @@ import {
   Stream,
 } from "effect";
 import { makeStampedCache } from "../file-stamp.ts";
+import { linter } from "../late-code.ts";
 import { readComponents } from "./components.ts";
 import { DesignFiles } from "./design-files.ts";
 import { agreeOn, baselineMover } from "./design-system-files.ts";
@@ -75,7 +75,10 @@ class DocumentGone extends Schema.TaggedError<DocumentGone>()("DocumentGone", {
  * file's reading finds (a section twice, YAML that does not read) comes first, as errors: the
  * linter does not report a section given twice, which the format calls an error.
  */
-const lintDocument = (text: string): readonly DesignFinding[] => {
+const lintDocument = (
+  { lint }: typeof import("@google/design.md/linter"),
+  text: string
+): readonly DesignFinding[] => {
   const read: DesignFinding[] = parse(text).problems.map((message) => ({
     message,
     severity: "error",
@@ -282,13 +285,14 @@ export class DesignMd extends Context.Service<
         readonly findings: readonly DesignFinding[];
         readonly text: string;
       } | null = null;
-      const lintOf = (text: string) =>
-        Effect.sync(() => {
-          if (linted?.text !== text) {
-            linted = { findings: lintDocument(text), text };
-          }
+      const lintOf = Effect.fnUntraced(function* (text: string) {
+        if (linted?.text === text) {
           return linted.findings;
-        });
+        }
+        const findings = lintDocument(yield* linter, text);
+        linted = { findings, text };
+        return findings;
+      });
 
       /**
        * The component tokens of the system components whose look the project owns, read from

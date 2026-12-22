@@ -49,7 +49,7 @@ transcript that sees only "execute"; the schemas were ours to cut either way.
 ## The server speaks MCP 2026-07-28 first
 
 It offers 2026-07-28, then 2025-11-25 and 2025-06-18 (`MCP_PROTOCOLS`,
-`apps/server/src/services/mcp/route.ts`). The stateless revision means a server restart no longer
+`apps/server/src/services/mcp/server-info.ts`). The stateless revision means a server restart no longer
 strands an agent, and lets a tool answer "input required" with a form. Codex speaks it only behind
 its `mcp_2026_07_28` flag, which the built-in configuration sets through `CODEX_CONFIG`; without it
 Codex asks for 2025-06-18, which is why the older revisions stay. Each ACP adapter brings its own
