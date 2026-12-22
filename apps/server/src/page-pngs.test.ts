@@ -1,13 +1,21 @@
 import { assert, describe, it } from "@effect/vitest";
+import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import { Effect, FileSystem, Path, Ref, Stream } from "effect";
+import { inspectPng } from "./inspect-command.ts";
 import { readPngText } from "./png-text.ts";
 import { OpenProject, type ProjectServices } from "./project.ts";
+import { ComponentService } from "./services/components.ts";
 import { DocumentService } from "./services/documents.ts";
+import { EditorTools } from "./services/mcp/route.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
-import { aPicturePage, aServersBrowser } from "./testing/pictures.ts";
-import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import {
+  aPicturePage,
+  aPicturePageWith,
+  aServersBrowser,
+} from "./testing/pictures.ts";
+import { callTool, ProjectFixture, ProjectTest } from "./testing/project.ts";
 
 /** A 1×1 PNG, as an editor would deliver it. */
 const PNG =
@@ -35,6 +43,37 @@ const anEditor = Effect.gen(function* () {
   yield* Stream.runHead(Stream.filter(screenshots.editors, (n) => n > 0));
   return asked;
 });
+
+/** A component of the application's, with a title. */
+const PLAN_CARD = {
+  name: "PlanCard",
+  origin: "app",
+  properties: [],
+  slots: [],
+  tree: {
+    children: [{ id: "title", role: "heading", text: "Monthly", type: "text" }],
+    id: "card",
+    type: "column",
+  },
+  version: 1,
+};
+
+/** A page that places it. */
+const PLANS = {
+  root: {
+    children: [
+      {
+        component: "PlanCard",
+        from: APP_FROM,
+        id: "monthly",
+        type: "instance",
+      },
+    ],
+    id: "plans",
+    type: "page",
+  },
+  version: 1,
+};
 
 const project = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
   Effect.flatMap(OpenProject, (manager) => manager.use(effect));
@@ -249,5 +288,102 @@ describe("page PNGs", () => {
         ),
         Effect.scoped
       )
+  );
+
+  /** The picture page saying where the page and its heading are. */
+  const sayingLayers = aPicturePageWith(({ height, width }) => ({
+    height,
+    layers: [
+      {
+        box: { height, width, x: 0, y: 0 },
+        id: "root",
+        size: { height, width },
+      },
+      {
+        box: { height: 40, width: 200, x: 16, y: 16 },
+        id: "heading",
+        size: { height: 40, width: 200 },
+      },
+    ],
+    width,
+  }));
+  const withPngs = ProjectTest({
+    files: {
+      "designs/components/PlanCard.component.json": JSON.stringify(PLAN_CARD),
+      "designs/plans.page.json": JSON.stringify(PLANS),
+    },
+    pictureBrowser: aServersBrowser,
+    settings: { pagePngs: true },
+  });
+  const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
+
+  it.effect(
+    "carry where their layers are, which `ultrapaint inspect` answers from the file alone (ADR 0008)",
+    () =>
+      Effect.gen(function* () {
+        yield* sayingLayers;
+        yield* refresh;
+        const { repo } = yield* ProjectFixture;
+        const said = yield* inspectPng(
+          `${repo}/designs/home.page.png`,
+          "20,20"
+        );
+        assert.include(said, "- heading Hello, heading 1, 200×40");
+      }).pipe(Effect.provide(withPngs), Effect.scoped)
+  );
+
+  it.effect("stay the pictures they were, with nothing else written", () =>
+    Effect.gen(function* () {
+      yield* sayingLayers;
+      yield* refresh;
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ProjectFixture;
+      const bytes = yield* fs.readFile(`${repo}/designs/home.page.png`);
+      const plain = Buffer.from(PNG, "base64");
+      // The header first and the picture's data after, untouched: what a viewer reads.
+      assert.deepStrictEqual(
+        Buffer.from(bytes.subarray(0, 33)),
+        plain.subarray(0, 33)
+      );
+      assert.isTrue(Buffer.from(bytes).includes(plain.subarray(33)));
+      assert.deepStrictEqual(
+        (yield* fs.readDirectory(`${repo}/designs`)).filter((file) =>
+          file.startsWith("home.")
+        ),
+        ["home.page.json", "home.page.png"]
+      );
+    }).pipe(Effect.provide(withPngs), Effect.scoped)
+  );
+
+  it.effect(
+    "are drawn again when a component the page draws changes, and only those pages'",
+    () =>
+      Effect.gen(function* () {
+        yield* sayingLayers;
+        yield* refresh;
+        yield* callTool(EditorTools, "apply_operations", {
+          ops: [{ id: "title", op: "update", set: { text: "Yearly" } }],
+          route: "component:PlanCard",
+        });
+        assert.deepStrictEqual((yield* refresh).drawn, [
+          "designs/plans.page.png",
+        ]);
+      }).pipe(Effect.provide(withPngs), Effect.scoped)
+  );
+
+  it.effect("are not drawn again for a component's behaviour note", () =>
+    Effect.gen(function* () {
+      yield* sayingLayers;
+      yield* refresh;
+      yield* project(
+        Effect.flatMap(ComponentService, (components) =>
+          components.change("PlanCard", {
+            op: "addNote",
+            text: "Opens the plan",
+          })
+        )
+      );
+      assert.deepStrictEqual((yield* refresh).drawn, []);
+    }).pipe(Effect.provide(withPngs), Effect.scoped)
   );
 });
