@@ -12,13 +12,13 @@ import {
   InputGroup,
   InputGroupAddon,
 } from "../../components/ui/input-group.tsx";
-import { Specimen } from "../specimen.tsx";
+import { FORCED, Specimen } from "../specimen.tsx";
 
 const faces = ["Archivo", "Figtree", "Newsreader", "Work Sans"];
 
-const Faces = ({ disabled }: { disabled?: boolean }) => (
+const Faces = ({ disabled, force }: { disabled?: boolean; force?: string }) => (
   <Combobox<string> defaultValue="Figtree" disabled={disabled} items={faces}>
-    <InputGroup data-disabled={disabled}>
+    <InputGroup data-disabled={disabled} data-force={force}>
       <ComboboxInput
         aria-label="Typeface"
         className="h-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none disabled:opacity-50"
@@ -51,6 +51,11 @@ export default () => (
     <Specimen name="Opens from its field and its chevron">
       <Faces />
     </Specimen>
+    {FORCED.slice(0, 2).map(({ force, name }) => (
+      <Specimen key={name} name={name}>
+        <Faces force={force} />
+      </Specimen>
+    ))}
     <Specimen name="Disabled">
       <Faces disabled />
     </Specimen>

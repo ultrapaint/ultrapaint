@@ -15,6 +15,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { buttonVariants } from "./button.tsx";
+import { fadedClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
 /** What a calendar holds unless it is given parts: the month between its steps, over its days. */
@@ -43,10 +44,7 @@ function Calendar({
 }: Styled<typeof RootPrimitive>) {
   return (
     <RootPrimitive
-      className={cn(
-        "flex w-fit flex-col gap-2 data-disabled:opacity-50",
-        className
-      )}
+      className={cn(fadedClass, "flex w-fit flex-col gap-2", className)}
       {...props}
     >
       {children ?? <CalendarMonths months={props.months} />}

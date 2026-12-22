@@ -15,7 +15,7 @@ import {
 import { PipetteIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { buttonVariants } from "./button.tsx";
-import { fieldBoxClass } from "./looks.ts";
+import { fadedClass, fieldBoxClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
 /** A colour, by its area, its channels or its text. Named by `aria-label`, or by its field's label. */
@@ -23,7 +23,8 @@ function ColorPicker({ className, ...props }: Styled<typeof RootPrimitive>) {
   return (
     <RootPrimitive
       className={cn(
-        "flex w-full min-w-0 flex-col gap-3 data-disabled:opacity-50",
+        fadedClass,
+        "flex w-full min-w-0 flex-col gap-3",
         className
       )}
       {...props}
@@ -109,7 +110,7 @@ function ColorPickerSliderThumb({
     <SliderThumbPrimitive
       className={cn(
         thumbClass,
-        "data-[orientation=horizontal]:top-1/2 data-[orientation=vertical]:left-1/2",
+        "data-[orientation=horizontal]:top-1/2 data-[orientation=vertical]:left-1/2 data-[orientation=vertical]:translate-y-1/2",
         className
       )}
       {...props}

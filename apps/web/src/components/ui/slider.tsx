@@ -54,7 +54,7 @@ function SliderThumb({ className, ...props }: Styled<typeof ThumbPrimitive>) {
   return (
     <ThumbPrimitive
       className={cn(
-        "size-4 rounded-full bg-foreground outline-none after:absolute after:-inset-1 after:content-[''] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
+        "size-4 rounded-full bg-foreground outline-none after:absolute after:-inset-1 after:content-[''] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-offset-2",
         className
       )}
       {...props}

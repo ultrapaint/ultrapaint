@@ -3,12 +3,15 @@
  * list. A wrapper adds what is its own.
  */
 
+/** A control of several parts, disabled: it fades once, and the disabled parts in it not again. */
+export const fadedClass =
+  "data-disabled:opacity-50 data-disabled:**:disabled:opacity-100";
+
 /**
  * The box around a field's own parts, a grey fill with no edge at rest. The edge shows on hover, and
  * the ring while the text in it is focused: a button in the box has a ring of its own.
  */
-export const fieldBoxClass =
-  "flex h-control w-full min-w-0 items-center rounded-md border border-transparent bg-muted font-field outline-none transition-colors hover:border-input-hover has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:border-ring has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-1 has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 has-aria-invalid:border-destructive has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40";
+export const fieldBoxClass = `${fadedClass} flex h-control w-full min-w-0 items-center rounded-md border border-transparent bg-muted font-field outline-none transition-colors hover:border-input-hover has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:border-ring has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-1 has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-ring data-disabled:pointer-events-none has-aria-invalid:border-destructive has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40`;
 
 /** The text field in such a box: the box draws its fill, its edge and its ring. */
 export const fieldBoxInputClass =

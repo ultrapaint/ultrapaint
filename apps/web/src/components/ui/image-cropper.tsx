@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { buttonVariants } from "./button.tsx";
+import { fadedClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
 /** The part of a picture to keep. Named by `aria-label`. */
@@ -24,7 +25,8 @@ function ImageCropper({ className, ...props }: Styled<typeof RootPrimitive>) {
   return (
     <RootPrimitive
       className={cn(
-        "flex w-full min-w-0 flex-col gap-2 data-disabled:opacity-50",
+        fadedClass,
+        "flex w-full min-w-0 flex-col gap-2",
         className
       )}
       {...props}
