@@ -35,7 +35,8 @@ import {
   useState,
 } from "react";
 import { Kbd } from "@/components/ui/kbd";
-import { ringOffClass } from "@/components/ui/looks";
+import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
+import { Toolbar, ToolbarButton, ToolbarInput } from "@/components/ui/toolbar";
 import {
   Tooltip,
   TooltipContent,
@@ -57,6 +58,7 @@ import {
 } from "../lib/action-rows.ts";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { agentSuggestions } from "../lib/agent-suggestions.ts";
+import { clickedByPointer } from "../lib/clicked-by-pointer.ts";
 import { actionCommands, type Command } from "../lib/commands.ts";
 import { chordLabel, isMac } from "../lib/keys.ts";
 import { insertComponent } from "../lib/menu-actions.ts";
@@ -273,40 +275,47 @@ const TABS: readonly { id: ActionTab; label: string }[] = [
   { id: "assets", label: "Assets" },
 ];
 
-/** All or Assets, over the list. The field keeps the focus: a press here does not take it. */
-const Tabs = ({
+/**
+ * All or Assets, over the list: a stop of Tab of its own, the arrows going between them and Enter
+ * showing one. A press of the pointer leaves the focus in the field.
+ */
+const ListTabs = ({
   onChange,
+  onPressed,
   tab,
 }: {
   onChange: (tab: ActionTab) => void;
+  /** A tab was clicked with the pointer: it gave itself the focus, prevented or not. */
+  onPressed: () => void;
   tab: ActionTab;
 }) => (
-  <div
-    aria-label="What to search"
-    className="flex h-10 shrink-0 items-center gap-1 border-b px-2"
-    role="tablist"
+  <Tabs
+    className="h-10 shrink-0 items-center border-b px-2 data-horizontal:flex-row"
+    onValueChange={(next) => onChange(next as ActionTab)}
+    value={tab}
   >
-    {TABS.map((t) => (
-      <button
-        aria-controls="action-list"
-        aria-selected={tab === t.id}
-        className={cn(
-          "h-7 rounded-md px-2 font-body-medium outline-none transition-colors duration-100",
-          tab === t.id
-            ? "bg-accent text-foreground"
-            : "text-muted-foreground hover:text-foreground"
-        )}
-        key={t.id}
-        onClick={() => onChange(t.id)}
-        onMouseDown={(e) => e.preventDefault()}
-        role="tab"
-        tabIndex={-1}
-        type="button"
-      >
-        {t.label}
-      </button>
-    ))}
-  </div>
+    <TabsList
+      aria-label="What to search"
+      className="gap-1 bg-transparent p-0"
+      onClick={(e) => {
+        if (clickedByPointer(e)) {
+          onPressed();
+        }
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {TABS.map((t) => (
+        <TabsTab
+          aria-controls="action-list"
+          className="h-7 flex-none font-body-medium data-selected:bg-accent dark:data-selected:bg-accent"
+          key={t.id}
+          value={t.id}
+        >
+          {t.label}
+        </TabsTab>
+      ))}
+    </TabsList>
+  </Tabs>
 );
 
 /** The elements selected, or the root of each frame picked together. */
@@ -409,13 +418,13 @@ const AskTarget = ({
   <Tooltip>
     <TooltipTrigger
       render={
-        <button
+        <ToolbarButton
           aria-label={inChat ? "Ask in: the open chat" : "Ask in: a new chat"}
           aria-pressed={inChat}
-          className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0"
+          className="px-2 font-body-small text-muted-foreground"
           onClick={onToggle}
           onMouseDown={(e) => e.preventDefault()}
-          type="button"
+          size="sm"
         />
       }
     >
@@ -443,18 +452,15 @@ const AskButton = ({
   <Tooltip>
     <TooltipTrigger
       render={
-        <button
+        <ToolbarButton
           aria-label="Ask an agent"
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full transition-colors duration-100",
-            ringOffClass,
-            disabled
-              ? "bg-foreground/10 text-muted-foreground"
-              : "bg-primary text-primary-foreground hover:bg-primary/90"
-          )}
+          className="size-7 rounded-full data-disabled:bg-foreground/10 data-disabled:text-muted-foreground data-disabled:opacity-100"
           disabled={disabled}
+          // With nothing to ask the arrows stay in the field, where typing goes on.
+          focusableWhenDisabled={false}
           onClick={onClick}
-          type="button"
+          size="icon"
+          variant="default"
         />
       }
     >
@@ -637,12 +643,23 @@ export const ActionsBar = () => {
           e.preventDefault();
           e.stopPropagation();
           closeActions();
+        } else if (
+          e.key === "ArrowLeft" &&
+          e.target !== input.current &&
+          document.activeElement === input.current
+        ) {
+          // The toolbar puts the caret at the start; it goes back where it left the text.
+          input.current?.setSelectionRange(query.length, query.length);
         }
       }}
       ref={root}
     >
       <div className="floating absolute inset-x-0 bottom-full mb-2 flex flex-col overflow-hidden">
-        <Tabs onChange={showTab} tab={tab} />
+        <ListTabs
+          onChange={showTab}
+          onPressed={() => input.current?.focus()}
+          tab={tab}
+        />
         <div
           aria-label="Actions"
           className="max-h-[min(50vh,26rem)] overflow-y-auto p-2"
@@ -651,6 +668,8 @@ export const ActionsBar = () => {
           onMouseDown={(e) => e.preventDefault()}
           ref={list}
           role="listbox"
+          // Chrome makes a list that scrolls a stop of Tab otherwise; the field walks its rows.
+          tabIndex={-1}
         >
           {rows.length === 0 ? (
             <div className="px-2 py-1.5 font-body text-muted-foreground">
@@ -704,16 +723,22 @@ export const ActionsBar = () => {
             input.current?.focus();
           }}
         />
-        <div className="flex h-9 items-center gap-2 pr-0.5 pl-2.5">
+        {/* The arrows leave the field from the end of its text only, and stop at the last button. */}
+        <Toolbar
+          aria-label="Search and ask"
+          className="h-9 w-full gap-2 pr-0.5 pl-2.5"
+          loop={false}
+        >
           <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input
+          <ToolbarInput
             aria-activedescendant={current ? rowId(current) : undefined}
             aria-controls="action-list"
             aria-expanded
             aria-label="Search or ask an agent"
             autoComplete="off"
             autoFocus
-            className="h-full min-w-0 flex-1 bg-transparent font-body outline-none placeholder:text-muted-foreground"
+            // The bar around it is its box: it has no fill, edge or ring of its own.
+            className="h-full w-auto flex-1 rounded-none border-0 bg-transparent p-0 font-body focus-visible:ring-0"
             onChange={(e) => {
               setQuery(e.target.value);
               setActive(0);
@@ -737,7 +762,7 @@ export const ActionsBar = () => {
             />
           ) : null}
           <AskButton disabled={!typed} onClick={ask} where={where} />
-        </div>
+        </Toolbar>
       </div>
     </div>
   );

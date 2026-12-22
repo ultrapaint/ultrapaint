@@ -111,6 +111,11 @@ with nowhere to put it. Typed, either tab ends on **Ask an agent**, the only row
 found: Enter picks the active row and ⌘↵ always asks. A suggestion picked only fills the field, for
 the person to change and send; the editor sends none (ADR 0002).
 
+From the keyboard the field and its buttons are one stop of Tab: → from the end of what is typed
+goes to them, and ← back. The two tabs are another stop, and so is the × that takes the selection
+off the ask. The list has none: ↑ and ↓ move its active row while the field keeps the focus. A tab
+clicked with the pointer leaves the focus in the field too.
+
 An ask goes to a new chat, which opens in the left panel. While a chat is open there, a control
 beside the send button sends it to that chat instead, for this ask only: each time the bar opens,
 it starts on a new chat, so an ask never lands in a conversation the person did not choose. The

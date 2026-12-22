@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +21,8 @@ import { useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { pressEnter } from "../testing/press-enter.ts";
+import { pressWithPointer } from "../testing/press-with-pointer.ts";
 import { Toolbar } from "./toolbar.tsx";
 
 vi.mock(
@@ -38,7 +44,8 @@ const show = () => {
   act(() => r.render(<Toolbar />));
 };
 
-const tools = () => document.querySelector('[role="toolbar"]');
+const tools = () =>
+  document.querySelector('[role="toolbar"][aria-label="Tools"]');
 const field = () =>
   document.querySelector<HTMLInputElement>(
     'input[aria-label="Search or ask an agent"]'
@@ -401,5 +408,104 @@ describe("the Actions bar", () => {
     press("Actions");
     press("Remove Buy");
     expect(document.activeElement).toBe(field());
+  });
+});
+
+describe("the Actions bar from the keyboard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const focused = () =>
+    document.activeElement?.getAttribute("aria-label") ??
+    document.activeElement?.textContent;
+
+  const caret = (at: number) => field()?.setSelectionRange(at, at);
+
+  it("goes past the end of the field to where an ask goes and to its button, which Enter presses", async () => {
+    openChat();
+    useEditor.setState({ leftTab: "chat" });
+    show();
+    press("Actions");
+    await settled();
+    type("calmer");
+    caret(2);
+    await pressKey("ArrowRight");
+    // Inside the text the arrow is the caret's.
+    expect(document.activeElement).toBe(field());
+    caret(6);
+    await pressKey("ArrowRight");
+    expect(focused()).toBe("Ask in: a new chat");
+    await pressEnter();
+    expect(focused()).toBe("Ask in: the open chat");
+    await pressKey("ArrowRight");
+    expect(focused()).toBe("Ask an agent");
+    // The last one: the arrow does not go round to the field.
+    await pressKey("ArrowRight");
+    expect(focused()).toBe("Ask an agent");
+    await pressEnter();
+    await act(() => fakeApi.requested("threads.prompt"));
+    expect(
+      fakeApi.calls.find((c) => c.method === "threads.prompt")?.input
+    ).toMatchObject({ text: "calmer", threadId: "thread_9" });
+  });
+
+  it("comes back to the field with the caret where the arrow left it, at the end of the text", async () => {
+    show();
+    press("Actions");
+    await settled();
+    type("calmer");
+    caret(6);
+    await pressKey("ArrowRight");
+    expect(focused()).toBe("Ask an agent");
+    await pressKey("ArrowLeft");
+    expect(document.activeElement).toBe(field());
+    expect(field()?.selectionStart).toBe(6);
+  });
+
+  it("stays in the field while there is nothing to ask", async () => {
+    show();
+    press("Actions");
+    await settled();
+    await pressKey("ArrowRight");
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("has All and Assets as one stop of Tab before the field, Enter showing the one the arrows reach", async () => {
+    show();
+    press("Actions");
+    await settled();
+    const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1]);
+    expect(tabs.map((t) => t.getAttribute("aria-controls"))).toEqual([
+      "action-list",
+      "action-list",
+    ]);
+    act(() => tabs[0]?.focus());
+    await pressKey("ArrowRight");
+    expect(focused()).toBe("Assets");
+    await pressEnter();
+    expect(field()?.placeholder).toBe("Search components or ask an agent");
+  });
+
+  it("keeps the focus in the field when a tab is clicked with the pointer", async () => {
+    show();
+    press("Actions");
+    await settled();
+    pressWithPointer(document.querySelectorAll('[role="tab"]')[1] ?? null);
+    expect(field()?.placeholder).toBe("Search components or ask an agent");
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("walks its list from the field alone: the list is no stop of Tab, though it scrolls", async () => {
+    show();
+    press("Actions");
+    await settled();
+    const list = document.querySelector("#action-list");
+    // Read as written: a scroller's own `tabIndex` says nothing of the stop Chrome makes it.
+    expect(list?.getAttribute("tabindex")).toBe("-1");
   });
 });
