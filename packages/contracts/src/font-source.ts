@@ -101,14 +101,27 @@ const FAMILY_RE = /font-family\s*:\s*([^;}]+)/i;
 export const faceRulesOf = (css: string): string[] =>
   [...css.replace(COMMENT_RE, "").matchAll(FACE_RULE_RE)].map(([rule]) => rule);
 
+/** The face an `@font-face` rule declares, lowercased; null for one that names none. */
+const faceDeclaredBy = (rule: string): string | null => {
+  const family: RegExpExecArray | null = FAMILY_RE.exec(rule);
+  return family?.[1] === undefined
+    ? null
+    : (faceOf(family[1])?.toLowerCase() ?? null);
+};
+
 /** The faces a stylesheet's `@font-face` rules declare, lowercased. */
 export const facesDeclaredIn = (css: string): Set<string> =>
   new Set(
     faceRulesOf(css).flatMap((rule) => {
-      const family: RegExpExecArray | null = FAMILY_RE.exec(rule);
-      const face = family?.[1] === undefined ? null : faceOf(family[1]);
-      return face === null ? [] : [face.toLowerCase()];
+      const face = faceDeclaredBy(rule);
+      return face === null ? [] : [face];
     })
+  );
+
+/** A stylesheet's `@font-face` rules that declare `face`, whatever its case. */
+export const rulesDeclaring = (css: string, face: string): string[] =>
+  faceRulesOf(css).filter(
+    (rule) => faceDeclaredBy(rule) === face.toLowerCase()
   );
 
 const PLUS_RE = /\+/g;

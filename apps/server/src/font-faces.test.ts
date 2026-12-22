@@ -7,14 +7,16 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import { fontAddress } from "@ultrapaint/contracts/font-source";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
-import { Effect, FileSystem, Layer, Path, type Scope } from "effect";
+import { Effect, FileSystem, Layer, Option, Path, type Scope } from "effect";
 import { HttpRouter } from "effect/http";
 import { FontRoute } from "./asset-route.ts";
 import type { OpenProject } from "./project.ts";
-import { TestEnv } from "./testing/harness.ts";
+import { eachTest } from "./testing/each-test.ts";
+import { nextEvent, TestEnv } from "./testing/harness.ts";
 import {
   inAProject,
-  type ProjectRpc,
+  ProjectFixture,
+  ProjectRpc,
   type ProjectTestOptions,
 } from "./testing/project.ts";
 
@@ -293,6 +295,7 @@ describe("a face that cannot be loaded is a problem of the design system (ADR 00
             value: "House, sans-serif",
           },
         ]),
+        "fonts/House.woff2": WOFF2,
         "styles/fonts.css":
           '@font-face { font-family: House; src: url("../fonts/House.woff2"); }\n',
       },
@@ -320,6 +323,300 @@ describe("a face that cannot be loaded is a problem of the design system (ADR 00
       },
     }
   );
+});
+
+/** The design system whose one font has its face from the Figtree package. */
+const FIGTREE_FONT: FontFamily = {
+  name: "font-sans",
+  source: "@fontsource-variable/figtree",
+  value: "'Figtree Variable', system-ui, sans-serif",
+};
+const NOT_INSTALLED = {
+  face: "Figtree Variable",
+  font: "font-sans",
+  reason: "not-installed",
+  source: "@fontsource-variable/figtree",
+} as const;
+
+/** A WOFF2 file of `size` bytes whose header says it has 256. */
+const woff2 = (size: number) =>
+  `wOF2${"\0".repeat(6)}\u0001\0`.padEnd(size, "\0");
+
+/** Writes files into the project, their folders made. */
+const write = Effect.fnUntraced(function* (
+  files: Readonly<Record<string, string>>
+) {
+  const { repo } = yield* TestEnv;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  for (const [file, content] of Object.entries(files)) {
+    const abs = path.join(repo, file);
+    yield* fs.makeDirectory(path.dirname(abs), { recursive: true });
+    yield* fs.writeFileString(abs, content);
+  }
+});
+
+/** Removes a file or a folder of the project. */
+const remove = Effect.fnUntraced(function* (rel: string) {
+  const { repo } = yield* TestEnv;
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.remove(`${repo}/${rel}`, { recursive: true });
+});
+
+const facesNow = Effect.flatMap(TestEnv, ({ client }) =>
+  Effect.map(client["designSystem.get"](), ({ faces }) => faces)
+);
+
+/** The problems the design system is next sent with after `change`: none, or the faces'. */
+const facesAfter = Effect.fnUntraced(function* <E, R>(
+  change: Effect.Effect<void, E, R>
+) {
+  const { client } = yield* TestEnv;
+  const { event } = yield* nextEvent(client["events.designSystem"](), change);
+  return Option.getOrThrow(event).faces;
+});
+
+/** The problems of a project opened with these files and one font. */
+const facesOf = (font: FontFamily, files: Readonly<Record<string, string>>) =>
+  inAProject({
+    files: { ...files, "designs/design-system.json": withFonts([font]) },
+  })(facesNow);
+
+describe("a source is had once it is whole (ADR 0013)", () => {
+  it.effect("a package has every file its stylesheet names for the face", () =>
+    Effect.gen(function* () {
+      const file = "files/figtree-latin-wght-normal.woff2";
+      const { [`${FIGTREE}/${file}`]: _, ...withoutIt } = packageFiles;
+      const withFile = (content: string) =>
+        facesOf(FIGTREE_FONT, {
+          ...withoutIt,
+          [`${FIGTREE}/${file}`]: content,
+        });
+      assert.deepStrictEqual(yield* facesOf(FIGTREE_FONT, withoutIt), [
+        { ...NOT_INSTALLED, file },
+      ]);
+      // Part of the file: its header says it is longer.
+      assert.deepStrictEqual(yield* withFile(woff2(100)), [
+        { ...NOT_INSTALLED, file },
+      ]);
+      assert.isUndefined(yield* withFile(woff2(256)));
+    })
+  );
+
+  it.effect(
+    "a stylesheet of the repository needs one of the face's files",
+    () =>
+      Effect.gen(function* () {
+        const house: FontFamily = {
+          name: "font-house",
+          source: "styles/fonts.css",
+          value: "House, sans-serif",
+        };
+        const files = {
+          "styles/fonts.css": `@font-face { font-family: House; src: url("../fonts/House.woff2"); }
+@font-face { font-family: House; font-weight: 700; src: url("../fonts/House-Bold.woff2"); }
+`,
+        };
+        assert.deepStrictEqual(yield* facesOf(house, files), [
+          {
+            face: "House",
+            file: "fonts/House.woff2",
+            font: "font-house",
+            reason: "missing-file",
+            source: "styles/fonts.css",
+          },
+        ]);
+        assert.isUndefined(
+          yield* facesOf(house, { ...files, "fonts/House-Bold.woff2": WOFF2 })
+        );
+      })
+  );
+});
+
+/** The package as an installer keeps it in its store, and the link it makes to it. */
+const STORE = "node_modules/.store/figtree";
+const inStore = Object.fromEntries(
+  Object.entries(packageFiles).map(([file, content]) => [
+    file.replace(FIGTREE, STORE),
+    content,
+  ])
+);
+const linkToStore = Effect.gen(function* () {
+  const { repo } = yield* TestEnv;
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.makeDirectory(`${repo}/node_modules/@fontsource-variable`, {
+    recursive: true,
+  });
+  yield* fs.symlink("../.store/figtree", `${repo}/${FIGTREE}`);
+});
+
+describe("a face's problem follows its source (ADR 0013)", () => {
+  const realClock =
+    "the folders a face comes from are watched for real, and quiet before they are read";
+
+  eachTest(
+    ProjectRpc({
+      files: { "designs/design-system.json": withFonts([FIGTREE_FONT]) },
+    }),
+    { realClock }
+  )("of a package", (test) => {
+    test.effect(
+      "goes when the package is installed, comes back with its folder replaced or gone",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* facesNow, [NOT_INSTALLED]);
+          assert.isUndefined(yield* facesAfter(write(packageFiles)));
+          assert.deepStrictEqual(yield* facesAfter(remove("node_modules")), [
+            NOT_INSTALLED,
+          ]);
+          // The folder made again is another one than the one watched before.
+          assert.isUndefined(yield* facesAfter(write(packageFiles)));
+          assert.deepStrictEqual(yield* facesAfter(remove(FIGTREE)), [
+            NOT_INSTALLED,
+          ]);
+        })
+    );
+
+    test.effect("is heard through a link into the installer's store", () =>
+      Effect.gen(function* () {
+        assert.isUndefined(
+          yield* facesAfter(Effect.andThen(write(inStore), linkToStore))
+        );
+        // The link is still there: what it leads to lost the face's file.
+        assert.deepStrictEqual(yield* facesAfter(remove(`${STORE}/files`)), [
+          {
+            ...NOT_INSTALLED,
+            file: "files/figtree-latin-wght-normal.woff2",
+          },
+        ]);
+      })
+    );
+
+    test.effect(
+      "is heard when the store is made under a link already there, and made again",
+      () =>
+        Effect.gen(function* () {
+          yield* linkToStore;
+          assert.isUndefined(yield* facesAfter(write(inStore)));
+          assert.deepStrictEqual(
+            yield* facesAfter(remove("node_modules/.store")),
+            [NOT_INSTALLED]
+          );
+          assert.isUndefined(yield* facesAfter(write(inStore)));
+        })
+    );
+
+    test.effect(
+      "is told to an editor opened halfway through as to the ones open",
+      () =>
+        Effect.gen(function* () {
+          const told = yield* facesAfter(
+            Effect.gen(function* () {
+              yield* write(packageFiles);
+              // Written a moment ago, and not told yet.
+              assert.deepStrictEqual(yield* facesNow, [NOT_INSTALLED]);
+            })
+          );
+          assert.isUndefined(told);
+          assert.isUndefined(yield* facesNow);
+        })
+    );
+  });
+
+  eachTest(
+    ProjectRpc({
+      files: {
+        ...packageFiles,
+        "app/designs/design-system.json": withFonts([FIGTREE_FONT]),
+        "app/package.json": "{}",
+      },
+    }),
+    { realClock }
+  )("of a package installed above the repository", (test) => {
+    test.effect("follows that folder removed and made again", () =>
+      Effect.gen(function* () {
+        const { reopen, repo } = yield* ProjectFixture;
+        yield* reopen({ repoPath: `${repo}/app` });
+        assert.isUndefined(yield* facesNow);
+        assert.deepStrictEqual(yield* facesAfter(remove("node_modules")), [
+          NOT_INSTALLED,
+        ]);
+        assert.isUndefined(yield* facesAfter(write(packageFiles)));
+      })
+    );
+  });
+
+  eachTest(
+    ProjectRpc({
+      files: {
+        "designs/design-system.json": withFonts([
+          {
+            name: "font-brand",
+            source: "assets/fonts/Brand.woff2",
+            value: "Brand, sans-serif",
+          },
+        ]),
+      },
+    }),
+    { realClock }
+  )("of a file of the repository", (test) => {
+    test.effect(
+      "goes when the file is added, and comes back when it goes",
+      () =>
+        Effect.gen(function* () {
+          const missing = {
+            face: "Brand",
+            font: "font-brand",
+            reason: "missing-file",
+            source: "assets/fonts/Brand.woff2",
+          } as const;
+          assert.deepStrictEqual(yield* facesNow, [missing]);
+          // Neither of its folders is there yet.
+          const added = write({ "assets/fonts/Brand.woff2": WOFF2 });
+          assert.isUndefined(yield* facesAfter(added));
+          assert.deepStrictEqual(
+            yield* facesAfter(remove("assets/fonts/Brand.woff2")),
+            [missing]
+          );
+        })
+    );
+  });
+
+  eachTest(
+    ProjectRpc({
+      files: {
+        ...packageFiles,
+        "designs/design-system.json": withFonts([
+          FIGTREE_FONT,
+          {
+            name: "font-brand",
+            source: "Brand.woff2",
+            value: "Brand, sans-serif",
+          },
+        ]),
+      },
+      watch: true,
+    }),
+    { realClock }
+  )("of the design system as it is now", (test) => {
+    test.effect("follows the source a font is given", () =>
+      Effect.gen(function* () {
+        const brandFrom = (source: string) =>
+          withFonts([
+            FIGTREE_FONT,
+            { name: "font-brand", source, value: "Brand, sans-serif" },
+          ]);
+        const named = yield* facesAfter(
+          write({ "designs/design-system.json": brandFrom("House.woff2") })
+        );
+        assert.deepStrictEqual(
+          named?.map(({ source }) => source),
+          ["House.woff2"]
+        );
+        assert.isUndefined(yield* facesAfter(write({ "House.woff2": WOFF2 })));
+      })
+    );
+  });
 });
 
 describe("setting a project up records where its faces come from (ADR 0013)", () => {

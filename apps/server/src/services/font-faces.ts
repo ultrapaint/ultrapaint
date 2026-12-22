@@ -13,7 +13,6 @@ import {
   type FontSource,
   faceOf,
   faceRulesOf,
-  facesDeclaredIn,
   fontAddress,
   fontFileType,
   fontSourceOf,
@@ -21,16 +20,22 @@ import {
   isFaceFileSource,
   isStylesheet,
   needsSource,
+  rulesDeclaring,
 } from "@ultrapaint/contracts/font-source";
 import {
   Context,
   Effect,
+  FiberHandle,
   FileSystem,
   Layer,
   Option,
   Path,
+  PubSub,
   Schema,
+  Stream,
 } from "effect";
+import { type FollowedPath, followPaths } from "../follow-paths.ts";
+import { makeExists } from "../fs-exists.ts";
 import { toPosix } from "../hash.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { readFileWithin, withinProject } from "./read-within.ts";
@@ -49,6 +54,36 @@ const ABSOLUTE_RE = /^(?:[a-z][\w+.-]*:|\/\/|#)/i;
 /** Where an address's query or fragment starts. */
 const QUERY_RE = /[?#]/;
 
+/** Whether an address is a file's beside the stylesheet that names it. */
+const isLocal = (url: string) => !ABSOLUTE_RE.test(url);
+/** The file an address names, its query and fragment left out. */
+const fileOf = (url: string) => url.split(QUERY_RE)[0] ?? url;
+
+/** The stylesheets a stylesheet imports by a path from its own. */
+const importsOf = (css: string): string[] =>
+  [...css.replace(COMMENT_RE, "").matchAll(IMPORT_RE)]
+    .map(([, , url = ""]) => url)
+    .filter((url) => isLocal(url) && isStylesheet(url));
+
+/** What a WOFF or WOFF2 file starts with, and where its header says how long the file is. */
+const WEB_FONT_RE = /^wOF[F2]$/;
+const LENGTH_AT = 8;
+const HEADER_BYTES = 12;
+
+/** Whether a file of `size` bytes is all there: a web font's header says its length. */
+const isWhole = (header: Uint8Array, size: bigint): boolean => {
+  const isWebFont =
+    header.length >= HEADER_BYTES &&
+    WEB_FONT_RE.test(String.fromCharCode(...header.subarray(0, 4)));
+  return (
+    size > 0n &&
+    (!isWebFont ||
+      BigInt(
+        new DataView(header.buffer, header.byteOffset).getUint32(LENGTH_AT)
+      ) <= size)
+  );
+};
+
 /**
  * A stylesheet's `@font-face` rules, and the stylesheets it imports, with every file they name
  * asked of the route (`addressOf`, from the file's path beside the stylesheet's): the rest of it
@@ -58,14 +93,12 @@ const facesOfStylesheet = (
   css: string,
   addressOf: (rel: string) => string
 ): string => {
-  const local = (url: string) => ABSOLUTE_RE.test(url) === false;
-  const imports = [...css.replace(COMMENT_RE, "").matchAll(IMPORT_RE)]
-    .map(([, , url = ""]) => url)
-    .filter((url) => local(url) && isStylesheet(url))
-    .map((url) => `@import url("${addressOf(url)}");`);
+  const imports = importsOf(css).map(
+    (url) => `@import url("${addressOf(url)}");`
+  );
   const faces = faceRulesOf(css).map((rule) =>
     rule.replace(URL_RE, (whole, _quote: string, url: string) =>
-      local(url) ? `url("${addressOf(url.split(QUERY_RE)[0] ?? url)}")` : whole
+      isLocal(url) ? `url("${addressOf(fileOf(url))}")` : whole
     )
   );
   return [...imports, ...faces].join("\n");
@@ -87,10 +120,52 @@ const fieldOf = (value: unknown, key: string): unknown =>
     ? (value as Record<string, unknown>)[key]
     : undefined;
 
-/** The faces of the open project's design system, served and checked. */
+/** A stylesheet as it is on disk, and the folder its files must be in. */
+interface Sheet {
+  readonly abs: string;
+  readonly css: string;
+  /** The package's real folder, or the repository's. */
+  readonly folder: string;
+}
+
+/** The design system followed, by its fonts, and what is known of its problems. */
+interface Followed {
+  readonly fonts: string;
+  /** Its problems as they are, the last time its sources were quiet. */
+  now: readonly FaceProblem[];
+  /** Its problems as the editors were told them. */
+  told: readonly FaceProblem[];
+}
+
+const sameProblems = (
+  a: readonly FaceProblem[],
+  b: readonly FaceProblem[]
+): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Why a face cannot be loaded, if it cannot, and the paths that would change that. */
+interface Look {
+  readonly file?: string;
+  readonly paths: readonly FollowedPath[];
+  readonly reason: FaceProblem["reason"] | null;
+}
+
+/** The faces of the open project's design system, served, checked and followed. */
 export class FontFaces extends Context.Service<
   FontFaces,
   {
+    /**
+     * Tells that the problems of the design system followed are no longer the ones told: a
+     * package was installed or removed, a face's file or its stylesheet came or went.
+     */
+    readonly changes: Stream.Stream<void>;
+    /**
+     * Follows the sources of this design system in place of the last one's, and answers with its
+     * problems as they are now, for whoever tells the editors of them: they are the ones told
+     * from here on.
+     */
+    readonly follow: (
+      designSystem: DesignSystem | null
+    ) => Effect.Effect<readonly FaceProblem[]>;
     /**
      * What the editor is answered for a source (`FONT_ROUTE`): a package's stylesheet (its main
      * one, or the one the source names) or a file inside the package (`file`), a face's file of
@@ -103,7 +178,11 @@ export class FontFaces extends Context.Service<
       source: string,
       file: string | null
     ) => Effect.Effect<ServedFont | null>;
-    /** The faces the design system names that cannot be loaded, in its order. */
+    /**
+     * The faces the design system names that cannot be loaded, in its order. Of the one followed,
+     * those told last: an editor opened halfway through an install, or a picture's key, says of
+     * the faces what every open editor draws, and changes with them.
+     */
     readonly problems: (
       designSystem: DesignSystem
     ) => Effect.Effect<readonly FaceProblem[]>;
@@ -115,15 +194,29 @@ export class FontFaces extends Context.Service<
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const paths = yield* ProjectPaths;
+      const context = yield* Effect.context<
+        FileSystem.FileSystem | Path.Path
+      >();
+      const exists = makeExists(fs);
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
 
       /**
-       * The real folder of a package installed for the pages: found as Node finds it, from the
-       * package they resolve imports from up to the file system's root.
+       * The folders whose `node_modules` a package is looked for in, as Node looks: from the
+       * package the pages resolve imports from up to the file system's root.
        */
+      const lookedIn: string[] = [paths.anchorDir];
+      for (
+        let dir = paths.anchorDir;
+        path.dirname(dir) !== dir;
+        dir = path.dirname(dir)
+      ) {
+        lookedIn.push(path.dirname(dir));
+      }
+
+      /** The real folder of a package installed for the pages. */
       const packageDir = Effect.fnUntraced(function* (name: string) {
-        for (let dir = paths.anchorDir; ; dir = path.dirname(dir)) {
+        for (const dir of lookedIn) {
           const candidate = path.join(dir, "node_modules", name);
           if (
             yield* fs.exists(path.join(candidate, "package.json")).pipe(
@@ -134,10 +227,8 @@ export class FontFaces extends Context.Service<
             // Gone between the look and the real path: not installed after all.
             return yield* Effect.option(fs.realPath(candidate));
           }
-          if (path.dirname(dir) === dir) {
-            return Option.none<string>();
-          }
         }
+        return Option.none<string>();
       });
 
       /** The package's main stylesheet: its `exports`' `.`, `style` or `main` when a stylesheet. */
@@ -192,6 +283,20 @@ export class FontFaces extends Context.Service<
           : { bytes, type };
       };
 
+      /** The file `rel` inside a package's real folder, or its main stylesheet; null for no face's. */
+      const inPackage = Effect.fnUntraced(function* (
+        folder: string,
+        rel: string
+      ) {
+        const abs = path.resolve(
+          folder,
+          rel === "" ? yield* mainStylesheet(folder) : rel
+        );
+        return abs.startsWith(`${folder}${path.sep}`) && fontFileType(abs)
+          ? abs
+          : null;
+      });
+
       /** The file `rel` inside the package `name`, or its main stylesheet. */
       const fromPackage = Effect.fnUntraced(function* (
         name: string,
@@ -201,20 +306,20 @@ export class FontFaces extends Context.Service<
         if (Option.isNone(dir)) {
           return null;
         }
-        const wanted = rel === "" ? yield* mainStylesheet(dir.value) : rel;
-        const abs = path.resolve(dir.value, wanted);
-        if (!(abs.startsWith(`${dir.value}${path.sep}`) && fontFileType(abs))) {
-          return null;
-        }
-        const bytes = yield* readFileWithin(path, abs, insideOf(dir.value));
-        if (bytes === null) {
+        const folder = dir.value;
+        const abs = yield* inPackage(folder, rel);
+        const bytes =
+          abs === null
+            ? null
+            : yield* readFileWithin(path, abs, insideOf(folder));
+        if (abs === null || bytes === null) {
           return null;
         }
         const from = path.dirname(abs);
         return servedFile(abs, bytes, (url) =>
           fontAddress(
             name,
-            toPosix(path.relative(dir.value, path.resolve(from, url)))
+            toPosix(path.relative(folder, path.resolve(from, url)))
           )
         );
       });
@@ -252,96 +357,282 @@ export class FontFaces extends Context.Service<
         return null;
       });
 
-      /** Whether a file of the repository is there, by its path from the root. */
-      const inRepository = Effect.fnUntraced(function* (rel: string) {
-        // A path the repository refuses (outside it) is no file of its.
-        const abs = yield* Effect.option(paths.resolve(rel));
-        return (
-          Option.isSome(abs) &&
-          (yield* fs.stat(abs.value).pipe(
-            Effect.map((info) => info.type === "File"),
-            // A file that can't be looked at can't be served either.
-            Effect.orElseSucceed(() => false)
-          ))
-        );
-      });
+      /**
+       * Whether a face's file or a stylesheet is there to be served, all of it: inside `folder`,
+       * and in the repository by its real path when that is the folder. One that can't be looked at
+       * can't be served either.
+       */
+      const isHad = Effect.fnUntraced(
+        function* (abs: string, folder: string) {
+          if (!(abs.startsWith(`${folder}${path.sep}`) && fontFileType(abs))) {
+            return false;
+          }
+          if (folder === paths.root) {
+            yield* paths.resolve(abs);
+          }
+          const { size, type } = yield* fs.stat(abs);
+          if (type !== "File") {
+            return false;
+          }
+          const file = yield* fs.open(abs);
+          const header = yield* file.readAlloc(HEADER_BYTES);
+          return isWhole(
+            Option.getOrElse(header, () => new Uint8Array()),
+            size
+          );
+        },
+        Effect.scoped,
+        Effect.orElseSucceed(() => false)
+      );
 
-      /** Whether a stylesheet served declares the face, or imports another that may. */
-      const declares = (sheet: ServedFont, lower: string) => {
-        const css = decoder.decode(sheet.bytes);
-        return css.includes("@import") || facesDeclaredIn(css).has(lower);
+      /** The files a stylesheet needs for a face: of each group, one. Null when it has no such face. */
+      const filesNeeded = (css: string, face: string, inAPackage: boolean) => {
+        const rules = rulesDeclaring(css, face);
+        if (rules.length > 0) {
+          return rules.map((rule) =>
+            [...rule.matchAll(URL_RE)].map(([, , url = ""]) => url)
+          );
+        }
+        // One of the stylesheets it imports may declare the face, which is not looked into: it is
+        // taken to. A package's own come with it, so they are waited for.
+        return css.includes("@import")
+          ? (inAPackage ? importsOf(css) : []).map((url) => [url])
+          : null;
       };
 
-      /** Why a face cannot be loaded from a package's or a repository file's stylesheet. */
-      const stylesheetReason = Effect.fnUntraced(function* (
-        named: FontSource,
-        source: string,
-        lower: string
-      ) {
-        const sheet = yield* served(source, null);
-        if (sheet === null) {
-          return named.kind === "package"
-            ? ("not-installed" as const)
-            : ("missing-file" as const);
+      /**
+       * What a stylesheet there gives of a face. A package is published whole, so every rule for
+       * the face needs its file: one missing is an install halfway through, and a face declared
+       * then would fail for good. The repository's needs one that loads: a weight whose file is
+       * not there leaves the others drawn.
+       */
+      const lookInSheet = Effect.fnUntraced(function* (
+        { abs, css, folder }: Sheet,
+        face: string
+      ): Effect.fn.Return<Look> {
+        const inAPackage = folder !== paths.root;
+        const needed = filesNeeded(css, face, inAPackage);
+        if (needed === null) {
+          return { paths: [], reason: "not-in-source" };
         }
-        return declares(sheet, lower) ? null : ("not-in-source" as const);
+        const from = path.dirname(abs);
+        const followed: FollowedPath[] = [];
+        const missing: string[] = [];
+        let had = 0;
+        for (const urls of needed) {
+          const files = urls
+            .filter(isLocal)
+            .map((url) => path.resolve(from, fileOf(url)));
+          followed.push(
+            ...files
+              .filter((to) => to.startsWith(`${folder}${path.sep}`))
+              .map((to) => ({ from: folder, to }))
+          );
+          const there = yield* Effect.forEach(files, (one) =>
+            isHad(one, folder)
+          );
+          const [first] = files;
+          // A rule naming no file beside it draws a face of the web's, or the machine's.
+          if (
+            files.length < urls.length ||
+            first === undefined ||
+            there.includes(true)
+          ) {
+            had += 1;
+          } else {
+            missing.push(first);
+          }
+        }
+        const [file] = missing;
+        return file === undefined || (!inAPackage && had > 0)
+          ? { paths: followed, reason: null }
+          : {
+              file: toPosix(path.relative(folder, file)),
+              paths: followed,
+              reason: inAPackage ? "not-installed" : "missing-file",
+            };
       });
 
-      /**
-       * Why `face` cannot be loaded from `source`, or null when it can: the source is had, as
-       * `served` has it, and declares the face. A stylesheet that imports others may declare it
-       * in one of them, which is not looked into: it is taken to.
-       */
-      const reasonOf = Effect.fnUntraced(function* (
-        face: string,
-        source: string | undefined
-      ) {
-        const trimmed = source?.trim() ?? "";
-        if (trimmed === "") {
-          return "no-source" as const;
+      /** The `node_modules` above the repository that were there once, and may be made again. */
+      const seenAbove = new Set<string>();
+
+      /** Where a package is looked for, there or not. */
+      const packagePlaces = Effect.fnUntraced(function* (name: string) {
+        const places: FollowedPath[] = [];
+        let inside = true;
+        for (const dir of lookedIn) {
+          const modules = path.join(dir, "node_modules");
+          const to = path.join(modules, name, "package.json");
+          if (inside) {
+            places.push({ from: dir, to });
+          } else if (yield* exists(modules)) {
+            // Above the repository, only where packages are installed already.
+            seenAbove.add(modules);
+            places.push({ from: modules, to });
+          } else if (seenAbove.has(modules)) {
+            places.push({ from: dir, to });
+          }
+          inside &&= dir !== paths.root;
         }
-        const named = fontSourceOf(trimmed);
-        if (named === null) {
-          return "unknown-source" as const;
+        return places;
+      });
+
+      const lookInPackage = Effect.fnUntraced(function* (
+        name: string,
+        rel: string,
+        face: string
+      ): Effect.fn.Return<Look> {
+        const places = yield* packagePlaces(name);
+        const dir = yield* packageDir(name);
+        if (Option.isNone(dir)) {
+          return { paths: places, reason: "not-installed" };
         }
-        const lower = face.toLowerCase();
-        if (named.kind === "google") {
-          return googleFamiliesOf(named.url).includes(lower)
-            ? null
-            : ("not-in-source" as const);
+        const folder = dir.value;
+        const abs = yield* inPackage(folder, rel);
+        if (abs === null) {
+          return { paths: places, reason: "not-installed" };
         }
+        const followed = [...places, { from: folder, to: abs }];
+        const bytes = yield* readFileWithin(path, abs, insideOf(folder));
+        if (bytes === null) {
+          return { paths: followed, reason: "not-installed" };
+        }
+        const css = decoder.decode(bytes);
+        const found = yield* lookInSheet({ abs, css, folder }, face);
+        return { ...found, paths: [...followed, ...found.paths] };
+      });
+
+      const lookInRepository = Effect.fnUntraced(function* (
+        named: FontSource & { readonly kind: "file" },
+        face: string
+      ): Effect.fn.Return<Look> {
+        const rel = named.path;
+        const folder = paths.root;
+        const to = path.resolve(folder, rel);
+        const followed = to.startsWith(`${folder}${path.sep}`)
+          ? [{ from: folder, to }]
+          : [];
         if (isFaceFileSource(named)) {
           // The editor declares a face's file under the font's face itself: it need only be there.
-          return (yield* inRepository(trimmed))
-            ? null
-            : ("missing-file" as const);
+          return {
+            paths: followed,
+            reason: (yield* isHad(to, folder)) ? null : "missing-file",
+          };
         }
-        return yield* stylesheetReason(named, trimmed, lower);
+        // A path the repository refuses (outside it) is no stylesheet of its.
+        const abs = yield* Effect.option(paths.resolve(rel));
+        const bytes = Option.isNone(abs)
+          ? null
+          : yield* readFileWithin(path, abs.value, inProject);
+        if (Option.isNone(abs) || bytes === null) {
+          return { paths: followed, reason: "missing-file" };
+        }
+        const css = decoder.decode(bytes);
+        const found = yield* lookInSheet({ abs: abs.value, css, folder }, face);
+        return { ...found, paths: [...followed, ...found.paths] };
       });
 
-      const problems = Effect.fn("FontFaces.problems")(function* (
-        designSystem: DesignSystem
+      /** Why `face` cannot be loaded from `source`, if it cannot: the source is had, and has it. */
+      const lookAt = (face: string, source: string): Effect.Effect<Look> => {
+        if (source === "") {
+          return Effect.succeed({ paths: [], reason: "no-source" });
+        }
+        const named = fontSourceOf(source);
+        if (named === null) {
+          return Effect.succeed({ paths: [], reason: "unknown-source" });
+        }
+        if (named.kind === "google") {
+          const has = googleFamiliesOf(named.url).includes(face.toLowerCase());
+          return Effect.succeed({
+            paths: [],
+            reason: has ? null : "not-in-source",
+          });
+        }
+        return named.kind === "package"
+          ? lookInPackage(named.name, named.stylesheet, face)
+          : lookInRepository(named, face);
+      };
+
+      /** The faces that cannot be loaded, and every path their sources are had at. */
+      const lookAtAll = Effect.fnUntraced(function* (
+        fonts: DesignSystem["typography"]["fonts"]
       ) {
         const found: FaceProblem[] = [];
-        for (const font of designSystem.typography.fonts) {
+        const followed: FollowedPath[] = [];
+        for (const font of fonts) {
           const face = faceOf(font.value);
           if (face === null || !needsSource(font.value)) {
             continue;
           }
-          const reason = yield* reasonOf(face, font.source);
+          const source = font.source?.trim() ?? "";
+          const { file, paths: more, reason } = yield* lookAt(face, source);
+          followed.push(...more);
           if (reason !== null) {
             found.push({
               face,
               font: font.name,
               reason,
-              ...(reason !== "no-source" && { source: font.source?.trim() }),
+              ...(file !== undefined && { file }),
+              ...(reason !== "no-source" && { source }),
             });
           }
         }
+        return { paths: followed, value: found };
+      });
+
+      const lookNow = (designSystem: DesignSystem | null) =>
+        Effect.map(
+          lookAtAll(designSystem?.typography.fonts ?? []),
+          ({ value }) => value
+        );
+      const fontsOf = (designSystem: DesignSystem | null) =>
+        JSON.stringify(designSystem?.typography.fonts ?? []);
+
+      const changed = yield* PubSub.unbounded<void>();
+      const following = yield* FiberHandle.make<never>();
+      let followed: Followed | null = null;
+
+      const problems = Effect.fn("FontFaces.problems")(function* (
+        designSystem: DesignSystem
+      ) {
+        return followed?.fonts === fontsOf(designSystem)
+          ? followed.told
+          : yield* lookNow(designSystem);
+      });
+
+      const follow = Effect.fn("FontFaces.follow")(function* (
+        designSystem: DesignSystem | null
+      ) {
+        const fonts = fontsOf(designSystem);
+        // The design system changes often; its faces seldom do.
+        if (followed?.fonts === fonts) {
+          followed.told = followed.now;
+          return followed.told;
+        }
+        const found = yield* lookNow(designSystem);
+        const next: Followed = { fonts, now: found, told: found };
+        followed = next;
+        yield* FiberHandle.run(
+          following,
+          followPaths(
+            lookAtAll(designSystem?.typography.fonts ?? []),
+            Effect.fnUntraced(function* (now: readonly FaceProblem[]) {
+              next.now = now;
+              if (!sameProblems(now, next.told)) {
+                yield* PubSub.publish(changed, undefined);
+              }
+            })
+          ).pipe(Effect.provideContext(context))
+        );
         return found;
       });
 
-      return FontFaces.of({ problems, served });
+      return FontFaces.of({
+        changes: Stream.fromPubSub(changed),
+        follow,
+        problems,
+        served,
+      });
     })
   );
 }

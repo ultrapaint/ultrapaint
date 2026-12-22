@@ -153,12 +153,34 @@ loads, a package not installed, a file not there, a source that declares no such
 over the Design system place with what to do, and in Problems for an agent to fix
 (`DesignSystemState.faces`, ADR 0016); the frames still draw, in a fallback face. A font of the
 machine's own (`system-ui`, `Georgia`, `Menlo`, a generic family) needs no source. A picture waits
-for the faces it draws (ADR 0008). The scan records the source
-where it finds the face in the project: an `@font-face` in a stylesheet the code reads (a package's
-as its name, the repository's by its path), then a Google Fonts stylesheet the stylesheets or the
-application's page link, then a fontsource package the project depends on, `X Variable` from
-`@fontsource-variable/x` and `X` from `@fontsource/x`. A project set up before takes the source
-when it is scanned again.
+for the faces it draws (ADR 0008).
+
+A face's problem follows its source as it changes: once the package is installed or the file added,
+the design system is sent again without the problem, and once it is removed, with it
+(`followPaths`). Only what the sources name is watched, never the project: each folder that is
+there on the way to a file, for the next name on it alone, so a package not installed is heard of
+from its nearest folder that exists, and one the installer links into its store through both ends
+of the link, the store's too while it is not there. The folders are watched anew after each change,
+since an install may replace them whole. A source is had once it is whole: a WOFF or WOFF2 file is
+as long as its header says, and each `@font-face` rule a package's stylesheet has for the face has
+one of its files; a stylesheet of the repository needs one rule that loads. What changed is looked
+at once nothing on the way to it has changed for a moment, and until then whoever asks is told what
+the open editors were: an editor opened halfway through an install, and a picture's key, say of the
+faces what is drawn.
+
+The editor declares a face while its source is had, since one declared too early fails for good,
+and never asks for a loaded face again: when a stylesheet several faces come from gains one, that
+face's rules alone are declared anew. A page's PNG and a component's thumbnail drawn in a fallback
+are drawn again once the face is had (ADR 0009). The cost: a weight added to a repository's
+stylesheet, or its file, is no change of the face's problem while another weight loads, so it is
+drawn once the editor's page is opened again. Ruled out: looking again on a timer, or when the
+window takes focus.
+
+The scan records the source where it finds the face in the project: an `@font-face` in a stylesheet
+the code reads (a package's as its name, the repository's by its path), then a Google Fonts
+stylesheet the stylesheets or the application's page link, then a fontsource package the project
+depends on, `X Variable` from `@fontsource-variable/x` and `X` from `@fontsource/x`. A project set
+up before takes the source when it is scanned again.
 
 Ruled out: loading the application's stylesheets into the editor's page for their faces, which
 would bring their rules too; and a source the server guesses on every read, which would draw a
