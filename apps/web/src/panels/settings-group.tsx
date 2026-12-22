@@ -13,7 +13,8 @@ import { IconButton } from "../components/icon-button.tsx";
  * Rows on the dialog's page, edged and split by hairlines: a line, not a second surface, which
  * would sit too close to the page's own tone to read. The group's name, when the rows do not say it themselves, is a title above it,
  * and a note that holds for every row sits under the title, at a reading measure. Both start
- * where the rows' words do; an action over the whole group sits at the title's end.
+ * where the rows' words do; an action over the whole group sits at the title's end, or under the
+ * note in a narrow window.
  */
 export const Group = ({
   action,
@@ -33,7 +34,13 @@ export const Group = ({
 }) => (
   <section className="flex flex-col gap-2">
     {title || note || action ? (
-      <div className="flex items-start gap-3 px-4">
+      <div
+        className={cn(
+          "flex items-start gap-3 px-4",
+          // A note beside the action has no room for its words in a narrow window.
+          note && "@max-xl:flex-col @max-xl:items-stretch"
+        )}
+      >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {title ? <h3 className="font-heading-xsmall">{title}</h3> : null}
           {note ? (
@@ -42,7 +49,11 @@ export const Group = ({
             </p>
           ) : null}
         </div>
-        {action ? <div className="-my-1 shrink-0">{action}</div> : null}
+        {action ? (
+          <div className={cn("-my-1 shrink-0", note && "@max-xl:-mx-2")}>
+            {action}
+          </div>
+        ) : null}
       </div>
     ) : null}
     <div className="divide-y rounded-lg border">{children}</div>
