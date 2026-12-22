@@ -22,6 +22,14 @@ moves; `ULTRAPAINT_SKILL_DIR=<dir>` reads another skill folder instead, a clone 
 ([ADR 0022](adr/0022-the-design-skill-is-a-core-and-its-references.md)). Read
 [`AGENTS.md`](../AGENTS.md) before writing server code.
 
+`ultrapaint mcp` is a Rust program (`apps/relay`,
+[ADR 0003](adr/0003-the-editor-answers-agents-over-mcp.md)): with Rust installed (rustup),
+the command and the tests build it when they need it, at the version
+`apps/relay/rust-toolchain.toml` names. An agent that starts it from the checkout waits for that
+build, some ten seconds after the relay changed: `pnpm -F @ultrapaint/relay build` does it
+beforehand. Without Rust the editor runs, the relay's tests are skipped, and `ultrapaint mcp` and
+`ultrapaint check` from the checkout say what is missing; CI always checks it.
+
 The Controls page shows every wrapper of `apps/web/src/components/ui` in its variants and states,
 light and dark and in each colour preset: `/controls.html` on the editor's address under `pnpm dev`,
 or `pnpm --filter @ultrapaint/web exec vite` alone. No build has it. A wrapper's section is the file of
@@ -83,6 +91,7 @@ Every task runs in a worktree of its own ([ADR 0026](adr/0026-work-lands-through
 
 - `apps/web` — the editor (React, Tailwind, ui-sdk behind `src/components/ui`, ADR 0023). It talks to the origin it is served from and touches nothing of the machine.
 - `apps/server` — local backend on the Effect 4 runtime: settings, pages and canvases, design documents, component files and the design system, undo, git where there is one, the snapshot store, ACP threads.
+- `apps/relay` — the relay `ultrapaint mcp` is (ADR 0003), in Rust: it finds an outside agent's project, starts its server when none runs and passes messages between them. `apps/server/scripts/relay.ts` builds it, with the facts it answers from.
 - `packages/contracts` — Effect Schema for everything on the wire, the document format included, and the `RpcGroup` that is the editor's API.
 - `packages/design-document` — the document format's pure code: tree walks, ids, the operations every edit is made of, tokens and the CSS a node is drawn with, a system component's look as CSS, an instance's slots (what fills each, how each lays it out), an app component's instance as the nodes it draws, a node's JSX with the classes a style system writes.
 - `packages/framework-api` — what a style system gives the server.

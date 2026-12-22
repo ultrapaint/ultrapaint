@@ -6,33 +6,32 @@
  * project of the same version. Beside them, the instructions a server gives at `initialize`, which
  * the command gives in a project's folder before that project's server has started (ADR 0003).
  */
-import {
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  Schema,
-  Stream,
-} from "effect";
+import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { makeWriteAtomic } from "../../atomic-write.ts";
 import { ServerConfig } from "../../config.ts";
-import { eventMessages, KeptTools, RelayUnreachable } from "../../mcp-relay.ts";
 import { McpAccess } from "./access.ts";
 import { MCP_INSTRUCTIONS } from "./server-info.ts";
 
 export const KEPT_TOOLS_FILE = "mcp-tools.json";
 
-/** The kept file: the tools a server listed, and what it says at `initialize`. */
-const KeptToolsFile = Schema.fromJsonString(KeptTools);
-export const decodeKeptTools = Schema.decodeUnknownOption(KeptToolsFile);
-
 /** The revision the server is asked in: stateless, a request needing no session. */
 const STATELESS = "2026-07-28";
 
 /** The server's answer to `tools/list`, whose tools are kept. */
-const Listed = Schema.fromJsonString(Schema.Struct({ result: KeptTools }));
+const Listed = Schema.fromJsonString(
+  Schema.Struct({
+    result: Schema.Struct({ tools: Schema.Array(Schema.Unknown) }),
+  })
+);
 const decodeListed = Schema.decodeUnknownOption(Listed);
+
+const EVENT_DATA_RE = /^data: ?/;
+
+/** The server's list could not be asked for. */
+class ToolsUnlisted extends Schema.TaggedError<ToolsUnlisted>()(
+  "ToolsUnlisted",
+  { message: Schema.String }
+) {}
 
 /** Once the server answers: its tools listed, as an agent is given them, and kept. */
 export const KeepToolList = Layer.effectDiscard(
@@ -50,7 +49,7 @@ export const KeepToolList = Layer.effectDiscard(
       const { header, url } = yield* access.endpoint;
       const token = yield* access.external;
       const unreachable = () =>
-        new RelayUnreachable({ message: `Nothing answers at ${url}` });
+        new ToolsUnlisted({ message: `Nothing answers at ${url}` });
       const text = yield* Effect.tryPromise({
         catch: unreachable,
         try: (signal) =>
@@ -81,17 +80,11 @@ export const KeepToolList = Layer.effectDiscard(
             signal,
           }).then((response) => response.text()),
       });
-      // A JSON answer, or the same as an event.
-      const answers = [
-        text,
-        ...(yield* eventMessages(Stream.make(text)).pipe(Stream.runCollect)),
-      ];
-      const listed = answers.find((answer) =>
-        Option.isSome(decodeListed(answer))
-      );
-      const decoded = Option.flatMap(
-        Option.fromNullishOr(listed),
-        decodeListed
+      // A JSON answer, or the same as an event, whose data is one line.
+      const decoded = Option.firstSomeOf(
+        [text, ...text.split("\n")].map((answer) =>
+          decodeListed(answer.replace(EVENT_DATA_RE, ""))
+        )
       );
       if (Option.isNone(decoded)) {
         return yield* Effect.logWarning(

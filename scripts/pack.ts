@@ -7,9 +7,13 @@
  * `pnpm add -g ./dist/ultrapaint-<version>.tgz` puts the command on the PATH. The release
  * publishes this package to npm as `ultrapaint` (ADR 0006), so `npx ultrapaint` runs it; its
  * `repository` is what npm checks a publish from the release workflow against.
+ *
+ * It holds the relay `ultrapaint mcp` is (ADR 0003) for this machine. With `--relays <dir>`, as the
+ * release packs it, it holds one for each system the command runs on, as `relay.ts` built them there.
  */
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   mkdirSync,
   readFileSync,
@@ -17,7 +21,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { buildSync } from "esbuild";
+import { RELAY_TARGETS } from "./cargo.ts";
 
 interface PackageJson {
   version?: string;
@@ -34,6 +40,10 @@ const sh = (command: string, args: readonly string[], cwd = root) =>
   execFileSync(command, args, { cwd, stdio: ["ignore", "pipe", "inherit"] })
     .toString()
     .trim();
+
+const { relays } = parseArgs({
+  options: { relays: { type: "string" } },
+}).values;
 
 const { version } = readJson(path.join(root, "package.json"));
 console.log("[pack] building the server and the editor");
@@ -61,6 +71,16 @@ buildSync({
 cpSync(path.join(serverDir, "dist"), path.join(stage, "server"), {
   recursive: true,
 });
+if (relays !== undefined) {
+  for (const system of Object.keys(RELAY_TARGETS)) {
+    const program = path.join(system, "ultrapaint-relay");
+    const packed = path.join(stage, "server", "relay", program);
+    // One that is not there stops the packing: a system would be without `ultrapaint mcp`.
+    cpSync(path.join(relays, program), packed);
+    // What a workflow hands from one job to another loses its mode.
+    chmodSync(packed, 0o755);
+  }
+}
 // The editor's source maps are three quarters of its build and help no one running it.
 cpSync(path.join(root, "apps", "web", "dist"), path.join(stage, "web"), {
   filter: (file) => !file.endsWith(".map"),

@@ -1,59 +1,39 @@
-import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
+/**
+ * The relay `ultrapaint mcp` is (`apps/relay`, ADR 0003), run as an agent runs it: the built program
+ * over its stdin and stdout, against real servers and ones of the tests' own.
+ */
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  Deferred,
-  Effect,
-  Fiber,
-  FileSystem,
-  Option,
-  Ref,
-  Stream,
-} from "effect";
-import {
-  answerDiscover,
-  answerInitialize,
-  answerWithoutProject,
-  makeLocator,
-  makeRouting,
-} from "./mcp-command.ts";
-import {
-  eventMessages,
-  FOLDER_ARG,
-  type KeptTools,
-  linkedProject,
-  type McpTarget,
-  makeRelay,
-  type RelayMessage,
-  RelayNoProject,
-  RelayUnreachable,
-  type Way,
-  withFolder,
-} from "./mcp-relay.ts";
+import { userFolderLocationFile } from "@ultrapaint/contracts/user-folder";
+import { Effect, Fiber, FileSystem } from "effect";
 import { KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
 import { MCP_INSTRUCTIONS } from "./services/mcp/server-info.ts";
 import {
-  designSkillResultOf,
   SKILLS_CAPABILITY,
   SKILLS_EXTENSION,
 } from "./services/mcp/skill-manifest.ts";
 import { designSkillOf } from "./skills/index.ts";
 import { checkoutSkill, readSkillSource } from "./skills/source.ts";
+import { STATE_DIR_NAME } from "./storage-resolve.ts";
 import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
 import { askMcp } from "./testing/mcp.ts";
+import {
+  fakeServer,
+  line,
+  locateWithRelay,
+  project,
+  relay,
+  type Said,
+  startRelay,
+  TOKEN,
+} from "./testing/relay.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 const STATELESS = "2026-07-28";
-
-/** The checkout's design skill, read once, as `ultrapaint mcp` reads it when it starts. */
-const pinnedSkill = designSkillOf(readSkillSource(checkoutSkill()));
-const designSkill = designSkillResultOf(pinnedSkill);
-
-const line = (message: Record<string, unknown>) =>
-  JSON.stringify({ jsonrpc: "2.0", ...message });
+const FOLDER_ARG = "cwd";
+const LIST_CHANGED = "notifications/tools/list_changed";
 
 /** A stateless request, as an agent speaking the 2026 revision sends it. */
 const stateless = (id: number, method: string, params = {}) =>
@@ -70,79 +50,6 @@ const stateless = (id: number, method: string, params = {}) =>
     },
   });
 
-/**
- * The relay to the test's server, by a way to it (a whole one, or `reach` with no server running
- * until it is reached), or to no project at all, by `locate`, with what it says to the agent
- * collected.
- */
-const relayTo = (
-  to: Way | Way["reach"],
-  options: {
-    /** The tools a server listed last, kept. */
-    readonly kept?: KeptTools;
-    readonly locate?: (
-      message: RelayMessage
-    ) => Effect.Effect<Way, RelayNoProject>;
-  } = {}
-) =>
-  Effect.gen(function* () {
-    const way: Way =
-      typeof to === "function"
-        ? { reach: to, running: Effect.succeedNone }
-        : to;
-    const said = yield* Ref.make<readonly string[]>([]);
-    const listed = yield* Ref.make<readonly KeptTools[]>([]);
-    const firstListed = yield* Deferred.make<KeptTools>();
-    const changed = yield* Deferred.make<void>();
-    const relay = yield* makeRelay({
-      answerDiscover: (text) =>
-        Effect.succeed(answerDiscover(text, options.kept?.instructions)),
-      answerInitialize: (text) =>
-        Effect.succeed(answerInitialize(text, options.kept?.instructions)),
-      keptTools: Effect.succeed(options.kept),
-      locate: options.locate ?? (() => Effect.succeed(way)),
-      say: (text) =>
-        Effect.gen(function* () {
-          yield* Ref.update(said, (lines) => [...lines, text]);
-          if (text.includes('"notifications/tools/list_changed"')) {
-            yield* Deferred.succeed(changed, undefined);
-          }
-        }),
-      toolsListed: (kept) =>
-        Effect.gen(function* () {
-          yield* Ref.update(listed, (all) => [...all, kept]);
-          yield* Deferred.succeed(firstListed, kept);
-        }),
-      withoutProject: (text, why) =>
-        Effect.succeed(
-          answerWithoutProject(text, why, options.kept, designSkill)
-        ),
-    });
-    const answers = Effect.map(Ref.get(said), (lines) =>
-      lines.map((text) => JSON.parse(text) as Record<string, unknown>)
-    );
-    return {
-      answers,
-      handle: relay.handle,
-      /** Once the relay has told the agent the tools changed. */
-      listChanged: Deferred.await(changed),
-      listed: Ref.get(listed),
-      /** Once the relay has kept a server's list: the first it kept. */
-      listedOnce: Deferred.await(firstListed),
-    };
-  });
-
-/** The test server's MCP, with the project's token the server wrote as it started. */
-const theServer = Effect.gen(function* () {
-  const { home, port } = yield* TestEnv;
-  const fs = yield* FileSystem.FileSystem;
-  const token = (yield* fs.readFileString(path.join(home, "mcp-token"))).trim();
-  return { token, url: `http://127.0.0.1:${port}/mcp` } satisfies McpTarget;
-});
-
-/** A way to a server the test never lets the relay reach. */
-const neverReached: Way["reach"] = () => Effect.never;
-
 /** An older revision's `initialize`, as Claude Code and Codex send it. */
 const initialize = (protocolVersion = "2025-06-18") =>
   line({
@@ -154,675 +61,942 @@ const initialize = (protocolVersion = "2025-06-18") =>
       protocolVersion,
     },
   });
+const initialized = line({ method: "notifications/initialized" });
 
-/** What the server answers to a message posted straight to it, outside any session. */
-const askServer = (target: McpTarget, body: string) =>
-  Effect.promise(() =>
-    fetch(target.url, {
-      body,
-      headers: {
-        accept: "application/json, text/event-stream",
-        "content-type": "application/json",
-        "x-ultrapaint-token": target.token,
-      },
-      method: "POST",
-    }).then((response) => response.json() as Promise<unknown>)
-  );
+const call = (id: number, args: Record<string, unknown>, name = "list_pages") =>
+  line({ id, method: "tools/call", params: { arguments: args, name } });
 
-/**
- * A server of the test's own, over a real socket: it answers every request with an empty result,
- * and keeps each message it was sent; one that drops notifications hangs up on each.
- */
-const fakeServerWith = (options: { readonly dropNotifications?: boolean }) =>
-  Effect.gen(function* () {
-    const bodies: string[] = [];
-    const port = yield* Effect.acquireRelease(
-      Effect.promise(
-        () =>
-          new Promise<{ close: () => void; port: number }>((resolve) => {
-            const server = createHttpServer((request, response) => {
-              let body = "";
-              request.on("data", (chunk) => {
-                body += chunk;
-              });
-              request.on("end", () => {
-                bodies.push(body);
-                const { id } = JSON.parse(body) as { id?: unknown };
-                if (id === undefined && options.dropNotifications) {
-                  request.socket.destroy();
-                  return;
-                }
-                if (id === undefined) {
-                  response.statusCode = 202;
-                  response.end();
-                  return;
-                }
-                response.setHeader("content-type", "application/json");
-                response.end(line({ id, result: {} }));
-              });
-            });
-            server.listen(0, "127.0.0.1", () => {
-              const address = server.address();
-              resolve({
-                close: () => server.close(),
-                port: address && typeof address === "object" ? address.port : 0,
-              });
-            });
-          })
-      ),
-      (server) => Effect.sync(server.close)
-    );
-    return {
-      /** Where it listens, as a server's ready line says it. */
-      origin: `http://127.0.0.1:${port.port}`,
-      /** What it was sent, each message parsed. */
-      sent: () =>
-        bodies.map(
-          (body) => JSON.parse(body) as { method?: string; params?: unknown }
-        ),
-      target: {
-        token: "t",
-        url: `http://127.0.0.1:${port.port}/mcp`,
-      } satisfies McpTarget,
-    };
-  });
-const fakeServer = fakeServerWith({});
+const instructionsIn = (answer: Said) => answer.result?.instructions;
+const toolsIn = (answer: Said) =>
+  (answer.result?.tools ?? []) as {
+    inputSchema: { properties?: object; required?: string[] };
+    name: string;
+  }[];
+const namesIn = (answer: Said) => toolsIn(answer).map((tool) => tool.name);
 
-const toolsIn = (answer: Record<string, unknown> | undefined) =>
-  (
-    (answer?.result as { tools?: { name: string }[] } | undefined)?.tools ?? []
-  ).map((tool) => tool.name);
+/** A folder of the test's own, the person's or one with no project. */
+const folder = Effect.flatMap(FileSystem.FileSystem, (fs) =>
+  Effect.flatMap(fs.makeTempDirectoryScoped(), (dir) => fs.realPath(dir))
+);
 
-describe("the relay of ultrapaint mcp (ADR 0003)", () => {
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "passes a stateless agent's calls to the project's server and its answers back",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { answers, handle } = yield* relayTo(() =>
-          Effect.succeed(target)
-        );
-        yield* handle(stateless(1, "tools/list"));
-        yield* handle(
-          stateless(2, "tools/call", {
-            arguments: { [FOLDER_ARG]: "/somewhere" },
-            name: "list_pages",
-          })
-        );
-        const [listed, called] = yield* answers;
-        assert.include(toolsIn(listed), "create_page");
-        // Each tool is given with the folder among its arguments, which the server never sees.
-        const { tools } = (listed?.result ?? { tools: [] }) as {
-          tools: { inputSchema: { required: string[] } }[];
-        };
-        for (const tool of tools) {
-          assert.include(tool.inputSchema.required, FOLDER_ARG);
-        }
-        assert.strictEqual(called?.id, 2);
-        assert.isUndefined(called?.error);
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    60_000
-  );
-
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "keeps an older revision's session from initialize to the calls after it",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { answers, handle } = yield* relayTo(() =>
-          Effect.succeed(target)
-        );
-        yield* handle(
-          line({
-            id: 1,
-            method: "initialize",
-            params: {
-              capabilities: {},
-              clientInfo: { name: "test", version: "1" },
-              protocolVersion: "2025-06-18",
-            },
-          })
-        );
-        yield* handle(line({ method: "notifications/initialized" }));
-        yield* handle(line({ id: 2, method: "tools/list" }));
-        const [initialized, listed] = yield* answers;
-        assert.strictEqual(
-          (initialized?.result as { protocolVersion?: string } | undefined)
-            ?.protocolVersion,
-          "2025-06-18"
-        );
-        assert.include(toolsIn(listed), "create_page");
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    60_000
-  );
-
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "looks for the server again when the address it knew answers no more",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        // A server that has gone: its port, closed by now.
-        const gone = yield* Effect.promise(
-          () =>
-            new Promise<number>((resolve) => {
-              const probe = createServer();
-              probe.listen(0, "127.0.0.1", () => {
-                const address = probe.address();
-                const port =
-                  address && typeof address === "object" ? address.port : 0;
-                probe.close(() => resolve(port));
-              });
-            })
-        );
-        const asked = yield* Ref.make<readonly boolean[]>([]);
-        const { answers, handle } = yield* relayTo((again) =>
-          Effect.as(
-            Ref.update(asked, (all) => [...all, again]),
-            again ? target : { ...target, url: `http://127.0.0.1:${gone}/mcp` }
-          )
-        );
-        yield* handle(stateless(1, "tools/list"));
-        assert.deepStrictEqual(yield* Ref.get(asked), [false, true]);
-        assert.include(toolsIn((yield* answers)[0]), "create_page");
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    60_000
-  );
-
-  // real clock: a server of the test's own, over a real socket.
-  it.live("passes a call on without the folder, which is the relay's", () =>
-    Effect.gen(function* () {
-      const server = yield* fakeServer;
-      const { handle } = yield* relayTo(() => Effect.succeed(server.target));
-      yield* handle(
-        stateless(1, "tools/call", {
-          arguments: { [FOLDER_ARG]: "/code/acme", page: "/pricing" },
-          name: "read_page",
-        })
-      );
-      const [sent] = server.sent() as {
-        jsonrpc?: string;
-        params: { arguments: unknown; name: string };
-      }[];
-      assert.deepStrictEqual(sent?.params.arguments, { page: "/pricing" });
-      assert.strictEqual(sent?.params.name, "read_page");
-      assert.strictEqual(sent?.jsonrpc, "2.0");
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("answers a request with why, when no server can be reached", () =>
-    Effect.gen(function* () {
-      const { answers, handle } = yield* relayTo(() =>
-        Effect.fail(
-          new RelayUnreachable({ message: "Ultrapaint isn't running" })
-        )
-      );
-      yield* handle(stateless(7, "tools/list"));
-      // A notification has nothing to answer with.
-      yield* handle(
-        line({ method: "notifications/cancelled", params: { requestId: 7 } })
-      );
-      assert.deepStrictEqual(yield* answers, [
-        {
-          error: { code: -32_603, message: "Ultrapaint isn't running" },
-          id: 7,
-          jsonrpc: "2.0",
-        },
-      ]);
-    })
+/** Leaves the tools a server listed last in a person's folder, as the relay and a server do. */
+const keepTools = Effect.fnUntraced(function* (home: string, kept: object) {
+  const fs = yield* FileSystem.FileSystem;
+  const dir = path.join(home, STATE_DIR_NAME);
+  yield* fs.makeDirectory(dir, { recursive: true });
+  yield* fs.writeFileString(
+    path.join(dir, KEPT_TOOLS_FILE),
+    JSON.stringify(kept)
   );
 });
 
-describe("before the project's server has started (ADR 0003)", () => {
-  /** A way to the server that is still starting until the test says it answers, or why not. */
-  const stillStarting = Effect.gen(function* () {
-    const started = yield* Deferred.make<McpTarget, RelayUnreachable>();
-    return { reach: () => Deferred.await(started), started };
-  });
-  const call = line({
-    id: 2,
-    method: "tools/call",
-    params: { arguments: { [FOLDER_ARG]: "/somewhere" }, name: "list_pages" },
-  });
+const keptTools = Effect.fnUntraced(function* (home: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return JSON.parse(
+    yield* fs.readFileString(path.join(home, STATE_DIR_NAME, KEPT_TOOLS_FILE))
+  ) as { instructions?: string; tools: unknown[] };
+});
 
-  // real clock: the answer is compared with the real server's, over a real socket.
-  it.live(
-    "answers initialize at once, as the project's server does",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { reach } = yield* stillStarting;
-        for (const revision of ["2025-06-18", "2025-11-25", "2024-11-05"]) {
-          const { answers, handle } = yield* relayTo(reach);
-          yield* handle(initialize(revision));
-          assert.deepStrictEqual(
-            (yield* answers)[0],
-            yield* askServer(target, initialize(revision))
+const OLD_TOOLS = {
+  tools: [{ inputSchema: { type: "object" }, name: "old_tool" }],
+};
+
+/** The test server, as the relay finds it, and what it answers to a message posted straight to it. */
+const theServer = Effect.gen(function* () {
+  const { home, port } = yield* TestEnv;
+  const fs = yield* FileSystem.FileSystem;
+  const token = (yield* fs.readFileString(path.join(home, "mcp-token"))).trim();
+  const origin = `http://127.0.0.1:${port}`;
+  return {
+    ask: (body: string) =>
+      Effect.promise(() =>
+        fetch(`${origin}/mcp`, {
+          body,
+          headers: {
+            accept: "application/json, text/event-stream",
+            "content-type": "application/json",
+            "x-ultrapaint-token": token,
+          },
+          method: "POST",
+        }).then((response) => response.json() as Promise<Said>)
+      ),
+    askStateless: askMcp(port, token),
+    home,
+    origin,
+    token,
+  };
+});
+
+/** A project whose state is the test server's, which runs for it. */
+const servedProject = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const server = yield* theServer;
+  const dir = yield* folder;
+  yield* fs.writeFileString(path.join(dir, "ultrapaint.config.json"), "{}");
+  yield* fs.symlink(server.home, path.join(dir, STATE_DIR_NAME));
+  return { dir, server };
+});
+
+/** A project none runs for, whose start leads to the test server once the test lets it (`open`). */
+const startedProject = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const server = yield* theServer;
+  const started = yield* fakeServer({ leadsTo: server.origin });
+  const { dir, state } = yield* project;
+  yield* fs.writeFileString(path.join(state, "mcp-token"), server.token);
+  return { dir, server, started };
+});
+
+describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
+  describe("in a project whose server runs", () => {
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "passes a stateless agent's calls to it and its answers back",
+      () =>
+        Effect.gen(function* () {
+          const { dir } = yield* servedProject;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          const listed = yield* mcp.ask(stateless(1, "tools/list"));
+          assert.include(namesIn(listed), "create_page");
+          // Each tool is given with the folder among its arguments, once.
+          for (const { inputSchema } of toolsIn(listed)) {
+            assert.strictEqual(
+              inputSchema.required?.filter((name) => name === FOLDER_ARG)
+                .length,
+              1
+            );
+            assert.property(inputSchema.properties, FOLDER_ARG);
+          }
+          const called = yield* mcp.ask(
+            stateless(2, "tools/call", {
+              arguments: { [FOLDER_ARG]: dir },
+              name: "list_pages",
+            })
           );
-        }
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
+          assert.isDefined(called.result);
+          assert.isUndefined(called.error);
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  // real clock: the answer is compared with the real server's, over a real socket.
-  it.live(
-    "answers server/discover at once, as the project's server does, and starts the server (ADR 0003)",
-    () =>
-      Effect.gen(function* () {
-        const { port } = yield* TestEnv;
-        const target = yield* theServer;
-        const { reach, started } = yield* stillStarting;
-        const reached = yield* Deferred.make<void>();
-        const { answers, handle } = yield* relayTo(() =>
-          Effect.andThen(Deferred.succeed(reached, undefined), reach())
-        );
-        yield* handle(stateless(1, "server/discover"));
-        const [discovered] = yield* answers;
-        const fromServer: unknown = yield* askMcp(
-          port,
-          target.token
-        )("server/discover");
-        assert.deepStrictEqual(discovered, fromServer);
-        const { result } = discovered as {
-          result: { capabilities: { extensions: object } };
-        };
-        assert.property(result.capabilities.extensions, SKILLS_EXTENSION);
-        // The server is started meanwhile, and the calls after it wait for it.
-        yield* Deferred.await(reached);
-        assert.isFalse(yield* Deferred.isDone(started));
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "passes the Skills extension's calls to it",
+      () =>
+        Effect.gen(function* () {
+          const { dir } = yield* servedProject;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          const { result } = yield* mcp.ask(stateless(2, "skills/list"));
+          const { skills } = result as { skills: { uri: string }[] };
+          assert.strictEqual(skills[0]?.uri, "skill://ultrapaint/SKILL.md");
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  // real clock: the server of the test's own, over a real socket.
-  it.live(
-    "passes the Skills extension's calls to the project's server (ADR 0003)",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { answers, handle } = yield* relayTo(() =>
-          Effect.succeed(target)
-        );
-        yield* handle(stateless(2, "skills/list"));
-        const [listed] = yield* answers;
-        const { result } = listed as { result: { skills: { uri: string }[] } };
-        assert.strictEqual(
-          result.skills[0]?.uri,
-          "skill://ultrapaint/SKILL.md"
-        );
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "keeps an older revision's session from initialize to the calls after it",
+      () =>
+        Effect.gen(function* () {
+          const { dir } = yield* servedProject;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          const answer = yield* mcp.ask(initialize());
+          assert.strictEqual(answer.result?.protocolVersion, "2025-06-18");
+          yield* mcp.send(initialized);
+          const listed = yield* mcp.ask(line({ id: 2, method: "tools/list" }));
+          assert.include(namesIn(listed), "create_page");
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  it("says the instructions a server left beside its tools", () => {
-    const answered = JSON.parse(answerInitialize(initialize(), "kept words"));
-    assert.strictEqual(answered.result.instructions, "kept words");
-    assert.strictEqual(
-      JSON.parse(answerInitialize(initialize(), undefined)).result.instructions,
-      MCP_INSTRUCTIONS
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "has it answer initialize itself, tells it the agent is ready, and starts none beside it",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: server.serve,
+          });
+          // The server's own answer, not the relay's.
+          assert.deepStrictEqual((yield* mcp.ask(initialize())).result, {});
+          yield* mcp.send(initialized);
+          yield* mcp.ask(call(2, {}));
+          assert.deepStrictEqual(
+            server.sent().map((message) => message.method),
+            ["initialize", "notifications/initialized", "tools/call"]
+          );
+          assert.strictEqual(server.starts(), 0);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "passes a call on without the folder, which is the relay's",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          yield* mcp.ask(
+            stateless(1, "tools/call", {
+              arguments: { [FOLDER_ARG]: dir, page: "/pricing" },
+              name: "read_page",
+            })
+          );
+          assert.deepInclude(server.sent()[0]?.params as object, {
+            arguments: { page: "/pricing" },
+            name: "read_page",
+          });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the servers answer it over sockets.
+    it.live(
+      "finds it again where it moved to, and tells it initialize there",
+      () =>
+        Effect.gen(function* () {
+          const first = yield* fakeServer();
+          const moved = yield* fakeServer();
+          const { dir, runs } = yield* project;
+          yield* runs(first.origin);
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          yield* mcp.ask(initialize());
+          yield* mcp.ask(call(2, {}));
+          yield* first.close;
+          yield* runs(moved.origin);
+          assert.deepStrictEqual((yield* mcp.ask(call(3, {}))).result, {});
+          assert.deepStrictEqual(
+            moved.sent().map((message) => message.method),
+            ["initialize", "notifications/initialized", "tools/call"]
+          );
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "opens a new session with one that forgot it, and the agent's calls go on",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          yield* mcp.ask(initialize());
+          yield* mcp.send(initialized);
+          yield* waitFor(Effect.sync(server.sent), (sent) => sent.length === 2);
+          server.forget();
+          const called = yield* mcp.ask(call(2, {}));
+          assert.deepStrictEqual(called.result, {});
+          assert.deepStrictEqual(
+            server.sent().map((message) => message.method),
+            [
+              "initialize",
+              "notifications/initialized",
+              "initialize",
+              "notifications/initialized",
+              "tools/call",
+            ]
+          );
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "passes a call it took once, and says it may be done when it goes before it answers",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer({ dropCalls: true });
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          const { error } = yield* mcp.ask(
+            stateless(1, "tools/call", { arguments: {}, name: "create_page" })
+          );
+          assert.include(error?.message, "may have been carried out");
+          assert.strictEqual(server.sent().length, 1);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "gives its answer to initialize alone when it is lost before it hears the agent is ready",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer({ dropNotifications: true });
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: server.serve,
+          });
+          yield* mcp.ask(initialize());
+          yield* mcp.end;
+          assert.deepStrictEqual(
+            mcp.said().map(({ id, result }) => ({ id, result })),
+            [{ id: 1, result: {} }]
+          );
+          assert.strictEqual(server.starts(), 0);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "answers initialize itself when its run file names one that is gone",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir, runs } = yield* project;
+          yield* runs(server.origin);
+          yield* server.close;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          assert.strictEqual(
+            instructionsIn(yield* mcp.ask(initialize())),
+            MCP_INSTRUCTIONS
+          );
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
     );
   });
 
-  // real clock: a server of the test's own, over a real socket.
-  it.live(
-    "has the first call wait for the server, which is told initialize before it",
-    () =>
-      Effect.gen(function* () {
-        const server = yield* fakeServer;
-        const { reach, started } = yield* stillStarting;
-        const { answers, handle } = yield* relayTo(reach);
-        yield* handle(initialize());
-        yield* handle(line({ method: "notifications/initialized" }));
-        const calling = yield* Effect.forkChild(handle(call));
-        yield* Deferred.succeed(started, server.target);
-        yield* Fiber.join(calling);
-        const [initialized, called] = yield* answers;
-        assert.isDefined(initialized?.result);
-        assert.deepStrictEqual(called, { id: 2, jsonrpc: "2.0", result: {} });
-        assert.deepStrictEqual(
-          server.sent().map((message) => message.method),
-          ["initialize", "notifications/initialized", "tools/call"]
-        );
-      }).pipe(Effect.scoped)
-  );
+  describe("before the project's server has started", () => {
+    // real clock: the relay is a process, and its answer is compared with a real server's.
+    it.live(
+      "answers initialize at once, as that server does",
+      () =>
+        Effect.gen(function* () {
+          const { dir, server, started } = yield* startedProject;
+          const home = yield* folder;
+          for (const revision of ["2025-06-18", "2025-11-25", "2024-11-05"]) {
+            const mcp = yield* startRelay({
+              cwd: dir,
+              home,
+              serve: started.serve,
+            });
+            assert.deepStrictEqual(
+              yield* mcp.ask(initialize(revision)),
+              yield* server.ask(initialize(revision))
+            );
+          }
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "offers the tools a server listed last, and says when the server's own differ",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { reach, started } = yield* stillStarting;
-        const kept = {
-          tools: [{ inputSchema: { type: "object" }, name: "old_tool" }],
-        };
-        const {
-          answers,
-          handle,
-          listChanged,
-          listed: keptAfter,
-        } = yield* relayTo(reach, { kept });
-        yield* handle(initialize());
-        yield* handle(line({ id: 2, method: "tools/list" }));
-        const [, listed] = yield* answers;
-        assert.deepStrictEqual(listed?.result, withFolder(kept));
-        yield* Deferred.succeed(started, target);
-        yield* listChanged;
-        yield* handle(line({ id: 3, method: "tools/list" }));
-        assert.include(toolsIn((yield* answers).at(-1)), "create_page");
-        // The server's list is kept with what that server said at initialize.
-        const [keptNow] = yield* keptAfter;
-        assert.strictEqual(keptNow?.instructions, MCP_INSTRUCTIONS);
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
+    // real clock: the relay is a process, and its answer is compared with a real server's.
+    it.live(
+      "answers server/discover at once, as that server does, and starts it",
+      () =>
+        Effect.gen(function* () {
+          const { dir, server, started } = yield* startedProject;
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: started.serve,
+          });
+          const discovered = yield* mcp.ask(stateless(1, "server/discover"));
+          const fromServer = yield* server.askStateless("server/discover");
+          assert.deepStrictEqual(discovered, fromServer as Said);
+          const capabilities = discovered.result?.capabilities as
+            | { extensions?: object }
+            | undefined;
+          assert.property(capabilities?.extensions, SKILLS_EXTENSION);
+          yield* waitFor(Effect.sync(started.starts), (starts) => starts === 1);
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "says nothing changed when the server lists the tools that were kept",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { reach, started } = yield* stillStarting;
-        const { home } = yield* TestEnv;
-        const fs = yield* FileSystem.FileSystem;
-        // The server keeps its own list as it starts: the one the relay is about to be given.
-        const kept = JSON.parse(
-          yield* waitFor(
+    // real clock: the relay is a process, and starts another.
+    it.live(
+      "says the instructions a server left beside its tools",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir } = yield* project;
+          const home = yield* folder;
+          yield* keepTools(home, { ...OLD_TOOLS, instructions: "kept words" });
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home,
+            serve: server.serve,
+          });
+          assert.strictEqual(
+            instructionsIn(yield* mcp.ask(initialize())),
+            "kept words"
+          );
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and starts another.
+    it.live(
+      "has the first call wait for it; it is started once, and told initialize before the call",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          const { dir } = yield* project;
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: server.serve,
+          });
+          yield* mcp.ask(initialize());
+          yield* mcp.send(initialized);
+          const first = yield* Effect.forkChild(mcp.ask(call(2, {})));
+          yield* server.open;
+          assert.deepStrictEqual((yield* Fiber.join(first)).result, {});
+          assert.deepStrictEqual((yield* mcp.ask(call(3, {}))).result, {});
+          assert.deepStrictEqual(
+            server.sent().map((message) => message.method),
+            [
+              "initialize",
+              "notifications/initialized",
+              "tools/call",
+              "tools/call",
+            ]
+          );
+          assert.strictEqual(server.starts(), 1);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "offers a stateless agent the tools kept, as its revision has them, and says when its own differ",
+      () =>
+        Effect.gen(function* () {
+          const { dir, server, started } = yield* startedProject;
+          const home = yield* folder;
+          yield* keepTools(home, OLD_TOOLS);
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home,
+            serve: started.serve,
+          });
+          yield* mcp.ask(stateless(1, "server/discover"));
+          const before = yield* mcp.ask(stateless(2, "tools/list"));
+          assert.deepStrictEqual(namesIn(before), ["old_tool"]);
+          const own = yield* server.askStateless("tools/list");
+          assert.sameMembers(
+            Object.keys(before.result ?? {}),
+            Object.keys(own.result ?? {})
+          );
+          yield* started.open;
+          yield* mcp.saidThat((message) => message.method === LIST_CHANGED);
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "offers the tools a server listed last, and says when its own differ",
+      () =>
+        Effect.gen(function* () {
+          const { dir, started } = yield* startedProject;
+          const home = yield* folder;
+          yield* keepTools(home, OLD_TOOLS);
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home,
+            serve: started.serve,
+          });
+          yield* mcp.ask(initialize());
+          const before = yield* mcp.ask(line({ id: 2, method: "tools/list" }));
+          assert.deepStrictEqual(namesIn(before), ["old_tool"]);
+          assert.deepStrictEqual(toolsIn(before)[0]?.inputSchema.required, [
+            FOLDER_ARG,
+          ]);
+          yield* started.open;
+          yield* mcp.saidThat((message) => message.method === LIST_CHANGED);
+          const after = yield* mcp.ask(line({ id: 3, method: "tools/list" }));
+          assert.include(namesIn(after), "create_page");
+          // The server's list is kept with what that server said at initialize.
+          assert.strictEqual(
+            (yield* keptTools(home)).instructions,
+            MCP_INSTRUCTIONS
+          );
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "says nothing changed when it lists the tools that were kept",
+      () =>
+        Effect.gen(function* () {
+          const { dir, server, started } = yield* startedProject;
+          const fs = yield* FileSystem.FileSystem;
+          // The server keeps its own list as it starts.
+          const kept = yield* waitFor(
             fs
-              .readFileString(path.join(home, KEPT_TOOLS_FILE))
+              .readFileString(path.join(server.home, KEPT_TOOLS_FILE))
               .pipe(Effect.orElseSucceed(() => "")),
             (text) => text !== ""
-          )
-        ) as KeptTools;
-        const { answers, handle, listedOnce } = yield* relayTo(reach, {
-          kept,
-        });
-        yield* handle(initialize());
-        yield* handle(line({ id: 2, method: "tools/list" }));
-        yield* Deferred.succeed(started, target);
-        yield* listedOnce;
-        // A call to the server after it, which the notification would have come before.
-        yield* handle(line({ id: 3, method: "tools/list" }));
-        assert.notInclude(
-          (yield* answers).map((message) => message.method),
-          "notifications/tools/list_changed"
-        );
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-
-  // real clock: the relay over a real socket to a real server.
-  it.live(
-    "with no tools kept, has tools/list wait for the server",
-    () =>
-      Effect.gen(function* () {
-        const target = yield* theServer;
-        const { reach, started } = yield* stillStarting;
-        const { answers, handle } = yield* relayTo(reach);
-        yield* handle(initialize());
-        const listing = yield* Effect.forkChild(
-          handle(line({ id: 2, method: "tools/list" }))
-        );
-        yield* Deferred.succeed(started, target);
-        yield* Fiber.join(listing);
-        assert.include(toolsIn((yield* answers)[1]), "create_page");
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-});
-
-describe("a project whose server already runs (ADR 0003)", () => {
-  // real clock: a server of the test's own, over a real socket.
-  it.live(
-    "has it answer initialize, and the calls after it go in that session",
-    () =>
-      Effect.gen(function* () {
-        const server = yield* fakeServer;
-        const { answers, handle } = yield* relayTo({
-          reach: () => Effect.succeed(server.target),
-          running: Effect.succeedSome(server.target),
-        });
-        yield* handle(initialize());
-        yield* handle(line({ method: "notifications/initialized" }));
-        yield* handle(
-          line({
-            id: 2,
-            method: "tools/call",
-            params: { arguments: {}, name: "list_pages" },
-          })
-        );
-        // The server's own answer, not the relay's.
-        assert.deepStrictEqual((yield* answers)[0], {
-          id: 1,
-          jsonrpc: "2.0",
-          result: {},
-        });
-        assert.deepStrictEqual(
-          server.sent().map((message) => message.method),
-          ["initialize", "notifications/initialized", "tools/call"]
-        );
-      }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-
-  // real clock: a server of the test's own, over a real socket.
-  it.live(
-    "gives its answer alone when it is lost before it hears the agent is ready",
-    () =>
-      Effect.gen(function* () {
-        const server = yield* fakeServerWith({ dropNotifications: true });
-        const reached = yield* Ref.make(0);
-        const { answers, handle } = yield* relayTo({
-          reach: () =>
-            Effect.as(
-              Ref.update(reached, (n) => n + 1),
-              server.target
-            ),
-          running: Effect.succeedSome(server.target),
-        });
-        yield* handle(initialize());
-        assert.deepStrictEqual(yield* answers, [
-          { id: 1, jsonrpc: "2.0", result: {} },
-        ]);
-        // Nothing was started for it: the next call finds the server again.
-        assert.strictEqual(yield* Ref.get(reached), 0);
-      }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-
-  // real clock: a server of the test's own, over a real socket.
-  it.live(
-    "answers initialize itself when the one running answers no more",
-    () =>
-      Effect.gen(function* () {
-        const server = yield* fakeServer;
-        const { answers, handle } = yield* relayTo({
-          reach: () => Effect.succeed(server.target),
-          // A run file still naming a server that has gone: nothing listens on port 9.
-          running: Effect.succeedSome({
-            token: "t",
-            url: "http://127.0.0.1:9/mcp",
-          }),
-        });
-        yield* handle(initialize());
-        const [initialized] = yield* answers;
-        assert.strictEqual(
-          (initialized?.result as { instructions?: string } | undefined)
-            ?.instructions,
-          MCP_INSTRUCTIONS
-        );
-      }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-});
-
-describe("an event stream's messages", () => {
-  it.effect(
-    "are each event's data, its lines joined, the last one kept at the end",
-    () =>
-      Effect.gen(function* () {
-        const messages = yield* eventMessages(
-          Stream.make(
-            'event: message\ndata: {"id":1}\n\n',
-            ': a comment\ndata: {"id":\ndata: 2}\n\n',
-            'data: {"id":3}'
-          )
-        ).pipe(Stream.runCollect);
-        assert.deepStrictEqual(messages, [
-          '{"id":1}',
-          '{"id":\n2}',
-          '{"id":3}',
-        ]);
-      })
-  );
-});
-
-describe("a call that names its project by a link (ADR 0003)", () => {
-  it("is to the project the link's folder is, wherever among its arguments the link is", () => {
-    const link =
-      "http://127.0.0.1:41234/?project=%2Fhome%2Fu%2Facme&route=/pricing&node=c_1";
-    assert.strictEqual(
-      linkedProject({
-        method: "tools/call",
-        params: {
-          arguments: { operations: [{ node: link, type: "set" }] },
-          name: "apply_operations",
-        },
-      }),
-      "/home/u/acme"
+          );
+          const home = yield* folder;
+          const { tools } = JSON.parse(kept) as { tools: unknown[] };
+          yield* keepTools(home, { tools });
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home,
+            serve: started.serve,
+          });
+          yield* mcp.ask(initialize());
+          yield* mcp.ask(line({ id: 2, method: "tools/list" }));
+          yield* started.open;
+          // The relay's own list came: it keeps it, with the server's instructions, and compares it.
+          yield* waitFor(
+            keptTools(home),
+            (now) => now.instructions !== undefined
+          );
+          yield* mcp.ask(line({ id: 3, method: "tools/list" }));
+          yield* mcp.end;
+          assert.notInclude(
+            mcp.said().map((message) => message.method),
+            LIST_CHANGED
+          );
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
     );
-    assert.isUndefined(
-      linkedProject({
-        method: "tools/call",
-        params: { arguments: { page: "/pricing" }, name: "read_page" },
-      })
+
+    // real clock: the relay is a process, and the server answers it over a socket.
+    it.live(
+      "with no tools kept, has tools/list wait for it",
+      () =>
+        Effect.gen(function* () {
+          const { dir, started } = yield* startedProject;
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: started.serve,
+          });
+          yield* mcp.ask(initialize());
+          const listing = yield* Effect.forkChild(
+            mcp.ask(line({ id: 2, method: "tools/list" }))
+          );
+          yield* started.open;
+          assert.include(namesIn(yield* Fiber.join(listing)), "create_page");
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
     );
   });
 
-  it.effect("with no project to send it to, is answered here, saying why", () =>
-    Effect.gen(function* () {
-      const why = "No Ultrapaint project in /somewhere";
-      const { answers, handle } = yield* relayTo(neverReached, {
-        locate: () => Effect.fail(new RelayNoProject({ message: why })),
+  describe("with a server that does not start", () => {
+    // real clock: the relay is a process, and starts another.
+    it.live(
+      "says why on the first call, by the end of the log it keeps in the project's state, and starts it anew on the next",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const { dir, state } = yield* project;
+          const counted = path.join(dir, "starts");
+          const starts = Effect.map(
+            fs.readFileString(counted),
+            (text) => text.split("\n").length - 1
+          );
+          const mcp = yield* startRelay({
+            cwd: dir,
+            home: yield* folder,
+            serve: [
+              "/bin/sh",
+              "-c",
+              `echo >> '${counted}'; echo 'port taken' >&2; exit 1`,
+            ],
+          });
+          assert.isDefined((yield* mcp.ask(initialize())).result);
+          const { error } = yield* mcp.ask(call(2, {}));
+          assert.include(error?.message, "did not start");
+          assert.include(error?.message, "port taken");
+          assert.strictEqual(
+            yield* fs.readFileString(path.join(state, "mcp-server.log")),
+            "port taken\n"
+          );
+          // The start begun at initialize is the one the first call was told of.
+          assert.strictEqual(yield* starts, 1);
+          yield* mcp.ask(call(3, {}));
+          assert.strictEqual(yield* starts, 2);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process.
+    it.live(
+      "for want of a way to start one, says to open the project, and says nothing to a notification",
+      () =>
+        Effect.gen(function* () {
+          const { dir } = yield* project;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          yield* mcp.send(
+            line({
+              method: "notifications/cancelled",
+              params: { requestId: 7 },
+            })
+          );
+          const { error } = yield* mcp.ask(stateless(7, "tools/list"));
+          assert.strictEqual(error?.code, -32_603);
+          assert.include(error?.message, `isn't running for ${dir}`);
+          yield* mcp.end;
+          assert.strictEqual(mcp.said().length, 1);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+  });
+
+  describe("told the folder a tool is called from", () => {
+    /** Two projects with a server each, and the relay started in neither. */
+    const twoProjects = Effect.gen(function* () {
+      const [acme, shop] = [yield* project, yield* project];
+      const [atAcme, atShop] = [yield* fakeServer(), yield* fakeServer()];
+      yield* acme.runs(atAcme.origin);
+      yield* shop.runs(atShop.origin);
+      const elsewhere = yield* folder;
+      const mcp = yield* startRelay({ cwd: elsewhere, home: yield* folder });
+      const calls = () => ({
+        acme: atAcme.sent().length,
+        shop: atShop.sent().length,
       });
-      yield* handle(
-        line({
-          id: 1,
-          method: "initialize",
-          params: { protocolVersion: "2025-11-25" },
-        })
-      );
-      yield* handle(line({ id: 2, method: "tools/call" }));
-      const [initialized, called] = yield* answers;
-      assert.strictEqual(
-        (initialized?.result as { instructions?: string } | undefined)
-          ?.instructions,
-        why
-      );
-      assert.deepStrictEqual(called?.error, { code: -32_601, message: why });
-    })
-  );
-});
-
-describe("the folder a tool is called from (ADR 0003)", () => {
-  const projects: Record<string, string> = {
-    "/code/acme": "/code/acme",
-    "/code/acme/web": "/code/acme",
-    "/code/shop": "/code/shop",
-  };
-  const route = () =>
-    makeRouting({
-      isAbsolute: (folder) => folder.startsWith("/"),
-      projectAt: (folder) =>
-        Effect.succeed(Option.fromNullishOr(projects[folder])),
-      started: "/home/u",
+      return { acme, calls, elsewhere, mcp, shop };
     });
-  const call = (args: Record<string, unknown>) => ({
-    method: "tools/call",
-    params: { arguments: args, name: "read_page" },
-  });
-  const link =
-    "http://127.0.0.1:41234/?project=%2Fcode%2Fshop&route=/pricing&node=c_1";
+    const callIn = (id: number, args: Record<string, unknown>) =>
+      stateless(id, "tools/call", { arguments: args, name: "read_page" });
 
-  it("is given to every tool, once, as one the agent must say", () => {
-    const listed = withFolder({
-      tools: [
-        { inputSchema: { type: "object" }, name: "list_pages" },
-        {
-          inputSchema: {
-            properties: { page: { type: "string" } },
-            required: ["page"],
-            type: "object",
-          },
-          name: "read_page",
-        },
-      ],
-    }) as { tools: { inputSchema: { required: string[] } }[] };
-    assert.deepStrictEqual(
-      listed.tools.map((tool) => tool.inputSchema.required),
-      [[FOLDER_ARG], ["page", FOLDER_ARG]]
+    // real clock: the relay is a process, and the servers answer it over sockets.
+    it.live(
+      "calls the project whose configuration is found from it upwards",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const { acme, calls, mcp, shop } = yield* twoProjects;
+          const inside = path.join(acme.dir, "web");
+          yield* fs.makeDirectory(inside);
+          yield* mcp.ask(callIn(1, { [FOLDER_ARG]: inside }));
+          assert.deepStrictEqual(calls(), { acme: 1, shop: 0 });
+          yield* mcp.ask(callIn(2, { [FOLDER_ARG]: shop.dir }));
+          assert.deepStrictEqual(calls(), { acme: 1, shop: 1 });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
     );
-    assert.deepStrictEqual(withFolder(listed), listed);
+
+    // real clock: the relay is a process, and the servers answer it over sockets.
+    it.live(
+      "keeps a session with each project's server",
+      () =>
+        Effect.gen(function* () {
+          const { acme, calls, mcp, shop } = yield* twoProjects;
+          yield* mcp.ask(initialize());
+          for (const [i, { dir }] of [acme, shop, acme, shop].entries()) {
+            const called = yield* mcp.ask(call(i + 2, { [FOLDER_ARG]: dir }));
+            assert.deepStrictEqual(called.result, {});
+          }
+          // `initialize` and `notifications/initialized` once each, then its calls.
+          assert.deepStrictEqual(calls(), { acme: 4, shop: 4 });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and the servers answer it over sockets.
+    it.live(
+      "calls the project a link among the arguments names, then and after it from that folder, and not from another",
+      () =>
+        Effect.gen(function* () {
+          const { acme, calls, elsewhere, mcp, shop } = yield* twoProjects;
+          const link = `http://127.0.0.1:41234/?project=${encodeURIComponent(shop.dir)}&route=/pricing&node=c_1`;
+          yield* mcp.ask(
+            callIn(1, {
+              [FOLDER_ARG]: elsewhere,
+              operations: [{ node: link, type: "set" }],
+            })
+          );
+          assert.deepStrictEqual(calls(), { acme: 0, shop: 1 });
+          yield* mcp.ask(callIn(2, { [FOLDER_ARG]: elsewhere }));
+          assert.deepStrictEqual(calls(), { acme: 0, shop: 2 });
+          yield* mcp.ask(callIn(3, { [FOLDER_ARG]: acme.dir }));
+          assert.deepStrictEqual(calls(), { acme: 1, shop: 2 });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process.
+    it.live(
+      "says why when it has no project, or is not absolute, and takes its own with none",
+      () =>
+        Effect.gen(function* () {
+          const { elsewhere, mcp } = yield* twoProjects;
+          const none = yield* folder;
+          const why = (answer: Said) => answer.error?.message;
+          assert.include(
+            why(yield* mcp.ask(callIn(1, { [FOLDER_ARG]: none }))),
+            `No Ultrapaint project in ${none}`
+          );
+          assert.include(
+            why(yield* mcp.ask(callIn(2, { [FOLDER_ARG]: "." }))),
+            "absolute path"
+          );
+          assert.include(why(yield* mcp.ask(callIn(3, {}))), elsewhere);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
   });
 
-  it.effect(
-    "says the project, by the configuration found from it upwards",
-    () =>
-      Effect.gen(function* () {
-        const to = route();
-        assert.strictEqual(
-          yield* to(call({ [FOLDER_ARG]: "/code/acme/web" })),
-          "/code/acme"
-        );
-        assert.strictEqual(
-          yield* to(call({ [FOLDER_ARG]: "/code/shop" })),
-          "/code/shop"
-        );
-      })
-  );
+  describe("in a folder with no project", () => {
+    /** The relay started in one, and what it says of it. */
+    const without = Effect.fnUntraced(function* (kept?: object) {
+      const cwd = yield* folder;
+      const home = yield* folder;
+      if (kept) {
+        yield* keepTools(home, kept);
+      }
+      return {
+        mcp: yield* startRelay({ cwd, home }),
+        why: `No Ultrapaint project in ${cwd}`,
+      };
+    });
 
-  it.effect(
-    "keeps a link's project for the calls from that folder after it, and not for another folder's",
-    () =>
-      Effect.gen(function* () {
-        const to = route();
-        assert.strictEqual(
-          yield* to(call({ [FOLDER_ARG]: "/notes", node: link })),
-          "/code/shop"
-        );
-        assert.strictEqual(
-          yield* to(call({ [FOLDER_ARG]: "/notes" })),
-          "/code/shop"
-        );
-        assert.strictEqual(
-          yield* to(call({ [FOLDER_ARG]: "/code/acme" })),
-          "/code/acme"
-        );
-      })
-  );
+    // real clock: the relay is a process.
+    it.live(
+      "connects, says why, and offers the tools a server listed last, so a pasted link can be used",
+      () =>
+        Effect.gen(function* () {
+          const { mcp, why } = yield* without(OLD_TOOLS);
+          const { result } = yield* mcp.ask(initialize("2025-11-25"));
+          assert.strictEqual(result?.protocolVersion, "2025-11-25");
+          assert.include(result?.instructions as string, why);
+          assert.deepStrictEqual(result?.capabilities, {
+            extensions: SKILLS_CAPABILITY,
+            resources: {},
+            tools: {},
+          });
+          yield* mcp.send(initialized);
+          const listed = yield* mcp.ask(line({ id: 2, method: "tools/list" }));
+          assert.deepStrictEqual(namesIn(listed), ["old_tool"]);
+          const { error } = yield* mcp.ask(call(3, {}));
+          assert.strictEqual(error?.code, -32_601);
+          assert.include(error?.message, why);
+          // The notification was answered with nothing.
+          yield* mcp.end;
+          assert.strictEqual(mcp.said().length, 3);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
 
-  it.effect(
-    "with none, is the command's own, and a folder without a project, or not absolute, is said why",
+    // real clock: the relay is a process.
+    it.live(
+      "offers no tools before any server listed them",
+      () =>
+        Effect.gen(function* () {
+          const { mcp } = yield* without();
+          const { result } = yield* mcp.ask(
+            line({ id: 2, method: "tools/list" })
+          );
+          assert.deepStrictEqual(result, { tools: [] });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process.
+    it.live(
+      "finds the tools kept in the person's folder where the app moved it",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const home = yield* folder;
+          const moved = yield* folder;
+          const location = userFolderLocationFile({
+            env: {},
+            home,
+            platform: process.platform,
+          });
+          yield* fs.makeDirectory(path.dirname(location), { recursive: true });
+          yield* fs.writeFileString(
+            location,
+            JSON.stringify({ userDirIn: moved, version: 1 })
+          );
+          yield* keepTools(moved, OLD_TOOLS);
+          const mcp = yield* startRelay({
+            cwd: yield* folder,
+            home,
+            tellsUserDir: false,
+          });
+          const listed = yield* mcp.ask(line({ id: 1, method: "tools/list" }));
+          assert.deepStrictEqual(namesIn(listed), ["old_tool"]);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process.
+    it.live(
+      "answers server/discover with the revisions it speaks and the Skills extension",
+      () =>
+        Effect.gen(function* () {
+          const { mcp, why } = yield* without();
+          const { result } = yield* mcp.ask(stateless(1, "server/discover"));
+          assert.deepStrictEqual(result?.supportedVersions, [
+            "2026-07-28",
+            "2025-11-25",
+            "2025-06-18",
+          ]);
+          assert.deepStrictEqual(result?.capabilities, {
+            extensions: SKILLS_CAPABILITY,
+            resources: {},
+          });
+          assert.include(result?.instructions as string, why);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    /** A result without who answered it: the command names its build, a server the editor. */
+    const withoutMeta = (result: Record<string, unknown> | undefined) => {
+      const { _meta, ...rest } = result ?? {};
+      return rest;
+    };
+
+    // real clock: the relay is a process, and its answers are compared with a real server's.
+    it.live(
+      "gives the design skill from its own build, as a project's server gives it",
+      () =>
+        Effect.gen(function* () {
+          const { client, settings } = yield* TestEnv;
+          yield* client["settings.set"](settings);
+          const { askStateless } = yield* theServer;
+          const { mcp } = yield* without();
+          const { files } = designSkillOf(readSkillSource(checkoutSkill()));
+          const asked: readonly (readonly [
+            string,
+            Record<string, unknown>?,
+          ])[] = [
+            ["skills/list"],
+            ["skills/get", { uri: "skill://ultrapaint/SKILL.md" }],
+            ["resources/list"],
+            ["resources/directory/read", { uri: "skill://ultrapaint" }],
+            [
+              "resources/directory/read",
+              { uri: "skill://ultrapaint/references" },
+            ],
+            ...Object.keys(files).map(
+              (file) =>
+                [
+                  "resources/read",
+                  { uri: `skill://ultrapaint/${file}` },
+                ] as const
+            ),
+          ];
+          for (const [i, [method, params]] of asked.entries()) {
+            const own = yield* mcp.ask(stateless(i + 1, method, params));
+            const server = yield* askStateless(method, params);
+            assert.deepStrictEqual(
+              withoutMeta(own.result),
+              withoutMeta(server.result),
+              `${method} ${JSON.stringify(params ?? {})}`
+            );
+          }
+          // Another skill is unknown here as it is to a server.
+          const unknown = { uri: "skill://elsewhere/SKILL.md" };
+          assert.deepStrictEqual(
+            (yield* mcp.ask(stateless(900, "skills/get", unknown))).error,
+            (yield* askStateless("skills/get", unknown)).error
+          );
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process.
+    it.live(
+      "gives the design skill to a session's revision without what the stateless one adds",
+      () =>
+        Effect.gen(function* () {
+          const { mcp } = yield* without();
+          const inStateless = yield* mcp.ask(stateless(1, "skills/list"));
+          const inSession = yield* mcp.ask(
+            line({ id: 2, method: "skills/list" })
+          );
+          assert.deepStrictEqual(inSession.result, {
+            skills: inStateless.result?.skills,
+          });
+          const templates = yield* mcp.ask(
+            line({ id: 3, method: "resources/templates/list" })
+          );
+          assert.deepStrictEqual(templates.result, { resourceTemplates: [] });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+  });
+
+  // real clock: the relay is a process.
+  it.live(
+    "answers a ping itself, and says of a line that is no message that it is none",
     () =>
       Effect.gen(function* () {
-        const to = route();
-        const failed = (message: Record<string, unknown>) =>
-          Effect.map(Effect.flip(to(message)), (error) => error.message);
-        assert.include(yield* failed({ method: "tools/list" }), "/home/u");
-        assert.include(
-          yield* failed(call({ [FOLDER_ARG]: "/notes" })),
-          "No Ultrapaint project in /notes"
-        );
-        assert.include(
-          yield* failed(call({ [FOLDER_ARG]: "." })),
-          "absolute path"
-        );
-      })
+        const mcp = yield* startRelay({
+          cwd: yield* folder,
+          home: yield* folder,
+        });
+        const pong = yield* mcp.ask(line({ id: 1, method: "ping" }));
+        assert.deepStrictEqual(pong.result, {});
+        yield* mcp.send("no message");
+        const { error } = yield* mcp.saidThat((said) => said.id === null);
+        assert.strictEqual(error?.code, -32_700);
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+    REAL_CLOCK_TIMEOUT_MS
   );
 });
+
+describe.skipIf(relay === undefined)(
+  "where ultrapaint check finds a project's server (ADR 0017)",
+  () => {
+    // real clock: the relay is a process, and asks the server over a socket if it is this run's.
+    it.live(
+      "is the one running for it, an editor's, and none is started beside it",
+      () =>
+        Effect.gen(function* () {
+          const { dir, server } = yield* servedProject;
+          const started = yield* fakeServer();
+          const located = yield* locateWithRelay(dir, {
+            cwd: dir,
+            home: yield* folder,
+            serve: started.serve,
+          });
+          assert.deepStrictEqual(located, {
+            token: server.token,
+            url: `${server.origin}/mcp`,
+          });
+          assert.strictEqual(started.starts(), 0);
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and starts another.
+    it.live(
+      "is one started for it when none runs",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* fakeServer();
+          yield* server.open;
+          const { dir } = yield* project;
+          const located = yield* locateWithRelay(dir, {
+            cwd: dir,
+            home: yield* folder,
+            serve: server.serve,
+          });
+          assert.deepStrictEqual(located, {
+            token: TOKEN,
+            url: `${server.origin}/mcp`,
+          });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+  }
+);
 
 describe("a server as it starts (ADR 0003)", () => {
   // real clock: the list is asked of the real server once it answers.
@@ -850,278 +1024,6 @@ describe("a server as it starts (ADR 0003)", () => {
         // What it says at initialize, which the command says before a server has started.
         assert.strictEqual(file.instructions, MCP_INSTRUCTIONS);
       }).pipe(Effect.provide(TestServer), Effect.scoped),
-    60_000
-  );
-});
-
-describe("a server the relay starts (ADR 0003)", () => {
-  /** A project whose server, when started, counts its start and runs `then`. */
-  const projectStarting = (then: (dir: string) => string) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      const stateDir = path.join(dir, ".ultrapaint");
-      yield* fs.makeDirectory(stateDir, { recursive: true });
-      yield* fs.writeFileString(path.join(stateDir, "mcp-token"), "t");
-      const counted = path.join(dir, "starts");
-      const locate = yield* makeLocator(
-        { dir, stateDir },
-        Option.some(
-          JSON.stringify(["/bin/sh", "-c", `echo >> ${counted}; ${then(dir)}`])
-        )
-      );
-      const starts = Effect.map(
-        fs.readFileString(counted).pipe(Effect.orElseSucceed(() => "")),
-        (text) => text.split("\n").length - 1
-      );
-      return { locate, starts };
-    });
-  const callOf = (id: number) =>
-    line({
-      id,
-      method: "tools/call",
-      params: { arguments: { [FOLDER_ARG]: "/code/acme" }, name: "list_pages" },
-    });
-
-  // real clock: a server of the test's own, over a real socket, started as a child process.
-  it.live(
-    "is started once, on initialize, and every call after it reaches that one",
-    () =>
-      Effect.gen(function* () {
-        const server = yield* fakeServer;
-        // It says where it listens, and stays a moment, as a server does until its stdin closes.
-        const { locate, starts } = yield* projectStarting(
-          () => `echo '{"url":"${server.origin}"}'; sleep 5`
-        );
-        const { answers, handle } = yield* relayTo(locate);
-        yield* handle(initialize());
-        yield* handle(callOf(2));
-        yield* handle(callOf(3));
-        assert.deepStrictEqual(
-          (yield* answers).slice(1).map((answer) => answer.result),
-          [{}, {}]
-        );
-        assert.strictEqual(yield* starts, 1);
-      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
     REAL_CLOCK_TIMEOUT_MS
   );
-
-  it.effect(
-    "that does not start is said on the first call with its log's end, and started anew by the next",
-    () =>
-      Effect.gen(function* () {
-        const { locate, starts } = yield* projectStarting(
-          () => "echo 'port taken' >&2; exit 1"
-        );
-        const { answers, handle } = yield* relayTo(locate);
-        yield* handle(initialize());
-        yield* handle(callOf(2));
-        const [initialized, called] = yield* answers;
-        assert.isDefined(initialized?.result);
-        assert.include(
-          (called?.error as { message: string } | undefined)?.message,
-          "port taken"
-        );
-        // The start begun at initialize is the one the first call was told of.
-        assert.strictEqual(yield* starts, 1);
-        yield* handle(callOf(3));
-        assert.strictEqual(yield* starts, 2);
-      }).pipe(Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-
-  it.effect(
-    "writes its log to the project's state, not the relay's stderr, which over SSH is the session's, and a server that does not start is said with its log's end",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const dir = yield* fs.makeTempDirectoryScoped();
-        const stateDir = path.join(dir, ".ultrapaint");
-        // A "server" that says why it cannot start, and ends.
-        const locate = yield* makeLocator(
-          { dir, stateDir },
-          Option.some(
-            JSON.stringify(["/bin/sh", "-c", "echo 'port taken' >&2; exit 1"])
-          )
-        );
-        // None runs for it, and asking which one runs starts none.
-        assert.isTrue(Option.isNone(yield* locate.running));
-        const failed = yield* Effect.flip(locate.reach(false));
-        assert.include(failed.message, "did not start");
-        assert.include(failed.message, "port taken");
-        assert.strictEqual(
-          (yield* fs.readFileString(
-            path.join(stateDir, "mcp-server.log")
-          )).trim(),
-          "port taken"
-        );
-      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped)
-  );
-});
-
-describe("the server a project's calls reach (ADR 0003)", () => {
-  // real clock: the run file's server is asked over a real socket whether it is this run's.
-  it.live(
-    "is the one running for it, an editor's, and none is started beside it",
-    () =>
-      Effect.gen(function* () {
-        const { home } = yield* TestEnv;
-        const fs = yield* FileSystem.FileSystem;
-        const dir = yield* fs.makeTempDirectoryScoped();
-        const started = path.join(dir, "started");
-        const locate = yield* makeLocator(
-          { dir, stateDir: home },
-          Option.some(JSON.stringify(["/bin/sh", "-c", `touch ${started}`]))
-        );
-        const server = yield* theServer;
-        assert.deepStrictEqual(yield* locate.running, Option.some(server));
-        assert.deepStrictEqual(yield* locate.reach(false), server);
-        assert.isFalse(yield* fs.exists(started));
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-});
-
-describe("in a folder with no project", () => {
-  const why = "No Ultrapaint project in /somewhere";
-  const answered = (request: Record<string, unknown>, tools?: KeptTools) =>
-    JSON.parse(
-      answerWithoutProject(line(request), why, tools, designSkill) ?? "{}"
-    );
-
-  it("connects, says why, and offers the tools a server listed last, so a pasted link can be used", () => {
-    const kept = { tools: [{ name: "read_page" }] };
-    const initialized = answered(
-      {
-        id: 1,
-        method: "initialize",
-        params: { protocolVersion: "2025-11-25" },
-      },
-      kept
-    );
-    assert.strictEqual(initialized.result.protocolVersion, "2025-11-25");
-    assert.strictEqual(initialized.result.instructions, why);
-    assert.deepStrictEqual(initialized.result.capabilities, {
-      extensions: SKILLS_CAPABILITY,
-      resources: {},
-      tools: {},
-    });
-    assert.deepStrictEqual(
-      answered({ id: 2, method: "tools/list" }, kept).result,
-      withFolder(kept)
-    );
-  });
-
-  it("offers no tools before any server listed them", () => {
-    assert.deepStrictEqual(answered({ id: 2, method: "tools/list" }).result, {
-      tools: [],
-    });
-  });
-
-  it("answers server/discover with the revisions it speaks and the Skills extension (ADR 0003)", () => {
-    const discovered = JSON.parse(
-      answerWithoutProject(
-        stateless(1, "server/discover"),
-        why,
-        undefined,
-        designSkill
-      ) ?? "{}"
-    );
-    assert.deepStrictEqual(discovered.result.supportedVersions, [
-      "2026-07-28",
-      "2025-11-25",
-      "2025-06-18",
-    ]);
-    assert.deepStrictEqual(discovered.result.capabilities, {
-      extensions: SKILLS_CAPABILITY,
-      resources: {},
-    });
-    assert.strictEqual(discovered.result.instructions, why);
-  });
-
-  /** The command's own answer to a stateless request, with no project. */
-  const fromBuild = (method: string, params?: Record<string, unknown>) =>
-    JSON.parse(
-      answerWithoutProject(
-        stateless(1, method, params),
-        why,
-        undefined,
-        designSkill
-      ) ?? "{}"
-    ) as { error?: unknown; result?: Record<string, unknown> };
-  /** A result without who answered it: the command names its build, a server the editor. */
-  const withoutMeta = (result: Record<string, unknown> | undefined) => {
-    const { _meta, ...rest } = result ?? {};
-    return rest;
-  };
-
-  // real clock: the answers are compared with the real server's, over a real socket.
-  it.live(
-    "gives the design skill from its own build, as a project's server gives it (ADR 0003)",
-    () =>
-      Effect.gen(function* () {
-        const { client, port, settings } = yield* TestEnv;
-        yield* client["settings.set"](settings);
-        const { token } = yield* client["mcp.connection"]();
-        const ask = askMcp(port, token);
-        const asked: readonly (readonly [string, Record<string, unknown>?])[] =
-          [
-            ["skills/list"],
-            ["skills/get", { uri: "skill://ultrapaint/SKILL.md" }],
-            ["resources/list"],
-            ["resources/directory/read", { uri: "skill://ultrapaint" }],
-            [
-              "resources/directory/read",
-              { uri: "skill://ultrapaint/references" },
-            ],
-            ...Object.keys(pinnedSkill.files).map(
-              (file) =>
-                [
-                  "resources/read",
-                  { uri: `skill://ultrapaint/${file}` },
-                ] as const
-            ),
-          ];
-        for (const [method, params] of asked) {
-          const server = yield* ask(method, params);
-          assert.deepStrictEqual(
-            withoutMeta(fromBuild(method, params).result),
-            withoutMeta(server.result),
-            `${method} ${JSON.stringify(params ?? {})}`
-          );
-        }
-        // Another skill is unknown here as it is to a server.
-        const unknown = { uri: "skill://elsewhere/SKILL.md" };
-        assert.deepStrictEqual(
-          fromBuild("skills/get", unknown).error,
-          (yield* ask("skills/get", unknown)).error
-        );
-      }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
-  );
-
-  it("gives the design skill to a session's revision without what the stateless one adds (ADR 0003)", () => {
-    assert.deepStrictEqual(answered({ id: 2, method: "skills/list" }).result, {
-      skills: fromBuild("skills/list").result?.skills,
-    });
-    assert.deepStrictEqual(
-      answered({ id: 3, method: "resources/templates/list" }).result,
-      { resourceTemplates: [] }
-    );
-  });
-
-  it("answers anything else with why, and a notification with nothing", () => {
-    assert.strictEqual(
-      answered({ id: 3, method: "tools/call" }).error.code,
-      -32_601
-    );
-    assert.isUndefined(
-      answerWithoutProject(
-        line({ method: "notifications/initialized" }),
-        why,
-        undefined,
-        designSkill
-      )
-    );
-  });
 });

@@ -46,6 +46,11 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { interfaceAddresses, isWildcard } from "../apps/server/src/config.ts";
 import { showEditor } from "../apps/server/src/open-editor.ts";
+import {
+  becomeRelay,
+  relayProgram,
+  startsRelay,
+} from "../apps/server/src/relay-program.ts";
 import { readPictureWindowLine } from "../packages/contracts/src/picture-window.ts";
 import {
   ANSWERS,
@@ -76,6 +81,7 @@ const skillFiles = [
 ];
 // Otherwise tsx reads the tsconfig of the repository the command is run in.
 const serverTsconfig = path.join(serverDir, "tsconfig.json");
+const relayDir = path.join(root, "apps", "relay");
 const webDir = path.join(root, "apps", "web");
 const webDist = path.join(webDir, "dist");
 // The server is TypeScript that imports workspace packages as TypeScript; tsx runs it as it is.
@@ -310,6 +316,7 @@ const newestUnder = (dir: string): number => {
     if (
       entry.name === "node_modules" ||
       entry.name === "dist" ||
+      entry.name === "target" ||
       entry.name.startsWith(".")
     ) {
       continue;
@@ -375,6 +382,36 @@ const ensureEditor = Effect.gen(function* () {
   if (Number(code) !== 0) {
     return yield* Effect.die(new Error("the editor could not be built"));
   }
+});
+
+/**
+ * Builds the relay again when what it is built from changed since: its own sources, and the
+ * server's, whose answers it repeats (`relay-facts.ts`). What the build says goes to stderr, stdout
+ * being the agent's. One that cannot be built leaves the last: it still passes messages on.
+ */
+const ensureRelay = Effect.gen(function* () {
+  const relay = relayProgram();
+  const newest = Math.max(
+    ...[
+      relayDir,
+      path.join(serverDir, "src"),
+      path.join(root, "packages", "contracts", "src"),
+    ].map(newestUnder),
+    // The product's version, and the pinned design skill.
+    ...[
+      path.join(root, "package.json"),
+      path.join(serverDir, "package.json"),
+    ].map((file) => statSync(file).mtimeMs)
+  );
+  if (!("missing" in relay) && statSync(relay.facts).mtimeMs >= newest) {
+    return;
+  }
+  yield* run(
+    process.execPath,
+    [path.join(serverDir, "scripts", "relay.ts")],
+    root,
+    { name: "relay", toStderr: true }
+  );
 });
 
 /**
@@ -489,16 +526,24 @@ export const main = (args: readonly string[]): void => {
   );
 
   /**
-   * `ultrapaint mcp` (ADR 0003), the server's relay over this command's stdin and stdout, and
-   * `ultrapaint check` (ADR 0017), which asks the same server for a check: each told how to start
-   * the project's server as this command does, should none be running.
+   * `ultrapaint mcp` (ADR 0003), the relay over this command's stdin and stdout, which this process
+   * becomes, and `ultrapaint check` (ADR 0017), which asks the server the relay finds for a check:
+   * each told how to start the project's server as this command does, should none be running. The
+   * server's sources run `mcp` only to answer for it.
    */
-  const relay = Effect.suspend(() =>
-    run(process.execPath, [...serverEntry(), ...serverArgs], cwd, {
-      env: serveEnvironment(),
-      withStdin: true,
-    })
-  );
+  const relay = Effect.gen(function* () {
+    yield* ensureRelay;
+    if (startsRelay(serverArgs)) {
+      Object.assign(process.env, serveEnvironment());
+      becomeRelay(serverArgs.slice(1));
+    }
+    return yield* run(
+      process.execPath,
+      [...serverEntry(), ...serverArgs],
+      cwd,
+      { env: serveEnvironment(), withStdin: true }
+    );
+  });
 
   /**
    * The server from its sources, serving the built editor. It says itself where the editor is and

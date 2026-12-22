@@ -1,0 +1,5 @@
+# The version CI and the releases build with: rustup installs it when cargo runs in this folder.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

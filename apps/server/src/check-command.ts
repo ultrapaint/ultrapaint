@@ -11,7 +11,6 @@
 import { homedir } from "node:os";
 import { projectOfLink } from "@ultrapaint/shared/node-ref";
 import {
-  Config,
   Console,
   Effect,
   FileSystem,
@@ -20,15 +19,17 @@ import {
   Path,
   Predicate,
   Schema,
+  Stream,
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { makeLocator, projectFinder, SERVE_ENV } from "./mcp-command.ts";
+import { serveFlag } from "./mcp-command.ts";
+import { relayProgram } from "./relay-program.ts";
 import { SESSION_ARGS, SESSION_PROFILE } from "./services/build-browser.ts";
 import { MCP_TOKEN_HEADER } from "./services/mcp/access.ts";
 import { NO_DIFFERENCES } from "./services/mcp/no-differences.ts";
 import { installedBrowsers } from "./services/picture-browser.ts";
-import { userDirFlag } from "./storage-resolve.ts";
+import { projectAt, userDirFlag } from "./storage-resolve.ts";
 
 /** The revision the command speaks: the stateless one, with no session to open. */
 const PROTOCOL = "2026-07-28";
@@ -98,23 +99,51 @@ export const checkAnswerOf = (json: unknown): CheckAnswer => {
   };
 };
 
-/** The project the link names, else the one of the folder the command runs in. */
-const projectOf = Effect.fnUntraced(function* (
-  link: string,
-  userDirIn: Option.Option<string>
+/** The relay's one line on where a project's server is, or why there is none (`locate`). */
+const Located = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({ token: Schema.String, url: Schema.String }),
+    Schema.Struct({ error: Schema.String }),
+  ])
+);
+const decodeLocated = Schema.decodeUnknownOption(Located);
+
+/**
+ * Where the server of a folder's project is, for as long as the scope is open: the relay finds it,
+ * or starts one and holds it, as it does for an agent (ADR 0003).
+ */
+const locate = Effect.fnUntraced(function* (
+  dir: string,
+  given: readonly string[]
 ) {
-  const path = yield* Path.Path;
-  const cwd = process.cwd();
-  const userDirGiven = Option.getOrUndefined(
-    Option.map(userDirIn, (given) => path.resolve(cwd, given))
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const relay = relayProgram();
+  if ("missing" in relay) {
+    return yield* new CheckUnanswered({ message: relay.missing });
+  }
+  const child = yield* spawner.spawn(
+    ChildProcess.make(
+      relay.program,
+      ["--facts", relay.facts, "locate", dir, ...given],
+      // Its stdin stays open: at its end the relay lets go of the server it started.
+      { extendEnv: true, stderr: "inherit", stdin: "pipe" }
+    )
   );
-  const projectAt = projectFinder(
-    userDirGiven,
-    process.env.HOME || homedir(),
-    path
+  const line = yield* child.stdout.pipe(
+    Stream.decodeText(),
+    Stream.splitLines,
+    Stream.runHead
   );
-  const found = yield* projectAt(projectOfLink(link) ?? cwd);
-  return { project: found.project, userDirGiven };
+  const located = Option.flatMap(line, decodeLocated);
+  if (Option.isNone(located)) {
+    return yield* new CheckUnanswered({
+      message: "The project's server could not be found.",
+    });
+  }
+  if ("error" in located.value) {
+    return yield* new CheckUnanswered({ message: located.value.error });
+  }
+  return located.value;
 });
 
 /** Says why the command stopped, and exits with 2. */
@@ -149,13 +178,7 @@ export const checkCommand = Command.make(
         "The page: an editor link (Copy link), its URL in the design (/orders) or its file"
       )
     ),
-    serve: Flag.String("serve").pipe(
-      Flag.withDescription(
-        "How to start the project's server when none runs, as a JSON array of the program and its arguments; the ultrapaint command gives it"
-      ),
-      Flag.withFallbackConfig(Config.String(SERVE_ENV)),
-      Flag.optional
-    ),
+    serve: serveFlag,
     theme: Flag.String("theme").pipe(
       Flag.withDescription(
         "One of the page's themes to check (default: each its frame and views are drawn in)"
@@ -179,15 +202,22 @@ export const checkCommand = Command.make(
     function* (input) {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { project, userDirGiven } = yield* projectOf(
-        input.link,
-        input.userDir
+      const project = yield* projectAt(
+        projectOfLink(input.link) ?? process.cwd()
       );
       if (Option.isNone(project)) {
         return yield* stop(NO_PROJECT);
       }
-      const way = yield* makeLocator(project.value, input.serve, userDirGiven);
-      const target = yield* way.reach(false);
+      const target = yield* locate(project.value.dir, [
+        ...Option.match(input.serve, {
+          onNone: () => [],
+          onSome: (serve) => ["--serve", serve],
+        }),
+        ...Option.match(input.userDir, {
+          onNone: () => [],
+          onSome: (dir) => ["--user-dir", dir],
+        }),
+      ]);
       const params = {
         _meta: {
           "io.modelcontextprotocol/clientCapabilities": {},
@@ -258,8 +288,8 @@ export const checkCommand = Command.make(
     Effect.catchTags({
       CheckUnanswered: (error) => stop(error.message),
       PlatformError: (error) => stop(error.message),
-      RelayUnreachable: (error) => stop(error.message),
     }),
+    Effect.scoped,
     // Stdout is the report's: the logs go to stderr.
     Effect.provideService(Logger.LogToStderr, true),
     Effect.andThen(end)
@@ -289,7 +319,7 @@ export const loginCommand = Command.make(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const { project } = yield* projectOf("", input.userDir);
+      const project = yield* projectAt(process.cwd());
       if (Option.isNone(project)) {
         return yield* stop(NO_PROJECT);
       }

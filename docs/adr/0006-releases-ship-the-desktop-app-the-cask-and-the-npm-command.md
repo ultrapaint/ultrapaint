@@ -12,6 +12,12 @@ deb for Linux x64, a dmg and a zip for macOS on Apple silicon, and `latest-*.yml
 it. Windows, Intel Macs and Linux on arm64 get no build: agents would run unscoped on Windows, and
 there is no runner for the others.
 
+The npm package is one for every system, so it holds the relay (ADR 0003) for each the command
+runs on, macOS and Linux on x64 and arm64, under 1 MB each: jobs of their own build them before the
+package is made, on Linux without a C library, so that an older system runs them. A package for
+each system, installed as an optional dependency, would save the other three and add four
+packages to publish in step. The desktop app holds the one of its own system, signed with it.
+
 ## The macOS app is signed and notarized, and a release fails without its secrets
 
 electron-builder signs every executable with the Developer ID and the hardened runtime, notarizes

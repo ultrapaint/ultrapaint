@@ -1,0 +1,12 @@
+{
+  "name": "@ultrapaint/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../server/scripts/relay.ts",
+    "format": "node ../../scripts/cargo.ts fmt",
+    "test": "node ../../scripts/cargo.ts test --locked",
+    "typecheck": "node ../../scripts/cargo.ts clippy --all-targets --locked -- -D warnings && node ../../scripts/cargo.ts fmt --check"
+  }
+}

@@ -125,12 +125,50 @@ returns it as `selection`. Agents the editor starts have `ULTRAPAINT_AGENT` set,
 the editor's tools for them. An outside agent has no thread, so its edits show on the canvas and
 its presence does not.
 
+## `ultrapaint mcp` is a program of its own, in Rust
+
+Every agent keeps one running for its whole session, most of them idle, so what it holds at rest
+and how soon it answers matter more than anything it does: 2 MB and about 50 ms, where the same
+relay on Node took 58 MB or more and 190 ms. It is the one part of Ultrapaint that is not
+TypeScript, and stays so small that it can be: `apps/relay` finds the project, starts its server
+and passes messages, and holds no tools; its only words are why it could not reach a project. A
+rule that belongs to the editor stays in the server; a change to a tool never touches the relay.
+
+- **What it says of its own** (the instructions, the revisions, the design skill's answers) is
+  written by the server's build from the server's own code into `relay.json` beside it
+  (`apps/server/src/relay-facts.ts`). The rules both sides follow (an editor link's project, the
+  configuration upwards, the person's folder) are held together by tests: the links by one list,
+  `packages/shared/src/editor-links.json`, the rest by `mcp-relay.test.ts`, which runs the built
+  program against a real server.
+- **The process the agent started becomes it** (`process.execve`, `relay-program.ts`), so nothing of
+  Node stays beside it, and a signal or the end of stdin reaches it. The app's launchers
+  (`apps/desktop/src/launcher.ts`) start it without Node at all. An AppImage is mounted only while
+  its own process runs, so the program is copied to the per-user state folder first, a folder for
+  each version of its contents.
+- **A skill folder of the person's own** (`ULTRAPAINT_SKILL_DIR`) needs the server's code to read it:
+  that start runs on Node, writes the facts, and then becomes the relay too.
+- **Each project has a session of its own**: an agent, or a hub's agents, may call several
+  projects in turn, and a call to one never touches another's.
+- **A call a server took is never sent again.** The relay looks for the server anew, and repeats
+  the call, only when nothing listened at its address; when the connection goes before the answer,
+  the agent is told that the call may have been carried out, since a change made twice is worse
+  than one to look at.
+- **`ultrapaint check`** (ADR 0017) finds or starts the project's server through the same program
+  (`locate`), so there is one way to do it.
+- **From a checkout** the command builds it again when its sources or the server's changed, which
+  needs Rust (`apps/relay/rust-toolchain.toml` names the version). Without it the editor runs, and
+  `ultrapaint mcp` and `ultrapaint check` say what is missing. A build that fails leaves the last
+  program, which still passes messages on.
+
+Go would have taken about 6 MB and been as quick to start; it lost on the memory, which is the
+reason for the program.
+
 ## The command answers `initialize` and `server/discover` itself while the server starts
 
 Clients commonly drop a server that does not answer `initialize` within 30 seconds, and a
 project's server can take longer to start. So with no server running for the project, the command
 answers `initialize`, `server/discover` and `ping` itself, as the project's server would
-(`MCP_SERVER_INFO`, `MCP_PROTOCOLS`, `answerDiscover`; tests hold the answers equal), and starts
+(from its facts, above; tests hold the answers equal), and starts
 the server meanwhile. It gives the instructions and tool list a server last kept beside
 `mcp-tools.json`, then sends `notifications/tools/list_changed` when the started server's list
 differs. With nothing kept, `tools/list` waits: an empty list would read as no tools. Calls that
@@ -156,7 +194,7 @@ client loads MCP skills learns the skill exists. One skill is listed, named `ult
 project's own skills are not, since a client already loads a repository's. The served `SKILL.md`
 carries its front matter (`DesignSkill`'s `servedFiles`). An editor thread's session finds no skill
 listed, its briefing having told it, and a project that turned the skill off serves none of it.
-With no project, the command answers the skill's calls from the files it read when it started
+With no project, the command answers the skill's calls from the files its build was made with
 (`apps/server/src/services/mcp/skill-manifest.ts`). A test fails when a served file passes 100 KB
 or the skill 400 KB, Claude Code's limits. A skill that breaks the extension's rules stops the
 server at start.

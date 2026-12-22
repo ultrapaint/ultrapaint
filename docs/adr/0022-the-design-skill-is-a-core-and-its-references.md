@@ -7,8 +7,7 @@ the editor can follow every step.
 
 ## One skill, the tool's own, on by default
 
-The server reads the skill's files once at startup, before it serves anything or `ultrapaint mcp`
-answers, and tells it from there unless the project chose its own copy (below); `skills.disabled:
+The server reads the skill's files once at startup, before it serves anything, and tells it from there unless the project chose its own copy (below); `skills.disabled:
 ["ultrapaint"]` turns it off as one. The server's build copies the pinned release's
 `skills/ultrapaint/` (below) beside its bundle, and the server reads that copy, or the installed
 package's when it runs from its sources; `ULTRAPAINT_SKILL_DIR` points it at another skill folder. A skill it cannot read (no `SKILL.md`, a

@@ -32,6 +32,9 @@ execFileSync(
     path.join(serverDir, "scripts", "build.ts"),
     "--outdir",
     path.join(appDir, "server"),
+    // The relay for any machine the installers go to, not only one as new as this.
+    "--system",
+    `${process.platform}-${process.arch}`,
   ],
   { cwd: serverDir, stdio: "inherit" }
 );
