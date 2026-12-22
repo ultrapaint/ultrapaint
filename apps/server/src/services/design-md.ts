@@ -95,6 +95,12 @@ const lintDocument = (text: string): readonly DesignFinding[] => {
   return [...read, ...found];
 };
 
+/**
+ * A document with nothing in it is one its editor is writing: many empty a file and then fill it.
+ * The design system's values written in between would be all that is left of it.
+ */
+const isEmpty = (text: string) => text.trim() === "";
+
 /** DESIGN.md as it was found: at the root, or in the designs directory (`legacy`). */
 interface Found {
   readonly legacy: boolean;
@@ -397,12 +403,15 @@ export class DesignMd extends Context.Service<
         function* (read: Effect.Effect<DesignSystem | null>) {
           const ds = yield* read;
           const found = yield* current;
-          if (!(ds && found && !found.legacy)) {
+          if (!(ds && found && !found.legacy) || isEmpty(found.text)) {
             return;
           }
           const groups = yield* mirror(ds);
           const agreed = agreedOf(ds);
           const rewrite = (content: string) => {
+            if (isEmpty(content)) {
+              return content;
+            }
             const next = withMirror(
               content,
               mergeMirror(parse(content), groups, agreed).groups
@@ -412,12 +421,15 @@ export class DesignMd extends Context.Service<
               : withThemes(next.text, themesOf(ds));
           };
           // A document taken away meanwhile stays away.
-          yield* edit.amend(file, (content) =>
+          const seen = yield* edit.amend(file, (content) =>
             content === null
               ? Effect.fail(new DocumentGone({ message: `${file} is gone` }))
-              : Effect.succeed([rewrite(content), null] as const)
+              : Effect.succeed([rewrite(content), content] as const)
           );
-          const after = mergeMirror(parse(found.text), groups, agreed).agreed;
+          if (isEmpty(seen)) {
+            return;
+          }
+          const after = mergeMirror(parse(seen), groups, agreed).agreed;
           if (agreed === null && Object.keys(after).length === 0) {
             // Nothing agreed yet, and nothing now: Sync matches the document first.
             return;

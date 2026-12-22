@@ -150,6 +150,36 @@ describe("DESIGN.md (ADR 0014)", () => {
   });
 
   eachTest(Themed)((it) => {
+    it.effect(
+      "is left alone while it is empty, as when it is being saved",
+      () =>
+        Effect.gen(function* () {
+          const { client, repo } = yield* TestEnv;
+          const fs = yield* FileSystem.FileSystem;
+          const file = path.join(repo, "DESIGN.md");
+          yield* client["designSystem.detect"]();
+          yield* client["designSystem.placeDocument"]();
+          const written = yield* fs.readFileString(file);
+
+          // Many editors save by emptying the file and then filling it: this is in between.
+          yield* fs.writeFileString(file, "");
+          yield* client["designSystem.edit"]({
+            ops: [{ name: "color-brand", op: "setValue", value: "#1d4ed8" }],
+          });
+          assert.strictEqual(yield* fs.readFileString(file), "");
+
+          yield* fs.writeFileString(file, written);
+          yield* client["designSystem.edit"]({
+            ops: [{ name: "color-brand", op: "setValue", value: "#7c3aed" }],
+          });
+          const saved = yield* fs.readFileString(file);
+          assert.include(saved, 'brand: "#7c3aed"');
+          assert.include(saved, "## Do's and Don'ts");
+        })
+    );
+  });
+
+  eachTest(Themed)((it) => {
     it.effect("is moved from the designs directory, keeping what it says", () =>
       Effect.gen(function* () {
         const { client, repo } = yield* TestEnv;
