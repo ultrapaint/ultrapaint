@@ -14,6 +14,7 @@
  * person to reload the editor.
  */
 import type {
+  RecordedElement,
   RenderedFinding,
   ScreenshotRequest,
   ScreenshotResult,
@@ -64,6 +65,19 @@ export interface CheckedPicture extends Picture {
   readonly findings: readonly RenderedFinding[];
 }
 
+/** A picture of a page, and every element of it as drawn, for the build check (ADR 0017). */
+export interface RecordedPicture extends Picture {
+  readonly elements: readonly RecordedElement[];
+}
+
+/** Whatever an answer carried. */
+interface Drawn extends CheckedPicture {
+  readonly elements?: readonly RecordedElement[];
+}
+
+/** What a capture is asked: the request, less what each capture sets itself. */
+type Asked = Omit<ScreenshotRequest, "requestId" | "checks" | "elements">;
+
 /**
  * What the editors' preview is doing, as the answers show: starting, until it draws a picture;
  * drawing; or stalled, once a request went unanswered after it drew, until it draws again.
@@ -82,7 +96,7 @@ const STALLED =
 const OPENING_SECONDS = 30;
 
 interface Pending {
-  readonly deferred: Deferred.Deferred<CheckedPicture, ScreenshotFailure>;
+  readonly deferred: Deferred.Deferred<Drawn, ScreenshotFailure>;
   readonly problems: string[];
   /** Editors asked that have not answered yet. */
   waiting: number;
@@ -93,15 +107,22 @@ export class Screenshots extends Context.Service<
   {
     /** A PNG of the node, drawn by one of the open editors, else by the server's browser. */
     readonly capture: (
-      request: Omit<ScreenshotRequest, "requestId" | "checks">
+      request: Asked
     ) => Effect.Effect<Picture, ScreenshotFailure>;
     /**
      * A PNG of the page for the review, with what the editor's checks measured on the page it
      * drew (ADR 0020): none from an editor that does not measure, or whose measuring failed.
      */
     readonly captureChecked: (
-      request: Omit<ScreenshotRequest, "requestId" | "checks">
+      request: Asked
     ) => Effect.Effect<CheckedPicture, ScreenshotFailure>;
+    /**
+     * A PNG of the page, with every element of it as the editor drew it, for the build check
+     * (ADR 0017). Fails when the editor that drew it did not record them.
+     */
+    readonly captureElements: (
+      request: Asked
+    ) => Effect.Effect<RecordedPicture, ScreenshotFailure>;
     /** An editor's or the picture page's answer to a request. One nobody waits for is dropped. */
     readonly deliver: (result: ScreenshotResult) => Effect.Effect<void>;
     /** How many editors can draw, now and whenever that changes. */
@@ -163,10 +184,7 @@ export class Screenshots extends Context.Service<
         send: (request: ScreenshotRequest) => Effect.Effect<unknown>
       ) {
         const requestId = yield* makeId("shot");
-        const deferred = yield* Deferred.make<
-          CheckedPicture,
-          ScreenshotFailure
-        >();
+        const deferred = yield* Deferred.make<Drawn, ScreenshotFailure>();
         pending.set(requestId, { deferred, problems: [], waiting: count });
         yield* send({ ...request, requestId });
         return yield* Deferred.await(deferred).pipe(
@@ -251,20 +269,45 @@ export class Screenshots extends Context.Service<
       });
 
       const capture = Effect.fn("Screenshots.capture")(function* (
-        request: Omit<ScreenshotRequest, "requestId" | "checks">
+        request: Asked
       ) {
-        const { findings: _, ...picture } = yield* ask(request);
+        const { elements: _e, findings: _f, ...picture } = yield* ask(request);
         return picture satisfies Picture;
       });
 
       const captureChecked = Effect.fn("Screenshots.captureChecked")(function* (
-        request: Omit<ScreenshotRequest, "requestId" | "checks">
+        request: Asked
       ) {
-        return yield* ask({ ...request, checks: true });
+        const { elements: _, ...picture } = yield* ask({
+          ...request,
+          checks: true,
+        });
+        return picture satisfies CheckedPicture;
       });
+
+      const captureElements = Effect.fn("Screenshots.captureElements")(
+        function* (request: Asked) {
+          const {
+            elements,
+            findings: _,
+            ...picture
+          } = yield* ask({
+            ...request,
+            elements: true,
+          });
+          if (elements === undefined || elements.length === 0) {
+            return yield* new ScreenshotFailure({
+              message:
+                "the editor drew the page but did not read its elements: ask the person to reload the editor",
+            });
+          }
+          return { ...picture, elements } satisfies RecordedPicture;
+        }
+      );
 
       const deliver = Effect.fn("Screenshots.deliver")(function* ({
         dataUrl,
+        elements,
         findings,
         problem,
         requestId,
@@ -282,6 +325,7 @@ export class Screenshots extends Context.Service<
         if (png !== undefined) {
           const bytes = Buffer.from(png.slice(PNG_DATA_URL.length), "base64");
           yield* Deferred.succeed(entry.deferred, {
+            ...(elements !== undefined && { elements }),
             findings: findings ?? [],
             png: new Uint8Array(bytes),
             undrawn: undrawn ?? [],
@@ -304,6 +348,7 @@ export class Screenshots extends Context.Service<
       return Screenshots.of({
         capture,
         captureChecked,
+        captureElements,
         deliver,
         editors: SubscriptionRef.changes(editors),
         pictureRequests,

@@ -43,7 +43,7 @@ const CopyPages = Tool.make("copy_pages", {
 
 const CreateCanvas = Tool.make("create_canvas", {
   description:
-    "Make an empty canvas, for a set of pages kept apart from the others (a redesign beside the current pages); its id is its name made safe.",
+    "Make an empty canvas, for a set of pages kept apart from the others (a redesign); its id is its name made safe.",
   failure: ToolFailure,
   parameters: Schema.Struct({ name: Schema.String }),
   success: Schema.Struct({ id: Schema.String, name: Schema.String }),

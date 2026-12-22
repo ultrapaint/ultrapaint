@@ -395,9 +395,12 @@ const answers = (url: string) =>
 export const main = (args: readonly string[]): void => {
   const dev = args.includes("--dev");
   const serverArgs = args.filter((arg) => !OWN_FLAGS.has(arg));
-  // `ultrapaint new <folder>` writes a design and ends: its output is the answer, as for --help.
+  // `ultrapaint new <folder>` writes a design and ends: its output is the answer, as for --help;
+  // `ultrapaint login <url>` too, once the person closes the browser window it opens.
   const informational =
-    serverArgs[0] === "new" || serverArgs.some((arg) => INFORMATIONAL.has(arg));
+    serverArgs[0] === "new" ||
+    serverArgs[0] === "login" ||
+    serverArgs.some((arg) => INFORMATIONAL.has(arg));
   // Asked for by whoever runs the command: the ready line is passed on as it is, and that one
   // opens the editor (the desktop app, over SSH too), not a browser here.
   const asked = serverArgs.includes("--ready-json");
@@ -515,14 +518,15 @@ export const main = (args: readonly string[]): void => {
       )
     );
 
-  /** The server, for `--help`, `--version` and `new`: its output is the answer. */
+  /** The server, for `--help`, `--version`, `new` and `login`: its output is the answer. */
   const inform = Effect.suspend(() =>
     run(process.execPath, [...serverEntry(), ...serverArgs], cwd)
   );
 
   /**
-   * `ultrapaint mcp` (ADR 0003): the server's relay, talking over this command's stdin and stdout,
-   * told how to start the project's server as this command does, should none be running.
+   * `ultrapaint mcp` (ADR 0003), the server's relay over this command's stdin and stdout, and
+   * `ultrapaint check` (ADR 0017), which asks the same server for a check: each told how to start
+   * the project's server as this command does, should none be running.
    */
   const relay = Effect.suspend(() =>
     run(process.execPath, [...serverEntry(), ...serverArgs], cwd, {
@@ -703,7 +707,8 @@ export const main = (args: readonly string[]): void => {
     });
 
   const program = Effect.gen(function* () {
-    if (serverArgs[0] === "mcp") {
+    // `ultrapaint check` reaches the project's server as the relay does, starting one if none runs.
+    if (serverArgs[0] === "mcp" || serverArgs[0] === "check") {
       process.exitCode = Number(yield* relay);
       return;
     }

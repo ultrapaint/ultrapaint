@@ -42,7 +42,7 @@ const MapEntry = Schema.Struct({
 
 const MapValues = Tool.make("map_values", {
   description:
-    'Record what values become in the design system, in the setup\'s map step or a /sync with Figma or DESIGN.md: each value found targets a token (color-primary, text-sm) or a layer ("50"), or keep: true leaves it as it is.',
+    'Record what values become in the design system, in the setup\'s map step or a /sync with Figma or DESIGN.md: each value found targets a token (color-primary, text-sm) or a layer ("50"), or keep: true keeps it.',
   failure: ToolFailure,
   parameters: Schema.Struct({ entries: Schema.Array(MapEntry) }),
   success: Schema.Struct({
@@ -54,7 +54,7 @@ const MapValues = Tool.make("map_values", {
 
 const NextBatch = Tool.make("next_batch", {
   description:
-    "The setup's migrate step, a batch of files at a time: done (a line on what you changed) ends the batch under way; it then rewrites the next batch by rule and returns what is left in each file for you. batch null: none is left.",
+    "The setup's migrate step, a batch of files at a time: done (a line on what you changed) ends the batch under way, then rewrites the next by rule and returns what is left in each file for you. batch null: none left.",
   failure: ToolFailure,
   parameters: Schema.Struct({ done: opt(Schema.String) }),
   success: Schema.Struct({

@@ -15,6 +15,7 @@ import {
 } from "effect";
 import { Command, Flag } from "effect/cli";
 import product from "../../../package.json" with { type: "json" };
+import { checkCommand, loginCommand } from "./check-command.ts";
 import {
   interfaceAddresses,
   type KeychainTool,
@@ -352,6 +353,9 @@ serve.pipe(
   Command.withSubcommands([
     newCommand,
     mcpCommand.pipe(Command.provide(designSkill)),
+    // `ultrapaint check` and `ultrapaint login`: a build check from a terminal (ADR 0017).
+    checkCommand,
+    loginCommand,
   ]),
   Command.run({ version: VERSION }),
   Effect.provide(NodeServices.layer),

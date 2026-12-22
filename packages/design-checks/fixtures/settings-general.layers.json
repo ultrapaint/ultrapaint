@@ -1,0 +1,573 @@
+{
+  "c_2ip422v": {
+    "name": "Column",
+    "type": "column",
+    "width": 240
+  },
+  "c_2ip7eya": {
+    "name": "Row \u00b7 Display name",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipdp4g": {
+    "name": "Column",
+    "type": "column",
+    "width": 240
+  },
+  "c_2ipgcj3": {
+    "name": "Row \u00b7 Notifications",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2iphs9d": {
+    "name": "Rows",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipiwwp": {
+    "name": "Group \u00b7 untitled",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipntrs": {
+    "name": "Column",
+    "type": "column",
+    "width": 240
+  },
+  "c_2ipqo11": {
+    "name": "Row \u00b7 Keep review findings",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipsd4y": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipu84y": {
+    "name": "Rows",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2ipv9nu": {
+    "name": "Group \u00b7 Your data",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2iq27w9x": {
+    "name": "Nav",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2iq28rsc": {
+    "name": "Sections",
+    "type": "column",
+    "width": 224
+  },
+  "c_2iq2djd9": {
+    "name": "Scroll",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_2iq2e2i2": {
+    "name": "Page",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_s46": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_s4g": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_s4l": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_s4m": {
+    "name": "Notes",
+    "type": "column",
+    "width": 300
+  },
+  "i_2iq2ag4f": {
+    "height": 24,
+    "name": "Close",
+    "type": "instance",
+    "width": 24
+  },
+  "img_2ip9sut": {
+    "height": 14,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 14
+  },
+  "img_2iq15ee3": {
+    "height": 16,
+    "name": "sliders-horizontal",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq18pjo": {
+    "height": 16,
+    "name": "palette",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1bdz6": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1edve": {
+    "height": 16,
+    "name": "keyboard",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1illm": {
+    "height": 16,
+    "name": "shapes",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1llju": {
+    "height": 16,
+    "name": "folder-git-2",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1of3h": {
+    "height": 16,
+    "name": "swatch-book",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1rh2u": {
+    "height": 16,
+    "name": "message-square-check",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1unen": {
+    "height": 16,
+    "name": "book-open",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq1y4xp": {
+    "height": 16,
+    "name": "bot",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq21nu3": {
+    "height": 16,
+    "name": "plug",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq243xw": {
+    "height": 16,
+    "name": "info",
+    "type": "image",
+    "width": 16
+  },
+  "img_2iq2bwth": {
+    "height": 14,
+    "name": "x",
+    "type": "image",
+    "width": 14
+  },
+  "img_2iqy9f0": {
+    "height": 14,
+    "name": "search",
+    "type": "image",
+    "width": 14
+  },
+  "r_2ip1cu5": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Field",
+    "type": "row",
+    "width": 208
+  },
+  "r_2ip5zk7": {
+    "align": "end",
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2ip60s8": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2ipap87": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Select",
+    "type": "row",
+    "width": 208
+  },
+  "r_2ipehiu": {
+    "align": "end",
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2ipfjyj": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2ipjzbz": {
+    "height": 12,
+    "name": "Row",
+    "type": "row",
+    "width": 12
+  },
+  "r_2ipklaq": {
+    "align": "end",
+    "height": 16,
+    "name": "Switch, on",
+    "type": "row",
+    "width": 28
+  },
+  "r_2ipovn2": {
+    "align": "end",
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2ipp5o6": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iptiwi": {
+    "crossAlign": "start",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq11m39": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 20,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_2iq126a4": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Search",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq13f3i": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq177nm": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 General",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1an7u": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Appearance",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1d3p4": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Chats",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1gri4": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Shortcuts",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1k1fv": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Name and icon",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1ngnm": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Repository",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1q3ne": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Design system",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1tffa": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Review",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq1w9ey": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Skills",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq20vg5": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Agents",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq23f0c": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 Connections",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq26txc": {
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Nav \u00b7 About",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iq2cvcs": {
+    "crossAlign": "center",
+    "height": 48,
+    "name": "Header",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2iqxle2": {
+    "crossAlign": "center",
+    "height": 48,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_s41": {
+    "crossAlign": "stretch",
+    "name": "Settings dialog",
+    "type": "row",
+    "width": 960
+  },
+  "r_s42": {
+    "height": 8,
+    "name": "Row",
+    "type": "row",
+    "width": 8
+  },
+  "r_s44": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_s4c": {
+    "height": 8,
+    "name": "Row",
+    "type": "row",
+    "width": 8
+  },
+  "r_s4e": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_s4h": {
+    "height": 8,
+    "name": "Row",
+    "type": "row",
+    "width": 8
+  },
+  "r_s4j": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_s4n": {
+    "crossAlign": "start",
+    "name": "Row",
+    "type": "row"
+  },
+  "root": {
+    "align": "center",
+    "crossAlign": "center",
+    "direction": "column",
+    "name": "Page",
+    "type": "page"
+  },
+  "t_2ip0sbv": {
+    "name": "Sam Rivera",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_2ip2yt3": {
+    "name": "Display name",
+    "type": "text"
+  },
+  "t_2ip3hwd": {
+    "name": "Signs your comments. Left empty, your na",
+    "type": "text"
+  },
+  "t_2ip8m1m": {
+    "name": "Notification and sound",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_2ipb513": {
+    "name": "Notifications",
+    "type": "text"
+  },
+  "t_2ipchbz": {
+    "name": "When an agent finishes or asks you somet",
+    "type": "text"
+  },
+  "t_2iplzb9": {
+    "name": "Keep review findings",
+    "type": "text"
+  },
+  "t_2ipm9zu": {
+    "name": "Saves what review models find in ~/.ultr",
+    "type": "text"
+  },
+  "t_2iprk1j": {
+    "name": "Your data",
+    "type": "text"
+  },
+  "t_2iq10nge": {
+    "name": "/",
+    "type": "text"
+  },
+  "t_2iq14q9p": {
+    "name": "You",
+    "type": "text"
+  },
+  "t_2iq161zy": {
+    "name": "General",
+    "type": "text"
+  },
+  "t_2iq197ih": {
+    "name": "Appearance",
+    "type": "text"
+  },
+  "t_2iq1c1wq": {
+    "name": "Chats",
+    "type": "text"
+  },
+  "t_2iq1fzzg": {
+    "name": "Shortcuts",
+    "type": "text"
+  },
+  "t_2iq1hxkg": {
+    "name": "Project \u00b7 ultrapaint",
+    "type": "text"
+  },
+  "t_2iq1jgvo": {
+    "name": "Name and icon",
+    "type": "text"
+  },
+  "t_2iq1m0kd": {
+    "name": "Repository",
+    "type": "text"
+  },
+  "t_2iq1ppeo": {
+    "name": "Design system",
+    "type": "text"
+  },
+  "t_2iq1snc0": {
+    "name": "Review",
+    "type": "text"
+  },
+  "t_2iq1vfwt": {
+    "name": "Skills",
+    "type": "text"
+  },
+  "t_2iq1x3fw": {
+    "name": "This computer",
+    "type": "text"
+  },
+  "t_2iq1z0lx": {
+    "name": "Agents",
+    "type": "text"
+  },
+  "t_2iq22893": {
+    "name": "Connections",
+    "type": "text"
+  },
+  "t_2iq252gn": {
+    "name": "About",
+    "type": "text"
+  },
+  "t_2iq29tlz": {
+    "name": "General",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_2iqw3d4": {
+    "name": "Settings",
+    "type": "text"
+  },
+  "t_2iqzk6y": {
+    "name": "Search",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_s43": {
+    "name": "Changed",
+    "type": "text"
+  },
+  "t_s45": {
+    "name": "Preferences was a grab bag (theme, name,",
+    "type": "text"
+  },
+  "t_s4d": {
+    "name": "New",
+    "type": "text"
+  },
+  "t_s4f": {
+    "name": "Notifications when an agent finishes or ",
+    "type": "text"
+  },
+  "t_s4i": {
+    "name": "Kept",
+    "type": "text"
+  },
+  "t_s4k": {
+    "name": "Keep findings, renamed Keep review findi",
+    "type": "text"
+  }
+}

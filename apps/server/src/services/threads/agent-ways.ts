@@ -74,6 +74,7 @@ export const HANDOFF_ACTIONS = [
   "change",
   "export",
   "import",
+  "check",
 ] as const;
 type HandoffAction = (typeof HANDOFF_ACTIONS)[number];
 

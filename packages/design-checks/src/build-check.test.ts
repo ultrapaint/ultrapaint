@@ -1,0 +1,765 @@
+/**
+ * The build check on pages of this repository's own designs, as the editor drew them
+ * (`fixtures/`): each page recorded as the design, then built again in a browser with another
+ * structure and no layer ids, clean or with one mistake planted. A clean build shows no
+ * difference; each mistake is found once, on its layer, whatever follows from it listed under it.
+ *
+ * `projects-tabs` was kept out while the matching rules were written, its mistakes chosen before
+ * the check first ran on it: it measures the rules on a page they were not fitted to.
+ *
+ * Layout needs a real browser: the test drives this machine's Chrome, and is skipped where there
+ * is none.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { type Browser, chromium, type Page } from "playwright-core";
+import { afterAll, assert, beforeAll, describe, it } from "vitest";
+import {
+  checkBuild,
+  checkText,
+  type DesignLayers,
+  type Difference,
+} from "./build-check.ts";
+import { type RecordedElement, recordInBrowser } from "./record.ts";
+
+/**
+ * The cap on a test that drives the browser: starting it and laying a page out takes seconds on a
+ * loaded machine, and the cap catches one that hangs.
+ */
+const BROWSER_TIMEOUT = 30_000;
+
+/** A drawn page's frame size, as its HTML sets it. */
+const FRAME_SIZE = /width:(\d+)px;height:(\d+)px/;
+
+const CHROME = [
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+].find((file) => existsSync(file));
+
+const fixture = (name: string) => ({
+  html: readFileSync(
+    new URL(`../fixtures/${name}.html`, import.meta.url),
+    "utf8"
+  ),
+  layers: JSON.parse(
+    readFileSync(
+      new URL(`../fixtures/${name}.layers.json`, import.meta.url),
+      "utf8"
+    )
+  ) as DesignLayers,
+});
+
+/** A mistake planted in the design before it is built again. */
+type Mistake =
+  | { readonly op: "remove"; readonly id: string }
+  | { readonly op: "text"; readonly id: string; readonly text: string }
+  | {
+      readonly op: "style";
+      readonly id: string;
+      readonly style: Readonly<Record<string, string>>;
+    }
+  | { readonly op: "swap"; readonly id: string; readonly before: string };
+
+/** Plants a mistake on the layer it names, in the page. Sent to the page as its source. */
+const plantInBrowser = (mistake: Mistake) => {
+  const el = document.querySelector(
+    `[data-ed-node="${mistake.id}"]`
+  ) as HTMLElement | null;
+  if (!el) {
+    throw new Error(`no layer ${mistake.id}`);
+  }
+  if (mistake.op === "remove") {
+    el.remove();
+  } else if (mistake.op === "text") {
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3 && (node.textContent ?? "").trim() !== "") {
+        node.textContent = mistake.text;
+      }
+    }
+  } else if (mistake.op === "style") {
+    for (const [prop, value] of Object.entries(mistake.style)) {
+      el.style.setProperty(prop, value, "important");
+    }
+  } else {
+    const other = document.querySelector(`[data-ed-node="${mistake.before}"]`);
+    other?.before(el);
+  }
+};
+
+/**
+ * The page built again as a developer might: other tags, a padded box and its one text drawn as
+ * one element, a flex gap written as margins on the children, padding on an inner wrapper that takes the layout, some texts in inline spans, the
+ * text set a little wider, and no layer ids. Sent to the page as its source.
+ */
+const restructureInBrowser = () => {
+  const all = (selector: string) => [
+    ...document.querySelectorAll<HTMLElement>(selector),
+  ];
+  const host = document.querySelector(".ed-host") as HTMLElement;
+  // A drawn, padded box holding one text drawn as one element, as a button holding its label is:
+  // the text's words moved into the box, set as they were.
+  for (const el of all(".ed-host [data-ed-node]")) {
+    const s = getComputedStyle(el);
+    const only =
+      el.children.length === 1 ? (el.children[0] as HTMLElement) : null;
+    const padded =
+      Number.parseFloat(s.paddingTop) > 0 &&
+      Number.parseFloat(s.paddingLeft) > 0;
+    if (
+      !(only && padded) ||
+      s.display !== "flex" ||
+      s.backgroundColor === "rgba(0, 0, 0, 0)" ||
+      only.children.length > 0 ||
+      (only.textContent ?? "").trim() === "" ||
+      [...el.childNodes].some(
+        (c) => c.nodeType === 3 && (c.textContent ?? "").trim() !== ""
+      )
+    ) {
+      continue;
+    }
+    const t = getComputedStyle(only);
+    for (const prop of [
+      "color",
+      "font-family",
+      "font-size",
+      "font-weight",
+      "line-height",
+      "letter-spacing",
+      "text-transform",
+      "white-space",
+    ]) {
+      el.style.setProperty(prop, t.getPropertyValue(prop));
+    }
+    el.replaceChildren(...only.childNodes);
+  }
+  // Padding moved onto an inner wrapper, which takes the outer box's layout.
+  let n = 0;
+  for (const el of all(".ed-host *")) {
+    const s = getComputedStyle(el);
+    const padded = ["Top", "Right", "Bottom", "Left"].some(
+      (side) => Number.parseFloat(s[`padding${side}` as "paddingTop"]) > 0
+    );
+    if (
+      s.display !== "flex" ||
+      !padded ||
+      s.overflow !== "visible" ||
+      s.flexDirection.endsWith("reverse") ||
+      el.children.length === 0
+    ) {
+      continue;
+    }
+    n += 1;
+    if (n % 3 !== 1) {
+      continue;
+    }
+    const inner = document.createElement("div");
+    inner.style.cssText = [
+      "display:flex",
+      `flex-direction:${s.flexDirection}`,
+      `flex-wrap:${s.flexWrap}`,
+      `gap:${s.rowGap} ${s.columnGap}`,
+      `align-items:${s.alignItems}`,
+      `justify-content:${s.justifyContent}`,
+      `padding:${s.padding}`,
+      "flex:1 1 auto",
+      "align-self:stretch",
+      "min-width:0",
+      "min-height:0",
+      "box-sizing:border-box",
+    ].join(";");
+    inner.append(...el.childNodes);
+    el.append(inner);
+    el.style.setProperty("padding", "0");
+    el.style.setProperty("align-items", "stretch");
+    el.style.setProperty("justify-content", "flex-start");
+    el.style.setProperty("gap", "0");
+  }
+  // Gaps written as margins on the children after the first.
+  for (const el of all(".ed-host *")) {
+    const s = getComputedStyle(el);
+    const row = s.flexDirection === "row";
+    const gap = Number.parseFloat(row ? s.columnGap : s.rowGap) || 0;
+    if (
+      s.display !== "flex" ||
+      gap === 0 ||
+      s.flexWrap !== "nowrap" ||
+      s.flexDirection.endsWith("reverse") ||
+      !["normal", "flex-start", "start"].includes(s.justifyContent)
+    ) {
+      continue;
+    }
+    const kids = [...el.children].filter((k) => {
+      const ks = getComputedStyle(k);
+      return (
+        ks.display !== "none" &&
+        ks.position !== "absolute" &&
+        ks.position !== "fixed"
+      );
+    }) as HTMLElement[];
+    el.style.setProperty(row ? "column-gap" : "row-gap", "0");
+    for (const k of kids.slice(1)) {
+      const side = row ? "margin-left" : "margin-top";
+      const had =
+        Number.parseFloat(
+          getComputedStyle(k)[row ? "marginLeft" : "marginTop"]
+        ) || 0;
+      k.style.setProperty(side, `${had + gap}px`);
+    }
+  }
+  // Other tags, drawn as before; every fourth text in an inline span of its own.
+  let t = 0;
+  for (const el of all(".ed-host [data-ed-node]")) {
+    const own = [...el.childNodes].filter(
+      (c) => c.nodeType === 3 && (c.textContent ?? "").trim() !== ""
+    );
+    t += own.length > 0 ? 1 : 0;
+    if (own.length > 0 && t % 4 === 1) {
+      const span = document.createElement("span");
+      span.append(...el.childNodes);
+      el.append(span);
+    }
+    if (el.tagName === "P" || el.tagName === "DIV") {
+      const s = getComputedStyle(el);
+      const swapped = document.createElement(
+        el.tagName === "P" ? "span" : "section"
+      );
+      for (const attribute of el.attributes) {
+        swapped.setAttribute(attribute.name, attribute.value);
+      }
+      swapped.style.setProperty("display", s.display);
+      swapped.style.setProperty("margin", s.margin);
+      swapped.append(...el.childNodes);
+      el.replaceWith(swapped);
+    }
+  }
+  for (const el of all(".ed-host [data-ed-node]")) {
+    el.removeAttribute("data-ed-node");
+  }
+  host.style.setProperty("letter-spacing", "0.02em");
+};
+
+let browser: Browser | undefined;
+
+beforeAll(async () => {
+  if (CHROME !== undefined) {
+    browser = await chromium.launch({ executablePath: CHROME });
+  }
+}, BROWSER_TIMEOUT);
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+/** Runs a function of this module in the page, sent as its source. */
+const inPage = <A, R>(page: Page, fn: (arg: A) => R, arg: A): Promise<R> =>
+  page.evaluate(`(${fn.toString()})(${JSON.stringify(arg)})`) as Promise<R>;
+
+/** The page drawn, with a mistake planted and built again when asked: its records. */
+const recorded = async (
+  html: string,
+  build: { readonly mistake?: Mistake } | undefined
+): Promise<RecordedElement[]> => {
+  const size: RegExpExecArray | null = FRAME_SIZE.exec(html);
+  const width = size?.[1] ?? "1440";
+  const height = size?.[2] ?? "900";
+  const page = await (browser as Browser).newPage({
+    viewport: { height: Number(height), width: Number(width) },
+  });
+  try {
+    await page.setContent(html);
+    if (build?.mistake) {
+      await inPage(page, plantInBrowser, build.mistake);
+    }
+    if (build) {
+      await inPage(page, restructureInBrowser, undefined);
+    }
+    return (await page.evaluate(
+      `(${recordInBrowser.toString()})(document.querySelector(".ed-host"))`
+    )) as RecordedElement[];
+  } finally {
+    await page.close();
+  }
+};
+
+/** The mistakes planted on a page, and the difference each is found as. */
+interface Planted {
+  readonly kind: Difference["kind"];
+  readonly mistake: Mistake;
+  /** The layer it is found on, when that is not the one planted on. */
+  readonly on?: string;
+  readonly what?: string;
+}
+
+const PAGES: Readonly<Record<string, readonly Planted[]>> = {
+  "chat-running": [
+    { kind: "missing", mistake: { id: "img_zoh17i9u", op: "remove" } },
+    { kind: "text", mistake: { id: "t_zoh1820u", op: "text", text: "Opus 6" } },
+    {
+      kind: "look",
+      mistake: {
+        id: "r_zoh1mpi4",
+        op: "style",
+        style: { background: "#2a2a2e" },
+      },
+      what: "fill",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "c_zoh1cp11",
+        op: "style",
+        style: { "border-radius": "4px" },
+      },
+      what: "radius",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "t_zog7kqh",
+        op: "style",
+        style: { "font-weight": "700" },
+      },
+      what: "weight",
+    },
+    {
+      kind: "inset",
+      mistake: { id: "r_sgf", op: "style", style: { "padding-left": "2px" } },
+      what: "inset left",
+    },
+    {
+      kind: "gap",
+      mistake: {
+        id: "c_sin",
+        op: "style",
+        style: { gap: "4px", "row-gap": "4px" },
+      },
+    },
+    {
+      kind: "order",
+      mistake: { before: "t_zoh1d7mi", id: "t_zoh1ebut", op: "swap" },
+      on: "r_zoh1g48v",
+    },
+  ],
+  "projects-tabs": [
+    { kind: "missing", mistake: { id: "r_00019", op: "remove" } },
+    { kind: "text", mistake: { id: "t_00062", op: "text", text: "Helpers" } },
+    {
+      kind: "look",
+      mistake: { id: "r_00051", op: "style", style: { background: "#3a3a40" } },
+      what: "fill",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "c_00069",
+        op: "style",
+        style: { "border-radius": "6px" },
+      },
+      what: "radius",
+    },
+    {
+      kind: "look",
+      mistake: { id: "t_00048", op: "style", style: { "font-weight": "700" } },
+      what: "weight",
+    },
+    {
+      kind: "inset",
+      mistake: { id: "r_00066", op: "style", style: { "padding-left": "4px" } },
+      what: "inset left",
+    },
+    {
+      kind: "gap",
+      mistake: { id: "r_00077", op: "style", style: { "column-gap": "8px" } },
+    },
+    {
+      kind: "order",
+      mistake: { before: "r_00003", id: "r_00004", op: "swap" },
+      on: "r_00006",
+    },
+  ],
+  "settings-general": [
+    { kind: "missing", mistake: { id: "r_s4c", op: "remove" } },
+    { kind: "text", mistake: { id: "t_2iq29tlz", op: "text", text: "Common" } },
+    {
+      kind: "look",
+      mistake: {
+        id: "r_2ip1cu5",
+        op: "style",
+        style: { background: "#3a3a40" },
+      },
+      what: "fill",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "r_2iq177nm",
+        op: "style",
+        style: { "border-radius": "0" },
+      },
+      what: "radius",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "t_2ipb513",
+        op: "style",
+        style: { "font-weight": "700" },
+      },
+      what: "weight",
+    },
+    {
+      kind: "inset",
+      mistake: {
+        id: "r_2iq126a4",
+        op: "style",
+        style: { "padding-left": "2px" },
+      },
+      what: "inset left",
+    },
+    {
+      kind: "gap",
+      mistake: {
+        id: "r_2iq177nm",
+        op: "style",
+        style: { "column-gap": "14px" },
+      },
+    },
+    {
+      kind: "order",
+      mistake: { before: "r_2iq1an7u", id: "r_2iq1d3p4", op: "swap" },
+      on: "c_2iq27w9x",
+    },
+  ],
+  vibe: [
+    { kind: "missing", mistake: { id: "r_8628xuc", op: "remove" } },
+    { kind: "text", mistake: { id: "t_m6bt8j", op: "text", text: "State" } },
+    {
+      kind: "look",
+      mistake: {
+        id: "r_4vcmkv",
+        op: "style",
+        style: { background: "#f4f4f5" },
+      },
+      what: "fill",
+    },
+    {
+      kind: "look",
+      mistake: {
+        id: "r_mkk546",
+        op: "style",
+        style: { "border-radius": "999px" },
+      },
+      what: "radius",
+    },
+    {
+      kind: "look",
+      mistake: { id: "t_zm98gj", op: "style", style: { "font-weight": "500" } },
+      what: "weight",
+    },
+    {
+      kind: "inset",
+      mistake: {
+        id: "r_8622y7u",
+        op: "style",
+        style: { "padding-left": "2px" },
+      },
+      what: "inset left",
+    },
+    {
+      kind: "gap",
+      mistake: {
+        id: "r_8632z8js",
+        op: "style",
+        style: { "column-gap": "16px" },
+      },
+    },
+    {
+      kind: "order",
+      mistake: { before: "r_4vcmkv", id: "r_mkk546", op: "swap" },
+      on: "r_2cgxfe",
+    },
+  ],
+};
+
+describe.skipIf(CHROME === undefined)(
+  "a build checked against its design",
+  () => {
+    for (const [name, planted] of Object.entries(PAGES)) {
+      describe(name, () => {
+        const { html, layers } = fixture(name);
+        let design: RecordedElement[] = [];
+        beforeAll(async () => {
+          design = await recorded(html, undefined);
+        }, BROWSER_TIMEOUT);
+
+        it(
+          "finds no difference in a build with another structure",
+          async () => {
+            const check = checkBuild(design, await recorded(html, {}), layers);
+            assert.deepStrictEqual(check.differences, [], checkText(check));
+            assert.isAbove(check.paired / check.layers, 0.9, checkText(check));
+          },
+          BROWSER_TIMEOUT
+        );
+
+        for (const { kind, mistake, on, what } of planted) {
+          it(
+            `finds ${mistake.op === "style" ? (what ?? kind) : kind} on ${on ?? mistake.id} once`,
+            async () => {
+              const check = checkBuild(
+                design,
+                await recorded(html, { mistake }),
+                layers
+              );
+              const report = checkText(check);
+              assert.lengthOf(check.differences, 1, report);
+              const [found] = check.differences as [Difference];
+              assert.strictEqual(found.kind, kind, report);
+              assert.strictEqual(found.layer?.id, on ?? mistake.id, report);
+              if (what !== undefined) {
+                assert.strictEqual(found.what, what, report);
+              }
+            },
+            BROWSER_TIMEOUT
+          );
+        }
+      });
+    }
+  }
+);
+
+/** An element as the browser records it, with the looks every element here shares. */
+const element = (
+  shown: Pick<
+    RecordedElement,
+    "height" | "parent" | "tag" | "width" | "x" | "y"
+  > &
+    Partial<RecordedElement>
+): RecordedElement => ({
+  color: "#000000",
+  depth: shown.parent + 1,
+  flow: "block",
+  fontFamily: "inter",
+  fontSize: 16,
+  fontWeight: 400,
+  radius: 0,
+  text: "",
+  ...shown,
+});
+
+/** A page holding a heading, a status line under it and, where given, a picture under both. */
+const statusPage = (
+  ids: boolean,
+  shown: {
+    readonly headingHeight: number;
+    readonly hero?: { readonly height: number; readonly width: number };
+    readonly status: string;
+    readonly statusAt: number;
+    readonly statusWidth: number;
+  }
+) => {
+  const id = (name: string) => (ids ? { id: name } : {});
+  return [
+    element({
+      ...id("root"),
+      flow: "column",
+      height: 900,
+      parent: -1,
+      tag: "div",
+      width: 1440,
+      x: 0,
+      y: 0,
+    }),
+    element({
+      ...id("heading"),
+      fontSize: 24,
+      height: shown.headingHeight,
+      parent: 0,
+      tag: "h1",
+      text: "Orders",
+      width: 200,
+      x: 16,
+      y: 16,
+    }),
+    element({
+      ...id("status"),
+      height: 24,
+      parent: 0,
+      tag: "p",
+      text: shown.status,
+      width: shown.statusWidth,
+      x: shown.statusAt,
+      y: 16 + shown.headingHeight + 12,
+    }),
+    ...(shown.hero
+      ? [
+          element({
+            ...id("hero"),
+            alt: "",
+            fill: "#eeeeee",
+            parent: 0,
+            tag: "div",
+            x: 16,
+            y: 120,
+            ...shown.hero,
+          }),
+        ]
+      : []),
+  ];
+};
+const STATUS_LAYERS: DesignLayers = {
+  heading: { name: "Heading", type: "text" },
+  hero: { name: "Hero", type: "frame" },
+  root: { name: "Page", type: "page" },
+  status: { name: "Status", type: "text" },
+};
+const STATUS = {
+  headingHeight: 36,
+  status: "Status",
+  statusAt: 16,
+  statusWidth: 60,
+};
+
+/**
+ * A note over a row holding a dot and its label, the note `noteHeight` tall; in a build, its label
+ * set in a span of its own inside the label's element.
+ */
+const keyPage = (ids: boolean, noteHeight: number) => {
+  const id = (name: string) => (ids ? { id: name } : {});
+  const rowAt = 16 + noteHeight + 4;
+  return [
+    element({
+      ...id("root"),
+      flow: "column",
+      height: 900,
+      parent: -1,
+      tag: "div",
+      width: 1440,
+      x: 0,
+      y: 0,
+    }),
+    element({
+      ...id("note"),
+      height: noteHeight,
+      parent: 0,
+      tag: "p",
+      text: "Keep findings, renamed: yours, in every project.",
+      width: 300,
+      x: 16,
+      y: 16,
+    }),
+    element({
+      ...id("key"),
+      flow: "row",
+      height: 16,
+      parent: 0,
+      tag: ids ? "div" : "section",
+      width: 300,
+      x: 16,
+      y: rowAt,
+    }),
+    element({
+      ...id("dot"),
+      fill: "#71717a",
+      height: 8,
+      parent: 2,
+      radius: 999,
+      tag: "div",
+      width: 8,
+      x: 16,
+      y: rowAt + 4,
+    }),
+    ...(ids
+      ? [
+          element({
+            height: 16,
+            id: "label",
+            parent: 2,
+            tag: "p",
+            text: "Kept",
+            width: 28,
+            x: 30,
+            y: rowAt,
+          }),
+        ]
+      : [
+          element({
+            height: 16,
+            parent: 2,
+            tag: "span",
+            width: 28,
+            x: 30,
+            y: rowAt,
+          }),
+          element({
+            height: 16,
+            parent: 4,
+            tag: "span",
+            text: "Kept",
+            width: 28,
+            x: 30,
+            y: rowAt,
+          }),
+        ]),
+  ];
+};
+const KEY_LAYERS: DesignLayers = {
+  dot: { name: "Dot", type: "frame" },
+  key: { name: "Key", type: "row" },
+  label: { name: "Label", type: "text" },
+  note: { name: "Note", type: "text" },
+  root: { name: "Page", type: "page" },
+};
+
+describe("a build checked against its design, element by element", () => {
+  it("pairs a box its texts hold where a longer text above moved it, by its size", () => {
+    const check = checkBuild(keyPage(true, 32), keyPage(false, 48), KEY_LAYERS);
+    assert.deepStrictEqual(check.differences, [], checkText(check));
+  });
+  it("finds a changed text where the text above it, grown taller, moved it", () => {
+    const check = checkBuild(
+      statusPage(true, STATUS),
+      statusPage(false, {
+        ...STATUS,
+        headingHeight: 44,
+        status: "State",
+        statusWidth: 50,
+      }),
+      STATUS_LAYERS
+    );
+    const [changed] = check.differences;
+    assert.lengthOf(check.differences, 1, checkText(check));
+    assert.strictEqual(changed?.kind, "text", checkText(check));
+  });
+
+  it("finds a changed text that, centred and longer, starts elsewhere", () => {
+    const check = checkBuild(
+      statusPage(true, STATUS),
+      statusPage(false, {
+        ...STATUS,
+        status: "Status of every order this week",
+        statusAt: -34,
+        statusWidth: 160,
+      }),
+      STATUS_LAYERS
+    );
+    const [changed] = check.differences;
+    assert.lengthOf(check.differences, 1, checkText(check));
+    assert.strictEqual(changed?.kind, "text", checkText(check));
+  });
+
+  it("finds a missing box however large it is", () => {
+    const hero = { height: 400, width: 800 };
+    const check = checkBuild(
+      statusPage(true, { ...STATUS, hero }),
+      statusPage(false, STATUS),
+      STATUS_LAYERS
+    );
+    const [missing] = check.differences;
+    assert.lengthOf(check.differences, 1, checkText(check));
+    assert.strictEqual(missing?.kind, "missing", checkText(check));
+    assert.strictEqual(missing?.layer?.id, "hero", checkText(check));
+  });
+});

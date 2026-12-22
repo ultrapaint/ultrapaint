@@ -1,0 +1,1484 @@
+{
+  "c_0ob96y": {
+    "name": "Orders",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_86212ay9": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_862fiqz": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_862rndb": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8631emoy": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8631pmvi": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_86320ouc": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8632bltq": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8632dqoh": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8632ivnx": {
+    "height": "fill",
+    "name": "Panel",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8643a5ds": {
+    "height": "fill",
+    "name": "Column",
+    "type": "column"
+  },
+  "c_8643jo48": {
+    "crossAlign": "center",
+    "height": "fill",
+    "name": "Rail",
+    "type": "column",
+    "width": 46
+  },
+  "c_8643lkm7": {
+    "height": "fill",
+    "name": "Left card",
+    "type": "column",
+    "width": 384
+  },
+  "c_86e3um8z": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": "fill",
+    "name": "Content",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_86e4lbmd": {
+    "crossAlign": "center",
+    "height": "fill",
+    "name": "Canvas",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_8hqn29": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_ablk1k": {
+    "name": "Orders table",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_ems393": {
+    "name": "Column",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_f2osns": {
+    "height": "fill",
+    "name": "Spacer",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_mjdcap": {
+    "name": "Column",
+    "type": "column"
+  },
+  "c_q5455j": {
+    "name": "Frame",
+    "type": "column",
+    "width": "fill"
+  },
+  "c_spumsp": {
+    "crossAlign": "center",
+    "name": "Selection",
+    "type": "column",
+    "width": "fill"
+  },
+  "i_8632ed02": {
+    "height": 24,
+    "name": "New chat",
+    "type": "instance",
+    "width": 24
+  },
+  "i_8632rkwb": {
+    "height": 28,
+    "name": "Search",
+    "type": "instance",
+    "width": 28
+  },
+  "i_8632tz3p": {
+    "height": 28,
+    "name": "Hide the panel",
+    "type": "instance",
+    "width": 28
+  },
+  "img_3cl74r": {
+    "height": 14,
+    "name": "plus",
+    "type": "image",
+    "width": 14
+  },
+  "img_8620e8o": {
+    "height": 14,
+    "name": "search",
+    "type": "image",
+    "width": 14
+  },
+  "img_86215bp6": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_86256cc": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_862cepg": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_862hgop": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_862ofbs": {
+    "height": 12,
+    "name": "agent-codex",
+    "type": "image",
+    "width": 12
+  },
+  "img_862triw": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_862zrq0": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_8631bqlj": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_8631gd4f": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_8631meph": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_8631r8iy": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_8631xhfn": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_863220dq": {
+    "height": 16,
+    "name": "message-square",
+    "type": "image",
+    "width": 16
+  },
+  "img_86328fxy": {
+    "height": 12,
+    "name": "agent-claude",
+    "type": "image",
+    "width": 12
+  },
+  "img_8632fiqw": {
+    "height": 14,
+    "name": "square-pen",
+    "type": "image",
+    "width": 14
+  },
+  "img_8632jb79": {
+    "height": 24,
+    "name": "Mark",
+    "type": "image",
+    "width": 24
+  },
+  "img_8632l1o9": {
+    "height": 11,
+    "name": "ultrapaint-mark",
+    "type": "image",
+    "width": 11
+  },
+  "img_8632o5en": {
+    "height": 16,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 16
+  },
+  "img_8632sw6t": {
+    "height": 16,
+    "name": "search",
+    "type": "image",
+    "width": 16
+  },
+  "img_8632u8se": {
+    "height": 16,
+    "name": "panel-left-close",
+    "type": "image",
+    "width": 16
+  },
+  "img_8632wjek": {
+    "height": 16,
+    "name": "hash",
+    "type": "image",
+    "width": 16
+  },
+  "img_8632y4r8": {
+    "height": 16,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 16
+  },
+  "img_86431zav": {
+    "height": 18,
+    "name": "sparkles",
+    "type": "image",
+    "width": 18
+  },
+  "img_86434qpm": {
+    "height": 18,
+    "name": "layers",
+    "type": "image",
+    "width": 18
+  },
+  "img_86436tid": {
+    "height": 18,
+    "name": "library-big",
+    "type": "image",
+    "width": 18
+  },
+  "img_86438jwv": {
+    "height": 18,
+    "name": "message-circle",
+    "type": "image",
+    "width": 18
+  },
+  "img_8643beei": {
+    "height": 18,
+    "name": "triangle-alert",
+    "type": "image",
+    "width": 18
+  },
+  "img_8643d8ob": {
+    "height": 18,
+    "name": "git-compare-arrows",
+    "type": "image",
+    "width": 18
+  },
+  "img_8643fnil": {
+    "height": 18,
+    "name": "settings",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e3vtla": {
+    "height": 18,
+    "name": "plus",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e3y31q": {
+    "height": 18,
+    "name": "mouse-pointer-2",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e40v33": {
+    "height": 18,
+    "name": "square-dashed",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e4236j": {
+    "height": 18,
+    "name": "type",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e44k9g": {
+    "height": 18,
+    "name": "pointer",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e46xx5": {
+    "height": 18,
+    "name": "hand",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e48y9y": {
+    "height": 18,
+    "name": "message-circle",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e4bhny": {
+    "height": 18,
+    "name": "undo-2",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e4dlyj": {
+    "height": 18,
+    "name": "redo-2",
+    "type": "image",
+    "width": 18
+  },
+  "img_86e4h50g": {
+    "height": 14,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 14
+  },
+  "img_f7bc6j": {
+    "height": 10,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 10
+  },
+  "img_gapnx0": {
+    "height": 14,
+    "name": "chevron-down",
+    "type": "image",
+    "width": 14
+  },
+  "img_hkc69g": {
+    "height": 11,
+    "name": "component",
+    "type": "image",
+    "width": 11
+  },
+  "r_1rv4hf": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_2cgxfe": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_2fkak3": {
+    "crossAlign": "center",
+    "name": "Row #1037",
+    "type": "row"
+  },
+  "r_4gb8yw": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_4l1io1": {
+    "crossAlign": "center",
+    "name": "Frame label",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_4vcmkv": {
+    "crossAlign": "center",
+    "name": "Export",
+    "type": "row"
+  },
+  "r_5809e9": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 26,
+    "name": "Row",
+    "type": "row",
+    "width": 26
+  },
+  "r_682cto": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_6fkpc2": {
+    "crossAlign": "center",
+    "name": "Row #1041",
+    "type": "row"
+  },
+  "r_6qqpoi": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_7dagrl": {
+    "crossAlign": "center",
+    "name": "Row #1038",
+    "type": "row"
+  },
+  "r_7zgtwh": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86211fx6": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86213l2v": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Primary button contrast",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_86216llq": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_8621948o": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8622y7u": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8623xvg": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8626u86": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_8628xuc": {
+    "height": 6,
+    "name": "Row",
+    "type": "row",
+    "width": 6
+  },
+  "r_862adpw": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_862egj8": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_862gtki": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Reorder table columns",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_862ib0d": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_862k76e": {
+    "height": 6,
+    "name": "Row",
+    "type": "row",
+    "width": 6
+  },
+  "r_862m63t": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_862qk9f": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_862spq8": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Configure alarm modal",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_862ua57": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_862xu9t": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8631d1d6": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_8631ft5e": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Pricing tiers",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8631hq3z": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_8631k8n6": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8631oeep": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_8631qx4t": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Highlight location on map",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8631snn0": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_8631v49y": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8631z4x5": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86321ysd": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Enhance accordion design",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_86323csu": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Row",
+    "type": "row",
+    "width": 44
+  },
+  "r_86326qn7": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8632a7cm": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_8632cfg4": {
+    "crossAlign": "start",
+    "name": "Chat \u00b7 Sign-in screen",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8632h9dw": {
+    "crossAlign": "center",
+    "height": 44,
+    "name": "Panel header",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8632mph8": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 16,
+    "name": "Row",
+    "type": "row",
+    "width": 16
+  },
+  "r_8632pdy4": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Project menu",
+    "type": "row"
+  },
+  "r_8632qsd8": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8632vfef": {
+    "crossAlign": "center",
+    "height": 40,
+    "name": "Title row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_8632z8js": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Canvas",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_86330yxf": {
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_864321eq": {
+    "height": 7,
+    "name": "Row",
+    "type": "row",
+    "width": 7
+  },
+  "r_86433a50": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 sparkles",
+    "type": "row",
+    "width": 32
+  },
+  "r_864354x6": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 layers",
+    "type": "row",
+    "width": 32
+  },
+  "r_86437lxq": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 library-big",
+    "type": "row",
+    "width": 32
+  },
+  "r_86439fw0": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 message-circle",
+    "type": "row",
+    "width": 32
+  },
+  "r_8643c73p": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 triangle-alert",
+    "type": "row",
+    "width": 32
+  },
+  "r_8643eu6r": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 git-compare-arrows",
+    "type": "row",
+    "width": 32
+  },
+  "r_8643g47y": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Rail \u00b7 settings",
+    "type": "row",
+    "width": 32
+  },
+  "r_8643im31": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 30,
+    "name": "Row",
+    "type": "row",
+    "width": 30
+  },
+  "r_8643k05c": {
+    "height": "fill",
+    "name": "Body",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_86e3nu1p": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86e3pew4": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86e3rvk5": {
+    "crossAlign": "center",
+    "height": 28,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86e3sqtm": {
+    "name": "Mode tabs",
+    "type": "row"
+  },
+  "r_86e3t0q3": {
+    "align": "center",
+    "name": "Top",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_86e3wwoq": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e3xnjq": {
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": 1
+  },
+  "r_86e3zsua": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e41kl3": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e43y6p": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e45hta": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e47wjo": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e492e2": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e4atlk": {
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": 1
+  },
+  "r_86e4cznq": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e4e02l": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row",
+    "width": 32
+  },
+  "r_86e4f29q": {
+    "height": 20,
+    "name": "Row",
+    "type": "row",
+    "width": 1
+  },
+  "r_86e4i1dv": {
+    "crossAlign": "center",
+    "height": 32,
+    "name": "Row",
+    "type": "row"
+  },
+  "r_86e4jgz6": {
+    "crossAlign": "center",
+    "name": "Toolbar",
+    "type": "row"
+  },
+  "r_86e4kj87": {
+    "name": "Bottom",
+    "type": "row"
+  },
+  "r_8y5qav": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_9cp8pz": {
+    "crossAlign": "center",
+    "name": "Header row",
+    "type": "row"
+  },
+  "r_a618y8": {
+    "align": "between",
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_d0pu0b": {
+    "align": "between",
+    "crossAlign": "center",
+    "name": "Page header",
+    "type": "row",
+    "width": "fill"
+  },
+  "r_efrqwj": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "r_gyzx6f": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 26,
+    "name": "Row",
+    "type": "row",
+    "width": 26
+  },
+  "r_h1e60n": {
+    "crossAlign": "center",
+    "name": "Row #1039",
+    "type": "row"
+  },
+  "r_hts2ix": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "r_ixq16n": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "r_k895br": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_ksc6zl": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 26,
+    "name": "Row",
+    "type": "row",
+    "width": 26
+  },
+  "r_m8dkdn": {
+    "crossAlign": "center",
+    "name": "Row #1042",
+    "type": "row"
+  },
+  "r_mkk546": {
+    "crossAlign": "center",
+    "name": "New order",
+    "type": "row"
+  },
+  "r_pegcm7": {
+    "crossAlign": "center",
+    "name": "Row #1040",
+    "type": "row"
+  },
+  "r_qwvm41": {
+    "crossAlign": "center",
+    "name": "Selection tag",
+    "type": "row"
+  },
+  "r_rlf71o": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 26,
+    "name": "Row",
+    "type": "row",
+    "width": 26
+  },
+  "r_tj4h35": {
+    "align": "center",
+    "crossAlign": "center",
+    "height": 26,
+    "name": "Row",
+    "type": "row",
+    "width": 26
+  },
+  "r_tuhmlo": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "r_w3i7k5": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row"
+  },
+  "r_x2i0fh": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "r_y1rham": {
+    "crossAlign": "center",
+    "name": "Row",
+    "type": "row",
+    "width": 110
+  },
+  "root": {
+    "direction": "row",
+    "name": "Page",
+    "type": "page"
+  },
+  "t_0e4kv2": {
+    "name": "5",
+    "type": "text",
+    "width": 70
+  },
+  "t_0kx2tk": {
+    "name": "/orders",
+    "type": "text"
+  },
+  "t_1gv1sw": {
+    "name": "#1042",
+    "type": "text",
+    "width": 70
+  },
+  "t_1p3tyy": {
+    "name": "Sep 27, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_3j443w": {
+    "name": "Export",
+    "type": "text"
+  },
+  "t_3jtcbr": {
+    "name": "Gateway Pro",
+    "type": "text",
+    "width": 170
+  },
+  "t_3oiiby": {
+    "name": "Kestrel Co",
+    "type": "text",
+    "width": 160
+  },
+  "t_5w7q03": {
+    "name": "2",
+    "type": "text"
+  },
+  "t_6301px": {
+    "name": "Sep 24, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_6ftvu6": {
+    "name": "8",
+    "type": "text",
+    "width": 70
+  },
+  "t_6q80tf": {
+    "name": "Orders",
+    "type": "text"
+  },
+  "t_70ab1h": {
+    "name": "Harbor & Pine",
+    "type": "text",
+    "width": 160
+  },
+  "t_76e8ab": {
+    "name": "3",
+    "type": "text"
+  },
+  "t_7xrq15": {
+    "name": "Sep 25, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_8621091r": {
+    "name": "New order \u00b7 /orders",
+    "type": "text"
+  },
+  "t_862142yg": {
+    "name": "Earlier",
+    "type": "text"
+  },
+  "t_86217k0l": {
+    "name": "Pricing tiers",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_862186ff": {
+    "name": "2d",
+    "type": "text"
+  },
+  "t_8621n2y": {
+    "name": "Search chats",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_8624vhf": {
+    "name": "Today",
+    "type": "text"
+  },
+  "t_86276io": {
+    "name": "Reorder table columns",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_86290qn": {
+    "name": "now",
+    "type": "text"
+  },
+  "t_862b725": {
+    "name": "Moving Order first, then Device\u2026",
+    "type": "text"
+  },
+  "t_862d6ff": {
+    "name": "Orders table \u00b7 /orders",
+    "type": "text"
+  },
+  "t_862jlf7": {
+    "name": "Configure alarm modal",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_862lqem": {
+    "name": "12m",
+    "type": "text"
+  },
+  "t_862nav4": {
+    "name": "Which alarm types should it offer?",
+    "type": "text"
+  },
+  "t_862pz1z": {
+    "name": "Alarm modal \u00b7 /alarms",
+    "type": "text"
+  },
+  "t_862vizt": {
+    "name": "Primary button contrast",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_862wvsq": {
+    "name": "1h",
+    "type": "text"
+  },
+  "t_862yck4": {
+    "name": "New order uses the brand variant.",
+    "type": "text"
+  },
+  "t_8631a583": {
+    "name": "Pro is highlighted, and Custom.",
+    "type": "text"
+  },
+  "t_8631ccvp": {
+    "name": "Pricing \u00b7 /pricing",
+    "type": "text"
+  },
+  "t_8631idil": {
+    "name": "Highlight location on map",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_8631jshc": {
+    "name": "3w",
+    "type": "text"
+  },
+  "t_8631l133": {
+    "name": "The pin shows the warehouse name.",
+    "type": "text"
+  },
+  "t_8631nmzq": {
+    "name": "Map \u00b7 /sites",
+    "type": "text"
+  },
+  "t_8631tlh9": {
+    "name": "Enhance accordion design",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_8631up7m": {
+    "name": "3w",
+    "type": "text"
+  },
+  "t_8631wgzm": {
+    "name": "Status dots on each alarm group.",
+    "type": "text"
+  },
+  "t_8631y65j": {
+    "name": "Accordion \u00b7 /alarms",
+    "type": "text"
+  },
+  "t_86324x8y": {
+    "name": "Sign-in screen",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_86325mn1": {
+    "name": "1mo",
+    "type": "text"
+  },
+  "t_86327kfp": {
+    "name": "Implemented /login with Field.",
+    "type": "text"
+  },
+  "t_86329rw6": {
+    "name": "Page \u00b7 /login",
+    "type": "text"
+  },
+  "t_8632go1h": {
+    "name": "Agents",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_8632k8au": {
+    "name": "/",
+    "type": "text"
+  },
+  "t_8632nm39": {
+    "name": "ultrapaint",
+    "type": "text"
+  },
+  "t_8632xjzy": {
+    "name": "Redesign",
+    "type": "text",
+    "width": "fill"
+  },
+  "t_8643hsuf": {
+    "name": "SR",
+    "type": "text"
+  },
+  "t_86e3mmzx": {
+    "name": "Canvas",
+    "type": "text"
+  },
+  "t_86e3o2yz": {
+    "name": "Design system",
+    "type": "text"
+  },
+  "t_86e3q9yo": {
+    "name": "Animations",
+    "type": "text"
+  },
+  "t_86e4g4t5": {
+    "name": "75%",
+    "type": "text"
+  },
+  "t_8b41qe": {
+    "name": "Cancelled",
+    "type": "text"
+  },
+  "t_8hgr4l": {
+    "name": "7",
+    "type": "text"
+  },
+  "t_9ke2q1": {
+    "name": "#1040",
+    "type": "text",
+    "width": 70
+  },
+  "t_a6aeis": {
+    "name": "Fieldnote",
+    "type": "text",
+    "width": 160
+  },
+  "t_borzzj": {
+    "name": "Processing",
+    "type": "text"
+  },
+  "t_bx7gq2": {
+    "name": "Sep 22, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_cyfxmi": {
+    "name": "\u2026",
+    "type": "text"
+  },
+  "t_e6skob": {
+    "name": "Shipped",
+    "type": "text"
+  },
+  "t_fiqjd5": {
+    "name": "Sensor Hub S2",
+    "type": "text",
+    "width": 170
+  },
+  "t_gfe2i7": {
+    "name": "Shipped",
+    "type": "text"
+  },
+  "t_gwmh19": {
+    "name": "131 orders this month",
+    "type": "text"
+  },
+  "t_h93lto": {
+    "name": "Pending",
+    "type": "text"
+  },
+  "t_hayd2d": {
+    "name": "Brightline",
+    "type": "text",
+    "width": 160
+  },
+  "t_hjfjg8": {
+    "name": "Customer",
+    "type": "text",
+    "width": 160
+  },
+  "t_hslbe5": {
+    "name": "3",
+    "type": "text",
+    "width": 70
+  },
+  "t_icogzd": {
+    "name": "#1037",
+    "type": "text",
+    "width": 70
+  },
+  "t_jhfb46": {
+    "name": "1",
+    "type": "text",
+    "width": 70
+  },
+  "t_ka36uk": {
+    "name": "12",
+    "type": "text",
+    "width": 70
+  },
+  "t_kfdry6": {
+    "name": "2",
+    "type": "text",
+    "width": 70
+  },
+  "t_m6bt8j": {
+    "name": "Status",
+    "type": "text",
+    "width": 110
+  },
+  "t_mw5sid": {
+    "name": "#1039",
+    "type": "text",
+    "width": 70
+  },
+  "t_nflaiq": {
+    "name": "Date",
+    "type": "text",
+    "width": 120
+  },
+  "t_okke6p": {
+    "name": "Device",
+    "type": "text",
+    "width": 170
+  },
+  "t_p3ek4i": {
+    "name": "Relay Module",
+    "type": "text",
+    "width": 170
+  },
+  "t_prij4c": {
+    "name": "Shipped",
+    "type": "text"
+  },
+  "t_rhy05e": {
+    "name": "Sep 28, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_rl375v": {
+    "name": "Bolt Y3 Connector",
+    "type": "text",
+    "width": 170
+  },
+  "t_s9vb25": {
+    "name": "Gateway Pro",
+    "type": "text",
+    "width": 170
+  },
+  "t_sj3fvi": {
+    "name": "Orders table",
+    "type": "text"
+  },
+  "t_sxrrmt": {
+    "name": "#1038",
+    "type": "text",
+    "width": 70
+  },
+  "t_t7xfnr": {
+    "name": "Marlow Corp",
+    "type": "text",
+    "width": 160
+  },
+  "t_uzyc7v": {
+    "name": "Northlight Labs Inc",
+    "type": "text",
+    "width": 160
+  },
+  "t_vdzcgy": {
+    "name": "Qty",
+    "type": "text",
+    "width": 70
+  },
+  "t_vz7p5n": {
+    "name": "1280 \u00d7 800",
+    "type": "text"
+  },
+  "t_wl2t37": {
+    "name": "#1041",
+    "type": "text",
+    "width": 70
+  },
+  "t_x2czo1": {
+    "name": "New order",
+    "type": "text"
+  },
+  "t_x5hshi": {
+    "name": "1",
+    "type": "text"
+  },
+  "t_xrczyp": {
+    "name": "Sensor Hub S2",
+    "type": "text",
+    "width": 170
+  },
+  "t_xtkyeo": {
+    "name": "Rows per page 20 \u00b7 1\u201320 of 131",
+    "type": "text"
+  },
+  "t_xw0gy0": {
+    "name": "Order",
+    "type": "text",
+    "width": 70
+  },
+  "t_yvlemk": {
+    "name": "Sep 27, 2026",
+    "type": "text",
+    "width": 120
+  },
+  "t_zm98gj": {
+    "name": "Orders",
+    "type": "text"
+  }
+}

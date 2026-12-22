@@ -257,7 +257,7 @@ export const chooseBrowser = Effect.fnUntraced(function* (
 });
 
 /** What starts the browser, past the page it shows. */
-const BROWSER_ARGS = [
+export const BROWSER_ARGS = [
   "--headless",
   "--no-first-run",
   "--no-default-browser-check",
@@ -270,42 +270,26 @@ const BROWSER_ARGS = [
 ];
 
 /** How many of the browser's last lines on stderr say why it stopped. */
-const LAST_LINES = 5;
+export const LAST_LINES = 5;
+
+/** Turns an error into the browser being unavailable because of `what`. */
+export const unavailableBecause =
+  (what: string) => (error: { readonly message: string }) =>
+    new BrowserUnavailable({
+      message: `${what} (${error.message}): ${INSTALL}`,
+    });
 
 /**
- * The browser, started on this machine: the picture page's address, the browser chosen and the
- * download, each read at the moment of use.
+ * The browser of this machine, each time it is asked: an installed one, else the one downloaded
+ * before, else one downloaded now (`chooseBrowser`). A download that failed is not tried again for
+ * a while. The server's picture browser and the build check's both start theirs with it.
  */
-const launchHere = Effect.gen(function* () {
+export const findBrowserHere = Effect.gen(function* () {
   const config = yield* ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const listening = yield* ListenPort;
   const log = yield* AppLog;
   const system: BrowserSystem = config.machine;
-
-  /** The picture page, where the editor is served: by this server, or by Vite under `--dev`. */
-  const pageUrl = Effect.gen(function* () {
-    const host = connectHost(config.host);
-    if (config.webDist !== undefined) {
-      return `http://${host}:${yield* listening.get}/picture.html`;
-    }
-    if (config.editorPort !== undefined) {
-      return `http://${host}:${config.editorPort}/picture.html`;
-    }
-    return yield* new BrowserUnavailable({
-      message:
-        "this server serves no editor, whose picture page draws pictures: start it with the built editor, or ask the person to open the project in Ultrapaint",
-    });
-  });
-
-  /** Turns an error into the browser being unavailable because of `what`. */
-  const unavailableBecause =
-    (what: string) => (error: { readonly message: string }) =>
-      new BrowserUnavailable({
-        message: `${what} (${error.message}): ${INSTALL}`,
-      });
 
   /** Writes the zip's entries into `folder`, which is made new. */
   const unpack = Effect.fnUntraced(function* (zip: Uint8Array, folder: string) {
@@ -441,16 +425,46 @@ const launchHere = Effect.gen(function* () {
     );
   });
 
+  return chooseBrowser({
+    downloadInto: downloadOnce,
+    exists: (file) => Effect.orElseSucceed(fs.exists(file), () => false),
+    folder: browsersFolderOf(config.machine.home, path.join),
+    installed: installedBrowsers(system, config.machine),
+    join: path.join,
+    system,
+  });
+});
+
+/**
+ * The browser, started on this machine: the picture page's address, the browser chosen and the
+ * download, each read at the moment of use.
+ */
+const launchHere = Effect.gen(function* () {
+  const config = yield* ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const listening = yield* ListenPort;
+  const log = yield* AppLog;
+  const findBrowser = yield* findBrowserHere;
+
+  /** The picture page, where the editor is served: by this server, or by Vite under `--dev`. */
+  const pageUrl = Effect.gen(function* () {
+    const host = connectHost(config.host);
+    if (config.webDist !== undefined) {
+      return `http://${host}:${yield* listening.get}/picture.html`;
+    }
+    if (config.editorPort !== undefined) {
+      return `http://${host}:${config.editorPort}/picture.html`;
+    }
+    return yield* new BrowserUnavailable({
+      message:
+        "this server serves no editor, whose picture page draws pictures: start it with the built editor, or ask the person to open the project in Ultrapaint",
+    });
+  });
+
   return Effect.gen(function* () {
     const page = yield* pageUrl;
-    const { executable, note } = yield* chooseBrowser({
-      downloadInto: downloadOnce,
-      exists: (file) => Effect.orElseSucceed(fs.exists(file), () => false),
-      folder: browsersFolderOf(config.machine.home, path.join),
-      installed: installedBrowsers(system, config.machine),
-      join: path.join,
-      system,
-    });
+    const { executable, note } = yield* findBrowser;
     // A profile of its own, gone with the browser: never the person's.
     const profile = yield* fs
       .makeTempDirectoryScoped({

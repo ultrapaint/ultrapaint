@@ -132,7 +132,19 @@ const Tools = Layer.effectDiscard(
         }),
     });
     yield* Effect.provideService(
-      McpServer.registerToolkit(EditorTools),
+      McpServer.registerToolkit(EditorTools, {
+        // A check answers its report as text and its side-by-side pictures as images.
+        content: {
+          handoff: ({ pictures, text }) => [
+            { text, type: "text" },
+            ...(pictures ?? []).map((data) => ({
+              data,
+              mimeType: "image/png",
+              type: "image" as const,
+            })),
+          ],
+        },
+      }),
       McpServer.McpServer,
       lean
     );

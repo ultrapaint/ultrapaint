@@ -14,7 +14,8 @@ export type PictureAnswer = Omit<ScreenshotResult, "requestId">;
 
 /**
  * The picture asked for, the images it could not draw (ADR 0008), and with `checks` what the
- * checks measured on it (ADR 0020): the review's picture of a page. A drawing that throws is
+ * checks measured on it (ADR 0020): the review's picture of a page; with `elements`, every element
+ * of the page drawn, for the build check (ADR 0017). A drawing that throws is
  * answered with its message, so the server is not left waiting.
  */
 export const answerPicture = async (
@@ -23,6 +24,7 @@ export const answerPicture = async (
 ): Promise<PictureAnswer> => {
   try {
     const {
+      elements,
       findings,
       picture: dataUrl,
       undrawn,
@@ -31,6 +33,7 @@ export const answerPicture = async (
       height: request.height,
       measure: request.checks === true,
       mode: request.mode,
+      record: request.elements === true,
       width: request.width,
       ...(request.nodeId !== undefined && { nodeId: request.nodeId }),
       ...(request.scale !== undefined && { scale: request.scale }),
@@ -39,6 +42,7 @@ export const answerPicture = async (
     return dataUrl
       ? {
           dataUrl,
+          ...(elements !== undefined && { elements }),
           ...(findings !== undefined && { findings }),
           ...(undrawn.length > 0 && { undrawn }),
         }
