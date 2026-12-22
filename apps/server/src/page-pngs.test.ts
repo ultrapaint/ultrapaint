@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { Effect, FileSystem, Path, Ref, Stream } from "effect";
 import { inspectPng } from "./inspect-command.ts";
 import { readPngText } from "./png-text.ts";
@@ -10,12 +11,20 @@ import { EditorTools } from "./services/mcp/route.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PagesService } from "./services/pages.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { eachTest } from "./testing/each-test.ts";
+import { nextEvent, TestEnv } from "./testing/harness.ts";
 import {
   aPicturePage,
   aPicturePageWith,
   aServersBrowser,
 } from "./testing/pictures.ts";
-import { callTool, ProjectFixture, ProjectTest } from "./testing/project.ts";
+import {
+  callTool,
+  ProjectFixture,
+  ProjectRpc,
+  ProjectTest,
+} from "./testing/project.ts";
+import { waitFor } from "./testing/wait-for.ts";
 
 /** A 1×1 PNG, as an editor would deliver it. */
 const PNG =
@@ -78,6 +87,8 @@ const PLANS = {
 const project = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
   Effect.flatMap(OpenProject, (manager) => manager.use(effect));
 
+const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
+
 describe("page PNGs", () => {
   it.effect("are not drawn while the setting is off, whoever can draw", () =>
     Effect.gen(function* () {
@@ -99,7 +110,6 @@ describe("page PNGs", () => {
           Effect.map(fs.readFile(path.join(designs, file)), (bytes) =>
             readPngText(bytes, "ultrapaint")
           );
-        const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
         // A PNG someone else put here: it carries no key of ours, so it is never removed.
         yield* fs.writeFile(
           path.join(designs, "logo.page.png"),
@@ -249,7 +259,6 @@ describe("page PNGs", () => {
       });
       return Effect.gen(function* () {
         const path = yield* Path.Path;
-        const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
         /** The page's file and its PNG, where they were read since this was last asked. */
         const readSince = () =>
           read
@@ -336,7 +345,6 @@ describe("page PNGs", () => {
     pictureBrowser: aServersBrowser,
     settings: { pagePngs: true },
   });
-  const refresh = project(Effect.flatMap(PagePngs, (p) => p.refresh));
 
   it.effect(
     "carry where their layers are, which `ultrapaint inspect` answers from the file alone (ADR 0009)",
@@ -407,4 +415,49 @@ describe("page PNGs", () => {
       assert.deepStrictEqual((yield* refresh).drawn, []);
     }).pipe(Effect.provide(withPngs), Effect.scoped)
   );
+});
+
+describe("page PNGs of a design whose face comes and goes (ADR 0013)", () => {
+  eachTest(
+    ProjectRpc({
+      files: {
+        "designs/design-system.json": JSON.stringify({
+          ...emptyDesignSystem(),
+          typography: {
+            ...emptyDesignSystem().typography,
+            fonts: [
+              {
+                name: "font-brand",
+                source: "Brand.woff2",
+                value: "Brand, sans-serif",
+              },
+              { name: "font-serif", value: "Lora, serif" },
+            ],
+          },
+        }),
+      },
+      settings: { pagePngs: true },
+    }),
+    { realClock: "the folder the face comes from is watched for real" }
+  )("the face's file", (test) => {
+    test.effect(
+      "drawn in a fallback are drawn again once it is had, and kept once it is gone",
+      () =>
+        Effect.gen(function* () {
+          const asked = yield* anEditor;
+          const drawings = (n: number) =>
+            waitFor(Ref.get(asked), (scales) => scales.length === n);
+          const { client } = yield* TestEnv;
+          const fs = yield* FileSystem.FileSystem;
+          const { repo } = yield* ProjectFixture;
+          const file = `${repo}/Brand.woff2`;
+          yield* drawings(1);
+          yield* fs.writeFileString(file, "wOF2-face");
+          yield* drawings(2);
+          yield* nextEvent(client["events.designSystem"](), fs.remove(file));
+          assert.deepStrictEqual((yield* refresh).drawn, []);
+          assert.lengthOf(yield* Ref.get(asked), 2);
+        })
+    );
+  });
 });

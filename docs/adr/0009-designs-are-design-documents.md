@@ -58,11 +58,14 @@ agents learn.
 With `pagePngs: true` the server keeps `<name>.page.png` beside each page file, so a pull request
 shows a screen. It is drawn as `get_screenshot` draws a picture: by an open editor's frame, else by
 the server's own browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's
-file, the components it draws as they look, the design system, the frame's size, the theme) in a
-`tEXt` chunk, and only pages whose key differs are redrawn, so an unchanged page never shows as a
-change in git. A PNG carrying no key of Ultrapaint's is never
-written over or removed. The costs: a page changed when nothing can draw it, no editor open and no browser to be
-had, keeps its old picture until one can; PNGs are binary files in git history.
+file, the components it draws as they look, the design system, the faces it could not have, the
+frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
+unchanged page never shows as a change in git. A PNG drawn in a fallback face is drawn again once
+the face is had (ADR 0013); one drawn in every face is kept when a face is lost, or a clone with
+nothing installed yet would write every PNG over in the fallback. A PNG carrying no key of
+Ultrapaint's is never written over or removed. The costs: a page changed when nothing can draw it,
+no editor open and no browser to be had, keeps its old picture until one can; PNGs are binary files
+in git history.
 
 Each PNG also carries its picture's layer map (ADR 0008) in a `tEXt` chunk of its own, compressed.
 `ultrapaint inspect <png> <x,y | node id>` answers from it with the file alone: the layers at a
