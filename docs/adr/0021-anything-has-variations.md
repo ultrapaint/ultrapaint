@@ -64,7 +64,7 @@ node's id, type and size alone (an instance becomes a column, its component bein
 too), and `read_page`, `get_screenshot` (its `at` too) and `handoff`'s `read` and `check` refuse the original
 page to that chat for as long as it lives; where the original is a state, `read` of its page
 leaves that state out. A picture the person attaches is theirs to give, and so is the task of an
-`/implement` they send. The agent can still open the file from its shell; that is accepted, the task forbidding it. Fresh also has
+`/implement` they send. The agent can still open the file, or the picture and brief kept beside it, from its shell; that is accepted, the task forbidding it. Fresh also has
 `keep`: `system` (the default) or `brand`, which frees spacing, radius and density and leaves
 values outside the system for the checks to name. `/variations` reads both as `start=` and
 `keep=` words; a round keeps them, and each take its round's in the set (none at This design),

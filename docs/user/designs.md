@@ -38,6 +38,13 @@ At 120,40 of /orders at 1440px wide (1440×900 px), deepest first:
 - orders Orders, page, 1440×900
 ```
 
+For agents that work without Ultrapaint, **Save a brief of every design** (`pageBriefs`, off by
+default) keeps a page in words beside its file, `orders.page.md`: its picture when PNGs are saved
+too, its widths and states, its behaviour notes and open comments, its components, its links and
+its outline. It changes when one of them does. Turning either switch off leaves the files, as
+you may have committed them; its row then has **Remove 12 briefs**, or **PNGs**. Only the files
+Ultrapaint wrote are removed.
+
 **Settings** › **Sources** › **Move…**, on the designs, moves them somewhere else, and the
 project file goes with them. Choose a folder inside the project, and only the designs move.
 Choose a folder in another git repository, and the file goes to its root: everyone who clones the
@@ -149,3 +156,11 @@ The design is what the UI looks like and which states it has; the code is what i
   **Connections**), an agent is told how to use `handoff`: what there is to implement, drafts
   included, the task for one, marking it implemented, writing a behaviour note on a page or a
   component, and exporting the design's token values to the code (or importing the code's).
+- **Agents with only a shell.** Setting a project up adds a paragraph to its `AGENTS.md` (or the
+  `CLAUDE.md` it has, or both) that says how its designs are built, once. Reword it as you like and
+  keep the words `ultrapaint check` in it: setup knows by them that the file has it. Move the
+  designs to another folder, and change the folder it names.
+  An agent with no connection to Ultrapaint reads the page's brief and its picture, builds the
+  page, and runs `ultrapaint check docs/designs/orders.page.json --url <address>` until it exits 0.
+  The editor need not be open. Turn on **Save a brief of every design** and **Save a PNG of every
+  design** for it, and commit them.

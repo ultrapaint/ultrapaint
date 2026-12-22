@@ -23,7 +23,8 @@ saves, and only it shows a "Not saved" chip.
 A folder's setup is an ordinary chat, never started on its own (ADR 0002): until the first change
 saves the settings, the empty chat list offers *Check settings…* and a new chat *Check what
 Ultrapaint found*, which draft `/setup` for the person to send. Its agent checks what detection
-found and saves it with `save_setup`, writing no code.
+found and saves it with `save_setup`, writing no code. Saving it adds to the project's `AGENTS.md`
+how its designs are built, once (ADR 0017); the first change's save adds nothing there.
 
 ## A new project starts from a prompt, and its look is chosen by seeing it
 
