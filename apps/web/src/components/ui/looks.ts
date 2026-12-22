@@ -1,0 +1,55 @@
+/**
+ * The looks more than one wrapper is drawn in: a box that holds a field's parts, a popup, a row of a
+ * list. A wrapper adds what is its own.
+ */
+
+/**
+ * The box around a field's own parts, a grey fill with no edge at rest. The edge shows on hover, and
+ * the ring while the text in it is focused: a button in the box has a ring of its own.
+ */
+export const fieldBoxClass =
+  "flex h-control w-full min-w-0 items-center rounded-md border border-transparent bg-muted font-field outline-none transition-colors hover:border-input-hover has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:border-ring has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-1 has-[:is(input,textarea,[role=spinbutton],[contenteditable]):focus-visible]:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50 has-aria-invalid:border-destructive has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40";
+
+/** The text field in such a box: the box draws its fill, its edge and its ring. */
+export const fieldBoxInputClass =
+  "h-full w-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed";
+
+/** An icon button at the end of a field's box. */
+export const fieldBoxButtonClass =
+  "inline-flex size-control-sm shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+
+/** How a popup opens out of what opened it, and closes. */
+const popupMotionClass =
+  "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 origin-(--transform-origin) transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in";
+
+/** A popup's surface, with its motion: what it holds gives the padding. */
+export const popupClass = `${popupMotionClass} rounded-lg bg-popover text-popover-foreground shadow-overlay outline-none ring-1 ring-border`;
+
+/** The point of a popup, at what it is about. */
+export const popupArrowClass =
+  "size-2 rotate-45 border-border bg-popover data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=left]:border-t data-[side=left]:border-r data-[side=right]:border-b data-[side=right]:border-l data-[side=top]:border-r data-[side=top]:border-b";
+
+/** A row of a list the keyboard and the pointer highlight. */
+export const rowClass =
+  "relative flex min-h-control w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-field outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+
+/** What a list's group is called. */
+export const groupLabelClass =
+  "px-2 pt-2 pb-1 font-body-small text-muted-foreground";
+
+/** The line between two groups of a list. */
+export const listSeparatorClass =
+  "pointer-events-none -mx-1 my-1 h-px bg-border";
+
+/** What a list says while it has nothing to show, or while it loads. */
+export const listNoteClass =
+  "flex w-full justify-center not-empty:py-2 px-2 text-center font-body text-muted-foreground";
+
+/** A bar that says how much (`Meter`, `Progress`): its label and its value over its track. */
+export const barClass =
+  "grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5";
+export const barLabelClass = "font-heading-xsmall";
+export const barValueClass =
+  "col-start-2 font-body-small text-muted-foreground tabular-nums";
+export const barTrackClass =
+  "relative col-span-2 h-1 w-full overflow-hidden rounded-full bg-foreground/15";

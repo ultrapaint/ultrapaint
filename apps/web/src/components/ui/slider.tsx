@@ -17,7 +17,7 @@ function SliderControl({
   return (
     <ControlPrimitive
       className={cn(
-        "relative flex h-6 cursor-pointer touch-none items-center",
+        "in-data-disabled:pointer-events-none relative flex h-6 cursor-pointer touch-none items-center in-data-disabled:opacity-50",
         className
       )}
       {...props}
@@ -54,7 +54,7 @@ function SliderThumb({ className, ...props }: Styled<typeof ThumbPrimitive>) {
   return (
     <ThumbPrimitive
       className={cn(
-        "rounded-full bg-foreground outline-none after:absolute after:content-[''] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
+        "size-4 rounded-full bg-foreground outline-none after:absolute after:-inset-1 after:content-[''] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
         className
       )}
       {...props}

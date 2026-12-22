@@ -77,6 +77,8 @@ classes over the tokens of `theme.css`: ui-sdk's `web.css` and `--ui-*` tokens a
 its `layer.css`. In `apps/web`, Biome refuses an import of `@ui-sdk/react` outside that folder, of
 `@ui-sdk/core` outside it, `canvas/`, `panels/` and `lib/`, and of `@base-ui/*` or `sonner`
 anywhere. A page mounts one `OverlayHost`, which draws what `toast()` says.
+Every ui-sdk component that draws something has its wrapper before a feature needs it, so none is
+styled on the spot, and each is shown in its states on the Controls page (`docs/development.md`).
 The system components are ui-sdk's too, drawn inside their frames (ADR 0015), with wrappers and looks
 of their own: the editor's controls and the designs' change apart.
 

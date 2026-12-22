@@ -77,6 +77,8 @@
   --spacing-control-lg: 2rem;
   --animate-ray: ray 1s ease-in-out infinite;
   --animate-agent-sweep: agent-sweep 1.8s linear infinite;
+  /* A task under way with no known end: a third of the track passes along it. */
+  --animate-progress: progress 1.4s var(--ease-move) infinite;
   /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
      right once the editor is ready, or fades under reduced motion (ADR 0005). */
   --animate-splash-wet: splash-wet 700ms ease-in-out infinite alternate;
@@ -103,6 +105,15 @@
     }
     to {
       background-position: -150% 0;
+    }
+  }
+
+  @keyframes progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
     }
   }
 
