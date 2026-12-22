@@ -9,14 +9,13 @@ import {
 } from "../state/attachments.ts";
 import {
   admit,
-  dragsFiles,
   fitWithin,
   MAX_PICTURES,
   MAX_TEXT_BYTES,
-  pastedImages,
   pastedName,
   readFiles,
   sizeLabel,
+  takenApart,
 } from "./attach-files.ts";
 import { imageChip, textChip } from "./file-chips.ts";
 
@@ -33,36 +32,32 @@ const png = (name: string) =>
 const text = (name: string, body: string, type = "") =>
   new File([body], name, { type });
 
-/** A clipboard or a drag holding `files`, as the event gives it. */
-const transfer = (files: readonly File[], types: readonly string[] = []) =>
-  ({ files: files as unknown as FileList, types }) as unknown as DataTransfer;
-
 beforeEach(() => {
   useAttachments.setState({ byThread: {} });
 });
 
 describe("a paste", () => {
-  it("carries the images among what was copied, and nothing for text alone", () => {
-    const notes = text("notes.txt", "hi", "text/plain");
-    expect(pastedImages(transfer([notes, png("shot.png")]))).toHaveLength(1);
-    expect(pastedImages(transfer([]))).toEqual([]);
-    expect(pastedImages(null)).toEqual([]);
-  });
-
   it("names the clipboard's picture, and keeps a file's own name", () => {
     expect(pastedName(png("image.png"))).toBe("Pasted image");
     expect(pastedName(png("hero.png"))).toBe("hero.png");
   });
 });
 
-describe("a drag", () => {
-  it("is taken when it carries files, and left alone when it carries a layer or text", () => {
-    expect(dragsFiles(transfer([], ["Files"]))).toBe(true);
-    expect(dragsFiles(transfer([], ["application/ultrapaint-layer"]))).toBe(
-      false
-    );
-    expect(dragsFiles(transfer([], ["text/plain"]))).toBe(false);
-    expect(dragsFiles(null)).toBe(false);
+/** `file` as the system gives one of a folder: with its path from the folder. */
+const inFolder = (path: string, file: File) =>
+  Object.defineProperty(file, "webkitRelativePath", { value: path });
+
+describe("a folder dropped", () => {
+  it("is refused once for all its files, and the files beside it are taken", () => {
+    const notes = text("notes.md", "hi");
+    const { loose, refused } = takenApart([
+      inFolder("shots/a.png", png("a.png")),
+      inFolder("shots/old/b.png", png("b.png")),
+      notes,
+    ]);
+    expect(loose).toEqual([notes]);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("shots is a folder.");
   });
 });
 

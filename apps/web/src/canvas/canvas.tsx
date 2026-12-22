@@ -143,6 +143,9 @@ export const Canvas = () => {
         }
         // Alt over an instance swaps it for the component (ADR 0015).
         moveDrag(e.clientX, e.clientY, e.altKey, holdsFree(e));
+      } else {
+        // Files are the canvas's here: past it, the page refuses those over no box that takes them.
+        e.stopPropagation();
       }
     };
     // Leaving the canvas, a drag from this editor's Library goes on, landing nowhere, and keeps

@@ -30,7 +30,6 @@ import {
 } from "lucide-react";
 import {
   type ChangeEvent,
-  type ClipboardEvent,
   type KeyboardEvent,
   useEffect,
   useId,
@@ -60,10 +59,10 @@ import { frameOf } from "../canvas/editor-frame.ts";
 import { frameIdOf } from "../canvas/presentation.tsx";
 import { ChipTag } from "../components/chip.tsx";
 import { composerBox, composerText } from "../components/composer-style.ts";
-import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
+import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
-import { pastedImages, sizeLabel } from "../lib/attach-files.ts";
+import { sizeLabel } from "../lib/attach-files.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import { facesDeclared } from "../lib/fonts.ts";
@@ -350,14 +349,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       send();
     }
   };
-  // An image on the clipboard is attached rather than pasted as text.
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const pasted = pastedImages(e.clipboardData);
-    if (pasted.length > 0) {
-      e.preventDefault();
-      attachFiles(thread.id, pasted);
-    }
-  };
   const cancel = () =>
     api().request("threads.cancel", { threadId: thread.id }).catch(reportError);
   const forceStop = () =>
@@ -365,6 +356,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       .request("threads.forceStop", { threadId: thread.id })
       .catch(reportError);
 
+  const picker = useFilePicker();
   const showShot = Boolean(page && attachShot);
 
   return (
@@ -383,7 +375,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           className={cn(composerBox, "relative z-1")}
           data-composer
           hint="Drop to attach"
-          onFiles={(dropped) => attachFiles(thread.id, dropped)}
+          onFiles={(files) => attachFiles(thread.id, files)}
+          picker={picker}
         >
           {/* An agent's question is the composer's own top: answered below it, sent from its bar. */}
           <OpenQuestion answering={answering} threadId={thread.id} />
@@ -431,7 +424,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               className={composerText}
               onChange={onTextChange}
               onKeyDown={onTextKeyDown}
-              onPaste={onPaste}
               placeholder={placeholderOf(
                 running,
                 followUpOf(stopping, followUp),
@@ -447,6 +439,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             <AttachMenu
               attachShot={attachShot}
               onAttachShot={setAttachShot}
+              onPickFiles={() => picker.open()}
               page={page}
               selectedChip={selectedChip}
               threadId={thread.id}
@@ -588,87 +581,74 @@ const CommandList = ({ menu }: { menu: CommandMenu }) =>
 const AttachMenu = ({
   attachShot,
   onAttachShot,
+  onPickFiles,
   page,
   selectedChip,
   threadId,
 }: {
   attachShot: boolean;
   onAttachShot: (on: boolean) => void;
+  onPickFiles: () => void;
   page: Page | undefined;
   selectedChip: Chip | null;
   threadId: string;
-}) => {
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <Menu>
-        <Tooltip>
-          <TooltipTrigger
+}) => (
+  <Menu>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <MenuTrigger
             render={
-              <MenuTrigger
-                render={
-                  <Button
-                    aria-label="Attach"
-                    className="text-muted-foreground"
-                    size="icon"
-                    variant="ghost"
-                  />
-                }
+              <Button
+                aria-label="Attach"
+                className="text-muted-foreground"
+                size="icon"
+                variant="ghost"
               />
             }
-          >
-            <Paperclip />
-          </TooltipTrigger>
-          <TooltipContent>Attach</TooltipContent>
-        </Tooltip>
-        <MenuContent align="start" className="w-72" side="top">
-          {selectedChip || page ? (
-            <>
-              <MenuGroup>
-                {selectedChip ? (
-                  <MenuItem onSelect={() => addChip(threadId, selectedChip)}>
-                    <SquareDashedMousePointer />
-                    <span className="truncate">
-                      {attachLabel(selectedChip)}
-                    </span>
-                  </MenuItem>
-                ) : null}
-                {page ? (
-                  <>
-                    <MenuItem
-                      onSelect={() => addChip(threadId, pageChip(page))}
-                    >
-                      <AppWindow />
-                      <span className="truncate">
-                        Attach the page {page.name}
-                      </span>
-                    </MenuItem>
-                    <MenuCheckboxItem
-                      checked={attachShot}
-                      onCheckedChange={onAttachShot}
-                    >
-                      <Camera />
-                      Attach a screenshot of the page
-                    </MenuCheckboxItem>
-                  </>
-                ) : null}
-              </MenuGroup>
-              <MenuSeparator />
-            </>
-          ) : null}
-          <MenuItem onSelect={() => picker.current?.click()}>
-            <FilePlus />
-            Attach pictures or files…
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-      <FilesInput
-        onFiles={(picked) => attachFiles(threadId, picked)}
-        ref={picker}
-      />
-    </>
-  );
-};
+          />
+        }
+      >
+        <Paperclip />
+      </TooltipTrigger>
+      <TooltipContent>Attach</TooltipContent>
+    </Tooltip>
+    <MenuContent align="start" className="w-72" side="top">
+      {selectedChip || page ? (
+        <>
+          <MenuGroup>
+            {selectedChip ? (
+              <MenuItem onSelect={() => addChip(threadId, selectedChip)}>
+                <SquareDashedMousePointer />
+                <span className="truncate">{attachLabel(selectedChip)}</span>
+              </MenuItem>
+            ) : null}
+            {page ? (
+              <>
+                <MenuItem onSelect={() => addChip(threadId, pageChip(page))}>
+                  <AppWindow />
+                  <span className="truncate">Attach the page {page.name}</span>
+                </MenuItem>
+                <MenuCheckboxItem
+                  checked={attachShot}
+                  onCheckedChange={onAttachShot}
+                >
+                  <Camera />
+                  Attach a screenshot of the page
+                </MenuCheckboxItem>
+              </>
+            ) : null}
+          </MenuGroup>
+          <MenuSeparator />
+        </>
+      ) : null}
+      <MenuItem onSelect={onPickFiles}>
+        <FilePlus />
+        Attach pictures or files…
+      </MenuItem>
+    </MenuContent>
+  </Menu>
+);
 
 /**
  * Why a prompt didn't go, over the composer on a red tint, as a setting's error is said: its icon,

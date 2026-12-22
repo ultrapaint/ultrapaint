@@ -18,22 +18,17 @@ import {
   TYPEFACES,
 } from "@ultrapaint/design-document/look-dials";
 import { ArrowUp, ImagePlus, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ColorPick } from "../components/color-pick.tsx";
-import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
+import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
-import {
-  admit,
-  pastedImages,
-  readFiles,
-  tellRefused,
-} from "../lib/attach-files.ts";
+import { admit, readFiles, tellRefused } from "../lib/attach-files.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import {
   describeTheLook,
@@ -185,7 +180,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
   const [text, setText] = useState("");
   const [pictures, setPictures] = useState<readonly ImageChip[]>([]);
   useUnsent(text.trim() !== "" || pictures.length > 0);
-  const picker = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker();
   // Sent with nothing written or shown: what is missing, under the field, until something is.
   const [missing, setMissing] = useState(false);
   const add = async (files: readonly File[]) => {
@@ -213,9 +208,11 @@ const Describe = ({ busy }: { busy: boolean }) => {
         Or describe it to an agent
       </label>
       <FileDropBox
+        accept="image/*"
         className="flex flex-col rounded-md border border-transparent bg-muted transition-colors duration-100 hover:border-input-hover has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring"
         hint="Drop to add a picture"
         onFiles={add}
+        picker={picker}
       >
         {pictures.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-2 pt-2">
@@ -244,13 +241,6 @@ const Describe = ({ busy }: { busy: boolean }) => {
               send();
             }
           }}
-          onPaste={(e) => {
-            const pasted = pastedImages(e.clipboardData);
-            if (pasted.length > 0) {
-              e.preventDefault();
-              add(pasted);
-            }
-          }}
           placeholder="Like example.com, but warmer"
           value={text}
         />
@@ -258,7 +248,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
           <IconButton
             className="size-7 text-muted-foreground"
             disabled={busy}
-            onClick={() => picker.current?.click()}
+            onClick={() => picker.open()}
             tooltip="Add a picture"
           >
             <ImagePlus />
@@ -272,7 +262,6 @@ const Describe = ({ busy }: { busy: boolean }) => {
             <ArrowUp />
           </IconButton>
         </div>
-        <FilesInput accept="image/*" onFiles={add} ref={picker} />
       </FileDropBox>
       {missing ? (
         <span className="font-body-small text-muted-foreground" role="status">

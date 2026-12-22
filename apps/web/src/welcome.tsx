@@ -41,7 +41,7 @@ import { TextFileChip } from "./components/chip.tsx";
 import { composerBox, composerText } from "./components/composer-style.ts";
 import { CutPath } from "./components/cut-path.tsx";
 import { DialogHost } from "./components/dialogs.tsx";
-import { FileDropBox, FilesInput } from "./components/file-drop.tsx";
+import { FileDropBox, useFilePicker } from "./components/file-drop.tsx";
 import { IconButton } from "./components/icon-button.tsx";
 import { ImageThumb } from "./components/image-thumb.tsx";
 import { Lockup } from "./components/logo.tsx";
@@ -52,7 +52,7 @@ import {
   RemoteProjectDialog,
 } from "./components/remote-project-dialog.tsx";
 import { OptionSelect } from "./components/ui/select.tsx";
-import { admit, pastedImages, readFiles } from "./lib/attach-files.ts";
+import { admit, readFiles } from "./lib/attach-files.ts";
 import {
   editConnection,
   editLabel,
@@ -244,7 +244,7 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
   const [files, setFiles] = useState<readonly FileChip[]>([]);
   // Why files were not attached, under the prompt, until more are added.
   const [refused, setRefused] = useState<readonly string[]>([]);
-  const picker = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker();
   const attach = async (picked: readonly File[]) => {
     const read = await readFiles(picked, "files");
     const admitted = admit(files, read.chips);
@@ -364,6 +364,7 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
         )}
         hint="Drop to attach"
         onFiles={attach}
+        picker={picker}
       >
         {pictures.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-3 pt-2">
@@ -402,14 +403,6 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
               send();
             }
           }}
-          onPaste={(e) => {
-            // An image on the clipboard is attached rather than pasted as text.
-            const pasted = pastedImages(e.clipboardData);
-            if (pasted.length > 0) {
-              e.preventDefault();
-              attach(pasted);
-            }
-          }}
           placeholder="A booking app for a climbing gym…"
           ref={promptField}
           value={text}
@@ -418,12 +411,11 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
           <IconButton
             className="shrink-0 text-muted-foreground"
             disabled={doing !== null}
-            onClick={() => picker.current?.click()}
+            onClick={() => picker.open()}
             tooltip="Add pictures or files"
           >
             <Plus />
           </IconButton>
-          <FilesInput onFiles={attach} ref={picker} />
           {pickFolder ? (
             <OptionSelect
               actions={[{ label: "Choose a folder…", run: chooseFolder }]}

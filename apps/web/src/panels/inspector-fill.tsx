@@ -34,7 +34,7 @@ import {
   tokenValues,
 } from "@ultrapaint/design-document/tokens";
 import { assetUrlOf } from "@ultrapaint/preview-core/render-setup";
-import { Minus, Plus, Upload, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import {
   type ReactNode,
   useEffect,
@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { assetsAddress } from "../canvas/preview-module.ts";
+import { UploadImage } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import {
@@ -548,7 +549,6 @@ const ImageFields = ({
   layer: ImageLayer;
   onChange: (layer: ImageLayer) => void;
 }) => {
-  const input = useRef<HTMLInputElement>(null);
   // The layer as it is when the file arrives: a fit picked while it uploads is kept.
   const latest = useRef({ layer, onChange });
   useLayoutEffect(() => {
@@ -562,10 +562,7 @@ const ImageFields = ({
     },
     []
   );
-  const upload = async (file: File | undefined) => {
-    if (!file) {
-      return;
-    }
+  const upload = async (file: File) => {
     uploads.current += 1;
     const mine = uploads.current;
     // The layer it was started on, known by its file: a layer that slid into this row since,
@@ -594,26 +591,7 @@ const ImageFields = ({
             }
             value={fileName(layer.src)}
           />
-          <IconButton
-            className="shrink-0 text-muted-foreground"
-            onClick={() => input.current?.click()}
-            size="icon-sm"
-            tooltip="Upload an image"
-          >
-            <Upload />
-          </IconButton>
-          <input
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const [file] = e.target.files ?? [];
-              // Cleared, so the same file chosen again, after a failed upload, is a change.
-              e.target.value = "";
-              upload(file);
-            }}
-            ref={input}
-            type="file"
-          />
+          <UploadImage onFile={upload} size="icon-sm" />
         </div>
       </Row>
       <Row label="Fit">

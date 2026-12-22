@@ -1,4 +1,5 @@
 import {
+  createFileInputController as createController,
   FileInputDropzone as DropzonePrimitive,
   FileInputItem as ItemPrimitive,
   FileInputItemRemove as ItemRemovePrimitive,
@@ -7,8 +8,8 @@ import {
   FileInputTrigger as TriggerPrimitive,
 } from "@ui-sdk/react/file-input";
 import type { VariantProps } from "class-variance-authority";
-import { XIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { PaperclipIcon, XIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { type buttonVariants, partButtonVariants } from "./button.tsx";
 import { fadedClass, fieldBoxButtonClass } from "./looks.ts";
@@ -38,6 +39,36 @@ function FileInputDropzone({
       )}
       {...props}
     />
+  );
+}
+
+/**
+ * A box of something else, a composer, that takes files too: while they are over it, it takes a
+ * ring, and says over what it holds what dropping them does.
+ */
+function FileInputBox({
+  children,
+  className,
+  hint,
+  ...props
+}: Omit<Styled<typeof DropzonePrimitive>, "children"> & {
+  children?: ReactNode;
+  hint: string;
+}) {
+  return (
+    <DropzonePrimitive
+      className={cn(
+        className,
+        "group/file-box relative data-dragging:border-ring data-dragging:ring-2 data-dragging:ring-ring/25 data-dragging:hover:border-ring"
+      )}
+      {...props}
+    >
+      <div className="pointer-events-none absolute inset-0 z-10 hidden items-center justify-center gap-1.5 rounded-[inherit] bg-muted font-body-small text-foreground group-data-dragging/file-box:flex [&_svg]:size-4 [&_svg]:text-muted-foreground">
+        <PaperclipIcon aria-hidden />
+        {hint}
+      </div>
+      {children}
+    </DropzonePrimitive>
   );
 }
 
@@ -100,8 +131,13 @@ function FileInputItemRemove({
   );
 }
 
+/** Opens the system's file picker from outside the parts, as from a menu's item. */
+const createFileInputController = createController;
+
 export {
+  createFileInputController,
   FileInput,
+  FileInputBox,
   FileInputDropzone,
   FileInputItem,
   FileInputItemRemove,
