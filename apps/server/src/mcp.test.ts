@@ -3493,6 +3493,55 @@ describe("the Radio group, through the tools (UP-250)", () => {
   );
 });
 
+describe("a Field, through the tools", () => {
+  inAProject(
+    "is listed with the other form components and placed around the control it names",
+    () =>
+      Effect.gen(function* () {
+        const { components } = yield* tool("list_components", {
+          match: "field",
+        });
+        assert.include(
+          components,
+          "Field — props: label, description, error, required, invalid, disabled; slots: field-content*"
+        );
+        yield* pageAt("Sign up", "/sign-up");
+        yield* tool("apply_operations", {
+          ops: [
+            inserted({
+              children: [
+                {
+                  component: "Input",
+                  from: "@ultrapaint/system",
+                  props: { placeholder: "you@example.com" },
+                  type: "instance",
+                },
+              ],
+              component: "Field",
+              from: "@ultrapaint/system",
+              props: { label: "Email" },
+              type: "instance",
+            }),
+          ],
+          route: "/sign-up",
+        });
+        const { document } = yield* tool("read_page", { route: "/sign-up" });
+        const [field] = (
+          document as {
+            root: {
+              children: { children: { component: string }[]; props: object }[];
+            };
+          }
+        ).root.children;
+        assert.deepStrictEqual(field?.props, { label: "Email" });
+        assert.deepStrictEqual(
+          field?.children.map((c) => c.component),
+          ["Input"]
+        );
+      })
+  );
+});
+
 describe("a system component's own variant members, read through the tools (ADR 0015)", () => {
   toolTest({
     files: {

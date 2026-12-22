@@ -65,6 +65,10 @@ export const flag = (name: string) =>
   prop(name, "boolean", { defaultValue: false });
 export const choice = (name: string, members: readonly string[]) =>
   prop(name, "enum", { defaultValue: members[0], members });
+export const number = (name: string, defaultValue?: number) =>
+  prop(name, "number", {
+    ...(defaultValue !== undefined && { defaultValue }),
+  });
 export const list = (name: string) => prop(name, "list");
 
 export const OPEN = flag("open");

@@ -55,7 +55,12 @@ const drawn = (name: string, props: Record<string, unknown> = {}) => {
 };
 
 /** The parts ui-sdk needs that no look styles. */
-const UNSTYLED = new Set(["select-list"]);
+const UNSTYLED = new Set([
+  "rating-radio",
+  "select-list",
+  "slider-input",
+  "slider-thumb-input",
+]);
 
 /** What each popup opens from and is, by the names of its parts in the catalogue. */
 const POPUPS = [

@@ -2,10 +2,19 @@
 // The runtime said here, not only in this package's tsconfig: the server runs this file under
 // tsx in development with its own tsconfig, which tsx applies to its own files alone (ADR 0010).
 import {
+  FieldDescription,
+  FieldError,
+  Field as FieldPrimitive,
+  FieldLabel as FieldPrimitiveLabel,
+} from "@ui-sdk/react/field";
+import { Label as LabelPrimitive } from "@ui-sdk/react/label";
+import {
   bool,
   FieldLabel,
   has,
   marksOf,
+  named,
+  rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
   str,
@@ -78,8 +87,61 @@ function Textarea(props: SystemComponentProps) {
   );
 }
 
+/** The mark of what must be filled in. The control says it to a screen reader, not this. */
+const Required = ({ slot }: { readonly slot: string }) => (
+  <span aria-hidden data-slot={slot}>
+    *
+  </span>
+);
+
+function Label(props: SystemComponentProps) {
+  return (
+    <LabelPrimitive
+      render={
+        // biome-ignore lint/a11y/noLabelWithoutControl: a design places it beside the control it names
+        <label
+          {...rootOf(props, "label")}
+          data-disabled={bool(props.disabled) || undefined}
+        />
+      }
+    >
+      {props.children}
+      {bool(props.required) && <Required slot="label-required" />}
+    </LabelPrimitive>
+  );
+}
+
+/**
+ * A label, a description and an error around whatever control the design puts in it: ui-sdk finds
+ * the control, names and describes it, and passes on that it is disabled or wrong.
+ */
+function Field(props: SystemComponentProps) {
+  const label = str(props.label);
+  const description = str(props.description);
+  const error = str(props.error);
+  return (
+    <FieldPrimitive
+      disabled={bool(props.disabled)}
+      invalid={bool(props.invalid)}
+      render={<div {...rootOf(props, "field")} />}
+    >
+      {label && (
+        <FieldPrimitiveLabel>
+          {label}
+          {bool(props.required) && <Required slot="field-required" />}
+        </FieldPrimitiveLabel>
+      )}
+      <div data-slot="field-content">{props.children}</div>
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {error && <FieldError render={named("field-error")}>{error}</FieldError>}
+    </FieldPrimitive>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const FIELDS_VIEWS: SystemComponentViews = {
+  Field,
   Input,
+  Label,
   Textarea,
 };

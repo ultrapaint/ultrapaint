@@ -30,11 +30,19 @@ export const press = async (target: Element | null) => {
   await settled();
 };
 
-/** Presses `key` where the focus is. */
-export const pressKey = async (key: string) => {
+/** Presses `key` where the focus is: in the document, or in a frame's own tree (`at.shadow`). */
+export const pressKey = async (
+  key: string,
+  root: DocumentOrShadowRoot = document
+) => {
   act(() => {
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })
+    root.activeElement?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key,
+      })
     );
   });
   await settled();

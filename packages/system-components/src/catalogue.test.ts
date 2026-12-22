@@ -62,6 +62,22 @@ describe("the catalogue", () => {
     ).toEqual(["trigger", "dialog-header", "dialog-content", "dialog-footer"]);
   });
 
+  it.each([
+    { name: "Label", slot: "root" },
+    { name: "Field", slot: "field-content" },
+    { name: "Toggle", slot: "root" },
+  ])(
+    "lets a design put what it wants in the $name, in its $slot",
+    ({ name, slot }) => {
+      expect(
+        metaOf(catalogueOf([]), {
+          component: name,
+          from: SYSTEM_FROM,
+        })?.slots.find((s) => s.holds === "default")?.name
+      ).toBe(slot);
+    }
+  );
+
   it("gives the Input an icon slot at its start, which the Code tab writes as its InputIcon part", () => {
     const catalogue = catalogueOf([]);
     expect(

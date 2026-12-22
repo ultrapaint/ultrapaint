@@ -857,7 +857,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   one system component, with its name, props, parts and variant axes, on ui-sdk where that is (ADR
   0015).
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
-  0015): Button, Input, Select, Menu, Popover, Tooltip, Dialog, Toast and the rest, on
+  0015): Button, Field, Input, Slider, Select, Menu, Dialog, Toast and the rest, on
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
   is one of the two origins (`InstanceFrom`), and a page that names anything else does not read. Its
   entry in the catalogue's source (`SYSTEM_COMPONENTS`) says its props, variant axes, parts (`data-slot`, the optional ones a look
