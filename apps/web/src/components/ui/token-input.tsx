@@ -1,0 +1,87 @@
+import {
+  createTokenInputController as createController,
+  TokenInputEditor as EditorPrimitive,
+  TokenInput as RootPrimitive,
+  TokenInputToken as TokenPrimitive,
+  TokenInputTokenRemove as TokenRemovePrimitive,
+} from "@ui-sdk/react/token-input";
+import { XIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/cn";
+import type { Styled } from "./styled.ts";
+import { textareaClass } from "./textarea.tsx";
+
+/** A text that holds tokens, each moved, deleted and copied as one piece: a file, a person. */
+const TokenInput = ({
+  renderToken = (token) => (
+    <TokenInputToken>
+      {token.label}
+      <TokenInputTokenRemove />
+    </TokenInputToken>
+  ),
+  ...props
+}: ComponentProps<typeof RootPrimitive>) => (
+  <RootPrimitive renderToken={renderToken} {...props} />
+);
+
+/** Where the text is typed. The placeholder is text, drawn before nothing else is there. */
+function TokenInputEditor({
+  className,
+  ...props
+}: Omit<Styled<typeof EditorPrimitive>, "children">) {
+  return (
+    <EditorPrimitive
+      className={cn(
+        textareaClass,
+        "relative block max-h-60 cursor-text overflow-y-auto whitespace-pre-wrap break-words data-disabled:pointer-events-none data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)]",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function TokenInputToken({
+  className,
+  ...props
+}: Styled<typeof TokenPrimitive>) {
+  return (
+    <TokenPrimitive
+      className={cn(
+        "-my-px inline-flex h-5 max-w-full select-none items-center gap-0.5 whitespace-nowrap rounded-sm bg-background px-1.5 align-baseline font-control text-foreground ring-1 ring-border ring-inset not-in-data-disabled:not-in-data-readonly:has-data-[slot=token-input-token-remove]:pr-0.5 data-selected:bg-primary data-pending:text-muted-foreground data-selected:text-primary-foreground data-unresolved:text-destructive data-selected:ring-primary data-unresolved:ring-destructive",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Takes the token out. A text that cannot be changed has none. */
+function TokenInputTokenRemove({
+  children = <XIcon aria-hidden />,
+  className,
+  ...props
+}: Styled<typeof TokenRemovePrimitive>) {
+  return (
+    <TokenRemovePrimitive
+      className={cn(
+        "relative inline-flex in-data-disabled:hidden in-data-readonly:hidden size-4 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted-foreground transition-colors after:absolute after:-inset-x-0.5 after:-inset-y-1 hover:text-foreground [&_svg]:pointer-events-none [&_svg]:size-3 [[data-selected]>&]:text-primary-foreground",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </TokenRemovePrimitive>
+  );
+}
+
+/** Drives the text from outside it. */
+const createTokenInputController = createController;
+
+export {
+  createTokenInputController,
+  TokenInput,
+  TokenInputEditor,
+  TokenInputToken,
+  TokenInputTokenRemove,
+};
