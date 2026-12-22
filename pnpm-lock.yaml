@@ -485,6 +485,36 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.5
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@ui-sdk/core':
+        specifier: 'catalog:'
+        version: 0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167)
+      '@ui-sdk/react':
+        specifier: 'catalog:'
+        version: 0.1.0-beta.26(patch_hash=341c2b82ecd5d6acd249a9dd2466649ce368c3592bfaf4e2c4322ce538df093a)(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      class-variance-authority:
+        specifier: ^0.7.1
+        version: 0.7.1
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
+      happy-dom:
+        specifier: ^20.14.5
+        version: 20.14.5
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
+      tailwind-merge:
+        specifier: ^3.7.0
+        version: 3.7.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2

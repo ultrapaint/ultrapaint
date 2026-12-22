@@ -13,7 +13,7 @@ import {
 } from "vitest";
 import { SYSTEM_COMPONENTS } from "./catalogue.ts";
 import { SYSTEM_COMPONENT_VIEWS } from "./components.tsx";
-import { pressKey, settled } from "./testing/controls.ts";
+import { press, pressKey, settled } from "./testing/controls.ts";
 import { clearFrames, draw, frame, type TestFrame } from "./testing/frame.tsx";
 
 beforeEach(() => {
@@ -72,23 +72,6 @@ const part = (at: TestFrame, slot: string) =>
   at.shadow.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
 const isOpen = (at: TestFrame, slot: string) =>
   part(at, slot)?.hasAttribute("data-open") === true;
-
-const PRESS = { bubbles: true, button: 0, cancelable: true, composed: true };
-/** A whole press of the primary button, as the browser sends it. */
-const press = async (target: Element) => {
-  act(() => {
-    target.dispatchEvent(
-      new PointerEvent("pointerdown", { ...PRESS, pointerType: "mouse" })
-    );
-    target.dispatchEvent(new MouseEvent("mousedown", PRESS));
-    target.dispatchEvent(
-      new PointerEvent("pointerup", { ...PRESS, pointerType: "mouse" })
-    );
-    target.dispatchEvent(new MouseEvent("mouseup", PRESS));
-    target.dispatchEvent(new MouseEvent("click", PRESS));
-  });
-  await settled();
-};
 
 /** Opens a popup in a running frame, by a press on its trigger. */
 const opened = async (

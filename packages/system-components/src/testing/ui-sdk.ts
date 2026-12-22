@@ -1,7 +1,7 @@
 /**
  * What ui-sdk's controls ask of a browser that happy-dom leaves out, for every test of this package,
- * of `renderer-react` and of `apps/web` (their `setupFiles`), and ui-sdk's strict mode: a part used
- * wrongly throws rather than warns.
+ * of `renderer-react`, of `framework-react-vite` and of `apps/web` (their `setupFiles`), and ui-sdk's
+ * strict mode: a part used wrongly throws rather than warns.
  */
 import { overlays } from "@ui-sdk/core/overlays";
 

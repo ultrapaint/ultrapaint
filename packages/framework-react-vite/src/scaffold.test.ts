@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -10,6 +19,9 @@ import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { afterAll, describe, expect, it } from "vitest";
 import { detect } from "./detect.ts";
 import { scaffold } from "./scaffold.ts";
+
+/** A real `tsc` can outlast vitest's 5 s on a busy machine. */
+const TSC_TIMEOUT = 30_000;
 
 const roots: string[] = [];
 afterAll(() => {
@@ -44,6 +56,31 @@ const declaredIn = (css: string, block: string) => {
     ])
   );
 };
+
+const EXACT_RE = /^\d/;
+const LAYER_FIRST_RE =
+  /^@import "@ui-sdk\/core\/layer\.css";\n@import "tailwindcss";\n/;
+
+/** The props the workspace's patches add to ui-sdk's parts (`patches/@ui-sdk__*`). */
+const PATCHED_RE =
+  /(?<![\w-])(inline|boundary|hears)(?=\s*[=:,}>/]|\s+[\w{/>])/;
+/** The patched props a source uses, its strings (class names) and comments set aside. */
+const patchedIn = (source: string) =>
+  source
+    .replaceAll(/"[^"\n]*"/g, '""')
+    .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")
+    .match(PATCHED_RE)?.[1];
+
+/** The version the workspace's catalog pins a package at. */
+const catalogVersionOf = (name: string) =>
+  readFileSync(
+    path.resolve(import.meta.dirname, "../../../pnpm-workspace.yaml"),
+    "utf8"
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith(`'${name}': `))
+    ?.slice(name.length + 4);
 
 /** Every `data-slot` a source marks, in order. */
 const slotsOf = (source: string) =>
@@ -106,7 +143,6 @@ describe("a new application", () => {
   it("depends on what its components import", () => {
     const pkg = JSON.parse(String(app["package.json"]));
     expect(pkg.dependencies).toMatchObject({
-      "@base-ui/react": "^1.8.0",
       "class-variance-authority": "^0.7.1",
       clsx: "^2.1.1",
       react: expect.any(String),
@@ -114,6 +150,27 @@ describe("a new application", () => {
       "tailwind-merge": "^3.7.0",
     });
     expect(app["src/lib/cn.ts"]).toContain("twMerge(clsx(inputs))");
+  });
+
+  it("depends on the very release of ui-sdk the editor runs on, both its packages", () => {
+    const { dependencies } = JSON.parse(String(app["package.json"]));
+    for (const name of ["@ui-sdk/core", "@ui-sdk/react"]) {
+      expect(dependencies[name]).toMatch(EXACT_RE);
+      expect(dependencies[name]).toBe(catalogVersionOf(name));
+    }
+  });
+
+  it("starts its stylesheet with ui-sdk's layer, before Tailwind's, whatever tokens it is given", () => {
+    const themes: Record<string, string>[] = [
+      {},
+      { "color-primary": "#ff0000" },
+    ];
+    for (const tokens of themes) {
+      const css = scaffold({ dir: ".", name: "x", tokens }).files[
+        "src/index.css"
+      ];
+      expect(css).toMatch(LAYER_FIRST_RE);
+    }
   });
 });
 
@@ -140,14 +197,16 @@ describe("a blank application", () => {
     });
   });
 
-  it("depends on React and what a shadcn component needs, not on Base UI", () => {
+  it("depends on React and what a shadcn component needs, and on no component library", () => {
     const pkg = JSON.parse(String(blank.files["app/package.json"]));
-    expect(pkg.dependencies["@base-ui/react"]).toBeUndefined();
-    expect(pkg.dependencies).toMatchObject({
-      "class-variance-authority": expect.any(String),
-      react: expect.any(String),
-      "react-dom": expect.any(String),
-    });
+    expect(Object.keys(pkg.dependencies).sort()).toEqual([
+      "class-variance-authority",
+      "clsx",
+      "react",
+      "react-dom",
+      "tailwind-merge",
+    ]);
+    expect(Object.values(blank.files).join("\n")).not.toContain("ui-sdk");
     expect(blank.files["app/src/lib/cn.ts"]).toContain("twMerge");
   });
 
@@ -168,22 +227,38 @@ describe("a blank application", () => {
 });
 
 describe("its components", () => {
-  /** The system components built on Base UI, as the starter's components are. */
-  const ON_BASE_UI = new Set([
-    "Avatar",
-    "Checkbox",
-    "Dialog",
-    "Menu",
-    "Popover",
-    "RadioGroup",
-    "Select",
-    "Separator",
-    "Switch",
-    "Tabs",
-    "Tooltip",
-  ]);
-  // Base UI names its modules as the application its files.
+  /**
+   * The system components on ui-sdk, by the modules of ui-sdk's each is written with. A system
+   * component that joins them gets its starter component, on the same modules, and its line here.
+   */
+  const ON_UI_SDK: Readonly<Record<string, readonly string[]>> = {
+    Avatar: ["avatar"],
+    Checkbox: ["checkbox"],
+    Dialog: ["dialog"],
+    Menu: ["menu"],
+    Popover: ["popover"],
+    RadioGroup: ["radio"],
+    Select: ["select"],
+    Separator: ["separator"],
+    Switch: ["switch"],
+    Tabs: ["tabs"],
+    Tooltip: ["tooltip"],
+  };
   const kebab = applicationFileOf;
+  /** The modules of ui-sdk's parts a source imports, once each. */
+  const modulesOf = (source: string) =>
+    [
+      ...new Set(
+        [...source.matchAll(/from "@ui-sdk\/react\/([a-z-]+)"/g)].map(
+          ([, module]) => module
+        )
+      ),
+    ].sort();
+  /** The packages a source imports: not its application's own files. */
+  const packagesOf = (source: string) =>
+    [...source.matchAll(/from "((?:@[^/"]+\/)?[^/"]+)[^"]*"/g)]
+      .map(([, name]) => name ?? "")
+      .filter((name) => name !== "@");
 
   it("are the system components one to one, a file each by the same name", () => {
     expect(
@@ -221,13 +296,71 @@ describe("its components", () => {
     }
   });
 
-  it("are on Base UI where the system component is", () => {
+  it("are on ui-sdk where the system component is, by the same modules, and on no other library", () => {
+    const system = readFileSync(
+      createRequire(import.meta.url).resolve(
+        "@ultrapaint/system-components/components"
+      ),
+      "utf8"
+    );
+    expect([...new Set(Object.values(ON_UI_SDK).flat())].sort()).toEqual(
+      modulesOf(system)
+    );
     for (const meta of SYSTEM_COMPONENTS) {
       const source = ui(kebab(meta.name));
-      expect(source.includes(`from "@base-ui/react/${kebab(meta.name)}"`)).toBe(
-        ON_BASE_UI.has(meta.name)
-      );
+      expect(modulesOf(source)).toEqual(ON_UI_SDK[meta.name] ?? []);
+      expect(
+        packagesOf(source).filter(
+          (name) =>
+            !["@ui-sdk/react", "class-variance-authority", "react"].includes(
+              name
+            )
+        )
+      ).toEqual([]);
     }
+  });
+
+  it(
+    "typecheck, with the application, as its build does",
+    () => {
+      const root = written({
+        ...app,
+        "tsconfig.check.json": JSON.stringify({
+          // Vite's own types and its configuration are the application's to install.
+          compilerOptions: { types: [] },
+          extends: "./tsconfig.json",
+          include: ["src/components", "src/lib", "src/App.tsx"],
+        }),
+      });
+      // React's and ui-sdk's types are this package's.
+      const installed = path.resolve(import.meta.dirname, "../node_modules");
+      symlinkSync(installed, path.join(root, "node_modules"));
+      const checked = spawnSync(
+        path.join(installed, ".bin/tsc"),
+        [
+          "--project",
+          path.join(root, "tsconfig.check.json"),
+          "--pretty",
+          "false",
+        ],
+        { encoding: "utf8" }
+      );
+      expect(checked.stdout).toBe("");
+      expect(checked.status).toBe(0);
+    },
+    TSC_TIMEOUT
+  );
+
+  it("use nothing of ui-sdk that only this workspace's patches add", () => {
+    // An application installs ui-sdk as published, where these props do nothing.
+    expect(patchedIn("<MenuContent inline side={side}>")).toBe("inline");
+    expect(patchedIn("<Menu {...{ hears: root }}>")).toBe("hears");
+    expect(patchedIn('<b className="inline-flex" />')).toBeUndefined();
+    expect(
+      Object.entries(app).filter(
+        ([file, source]) => file.endsWith(".tsx") && patchedIn(source)
+      )
+    ).toEqual([]);
   });
 
   it("show a Toast only when it is open, as the canvas does", () => {

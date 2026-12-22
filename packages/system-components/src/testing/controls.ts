@@ -10,6 +10,26 @@ export const settled = () =>
     await vi.advanceTimersByTimeAsync(20);
   });
 
+const PRESS = { bubbles: true, button: 0, cancelable: true, composed: true };
+/** A whole press of the primary button on `target`, as the browser sends it. */
+export const press = async (target: Element | null) => {
+  if (!target) {
+    throw new Error("nothing to press");
+  }
+  act(() => {
+    target.dispatchEvent(
+      new PointerEvent("pointerdown", { ...PRESS, pointerType: "mouse" })
+    );
+    target.dispatchEvent(new MouseEvent("mousedown", PRESS));
+    target.dispatchEvent(
+      new PointerEvent("pointerup", { ...PRESS, pointerType: "mouse" })
+    );
+    target.dispatchEvent(new MouseEvent("mouseup", PRESS));
+    target.dispatchEvent(new MouseEvent("click", PRESS));
+  });
+  await settled();
+};
+
 /** Presses `key` where the focus is. */
 export const pressKey = async (key: string) => {
   act(() => {
