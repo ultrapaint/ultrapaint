@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -297,12 +298,15 @@ describe("its components", () => {
   });
 
   it("are on ui-sdk where the system component is, by the same modules, and on no other library", () => {
-    const system = readFileSync(
+    const views = path.dirname(
       createRequire(import.meta.url).resolve(
         "@ultrapaint/system-components/components"
-      ),
-      "utf8"
+      )
     );
+    const system = readdirSync(views, { encoding: "utf8", recursive: true })
+      .filter((file) => path.basename(file) === "views.tsx")
+      .map((file) => readFileSync(path.join(views, file), "utf8"))
+      .join("\n");
     expect([...new Set(Object.values(ON_UI_SDK).flat())].sort()).toEqual(
       modulesOf(system)
     );
