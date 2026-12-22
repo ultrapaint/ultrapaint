@@ -29,10 +29,8 @@ import {
   SquareDashedMousePointer,
   Trash2,
   Ungroup,
-  Upload,
 } from "lucide-react";
 import type * as React from "react";
-import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,6 +39,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CutText } from "../components/cut-text.tsx";
+import { UploadImage } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
@@ -663,10 +662,9 @@ const ImageSection = ({
   frame?: string;
   nodes: readonly ImageNode[];
 }) => {
-  const input = useRef<HTMLInputElement>(null);
   const canvas = useEditor((s) => s.canvas);
-  const upload = async (file: File | undefined) => {
-    if (!file || canvas === null) {
+  const upload = async (file: File) => {
+    if (canvas === null) {
       return;
     }
     try {
@@ -687,25 +685,7 @@ const ImageSection = ({
               : src
           )}
         />
-        <IconButton
-          className="text-muted-foreground"
-          onClick={() => input.current?.click()}
-          tooltip="Upload an image"
-        >
-          <Upload />
-        </IconButton>
-        <input
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const [file] = e.target.files ?? [];
-            // Cleared, so the same file chosen again, after a failed upload, is a change.
-            e.target.value = "";
-            upload(file);
-          }}
-          ref={input}
-          type="file"
-        />
+        <UploadImage onFile={upload} />
       </Row>
       {/* An SVG image is opened as vectors, its paths edited where it is (ADR 0027). */}
       {frame !== undefined &&

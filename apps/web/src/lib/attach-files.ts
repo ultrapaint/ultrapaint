@@ -5,6 +5,7 @@
  * byte for byte; any other is drawn smaller as WebP. A prompt carries at most `MAX_PICTURES`
  * pictures and `MAX_TEXT_BYTES` of text, so what it sends fits the wire and the agent's context.
  */
+import { relativePath } from "@ui-sdk/core/file-input";
 import { TEXT_ATTACHMENT_LIMIT } from "@ultrapaint/contracts/threads";
 import { toast } from "@/components/ui/toast";
 import {
@@ -48,13 +49,23 @@ export interface Attached<C extends Carried = ImageChip | TextChip> {
   readonly refused: readonly string[];
 }
 
-/** The image files a paste carries; none for a paste of text alone. */
-export const pastedImages = (data: DataTransfer | null): File[] =>
-  [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));
-
-/** Whether a drag carries files from the desktop, rather than a layer, a component or text. */
-export const dragsFiles = (data: DataTransfer | null) =>
-  data?.types.includes("Files") === true;
+/**
+ * Files dropped, with the folders among them told apart: a folder comes as every file in it, and
+ * is refused as the one thing it is.
+ */
+export const takenApart = (
+  files: readonly File[]
+): { readonly loose: File[]; readonly refused: string[] } => {
+  const folderOf = (file: File) => {
+    const [folder, ...inside] = relativePath(file).split("/");
+    return inside.length > 0 ? folder : undefined;
+  };
+  const folders = new Set(files.map(folderOf).filter((f) => f !== undefined));
+  return {
+    loose: files.filter((file) => folderOf(file) === undefined),
+    refused: [...folders].map((name) => `${name} is a folder. ${INSTEAD}`),
+  };
+};
 
 /** A size scaled down, never up, so its longest side is at most `max`. */
 export const fitWithin = (width: number, height: number, max: number) => {

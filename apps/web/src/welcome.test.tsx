@@ -50,9 +50,9 @@ const press = (element: Element | null | undefined) =>
   act(() => (element as HTMLElement | null | undefined)?.click());
 
 const button = (name: string) =>
-  [...document.body.querySelectorAll("button, [role=menuitem]")].find((b) =>
-    b.textContent?.includes(name)
-  );
+  [
+    ...document.body.querySelectorAll("button, [role=menuitem], [role=option]"),
+  ].find((b) => b.textContent?.includes(name));
 
 const alerts = () =>
   [...document.body.querySelectorAll("[role=alert]")].map((a) => a.textContent);

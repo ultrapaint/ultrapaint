@@ -1,108 +1,96 @@
 /**
- * A drop target for files from the desktop (ADR 0019): the chat's composer and the look page's
- * agent box. While files are over it, it takes a ring and says what a drop does; a layer, a component
- * or text dragged over it is left to its own handlers.
+ * Files from the desktop (ADR 0019), on ui-sdk's file input: a box they are dropped on, pasted in
+ * or picked for, the chat's composer or the look page's agent box, and a button that uploads one.
+ * Files are handed on as they come, and nothing of them is kept here; a layer, a component or text
+ * dragged over a box is left to its own handlers.
  */
 
-import { Paperclip } from "lucide-react";
-import { type ComponentProps, type DragEvent, type Ref, useState } from "react";
-import { cn } from "@/lib/cn";
-import { dragsFiles } from "../lib/attach-files.ts";
+import { Upload } from "lucide-react";
+import { type ComponentProps, useState } from "react";
+import {
+  createFileInputController,
+  FileInput,
+  FileInputBox,
+} from "@/components/ui/file-input";
+import { takenApart, tellRefused } from "../lib/attach-files.ts";
+import { IconButton } from "./icon-button.tsx";
 
-/** The ring a drop target takes while files are over it, in the colour of a focused field's. */
-const droppingClass = "border-ring ring-2 ring-ring/25 hover:border-ring";
+/** Nothing is held: what comes is handed on, and the same file can come again. */
+const NONE: File[] = [];
 
-/** Whether files are over the target, and the props that take them when dropped. */
-const useFileDrop = (onFiles: (files: File[]) => void) => {
-  const [dropping, setDropping] = useState(false);
-  const onDragOver = (e: DragEvent) => {
-    if (!dragsFiles(e.dataTransfer)) {
-      return;
-    }
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
-    setDropping(true);
-  };
-  return {
-    dropProps: {
-      onDragEnter: onDragOver,
-      onDragLeave: (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-          setDropping(false);
-        }
-      },
-      onDragOver,
-      onDrop: (e: DragEvent) => {
-        if (!dragsFiles(e.dataTransfer)) {
-          return;
-        }
-        e.preventDefault();
-        setDropping(false);
-        onFiles([...e.dataTransfer.files]);
-      },
-    },
-    dropping,
-  };
-};
-
-/** What the target says while files are over it, over what it holds. */
-const DropHint = ({ label }: { label: string }) => (
-  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-1.5 rounded-[inherit] bg-muted font-body-small text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
-    <Paperclip />
-    {label}
-  </div>
-);
-
-/** The system's file picker, opened through `ref`: several files at once, handed on as picked. */
-export const FilesInput = ({
-  accept,
-  onFiles,
-  ref,
-}: {
-  accept?: string;
-  onFiles: (files: File[]) => void;
-  ref: Ref<HTMLInputElement>;
-}) => (
-  <input
-    accept={accept}
-    className="hidden"
-    multiple
-    onChange={(e) => {
-      const picked = [...(e.target.files ?? [])];
-      // Cleared, so the same file can be picked again.
-      e.target.value = "";
-      if (picked.length > 0) {
-        onFiles(picked);
-      }
-    }}
-    ref={ref}
-    type="file"
-  />
-);
+/** The system's file picker of a `FileDropBox`, opened by a button or a menu's item of its own. */
+export const useFilePicker = () => useState(createFileInputController)[0];
 
 /**
- * A box that takes files dropped on it, `hint` saying what a drop does while they are over it;
- * the rest of a div's props go to the box.
+ * A box that takes files dropped on it or pasted in it, `hint` saying what a drop does while they
+ * are over it, and those chosen in its `picker`; the rest of a div's props go to the box.
  */
 export const FileDropBox = ({
+  accept,
   children,
-  className,
-  hint,
   onFiles,
+  picker,
   ...props
-}: ComponentProps<"div"> & {
-  hint: string;
+}: ComponentProps<typeof FileInputBox> & {
+  /** What the picker offers; a file of another kind that is dropped is handed on, to be refused. */
+  accept?: string;
   onFiles: (files: File[]) => void;
+  picker: ReturnType<typeof useFilePicker>;
 }) => {
-  const { dropping, dropProps } = useFileDrop(onFiles);
+  const take = (files: readonly File[]) => {
+    const { loose, refused } = takenApart(files);
+    tellRefused(refused);
+    if (loose.length > 0) {
+      onFiles(loose);
+    }
+  };
   return (
-    <div
-      className={cn(className, "relative", dropping && droppingClass)}
-      {...props}
-      {...dropProps}
+    <FileInput
+      accept={accept}
+      className="contents"
+      controller={picker}
+      multiple
+      onReject={(rejected) => take(rejected.map(({ file }) => file))}
+      onValueChange={(files) => take(files)}
+      value={NONE}
     >
-      {dropping ? <DropHint label={hint} /> : null}
-      {children}
-    </div>
+      <FileInputBox {...props}>{children}</FileInputBox>
+    </FileInput>
+  );
+};
+
+/** A button that opens the system's file picker for one picture, and hands it on. */
+export const UploadImage = ({
+  onFile,
+  size,
+}: {
+  onFile: (file: File) => void;
+  size?: ComponentProps<typeof IconButton>["size"];
+}) => {
+  const picker = useFilePicker();
+  const take = (file: File | undefined) => {
+    if (file) {
+      onFile(file);
+    }
+  };
+  return (
+    <FileInput
+      accept="image/*"
+      className="w-auto shrink-0"
+      controller={picker}
+      // One that is no picture, let through by the system's picker, is the upload's to refuse.
+      onReject={([rejected]) => take(rejected?.file)}
+      onValueChange={([file]) => take(file)}
+      value={NONE}
+    >
+      <IconButton
+        className="text-muted-foreground"
+        onClick={() => picker.open()}
+        size={size}
+        tooltip="Upload an image"
+      >
+        <Upload />
+      </IconButton>
+    </FileInput>
   );
 };

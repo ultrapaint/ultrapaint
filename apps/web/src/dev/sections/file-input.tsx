@@ -1,6 +1,7 @@
 import { FileIcon, UploadIcon } from "lucide-react";
 import {
   FileInput,
+  FileInputBox,
   FileInputDropzone,
   FileInputItem,
   FileInputItemRemove,
@@ -71,6 +72,27 @@ export default () => (
         </FileInputDropzone>
       </FileInput>
     </Specimen>
+    {["", undefined].map((dragging) => (
+      <Specimen
+        className="w-64"
+        key={String(dragging)}
+        name={
+          dragging === ""
+            ? "A box that takes files too, files over it"
+            : "A box that takes files too"
+        }
+      >
+        <FileInput>
+          <FileInputBox
+            className="rounded-lg border bg-background p-3"
+            data-dragging={dragging}
+            hint="Drop to attach"
+          >
+            A box of something else
+          </FileInputBox>
+        </FileInput>
+      </Specimen>
+    ))}
     <Specimen className="w-64" name="Disabled">
       <FileInput disabled>
         <FileInputDropzone>
