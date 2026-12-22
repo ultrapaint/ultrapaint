@@ -101,13 +101,17 @@ const rowOf = (label: string) =>
     .find((el) => el.children.length === 0 && el.textContent === label)
     ?.closest(".grid");
 
+const goesTo = () =>
+  container.querySelector<HTMLInputElement>('input[aria-label="Goes to"]')
+    ?.value;
+
 describe("the Presentation tab (ADR 0016)", () => {
   it("shows where an element goes when pressed, mixed for a mixed selection", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
-    expect(rowOf("Goes to")?.textContent).toContain("Draft");
+    expect(goesTo()).toBe("Draft");
     expect(container.textContent).not.toContain("Route");
     act(() => toggleSelected({ frame: HOME, nodeId: "lede" }));
-    expect(rowOf("Goes to")?.textContent).toContain("Mixed");
+    expect(goesTo()).toBe("Mixed");
   });
 
   it("shows a page's route, a draft's with the hint to give it one, and asks for one page of several", () => {
