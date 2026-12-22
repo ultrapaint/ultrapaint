@@ -10,7 +10,7 @@ import {
  * An icon says nothing to a screen reader: the button is named by its tooltip when that is
  * text, and by `label` otherwise, which it must then be given.
  */
-type Named =
+export type Named =
   | { label?: string; tooltip: string }
   | { label: string; tooltip?: React.ReactNode };
 

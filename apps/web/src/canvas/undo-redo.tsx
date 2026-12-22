@@ -1,15 +1,14 @@
 /**
  * Undo and Redo, in the tools' row. Each names the step it would take in its tooltip. One whose
  * history was dropped (a file changed outside the editor) says why instead, for as long as it has
- * nothing to step to: it can then be pointed at and focused, and does nothing.
+ * nothing to step to: it can then be pointed at. Out of steps, it does nothing and keeps its place
+ * among the tools, so the arrows still reach it.
  */
 import { Redo2, Undo2 } from "lucide-react";
-import { cn } from "@/lib/cn";
-import { IconButton } from "../components/icon-button.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { undoOrRedo } from "../lib/shortcuts.ts";
 import { useProject } from "../state/project.ts";
-import { TOOL } from "./tool-style.ts";
+import { ToolButton } from "./tool-button.tsx";
 
 type Step = "undo" | "redo";
 
@@ -28,18 +27,16 @@ const StepButton = ({ step }: { step: Step }) => {
       ? `Nothing to ${step}: ${state.invalidated.reason}`
       : undefined;
   return (
-    <IconButton
+    <ToolButton
       aria-description={dropped}
-      // Dimmed as a disabled button is, which this one is not to the browser while it says why.
-      className={cn(
-        TOOL,
-        "aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
-      )}
+      className={
+        dropped
+          ? "hover:bg-transparent data-disabled:pointer-events-auto"
+          : undefined
+      }
       disabled={!can}
-      focusableWhenDisabled={dropped !== undefined}
       label={label ? `${name} ${label}` : name}
       onClick={run}
-      side="top"
       tooltip={
         dropped ? (
           <span className="wrap-anywhere min-w-0">{dropped}</span>
@@ -52,7 +49,7 @@ const StepButton = ({ step }: { step: Step }) => {
       }
     >
       {icon}
-    </IconButton>
+    </ToolButton>
   );
 };
 

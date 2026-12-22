@@ -4,6 +4,7 @@ import type { UndoState } from "@ultrapaint/contracts/edit";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Toolbar } from "@/components/ui/toolbar";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { UndoRedo } from "./undo-redo.tsx";
@@ -26,7 +27,13 @@ let container: HTMLElement;
 
 const draw = (undo: UndoState) => {
   useProject.setState({ undo });
-  act(() => mounted.render(<UndoRedo />));
+  act(() =>
+    mounted.render(
+      <Toolbar aria-label="Tools">
+        <UndoRedo />
+      </Toolbar>
+    )
+  );
 };
 
 const button = (name: string) => {
@@ -100,7 +107,6 @@ describe("Undo and Redo in the tools' row", () => {
     expect(tooltipOf("Undo")).toBe(`Nothing to undo: ${REASON}`);
     const undo = button("Undo");
     // Reachable, so the reason can be read, and still not a step to take.
-    expect(undo.disabled).toBe(false);
     expect(undo.getAttribute("aria-disabled")).toBe("true");
     expect(undo.getAttribute("aria-description")).toBe(
       `Nothing to undo: ${REASON}`
@@ -108,7 +114,7 @@ describe("Undo and Redo in the tools' row", () => {
     act(() => undo.click());
     expect(fakeApi.calls).toEqual([]);
     // The redo history is as it was: Redo has nothing to say of it.
-    expect(button("Redo").disabled).toBe(true);
+    expect(button("Redo").getAttribute("aria-disabled")).toBe("true");
     expect(button("Redo").hasAttribute("aria-description")).toBe(false);
   });
 
@@ -119,7 +125,7 @@ describe("Undo and Redo in the tools' row", () => {
       invalidated: { history: "redo", reason: REASON },
     });
     expect(tooltipOf("Redo")).toBe(`Nothing to redo: ${REASON}`);
-    expect(button("Undo").disabled).toBe(true);
+    expect(button("Undo").getAttribute("aria-disabled")).toBe("true");
     expect(button("Undo").hasAttribute("aria-description")).toBe(false);
   });
 

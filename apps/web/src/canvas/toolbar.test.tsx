@@ -1,10 +1,17 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pressWindowKey } from "../lib/keymap.ts";
 import { stepBack } from "../lib/shortcuts.ts";
 import { type Mode, useEditor } from "../state/editor.ts";
+import { pressEnter } from "../testing/press-enter.ts";
+import { pressWithPointer } from "../testing/press-with-pointer.ts";
 import { Toolbar } from "./toolbar.tsx";
 
 (
@@ -61,6 +68,23 @@ describe("the pointer's tools", () => {
     expect(labels()).toContain("Pan");
   });
 
+  it.each([
+    ["h", "pan", "Pan"],
+    ["i", "interact", "Interact"],
+    ["v", "select", "Select"],
+  ])("are picked by their letters: %s", (key, mode, label) => {
+    setMode(mode === "select" ? "pan" : "select");
+    window.addEventListener("keydown", pressWindowKey);
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })
+      );
+    });
+    window.removeEventListener("keydown", pressWindowKey);
+    expect(useEditor.getState().mode).toBe(mode);
+    expect(labels()).toContain(label);
+  });
+
   it("show the hand while Space is held, the tool in use again once released", () => {
     act(() => useEditor.setState({ spacePan: true }));
     expect(labels()).toContain("Pan");
@@ -72,15 +96,10 @@ describe("the pointer's tools", () => {
 describe("a press on the tools", () => {
   it("moves no focus to them, and takes it from a field", () => {
     field.focus();
-    const press = new MouseEvent("mousedown", {
-      bubbles: true,
-      cancelable: true,
-    });
-    act(() => {
-      toolbar().querySelector("button")?.dispatchEvent(press);
-    });
-    expect(press.defaultPrevented).toBe(true);
-    expect(document.activeElement).not.toBe(field);
+    const text = toolbar().querySelector('button[aria-label="Text"]');
+    pressWithPointer(text);
+    expect(useEditor.getState().mode).toBe("text");
+    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -118,6 +137,85 @@ describe("a menu the tools open", () => {
     });
     expect(press.defaultPrevented).toBe(false);
     expect(useEditor.getState().mode).toBe("pan");
+  });
+});
+
+describe("the tools from the keyboard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const button = (label: string) => {
+    const found = toolbar().querySelector<HTMLElement>(
+      `[aria-label="${label}"]`
+    );
+    if (!found) {
+      throw new Error(`no ${label} button`);
+    }
+    return found;
+  };
+
+  /** Where Tab stops in the tools. */
+  const stops = () =>
+    [...toolbar().querySelectorAll<HTMLElement>("button")].filter(
+      (b) => b.tabIndex === 0
+    );
+
+  const focused = () => document.activeElement?.getAttribute("aria-label");
+
+  it("are one stop of Tab, the arrows going through every one of them and round again", async () => {
+    await settled();
+    expect(stops()).toHaveLength(1);
+    act(() => stops()[0]?.focus());
+    const walked = [focused()];
+    for (let i = 1; i < labels().length; i += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each press starts where the one before it left the focus.
+      await pressKey("ArrowRight");
+      walked.push(focused());
+    }
+    expect(walked).toEqual(labels());
+    await pressKey("ArrowRight");
+    expect(focused()).toBe(labels()[0]);
+    await pressKey("ArrowLeft");
+    expect(focused()).toBe(labels().at(-1));
+  });
+
+  it("are pressed by Enter, which leaves the focus on the one it presses", async () => {
+    act(() => button("Text").focus());
+    await pressEnter();
+    expect(useEditor.getState().mode).toBe("text");
+    expect(focused()).toBe("Text");
+  });
+
+  it("open the pointer tools' menu from its caret, which has the focus back once it closes", async () => {
+    act(() => button("Pointer tools").focus());
+    await pressKey("ArrowDown");
+    expect(document.activeElement?.getAttribute("role")).toBe("menuitemradio");
+    await pressKey("ArrowDown");
+    await pressKey("Enter");
+    expect(useEditor.getState().mode).toBe("pan");
+    expect(focused()).toBe("Pointer tools");
+  });
+
+  it("keep no focus once a menu a press opened closes", async () => {
+    act(() => {
+      button("Insert").dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          pointerType: "mouse",
+        })
+      );
+    });
+    await settled();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    await pressKey("Escape");
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

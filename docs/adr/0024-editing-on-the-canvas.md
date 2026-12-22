@@ -94,8 +94,13 @@ good; Space pans with any tool, the Comment tool included.
 The canvas's tools never take the focus: a press on one is prevented and lets go of whatever had
 the focus, and Space pressed over them is stopped before a tool hears it. A tool picked by the
 mouse is then never pressed again by Space where Space does not pan (a dialog open), and a field
-left focused never takes the canvas's keys. Tab still reaches the tools, and Enter presses one.
-The menus the tools open keep their own presses and Space, which pick their items.
+left focused never takes the canvas's keys. The menus the tools open keep their own presses and
+Space, which pick their items.
+
+From the keyboard the tools are one stop of Tab: the arrows go between them and Enter presses one.
+Undo and Redo keep their place in the row when there is nothing to step to. A menu opened with a key
+gives its button the focus back as it closes. One opened by a press leaves nothing focused, so the
+arrows stay the canvas's.
 
 ## Select, Pan and Interact are one tool with a menu
 
