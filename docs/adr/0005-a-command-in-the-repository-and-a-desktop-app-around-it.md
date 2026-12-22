@@ -22,6 +22,9 @@ the command, the npm package, files, keys, tags and the MCP server; `ULTRAPAINT_
 `@ultrapaint/*` packages; `window.ultrapaintPlatform`; the app id `dev.ultrapaint.desktop` and
 scheme `ultrapaint:`.
 
+The editor's code goes compressed to a browser on another machine and as it is to one on this
+machine, where compressing takes longer than sending (`apps/server/src/editor-build.ts`).
+
 ## A running server is found, not started twice
 
 Once it listens the server writes `run.json` in its state directory (pid, port, URL, a token). A

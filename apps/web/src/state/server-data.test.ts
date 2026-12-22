@@ -264,6 +264,32 @@ describe("following the server", () => {
     expect(held().pages).toEqual(["Home 1"]);
   });
 
+  it("reads once what a store asks for while the first open is still reading the project", async () => {
+    // As the editor does: its panels ask for theirs once the project is known.
+    const leave = useProject.subscribe((now, before) => {
+      if (now.info.configured && !before.info.configured) {
+        useComponents.getState().load();
+        useImplementation.getState().load();
+        useSync.getState().load();
+      }
+    });
+    useProject.setState({ info: { ...info(), configured: false } });
+    stop();
+    fakeApi.calls.length = 0;
+    stop = followServer({ report: (error) => reported.push(error) });
+    await caughtUp();
+    leave();
+    const asked = fakeApi.calls.map((call) => call.method);
+    for (const method of [
+      "components.list",
+      "implementation.list",
+      "sync.plan",
+    ]) {
+      expect(asked.filter((m) => m === method)).toEqual([method]);
+    }
+    expect(held()).toMatchObject({ implementation: ["t1"], sync: 1 });
+  });
+
   it("reads every store again when the connection opens again, catching up on what it missed", async () => {
     await openEditor();
     expect(held()).toEqual(heldAt(1));

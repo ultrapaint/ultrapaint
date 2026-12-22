@@ -10,10 +10,18 @@ import {
 } from "@ultrapaint/contracts/project";
 import type { ProjectIconColor } from "@ultrapaint/contracts/settings";
 import { initialsOf } from "@ultrapaint/shared/project-name";
-import { DynamicIcon, type IconName } from "lucide-react/dynamic";
-import { type CSSProperties, useState } from "react";
+import type { IconName } from "lucide-react/dynamic";
+import { type CSSProperties, lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/cn";
 import { serverAddress } from "../platform.ts";
+
+/**
+ * An icon of the set by its name. The set names every icon there is, so it is read once a project
+ * has one, not with the editor.
+ */
+const IconOfSet = lazy(() =>
+  import("lucide-react/dynamic").then((m) => ({ default: m.DynamicIcon }))
+);
 
 /** Each colour of the set: the glyph's, and the tile's, a tint of it. */
 export const PROJECT_ICON_HEX: Record<ProjectIconColor, string> = {
@@ -106,13 +114,15 @@ export const ProjectIcon = ({
         className={classes}
         style={{ ...tile, background: tintOf(icon.color) }}
       >
-        <DynamicIcon
-          color={PROJECT_ICON_HEX[icon.color]}
-          name={icon.name as IconName}
-          size={glyph}
-          // Its own size wherever it sits: a menu item sizes the icons in it otherwise.
-          style={{ height: glyph, width: glyph }}
-        />
+        <Suspense fallback={null}>
+          <IconOfSet
+            color={PROJECT_ICON_HEX[icon.color]}
+            name={icon.name as IconName}
+            size={glyph}
+            // Its own size wherever it sits: a menu item sizes the icons in it otherwise.
+            style={{ height: glyph, width: glyph }}
+          />
+        </Suspense>
       </span>
     );
   }
