@@ -4,7 +4,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OverlayHost } from "@/components/ui/overlays";
-import { FileDropBox, UploadImage, useFilePicker } from "./file-drop.tsx";
+import {
+  FileDropBox,
+  takingPictures,
+  UploadImage,
+  useFilePicker,
+} from "./file-drop.tsx";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -26,7 +31,8 @@ const Box = () => {
       onFiles={onFiles}
       picker={picker}
     >
-      <textarea aria-label="Prompt" />
+      <textarea aria-label="Prompt" onPasteCapture={takingPictures(onFiles)} />
+      <textarea aria-label="Answer" />
     </FileDropBox>
   );
 };
@@ -61,14 +67,14 @@ const field = () => document.querySelector("textarea") as HTMLTextAreaElement;
 const over = async (
   type: string,
   files: readonly File[],
-  on: Element = field()
+  { on = field(), text = "" }: { on?: Element; text?: string } = {}
 ) => {
   const Kind = type === "paste" ? ClipboardEvent : DragEvent;
   const event = new Kind(type, { bubbles: true, cancelable: true });
   const data = {
     dropEffect: "none",
     files,
-    getData: () => "",
+    getData: () => text,
     items: files.map((file) => ({
       getAsFile: () => file,
       kind: "file",
@@ -118,6 +124,24 @@ describe("a box files are dropped on (ADR 0019)", () => {
     const paste = await over("paste", [picture]);
     expect(onFiles.mock.calls).toEqual([[[picture]]]);
     expect(paste.defaultPrevented).toBe(true);
+  });
+
+  it("takes the picture, and not the text copied with it", async () => {
+    await draw(<Box />);
+    const paste = await over("paste", [picture], { text: "Total 42" });
+    expect(onFiles.mock.calls).toEqual([[[picture]]]);
+    expect(paste.defaultPrevented).toBe(true);
+  });
+
+  it("leaves the text copied with a picture to a field that is not the prompt", async () => {
+    await draw(<Box />);
+    const answer = document.querySelector("[aria-label='Answer']") as Element;
+    const paste = await over("paste", [picture], {
+      on: answer,
+      text: "Total 42",
+    });
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(paste.defaultPrevented).toBe(false);
   });
 });
 

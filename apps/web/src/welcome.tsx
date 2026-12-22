@@ -41,7 +41,11 @@ import { TextFileChip } from "./components/chip.tsx";
 import { composerBox, composerText } from "./components/composer-style.ts";
 import { CutPath } from "./components/cut-path.tsx";
 import { DialogHost } from "./components/dialogs.tsx";
-import { FileDropBox, useFilePicker } from "./components/file-drop.tsx";
+import {
+  FileDropBox,
+  takingPictures,
+  useFilePicker,
+} from "./components/file-drop.tsx";
 import { IconButton } from "./components/icon-button.tsx";
 import { ImageThumb } from "./components/image-thumb.tsx";
 import { Lockup } from "./components/logo.tsx";
@@ -403,6 +407,7 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
               send();
             }
           }}
+          onPasteCapture={takingPictures(attach)}
           placeholder="A booking app for a climbing gym…"
           ref={promptField}
           value={text}

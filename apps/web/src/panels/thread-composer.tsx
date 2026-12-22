@@ -338,6 +338,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   };
   const cancel = () =>
     api().request("threads.cancel", { threadId: thread.id }).catch(reportError);
+  const attach = (files: File[]) => attachFiles(thread.id, files);
   const forceStop = () =>
     api()
       .request("threads.forceStop", { threadId: thread.id })
@@ -362,7 +363,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           className={cn(composerBox, "relative z-1")}
           data-composer
           hint="Drop to attach"
-          onFiles={(files) => attachFiles(thread.id, files)}
+          onFiles={attach}
           picker={picker}
         >
           {/* An agent's question is the composer's own top: answered below it, sent from its bar. */}
@@ -409,6 +410,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               chips={chips}
               commands={commands}
               controller={field}
+              onFiles={attach}
               onKeyDown={onPromptKeyDown}
               placeholder={placeholderOf(
                 running,
