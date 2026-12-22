@@ -6,7 +6,7 @@ import {
   inRepository,
   mainApplication,
 } from "@ultrapaint/contracts/sources";
-import { Context, Effect, FileSystem, Layer, Path } from "effect";
+import { Context, Effect, FileSystem, Layer, Option, Path } from "effect";
 import { makeExists } from "../fs-exists.ts";
 import { toPosix } from "../hash.ts";
 
@@ -123,18 +123,15 @@ export class ProjectPaths extends Context.Service<
          */
         const realOf = Effect.fnUntraced(function* (abs: string) {
           let probe = abs;
-          while (!(yield* exists(probe))) {
-            const parent = path.dirname(probe);
-            if (parent === probe) {
-              break;
-            }
-            probe = parent;
+          let real = yield* Effect.option(fs.realPath(probe));
+          while (Option.isNone(real) && probe !== path.dirname(probe)) {
+            probe = path.dirname(probe);
+            real = yield* Effect.option(fs.realPath(probe));
           }
-          const real = yield* Effect.orElseSucceed(
-            fs.realPath(probe),
-            () => probe
+          return path.join(
+            Option.getOrElse(real, () => probe),
+            path.relative(probe, abs)
           );
-          return path.join(real, path.relative(probe, abs));
         });
 
         const { codeRoots, unreachable } = yield* codeRootsOf(

@@ -272,12 +272,15 @@ export class VariationsService extends Context.Service<
           canvasDocOf(canvas),
           ...components,
         ];
-        const read = yield* Effect.forEach(docs, (doc) =>
-          setsOf(doc).pipe(
-            // A file that does not read (a merge left half done) lists none; a change says why.
-            Effect.catchTag("Conflict", () => Effect.succeed({})),
-            Effect.map((sets) => ({ doc, sets }))
-          )
+        const read = yield* Effect.forEach(
+          docs,
+          (doc) =>
+            setsOf(doc).pipe(
+              // A file that does not read (a merge left half done) lists none; a change says why.
+              Effect.catchTag("Conflict", () => Effect.succeed({})),
+              Effect.map((sets) => ({ doc, sets }))
+            ),
+          { concurrency: 8 }
         );
         return {
           documents: read.filter((d) => Object.keys(d.sets).length > 0),
