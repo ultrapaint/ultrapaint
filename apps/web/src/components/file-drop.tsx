@@ -1,7 +1,7 @@
 /**
  * A drop target for files from the desktop (ADR 0019): the chat's composer and the look page's
- * agent box. While files are over it, it rings as a field with focus does and says what a drop
- * does; a layer, a component or text dragged over it is left to its own handlers.
+ * agent box. While files are over it, it takes a ring and says what a drop does; a layer, a component
+ * or text dragged over it is left to its own handlers.
  */
 
 import { Paperclip } from "lucide-react";
@@ -9,7 +9,7 @@ import { type ComponentProps, type DragEvent, type Ref, useState } from "react";
 import { cn } from "@/lib/cn";
 import { dragsFiles } from "../lib/attach-files.ts";
 
-/** The ring a drop target takes while files are over it, as a field's on focus. */
+/** The ring a drop target takes while files are over it, in the colour of a focused field's. */
 const droppingClass = "border-ring ring-2 ring-ring/25 hover:border-ring";
 
 /** Whether files are over the target, and the props that take them when dropped. */

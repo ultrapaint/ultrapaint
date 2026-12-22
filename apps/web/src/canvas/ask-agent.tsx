@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ringOffClass } from "@/components/ui/looks";
 import {
   Popover,
   PopoverContent,
@@ -112,7 +113,7 @@ const ChatRow = ({
   onClick: () => void;
 }) => (
   <button
-    className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 hover:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+    className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
     onClick={onClick}
     type="button"
   >
@@ -303,7 +304,8 @@ const AskField = ({
               <button
                 aria-label={sendLabel}
                 className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring/25",
+                  "flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-100",
+                  ringOffClass,
                   canSend
                     ? "bg-primary text-primary-foreground hover:bg-primary/90"
                     : "bg-foreground/10 text-muted-foreground"
@@ -351,7 +353,8 @@ export const AskAgent = ({
                 <button
                   aria-label="Ask an agent"
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-md text-selection outline-none transition-colors duration-100 hover:bg-selection hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+                    ringOffClass,
+                    "flex size-6 items-center justify-center rounded-md text-selection transition-colors duration-100 hover:bg-selection hover:text-white",
                     open && "bg-selection text-white"
                   )}
                   // A press here is not a press on the canvas or the frame under it.

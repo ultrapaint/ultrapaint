@@ -494,7 +494,7 @@ input[type="number"]::-webkit-inner-spin-button {
  * system in theme.css: a warm white page, the accent as the primary, the one colour of the
  * chrome (the primary action, a checked control, the focus ring and what is current), and a
  * contrast; text in three levels plainly apart, the foreground at 15:1 or more, muted at about
- * 7:1 and faint at about 4:1. What follows are the canvas's own colours, and the chrome's
+ * 6.5:1 and faint at about 4:1. What follows are the canvas's own colours, and the chrome's
  * surfaces that are a role under another name.
  */
 :root {
@@ -609,7 +609,11 @@ input[type="number"]::-webkit-inner-spin-button {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* What has no focus style of its own takes the ring all the same. */
+  :focus-visible {
+    @apply outline-2 outline-solid;
   }
   body {
     @apply bg-background font-body text-foreground;

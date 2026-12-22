@@ -1,8 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-
-const SRC = new URL(".", import.meta.url).pathname;
+import { linesMatching } from "./testing/source-lines.ts";
 
 /**
  * The look page's samples use the stock scale's token names on purpose: they are sample designs,
@@ -42,28 +39,6 @@ const BLOCKS_OF_CODE = [
 
 /** The `cn` package itself, which does not know the type tokens; `lib/cn.ts` does. */
 const PACKAGE_CN = /from "cn"/;
-
-const SOURCE = /\.tsx?$/;
-const TEST = /\.test\.tsx?$/;
-
-const sources = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sources(path);
-    }
-    return SOURCE.test(entry.name) && !TEST.test(entry.name) ? [path] : [];
-  });
-
-const linesMatching = (pattern: RegExp, skipped: readonly string[]) =>
-  sources(SRC)
-    .map((file) => relative(SRC, file))
-    .filter((file) => !skipped.some((dir) => file.startsWith(dir)))
-    .flatMap((file) =>
-      readFileSync(join(SRC, file), "utf8")
-        .split("\n")
-        .flatMap((line, i) => (pattern.test(line) ? [`${file}:${i + 1}`] : []))
-    );
 
 describe("typography", () => {
   it("sizes the editor's text with type tokens, never a stock size", () => {

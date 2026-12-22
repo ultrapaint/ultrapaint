@@ -70,7 +70,7 @@ function BubbleContent({ className, render, ...props }: PartProps<"div">) {
     mergeProps(
       {
         className: cn(
-          "wrap-break-word w-fit min-w-0 max-w-full overflow-hidden rounded-lg border border-transparent px-2.5 py-1.5 font-body group-data-[align=end]/bubble:self-end [button,a]:outline-none [button,a]:transition-colors [button,a]:focus-visible:border-ring [button,a]:focus-visible:ring-2 [button,a]:focus-visible:ring-ring/25 [button]:text-left",
+          "wrap-break-word w-fit min-w-0 max-w-full overflow-hidden rounded-lg border border-transparent px-2.5 py-1.5 font-body group-data-[align=end]/bubble:self-end [button,a]:outline-none [button,a]:transition-colors [button,a]:focus-visible:outline-2 [button,a]:focus-visible:outline-ring [button,a]:focus-visible:outline-solid [button,a]:focus-visible:outline-offset-2 [button]:text-left",
           className
         ),
         "data-slot": "bubble-content",

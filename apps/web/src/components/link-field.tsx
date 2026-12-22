@@ -2,6 +2,7 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import { runLinks } from "@ultrapaint/design-document/text-runs";
 import { BACK_LINK, linkTargetOf } from "@ultrapaint/shared/link";
 import { TriangleAlert } from "lucide-react";
+import { ringOffClass } from "@/components/ui/looks";
 import { cn } from "@/lib/cn";
 import { describeLink, linkToPage } from "../lib/links.ts";
 import { basePageOf, editPageUrl, isDraft } from "../lib/page-actions.ts";
@@ -147,7 +148,10 @@ export const LinkField = ({
           <TriangleAlert className="size-3.5 shrink-0 text-warning" />
           {draft.name} is a draft, not in the presentation.
           <button
-            className="text-foreground underline-offset-2 outline-none hover:underline focus-visible:underline"
+            className={cn(
+              ringOffClass,
+              "rounded-xs text-foreground underline-offset-2 hover:underline"
+            )}
             onClick={() => editPageUrl(draft)}
             type="button"
           >

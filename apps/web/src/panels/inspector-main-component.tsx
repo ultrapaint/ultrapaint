@@ -59,7 +59,7 @@ const instancesLabel = (count: number) => {
 /** A level of the breadcrumb that goes back to it: the page or board at 0. */
 const LevelButton = ({ level, name }: { level: number; name: string }) => (
   <button
-    className="-mx-1 min-w-0 max-w-28 shrink truncate rounded px-1 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25"
+    className="-mx-1 min-w-0 max-w-28 shrink truncate rounded px-1 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     onClick={() => leaveTo(level)}
     type="button"
   >

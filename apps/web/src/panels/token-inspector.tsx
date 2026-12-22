@@ -148,7 +148,7 @@ const ThemeValue = ({
       {isColor ? (
         // The picker covers the swatch: a click anywhere on it opens the picker.
         <span
-          className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25"
+          className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring"
           style={{ background: drawn }}
         >
           <Tooltip>
