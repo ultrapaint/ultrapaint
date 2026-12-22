@@ -300,6 +300,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "pages.setRoute": ({ id, route }) => pages((s) => s.setRoute(id, route)),
       "patterns.list": () => patterns((p) => p.list),
       "patterns.remove": ({ name }) => patterns((p) => p.remove(name)),
+      "pictures.serve": () => screenshots.pictureRequests,
       "profile.get": () => profile.get,
       "profile.set": (input) => profile.set(input),
 

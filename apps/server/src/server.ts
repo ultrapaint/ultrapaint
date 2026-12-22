@@ -3,6 +3,7 @@ import type { Socket } from "node:net";
 import { NodeHttpServer } from "@effect/platform-node";
 import { MAX_FIG_BYTES } from "@ultrapaint/contracts/figma";
 import { UltrapaintRpcs } from "@ultrapaint/contracts/rpc";
+import { PICTURE_SOCKET } from "@ultrapaint/contracts/screenshots";
 import {
   CONFIG_FILE_NAME,
   LEGACY_CONFIG_FILE_NAME,
@@ -136,6 +137,13 @@ const RpcRoute = Layer.effectDiscard(
         const request = yield* HttpServerRequest.HttpServerRequest;
         if (!originAllowed(request.headers, allowedOrigins)) {
           return originRefused();
+        }
+        // The server's own picture page is no editor: it neither keeps the server up nor has a
+        // selection (ADR 0008).
+        if (
+          new URL(request.url, "http://ws").searchParams.has(PICTURE_SOCKET)
+        ) {
+          return yield* httpEffect;
         }
         // The socket's request lasts as long as the editor holds it open; the editor that goes
         // takes its selection along (ADR 0003), the others say theirs again as it changes.

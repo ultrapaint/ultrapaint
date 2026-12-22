@@ -697,6 +697,45 @@ const rawCall = (port: number, tag: string, payload: unknown) =>
     socket.onerror = () => resume(Effect.succeed("error"));
   });
 
+/**
+ * A socket on `/ws` and the query given, open until the scope closes, once it has answered a
+ * request: the server took it by then, and counted it if it counts it.
+ */
+const socketAnswered = (port: number, query: string) =>
+  Effect.acquireRelease(
+    Effect.callback<WebSocket>((resume) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws${query}`);
+      socket.onopen = () =>
+        socket.send(
+          JSON.stringify({
+            _tag: "Request",
+            headers: [],
+            id: "1",
+            payload: {},
+            tag: "agents.list",
+          })
+        );
+      socket.onmessage = () => resume(Effect.succeed(socket));
+      socket.onerror = () => resume(Effect.die("the socket failed"));
+    }),
+    (socket) => Effect.sync(() => socket.close())
+  );
+
+describe("the server's own picture page (ADR 0008)", () => {
+  onAServer("is not counted as an editor, where any other socket is", () =>
+    Effect.gen(function* () {
+      yield* opened;
+      const { editors, port } = yield* TestEnv;
+      // The test's own client is the one editor, connected once it has asked something.
+      assert.strictEqual(yield* editors, 1);
+      yield* socketAnswered(port, "?pictures");
+      assert.strictEqual(yield* editors, 1);
+      yield* socketAnswered(port, "");
+      assert.strictEqual(yield* editors, 2);
+    })
+  );
+});
+
 describe("ids that would name a path somewhere else", () => {
   onAServer("will not delete the settings as a thread", () =>
     Effect.gen(function* () {

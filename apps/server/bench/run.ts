@@ -281,6 +281,7 @@ const program = Effect.gen(function* () {
         keychain: null,
         machine: {
           addresses: () => [],
+          arch: process.arch,
           env: Object.fromEntries(
             Object.entries(process.env).flatMap(([name, value]) =>
               value === undefined ? [] : [[name, value]]
@@ -288,6 +289,7 @@ const program = Effect.gen(function* () {
           ),
           home: homedir(),
           path: process.env.PATH ?? "",
+          platform: process.platform,
           tmpdir: tmpdir(),
           uid: process.getuid?.(),
         },

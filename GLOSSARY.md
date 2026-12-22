@@ -678,7 +678,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   one of its models and its effort (contracts' `ReviewModel`). They have no score of their own:
   each scores the design out of 100, overall and per **category** (a concern the design skill
   holds rules for), from its own findings, each with a **severity**; one that gave no review has **no
-  score**. A page the editor drew no picture of is **reviewed without its picture**, from its
+  score**. A page no picture could be drawn of is **reviewed without its picture**, from its
   document: a finding in a **visual category** (how a page looks, contracts' `VISUAL_CATEGORIES`)
   counts as minor on it at most (UP-221). None chosen, the strongest model of each agent reviews; one its account refuses is
   **passed over** until the server restarts or the agent is signed in again in the editor, its
@@ -906,6 +906,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`Screenshots`, `PreviewState`): still asked, but waited for 5 seconds, not 30, and the agent
   told to have the person reload the editor, until a picture is drawn again. Before its first
   picture it is _starting_, and an unanswered request says it may be.
+- **Server's browser**: the browser the server starts to draw pictures while no editor is open
+  (ADR 0008, `PictureBrowser`). It is the person's Chrome, Chromium or Edge, else a pinned
+  headless Chrome downloaded once into `~/.cache/ultrapaint/browsers`. It shows the **picture
+  page** (`picture.html`, `servePictures`), which draws with an editor's code and is no editor
+  (`/ws?pictures`). It stops a quiet minute after the last picture. _Avoid_ "headless editor": the
+  page has no editor in it.
 - **Undrawn image**: an image a picture could not have (ADR 0008, `undrawn`): a mask or a
   fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
   answer and in `get_screenshot`'s. snapdom takes a picture's images (`pictureOf`), one from the

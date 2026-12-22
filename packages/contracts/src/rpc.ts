@@ -639,8 +639,13 @@ const requestRpcs = [
     },
   }),
 
-  /** An editor's answer to a `screenshot` event. */
+  /** An editor's answer to a `screenshot` event, or the picture page's to one it was served. */
   Rpc.make("screenshots.deliver", { payload: ScreenshotResult }),
+  /**
+   * The pictures the server's own browser is to draw, for its picture page (ADR 0008): asked only
+   * while no editor is open. It answers each with `screenshots.deliver`.
+   */
+  Rpc.make("pictures.serve", { stream: true, success: ScreenshotRequest }),
 
   Rpc.make("comments.list", {
     error: PagesError,
@@ -1204,14 +1209,16 @@ export class UltrapaintRpcs extends RpcGroup.make(
 
 type UltrapaintRpc = RpcGroup.Rpcs<typeof UltrapaintRpcs>;
 
-/** The streaming RPCs that take a payload: followed for as long as the editor asks. */
-export type StreamName = "threads.follow";
+/** The streaming RPCs other than the events: followed for as long as the page asks. */
+export type StreamName = "threads.follow" | "pictures.serve";
 export type StreamInput<M extends StreamName> = Rpc.Payload<
   Rpc.ExtractTag<UltrapaintRpc, M>
 >;
 export type StreamItem<M extends StreamName> = M extends "threads.follow"
   ? ThreadStreamItem
-  : never;
+  : M extends "pictures.serve"
+    ? ScreenshotRequest
+    : never;
 
 /**
  * The requests that change a thread and take a `commandId` (ADR 0019): the editor makes one

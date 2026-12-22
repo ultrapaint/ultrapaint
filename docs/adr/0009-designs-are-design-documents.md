@@ -53,15 +53,16 @@ instance into how the component looked that day, so it cannot be read back as th
 markup of Ultrapaint's own, about 20% smaller but needing a codec, a parser and a specification
 agents learn.
 
-## A PNG of every page, drawn by an open editor, only when it changed
+## A PNG of every page, drawn as `get_screenshot` draws, only when it changed
 
 With `pagePngs: true` the server keeps `<name>.page.png` beside each page file, so a pull request
-shows a screen. The server has no browser: an open editor's frame draws it, as `get_screenshot`
-does. Each PNG carries a key of what it was drawn from (the page's file, the design system, the
+shows a screen. It is drawn as `get_screenshot` draws a picture: by an open editor's frame, else by
+the server's own browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's file, the design system, the
 frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
 unchanged page never shows as a change in git. A PNG carrying no key of Ultrapaint's is never
-removed. The costs: a page changed with no editor open keeps its old picture until one opens; a
-component restyled in the code is not part of the key; PNGs are binary files in git history.
+removed. The costs: a page changed when nothing can draw it, no editor open and no browser to be
+had, keeps its old picture until one can; a component restyled in the code is not part of the key;
+PNGs are binary files in git history.
 
 ## A fill is one CSS background, read as layers
 

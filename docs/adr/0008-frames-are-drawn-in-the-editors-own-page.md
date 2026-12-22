@@ -89,14 +89,40 @@ in interact mode, the presentation and the boards, and one without a forwards fi
 had none; switching interact mode restyles every frame once. The shimmer of a node an agent is
 rewriting moves everywhere.
 
-## A picture is drawn in the editor, by snapdom, in a background tab too
+## A picture is drawn by the editor's code, with snapdom, in a background tab too
 
-The server has no browser: `get_screenshot`, the review's pictures, page PNGs, Export screens and
-the Library ask an open editor to draw a picture, in a frame nobody sees (ADR 0009). `pictureOf`
-(`packages/preview-core/src/picture.ts`) draws it with snapdom (`@zumer/snapdom`, pinned), which
+`get_screenshot`, the review's pictures, page PNGs, Export screens and the Library ask an open
+editor to draw a picture, in a frame nobody sees (ADR 0009); with none open, the server's own
+browser draws it with the same code (below). `pictureOf` (`packages/preview-core/src/picture.ts`)
+draws it with snapdom (`@zumer/snapdom`, pinned), which
 waits on no animation frame, so a picture comes from a tab in the background as from one in front.
 Nothing is cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet
 change under the same URL. A release of snapdom is taken on purpose, its pictures compared again.
+
+## With no editor open, the server's own browser draws the picture
+
+An agent asks for pictures while nobody has the editor open, so the server keeps a browser of its
+own (`PictureBrowser`). An open editor is still asked first, and no browser starts while one is
+open. The browser shows the editor's picture page (`picture.html`, `servePictures`), which draws
+with the code an editor draws with (`answerPicture`), in the look the server has at that moment.
+The page connects on a socket of its own (`/ws?pictures`, `PICTURE_SOCKET`), which the server
+does not count as an editor's: it neither keeps the server up nor has a selection. It follows no
+event, so it is never sent an editor's requests either. It is served the requests
+(`pictures.serve`) and answers as an editor does (`screenshots.deliver`). A dev server (`--dev`) has Vite serve the page, at the editor's port.
+
+The browser is the person's Chrome, Chromium or Edge, wherever each installs itself and, on Linux,
+along the `PATH`. With none installed, the first picture downloads a pinned headless Chrome into
+`~/.cache/ultrapaint/browsers`, which every project shares. The download is checked against its
+size and SHA-256 before it runs, and is unpacked whole or not at all. That picture says so.
+A failed download is not tried again for five minutes. The server spawns the browser itself, with
+a profile of its own in a temporary folder, through no driver: the package installs with no
+runtime dependency. The browser starts for the first picture and stays open while pictures are
+drawn. It stops a quiet minute after the last one, and with the server, through the handle that
+started it. A browser that stopped by itself is started again for the next picture, and the
+picture it was drawing fails with what the browser last said. Where no browser can be had, the
+error says why and what to install, and the agent goes on without the picture.
+
+The desktop app's project servers draw with this browser too.
 
 ## Considered options
 
@@ -104,6 +130,11 @@ Patching html-to-image's wait on an animation frame (slower, and further from th
 the renderer awake in the background (`backgroundThrottling`, the desktop app only); a renderer
 without a browser, which cannot draw the editor's React components; the desktop app's
 `capturePage`, which a browser lacks.
+
+For the server's browser: driving it with a library over the DevTools protocol (a runtime
+dependency, for one page that needs only to be opened); drawing with no browser at all, which
+cannot draw the editor's React components either; a browser started with the server, which costs
+every server a browser it may never use.
 
 ## A picture's files from the web come through the server
 

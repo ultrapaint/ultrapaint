@@ -37,7 +37,7 @@ const pngFileOf = (pageFile: string) =>
 interface PngRefresh {
   readonly drawn: readonly string[];
   readonly removed: readonly string[];
-  /** Pages whose PNG is out of date and could not be drawn: no editor was open to draw them. */
+  /** Pages whose PNG is out of date and could not be drawn: nothing could draw them. */
   readonly stale: readonly string[];
 }
 
@@ -57,12 +57,12 @@ const keepOnly = <A>(read: Map<string, A>, there: ReadonlySet<string>) => {
  * of each screen that anyone browsing the repository sees, and that a pull request shows as an
  * image diff.
  *
- * The server has no browser, so the pictures are drawn by an open editor's preview, at the size
- * of the page's frame, with the design's look (its components and design system). Each PNG
+ * The pictures are drawn by an open editor's preview, else by the server's own browser (ADR 0008),
+ * at the size of the page's frame, with the design's look (its components and design system). Each PNG
  * carries the key of what it was drawn from — the page's file, the design system, the frame's size and the
  * theme — and is drawn again only when that changes: a page that did not change is never
- * rewritten, so it never shows up as a change. A page changed while no editor is open keeps its
- * old picture until one opens. A PNG this service wrote whose page is gone is removed; a PNG it
+ * rewritten, so it never shows up as a change. A page changed when nothing can draw it keeps its
+ * old picture until an editor opens. A PNG this service wrote whose page is gone is removed; a PNG it
  * did not write is never touched.
  *
  * A pass follows every change to the designs, so it reads only what was written since the one

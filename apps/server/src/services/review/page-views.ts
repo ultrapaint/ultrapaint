@@ -1,8 +1,8 @@
 /**
  * The pages as a review model is shown them (ADR 0020): each page's design document, and its
- * picture as the editor draws it at its frame's size (as `get_screenshot` draws a page). The
- * editor draws the pictures: with none open, or one that can't, the page goes without one and
- * the review says why. Beside them, for the designer and never for the reviewers (ADR 0020), what
+ * picture as the editor draws it at its frame's size (as `get_screenshot` draws a page). An open
+ * editor draws the pictures, else the server's own browser (ADR 0008): a page neither could draw
+ * goes without one, and the review says why. Beside them, for the designer and never for the reviewers (ADR 0020), what
  * the checks measured: the values its document sets by hand where the design system has a token,
  * and what the editor measured on the page it drew, when it could, on what the turns changed
  * (ADR 0020).
@@ -12,15 +12,7 @@ import { type DesignNode, PageDocument } from "@ultrapaint/contracts/document";
 import type { FrameView } from "@ultrapaint/contracts/pages";
 import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
 import { offSystemValues } from "@ultrapaint/design-document/off-system";
-import {
-  Effect,
-  FileSystem,
-  Option,
-  Path,
-  Result,
-  Schema,
-  Stream,
-} from "effect";
+import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import { OpenProject } from "../../project.ts";
 import { DocumentService } from "../documents.ts";
 import { PagesService } from "../pages.ts";
@@ -45,9 +37,6 @@ const UNMEASURED: readonly RenderedFinding[] = [];
 type Drawn = Pick<PageView, "name" | "picture" | "route" | "themeViews"> & {
   readonly rendered: readonly RenderedFinding[];
 };
-
-/** Why a page has no picture when no editor is open. */
-const NO_EDITOR = "no editor was open to draw it.";
 
 const DATA_URL_RE = /data:([\w.+-]+\/[\w.+-]+);base64,[A-Za-z0-9+/=]+/g;
 
@@ -161,17 +150,7 @@ export const makePageViews = Effect.fnUntraced(function* () {
       .pipe(Effect.result);
 
   /** The page's picture, or why it has none, and what the editor measured on it. */
-  const pictureOf = Effect.fnUntraced(function* (
-    file: string,
-    editors: number
-  ) {
-    if (editors === 0) {
-      const none: Drawn = {
-        picture: { kind: "none", why: NO_EDITOR },
-        rendered: UNMEASURED,
-      };
-      return none;
-    }
+  const pictureOf = Effect.fnUntraced(function* (file: string) {
     const result = yield* drawn(file);
     if (Result.isFailure(result)) {
       const failed: Drawn = {
@@ -203,10 +182,6 @@ export const makePageViews = Effect.fnUntraced(function* () {
     files: readonly string[],
     befores: Befores
   ) {
-    const editors = Option.getOrElse(
-      yield* Stream.runHead(screenshots.editors),
-      () => 0
-    );
     const views: PageView[] = [];
     for (const file of files) {
       const text = yield* fs
@@ -228,7 +203,7 @@ export const makePageViews = Effect.fnUntraced(function* () {
         const page = Option.isSome(json)
           ? yield* decodePage(json.value).pipe(Effect.option)
           : Option.none();
-        const { rendered, ...drawnView } = yield* pictureOf(file, editors);
+        const { rendered, ...drawnView } = yield* pictureOf(file);
         views.push({
           checks: Option.isSome(page)
             ? checksOnChanges(

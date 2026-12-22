@@ -33,6 +33,7 @@ import { CallingThread } from "../services/mcp/access.ts";
 import { rawTools } from "../services/mcp/raw-tools.ts";
 import { ToolkitHandlers } from "../services/mcp/route.ts";
 import { OutsideAgents } from "../services/outside-agents.ts";
+import { PictureBrowser } from "../services/picture-browser.ts";
 import { AgentSandbox } from "../services/threads/agent-sandbox.ts";
 import { countFollows, makeFixture, TestEnv } from "./harness.ts";
 import { ScriptedAgents } from "./scripted-agents.ts";
@@ -50,6 +51,8 @@ export const TestAdapters = {
   designFiles: DesignFiles.layerTest,
   // A machine with no agent on it: nothing a test does runs a person's agent.
   outsideAgents: OutsideAgents.layerTest({}),
+  // No browser: a test that draws without an editor gives its own.
+  pictureBrowser: PictureBrowser.layerTest,
 } satisfies Adapters<ScriptedAgents | AgentSandbox>;
 
 /** The project the test opened: its folder, its home, and the settings it was opened with. */
@@ -73,6 +76,8 @@ export interface ProjectTestOptions {
   readonly git?: boolean;
   /** Whether the server runs the editor's MCP server, which the tasks and briefing tell of. */
   readonly mcp?: boolean;
+  /** The browser that draws pictures while no editor is open; none by default. */
+  readonly pictureBrowser?: Adapters<unknown>["pictureBrowser"];
   /** Settings the project is opened with, over the fixture's own. */
   readonly settings?: Partial<Settings>;
   /**
@@ -177,11 +182,13 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
       return Layer.mergeAll(opened, listening).pipe(
         Layer.provideMerge(ToolkitHandlers),
         Layer.provideMerge(
-          ApplicationLayer(
-            options.watch
-              ? { ...TestAdapters, designFiles: DesignFiles.layer }
-              : TestAdapters
-          )
+          ApplicationLayer({
+            ...TestAdapters,
+            ...(options.watch && { designFiles: DesignFiles.layer }),
+            ...(options.pictureBrowser && {
+              pictureBrowser: options.pictureBrowser,
+            }),
+          })
         ),
         Layer.provideMerge(
           ServerConfig.layerTest({
@@ -222,7 +229,9 @@ export const ProjectRpc = (options: ProjectTestOptions = {}) =>
       const client = yield* RpcTest.makeClient(UltrapaintRpcs);
       const { followed } = yield* EventBus;
       const follows = yield* countFollows(followed);
-      return { client, follows, home, port: 0, repo, settings };
+      // No socket, so no editor is connected.
+      const editors = Effect.succeed(0);
+      return { client, editors, follows, home, port: 0, repo, settings };
     })
   ).pipe(Layer.provide(RpcHandlers), Layer.provideMerge(ProjectTest(options)));
 
