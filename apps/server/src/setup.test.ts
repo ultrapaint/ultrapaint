@@ -6,6 +6,39 @@ import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
 
+/** What an instruction file names once the procedure is in it. */
+const PROCEDURE = "ultrapaint check";
+
+/** The procedure written into the fixture's repository, and how often each file names it. */
+const procedure = Effect.gen(function* () {
+  const { repo } = yield* ProjectFixture;
+  const fs = yield* FileSystem.FileSystem;
+  const { written } = yield* (yield* SetupService).writeProcedure({
+    designsDir: "docs/designs",
+    repoPath: repo,
+  });
+  const timesIn = (file: string) =>
+    fs.readFileString(`${repo}/${file}`).pipe(
+      Effect.map((text) => text.split(PROCEDURE).length - 1),
+      Effect.orElseSucceed(() => 0)
+    );
+  return {
+    agents: yield* timesIn("AGENTS.md"),
+    claude: yield* timesIn("CLAUDE.md"),
+    written,
+  };
+});
+
+/** The fixture's instruction files, as a person wrote them. */
+const instructions = (files: Readonly<Record<string, string>>) =>
+  Effect.gen(function* () {
+    const { repo } = yield* ProjectFixture;
+    const fs = yield* FileSystem.FileSystem;
+    for (const [file, text] of Object.entries(files)) {
+      yield* fs.writeFileString(`${repo}/${file}`, text);
+    }
+  });
+
 const NO_TAILWIND_RE = /^No Tailwind setup was found/;
 
 /** Each test on a fixture of its own: one of them takes the fixture's manifest away. */
@@ -178,5 +211,185 @@ describe("first-run setup", () => {
           assert.include(own, ".dark {");
         })
       )
+  );
+});
+
+describe("the procedure setup leaves in the project", () => {
+  it.effect("goes in an AGENTS.md of its own when there is no such file", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        assert.deepStrictEqual(yield* procedure, {
+          agents: 1,
+          claude: 0,
+          written: ["AGENTS.md"],
+        });
+        const text = yield* fs.readFileString(`${repo}/AGENTS.md`);
+        assert.include(text, "`docs/designs`");
+        assert.include(text, "/implement <page>");
+        assert.include(text, "`handoff`");
+        assert.include(text, "<page>.page.md");
+      })
+    )
+  );
+
+  it.effect("names the settings file only when the project has it", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const setup = yield* SetupService;
+        const written = (configPath: string) =>
+          Effect.andThen(
+            setup.writeProcedure({
+              configPath,
+              designsDir: "docs/designs",
+              repoPath: repo,
+            }),
+            fs.readFileString(`${repo}/AGENTS.md`)
+          );
+        assert.include(
+          yield* written(`${repo}/config/design.json`),
+          "`config/design.json`"
+        );
+        yield* fs.remove(`${repo}/AGENTS.md`);
+        const text = yield* written("/home/me/.ultrapaint/settings.json");
+        assert.include(text, "`docs/designs`, made with Ultrapaint");
+        assert.notInclude(text, "settings.json");
+      })
+    )
+  );
+
+  for (const [how, words] of [
+    ["with a version", "npx ultrapaint@0.9.0 check"],
+    ["over a line's end", "Run `npx ultrapaint\ncheck <page>`"],
+  ] as const) {
+    it.effect(`is not repeated where the check is named ${how}`, () =>
+      inAFixture(
+        Effect.gen(function* () {
+          yield* instructions({ "AGENTS.md": `# Rules\n\n${words}\n` });
+          assert.deepStrictEqual((yield* procedure).written, []);
+        })
+      )
+    );
+  }
+
+  it.effect("is written once, however often setup runs", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        yield* procedure;
+        assert.deepStrictEqual(yield* procedure, {
+          agents: 1,
+          claude: 0,
+          written: [],
+        });
+      })
+    )
+  );
+
+  it.effect(
+    "goes after what the person wrote, which stays as it was, in the file's own line endings",
+    () =>
+      inAFixture(
+        Effect.gen(function* () {
+          const { repo } = yield* ProjectFixture;
+          const fs = yield* FileSystem.FileSystem;
+          const theirs = "# Rules\r\n\r\nUse tabs.";
+          yield* instructions({ "CLAUDE.md": theirs });
+          assert.deepStrictEqual(yield* procedure, {
+            agents: 0,
+            claude: 1,
+            written: ["CLAUDE.md"],
+          });
+          const text = yield* fs.readFileString(`${repo}/CLAUDE.md`);
+          assert.isTrue(text.startsWith(`${theirs}\r\n\r\n## Designs\r\n`));
+          assert.notInclude(text.replaceAll("\r\n", ""), "\n");
+        })
+      )
+  );
+
+  it.effect("goes in both files when neither reads the other", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        yield* instructions({
+          "AGENTS.md": "# For agents\n",
+          "CLAUDE.md": "# For Claude\n\nWrite `@AGENTS.md` to import it.\n",
+        });
+        assert.deepStrictEqual(yield* procedure, {
+          agents: 1,
+          claude: 1,
+          written: ["AGENTS.md", "CLAUDE.md"],
+        });
+      })
+    )
+  );
+
+  it.effect("goes in the file the other imports, and only there", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        yield* instructions({
+          "AGENTS.md": "# For agents\n",
+          "CLAUDE.md": "@AGENTS.md\n\n# For Claude\n",
+        });
+        assert.deepStrictEqual(yield* procedure, {
+          agents: 1,
+          claude: 0,
+          written: ["AGENTS.md"],
+        });
+      })
+    )
+  );
+
+  it.effect("is not repeated in a file whose importer has it already", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        yield* instructions({
+          "AGENTS.md": "# For agents\n",
+          "CLAUDE.md": "@./AGENTS.md\n\nRun `ultrapaint check`.\n",
+        });
+        assert.deepStrictEqual((yield* procedure).written, []);
+      })
+    )
+  );
+
+  it.effect("is written once in two names of one file", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        yield* instructions({ "AGENTS.md": "# For agents\n" });
+        yield* fs.symlink("AGENTS.md", `${repo}/CLAUDE.md`);
+        assert.deepStrictEqual(yield* procedure, {
+          agents: 1,
+          claude: 1,
+          written: ["AGENTS.md"],
+        });
+        // Still a link: the person's two names stay one file.
+        assert.strictEqual(
+          yield* fs.readLink(`${repo}/CLAUDE.md`),
+          "AGENTS.md"
+        );
+      })
+    )
+  );
+
+  it.effect("never goes through a link that leads out of the project", () =>
+    inAFixture(
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const elsewhere = yield* fs.makeTempDirectoryScoped();
+        yield* fs.writeFileString(`${elsewhere}/shared.md`, "# Shared\n");
+        yield* fs.symlink(`${elsewhere}/shared.md`, `${repo}/CLAUDE.md`);
+        yield* fs.symlink(`${elsewhere}/nothing.md`, `${repo}/AGENTS.md`);
+        assert.deepStrictEqual((yield* procedure).written, []);
+        assert.strictEqual(
+          yield* fs.readFileString(`${elsewhere}/shared.md`),
+          "# Shared\n"
+        );
+        assert.isFalse(yield* fs.exists(`${elsewhere}/nothing.md`));
+      })
+    )
   );
 });

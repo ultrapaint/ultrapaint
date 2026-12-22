@@ -40,8 +40,8 @@ export const makeFolderSetup = Effect.gen(function* () {
    default look until they make its own, from the code or a new look, in the Design system tab.`;
         return `<ultrapaint-task command="setup">
 The user just opened ${name} in Ultrapaint for the first time. Set it up so they can design in it.
-Change no file of the code: the setup adds the designs directory and ultrapaint.config.json, and
-nothing else.
+Change no file of the code: the setup adds the designs directory, ultrapaint.config.json and, in
+AGENTS.md or CLAUDE.md, a paragraph telling other agents how to build the designs. Nothing else.
 
 What Ultrapaint detected:
 - The application: ${listed(
@@ -59,8 +59,9 @@ What Ultrapaint detected:
    the stylesheet its theme is declared in, where its components are, and its routes or screens.
 2. Save with ${TOOLS.save_setup}. Pass designsDir or stylesheet only to change what was detected.
 3. Tell the user in a few short lines what the app is (its framework and styling, how many
-   components, its screens) and where its designs are kept.${look} Then stop: the user says what
-   to design.
+   components, its screens) and where its designs are kept; if ${TOOLS.save_setup} answered with
+   instructions, that it added a paragraph to those files on how to build the designs.${look}
+   Then stop: the user says what to design.
 ${userAdds(extra)}</ultrapaint-task>`;
       })
     );

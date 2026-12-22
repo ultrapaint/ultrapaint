@@ -159,6 +159,8 @@ describe("tasks, with the editor's MCP server", () => {
               yield* fs.remove(path.join(repo, name), { recursive: true });
             }
           }
+          // The instructions setup wrote are no application.
+          yield* fs.writeFileString(path.join(repo, "AGENTS.md"), "# Rules\n");
           const text = yield* implementHome;
           assert.include(text, "This project is designs only");
           assert.include(text, "Implement the page Home");
