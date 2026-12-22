@@ -37,6 +37,25 @@ describe("watchReadyLine", () => {
     }).pipe(Effect.scoped)
   );
 
+  it.effect("gives the lines that are not a ready line to who asks", () =>
+    Effect.gen(function* () {
+      const others: string[] = [];
+      const drained = yield* Deferred.make<void>();
+      yield* watchReadyLine(
+        out("before\n", `${JSON.stringify(READY)}\n`, "after\n", "last\n"),
+        (line) =>
+          Effect.suspend(() => {
+            others.push(line);
+            return line === "last"
+              ? Effect.asVoid(Deferred.succeed(drained, undefined))
+              : Effect.void;
+          })
+      );
+      yield* Deferred.await(drained);
+      assert.deepStrictEqual(others, ["before", "after", "last"]);
+    }).pipe(Effect.scoped)
+  );
+
   it.effect("fails when the output ends without one", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(watchReadyLine(out("nothing\n")));

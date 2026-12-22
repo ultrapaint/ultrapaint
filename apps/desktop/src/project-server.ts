@@ -5,14 +5,23 @@
  * closing the scope stops it, through the handle that spawned it. A project whose server runs
  * already (D5) is found by the server itself, from the run file, which says so in its ready line
  * and exits: that server is attached to, and the scope holds nothing to stop.
+ *
+ * While no editor is open, the server asks here, on its stdout, for a hidden window of the app's
+ * to draw its pictures in (ADR 0008).
  */
+import {
+  type PictureWindowRequest,
+  readPictureWindowLine,
+} from "@ultrapaint/contracts/picture-window";
 import {
   Context,
   Effect,
   Fiber,
+  FiberHandle,
   FileSystem,
   Layer,
   Option,
+  Queue,
   Schema,
   type Scope,
   Stream,
@@ -22,6 +31,7 @@ import { APP_ORIGIN } from "./app-editor.ts";
 import { ServerStartError } from "./errors.ts";
 import { OpeningReport } from "./opening-report.ts";
 import { watchReadyLine } from "./ready-line.ts";
+import { Shell } from "./shell.ts";
 
 /** How the server is started: the executable, and what comes before the server's own flags. */
 export interface ServerLaunch {
@@ -193,6 +203,35 @@ export class ProjectServer extends Context.Service<
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const fs = yield* FileSystem.FileSystem;
+        const shell = yield* Shell;
+
+        /**
+         * Opens the server's window on its picture page when it asks for one, in place of the
+         * one before, and closes it when the server lets it go. The page is the app's to name:
+         * the request says only when.
+         */
+        const drawPictures = Effect.fnUntraced(function* (
+          requests: Queue.Queue<PictureWindowRequest>,
+          url: string
+        ) {
+          const open = yield* FiberHandle.make<never>();
+          return yield* Queue.take(requests).pipe(
+            Effect.flatMap(({ pictureWindow }) =>
+              Effect.andThen(
+                FiberHandle.clear(open),
+                pictureWindow === "open"
+                  ? FiberHandle.run(
+                      open,
+                      shell
+                        .pictureWindow(`${url}/picture.html`)
+                        .pipe(Effect.andThen(Effect.never), Effect.scoped)
+                    )
+                  : Effect.void
+              )
+            ),
+            Effect.forever
+          );
+        }, Effect.scoped);
 
         const start = Effect.fn("ProjectServer.start")(function* (
           options: ServerOptions
@@ -228,6 +267,7 @@ export class ProjectServer extends Context.Service<
                   // Its stdin is a pipe from this process, which no one writes: when the app
                   // goes, however it goes, the pipe closes and the server stops.
                   "--stop-with-stdin",
+                  "--picture-window",
                   // The app's own editor talks to it from the app's origin (ADR 0005).
                   "--allowed-origin",
                   APP_ORIGIN,
@@ -273,7 +313,13 @@ export class ProjectServer extends Context.Service<
             Effect.ignore,
             Effect.forkScoped
           );
-          const ready = yield* watchReadyLine(handle.stdout).pipe(
+          const asked = yield* Queue.unbounded<PictureWindowRequest>();
+          const ready = yield* watchReadyLine(handle.stdout, (line) =>
+            Option.match(readPictureWindowLine(line), {
+              onNone: () => Effect.void,
+              onSome: (request) => Effect.asVoid(Queue.offer(asked, request)),
+            })
+          ).pipe(
             Effect.timeoutOrElse({
               duration: READY_TIMEOUT,
               orElse: () =>
@@ -302,6 +348,14 @@ export class ProjectServer extends Context.Service<
             )
           );
           const attached = ready.attached === true;
+          // A window goes with the server's process, however it ends. A server attached to asks
+          // whoever started it.
+          if (!attached) {
+            yield* Effect.raceFirst(
+              drawPictures(asked, ready.url),
+              Effect.exit(handle.exitCode)
+            ).pipe(Effect.forkScoped);
+          }
           return {
             agents: agentsOf(ready.url, ready.token),
             attached,

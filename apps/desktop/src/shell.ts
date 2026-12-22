@@ -12,7 +12,7 @@ import type {
   ShellStatus,
   ShellTab,
 } from "@ultrapaint/contracts/shell-bridge";
-import { Context, type Effect, type Option } from "effect";
+import { Context, type Effect, type Option, type Scope } from "effect";
 
 /**
  * What a project view shows: its editor, or the app's own page under the splash of the project
@@ -101,6 +101,15 @@ export class Shell extends Context.Service<
       project: string,
       opening: Opening | null
     ) => Effect.Effect<void>;
+    /**
+     * Opens a hidden window on a project's picture page, where its server's pictures are drawn
+     * while no editor is open (ADR 0008), closed with the scope. The page is all it shows, and it
+     * has no bridge. A page that does not load is said in the app's log, not here: the server,
+     * which never hears from it, draws otherwise.
+     */
+    readonly pictureWindow: (
+      url: string
+    ) => Effect.Effect<void, never, Scope.Scope>;
     /** Puts a project view on screen, its page loaded already; Home with `null`. */
     readonly show: (project: string | null) => Effect.Effect<void>;
     /**

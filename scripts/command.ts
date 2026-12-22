@@ -46,6 +46,7 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { readPictureWindowLine } from "../packages/contracts/src/picture-window.ts";
 
 /** Whether this is the package's bundled `cli.mjs` rather than a checkout's sources. */
 const packaged = !import.meta.url.endsWith(".ts");
@@ -138,6 +139,13 @@ type ReadyLine = typeof ReadyLine.Type;
 const decodeReady = Schema.decodeUnknownOption(
   Schema.fromJsonString(ReadyLine)
 );
+
+/**
+ * Whether a line is the server's request to the desktop app for a window to draw pictures in
+ * (`--picture-window`, ADR 0008): the app reads it on this command's stdout.
+ */
+const asksForWindow = (line: string) =>
+  Option.isSome(readPictureWindowLine(line));
 
 /** The value of `--name value` or `--name=value` in the arguments, if given. */
 const flagValue = (args: readonly string[], name: string) => {
@@ -244,7 +252,10 @@ interface RunOptions {
   readonly name?: string;
   /** Given with `name`, the child's ready line on stdout goes here rather than to the output. */
   readonly ready?: Deferred.Deferred<ReadyLine>;
-  /** Given with `name`, the child's output is printed on stderr, stdout being kept for another. */
+  /**
+   * Given with `name`, the child's output is printed on stderr, stdout being kept for another:
+   * only what the child asks the desktop app goes there, as it is.
+   */
   readonly toStderr?: boolean;
   /** This command's stdin given to the child, which talks over it (`ultrapaint mcp`). */
   readonly withStdin?: boolean;
@@ -284,7 +295,10 @@ const run = (
           lines(child.stdout).pipe(
             Stream.runForEach((line) =>
               Option.match(ready ? decodeReady(line.trim()) : Option.none(), {
-                onNone: () => print(line),
+                onNone: () =>
+                  options.toStderr && asksForWindow(line)
+                    ? Console.log(line)
+                    : print(line),
                 // The first is kept; a restart's own line says nothing new to whoever read it.
                 onSome: (found) =>
                   ready
@@ -483,8 +497,8 @@ export const main = (args: readonly string[]): void => {
       ? viteReady(where)
       : Deferred.await(ready).pipe(Effect.timeout("2 minutes"));
 
-  // With the ready line asked for, stdout carries that line alone: whoever reads it may stop
-  // reading once it has it.
+  // With the ready line asked for, stdout carries that line alone, and what the server asks the
+  // desktop app where it runs it: whoever else reads it may stop reading once it has the line.
   const say = (line: string) =>
     asked ? Console.error(line) : Console.log(line);
 
@@ -576,7 +590,7 @@ export const main = (args: readonly string[]): void => {
         Stream.splitLines,
         Stream.runForEach((line) =>
           Option.match(decodeReady(line), {
-            onNone: () => say(line),
+            onNone: () => (asksForWindow(line) ? Console.log(line) : say(line)),
             onSome: (found) =>
               Effect.gen(function* () {
                 if (asked) {
@@ -602,7 +616,7 @@ export const main = (args: readonly string[]): void => {
    * The server is told Vite's port, which its run file names, so that whoever opens the project
    * meanwhile (the desktop app, here or over SSH) attaches to this session's editor, and a token
    * for the whole session, which its restarts keep. With the ready line asked for, stdout
-   * carries one line once both answer: the server's own, with this command's pid, the run's. A
+   * carries it once both answer: the server's own, with this command's pid, the run's. A
    * server that found another running for the project hands on that one's line, and the session
    * ends.
    * With `--stop-with-stdin` the command watches its stdin: `tsx watch` would not pass it on.

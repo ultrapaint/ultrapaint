@@ -932,6 +932,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   page** (`picture.html`, `servePictures`), which draws with an editor's code and is no editor
   (`/ws?pictures`). It stops a quiet minute after the last picture. _Avoid_ "headless editor": the
   page has no editor in it.
+- **Picture window**: the hidden window the desktop app opens on the picture page for a server it
+  started, in place of the server's browser (ADR 0008, `openPictureWindow`, `Shell.pictureWindow`).
+  The server asks for it, and lets it go, with a line on its stdout (`PictureWindowRequest`).
 - **Undrawn image**: an image a picture could not have (ADR 0008, `undrawn`): a mask or a
   fill's image drawn clear, a photo grey, and named by the design's `src` or URL in the picture's
   answer and in `get_screenshot`'s. snapdom takes a picture's images (`pictureOf`), one from the
