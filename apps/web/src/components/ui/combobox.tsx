@@ -2,6 +2,7 @@ import {
   ComboboxContent as ContentPrimitive,
   createComboboxController as createController,
   ComboboxEmpty as EmptyPrimitive,
+  ComboboxGroupLabel as GroupLabelPrimitive,
   ComboboxGroup as GroupPrimitive,
   ComboboxInput as InputPrimitive,
   ComboboxItemIndicator as ItemIndicatorPrimitive,
@@ -12,6 +13,7 @@ import {
 } from "@ui-sdk/react/combobox";
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { groupLabelClass } from "./looks.ts";
 import { overlayContainer, WINDOW_EDGE } from "./overlay-container.ts";
 import type { Styled } from "./styled.ts";
 
@@ -99,12 +101,25 @@ function ComboboxEmpty({ className, ...props }: Styled<typeof EmptyPrimitive>) {
   );
 }
 
+function ComboboxGroupLabel({
+  className,
+  ...props
+}: Styled<typeof GroupLabelPrimitive>) {
+  return (
+    <GroupLabelPrimitive
+      className={cn(groupLabelClass, className)}
+      {...props}
+    />
+  );
+}
+
 export {
   Combobox,
   ComboboxCell,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxGroup,
+  ComboboxGroupLabel,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
