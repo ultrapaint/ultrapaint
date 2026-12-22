@@ -29,9 +29,26 @@ export const popupClass = `${popupMotionClass} rounded-lg bg-popover text-popove
 export const popupArrowClass =
   "size-2 rotate-45 border-border bg-popover data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1 data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=left]:border-t data-[side=left]:border-r data-[side=right]:border-b data-[side=right]:border-l data-[side=top]:border-r data-[side=top]:border-b";
 
+/** A popup that lists what is typed in the field it opens from: as wide as the field, and in the window. */
+export const listPopupClass = `${popupClass} relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) overflow-hidden [--list-available-height:var(--available-height,100vh)]`;
+
+/** The list in such a popup, which scrolls. The room there is does not inherit: the popup says it. */
+export const popupListClass =
+  "no-scrollbar max-h-[min(--spacing(63),calc(var(--list-available-height)---spacing(9)))] scroll-py-1 overflow-y-auto overscroll-contain p-1 not-has-[[role=option]:not([hidden])]:py-0";
+
 /** A row of a list the keyboard and the pointer highlight. */
 export const rowClass =
   "relative flex min-h-control w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-field outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+
+/** An icon at the start of a row, and the room it takes in the rows of the list without one. */
+export const rowIconClass =
+  "flex size-3.5 shrink-0 items-center justify-center text-muted-foreground in-data-highlighted:text-accent-foreground";
+export const rowIconGapClass =
+  "in-data-has-icons:not-data-has-icon:pl-[calc(--spacing(4)+--spacing(3.5))]";
+
+/** A row's text; what the search matched in it is a weight up. */
+export const rowTextClass =
+  "min-w-0 flex-1 truncate [&_mark]:bg-transparent [&_mark]:font-control [&_mark]:text-current";
 
 /** What a list's group is called. */
 export const groupLabelClass =

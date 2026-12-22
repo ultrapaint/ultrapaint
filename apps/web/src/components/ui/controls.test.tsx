@@ -12,6 +12,11 @@ import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
 import { OptionSelect } from "../option-select.tsx";
 import { Segmented } from "../segmented.tsx";
+import {
+  Autocomplete,
+  AutocompleteContent,
+  AutocompleteInput,
+} from "./autocomplete.tsx";
 import { Button } from "./button.tsx";
 import {
   DatePicker,
@@ -77,6 +82,12 @@ import { Textarea } from "./textarea.tsx";
 import { toast } from "./toast.tsx";
 import { Toggle } from "./toggle.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
+import {
+  TriggerMenu,
+  TriggerMenuContent,
+  TriggerMenuInput,
+  TriggerMenuList,
+} from "./trigger-menu.tsx";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -315,6 +326,12 @@ const PARTS: Record<string, Record<string, string>> = {
     "accordion-panel": "overflow-hidden",
     "accordion-trigger": "font-control",
   },
+  autocomplete: {
+    "autocomplete-clear": "size-control-sm",
+    "autocomplete-input": "bg-muted",
+    "autocomplete-label": "font-heading-xsmall",
+    "autocomplete-trigger": "size-control-sm",
+  },
   avatar: { avatar: "rounded-full", "avatar-fallback": "size-full" },
   calendar: {
     "calendar-day": "size-7",
@@ -351,6 +368,19 @@ const PARTS: Record<string, Record<string, string>> = {
     "color-picker-swatch-item": "size-6",
     "color-picker-swatches": "flex-wrap",
   },
+  command: {
+    command: "flex-col",
+    "command-empty": "text-muted-foreground",
+    "command-group-label": "font-body-small",
+    "command-input": "font-body",
+    "command-item": "font-field",
+    "command-item-icon": "size-3.5",
+    "command-item-text": "truncate",
+    "command-list": "overflow-y-auto",
+    "command-separator": "bg-border",
+    "command-shortcut": "ml-auto",
+    "command-status": "text-muted-foreground",
+  },
   "date-input": {
     "date-input": "bg-muted",
     "date-input-segment": "tabular-nums",
@@ -381,6 +411,14 @@ const PARTS: Record<string, Record<string, string>> = {
     "image-cropper-selection": "outline-white",
     "image-cropper-viewport": "bg-muted",
     "image-cropper-zoom": "appearance-none",
+  },
+  listbox: {
+    listbox: "overflow-y-auto",
+    "listbox-group-label": "font-body-small",
+    "listbox-item": "font-field",
+    "listbox-item-icon": "size-3.5",
+    "listbox-item-indicator": "absolute",
+    "listbox-separator": "bg-border",
   },
   menubar: { menubar: "gap-0.5" },
   meter: {
@@ -470,6 +508,11 @@ const PARTS: Record<string, Record<string, string>> = {
     "timeline-time": "text-muted-foreground",
     "timeline-title": "font-control",
   },
+  "token-input": {
+    "token-input-editor": "bg-muted",
+    "token-input-token": "font-control",
+    "token-input-token-remove": "size-4",
+  },
   toolbar: {
     toolbar: "items-center",
     "toolbar-button": "font-control",
@@ -477,6 +520,31 @@ const PARTS: Record<string, Record<string, string>> = {
     "toolbar-input": "bg-muted",
     "toolbar-link": "size-control",
     "toolbar-separator": "bg-border",
+  },
+  tree: {
+    tree: "flex-col",
+    "tree-checkbox": "rounded-sm",
+    "tree-group": "flex-col",
+    "tree-indicator": "size-4",
+    "tree-item": "outline-none",
+    "tree-label": "font-field",
+  },
+  "trigger-menu": {
+    "trigger-menu-input": "bg-muted",
+    "trigger-menu-status": "sr-only",
+  },
+  waterfall: {
+    waterfall: "grid",
+    "waterfall-axis": "h-control",
+    "waterfall-bar": "rounded-sm",
+    "waterfall-cell": "tabular-nums",
+    "waterfall-column-header": "font-body-small",
+    "waterfall-header-row": "grid-cols-subgrid",
+    "waterfall-indicator": "size-4",
+    "waterfall-mark": "border-dashed",
+    "waterfall-row": "grid-cols-subgrid",
+    "waterfall-row-header": "truncate",
+    "waterfall-tick": "absolute",
   },
 };
 
@@ -599,6 +667,45 @@ const datePicker = (
   </DatePicker>
 );
 
+const fruitField = (
+  <Autocomplete items={fruits}>
+    <AutocompleteInput aria-label="Fruit" />
+    <AutocompleteContent />
+  </Autocomplete>
+);
+
+const fruitMention = (
+  <TriggerMenu triggers={[{ char: "@", items: fruits, type: "fruit" }]}>
+    <TriggerMenuInput aria-label="Message" />
+    <TriggerMenuContent>
+      <TriggerMenuList />
+    </TriggerMenuContent>
+  </TriggerMenu>
+);
+
+/** Types `text` in the field drawn, as a person does: focused, the caret after it. */
+const typed = async (text: string) => {
+  const field = host.querySelector("input, textarea") as HTMLInputElement;
+  field.focus();
+  act(() => {
+    // Past React, which else takes the value for one it set itself.
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(field),
+      "value"
+    )?.set?.call(field, text);
+    field.setSelectionRange(text.length, text.length);
+    const input = new InputEvent("input", {
+      bubbles: true,
+      inputType: "insertText",
+    });
+    // ui-sdk suggests only for what a person types.
+    Object.defineProperty(input, "isTrusted", { value: true });
+    field.dispatchEvent(input);
+  });
+  await settled();
+  return field;
+};
+
 describe("what opens over the editor", () => {
   it.each([
     ["a menu", fruitMenu, "menu-content"],
@@ -669,6 +776,27 @@ describe("what opens over the editor", () => {
     await pressKey("Escape");
     expect(openPart("navigation-menu-viewport")).toBeNull();
   });
+
+  it.each([
+    ["an autocomplete", fruitField, "autocomplete", "an"],
+    ["a trigger menu", fruitMention, "trigger-menu", "@an"],
+  ])(
+    "%s suggests as text is typed, its rows from data in our look, and Escape closes it",
+    async (_, node, name, text) => {
+      act(() => root.render(node));
+      const field = await typed(text);
+
+      const row = openPart(`${name}-content`)?.querySelector("[role=option]");
+      expect(row?.textContent).toBe("Banana");
+      expect(row?.className.split(WHITESPACE)).toContain("font-field");
+      expect(document.activeElement).toBe(field);
+
+      await pressKey("Escape");
+
+      expect(openPart(`${name}-content`)).toBeNull();
+      expect(field.value).toBe(text);
+    }
+  );
 
   it("closes one at a time on Escape, the innermost first", async () => {
     await drawn(dialog);
