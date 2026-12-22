@@ -225,6 +225,36 @@ describe("Problems › what else needs fixing", () => {
     });
   });
 
+  /** The problem of a face whose source is there without `file`. */
+  const missing = (reason: "missing-file" | "not-installed", file: string) =>
+    problemsOf({
+      ...nothing,
+      faces: [
+        {
+          face: "House",
+          file,
+          font: "font-house",
+          reason,
+          source: "house-fonts",
+        },
+      ],
+    })[0];
+
+  it("names the file missing from a face's source (ADR 0013)", () => {
+    expect(missing("missing-file", "fonts/House.woff2")?.detail).toContain(
+      "It comes from `house-fonts`, whose file `fonts/House.woff2` isn’t in the repository: add the file, or change the font’s source."
+    );
+    expect(missing("not-installed", "files/House.woff2")?.detail).toContain(
+      "It comes from `house-fonts`, which is installed without its file `files/House.woff2`: install it again."
+    );
+  });
+
+  it("is another problem when another file of the face's source is missing", () => {
+    expect(missing("missing-file", "a.woff2")?.id).not.toBe(
+      missing("missing-file", "b.woff2")?.id
+    );
+  });
+
   it("is red when one is an error, amber otherwise", () => {
     const warnings = problemsOf({
       ...nothing,

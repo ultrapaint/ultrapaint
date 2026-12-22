@@ -272,20 +272,34 @@ const QUOTED_TOKEN = /`([^`]+)`/;
  * it comes from, and what to do; a source and a token between backticks, set in code.
  */
 export const faceWords = (problem: FaceProblem): string =>
-  FACE_WORDS[problem.reason](code(problem.source ?? ""), code(problem.font));
+  FACE_WORDS[problem.reason](
+    code(problem.source ?? ""),
+    code(problem.font),
+    problem.file === undefined ? null : code(problem.file)
+  );
 
-/** Each reason a face can't be loaded, said with its source and its font in code. */
+/**
+ * Each reason a face can't be loaded, said with its source, its font and the file the source
+ * names that is missing, if it is that, in code.
+ */
 const FACE_WORDS: Readonly<
-  Record<FaceProblem["reason"], (source: string, font: string) => string>
+  Record<
+    FaceProblem["reason"],
+    (source: string, font: string, file: string | null) => string
+  >
 > = {
-  "missing-file": (source) =>
-    `comes from ${source}, which isn’t in the repository: add the file, or change the font’s source.`,
+  "missing-file": (source, _, file) =>
+    file === null
+      ? `comes from ${source}, which isn’t in the repository: add the file, or change the font’s source.`
+      : `comes from ${source}, whose file ${file} isn’t in the repository: add the file, or change the font’s source.`,
   "no-source": (_, font) =>
     `has no source: give ${font} its package, its file in the repository or its Google Fonts stylesheet.`,
   "not-in-source": (source, font) =>
     `isn’t one of the faces ${source} has: give ${font} the source that has it, or the face it has.`,
-  "not-installed": (source) =>
-    `comes from ${source}, which isn’t installed in the project: install it there.`,
+  "not-installed": (source, _, file) =>
+    file === null
+      ? `comes from ${source}, which isn’t installed in the project: install it there.`
+      : `comes from ${source}, which is installed without its file ${file}: install it again.`,
   "unknown-source": (source, font) =>
     `comes from ${source}, which the editor can’t load: give ${font} a package, a file in the repository or a Google Fonts stylesheet instead.`,
 };
@@ -300,7 +314,7 @@ const faceProblem = (face: FaceProblem, designsDir: string): Problem => ({
   file: { at: null, path: `${designsDir}/design-system.json` },
   fix: "agent",
   // The source named: another one that still can't be loaded is a new problem.
-  id: `design-system.json:face:${face.font}:${face.reason}:${face.source ?? ""}`,
+  id: `design-system.json:face:${face.font}:${face.reason}:${face.source ?? ""}${face.file === undefined ? "" : `:${face.file}`}`,
   severity: "warning",
   source: "design-system.json",
   title: `${face.face} can’t be loaded`,
