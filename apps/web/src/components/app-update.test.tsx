@@ -3,7 +3,7 @@ import "../testing/fake-browser.ts";
 import type { AppUpdate } from "@ultrapaint/contracts/shell-bridge";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, setPlatform } from "../platform.ts";
 import { UpdateButton } from "./app-update.tsx";
 
@@ -61,6 +61,12 @@ const button = (name: string) =>
   ) as HTMLElement | undefined;
 
 const press = (element: HTMLElement | undefined) => act(() => element?.click());
+
+// Drawn from a module loaded apart: there before a test waits for what it draws, however long a
+// busy machine takes to load it.
+beforeAll(async () => {
+  await import("./markdown-render.tsx");
+});
 
 afterEach(() => {
   act(() => root.render(null));
