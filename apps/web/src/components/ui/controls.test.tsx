@@ -526,6 +526,10 @@ const PARTS: Record<string, Look> = {
   },
   select: { "select-trigger": "bg-muted" },
   separator: { separator: "bg-border" },
+  "side-panel": {
+    resizable: "pointer-events-none",
+    "resizable-handle": "before:w-px",
+  },
   slider: {
     "slider-thumb": "bg-foreground",
     "slider-track": "bg-foreground/15",

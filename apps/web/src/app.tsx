@@ -34,9 +34,9 @@ import { preloadMarkdown } from "./components/markdown.tsx";
 import { OpeningSplash } from "./components/opening-splash.tsx";
 import { Rail } from "./components/rail.tsx";
 import { RemoteProjectDialog } from "./components/remote-project-dialog.tsx";
-import { ResizeHandle, usePanelWidth } from "./components/resize-handle.tsx";
 import { ShellNotices } from "./components/shell-notices.tsx";
 import { ShortcutSheet } from "./components/shortcut-sheet.tsx";
+import { SideColumn, usePanelWidth } from "./components/side-column.tsx";
 import { PanelLoading } from "./components/splash.tsx";
 import {
   EDGE,
@@ -458,29 +458,16 @@ const RAIL_WIDTH = 48;
 
 /**
  * The rest of the rail's card, beside the rail, floating over the canvas instead of pushing it: widening it
- * covers more of the canvas and never moves what is drawn on it. Put away, it stays mounted and
- * hidden: the chat it holds keeps its place and what was being written in it.
+ * covers more of the canvas and never moves what is drawn on it.
  */
-const LeftPanel = ({
-  defaultWidth,
-  width,
-  onWidthChange,
-}: {
-  defaultWidth: number;
-  width: number;
-  onWidthChange: (width: number) => void;
-}) => {
+const LeftPanel = () => {
   const leftTab = useEditor((s) => s.leftTab);
   const presentation = useEditor((s) => s.workspace === "presentation");
-  const hidden = usePanels((s) => s.left);
   // Only the active panel is mounted: panels subscribe to server events while visible. The
   // presentation has no rail and one panel, its routes (ADR 0011).
   const Active = presentation ? Routes : leftPanels[leftTab];
   return (
-    <aside
-      className={cn("relative min-w-0 shrink-0", hidden ? "hidden" : "flex")}
-      style={{ width }}
-    >
+    <aside className="relative flex min-w-0 flex-1">
       {/* The panel is raised inside the card's frame, flush with the card's own edges: a hairline
           only where it meets the frame, so no edge is drawn twice. */}
       <div
@@ -497,22 +484,13 @@ const LeftPanel = ({
           </Suspense>
         </div>
       </div>
-      <ResizeHandle
-        defaultWidth={defaultWidth}
-        onWidthChange={onWidthChange}
-        side="left"
-        width={width}
-      />
     </aside>
   );
 };
 
-/** The left card's width: the rail, on the canvas only, and the panel when it is out. */
-const leftCardWidth = (
-  workspace: Workspace,
-  hidden: boolean,
-  panelWidth: number
-) => (workspace === "design" ? RAIL_WIDTH : 0) + (hidden ? 0 : panelWidth);
+/** What the rail takes of the left card: it is there on the canvas only. */
+const railWidth = (workspace: Workspace) =>
+  workspace === "design" ? RAIL_WIDTH : 0;
 
 /** How much of the canvas the left card covers, with the gaps on either side of it. */
 const leftCoverOf = (card: number) => (card > 0 ? EDGE + card + EDGE : EDGE);
@@ -522,21 +500,16 @@ const leftCoverOf = (card: number) => (card > 0 ? EDGE + card + EDGE : EDGE);
  * by side. Put away, the panel takes the rail and the canvas with it, and the card is the project's
  * row alone. The presentation has no rail.
  */
-const LeftCard = (props: {
-  defaultWidth: number;
-  width: number;
-  onWidthChange: (width: number) => void;
-}) => {
+const LeftCard = () => {
   const workspace = useEditor((s) => s.workspace);
   const hidden = usePanels((s) => s.left);
-  const width = leftCardWidth(workspace, hidden, props.width);
   return (
     <div
       className={cn(
         "floating pointer-events-auto flex flex-col overflow-hidden bg-rail",
         hidden ? "self-start" : "min-h-0 flex-1"
       )}
-      style={hidden ? undefined : { width }}
+      data-canvas-cover="left"
     >
       <TitleRow />
       {hidden ? null : (
@@ -544,7 +517,7 @@ const LeftCard = (props: {
           <CanvasPicker />
           <div className="flex min-h-0 flex-1">
             {workspace === "design" ? <Rail /> : null}
-            <LeftPanel {...props} />
+            <LeftPanel />
           </div>
         </>
       )}
@@ -560,36 +533,20 @@ const onRightTabChange = (value: unknown) =>
  * one: the canvas is the same size whichever panels are out, and opening this one never moves
  * what is drawn on it.
  */
-const RightPanel = ({
-  width,
-  onWidthChange,
-}: {
-  width: number;
-  onWidthChange: (width: number) => void;
-}) => {
+const RightPanel = () => {
   const rightTab = useEditor((s) => s.rightTab);
   const surface = useSurface();
   const board = useBoard((s) => boardOpen(s.open));
-  const handle = (
-    <ResizeHandle
-      defaultWidth={rightBounds.defaultWidth}
-      onWidthChange={onWidthChange}
-      side="right"
-      width={width}
-    />
-  );
   // On a board view, the inspector of what it shows (ADR 0016), in the tabs' place.
   if (surface.rightPanel === "inspector" && board) {
     return (
       <aside
         className="floating pointer-events-auto relative flex min-h-0 flex-1 flex-col"
         data-canvas-cover="right"
-        style={{ width }}
       >
         <Suspense fallback={<PanelLoading />}>
           <BoardInspector open={board} />
         </Suspense>
-        {handle}
       </aside>
     );
   }
@@ -597,7 +554,6 @@ const RightPanel = ({
     <aside
       className="floating pointer-events-auto relative flex min-h-0 flex-1 flex-col"
       data-canvas-cover="right"
-      style={{ width }}
     >
       <Tabs
         className="min-h-0 flex-1 gap-0 overflow-hidden rounded-[inherit]"
@@ -619,7 +575,6 @@ const RightPanel = ({
           <PresentationInspector />
         </TabsPanel>
       </Tabs>
-      {handle}
     </aside>
   );
 };
@@ -655,31 +610,41 @@ const useDockedTimeline = (): "stage" | "page" | null => {
 
 /**
  * The window's right column, floating over the canvas: the right panel, out or put away, Play
- * beside its toggle; with no panel drawn, Play alone in its place, or Close presentation (ADR 0016).
+ * beside its toggle; with nothing to show in it, Play alone in its place, or Close presentation
+ * (ADR 0016).
  */
 const RightColumn = ({
-  hasRight,
   onWidthChange,
-  putAway,
+  subject,
   width,
 }: {
-  hasRight: boolean;
   onWidthChange: (width: number) => void;
-  /** Put away by the user while there is something to show in it: its top row alone. */
-  putAway: boolean;
+  /** Whether there is something to show in the panel. */
+  subject: boolean;
   width: number;
-}) => (
-  <div
-    className="pointer-events-none absolute z-30 flex flex-col items-end gap-2"
-    style={{ bottom: EDGE, right: EDGE, top: EDGE }}
-  >
-    {putAway ? <RightPanelAway /> : null}
-    {hasRight ? (
-      <RightPanel onWidthChange={onWidthChange} width={width} />
-    ) : null}
-    {hasRight || putAway ? null : <PlayCorner />}
-  </div>
-);
+}) => {
+  const hidden = usePanels((s) => s.right);
+  if (!subject) {
+    return (
+      <div
+        className="pointer-events-none absolute z-30"
+        style={{ right: EDGE, top: EDGE }}
+      >
+        <PlayCorner />
+      </div>
+    );
+  }
+  return (
+    <SideColumn
+      bounds={rightBounds}
+      onWidthChange={onWidthChange}
+      side="right"
+      width={width}
+    >
+      {hidden ? <RightPanelAway /> : <RightPanel />}
+    </SideColumn>
+  );
+};
 
 /**
  * The settings, a dialog over the editor with their sections down its side: the editor stays as
@@ -737,9 +702,9 @@ export const App = () => {
   const subject = useRightSubject();
   const hasRight = subject && !rightHidden;
   const chrome = useWindowChrome();
-  const leftCard = leftCardWidth(workspace, leftHidden, leftWidth);
+  const rail = railWidth(workspace);
   // How much of the canvas the cards at each side cover: what floats over it keeps to the rest.
-  const leftCover = leftCoverOf(leftCard);
+  const leftCover = leftCoverOf(rail + (leftHidden ? 0 : leftWidth));
   const rightCover = hasRight ? EDGE + rightWidth + EDGE : 0;
   useKeymap();
   useOpenNodeLink();
@@ -912,32 +877,25 @@ export const App = () => {
               style={{ height: EDGE }}
             />
           ) : null}
-          {/* The left column: the left card, and in the presentation its tools beside it. Only the
-              cards take the pointer; between them is the canvas. */}
-          <div
-            className="pointer-events-none absolute z-30 flex flex-col"
-            data-canvas-cover="left"
-            style={{ bottom: EDGE, left: EDGE, top: EDGE }}
-          >
-            <div className="flex min-h-0 flex-1 gap-2">
-              <LeftCard
-                defaultWidth={leftPanel.defaultWidth}
-                onWidthChange={setLeftWidth}
-                width={leftWidth}
-              />
-              {/* The way back from a board view, at the top just right of the left card, out or
-                  put away: of no width here, so the canvas it leaves is measured as before. */}
-              <div className="relative -ml-2 w-0 self-start">
-                <div className="absolute top-0 left-2 w-max">
-                  <BackToCanvas />
-                </div>
+          <SideColumn
+            // The way back from a board view, at the top just right of the left card, out or put
+            // away.
+            beside={
+              <div className="absolute top-0 left-2 w-max">
+                <BackToCanvas />
               </div>
-            </div>
-          </div>
+            }
+            bounds={leftPanel}
+            fixed={rail}
+            onWidthChange={setLeftWidth}
+            side="left"
+            width={leftWidth}
+          >
+            <LeftCard />
+          </SideColumn>
           <RightColumn
-            hasRight={hasRight}
             onWidthChange={setRightWidth}
-            putAway={subject && rightHidden}
+            subject={subject}
             width={rightWidth}
           />
         </div>
