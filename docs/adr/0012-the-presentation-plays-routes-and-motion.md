@@ -13,6 +13,9 @@ The workspace is `"presentation"` in code, commands (`workspace:presentation`) a
 on the wire or in a page file was named after either. The presentation plays the design's motion as it is pressed
 through (below).
 
+Its bar, at the bottom where the canvas has its tools, is one stop of Tab: the arrows go through the
+history, the address (left from the ends of its text), the devices, the hotspots and Comment.
+
 ## A track is a node's field, and an animation is what plays as one
 
 A node's `animation` field (`packages/contracts/src/animation.ts`) is one **track** or a list
