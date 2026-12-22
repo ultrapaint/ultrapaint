@@ -6,14 +6,15 @@ import {
 import type { StyleSystem } from "@ultrapaint/framework-api/node";
 import { Context, Effect, Layer } from "effect";
 import { AppLog } from "../app-log.ts";
+import { tailwindV4 } from "../late-code.ts";
 import { ProjectPaths } from "./project-paths.ts";
 
 /** Style systems that ship with the tool, loaded only when a project asks for them. */
 const bundled: Record<
   StyleSystemId,
-  () => Promise<{ styleSystem: StyleSystem }>
+  Effect.Effect<{ styleSystem: StyleSystem }>
 > = {
-  "tailwind-v4": () => import("@ultrapaint/style-tailwind-v4/preset"),
+  "tailwind-v4": tailwindV4,
 };
 
 /**
@@ -27,7 +28,7 @@ export const locateStyleSystem = Effect.fn("locateStyleSystem")(function* (
   if (!load) {
     return yield* new BadRequest({ message: `unknown style system: ${id}` });
   }
-  const { styleSystem } = yield* Effect.promise(load);
+  const { styleSystem } = yield* load;
   return styleSystem;
 });
 

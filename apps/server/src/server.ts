@@ -34,6 +34,7 @@ import {
 } from "./config.ts";
 import { editorBuild } from "./editor-build.ts";
 import { EditorsConnected } from "./editors-connected.ts";
+import { LateCode } from "./late-code.ts";
 import { ListenPort } from "./listen-port.ts";
 import { originAllowed, originRefused } from "./origins.ts";
 import { OpenProject, ProjectManager } from "./project.ts";
@@ -62,7 +63,7 @@ const HostGuard = HttpRouter.middleware(
         Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
           const name = hostNameOf(request.headers.host ?? "");
           return name !== undefined &&
-            isAllowedHost(name, host, machine.addresses(), allowedHosts)
+            isAllowedHost(name, host, machine.addresses, allowedHosts)
             ? handler
             : Effect.succeed(
                 HttpServerResponse.text("host not allowed", { status: 403 })
@@ -420,7 +421,8 @@ const Routes = Layer.mergeAll(
   McpRoute,
   ReferenceGatewayRoute,
   StaticRoute,
-  Boot
+  Boot,
+  LateCode
 );
 
 /**

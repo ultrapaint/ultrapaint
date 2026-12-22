@@ -33,7 +33,6 @@ import {
   editLabel,
 } from "@ultrapaint/design-document/design-system-edits";
 import { linkTargetOf, pageOfLink } from "@ultrapaint/shared/link";
-import { systemDrawingOf } from "@ultrapaint/system-components/resting-markup";
 import {
   Context,
   Effect,
@@ -45,6 +44,7 @@ import {
 } from "effect";
 import { EventBus } from "../events.ts";
 import { makeStampedCache } from "../file-stamp.ts";
+import { systemMarkup } from "../late-code.ts";
 import { CodeSide } from "./code-side.ts";
 import { ComponentService } from "./components.ts";
 import { DesignFiles } from "./design-files.ts";
@@ -675,6 +675,8 @@ export class DesignSystemService extends Context.Service<
         codeOf: (node, { canvas, format, ...options }) =>
           Effect.map(
             Effect.all([
+              // React draws the system components' layers, for HTML alone.
+              format === "html" ? systemMarkup : Effect.succeed(null),
               get,
               catalogue,
               componentFiles,
@@ -684,7 +686,7 @@ export class DesignSystemService extends Context.Service<
                     all.pages.filter((p) => p.canvas === canvas)
                   ),
             ]),
-            ([{ designSystem: ds }, components, files, inCanvas]) => {
+            ([markup, { designSystem: ds }, components, files, inCanvas]) => {
               const written = {
                 breakpoints: breakpointsOf(ds),
                 catalogue: components,
@@ -699,11 +701,13 @@ export class DesignSystemService extends Context.Service<
                 hrefOf: (link: string) => hrefOf(inCanvas, link),
               };
               const classes = styleSystem.nodeClasses(ds);
-              return format === "html"
+              return markup
                 ? toHtml(node, classes, {
                     ...written,
                     parent: options.parent,
-                    systemDrawing: systemDrawingOf(systemComponentsIn(files)),
+                    systemDrawing: markup.systemDrawingOf(
+                      systemComponentsIn(files)
+                    ),
                   })
                 : toCode(node, classes, {
                     componentsFrom: componentsImportBase(paths.settings),

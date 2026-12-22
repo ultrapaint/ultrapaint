@@ -26,7 +26,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { makeLocator, projectFinder, SERVE_ENV } from "./mcp-command.ts";
 import { SESSION_ARGS, SESSION_PROFILE } from "./services/build-browser.ts";
 import { MCP_TOKEN_HEADER } from "./services/mcp/access.ts";
-import { NO_DIFFERENCES } from "./services/mcp/build-check.ts";
+import { NO_DIFFERENCES } from "./services/mcp/no-differences.ts";
 import { installedBrowsers } from "./services/picture-browser.ts";
 import { userDirFlag } from "./storage-resolve.ts";
 

@@ -13,7 +13,7 @@ const allowed = (
   host: string,
   addresses: readonly string[],
   extra?: readonly string[]
-) => isAllowedHost(name, host, addresses, extra);
+) => isAllowedHost(name, host, () => addresses, extra);
 
 describe("the names the server answers to", () => {
   it("is loopback, and the address it is bound to", () => {
@@ -24,6 +24,13 @@ describe("the names the server answers to", () => {
     assert.isFalse(allowed("box", "127.0.0.1", ["box"]));
     assert.isTrue(allowed("192.168.1.5", "192.168.1.5", []));
     assert.isTrue(allowed("localhost", "192.168.1.5", []));
+  });
+
+  it("asks for the machine's addresses only where nothing else allows the name", () => {
+    const unasked = () => assert.fail("the addresses were read");
+    assert.isTrue(isAllowedHost("127.0.0.1", "0.0.0.0", unasked));
+    assert.isTrue(isAllowedHost("box.dev", "0.0.0.0", unasked, ["box.dev"]));
+    assert.isFalse(isAllowedHost("attacker.com", "127.0.0.1", unasked));
   });
 
   it("is every address of the machine and its names when bound to all", () => {

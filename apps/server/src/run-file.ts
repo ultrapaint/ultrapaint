@@ -17,6 +17,7 @@ import {
 import { HttpServer } from "effect/http";
 import { makeWriteAtomic } from "./atomic-write.ts";
 import { connectHost, ServerConfig } from "./config.ts";
+import { showEditor } from "./open-editor.ts";
 import { Storage } from "./services/storage.ts";
 
 export const RUN_FILE_NAME = "run.json";
@@ -91,11 +92,13 @@ export const liveRun = Effect.fnUntraced(function* (stateDir: string) {
 
 /**
  * Once the server listens: the run file written into the state directory, and taken away when
- * the server stops, if it is still this run's; and the ready line printed when asked for.
+ * the server stops, if it is still this run's; the ready line printed when asked for; and the
+ * editor shown when asked to.
  */
 export const Announce = Layer.effectDiscard(
   Effect.gen(function* () {
-    const { editorPort, host, readyJson, token } = yield* ServerConfig;
+    const { editorPort, host, machine, open, readyJson, token } =
+      yield* ServerConfig;
     const storage = yield* Storage;
     const server = yield* HttpServer.HttpServer;
     const fs = yield* FileSystem.FileSystem;
@@ -139,6 +142,17 @@ export const Announce = Layer.effectDiscard(
     );
     if (readyJson) {
       yield* Console.log(JSON.stringify(run));
+    }
+    if (open !== undefined) {
+      yield* Effect.forkScoped(
+        showEditor({
+          addresses: machine.addresses,
+          host,
+          open,
+          toStderr: readyJson,
+          url: run.url,
+        })
+      );
     }
   })
 );

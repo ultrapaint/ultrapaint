@@ -82,6 +82,30 @@ spawned it. On shutdown the server closes whatever connection a client left open
 short grace for what was already written, destroys what is still open: a refused upgrade or a
 connection that sent nothing never holds the process.
 
+## The server is small at rest and loads what a command needs
+
+A server runs for each open project and a relay for each agent, so what one costs is paid many
+times. `apps/server/src/bin.ts` imports the server only for the command that serves
+(`serverCode`); the other commands load only their own code. A constant or a function that the
+light side needs from a heavy module moves to a module of its own (`mcp/server-info.ts`,
+`packages/acp/src/process-end.ts`) rather than bringing the heavy one in.
+
+The bundle (`apps/server/scripts/build.ts`) is split at those imports, and minified without
+renaming anything, so a stack trace still reads. It starts at `src/entry.ts`, which has V8 keep
+the compiled code between starts and optimise for size. The compiled code runs outside the
+agents' sandbox, so it is kept in the system's per-user state folder (ADR 0004), one folder a
+release, and never in the caches, which agents write (ADR 0002). Optimising for size makes an agent's calls take
+about 15% longer, a few milliseconds each, and leaves less than half the memory taken once agents
+have worked, which V8 otherwise keeps.
+
+Heavy modules many projects never use (`apps/server/src/late-code.ts`) load with their first use or
+two seconds after the start, whichever comes first. Waiting for their first use alone would save a
+little more, but updating the package replaces the files under a running server, and a module it
+had not read would then be missing.
+
+What is read again and again is kept by what it costs, not by how many there are: decoded design
+documents are kept up to 8 million characters of their text, the least lately read let go first.
+
 ## Behaviour is tested in-process, through the module's interface
 
 `ProjectTest` opens a project in the server's process with every service and the MCP toolkits'

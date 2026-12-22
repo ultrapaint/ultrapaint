@@ -1367,6 +1367,10 @@ The file is longer than one read, so search it for a term's bold name or read it
 
 ## Server
 
+- **Compiled code**: the server's own code as V8 compiled it, kept between two starts in
+  `ultrapaint/compiled/<version>` of the system's per-user state folder (`systemStateFolder`), which
+  no confined agent writes (`apps/server/src/entry.ts`, ADR 0001). A release's goes 30 days after its
+  last start. Not a project's **state folder**.
 - **Composition root**: what the server is made of, each service on the ones below it, in
   `apps/server/src/composition.ts`: the foundation, the open project's layer, the threads and the
   application layer. It is built with **adapters**, the seams that have a test's second one: the

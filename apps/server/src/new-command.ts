@@ -10,10 +10,21 @@ import {
 } from "@ultrapaint/contracts/new-design";
 import { Console, Effect, Layer, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { NewDesignService } from "./services/new-design.ts";
-import { SetupService } from "./services/setup.ts";
 
 const encodeLine = Schema.encodeSync(NewDesignProgressLine);
+
+/** What writes a design, loaded when one is written: the server's other starts need none of it. */
+const newDesigns = Effect.promise(async () => {
+  const [{ NewDesignService }, { SetupService }] = await Promise.all([
+    import("./services/new-design.ts"),
+    import("./services/setup.ts"),
+  ]);
+  return NewDesignService.pipe(
+    Effect.provide(
+      NewDesignService.layer.pipe(Layer.provide(SetupService.layer))
+    )
+  );
+}).pipe(Effect.flatten);
 
 const STEP_NAMES: Record<NewDesignProgress["step"], string> = {
   folder: "Making the folder",
@@ -78,51 +89,46 @@ export const newCommand = Command.make(
       Flag.withDefault("blank")
     ),
   },
-  Effect.fn(
-    function* (input) {
-      const folder = path.resolve(process.cwd(), input.folder);
-      const name = Option.getOrElse(input.name, () => path.basename(folder));
-      const report = (progress: NewDesignProgress) =>
-        input.progressJson
-          ? Console.log(encodeLine(progress))
-          : sayProgress(progress);
-      const service = yield* NewDesignService;
-      yield* service
-        .create(
-          {
-            code: input.code,
-            folder,
-            git: input.git,
-            install: !input.noInstall,
-            name,
-            packageManager: Option.getOrUndefined(input.packageManager),
-            template: input.template,
-          },
-          report
-        )
-        .pipe(
-          Effect.matchEffect({
-            // The step said why; what is written stays, and a second run finishes it.
-            onFailure: () =>
-              Effect.andThen(
-                Console.error(
-                  `[ultrapaint] ${name} is written as far as it got. Running the same again finishes it.`
-                ),
-                Effect.sync(() => {
-                  process.exitCode = 1;
-                })
-              ),
-            onSuccess: () =>
+  Effect.fn(function* (input) {
+    const folder = path.resolve(process.cwd(), input.folder);
+    const name = Option.getOrElse(input.name, () => path.basename(folder));
+    const report = (progress: NewDesignProgress) =>
+      input.progressJson
+        ? Console.log(encodeLine(progress))
+        : sayProgress(progress);
+    const service = yield* newDesigns;
+    yield* service
+      .create(
+        {
+          code: input.code,
+          folder,
+          git: input.git,
+          install: !input.noInstall,
+          name,
+          packageManager: Option.getOrUndefined(input.packageManager),
+          template: input.template,
+        },
+        report
+      )
+      .pipe(
+        Effect.matchEffect({
+          // The step said why; what is written stays, and a second run finishes it.
+          onFailure: () =>
+            Effect.andThen(
               Console.error(
-                `[ultrapaint] ${name} is ready. Open it: cd ${JSON.stringify(folder)} && ultrapaint`
+                `[ultrapaint] ${name} is written as far as it got. Running the same again finishes it.`
               ),
-          })
-        );
-    },
-    Effect.provide(
-      NewDesignService.layer.pipe(Layer.provide(SetupService.layer))
-    )
-  )
+              Effect.sync(() => {
+                process.exitCode = 1;
+              })
+            ),
+          onSuccess: () =>
+            Console.error(
+              `[ultrapaint] ${name} is ready. Open it: cd ${JSON.stringify(folder)} && ultrapaint`
+            ),
+        })
+      );
+  })
 ).pipe(
   Command.withDescription(
     "Write a new design from nothing: a configuration, a designs directory and an application to design with"

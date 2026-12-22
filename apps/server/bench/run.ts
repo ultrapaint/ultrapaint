@@ -294,6 +294,7 @@ const program = Effect.gen(function* () {
           uid: process.getuid?.(),
         },
         mcp: arm === "mcp",
+        open: undefined,
         pictureWindow: false,
         port,
         readyJson: false,

@@ -7,18 +7,18 @@
  * SDK; a test gives an agent of its own, scripted in memory (`testing/scripted-agents.ts`).
  * Live sessions and discovery both ask here, and neither knows whether a process runs.
  */
-import {
-  type AcpAgent,
-  type AcpHandlers,
-  refusingHandlers,
-  type SessionNotification,
-  spawnAcpAgent,
+import type {
+  AcpAgent,
+  AcpHandlers,
+  SessionNotification,
 } from "@ultrapaint/acp/acp-agent";
 import type { AcpSpawnError } from "@ultrapaint/acp/errors";
+import { refusingHandlers } from "@ultrapaint/acp/refusing-handlers";
 import type { AgentConfig } from "@ultrapaint/contracts/threads";
 import { Context, Effect, FileSystem, Layer, type Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { ServerConfig } from "../../config.ts";
+import { acp } from "../../late-code.ts";
 import { SettingsService } from "../settings.ts";
 import { type AgentHost, makeAgentClient } from "./agent-client.ts";
 import { AgentSandbox } from "./agent-sandbox.ts";
@@ -131,6 +131,7 @@ export class AgentLauncher extends Context.Service<
                 writable,
               })
             : hostless(options);
+          const { spawnAcpAgent } = yield* acp;
           const agent = yield* spawnAcpAgent(confined.launch, {
             clientVersion: version,
             cwd: root,

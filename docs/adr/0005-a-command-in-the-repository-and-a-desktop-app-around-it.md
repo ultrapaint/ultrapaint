@@ -22,6 +22,13 @@ the command, the npm package, files, keys, tags and the MCP server; `ULTRAPAINT_
 `@ultrapaint/*` packages; `window.ultrapaintPlatform`; the app id `dev.ultrapaint.desktop` and
 scheme `ultrapaint:`.
 
+The package's command (`scripts/packed.ts`) is the server's process, not a parent of it: a second
+Node kept for the length of a session, or beside every agent's `ultrapaint mcp`, costs memory and
+start time for nothing. So the server is what shows the editor to who started it (`--open`,
+`--no-open`): it prints the address and opens the browser, and it does so for a session already
+running too. The checkout's command (`scripts/command.ts`) keeps a process of its own, since its
+`--dev` runs two.
+
 The editor's code goes compressed to a browser on another machine and as it is to one on this
 machine, where compressing takes longer than sending (`apps/server/src/editor-build.ts`).
 

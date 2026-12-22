@@ -60,6 +60,7 @@ const program = Effect.gen(function* () {
           uid: process.getuid?.(),
         },
         mcp: true,
+        open: undefined,
         pictureWindow: false,
         port,
         readyJson: false,

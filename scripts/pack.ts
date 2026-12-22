@@ -1,6 +1,6 @@
 /**
  * `pnpm pack:local`: the `ultrapaint` command as a package that runs in any repository without
- * this checkout, written to `dist/ultrapaint-<version>.tgz`. It holds the command bundled as
+ * this checkout, written to `dist/ultrapaint-<version>.tgz`. It holds the command (`packed.ts`) as
  * `cli.mjs`, the server's bundle in `server/` and the editor's build in `web/`. Installing it
  * fetches nothing: the canvas draws the editor's system components (ADR 0015).
  *
@@ -50,12 +50,8 @@ rmSync(stage, { force: true, recursive: true });
 mkdirSync(stage, { recursive: true });
 
 buildSync({
-  // Bundled CommonJS dependencies require Node's own modules, which ESM has no `require` for.
-  banner: {
-    js: "import { createRequire as __ultrapaintRequire } from 'node:module'; const require = __ultrapaintRequire(import.meta.url);",
-  },
   bundle: true,
-  entryPoints: [path.join(root, "scripts", "cli.ts")],
+  entryPoints: [path.join(root, "scripts", "packed.ts")],
   format: "esm",
   logLevel: "warning",
   outfile: path.join(stage, "cli.mjs"),

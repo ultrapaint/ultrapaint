@@ -26,8 +26,8 @@ import { EditorsConnected } from "./editors-connected.ts";
 import { inspectCommand } from "./inspect-command.ts";
 import { mcpCommand } from "./mcp-command.ts";
 import { newCommand } from "./new-command.ts";
+import { showEditor } from "./open-editor.ts";
 import { liveRun } from "./run-file.ts";
-import { ServerLive } from "./server.ts";
 import { DesignSkill } from "./services/design-skill.ts";
 import { SKILL_DIR_ENV, skillFoldersOf } from "./skills/source.ts";
 import { resolveStorage, userDirFlag } from "./storage-resolve.ts";
@@ -94,6 +94,12 @@ const designSkill = DesignSkill.layer(
     given: process.env[SKILL_DIR_ENV],
   })
 );
+
+/**
+ * The server itself, loaded once it is to run: a second start that finds the first, `--version`,
+ * `ultrapaint mcp` and the other commands load none of it (ADR 0001).
+ */
+const serverCode = Effect.promise(() => import("./server.ts"));
 
 /** The state directory a storage target has before the server starts, if it has one. */
 const stateDirOf = (storage: StorageTarget): string | undefined => {
@@ -190,6 +196,12 @@ const serve = Command.make(
       Flag.withDescription("Do not offer agents the editor's own MCP server"),
       Flag.withDefault(false)
     ),
+    open: Flag.Boolean("open").pipe(
+      Flag.withDescription(
+        "Once listening, print the editor's address and open the browser on it, as the ultrapaint command does; --no-open only prints it"
+      ),
+      Flag.optional
+    ),
     pictureWindow: Flag.Boolean("picture-window").pipe(
       Flag.withDescription(
         "With --ready-json: ask whatever reads stdout for a window to draw pictures in while no editor is open, one line of JSON each time, instead of starting a browser (the desktop app gives it)"
@@ -245,6 +257,7 @@ const serve = Command.make(
     noBriefing,
     noDiscovery,
     noMcp,
+    open: openIn,
     pictureWindow,
     port,
     readyJson,
@@ -257,6 +270,9 @@ const serve = Command.make(
     const cwd = process.cwd();
     // The password database answers when the environment has no HOME (or an empty one).
     const userHome = process.env.HOME || homedir();
+    const open = Option.getOrUndefined(openIn);
+    // Read on every request: a network joined since the start brings an address.
+    const addresses = () => interfaceAddresses(networkInterfaces);
     const { storage, userDir } = yield* resolveStorage({
       config: Option.getOrUndefined(config),
       cwd,
@@ -287,6 +303,16 @@ const serve = Command.make(
           JSON.stringify({ ...running.value, attached: true })
         );
       }
+      if (open !== undefined) {
+        // An opener that stays until its browser closes does not keep this process.
+        yield* showEditor({
+          addresses,
+          host,
+          open,
+          toStderr: readyJson,
+          url: running.value.url,
+        }).pipe(Effect.timeout("10 seconds"), Effect.ignore);
+      }
       return;
     }
     const resolved = ServerConfig.of({
@@ -303,9 +329,8 @@ const serve = Command.make(
       host,
       keychain: KEYCHAINS[process.platform] ?? null,
       machine: {
-        // Read on every request: a network joined since the start brings an address.
         addresses: () => [
-          ...interfaceAddresses(networkInterfaces),
+          ...addresses(),
           hostname(),
           // The name mDNS gives the machine on the local network.
           `${hostname()}.local`,
@@ -323,6 +348,7 @@ const serve = Command.make(
         uid: process.getuid?.(),
       },
       mcp: !noMcp,
+      open,
       pictureWindow,
       // 0 is bound as it is: the system picks the port, and the ready line says which.
       port,
@@ -337,6 +363,7 @@ const serve = Command.make(
     // until no editor is connected either (ADR 0003).
     const served = Effect.scoped(
       Effect.gen(function* () {
+        const { ServerLive } = yield* serverCode;
         const server = yield* Layer.build(
           ServerLive.pipe(Layer.provide(Layer.succeed(ServerConfig, resolved)))
         );
@@ -350,8 +377,9 @@ const serve = Command.make(
       })
     );
     return yield* served.pipe(
-      // With the ready line on stdout, stdout carries nothing else but what the app is asked for.
-      Effect.provideService(Logger.LogToStderr, readyJson)
+      // With the ready line on stdout, stdout carries nothing else but what the app is asked for;
+      // with the editor's address there, that alone.
+      Effect.provideService(Logger.LogToStderr, readyJson || open !== undefined)
     );
   })
 ).pipe(Command.withDescription("Local backend of the Ultrapaint editor"));

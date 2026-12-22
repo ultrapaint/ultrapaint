@@ -19,7 +19,7 @@ import { makeWriteAtomic } from "../../atomic-write.ts";
 import { ServerConfig } from "../../config.ts";
 import { eventMessages, KeptTools, RelayUnreachable } from "../../mcp-relay.ts";
 import { McpAccess } from "./access.ts";
-import { MCP_INSTRUCTIONS } from "./route.ts";
+import { MCP_INSTRUCTIONS } from "./server-info.ts";
 
 export const KEPT_TOOLS_FILE = "mcp-tools.json";
 

@@ -38,6 +38,10 @@ their profile (`profile.json`), review findings, the chat's preferences, custom 
 the folder it is in, always the parent, so the folder reads the same wherever it is. It changes
 nothing of the storage modes; with `--home` alone, the home is the person's folder.
 
+The server's **compiled code** is not in it: it is the installation's, made again when it is gone,
+and stays in the system's per-user state folder (`systemStateFolder`) wherever the person's folder
+moves (ADR 0001).
+
 A move is recorded in `Ultrapaint/user-folder.json` in the system's per-user configuration folder
 (`userFolderLocationFile`), which every server and `ultrapaint mcp` reads when given no folder, so
 an agent outside the app reaches the moved folder with nothing set in its shell. The desktop app

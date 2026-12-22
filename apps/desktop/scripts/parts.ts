@@ -67,6 +67,9 @@ export const buildShell = async (edition: EditionName = "release") => {
     external: ["electron"],
     format: "esm",
     logLevel: "warning",
+    // As the server's bundle is: not the names, so an error's stack still says where it came from.
+    minifySyntax: true,
+    minifyWhitespace: true,
     outfile: path.join(appDir, "main.mjs"),
     platform: "node",
     target: "node24",

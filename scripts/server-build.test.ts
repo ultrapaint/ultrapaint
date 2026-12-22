@@ -1,15 +1,31 @@
 /**
- * The server's build ships the design skill, from the release the server pins, beside its bundle
- * (ADR 0022). Run with Node's own runner. It takes a few seconds: it runs the whole build, as
- * nothing short of it copies the skill.
+ * The server's build and the package made of it. The build ships the design skill, from the
+ * release the server pins, beside its bundle (ADR 0022); the package's command (`packed.ts`) is
+ * that server in its own process, serving the editor's build and opening the browser on it
+ * (ADR 0005). Run with Node's own runner. It takes a few seconds: it runs the whole build once, as
+ * nothing short of it copies the skill or splits the bundle.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { createInterface } from "node:readline";
+import { after, before, type TestContext, test } from "node:test";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -23,25 +39,216 @@ const PINNED = path.join(
   "skills/ultrapaint"
 );
 
-test("the server's build copies the pinned design skill, its licence and the editor's references beside the bundle", () => {
-  const outdir = mkdtempSync(path.join(tmpdir(), "ultrapaint-build-"));
-  try {
-    execFileSync(
-      process.execPath,
-      [path.join(ROOT, "apps/server/scripts/build.ts"), "--outdir", outdir],
-      { stdio: "pipe" }
-    );
-    assert.ok(existsSync(path.join(outdir, "bin.mjs")));
-    assert.equal(
-      readFileSync(path.join(outdir, "skills/ultrapaint/SKILL.md"), "utf8"),
-      readFileSync(path.join(PINNED, "SKILL.md"), "utf8")
-    );
-    assert.equal(
-      readFileSync(path.join(outdir, "skills/ultrapaint/LICENSE"), "utf8"),
-      readFileSync(path.join(PINNED, "LICENSE"), "utf8")
-    );
-    assert.ok(existsSync(path.join(outdir, "skills/editor/system/figma.md")));
-  } finally {
-    rmSync(outdir, { force: true, recursive: true });
-  }
+const { version } = JSON.parse(
+  readFileSync(path.join(ROOT, "package.json"), "utf8")
+) as { version: string };
+
+/** A package as `pack.ts` lays it out, with a page in place of the editor. */
+const pack = mkdtempSync(path.join(tmpdir(), "ultrapaint-build-"));
+const outdir = path.join(pack, "server");
+const command = path.join(pack, "cli.ts");
+const PAGE = "<title>the editor's build</title>";
+const NO_SUCH_FLAG = /unrecognized flag/i;
+const NO_SOURCES = /--dev runs a checkout's sources/;
+const state = path.join(pack, "state");
+const bin = path.join(pack, "bin");
+const project = path.join(pack, "project");
+
+/** The addresses the browser was opened on, each answered by the test that waits for one. */
+const opened = createServer((request, response) => {
+  opened.emit("opened", new URL(request.url ?? "", "http://x").searchParams);
+  response.end();
 });
+
+/** The command's environment: a state folder of its own, and a browser that tells the test instead. */
+const environment = () => ({
+  HOME: pack,
+  OPENED: `http://127.0.0.1:${(opened.address() as AddressInfo).port}/`,
+  PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+  XDG_STATE_HOME: state,
+});
+
+/** A test that starts the command: capped, so that one that never answers fails instead. */
+const CAPPED = { timeout: 30_000 };
+
+/** The next address the browser is opened on. */
+const nextOpened = async (signal: AbortSignal) => {
+  const [asked] = (await once(opened, "opened", { signal })) as [
+    URLSearchParams,
+  ];
+  return asked.get("url") ?? "";
+};
+
+/** Starts the command in the project, until the test ends. */
+const start = (t: TestContext, ...args: readonly string[]) => {
+  const child = spawn(
+    process.execPath,
+    [command, "--port", "0", "--no-discovery", ...args],
+    { cwd: project, env: environment(), stdio: ["ignore", "pipe", "ignore"] }
+  );
+  const said: string[] = [];
+  const lines = createInterface(child.stdout);
+  lines.on("line", (line) => said.push(line));
+  const speaks = once(lines, "line");
+  // Closed rather than exited: its last line has been read by then.
+  const exited = once(child, "close");
+  const stop = async () => {
+    child.kill("SIGINT");
+    await exited;
+  };
+  t.after(stop);
+  return { child, exited, said, speaks, stop };
+};
+
+/** Starts the command on a home of its own and waits for the browser it opens. */
+const startOpened = async (t: TestContext, home: string) => {
+  const shown = nextOpened(t.signal);
+  const server = start(t, "--home", home);
+  const [url] = await Promise.all([shown, server.speaks]);
+  return { ...server, url };
+};
+
+before(async () => {
+  execFileSync(
+    process.execPath,
+    [path.join(ROOT, "apps/server/scripts/build.ts"), "--outdir", outdir],
+    { stdio: "pipe" }
+  );
+  cpSync(path.join(ROOT, "scripts/packed.ts"), command);
+  cpSync(
+    path.join(ROOT, "scripts/command-line.ts"),
+    path.join(pack, "command-line.ts")
+  );
+  for (const dir of [bin, project, path.join(pack, "web")]) {
+    mkdirSync(dir);
+  }
+  writeFileSync(path.join(pack, "web", "index.html"), PAGE);
+  for (const opener of ["open", "xdg-open"]) {
+    writeFileSync(
+      path.join(bin, opener),
+      `#!${process.execPath}\nfetch(process.env.OPENED + "?url=" + encodeURIComponent(process.argv[2]));\n`
+    );
+    chmodSync(path.join(bin, opener), 0o755);
+  }
+  opened.listen(0, "127.0.0.1");
+  await once(opened, "listening");
+});
+
+after(() => {
+  opened.close();
+  rmSync(pack, { force: true, recursive: true });
+});
+
+test("the server's build copies the pinned design skill, its licence and the editor's references beside the bundle", () => {
+  assert.ok(existsSync(path.join(outdir, "bin.mjs")));
+  assert.equal(
+    readFileSync(path.join(outdir, "skills/ultrapaint/SKILL.md"), "utf8"),
+    readFileSync(path.join(PINNED, "SKILL.md"), "utf8")
+  );
+  assert.equal(
+    readFileSync(path.join(outdir, "skills/ultrapaint/LICENSE"), "utf8"),
+    readFileSync(path.join(PINNED, "LICENSE"), "utf8")
+  );
+  assert.ok(existsSync(path.join(outdir, "skills/editor/system/figma.md")));
+});
+
+test("the package's command answers --version, and refuses --dev, which needs a checkout's sources", () => {
+  const run = (...args: readonly string[]) =>
+    spawnSync(process.execPath, [command, ...args], {
+      cwd: project,
+      encoding: "utf8",
+      env: environment(),
+    });
+  const asked = run("--version");
+  assert.equal(asked.status, 0);
+  assert.match(asked.stdout, new RegExp(`v${version.replaceAll(".", "\\.")}`));
+  const dev = run("--dev");
+  assert.equal(dev.status, 1);
+  assert.match(dev.stderr, NO_SOURCES);
+});
+
+test("a subcommand of the package's command takes no notice of --no-open", () => {
+  const asked = spawnSync(process.execPath, [command, "inspect", "--no-open"], {
+    cwd: project,
+    encoding: "utf8",
+    env: environment(),
+  });
+  assert.doesNotMatch(asked.stdout + asked.stderr, NO_SUCH_FLAG);
+});
+
+test("with no home to keep it in, the server's compiled code is not kept in the project", () => {
+  const { XDG_STATE_HOME: _, ...env } = environment();
+  const asked = spawnSync(process.execPath, [command, "--version"], {
+    cwd: project,
+    encoding: "utf8",
+    env: { ...env, HOME: "" },
+  });
+  assert.equal(asked.status, 0);
+  assert.ok(!existsSync(path.join(project, ".local")));
+});
+
+test(
+  "the package's command serves the editor's build in its own process and opens the browser on it",
+  CAPPED,
+  async (t) => {
+    const home = path.join(pack, "serves");
+    const { child, said, url } = await startOpened(t, home);
+    assert.deepEqual(said, [`[ultrapaint] ${url}`]);
+    assert.equal(await fetch(url).then((r) => r.text()), PAGE);
+    const run = JSON.parse(
+      readFileSync(path.join(home, "run.json"), "utf8")
+    ) as {
+      pid: number;
+    };
+    assert.equal(run.pid, child.pid);
+  }
+);
+
+test(
+  "a second start of the package's command opens the browser on the first's editor and ends",
+  CAPPED,
+  async (t) => {
+    const home = path.join(pack, "twice");
+    const { url } = await startOpened(t, home);
+    const again = nextOpened(t.signal);
+    const second = start(t, "--home", home);
+    assert.equal(await again, url);
+    assert.deepEqual(await second.exited, [0, null]);
+    assert.deepEqual(second.said, [`[ultrapaint] ${url}`]);
+  }
+);
+
+test(
+  "the package's command with --no-open says where the editor is and opens nothing",
+  CAPPED,
+  async (t) => {
+    const home = path.join(pack, "unopened");
+    const { url } = await startOpened(t, home);
+    const asked: URLSearchParams[] = [];
+    const keep = (search: URLSearchParams) => asked.push(search);
+    opened.on("opened", keep);
+    t.after(() => opened.off("opened", keep));
+    // It ends once its browser has opened, so by then one would have been asked for.
+    const second = start(t, "--home", home, "--no-open");
+    assert.deepEqual(await second.exited, [0, null]);
+    assert.deepEqual(second.said, [`[ultrapaint] ${url}`]);
+    assert.deepEqual(asked, []);
+  }
+);
+
+test(
+  "stopping the package's command takes its run file away and keeps its code compiled",
+  CAPPED,
+  async (t) => {
+    const home = path.join(pack, "stopped");
+    const { stop } = await startOpened(t, home);
+    assert.ok(existsSync(path.join(home, "run.json")));
+    await stop();
+    assert.ok(!existsSync(path.join(home, "run.json")));
+    // Elsewhere the system's state folder is not one a test can name.
+    if (process.platform === "linux") {
+      const compiled = path.join(state, "ultrapaint", "compiled", version);
+      assert.ok(readdirSync(compiled).length > 0);
+    }
+  }
+);
