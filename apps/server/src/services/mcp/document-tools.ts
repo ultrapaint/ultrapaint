@@ -232,7 +232,7 @@ const ReadPage = Tool.make("read_page", {
 
 const ReadCanvas = Tool.make("read_canvas", {
   description:
-    "The loose nodes of a canvas, placed beside its pages, not in one, with x and y; change them with apply_operations, loose: true.",
+    "The loose nodes of a canvas, beside its pages, not in one, with x and y; change them with apply_operations, loose: true.",
   failure: ToolFailure,
   parameters: Schema.Struct({ canvas: opt(Schema.String) }),
   success: Schema.Struct({ hash: Schema.String, nodes: Json }),

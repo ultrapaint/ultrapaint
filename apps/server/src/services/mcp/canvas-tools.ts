@@ -43,7 +43,7 @@ const CopyPages = Tool.make("copy_pages", {
 
 const CreateCanvas = Tool.make("create_canvas", {
   description:
-    "Make an empty canvas, for a set of pages kept apart from the others (a redesign); its id is its name made safe.",
+    "Make an empty canvas, for pages kept apart from the others (a redesign); its id is its name made safe.",
   failure: ToolFailure,
   parameters: Schema.Struct({ name: Schema.String }),
   success: Schema.Struct({ id: Schema.String, name: Schema.String }),
@@ -76,7 +76,7 @@ const LinkSummary = Schema.Struct({
 
 const ListLinks = Tool.make("list_links", {
   description:
-    "Every linking node of a canvas, its page and target, broken ones marked: run it after changing URLs or deleting or moving pages.",
+    "Every linking node of a canvas, its page and target, broken ones marked: run it after changing URLs, deleting or moving pages.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Only the links that lead nowhere. */

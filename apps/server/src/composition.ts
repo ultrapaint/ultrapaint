@@ -41,6 +41,7 @@ import { FigmaBaseline } from "./services/figma-baseline.ts";
 import { FigmaImportService } from "./services/figma-import.ts";
 import { FontFaces } from "./services/font-faces.ts";
 import { GitService } from "./services/git.ts";
+import { GivenPictures } from "./services/given-pictures.ts";
 import { History } from "./services/history.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { McpAccess } from "./services/mcp/access.ts";
@@ -148,6 +149,8 @@ export const projectLayer = (
     PagePngs.layer,
     DesignTargets.layer,
     FigmaImportService.layer,
+    // The pictures agents were given, which a point is read against (ADR 0008).
+    GivenPictures.layer,
     // The designs' history, the project's own whether git is there or not (ADR 0018).
     History.layer
   ).pipe(

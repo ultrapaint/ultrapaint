@@ -39,3 +39,15 @@ export const stableJson = (value: unknown): string =>
 /** What a component's file hashes to: the design's side of its binding (ADR 0017). */
 export const componentHash = (component: ComponentFile): string =>
   hashContent(stableJson(component));
+
+/**
+ * What a component's file hashes to in what it draws: a behaviour note, its usage, its description
+ * or its place in the Library changes no picture of it.
+ */
+export const componentLookHash = ({
+  category: _category,
+  description: _description,
+  notes: _notes,
+  usage: _usage,
+  ...look
+}: ComponentFile): string => hashContent(stableJson(look));

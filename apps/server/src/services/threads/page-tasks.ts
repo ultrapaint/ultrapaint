@@ -42,6 +42,10 @@ import {
   type RedrawTask,
 } from "@ultrapaint/contracts/tasks";
 import { themesOf } from "@ultrapaint/contracts/themes";
+import {
+  componentsDrawn,
+  componentsPlaced,
+} from "@ultrapaint/design-document/app-components";
 import { linksOfNode } from "@ultrapaint/design-document/text-runs";
 import { nodeLabel, walk } from "@ultrapaint/design-document/tree";
 import { inWords } from "@ultrapaint/design-md/themes";
@@ -247,26 +251,6 @@ const SEE_COMPONENT_RUNNING = `Where you can see the running application, in a b
 /** The update of a component, sent on its own: what points a page to it (ADR 0017). */
 const componentsOwnUpdate = (names: readonly string[]) =>
   `brought up to date on their own, through their instances: ${commandOf({ _tag: "UpdateFromCode", targets: names.map(componentTarget) })}`;
-
-/**
- * The components a tree places, by name, and those they place in turn: a page follows a change to
- * any of them through its instances.
- */
-const placedIn = (
-  root: DesignNode | null | undefined,
-  files: readonly ComponentFile[]
-) => {
-  const placed = usedComponents(root);
-  for (const name of placed) {
-    const file = files.find((c) => c.name === name);
-    if (file?.origin === "app") {
-      for (const inner of usedComponents(file.tree)) {
-        placed.add(inner);
-      }
-    }
-  }
-  return placed;
-};
 
 /**
  * The pages an update takes (ADR 0017): named by nothing, those whose code changed; named, those
@@ -492,19 +476,6 @@ In the code, a state is its state class (\`hover:\`, \`focus-visible:\`, \`activ
 on the part itself or on the root, and disabled wins over every other state; a part other than
 root is the element with that \`data-slot\`, its direction, align, crossAlign and order its flex
 layout. Values are the design system's tokens, or CSS over their variables (a hover's \`color-mix()\`).`;
-
-/** The components a tree uses, by name. */
-const usedComponents = (root: DesignNode | null | undefined) => {
-  const used = new Set<string>();
-  if (root) {
-    for (const node of walk(root)) {
-      if (node.type === "instance") {
-        used.add(node.component);
-      }
-    }
-  }
-  return used;
-};
 
 /** Where a page belongs in the application, as the design says it. */
 const whereOf = (page: Page) => {
@@ -799,7 +770,7 @@ ${numbered([
         documents.get(page.id),
         () => null
       );
-      placed.set(page.id, placedIn(doc?.root, files));
+      placed.set(page.id, componentsDrawn(componentsPlaced(doc?.root), files));
     }
     return placed;
   });
@@ -1155,7 +1126,7 @@ the tokens, so each theme shows it as drawn.
     const states = familyOf(pages, page).filter(
       (p) => p.state !== undefined && p.id !== page.id && !withheld?.has(p.id)
     );
-    const used = usedComponents(state?.root);
+    const used = componentsPlaced(state?.root);
     const owned = files.filter((c) => used.has(c.name));
     const where = whereOf(page);
     const tokens = yield* tokensFor(page.id);

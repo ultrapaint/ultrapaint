@@ -20,7 +20,7 @@ import { doing, missing, opt, reported, ToolFailure } from "./tool-helpers.ts";
 
 const FinishSetupStep = Tool.make("finish_setup_step", {
   description:
-    "End your setup step, with a few lines for the user: what you did and were unsure of.",
+    "End your setup step, telling the user what you did and were unsure of.",
   failure: ToolFailure,
   parameters: Schema.Struct({ summary: Schema.String }),
   success: Schema.Struct({ status: Schema.String, step: Schema.String }),

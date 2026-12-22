@@ -21,6 +21,7 @@ import {
   TOOLS,
 } from "../threads/agent-ways.ts";
 import {
+  CallingSession,
   CallingThread,
   MCP_PATH,
   MCP_TOKEN_HEADER,
@@ -44,6 +45,7 @@ import { TaskPrompts } from "./task-prompts.ts";
 import { leanSchema } from "./tool-helpers.ts";
 
 const MCP_VERSION_HEADER = "mcp-protocol-version";
+const MCP_SESSION_HEADER = "mcp-session-id";
 
 /**
  * Turns away anything reaching the MCP endpoint without a token of a live session. It is given
@@ -76,7 +78,13 @@ const TokenGate = HttpRouter.middleware(
           yield* Effect.logInfo(`MCP: ${caller} speaks ${version}`);
         }
         // An agent from outside the editor has no thread, and the tools that need one say so.
-        return yield* Effect.provideService(handler, CallingThread, thread);
+        return yield* handler.pipe(
+          Effect.provideService(CallingThread, thread),
+          Effect.provideService(
+            CallingSession,
+            request.headers[MCP_SESSION_HEADER]
+          )
+        );
       });
   })
 );
