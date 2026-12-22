@@ -175,17 +175,17 @@ describe("Settings › Skills", () => {
     const row = rowText("skills-copy-used");
     expect(row).toContain("v0.0.9");
     expect(row).toContain(".agents/skills/ultrapaint");
-    expect(buttonOf("This project’s")?.getAttribute("aria-pressed")).toBe(
+    expect(buttonOf("This project’s")?.getAttribute("aria-checked")).toBe(
       "true"
     );
-    expect(buttonOf("Ultrapaint’s")?.getAttribute("aria-pressed")).toBe(
+    expect(buttonOf("Ultrapaint’s")?.getAttribute("aria-checked")).toBe(
       "false"
     );
   });
 
   it("chooses between Ultrapaint's skill and this project's copy, Ultrapaint's when never chosen", () => {
     open([shipped], { copy: olderCopy });
-    expect(buttonOf("Ultrapaint’s")?.getAttribute("aria-pressed")).toBe("true");
+    expect(buttonOf("Ultrapaint’s")?.getAttribute("aria-checked")).toBe("true");
     act(() => buttonOf("This project’s")?.click());
     expect(changed).toEqual([{ designSkill: "project" }]);
   });
@@ -265,7 +265,7 @@ describe("Settings › Skills", () => {
     expect(rowText("skills-copy-used")).toContain(
       "This project has no copy of the design skill now, so chats get Ultrapaint’s."
     );
-    expect(buttonOf("This project’s")?.getAttribute("aria-pressed")).toBe(
+    expect(buttonOf("This project’s")?.getAttribute("aria-checked")).toBe(
       "true"
     );
   });

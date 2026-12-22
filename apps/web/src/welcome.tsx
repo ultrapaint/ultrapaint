@@ -46,12 +46,12 @@ import { IconButton } from "./components/icon-button.tsx";
 import { ImageThumb } from "./components/image-thumb.tsx";
 import { Lockup } from "./components/logo.tsx";
 import { OpeningSplash } from "./components/opening-splash.tsx";
-import { QuietSelect } from "./components/quiet-select.tsx";
 import {
   canAddRemoteProjects,
   openRemoteProject,
   RemoteProjectDialog,
 } from "./components/remote-project-dialog.tsx";
+import { OptionSelect } from "./components/ui/select.tsx";
 import { admit, pastedImages, readFiles } from "./lib/attach-files.ts";
 import {
   editConnection,
@@ -425,38 +425,41 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
           </IconButton>
           <FilesInput onFiles={attach} ref={picker} />
           {pickFolder ? (
-            <QuietSelect
+            <OptionSelect
               actions={[{ label: "Choose a folder…", run: chooseFolder }]}
-              choices={whereChoices}
               icon={<Folder className="size-3.5 shrink-0" />}
-              label="Where it goes"
+              look="quiet"
+              name="Where it goes"
               onChange={(value) => {
                 if (value === NEW_FOLDER) {
                   setWhere({ kind: "new" });
                 }
               }}
+              options={whereChoices}
               value={where.kind === "new" ? NEW_FOLDER : CHOSEN}
             />
           ) : null}
-          <QuietSelect
-            choices={LOOKS}
+          <OptionSelect
             className="shrink-0"
-            label="The look"
+            look="quiet"
+            name="The look"
             onChange={(value) => setLook(value as Look)}
+            options={LOOKS}
             value={look}
           />
           <div className="flex-1" />
           {chosen ? (
-            <QuietSelect
+            <OptionSelect
               align="end"
-              choices={modelChoices}
               className="shrink-0"
-              label="Model"
+              look="quiet"
+              name="Model"
               onChange={(value) =>
                 setChosen(models.find((m) => modelKey(m) === value))
               }
+              options={modelChoices}
               value={modelKey(chosen)}
-              {...(chosen.effort === undefined ? {} : { extra: chosen.effort })}
+              {...(chosen.effort === undefined ? {} : { hint: chosen.effort })}
             />
           ) : null}
           <IconButton

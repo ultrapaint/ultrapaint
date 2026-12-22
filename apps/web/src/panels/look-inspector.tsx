@@ -47,9 +47,9 @@ import {
 import { boardAxesOf, rowAxisOf } from "../boards/library-boards.ts";
 import { cellId, placeOfCell } from "../boards/pick.ts";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { displayOf, ValueField } from "../components/value-field.tsx";
 import { takeOverLook } from "../lib/component-actions.ts";
 import type { ColorRole } from "../lib/new-token.ts";

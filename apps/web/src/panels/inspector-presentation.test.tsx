@@ -212,7 +212,7 @@ describe("a link's page change (ADR 0012)", () => {
   it("is a cut for a link to a page with none, and sets a fade picked", () => {
     titleLeading(DRAFT);
     expect(container.textContent).toContain("Page change");
-    expect(styleButton("Cut").getAttribute("aria-pressed")).toBe("true");
+    expect(styleButton("Cut").getAttribute("aria-checked")).toBe("true");
     // A cut has no timing.
     expect(container.textContent).not.toContain("Duration");
 
@@ -225,7 +225,7 @@ describe("a link's page change (ADR 0012)", () => {
     titleLeading("/", pushing);
     expect(
       container
-        .querySelector('[aria-label="Push direction"] [aria-pressed="true"]')
+        .querySelector('[aria-label="Push direction"] [aria-checked="true"]')
         ?.getAttribute("aria-label") ?? ""
     ).toContain("Up");
     expect(container.textContent).toContain("Duration");
@@ -256,7 +256,7 @@ describe("a link's page change (ADR 0012)", () => {
     // Up and left: neither is shown as the two's direction.
     expect(
       container.querySelector(
-        '[aria-label="Push direction"] [aria-pressed="true"]'
+        '[aria-label="Push direction"] [aria-checked="true"]'
       )
     ).toBeNull();
 
@@ -272,6 +272,11 @@ describe("a link's page change (ADR 0012)", () => {
     act(() => {
       duration?.dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
+      );
+    });
+    act(() => {
+      duration?.dispatchEvent(
+        new KeyboardEvent("keyup", { bubbles: true, key: "ArrowUp" })
       );
     });
 

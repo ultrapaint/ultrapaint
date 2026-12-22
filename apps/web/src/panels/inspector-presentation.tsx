@@ -41,8 +41,8 @@ import {
   WordsLinkNote,
   wordsLinkIn,
 } from "../components/link-field.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { updateSelection, updateSelectionWith } from "../lib/node-actions.ts";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";

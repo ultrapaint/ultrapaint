@@ -45,4 +45,33 @@ function RadioIndicator({
   );
 }
 
-export { Radio, RadioGroup, RadioIndicator };
+/** A radio drawn as the whole of what it chooses: a picture, a swatch, a name over its line. */
+function RadioCard({ className, ...props }: Styled<typeof RadioPrimitive>) {
+  return (
+    <RadioPrimitive
+      className={cn(
+        "group/radio cursor-pointer rounded-lg text-left outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid focus-visible:outline-offset-2 disabled:cursor-not-allowed data-disabled:opacity-60",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A radio's circle, drawn in a `RadioCard`, which is the radio. */
+function RadioMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground group-hover/radio:border-foreground group-data-checked/radio:border-primary group-data-checked/radio:bg-primary",
+        className
+      )}
+      data-slot="radio-mark"
+    >
+      <span className="hidden size-1.5 rounded-full bg-primary-foreground group-data-checked/radio:block" />
+    </span>
+  );
+}
+
+export { Radio, RadioCard, RadioGroup, RadioIndicator, RadioMark };

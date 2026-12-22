@@ -22,7 +22,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { viewportPresets } from "../lib/presets.ts";
 import {
   behaviourNotesOf,

@@ -37,15 +37,13 @@ const level = (name: string) =>
   ) ??
   [...container.querySelectorAll("button")].find((b) => b.textContent === name);
 
-/** The level chosen and the segments pressed, by their names. */
-const pressed = () => [
-  ...[...container.querySelectorAll("[role=radio][aria-checked=true]")].map(
-    (b) => b.querySelector(".font-body-semibold")?.firstChild?.textContent
-  ),
-  ...[...container.querySelectorAll("button[aria-pressed=true]")].map(
-    (b) => b.textContent
-  ),
-];
+/** The level chosen and the segments chosen, by their names. */
+const pressed = () =>
+  [...container.querySelectorAll("[role=radio][aria-checked=true]")].map(
+    (b) =>
+      b.querySelector(".font-body-semibold")?.firstChild?.textContent ??
+      b.textContent
+  );
 
 const rows = () =>
   [...container.querySelectorAll("label")].map((l) => l.textContent);

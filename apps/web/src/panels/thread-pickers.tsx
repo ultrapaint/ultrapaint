@@ -44,7 +44,7 @@ import {
 import { SwitchMark } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
-import { quietTrigger } from "../components/quiet-select.tsx";
+import { quietTrigger } from "../components/composer-style.ts";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
 import { readiness, useMachineAgents } from "../state/machine-agents.ts";

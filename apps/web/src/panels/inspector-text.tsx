@@ -52,8 +52,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { useEditingBreakpoint } from "../lib/breakpoint-edits.ts";
 import {
   setField,

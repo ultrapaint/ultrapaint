@@ -1,5 +1,27 @@
-import { Radio, RadioGroup } from "../../components/ui/radio.tsx";
+import {
+  Radio,
+  RadioCard,
+  RadioGroup,
+  RadioMark,
+} from "../../components/ui/radio.tsx";
 import { Choice, FORCED, Specimen } from "../specimen.tsx";
+
+/** Two cards, the first chosen; `force` holds the second in a state. */
+const Cards = ({ force }: { force?: string }) => (
+  <RadioGroup aria-label="Save in" defaultValue="project">
+    {["Project", "Folder"].map((place) => (
+      <RadioCard
+        className="flex items-center gap-2 px-2 py-1 font-body"
+        data-force={place === "Folder" ? force : undefined}
+        key={place}
+        value={place.toLowerCase()}
+      >
+        <RadioMark />
+        {place}
+      </RadioCard>
+    ))}
+  </RadioGroup>
+);
 
 export default () => (
   <>
@@ -37,6 +59,14 @@ export default () => (
             </Choice>
           ))}
         </RadioGroup>
+      </Specimen>
+    ))}
+    <Specimen name="Cards">
+      <Cards />
+    </Specimen>
+    {FORCED.slice(0, 2).map(({ force, name }) => (
+      <Specimen key={name} name={`Cards, ${name.toLowerCase()}`}>
+        <Cards force={force} />
       </Specimen>
     ))}
   </>

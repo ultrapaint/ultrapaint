@@ -24,8 +24,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { FileDropBox, FilesInput } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import {
   admit,
   pastedImages,
@@ -46,11 +46,10 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 /** A dial: its name over its control. */
 const Dial = ({ children, label }: { children: ReactNode; label: string }) => (
-  // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside, whichever it is
-  <label className="flex flex-col gap-1">
+  <div className="flex flex-col gap-1">
     <span className="font-heading-xsmall">{label}</span>
     {children}
-  </label>
+  </div>
 );
 
 const choices = <T extends string>(...values: readonly T[]) =>
@@ -95,6 +94,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
   <div className="flex flex-col gap-6 px-4 pt-1 pb-4">
     <Dial label="Start from">
       <Segmented
+        aria-label="Start from"
         onChange={(name) => {
           const preset = LOOK_PRESETS.find((p) => p.name === name);
           if (preset) {
@@ -111,6 +111,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Greys">
       <Segmented<Greys>
+        aria-label="Greys"
         onChange={(greys) => setDials({ greys })}
         options={choices("warm", "neutral", "cool")}
         value={dials.greys}
@@ -118,6 +119,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Corners">
       <Segmented<Corners>
+        aria-label="Corners"
         onChange={(corners) => setDials({ corners })}
         options={choices("sharp", "soft", "round")}
         value={dials.corners}
@@ -125,6 +127,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Density">
       <Segmented<Density>
+        aria-label="Density"
         onChange={(density) => setDials({ density })}
         options={choices("compact", "regular", "open")}
         value={dials.density}
@@ -132,6 +135,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Surfaces">
       <Segmented<Surfaces>
+        aria-label="Surfaces"
         onChange={(surfaces) => setDials({ surfaces })}
         options={choices("flat", "borders", "shadows")}
         value={dials.surfaces}
@@ -139,6 +143,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Typeface">
       <OptionSelect
+        aria-label="Typeface"
         onChange={(typeface) => setDials({ typeface })}
         options={TYPEFACES.map((t) => ({ label: t.name, value: t.name }))}
         size="sm"
@@ -147,6 +152,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Icon stroke">
       <Segmented<IconStroke>
+        aria-label="Icon stroke"
         onChange={(iconStroke) => setDials({ iconStroke })}
         options={choices("light", "regular", "bold")}
         value={dials.iconStroke}
@@ -154,6 +160,7 @@ const Dials = ({ dials }: { dials: LookDials }) => (
     </Dial>
     <Dial label="Tokens">
       <Segmented<TokenPreset>
+        aria-label="Tokens"
         onChange={(tokens) => setDials({ tokens })}
         options={choices("simple", "detailed")}
         value={dials.tokens}

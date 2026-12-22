@@ -27,13 +27,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  OptionSelect,
-  type SelectOption,
-} from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { SidesIcon } from "../components/sides-icon.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
+import { OptionSelect, type SelectOption } from "../components/ui/select.tsx";
 import { ValueField } from "../components/value-field.tsx";
 import { setField, updateSelection } from "../lib/node-actions.ts";
 import { sharedField, TOKEN_FIELDS } from "../lib/node-fields.ts";

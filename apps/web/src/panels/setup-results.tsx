@@ -27,8 +27,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CutPath } from "../components/cut-path.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { mapTargetsOf } from "../lib/map-targets.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";

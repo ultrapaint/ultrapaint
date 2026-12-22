@@ -33,7 +33,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { useAutosave } from "../lib/autosave.ts";
 import { isTyping } from "../lib/keys.ts";
 import { placeDocument } from "../lib/place-document.ts";

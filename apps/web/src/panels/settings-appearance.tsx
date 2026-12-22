@@ -6,9 +6,9 @@
  * own colours, and the canvas's behaviour is Settings › Canvas.
  */
 import { Check } from "lucide-react";
-import type * as React from "react";
 import { useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
+import { RadioCard, RadioGroup, RadioMark } from "@/components/ui/radio";
 import { cn } from "@/lib/cn";
 import { ColorField } from "../components/color-field.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
@@ -111,81 +111,39 @@ const THEMES: readonly { label: string; value: ThemePreference }[] = [
 
 /**
  * The theme as three pictures of the editor, System split down the middle: seen before it is
- * picked. A radio group: the arrows move between them.
+ * picked.
  */
 const ThemeCards = () => {
   const preference = useTheme((s) => s.preference);
   const colors = useColorsInForce();
-  const pick = (value: ThemePreference) => useTheme.getState().set(value);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (step === undefined) {
-      return;
-    }
-    e.preventDefault();
-    const at = THEMES.findIndex((t) => t.value === preference);
-    const next = THEMES[(at + step + THEMES.length) % THEMES.length];
-    if (next) {
-      pick(next.value);
-      e.currentTarget.parentElement
-        ?.querySelector<HTMLElement>(`[data-theme-card=${next.value}]`)
-        ?.focus();
-    }
-  };
   return (
-    <div
+    <RadioGroup
       aria-label="Theme"
       className="grid grid-cols-3 gap-3"
-      role="radiogroup"
+      onValueChange={(next) =>
+        next !== null && useTheme.getState().set(next as ThemePreference)
+      }
+      value={preference}
     >
-      {THEMES.map(({ label, value }) => {
-        const chosen = value === preference;
-        return (
-          // biome-ignore lint/a11y/useSemanticElements: a picture of the theme, as a radio
-          <button
-            aria-checked={chosen}
-            className="group flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
-            data-theme-card={value}
-            key={value}
-            onClick={() => pick(value)}
-            onKeyDown={onKeyDown}
-            role="radio"
-            tabIndex={chosen ? 0 : -1}
-            type="button"
-          >
-            <span
-              className={cn(
-                "flex h-24 overflow-hidden rounded-lg border p-0.5 transition-colors duration-100",
-                chosen
-                  ? "border-primary ring-1 ring-primary"
-                  : "group-hover:border-input-hover"
-              )}
-            >
-              <span className="flex flex-1 overflow-hidden rounded-md">
-                {value === "dark" ? null : <Editor colors={colors.light} />}
-                {value === "light" ? null : <Editor colors={colors.dark} />}
-              </span>
+      {THEMES.map(({ label, value }) => (
+        <RadioCard
+          className="flex min-w-0 flex-col gap-2"
+          key={value}
+          value={value}
+        >
+          <span className="flex h-24 overflow-hidden rounded-lg border p-0.5 transition-colors duration-100 group-hover/radio:border-input-hover group-data-checked/radio:border-primary group-data-checked/radio:ring-1 group-data-checked/radio:ring-primary">
+            <span className="flex flex-1 overflow-hidden rounded-md">
+              {value === "dark" ? null : <Editor colors={colors.light} />}
+              {value === "light" ? null : <Editor colors={colors.dark} />}
             </span>
-            <span className="flex items-center gap-2 px-0.5 font-body-medium">
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-4 items-center justify-center rounded-full border",
-                  chosen
-                    ? "border-primary bg-primary"
-                    : "border-muted-foreground"
-                )}
-              >
-                {chosen ? (
-                  <span className="size-1.5 rounded-full bg-primary-foreground" />
-                ) : null}
-              </span>
-              {label}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+          </span>
+          <span className="flex items-center gap-2 px-0.5 font-body-medium">
+            <RadioMark />
+            {label}
+          </span>
+        </RadioCard>
+      ))}
+    </RadioGroup>
   );
 };
 
@@ -249,8 +207,7 @@ const drawInForce = () =>
 
 /**
  * The colour presets as cards, each its light and its dark swatch over its name, Custom the last: seen
- * before it is picked. A radio group: the arrows move between them. None is chosen in a scope
- * that holds no colour preset.
+ * before it is picked. None is chosen in a scope that holds no colour preset.
  */
 const ColorPresetCards = ({
   custom,
@@ -270,67 +227,40 @@ const ColorPresetCards = ({
     ...COLOR_PRESETS,
     { colorPreset: custom, id: "custom", label: "Custom" },
   ];
-  const chosenAt = cards.findIndex((c) => c.id === setting?.colorPreset);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (step === undefined) {
-      return;
-    }
-    e.preventDefault();
-    const at = Math.max(chosenAt, 0);
-    const next = cards[(at + step + cards.length) % cards.length];
-    if (next) {
-      onPick(next.id);
-      e.currentTarget.parentElement
-        ?.querySelector<HTMLElement>(`[data-color-preset-card=${next.id}]`)
-        ?.focus();
-    }
-  };
   return (
-    <div
+    <RadioGroup
       aria-label="Colours"
       className="grid w-full grid-cols-3 gap-3"
-      role="radiogroup"
+      onValueChange={(next) => {
+        const card = cards.find((c) => c.id === next);
+        if (card) {
+          onPick(card.id);
+        }
+      }}
+      value={setting?.colorPreset ?? null}
     >
-      {cards.map(({ id, label, colorPreset: shown }, i) => {
-        const chosen = i === chosenAt;
-        return (
-          // biome-ignore lint/a11y/useSemanticElements: a picture of the colour preset, as a radio
-          <button
-            aria-checked={chosen}
-            className={cn(
-              "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card text-left outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-              chosen
-                ? "border-primary ring-1 ring-primary"
-                : "hover:border-input-hover"
-            )}
-            data-color-preset-card={id}
-            key={id}
-            onClick={() => onPick(id)}
-            onKeyDown={onKeyDown}
-            role="radio"
-            tabIndex={chosen || (chosenAt < 0 && i === 0) ? 0 : -1}
-            type="button"
-          >
-            <span aria-hidden className="flex h-18 items-center gap-2 px-3">
-              <ColorPresetSwatch dark={false} theme={shown?.light ?? null} />
-              <ColorPresetSwatch dark theme={shown?.dark ?? null} />
+      {cards.map(({ id, label, colorPreset: shown }) => (
+        <RadioCard
+          className="flex min-w-0 flex-col overflow-hidden border bg-card transition-colors duration-100 hover:border-input-hover data-checked:border-primary data-checked:ring-1 data-checked:ring-primary"
+          key={id}
+          value={id}
+        >
+          <span aria-hidden className="flex h-18 items-center gap-2 px-3">
+            <ColorPresetSwatch dark={false} theme={shown?.light ?? null} />
+            <ColorPresetSwatch dark theme={shown?.dark ?? null} />
+          </span>
+          <span className="flex h-9 items-center justify-between gap-2 px-3 font-body-medium">
+            <span className="truncate">{label}</span>
+            <span
+              aria-hidden
+              className="hidden size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground group-data-checked/radio:flex"
+            >
+              <Check className="size-3" strokeWidth={2.5} />
             </span>
-            <span className="flex h-9 items-center justify-between gap-2 px-3 font-body-medium">
-              <span className="truncate">{label}</span>
-              {chosen ? (
-                <span
-                  aria-hidden
-                  className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-                >
-                  <Check className="size-3" strokeWidth={2.5} />
-                </span>
-              ) : null}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+          </span>
+        </RadioCard>
+      ))}
+    </RadioGroup>
   );
 };
 

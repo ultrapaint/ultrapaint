@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTROLS } from "../../dev/controls-page.tsx";
 import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
-import { OptionSelect } from "../option-select.tsx";
 import { Segmented } from "../segmented.tsx";
 import {
   Autocomplete,
@@ -80,6 +79,7 @@ import {
 import { OverlayHost } from "./overlays.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx";
 import {
+  OptionSelect,
   Select,
   SelectContent,
   SelectItem,
@@ -207,7 +207,7 @@ const HEIGHTS: (Part & { height: string })[] = [
     height: "h-control",
     name: "a segmented control",
     node: segmented,
-    slot: "toggle-group",
+    slot: "segmented-control",
   },
   {
     height: "group-data-horizontal/tabs:h-control",
@@ -259,7 +259,7 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
   {
     name: "a segmented item",
     node: segmented,
-    slot: "toggle",
+    slot: "segmented-control-item",
     text: "font-control",
   },
   { name: "a tab", node: tabs, slot: "tabs-tab", text: "font-control" },
@@ -511,6 +511,7 @@ const PARTS: Record<string, Look> = {
     radio: "size-4",
     "radio-group": "flex-col",
     "radio-indicator": "size-1.5",
+    "radio-mark": "size-4",
   },
   rating: { rating: "inline-flex", "rating-item": "size-control-sm" },
   resizable: {

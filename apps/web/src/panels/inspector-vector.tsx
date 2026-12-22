@@ -42,9 +42,9 @@ import {
 import { IconButton } from "../components/icon-button.tsx";
 import { COMBINE_ICONS } from "../components/node-icon.tsx";
 import { NumberField } from "../components/number-field.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { combineSelection, flattenSelection } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
 import {

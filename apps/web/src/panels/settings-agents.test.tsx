@@ -51,7 +51,7 @@ const effort = (name: string) =>
   [...container.querySelectorAll("button")].find((b) => b.textContent === name);
 
 const pressed = () =>
-  [...container.querySelectorAll("button[aria-pressed=true]")].map(
+  [...container.querySelectorAll("button[aria-checked=true]")].map(
     (b) => b.textContent
   );
 

@@ -3,7 +3,7 @@
  * what of yours it keeps. Yours, in every project.
  */
 import { useState } from "react";
-import { OptionSelect } from "../components/option-select.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import { askToNotify } from "../lib/agent-notifications.ts";
 import {
   DEFAULT_PREFERENCES,

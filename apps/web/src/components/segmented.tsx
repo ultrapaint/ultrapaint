@@ -1,15 +1,17 @@
 import type * as React from "react";
-import { Toggle, ToggleGroup } from "@/components/ui/toggle";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn } from "@/lib/cn";
 
 /**
- * Single-choice segmented control: a muted track, the chosen option a raised chip, as the tabs
- * draw theirs. An option drawn as an icon is named by its `title`, which its tooltip shows.
+ * A segmented control drawn from its options. An option drawn as an icon is named by its `title`,
+ * which its tooltip shows.
  */
 export const Segmented = <T extends string>({
   "aria-label": ariaLabel,
@@ -23,52 +25,36 @@ export const Segmented = <T extends string>({
   "aria-label"?: string;
   value: T | null;
   onChange: (v: T) => void;
-  options: { value: T; label: React.ReactNode; title?: string }[];
+  options: readonly { value: T; label: React.ReactNode; title?: string }[];
   className?: string;
   disabled?: boolean;
-}) => {
-  const onValueChange = (next: readonly unknown[]) => {
-    // Clicking the pressed item yields an empty group; a segmented control keeps its value.
-    const v = next[0] as T | undefined;
-    if (v !== undefined) {
-      onChange(v);
-    }
-  };
-  return (
-    <ToggleGroup
-      aria-label={ariaLabel}
-      className={cn(
-        "h-control w-full min-w-0 gap-0.5 rounded-md bg-muted p-0.5",
-        className
-      )}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      size="sm"
-      spacing={0.5}
-      value={value === null ? [] : [value]}
-    >
-      {options.map((o) => {
-        const item = (
-          <Toggle
-            aria-label={o.title}
-            // Equal while the labels fit; a longer one takes the room it needs from the others.
-            className="h-full min-w-fit flex-1 rounded-[calc(var(--radius-md)-2px)] px-1.5 font-control text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground dark:aria-pressed:bg-foreground/13 [&_svg:not([class*='size-'])]:size-4"
-            key={o.value}
-            value={o.value}
-          >
-            {o.label}
-          </Toggle>
-        );
-        if (!o.title) {
-          return item;
-        }
-        return (
-          <Tooltip key={o.value}>
-            <TooltipTrigger render={item} />
-            <TooltipContent>{o.title}</TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </ToggleGroup>
-  );
-};
+}) => (
+  <SegmentedControl<T>
+    aria-label={ariaLabel}
+    className={className}
+    disabled={disabled}
+    onValueChange={(next) => next !== null && onChange(next)}
+    value={value}
+  >
+    {options.map((o) => {
+      const item = (
+        <SegmentedControlItem
+          aria-label={o.title}
+          key={o.value}
+          value={o.value}
+        >
+          {o.label}
+        </SegmentedControlItem>
+      );
+      if (!o.title) {
+        return item;
+      }
+      return (
+        <Tooltip key={o.value}>
+          <TooltipTrigger render={item} />
+          <TooltipContent>{o.title}</TooltipContent>
+        </Tooltip>
+      );
+    })}
+  </SegmentedControl>
+);

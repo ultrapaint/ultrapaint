@@ -360,6 +360,16 @@ describe("the scopes", () => {
     act(() => mounted.unmount());
   });
 
+  it("leave a key to the control that took it", () => {
+    const option = document.createElement("button");
+    document.body.append(option);
+    const pressed = () => pressOn("v", option).ran;
+    expect(pressed()).toBe(true);
+
+    option.addEventListener("keydown", (e) => e.preventDefault());
+    expect(pressed()).toBe(false);
+  });
+
   it("keep the canvas's keys off the presentation, and give the browser its zoom keys there", () => {
     useEditor.setState({ workspace: "presentation" });
     expect(pressOn("v")).toEqual({ prevented: false, ran: false });

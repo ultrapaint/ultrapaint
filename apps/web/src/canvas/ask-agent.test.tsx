@@ -77,8 +77,8 @@ const choose = async (label: string, name = "Variations") => {
   await act(async () => {
     await Promise.resolve();
   });
-  const item = [...document.querySelectorAll('[role="menuitemradio"]')].find(
-    (el) => el.textContent?.startsWith(label)
+  const item = [...document.querySelectorAll('[role="option"]')].find((el) =>
+    el.textContent?.startsWith(label)
   ) as HTMLElement | undefined;
   act(() => item?.click());
 };

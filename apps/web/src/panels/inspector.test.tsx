@@ -817,7 +817,7 @@ describe("the Text section", () => {
   const pressed = (row: string) =>
     [
       ...(popover()?.querySelectorAll<HTMLElement>(
-        `[aria-label="${row}"] button[aria-pressed="true"]`
+        `[aria-label="${row}"] button[aria-checked="true"]`
       ) ?? []),
     ].map((b) => b.getAttribute("aria-label") ?? b.textContent);
   const withTexts = (...children: DesignNode[]) =>

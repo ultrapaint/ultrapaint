@@ -38,11 +38,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { selectTriggerClass } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
-import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect, selectTriggerClass } from "../components/ui/select.tsx";
 import { platform } from "../platform.ts";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
