@@ -1029,6 +1029,26 @@ it("a press in a popover opened from a field's icon stays in it, and one on the 
   expect(document.activeElement).toBe(field);
 });
 
+it("a group fades whole with its field, whose own fade it takes back", () => {
+  const classes = classesOf({
+    name: "input group",
+    node: (
+      <InputGroup>
+        <InputGroupInput disabled />
+      </InputGroup>
+    ),
+    slot: "input-group",
+  });
+  expect(classes).toContain(
+    "has-[[data-name=input-group-control]:disabled]:opacity-50"
+  );
+  expect(classes).toContain(
+    "has-[[data-name=input-group-control]:disabled]:**:disabled:opacity-100"
+  );
+  // What says why it is off, and what still works in it, takes the pointer.
+  expect(classes.filter((c) => c.endsWith("pointer-events-none"))).toEqual([]);
+});
+
 it("a switch turns on Enter, as a press turns it", async () => {
   const control = await drawn(<Switch aria-label="Grid" />);
   expect(control.getAttribute("aria-checked")).toBe("true");

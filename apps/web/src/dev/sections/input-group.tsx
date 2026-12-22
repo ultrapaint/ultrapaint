@@ -59,7 +59,7 @@ export default () => (
       </InputGroup>
     </Specimen>
     <Specimen name="Disabled">
-      <InputGroup data-disabled>
+      <InputGroup>
         <InputGroupInput
           aria-label="Address"
           defaultValue="localhost"
