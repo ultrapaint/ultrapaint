@@ -78,7 +78,7 @@ export const rowAxisOf = (
 
 /**
  * The states a look is drawn in, of those its component can be given: those it sets, in every
- * member or in one, and the usual three.
+ * member or in one, and the usual ones.
  */
 const drawnStates = (component: SystemComponentFile): ComponentState[] => {
   const set = new Set<string>(Object.keys(component.states));
@@ -94,7 +94,7 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
   return COMPONENT_STATES.filter(
     (s) =>
       own.includes(s) &&
-      (set.has(s) || ["hover", "focus", "disabled"].includes(s))
+      (set.has(s) || ["hover", "focus", "disabled", "invalid"].includes(s))
   );
 };
 
@@ -368,7 +368,8 @@ const cellOf = (
     ...(example.type === "instance" ? example.props : undefined),
     ...(variant && { [variant.axis]: variant.member }),
     ...(state && { [STATE_ATTRIBUTE]: state }),
-    ...(state === "disabled" && { disabled: true }),
+    // What these draw besides their look: a Field shows its error while it is invalid.
+    ...((state === "disabled" || state === "invalid") && { [state]: true }),
   };
   return {
     align: "center",

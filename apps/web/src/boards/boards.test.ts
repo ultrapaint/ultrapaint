@@ -23,6 +23,7 @@ import {
   OVERVIEW,
   overviewBoard,
 } from "./library-boards.ts";
+import { cellId } from "./pick.ts";
 import {
   type Board,
   foundationsOf,
@@ -443,6 +444,23 @@ describe("the Library's boards", () => {
         "cell:orientation=horizontal:checked",
       ])
     );
+  });
+
+  it("draws a Field wrong as its invalid prop has it, so that its error is there to style", () => {
+    const { boards } = libraryBoards("Field", catalogue, defaultLookOf);
+    const all = (node: DesignNode): DesignNode[] => [
+      node,
+      ...(("children" in node && node.children) || []).flatMap(all),
+    ];
+    const drawnIn = (state: "invalid" | null) =>
+      all(boards[0]?.root as DesignNode).find(
+        (n) => n.id === cellId({ state, variant: null })
+      ) as unknown as { children: { props: Record<string, unknown> }[] };
+    expect(drawnIn(null).children[0]?.props).not.toHaveProperty("invalid");
+    expect(drawnIn("invalid").children[0]?.props).toMatchObject({
+      error: "Enter an email address.",
+      invalid: true,
+    });
   });
 
   it("draws a column for only the states a component's look can be given for (UP-227)", () => {
