@@ -232,7 +232,7 @@ const HEIGHTS: (Part & { height: string })[] = [
     height: "h-control",
     name: "a number field",
     node: numberField,
-    slot: "number-field",
+    slot: "number-input-group",
   },
   {
     height: "min-h-control",
@@ -285,7 +285,7 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
   {
     name: "a number field",
     node: numberField,
-    slot: "number-field",
+    slot: "number-input-group",
     text: "font-field",
   },
 ];
@@ -296,7 +296,7 @@ const FIELDS: Part[] = [
   { name: "a text area", node: <Textarea />, slot: "textarea" },
   { name: "a select", node: select, slot: "select-trigger" },
   { name: "an input group", node: inputGroup, slot: "input-group" },
-  { name: "a number field", node: numberField, slot: "number-field" },
+  { name: "a number field", node: numberField, slot: "number-input-group" },
 ];
 
 describe("the editor's controls", () => {

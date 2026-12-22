@@ -1,13 +1,32 @@
 /**
  * A number typed, stepped or scrubbed (ADR 0012), for values tuned by feel where a slider cannot
- * land on 0.1 or exactly 20: the value is typed and committed with Enter or on leaving; ↑ and ↓
- * step it by `step`, with Shift by ten steps and with Alt by a tenth; its label, dragged sideways,
- * scrubs it a step a pixel (Shift ten, Alt a tenth), committed once when let go. Empty, it shows
- * what it is when unset (`placeholder`), and an emptied field unsets it when `optional`.
+ * land on 0.1 or exactly 20, on ui-sdk's number input: the value is typed and committed with Enter
+ * or on leaving; ↑ and ↓ step it by `step`, with Shift by ten steps and with Alt by the fine one;
+ * its label, dragged sideways, scrubs it a step a pixel. A key held or a scrub is committed once,
+ * when let go. Empty, it shows what it is when unset (`placeholder`), and an emptied field unsets
+ * it when `optional`.
  */
 import type * as React from "react";
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputGroup,
+  NumberInputScrubArea,
+  NumberInputScrubAreaCursor,
+} from "@/components/ui/number-input";
 import { cn } from "@/lib/cn";
+
+type Handler<Name extends "onValueChange" | "onValueCommit"> = NonNullable<
+  ComponentProps<typeof NumberInput>[Name]
+>;
+
+/** A value as it is written, all its decimals and no separator between the thousands. */
+const FORMAT = { maximumFractionDigits: 20, useGrouping: false } as const;
+
+/** How a scrub ends when it is let go; it is taken back when it ends any other way. */
+const LET_GO = new Set(["pointermove", "pointerup"]);
 
 const decimalsOf = (n: number) => {
   const text = String(n);
@@ -28,15 +47,19 @@ export const settle = (
 };
 
 /** How far a key or a pixel moves the value: ten steps with Shift, the fine step with Alt. */
-export const stepFor = (
-  e: { altKey: boolean; shiftKey: boolean },
-  step: number,
-  fine: number
-) => {
-  if (e.shiftKey) {
+const stepFor = (e: Event | undefined, step: number, fine: number) => {
+  const keys = e as Partial<KeyboardEvent> | undefined;
+  if (keys?.shiftKey || keys?.key?.startsWith("Page")) {
     return step * 10;
   }
-  return e.altKey ? fine : step;
+  return keys?.altKey ? fine : step;
+};
+
+/** The number typed in the field a key was pressed in, when what is typed reads as one. */
+const typedIn = (e: Event | undefined) => {
+  const text = (e?.target as Partial<HTMLInputElement> | null)?.value?.trim();
+  const typed = text ? Number(text) : Number.NaN;
+  return Number.isFinite(typed) ? typed : undefined;
 };
 
 export const NumberField = ({
@@ -76,136 +99,116 @@ export const NumberField = ({
 }) => {
   const finest = fine ?? step / 10;
   const bounds = { fine: finest, max, min };
-  const [typed, setTyped] = useState<string | null>(null);
-  const [scrubbed, setScrubbed] = useState<number | null>(null);
-  /** A scrub so far: the value it has reached, unrounded, and where the pointer last was. */
-  const drag = useRef<{ reached: number; x: number } | null>(null);
-  const shown = scrubbed ?? value;
-  const text = typed ?? (shown === undefined ? "" : String(shown));
-
-  const commit = (next: number | undefined) => {
-    if (next !== value) {
-      onCommit(next);
-    }
-  };
-
-  const commitTyped = () => {
-    if (typed === null) {
-      return;
-    }
-    setTyped(null);
-    const trimmed = typed.trim();
-    if (trimmed === "") {
-      if (optional) {
-        commit(undefined);
-      }
-      return;
-    }
-    const parsed = Number(trimmed.replace(",", "."));
-    if (Number.isFinite(parsed)) {
-      commit(settle(parsed, bounds));
-    }
-  };
+  // ui-sdk steps along a grid it also rounds a typed value to. Its grid is the finest decimal, so a
+  // typed 13 stays 13 in a field that steps by 10, and each of its steps is one of ours (`stepped`).
+  const grid =
+    10 **
+    -Math.max(decimalsOf(finest), min === undefined ? 0 : decimalsOf(min));
+  const kept = value ?? null;
+  /** The value while it is typed, stepped or scrubbed; undefined at rest. */
+  const [live, setLive] = useState<number | null>();
+  const shown = live === undefined ? kept : live;
+  /** While Escape leaves the field: what is typed is not taken. */
+  const dropping = useRef<boolean>(false);
 
   /**
    * What a step or a scrub starts from: what is typed when it reads as a number, else the value,
    * else what it is when unset.
    */
-  const base = () => {
-    const typedNumber =
-      typed === null ? Number.NaN : Number(typed.replace(",", "."));
-    if (typed !== null && typed.trim() !== "" && Number.isFinite(typedNumber)) {
-      return typedNumber;
-    }
+  const base = (event?: Event) => {
     const unset = Number(placeholder);
-    return value ?? (Number.isFinite(unset) ? unset : 0);
+    return typedIn(event) ?? shown ?? (Number.isFinite(unset) ? unset : 0);
+  };
+
+  /** Where ui-sdk's move to `next` goes in steps of ours, from where the field is. */
+  const stepped = (next: number, reason: string, event?: Event) => {
+    const key = (event as Partial<KeyboardEvent> | undefined)?.key;
+    if (key === "Home" || key === "End") {
+      return next;
+    }
+    const pressed = key === "ArrowDown" || key === "PageDown" ? -1 : 1;
+    const steps =
+      reason === "scrub" ? Math.round((next - (shown ?? 0)) / grid) : pressed;
+    return settle(base(event) + steps * stepFor(event, step, finest), bounds);
+  };
+
+  const follow: Handler<"onValueChange"> = (next, { event, reason }) => {
+    if (dropping.current) {
+      return;
+    }
+    const steps = reason === "scrub" || reason === "step-key";
+    const to = steps && next !== null ? stepped(next, reason, event) : next;
+    const show = () => setLive(to === kept ? undefined : to);
+    // Its last move and its end can come in one frame: the end reads the value the move drew.
+    if (reason === "scrub") {
+      flushSync(show);
+    } else {
+      show();
+    }
+  };
+
+  const commit: Handler<"onValueCommit"> = (next, { event, reason }) => {
+    setLive(undefined);
+    const takenBack =
+      dropping.current ||
+      (reason === "scrub" && !LET_GO.has(event?.type ?? "")) ||
+      (next === null && !optional);
+    const settled = next === null ? undefined : settle(next, bounds);
+    if (!takenBack && settled !== value) {
+      onCommit(settled);
+    }
   };
 
   return (
-    <div
-      className={cn(
-        "flex h-control min-w-0 flex-1 items-center rounded-md border border-transparent bg-muted font-field transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover",
-        disabled && "opacity-50 hover:border-transparent",
-        className
-      )}
-      data-slot="number-field"
-      title={title}
+    <NumberInput
+      className={cn("flex-1", className)}
+      disabled={disabled}
+      format={FORMAT}
+      largeStep={grid}
+      locale="en-US"
+      // Unset, a scrub starts from what the placeholder says, which these would cut short.
+      max={shown === null ? undefined : max}
+      min={shown === null ? undefined : min}
+      onValueChange={follow}
+      onValueCommit={commit}
+      smallStep={grid}
+      step={grid}
+      value={shown}
     >
-      {/* A drag on the label scrubs; the keyboard steps from the field itself. */}
-      <span
-        aria-hidden
-        className={cn(
-          "flex h-full shrink-0 touch-none select-none items-center pr-1 pl-2 text-muted-foreground",
-          !disabled && "cursor-ew-resize"
-        )}
-        data-scrub
-        onPointerCancel={() => {
-          drag.current = null;
-          setScrubbed(null);
-        }}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          if (disabled) {
-            return;
-          }
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          drag.current = { reached: base(), x: e.clientX };
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) {
-            return;
-          }
-          // Each move at the step its keys give now: Shift or Alt pressed mid-scrub changes the
-          // rate from there on, never what was scrubbed before.
-          const reached = Math.min(
-            max ?? Number.POSITIVE_INFINITY,
-            Math.max(
-              min ?? Number.NEGATIVE_INFINITY,
-              drag.current.reached +
-                (e.clientX - drag.current.x) * stepFor(e, step, finest)
-            )
-          );
-          drag.current = { reached, x: e.clientX };
-          setScrubbed(settle(reached, bounds));
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-          if (scrubbed !== null) {
-            commit(scrubbed);
-            setScrubbed(null);
-          }
-        }}
-      >
-        {label}
-      </span>
-      <input
-        aria-label={title}
-        className="h-full w-full min-w-0 bg-transparent pr-1 tabular-nums outline-none placeholder:text-muted-foreground"
-        disabled={disabled}
-        inputMode="decimal"
-        onBlur={commitTyped}
-        onChange={(e) => setTyped(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            commitTyped();
-            e.currentTarget.blur();
-          } else if (e.key === "Escape") {
-            setTyped(null);
-            e.currentTarget.blur();
-          } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-            e.preventDefault();
-            const by =
-              stepFor(e, step, finest) * (e.key === "ArrowUp" ? 1 : -1);
-            setTyped(null);
-            commit(settle(base() + by, bounds));
-          }
-        }}
-        placeholder={placeholder}
-        value={text}
-      />
-      {suffix ? (
-        <span className="shrink-0 pr-2 text-muted-foreground">{suffix}</span>
-      ) : null}
-    </div>
+      <NumberInputGroup title={title}>
+        {/* A drag on the label scrubs; the keyboard steps from the field itself. */}
+        <NumberInputScrubArea aria-hidden className="pr-1" pixelsPerStep={1}>
+          {label}
+          <NumberInputScrubAreaCursor />
+        </NumberInputScrubArea>
+        <NumberInputControl
+          aria-label={title}
+          className="pr-1 pl-0"
+          onBlur={() => setLive(undefined)}
+          onChange={(e) => {
+            // A comma is the decimal point, whatever the language of the page.
+            const field = e.currentTarget;
+            if (field.value.includes(",")) {
+              const caret = field.selectionStart;
+              field.value = field.value.replaceAll(",", ".");
+              field.setSelectionRange(caret, caret);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              dropping.current = true;
+              e.currentTarget.blur();
+              dropping.current = false;
+            }
+          }}
+          placeholder={placeholder}
+        />
+        {suffix ? (
+          <span className="shrink-0 pr-2 text-muted-foreground">{suffix}</span>
+        ) : null}
+      </NumberInputGroup>
+    </NumberInput>
   );
 };
