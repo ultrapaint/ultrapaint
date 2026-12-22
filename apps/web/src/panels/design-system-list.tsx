@@ -26,16 +26,11 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { patternsOf } from "../boards/pattern-boards.ts";
 import {
   foundationsOf,
@@ -188,12 +183,12 @@ const HeadingWithAction = ({
 const PatternRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
   <div className="group/pattern relative">
     <ItemRow item={item} open={open} />
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={`${item.name}: more`}
-            className="absolute top-0.5 right-3 size-6 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover/pattern:opacity-100 data-[popup-open]:opacity-100"
+            className="absolute top-0.5 right-3 size-6 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover/pattern:opacity-100 data-open:opacity-100"
             size="icon"
             variant="ghost"
           >
@@ -201,20 +196,20 @@ const PatternRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onClick={() => changePatternWithAgent(item.name)}>
+      <MenuContent align="end" className="w-52">
+        <MenuItem onSelect={() => changePatternWithAgent(item.name)}>
           <Sparkles />
           Change with an agent…
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => deletePattern(item.name)}
+        </MenuItem>
+        <MenuItem
+          onSelect={() => deletePattern(item.name)}
           variant="destructive"
         >
           <Trash2 />
           Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   </div>
 );
 
@@ -367,20 +362,18 @@ const DefaultLook = () => {
         <Button onClick={makeSystemFromCode} size="sm">
           Make it from the code
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="sm" variant="ghost" />}>
+        <Menu>
+          <MenuTrigger render={<Button size="sm" variant="ghost" />}>
             Other ways
             <ChevronDown data-icon="inline-end" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onClick={() => openLookPage()}>
+          </MenuTrigger>
+          <MenuContent align="end" className="w-48">
+            <MenuItem onSelect={() => openLookPage()}>
               Pick a new look…
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={pickFigmaFile}>
-              Import from Figma…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuItem>
+            <MenuItem onSelect={pickFigmaFile}>Import from Figma…</MenuItem>
+          </MenuContent>
+        </Menu>
       </div>
     </section>
   );

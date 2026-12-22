@@ -21,12 +21,7 @@ import { isToken } from "@ultrapaint/design-document/tokens";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -211,11 +206,10 @@ const LookSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
       )}
       {nodes.every(holdsChildren) && (
         <Row fields={["clip"]} label="">
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is Base UI's button */}
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is a control */}
           <label className="flex items-center gap-2 font-body-small">
             <Checkbox
-              checked={clip === true}
-              indeterminate={clip === MIXED}
+              checked={clip === MIXED ? "indeterminate" : clip === true}
               onCheckedChange={(checked) => set("clip", checked ? true : null)}
             />
             Clip content
@@ -508,15 +502,15 @@ interface AddableEffect {
 
 /** The Effects section's +: a menu of the effects the nodes can still be given. */
 const AddEffect = ({ effects }: { effects: readonly AddableEffect[] }) => (
-  <DropdownMenu>
+  <Menu>
     <Tooltip>
       <TooltipTrigger
         render={
-          <DropdownMenuTrigger
+          <MenuTrigger
             render={
               <Button
                 aria-label="Add effect"
-                className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                className="text-muted-foreground data-open:bg-accent data-open:text-foreground"
                 size="icon-sm"
                 variant="ghost"
               />
@@ -529,14 +523,14 @@ const AddEffect = ({ effects }: { effects: readonly AddableEffect[] }) => (
       <TooltipContent>Add effect</TooltipContent>
     </Tooltip>
     {/* The field an effect adds takes the focus, its list open: the menu gives none back. */}
-    <DropdownMenuContent align="end" finalFocus={false}>
+    <MenuContent align="end" finalFocus="none">
       {effects.map((effect) => (
-        <DropdownMenuItem key={effect.label} onClick={effect.add}>
+        <MenuItem key={effect.label} onSelect={effect.add}>
           {effect.label}
-        </DropdownMenuItem>
+        </MenuItem>
       ))}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 );
 
 /**

@@ -13,7 +13,7 @@ import {
 } from "@ultrapaint/design-document/vector-draw";
 import { assetUrlOf } from "@ultrapaint/preview-core/render-setup";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { assetsAddress } from "../canvas/preview-module.ts";
 import {
   applyEdits,

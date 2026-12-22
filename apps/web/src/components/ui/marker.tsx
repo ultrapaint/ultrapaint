@@ -1,5 +1,8 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import {
+  mergeProps,
+  type PartProps,
+  renderElement,
+} from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import { cn } from "@/lib/cn";
@@ -23,21 +26,19 @@ function Marker({
   variant = "default",
   render,
   ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof markerVariants>) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
+}: PartProps<"div"> & VariantProps<typeof markerVariants>) {
+  return renderElement(
+    "div",
+    mergeProps(
       {
         className: cn(markerVariants({ className, variant })),
+        "data-slot": "marker",
+        "data-variant": variant,
       },
       props
     ),
-    render,
-    state: {
-      slot: "marker",
-      variant,
-    },
-  });
+    render
+  );
 }
 
 function MarkerIcon({ className, ...props }: React.ComponentProps<"span">) {

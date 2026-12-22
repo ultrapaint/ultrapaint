@@ -39,7 +39,7 @@ import type * as React from "react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonSpinner } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -666,14 +666,12 @@ const FolderForm = ({
 }: FolderFormProps & { onDone: () => void }) => {
   const [path, setPath] = useState("");
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
   const submit = async () => {
     const folder = path.trim().replace(TRAILING_SLASH_RE, "");
     if (!folder) {
       setProblems(["Choose a folder."]);
       return;
     }
-    setBusy(true);
     try {
       const refused = await onSubmit(folder);
       setProblems(refused);
@@ -683,7 +681,6 @@ const FolderForm = ({
     } catch (error) {
       setProblems([(error as Error).message]);
     }
-    setBusy(false);
   };
   return (
     <>
@@ -705,8 +702,8 @@ const FolderForm = ({
         <Button onClick={onDone} variant="outline">
           Cancel
         </Button>
-        <Button disabled={busy} onClick={submit}>
-          {busy ? <Spinner /> : null}
+        <Button onClick={submit} pendingAnnouncement="Working">
+          <ButtonSpinner />
           {action}
         </Button>
       </DialogFooter>
@@ -1117,13 +1114,11 @@ const KeyForm = ({
 }) => {
   const [value, setValue] = useState("");
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!value.trim()) {
       setProblems([`Paste your ${entry}.`]);
       return;
     }
-    setBusy(true);
     try {
       const refused = await onSubmit(
         server.storage === "mcp"
@@ -1141,7 +1136,6 @@ const KeyForm = ({
     } catch (error) {
       setProblems([(error as Error).message]);
     }
-    setBusy(false);
   };
   return (
     <>
@@ -1157,6 +1151,7 @@ const KeyForm = ({
         <FieldLabel htmlFor="mcp-key">{entry}</FieldLabel>
         <Input
           autoComplete="off"
+          data-agent-secret
           id="mcp-key"
           onChange={(e) => setValue(e.target.value)}
           spellCheck={false}
@@ -1174,8 +1169,8 @@ const KeyForm = ({
         <Button onClick={onDone} variant="outline">
           Cancel
         </Button>
-        <Button disabled={busy} onClick={submit}>
-          {busy ? <Spinner /> : null}
+        <Button onClick={submit} pendingAnnouncement="Saving">
+          <ButtonSpinner />
           Keep it
         </Button>
       </DialogFooter>
@@ -1612,6 +1607,7 @@ const ServerFields = ({ form, keeping, set }: FieldsProps) => {
           />
           <Input
             autoComplete="off"
+            data-agent-secret
             id="add-source-key"
             onChange={(e) => set("key")(e.target.value)}
             placeholder="Optional"
@@ -1756,6 +1752,7 @@ const BucketFields = (props: FieldsProps) => {
             <Input
               aria-label="Access key"
               autoComplete="off"
+              data-agent-secret
               onChange={(e) => set("keyId")(e.target.value)}
               placeholder="Access key"
               spellCheck={false}
@@ -1764,6 +1761,7 @@ const BucketFields = (props: FieldsProps) => {
             <Input
               aria-label="Secret"
               autoComplete="off"
+              data-agent-secret
               onChange={(e) => set("secret")(e.target.value)}
               placeholder="Secret"
               spellCheck={false}
@@ -1830,7 +1828,6 @@ const AddSourceForm = ({
   const [storage, setStorage] = useState<StorageProvider>("folder");
   const [form, setForm] = useState<SourceForm>(EMPTY_FORM);
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
   const keeping = useKeyKeeping();
   const set: SetField = (field) => (value) =>
     setForm((now) => ({ ...now, [field]: value }));
@@ -1841,7 +1838,6 @@ const AddSourceForm = ({
       setProblems([reference]);
       return;
     }
-    setBusy(true);
     try {
       const refused = await onAdd(reference);
       setProblems(refused);
@@ -1851,7 +1847,6 @@ const AddSourceForm = ({
     } catch (error) {
       setProblems([(error as Error).message]);
     }
-    setBusy(false);
   };
   const fields = { form, keeping, set };
   return (
@@ -1920,8 +1915,8 @@ const AddSourceForm = ({
         <Button onClick={onDone} variant="outline">
           Cancel
         </Button>
-        <Button disabled={busy} onClick={add}>
-          {busy ? <Spinner /> : null}
+        <Button onClick={add} pendingAnnouncement="Adding">
+          <ButtonSpinner />
           Add reference
         </Button>
       </DialogFooter>

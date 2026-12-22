@@ -23,12 +23,12 @@ import {
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
   Popover,
   PopoverContent,
@@ -215,15 +215,15 @@ const Meta = ({ point }: { point: HistoryPoint }) => {
 const PointMenu = ({ point }: { point: HistoryPoint }) => {
   const title = pointTitle(point);
   return (
-    <DropdownMenu>
+    <Menu>
       <Tooltip>
         <TooltipTrigger
           render={
-            <DropdownMenuTrigger
+            <MenuTrigger
               render={
                 <Button
                   aria-label={`Actions for ${title}`}
-                  className="relative z-10 text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                  className="relative z-10 text-muted-foreground data-open:bg-accent data-open:text-foreground"
                   size="icon-sm"
                   variant="ghost"
                 />
@@ -235,43 +235,43 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
         </TooltipTrigger>
         <TooltipContent>Actions</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onClick={() => restorePoint(point)}>
+      <MenuContent align="end" className="w-52">
+        <MenuItem onSelect={() => restorePoint(point)}>
           <ArchiveRestore />
           Restore
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => openPoint(point)}>
+        </MenuItem>
+        <MenuItem onSelect={() => openPoint(point)}>
           <Frame />
           Open on canvas
-        </DropdownMenuItem>
+        </MenuItem>
         {point.kind === "turn" && point.threadId ? (
-          <DropdownMenuItem
-            onClick={() => showLeftPanel({ chat: point.threadId ?? "" })}
+          <MenuItem
+            onSelect={() => showLeftPanel({ chat: point.threadId ?? "" })}
           >
             <Sparkles />
             Open the chat
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
-        <DropdownMenuSeparator />
+        <MenuSeparator />
         {point.name === undefined ? (
-          <DropdownMenuItem onClick={() => saveVersion(point)}>
+          <MenuItem onSelect={() => saveVersion(point)}>
             <Bookmark />
             Save as version…
-          </DropdownMenuItem>
+          </MenuItem>
         ) : (
           <>
-            <DropdownMenuItem onClick={() => saveVersion(point)}>
+            <MenuItem onSelect={() => saveVersion(point)}>
               <Pencil />
               Rename…
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => removeVersion(point)}>
+            </MenuItem>
+            <MenuItem onSelect={() => removeVersion(point)}>
               <BookmarkX />
               Remove from versions
-            </DropdownMenuItem>
+            </MenuItem>
           </>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuContent>
+    </Menu>
   );
 };
 
@@ -282,7 +282,7 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
  */
 /** A row's box: its mark and words, in its padding; a loading row is drawn in the same one. */
 const ROW_BOX = "flex shrink-0 items-start gap-2.5 py-1.5 pr-1 pl-2";
-const ROW = `${ROW_BOX} relative rounded-md has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-popup-open]]:bg-accent`;
+const ROW = `${ROW_BOX} relative rounded-md has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-open]]:bg-accent`;
 const ROW_HOVER = "transition-colors duration-100 hover:bg-accent/50";
 const ROW_BUTTON =
   "flex min-w-0 flex-1 items-start gap-2.5 text-left outline-none after:absolute after:inset-0 after:rounded-md";

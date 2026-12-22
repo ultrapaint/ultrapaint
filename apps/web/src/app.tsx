@@ -11,10 +11,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Toaster } from "@/components/ui/sonner";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsPanel } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { ActionsOverPresentation } from "./canvas/actions-bar.tsx";
@@ -106,7 +105,6 @@ import { startSelectionReport } from "./state/selection-report.ts";
 import { followServer } from "./state/server-data.ts";
 import { useSurface } from "./state/surface.ts";
 import { useSync } from "./state/sync.ts";
-import { useTheme } from "./state/theme.ts";
 import { loadVariations } from "./state/variations.ts";
 import { useWindowChrome } from "./state/window-controls.ts";
 
@@ -611,15 +609,15 @@ const RightPanel = ({
           <RightPanelToggle />
         </div>
         {/* Only the open tab is mounted: the code is written out only while it is read. */}
-        <TabsContent className="min-h-0 overflow-auto" value="design">
+        <TabsPanel className="min-h-0 overflow-auto" value="design">
           <Inspector />
-        </TabsContent>
-        <TabsContent className="min-h-0 overflow-auto" value="code">
+        </TabsPanel>
+        <TabsPanel className="min-h-0 overflow-auto" value="code">
           <CodePanel />
-        </TabsContent>
-        <TabsContent className="min-h-0 overflow-auto" value="presentation">
+        </TabsPanel>
+        <TabsPanel className="min-h-0 overflow-auto" value="presentation">
           <PresentationInspector />
-        </TabsContent>
+        </TabsPanel>
       </Tabs>
       {handle}
     </aside>
@@ -690,9 +688,6 @@ const RightColumn = ({
  */
 const SettingsDialog = () => {
   const open = useProject((s) => s.settingsOpen);
-  // The focus starts on the dialog itself, so nothing is ringed at rest; Tab then lands on the
-  // section shown, the one section the sidebar lets Tab reach.
-  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -704,8 +699,9 @@ const SettingsDialog = () => {
     >
       <DialogContent
         className="flex h-[min(100%-4rem,46rem)] w-[min(100%-4rem,60rem)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
-        initialFocus={popup}
-        ref={popup}
+        // Nothing is ringed at rest; Tab then lands on the section shown, the one section the
+        // sidebar lets Tab reach.
+        initialFocus="content"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>
@@ -718,7 +714,6 @@ const SettingsDialog = () => {
 };
 
 export const App = () => {
-  const theme = useTheme((s) => s.resolved);
   const error = useProject((s) => s.error);
   const configured = useProject((s) => s.info.configured);
   const loaded = useProject((s) => s.loaded);
@@ -954,19 +949,6 @@ export const App = () => {
         <ComponentPicker />
         <ContextMenuHost />
         <WordsLinkPopover />
-        <Toaster
-          closeButton
-          position="bottom-right"
-          theme={theme}
-          toastOptions={{
-            classNames: {
-              description:
-                "whitespace-pre-wrap font-body-small text-muted-foreground!",
-              title: "font-body-medium",
-              toast: "font-body shadow-overlay!",
-            },
-          }}
-        />
       </div>
     </TooltipProvider>
   );

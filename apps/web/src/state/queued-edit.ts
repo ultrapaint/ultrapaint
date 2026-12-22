@@ -4,8 +4,8 @@
  * whole queue meanwhile, so nothing goes half written. One edit per thread at a time.
  */
 import type { PromptAttachment } from "@ultrapaint/contracts/threads";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import {
   type Chip,
   chipKey,

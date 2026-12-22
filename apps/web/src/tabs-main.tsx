@@ -5,6 +5,7 @@
  */
 import { createRoot } from "react-dom/client";
 import { TabStripPage } from "./components/tab-strip.tsx";
+import { OverlayHost } from "./components/ui/overlays.tsx";
 import { followPreferences } from "./state/preferences.ts";
 import { followTheme } from "./state/theme.ts";
 import "./styles.css";
@@ -13,5 +14,8 @@ followTheme();
 followPreferences();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
-  <TabStripPage />
+  <>
+    <TabStripPage />
+    <OverlayHost />
+  </>
 );

@@ -1,5 +1,8 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import {
+  mergeProps,
+  type PartProps,
+  renderElement,
+} from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
@@ -31,21 +34,19 @@ function Badge({
   variant = "default",
   render,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
+}: PartProps<"span"> & VariantProps<typeof badgeVariants>) {
+  return renderElement(
+    "span",
+    mergeProps(
       {
         className: cn(badgeVariants({ variant }), className),
+        "data-slot": "badge",
+        "data-variant": variant,
       },
       props
     ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
-    },
-  });
+    render
+  );
 }
 
 export { Badge, badgeVariants };

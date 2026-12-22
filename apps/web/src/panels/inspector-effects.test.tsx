@@ -568,6 +568,8 @@ describe("the Effects section's blur behind", () => {
   it("is offered by the + until it is shown, beside a shadow, which a box can always add", () => {
     showWith({ box: { shadow: "$shadow-md" } });
     expect(effectsMenu()).toEqual(["Shadow", "Blur behind"]);
+    // The same press closes the menu.
+    press("Add effect");
     showWith({ box: { backdropBlur: "$blur-md", shadow: "$shadow-md" } });
     expect(effectsMenu()).toEqual(["Shadow"]);
   });

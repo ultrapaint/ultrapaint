@@ -20,12 +20,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
@@ -99,8 +99,8 @@ const More = ({ problem }: { problem: Problem }) => {
     return null;
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <IconButton
             className="text-muted-foreground"
@@ -110,33 +110,33 @@ const More = ({ problem }: { problem: Problem }) => {
         }
       >
         <Ellipsis />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-52">
+      </MenuTrigger>
+      <MenuContent align="start" className="w-52">
         {file ? (
-          <DropdownMenuItem onClick={() => showInFile(file)}>
+          <MenuItem onSelect={() => showInFile(file)}>
             <FileCode />
             Show in file
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
-        {file && leave ? <DropdownMenuSeparator /> : null}
+        {file && leave ? <MenuSeparator /> : null}
         {leave ? (
           <>
-            <DropdownMenuItem
-              onClick={() => setIgnored(problem.id, "me", true, present)}
+            <MenuItem
+              onSelect={() => setIgnored(problem.id, "me", true, present)}
             >
               <EyeOff />
               Ignore for me
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => setIgnored(problem.id, "project", true, present)}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => setIgnored(problem.id, "project", true, present)}
             >
               <Users />
               Ignore for the project
-            </DropdownMenuItem>
+            </MenuItem>
           </>
         ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuContent>
+    </Menu>
   );
 };
 
@@ -145,15 +145,15 @@ const More = ({ problem }: { problem: Problem }) => {
  * page's in one undo step.
  */
 const MoveTo = ({ move }: { move: RemovedMember }) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger render={<Button size="sm" variant="secondary" />}>
+  <Menu>
+    <MenuTrigger render={<Button size="sm" variant="secondary" />}>
       Move to…
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="start">
+    </MenuTrigger>
+    <MenuContent align="start">
       {move.to.map((member) => (
-        <DropdownMenuItem
+        <MenuItem
           key={member}
-          onClick={() =>
+          onSelect={() =>
             applyEdits(
               movedTo(move, member),
               `Move ${move.component}'s ${move.member} to ${member}`
@@ -161,10 +161,10 @@ const MoveTo = ({ move }: { move: RemovedMember }) => (
           }
         >
           {member}
-        </DropdownMenuItem>
+        </MenuItem>
       ))}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 );
 
 /** A problem's fix: the Sync's review, its instances moved, or a chat drafted for an agent. */

@@ -14,7 +14,7 @@ type Named =
   | { label?: string; tooltip: string }
   | { label: string; tooltip?: React.ReactNode };
 
-/** Ghost icon Button with an optional shadcn Tooltip; `side` is where the tooltip opens. */
+/** Ghost icon Button with an optional tooltip; `side` is where the tooltip opens. */
 export const IconButton = ({
   label,
   side,

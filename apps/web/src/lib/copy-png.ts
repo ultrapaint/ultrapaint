@@ -5,7 +5,7 @@
  * them. The clipboard's write opens with the click, its picture a promise (`putOnClipboard`); a
  * picture that can't be drawn writes nothing. The toast says the picture's size in pixels.
  */
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { frameOf } from "../canvas/editor-frame.ts";
 import type { Selection } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";

@@ -5,6 +5,7 @@
  * choices the edits land on; and the way out one level, Done or Escape (the `escape` command). It
  * is drawn whatever is selected in the component, and with nothing selected.
  */
+
 import {
   APP_FROM,
   componentOfDoc,
@@ -12,11 +13,8 @@ import {
 import { ChevronRight, Component } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { CutText } from "../components/cut-text.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { instanceCountOf } from "../lib/component-uses.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
@@ -150,30 +148,26 @@ export const MainComponentSection = () => {
       </p>
       {choices.length > 0 ? (
         <Row label="Edits land on">
-          <NativeSelect
+          <OptionSelect
             aria-label="Edits land on"
-            className="w-full"
-            onChange={(e) => {
-              const [property, member] = e.target.value.split("\n");
+            onChange={(choice) => {
+              const [property, member] = choice.split("\n");
               editVariant(
                 property && member !== undefined ? { member, property } : null
               );
             }}
+            options={[
+              { label: "All variants", value: "" },
+              ...choices.flatMap((p) =>
+                (p.members ?? []).map((m) => ({
+                  label: `${p.name}: ${m}`,
+                  value: `${p.name}\n${m}`,
+                }))
+              ),
+            ]}
             size="sm"
             value={current}
-          >
-            <NativeSelectOption value="">All variants</NativeSelectOption>
-            {choices.flatMap((p) =>
-              (p.members ?? []).map((m) => (
-                <NativeSelectOption
-                  key={`${p.name}\n${m}`}
-                  value={`${p.name}\n${m}`}
-                >
-                  {p.name}: {m}
-                </NativeSelectOption>
-              ))
-            )}
-          </NativeSelect>
+          />
         </Row>
       ) : null}
     </section>

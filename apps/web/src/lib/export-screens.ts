@@ -11,7 +11,7 @@ import {
   screensOf,
 } from "@ultrapaint/contracts/screen-export";
 import { plural } from "@ultrapaint/shared/text";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { drawPicture } from "../canvas/specimens.ts";
 import { api } from "../state/connection.ts";
 import { useDesignSystem } from "../state/design-system.ts";

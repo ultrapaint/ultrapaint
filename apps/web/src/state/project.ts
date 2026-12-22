@@ -3,8 +3,8 @@ import type { UndoState } from "@ultrapaint/contracts/edit";
 import type { Canvas, Page, PageList } from "@ultrapaint/contracts/pages";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
 import type { SavedOnChange, Settings } from "@ultrapaint/contracts/settings";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import { keptAsTheyWere } from "../lib/kept-as-they-were.ts";
 import { api } from "./connection.ts";
 import { follow } from "./server-data.ts";
@@ -72,7 +72,7 @@ const projectOpen = () => useProject.getState().info.configured;
 
 const openSourcesSettings = {
   label: "Settings",
-  onClick: () => useProject.getState().openSettings(true, "sources"),
+  onAction: () => useProject.getState().openSettings(true, "sources"),
 };
 
 /**

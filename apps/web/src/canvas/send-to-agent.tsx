@@ -1,17 +1,17 @@
 import type { Comment, CommentReply } from "@ultrapaint/contracts/comments";
 import { isBusy } from "@ultrapaint/contracts/threads";
 import { Bot, MessageSquarePlus, Send } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -44,7 +44,7 @@ export const sendComment = async (
     useAgents.getState().open(thread.id);
   }
   toast.success(`Sent to ${thread.title}`, {
-    action: { label: "Open chat", onClick: () => openChat(thread.id) },
+    action: { label: "Open chat", onAction: () => openChat(thread.id) },
   });
 };
 
@@ -104,11 +104,11 @@ export const SendToAgent = ({
     ? "Send the comment and its replies to an agent"
     : "Send to an agent";
   return (
-    <DropdownMenu>
+    <Menu>
       <Tooltip>
         <TooltipTrigger
           render={
-            <DropdownMenuTrigger
+            <MenuTrigger
               render={
                 <Button
                   aria-label={label}
@@ -124,16 +124,16 @@ export const SendToAgent = ({
         </TooltipTrigger>
         <TooltipContent>Send to an agent</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
+      <MenuContent align="end" className="w-64">
+        <MenuGroup>
+          <MenuGroupLabel>
             {whole
               ? "Send the comment and its replies to"
               : "Send this comment to"}
-          </DropdownMenuLabel>
-          <DropdownMenuItem
+          </MenuGroupLabel>
+          <MenuItem
             disabled={!current || busy}
-            onClick={() =>
+            onSelect={() =>
               current && sendComment(sent, { threadId: current.id }, reply)
             }
           >
@@ -151,18 +151,18 @@ export const SendToAgent = ({
                   : "No chat yet"}
               </span>
             </span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            onClick={() => sendComment(sent, { newThread: true }, reply)}
+          </MenuItem>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuItem
+            onSelect={() => sendComment(sent, { newThread: true }, reply)}
           >
             <Bot />
             New chat
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   );
 };

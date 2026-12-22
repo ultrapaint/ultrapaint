@@ -14,14 +14,14 @@ import {
   Tablet,
 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { OptionSelect } from "../components/option-select.tsx";
 import { viewportPresets } from "../lib/presets.ts";
 import {
@@ -122,11 +122,11 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
   };
   return (
     <Row label="Views">
-      <DropdownMenu>
-        <DropdownMenuTrigger
+      <Menu>
+        <MenuTrigger
           render={
             <button
-              className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-popup-open:border-input-hover"
+              className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-open:border-input-hover"
               type="button"
             />
           }
@@ -135,51 +135,51 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
             {count === 0 ? "None" : `${count} view${count === 1 ? "" : "s"}`}
           </span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Add a view</DropdownMenuLabel>
+        </MenuTrigger>
+        <MenuContent align="end" className="w-56">
+          <MenuGroup>
+            <MenuGroupLabel>Add a view</MenuGroupLabel>
             {DEVICES.map((d) => {
               const Icon = DEVICE_ICON[d.value] ?? Monitor;
               return (
-                <DropdownMenuItem
+                <MenuItem
                   key={d.value}
-                  onClick={() => add(d.size.width, { height: d.size.height })}
+                  onSelect={() => add(d.size.width, { height: d.size.height })}
                 >
                   <Icon />
                   <span className="flex-1">{d.label}</span>
                   <span className="font-body-small text-muted-foreground tabular-nums">
                     {d.size.width}
                   </span>
-                </DropdownMenuItem>
+                </MenuItem>
               );
             })}
-          </DropdownMenuGroup>
+          </MenuGroup>
           {breakpoints.length > 0 ? (
             <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>At a breakpoint</DropdownMenuLabel>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>At a breakpoint</MenuGroupLabel>
                 {breakpoints.map((b) => (
-                  <DropdownMenuItem key={b.name} onClick={() => add(b.min)}>
+                  <MenuItem key={b.name} onSelect={() => add(b.min)}>
                     <span className="flex-1">{b.name}</span>
                     <span className="font-body-small text-muted-foreground tabular-nums">
                       {b.min}
                     </span>
-                  </DropdownMenuItem>
+                  </MenuItem>
                 ))}
-              </DropdownMenuGroup>
+              </MenuGroup>
             </>
           ) : null}
           {themeViews.length > 0 ? (
             <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>In another theme</DropdownMenuLabel>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>In another theme</MenuGroupLabel>
                 {themeViews.map((v) => (
-                  <DropdownMenuItem
+                  <MenuItem
                     key={`${v.theme}:${v.width}`}
-                    onClick={() =>
+                    onSelect={() =>
                       add(v.width, { height: v.height, theme: v.theme })
                     }
                   >
@@ -187,13 +187,13 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
                     <span className="font-body-small text-muted-foreground tabular-nums">
                       {v.width}
                     </span>
-                  </DropdownMenuItem>
+                  </MenuItem>
                 ))}
-              </DropdownMenuGroup>
+              </MenuGroup>
             </>
           ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </MenuContent>
+      </Menu>
     </Row>
   );
 };

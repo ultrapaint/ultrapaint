@@ -14,7 +14,9 @@ vi.mock(
 );
 
 // The toast says what was copied; what was copied is the clipboard's.
-vi.mock("sonner", () => ({ toast: { success: () => undefined } }));
+vi.mock("@/components/ui/toast", () => ({
+  toast: { success: () => undefined },
+}));
 
 const page = (path: string, extra: Partial<Page> = {}): Page => ({
   canvas: "main",

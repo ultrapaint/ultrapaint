@@ -12,8 +12,8 @@ import {
   type HandleMode,
   type Point,
 } from "@ultrapaint/design-document/vector-path";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import {
   applyEdits,
   docOfFrame,

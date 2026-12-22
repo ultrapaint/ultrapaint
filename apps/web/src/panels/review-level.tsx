@@ -3,7 +3,6 @@
  * slider the composer's Review chip opens. Settings › Agents shows the same levels as a segmented
  * control, Custom among them.
  */
-import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import {
   levelOf,
   REVIEW_LEVELS,
@@ -14,13 +13,20 @@ import {
 } from "@ultrapaint/contracts/review";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { ChevronDown } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from "@/components/ui/slider";
 import { cn } from "@/lib/cn";
 import { trayTrigger } from "../components/composer-style.ts";
 import { api } from "../state/connection.ts";
@@ -82,6 +88,10 @@ const LevelLine = ({
   </div>
 );
 
+/** What a stop is read out as. */
+const levelName = (stop: number) =>
+  LEVEL_NAMES[REVIEW_LEVELS[stop] ?? "standard"];
+
 /**
  * Off, Quick, Standard, Thorough on a stepped track: drag, click a stop or its name, or the
  * arrow keys. Custom sits on no stop.
@@ -99,13 +109,13 @@ const LevelSlider = ({
   return (
     <div className="flex flex-col gap-1.5">
       {/* The track runs from the first name's centre to the last's: four equal columns. */}
-      <SliderPrimitive.Root
-        aria-label="Review"
+      <Slider
         className="mx-[12.5%]"
+        format={levelName}
         max={last}
         min={0}
         onValueChange={(value) => {
-          const next = REVIEW_LEVELS[value as number];
+          const next = REVIEW_LEVELS[value];
           if (next && next !== level) {
             onChange(next);
           }
@@ -113,11 +123,9 @@ const LevelSlider = ({
         step={1}
         value={Math.max(at, 0)}
       >
-        <SliderPrimitive.Control className="relative flex h-6 cursor-pointer touch-none items-center">
-          <SliderPrimitive.Track className="relative h-1 w-full rounded-full bg-foreground/15">
-            {at >= 0 ? (
-              <SliderPrimitive.Indicator className="rounded-full bg-primary" />
-            ) : null}
+        <SliderControl>
+          <SliderTrack>
+            {at >= 0 ? <SliderIndicator /> : null}
             {REVIEW_LEVELS.map((name, i) => (
               <span
                 aria-hidden
@@ -130,16 +138,14 @@ const LevelSlider = ({
               />
             ))}
             {at >= 0 ? (
-              <SliderPrimitive.Thumb
-                className="size-4 rounded-full bg-foreground outline-none transition-[box-shadow] duration-100 after:absolute after:-inset-1 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
-                getAriaValueText={(_formatted, value) =>
-                  LEVEL_NAMES[REVIEW_LEVELS[value] ?? "standard"]
-                }
+              <SliderThumb
+                aria-label="Review"
+                className="size-4 transition-[box-shadow] duration-100 after:-inset-1 has-[:focus-visible]:ring-offset-popover"
               />
             ) : null}
-          </SliderPrimitive.Track>
-        </SliderPrimitive.Control>
-      </SliderPrimitive.Root>
+          </SliderTrack>
+        </SliderControl>
+      </Slider>
       {/* Each name centred under its stop. */}
       <div className="grid grid-cols-4">
         {REVIEW_LEVELS.map((name, i) => (
@@ -174,6 +180,16 @@ const useProjectReview = () => useProject((s) => s.settings?.review);
 export const ReviewChip = ({ thread }: { thread: Thread }) => {
   const project = useProjectReview();
   const trigger = useRef<HTMLButtonElement>(null);
+  const composer = useMemo(
+    () => ({
+      getBoundingClientRect: () => {
+        const chip = trigger.current;
+        const stack = chip?.closest("[data-composer-stack]") ?? chip;
+        return stack?.getBoundingClientRect() ?? new DOMRect();
+      },
+    }),
+    []
+  );
   // An implement thread writes the code a design already settled: nothing of it is reviewed here.
   if (thread.purpose === "implement") {
     return null;
@@ -217,9 +233,7 @@ export const ReviewChip = ({ thread }: { thread: Thread }) => {
       {/* Over the whole composer, as wide as it, as its model menu opens above it. */}
       <PopoverContent
         align="start"
-        anchor={() =>
-          trigger.current?.closest("[data-composer-stack]") ?? trigger.current
-        }
+        anchor={composer}
         className="w-(--anchor-width) gap-3 p-3"
         side="top"
       >

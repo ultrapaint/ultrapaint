@@ -16,7 +16,7 @@ vi.mock(
 
 /** What the toasts said. */
 const toasts: string[] = [];
-vi.mock("sonner", () => ({
+vi.mock("@/components/ui/toast", () => ({
   toast: { success: (message: string) => toasts.push(message) },
 }));
 

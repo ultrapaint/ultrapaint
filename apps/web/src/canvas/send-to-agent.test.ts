@@ -10,7 +10,7 @@ import { fakeApi } from "../testing/fake-api.ts";
 import { postComment, sendTaggedReply } from "./send-to-agent.tsx";
 
 const toasts = vi.hoisted(() => [] as string[]);
-vi.mock("sonner", () => ({
+vi.mock("@/components/ui/toast", () => ({
   toast: { success: (message: string) => toasts.push(message) },
 }));
 

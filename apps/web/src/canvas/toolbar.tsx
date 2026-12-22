@@ -42,22 +42,22 @@ import { type MouseEvent as ReactMouseEvent, useEffect } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuShortcut,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
@@ -143,7 +143,7 @@ interface ToolChoice<V extends string> {
  * chevron, against its tool, so it reads as that tool's and not the next one's.
  */
 const TOOL_CARET =
-  "h-9 w-3.5 rounded-md px-0 text-muted-foreground data-popup-open:bg-accent";
+  "h-9 w-3.5 rounded-md px-0 text-muted-foreground data-open:bg-accent";
 
 /**
  * A tool's menu: its choices, the one in use checked at the start of its row, where the keys at
@@ -163,8 +163,8 @@ const ToolMenu = <V extends string>({
   // The items show the keys now: the person's, when they change them.
   useKeybindings((s) => s.overrides);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={label}
@@ -175,32 +175,32 @@ const ToolMenu = <V extends string>({
         }
       >
         <ChevronDown className="size-3!" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
+      </MenuTrigger>
+      <MenuContent
         align="start"
         className="w-48"
         // Closed, it gives the focus to nothing, as a press on the tools takes none
         // (`keepFocusOff`): Space and the tools' keys stay the canvas's.
-        finalFocus={false}
+        finalFocus="none"
         side="top"
       >
-        <DropdownMenuRadioGroup
+        <MenuRadioGroup
           // The group's values are the choices' own.
           onValueChange={(next) => onPick(next as V)}
           value={value}
         >
           {choices.map((c) => (
-            <DropdownMenuRadioItem closeOnClick key={c.value} value={c.value}>
+            <MenuRadioItem closeOnSelect key={c.value} value={c.value}>
               {c.icon}
               {c.label}
               {c.command ? (
-                <DropdownMenuShortcut>{keysOf(c.command)}</DropdownMenuShortcut>
+                <MenuShortcut>{keysOf(c.command)}</MenuShortcut>
               ) : null}
-            </DropdownMenuRadioItem>
+            </MenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 };
 
@@ -338,11 +338,11 @@ const zoomIn = () => zoomBy(1.25);
 const toggleGrid = () => useCanvasGrid.getState().toggle();
 
 const ZoomPresetItem = ({ pct }: { pct: number }) => {
-  const onClick = () => zoomBy(pct / 100 / nextView().zoom);
+  const zoomTo = () => zoomBy(pct / 100 / nextView().zoom);
   return (
-    <DropdownMenuItem className="pl-8" onClick={onClick}>
+    <MenuItem className="pl-8" onSelect={zoomTo}>
       {pct}%
-    </DropdownMenuItem>
+    </MenuItem>
   );
 };
 
@@ -361,15 +361,15 @@ const ZoomMenu = () => {
   // The items show the keys now: the person's, when they change them.
   useKeybindings((s) => s.overrides);
   return (
-    <DropdownMenu>
+    <Menu>
       <Tooltip>
         <TooltipTrigger
           render={
-            <DropdownMenuTrigger
+            <MenuTrigger
               render={
                 <Button
                   aria-label="Zoom"
-                  className="h-9 w-[4.5rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-popup-open:bg-accent"
+                  className="h-9 w-[4.5rem] justify-between gap-0.5 rounded-lg px-2 tabular-nums data-open:bg-accent"
                   variant="ghost"
                 />
               }
@@ -381,47 +381,45 @@ const ZoomMenu = () => {
         </TooltipTrigger>
         <TooltipContent side="top">Zoom</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-52" side="top">
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={zoomIn}>
+      <MenuContent align="end" className="w-52" side="top">
+        <MenuGroup>
+          <MenuItem onSelect={zoomIn}>
             <ZoomIn />
             Zoom in
-            <DropdownMenuShortcut>{keysOf("zoomIn")}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={zoomOut}>
+            <MenuShortcut>{keysOf("zoomIn")}</MenuShortcut>
+          </MenuItem>
+          <MenuItem onSelect={zoomOut}>
             <ZoomOut />
             Zoom out
-            <DropdownMenuShortcut>{keysOf("zoomOut")}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={zoomToFit}>
+            <MenuShortcut>{keysOf("zoomOut")}</MenuShortcut>
+          </MenuItem>
+          <MenuItem onSelect={zoomToFit}>
             <Maximize />
             Zoom to fit
-            <DropdownMenuShortcut>{keysOf("zoomFit")}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={zoomToSelection}>
+            <MenuShortcut>{keysOf("zoomFit")}</MenuShortcut>
+          </MenuItem>
+          <MenuItem onSelect={zoomToSelection}>
             <Scan />
             Zoom to selection
-            <DropdownMenuShortcut>
-              {keysOf("zoomSelection")}
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
+            <MenuShortcut>{keysOf("zoomSelection")}</MenuShortcut>
+          </MenuItem>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuGroup>
           {[50, 100, 200].map((pct) => (
             <ZoomPresetItem key={pct} pct={pct} />
           ))}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={toggleGrid}>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuItem onSelect={toggleGrid}>
             <Grid3x3 />
             {grid ? "Hide grid" : "Show grid"}
-            <DropdownMenuShortcut>{keysOf("grid")}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <MenuShortcut>{keysOf("grid")}</MenuShortcut>
+          </MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   );
 };
 
@@ -437,18 +435,18 @@ const InsertItems = () => {
   // Read as the menu opens: where they go is the selection's at that moment.
   const target = insertTarget();
   return (
-    <DropdownMenuGroup>
+    <MenuGroup>
       {INSERTED_ELEMENTS.map((element) => (
-        <DropdownMenuItem
+        <MenuItem
           disabled={target === null}
           key={element.id}
-          onClick={() => insertElement(element.id)}
+          onSelect={() => insertElement(element.id)}
         >
           {ELEMENT_ICONS[element.id]}
           {element.name}
-        </DropdownMenuItem>
+        </MenuItem>
       ))}
-    </DropdownMenuGroup>
+    </MenuGroup>
   );
 };
 
@@ -469,36 +467,36 @@ const InsertComponents = () => {
         a.name.localeCompare(b.name)
     );
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger disabled={target === null}>
+    <MenuSub>
+      <MenuSubTrigger disabled={target === null}>
         <Component />
         Component
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="max-h-80 w-44 overflow-y-auto">
+      </MenuSubTrigger>
+      <MenuSubContent className="max-h-80 w-44 overflow-y-auto">
         {listed.map((c) => (
-          <DropdownMenuItem
+          <MenuItem
             key={`${c.importFrom}:${c.name}`}
-            onClick={() => insertNode(newInstance(c, makeIdGenerator()))}
+            onSelect={() => insertNode(newInstance(c, makeIdGenerator()))}
           >
             {c.name}
-          </DropdownMenuItem>
+          </MenuItem>
         ))}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+      </MenuSubContent>
+    </MenuSub>
   );
 };
 
 /** The first of the tools (ADR 0016): the elements a design is built of, in a plain menu. */
 const InsertMenu = ({ components = false }: { components?: boolean }) => (
-  <DropdownMenu>
+  <Menu>
     <Tooltip>
       <TooltipTrigger
         render={
-          <DropdownMenuTrigger
+          <MenuTrigger
             render={
               <Button
                 aria-label="Insert"
-                className={cn(TOOL, "data-popup-open:bg-accent")}
+                className={cn(TOOL, "data-open:bg-accent")}
                 size="icon"
                 variant="ghost"
               />
@@ -510,11 +508,11 @@ const InsertMenu = ({ components = false }: { components?: boolean }) => (
       </TooltipTrigger>
       <TooltipContent side="top">Insert</TooltipContent>
     </Tooltip>
-    <DropdownMenuContent align="start" className="w-48" side="top">
+    <MenuContent align="start" className="w-48" side="top">
       <InsertItems />
       {components ? <InsertComponents /> : null}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 );
 
 /**
@@ -555,7 +553,7 @@ const ThemeSwitch = () => {
           <Tooltip key={t.value}>
             <TooltipTrigger
               render={
-                <ToggleGroupItem
+                <Toggle
                   aria-label={t.label}
                   className={cn(
                     TOOL,
@@ -564,7 +562,7 @@ const ThemeSwitch = () => {
                   value={t.value}
                 >
                   {t.icon}
-                </ToggleGroupItem>
+                </Toggle>
               }
             />
             <TooltipContent side="top">{t.label}</TooltipContent>
@@ -619,13 +617,13 @@ const ModeButton = ({ mode }: { mode: ModeTool }) => (
   <Tooltip>
     <TooltipTrigger
       render={
-        <ToggleGroupItem
+        <Toggle
           aria-label={mode.label}
           className={cn(TOOL, PRESSED)}
           value={mode.value}
         >
           {mode.icon}
-        </ToggleGroupItem>
+        </Toggle>
       }
     />
     <TooltipContent side="top">{mode.tooltip}</TooltipContent>
@@ -747,13 +745,13 @@ const EditTools = () => {
           <Tooltip key={t.tool}>
             <TooltipTrigger
               render={
-                <ToggleGroupItem
+                <Toggle
                   aria-label={t.label}
                   className={cn(TOOL, PRESSED)}
                   value={t.tool}
                 >
                   {t.icon}
-                </ToggleGroupItem>
+                </Toggle>
               }
             />
             <TooltipContent side="top">{t.label}</TooltipContent>

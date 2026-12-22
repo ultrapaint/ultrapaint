@@ -5,7 +5,7 @@
  */
 
 import { type FigmaImport, MAX_FIG_BYTES } from "@ultrapaint/contracts/figma";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { serverAddress } from "../platform.ts";
 import { showSetup } from "../state/design-system-setup.ts";
 import { ensureEditable } from "../state/setup.ts";

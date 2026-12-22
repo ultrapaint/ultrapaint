@@ -12,7 +12,7 @@ import { isBusy } from "@ultrapaint/contracts/threads";
 import { isLayerOf } from "@ultrapaint/design-document/instance-layers";
 import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { pageOfLink } from "@ultrapaint/shared/link";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { intersectionOf, unionOf } from "../canvas/boxes.ts";
 import { canvasPoint } from "../canvas/drag.ts";
 import { frameOf } from "../canvas/editor-frame.ts";

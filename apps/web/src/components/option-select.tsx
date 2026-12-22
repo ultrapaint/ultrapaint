@@ -1,10 +1,10 @@
-import type * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   Select,
   SelectContent,
   SelectGroup,
+  SelectGroupLabel,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -17,7 +17,7 @@ export interface SelectOption {
   /** Options with the same group are listed together under its name, in first-seen order. */
   group?: string;
   label: string;
-  preview?: React.ReactNode;
+  preview?: ReactNode;
   value: string;
 }
 
@@ -32,7 +32,7 @@ const groupsOf = (options: readonly SelectOption[]) => {
 };
 
 const Item = ({ option: o }: { option: SelectOption }) => (
-  <SelectItem value={o.value}>
+  <SelectItem label={o.label} value={o.value}>
     {o.preview}
     {o.description ? (
       <span className="flex flex-col">
@@ -47,7 +47,10 @@ const Item = ({ option: o }: { option: SelectOption }) => (
   </SelectItem>
 );
 
-/** Data-driven wrapper around the shadcn Select for flat or grouped option lists. */
+/**
+ * A select drawn from its options, flat or grouped. What else it is given is its trigger's, so a
+ * tooltip can be put on it.
+ */
 export const OptionSelect = ({
   value,
   onChange,
@@ -57,13 +60,11 @@ export const OptionSelect = ({
   className,
   disabled,
   hint,
-  id,
-  "aria-label": ariaLabel,
-}: {
-  /** The select's name where no label points at its `id`. */
-  "aria-label"?: string;
-  /** What a label's `htmlFor` names: the trigger's. */
-  id?: string;
+  ...trigger
+}: Omit<
+  ComponentProps<typeof SelectTrigger>,
+  "children" | "className" | "disabled" | "onChange" | "size" | "value"
+> & {
   value: string | null;
   onChange: (value: string) => void;
   options: readonly SelectOption[];
@@ -82,19 +83,19 @@ export const OptionSelect = ({
   return (
     <Select<string>
       disabled={disabled}
+      // In the list's order, known before the list opens: a letter typed on the closed trigger
+      // finds its option, and the closed lists of a panel stay out of the page.
+      items={groupsOf(options).flatMap(([, items]) => items)}
       onValueChange={onValueChange}
       value={value}
     >
       <SelectTrigger
-        aria-label={ariaLabel}
         className={cn("w-full min-w-0", className)}
-        id={id}
         size={size}
+        {...trigger}
       >
-        <SelectValue className="truncate" placeholder={placeholder}>
-          {(v: string | null) =>
-            options.find((o) => o.value === v)?.label ?? placeholder
-          }
+        <SelectValue className="truncate">
+          {options.find((o) => o.value === value)?.label ?? placeholder}
         </SelectValue>
         {hint ? (
           <CutText className="min-w-0 max-w-[55%] shrink truncate font-body-small text-muted-foreground">
@@ -106,7 +107,7 @@ export const OptionSelect = ({
         {options.some((o) => o.group)
           ? groupsOf(options).map(([name, items]) => (
               <SelectGroup key={name}>
-                {name ? <SelectLabel>{name}</SelectLabel> : null}
+                {name ? <SelectGroupLabel>{name}</SelectGroupLabel> : null}
                 {items.map((o) => (
                   <Item key={o.value} option={o} />
                 ))}

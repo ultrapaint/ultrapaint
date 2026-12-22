@@ -39,16 +39,16 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
@@ -598,11 +598,11 @@ const AttachMenu = ({
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
-      <DropdownMenu>
+      <Menu>
         <Tooltip>
           <TooltipTrigger
             render={
-              <DropdownMenuTrigger
+              <MenuTrigger
                 render={
                   <Button
                     aria-label="Attach"
@@ -618,49 +618,47 @@ const AttachMenu = ({
           </TooltipTrigger>
           <TooltipContent>Attach</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="start" className="w-72" side="top">
+        <MenuContent align="start" className="w-72" side="top">
           {selectedChip || page ? (
             <>
-              <DropdownMenuGroup>
+              <MenuGroup>
                 {selectedChip ? (
-                  <DropdownMenuItem
-                    onClick={() => addChip(threadId, selectedChip)}
-                  >
+                  <MenuItem onSelect={() => addChip(threadId, selectedChip)}>
                     <SquareDashedMousePointer />
                     <span className="truncate">
                       {attachLabel(selectedChip)}
                     </span>
-                  </DropdownMenuItem>
+                  </MenuItem>
                 ) : null}
                 {page ? (
                   <>
-                    <DropdownMenuItem
-                      onClick={() => addChip(threadId, pageChip(page))}
+                    <MenuItem
+                      onSelect={() => addChip(threadId, pageChip(page))}
                     >
                       <AppWindow />
                       <span className="truncate">
                         Attach the page {page.name}
                       </span>
-                    </DropdownMenuItem>
-                    <DropdownMenuCheckboxItem
+                    </MenuItem>
+                    <MenuCheckboxItem
                       checked={attachShot}
                       onCheckedChange={onAttachShot}
                     >
                       <Camera />
                       Attach a screenshot of the page
-                    </DropdownMenuCheckboxItem>
+                    </MenuCheckboxItem>
                   </>
                 ) : null}
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
+              </MenuGroup>
+              <MenuSeparator />
             </>
           ) : null}
-          <DropdownMenuItem onClick={() => picker.current?.click()}>
+          <MenuItem onSelect={() => picker.current?.click()}>
             <FilePlus />
             Attach pictures or files…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </MenuItem>
+        </MenuContent>
+      </Menu>
       <FilesInput
         onFiles={(picked) => attachFiles(threadId, picked)}
         ref={picker}

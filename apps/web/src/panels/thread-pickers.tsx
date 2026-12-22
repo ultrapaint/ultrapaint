@@ -29,18 +29,18 @@ import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { SwitchMark } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
@@ -102,15 +102,15 @@ const SwitchOptionItem = ({
   const onCheckedChange = (next: boolean) =>
     setConfigOption(threadId, option.id, next ? onValue : offValue);
   return (
-    <DropdownMenuCheckboxItem
+    <MenuCheckboxItem
       checked={checked}
-      className="pl-2 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden"
+      className="pl-2 [&>[data-name=menu-item-mark]]:hidden"
       onCheckedChange={onCheckedChange}
     >
       {option.name}
       {/* The item is the control; the system Switch is only drawn in it. */}
       <SwitchMark checked={checked} className="ml-auto" />
-    </DropdownMenuCheckboxItem>
+    </MenuCheckboxItem>
   );
 };
 
@@ -129,20 +129,20 @@ const SelectOptionSub = ({
     setConfigOption(threadId, option.id, value as string);
   const fallback = defaultChoice(option);
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
+    <MenuSub>
+      <MenuSubTrigger>
         <span className="shrink-0">{option.name}</span>
         <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
           {currentName(option)}
         </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="max-h-80 min-w-52">
-        <DropdownMenuRadioGroup
+      </MenuSubTrigger>
+      <MenuSubContent className="max-h-80 min-w-52">
+        <MenuRadioGroup
           onValueChange={onValueChange}
           value={option.currentValue}
         >
           {namedChoices(option).map((o) => (
-            <DropdownMenuRadioItem key={o.value} value={o.value}>
+            <MenuRadioItem key={o.value} value={o.value}>
               <span className="flex min-w-0 flex-1 flex-col py-0.5">
                 <span className="flex items-center gap-2">
                   {o.name}
@@ -154,11 +154,11 @@ const SelectOptionSub = ({
                   </span>
                 ) : null}
               </span>
-            </DropdownMenuRadioItem>
+            </MenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+        </MenuRadioGroup>
+      </MenuSubContent>
+    </MenuSub>
   );
 };
 
@@ -183,23 +183,20 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
     }
   };
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
+    <MenuSub>
+      <MenuSubTrigger>
         <span className="shrink-0">Agent</span>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-body-small text-muted-foreground">
           <AgentIcon agentId={thread.agentId} className="size-3" />
           <span className="truncate">{agent?.name ?? thread.agentId}</span>
         </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="min-w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuRadioGroup
-            onValueChange={onAgentChange}
-            value={thread.agentId}
-          >
+      </MenuSubTrigger>
+      <MenuSubContent className="min-w-52">
+        <MenuGroup>
+          <MenuRadioGroup onValueChange={onAgentChange} value={thread.agentId}>
             {agents.map((a) => (
-              <DropdownMenuRadioItem
-                closeOnClick
+              <MenuRadioItem
+                closeOnSelect
                 disabled={busy}
                 key={a.id}
                 value={a.id}
@@ -211,12 +208,12 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
                     {readiness(machine[a.id])}
                   </span>
                 ) : null}
-              </DropdownMenuRadioItem>
+              </MenuRadioItem>
             ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+          </MenuRadioGroup>
+        </MenuGroup>
+      </MenuSubContent>
+    </MenuSub>
   );
 };
 
@@ -235,24 +232,20 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
       })
       .catch(reportError);
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
+    <MenuSub>
+      <MenuSubTrigger>
         <span className="shrink-0">Permissions</span>
         <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
           {current?.name}
         </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-72">
-        <DropdownMenuRadioGroup
+      </MenuSubTrigger>
+      <MenuSubContent className="w-72">
+        <MenuRadioGroup
           onValueChange={onValueChange}
           value={thread.currentModeId ?? null}
         >
           {modes.map((m) => (
-            <DropdownMenuRadioItem
-              className="items-start"
-              key={m.id}
-              value={m.id}
-            >
+            <MenuRadioItem className="items-start" key={m.id} value={m.id}>
               <span className="flex h-5 items-center">
                 <ModeIcon modeId={m.id} />
               </span>
@@ -264,11 +257,11 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
                   </span>
                 ) : null}
               </span>
-            </DropdownMenuRadioItem>
+            </MenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+        </MenuRadioGroup>
+      </MenuSubContent>
+    </MenuSub>
   );
 };
 
@@ -316,8 +309,8 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
     .join(", ");
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={`Agent and model: ${label}`}
@@ -339,9 +332,9 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
           </span>
         ) : null}
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60" side="top">
-        <DropdownMenuGroup>
+      </MenuTrigger>
+      <MenuContent align="end" className="w-60" side="top">
+        <MenuGroup>
           <AgentSub thread={thread} />
           {model ? (
             <SelectOptionSub option={model} threadId={thread.id} />
@@ -353,11 +346,11 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
           {selects.map((o) => (
             <SelectOptionSub key={o.id} option={o} threadId={thread.id} />
           ))}
-        </DropdownMenuGroup>
+        </MenuGroup>
         {switches.length > 0 && (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
+            <MenuSeparator />
+            <MenuGroup>
               {switches.map(({ option, onValue }) => (
                 <SwitchOptionItem
                   key={option.id}
@@ -366,11 +359,11 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
                   threadId={thread.id}
                 />
               ))}
-            </DropdownMenuGroup>
+            </MenuGroup>
           </>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuContent>
+    </Menu>
   );
 };
 

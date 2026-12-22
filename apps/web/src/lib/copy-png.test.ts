@@ -16,7 +16,7 @@ vi.mock(
 
 /** What the toasts said, the kind of each first, and the description when one was given. */
 const toasts: string[] = [];
-vi.mock("sonner", () => {
+vi.mock("@/components/ui/toast", () => {
   const said =
     (kind: string) => (message: string, more?: { description?: string }) => {
       toasts.push(

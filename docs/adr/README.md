@@ -28,7 +28,7 @@ is in `.agents/skills/up/DECISIONS.md` ("Writing an ADR").
 | [0020](0020-designs-are-checked-and-reviewed-in-their-loop.md) | Designs are checked and reviewed inside their loop, and the findings go to the designer |
 | [0021](0021-anything-has-variations.md) | Anything on the canvas has variations, one in use |
 | [0022](0022-the-design-skill-is-a-core-and-its-references.md) | The design skill is a core and its references, written for any agent |
-| [0023](0023-the-editors-type-and-faces.md) | The editor's type is set by semantic tokens alone, in three faces |
+| [0023](0023-the-editors-type-and-faces.md) | The editor's type is set by semantic tokens alone, in three faces, and its controls are ui-sdk's |
 | [0024](0024-editing-on-the-canvas.md) | The canvas shows the selection, and the inspector edits it |
 | [0025](0025-a-figma-file-is-imported-as-design-documents.md) | A Figma file is imported by fixed rules, and its components are mapped by an agent |
 | [0026](0026-work-lands-through-a-pull-request-from-a-worktree.md) | Work lands through a pull request from a worktree of its own |

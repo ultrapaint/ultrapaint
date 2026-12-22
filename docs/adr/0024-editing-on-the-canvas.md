@@ -85,7 +85,7 @@ by a corner's handle, whose right-click opens the frame's menu as its name's doe
 ## Space held pans, and while it pans the key is the pan's alone
 
 `useSpacePan` takes Space on the window before what has the focus: the press, its repeats and the
-release are prevented, so a focused Base UI toggle, which acts on Space keydown, never clicks
+release are prevented, so a focused control, which acts on Space, never clicks
 itself. Space is not the pan's while typing (`isTyping`, a frame's page included) or while a
 dialog, menu or the settings are open (`windowScopes`). The pan ends on release wherever the
 focus went, and when the window loses the focus or the page is hidden. H picks the Pan tool for
@@ -155,5 +155,7 @@ A group is a palette when `isRamp` finds it (three or more shades, each at a dis
 design-document's `ramp`; groups carry no type of their own. `tokenOptions(…, "color")` marks a
 palette's option with its `shade`, so every colour field gets the grid with no caller change.
 With nothing typed the combobox draws the other colours first, then a row per palette, each shade
-at its place among the eleven `RAMP_STEPS` so a column is one step (`splitPalettes`, Base UI's
-`grid`). The cost: a role group named like a ramp is drawn as a palette.
+at its place among the eleven `RAMP_STEPS` so a column is one step (`splitPalettes`). To the
+combobox the swatches are options one after another, so the field moves its highlight itself: the
+arrows go along a row and by a column (`style-combobox.tsx`). The cost: a role group named like a
+ramp is drawn as a palette.

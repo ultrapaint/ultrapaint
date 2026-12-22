@@ -926,7 +926,8 @@ describe("one part of a variation (ADR 0021)", () => {
       bubbles: true,
       cancelable: true,
     });
-    fields?.querySelector("button")?.dispatchEvent(pressed);
+    // On the fields' own element: a disabled control sends no press of its own.
+    fields?.firstElementChild?.dispatchEvent(pressed);
     expect(pressed.defaultPrevented).toBe(true);
   });
 

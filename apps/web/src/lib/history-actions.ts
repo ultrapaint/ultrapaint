@@ -6,7 +6,7 @@
  */
 import type { HistoryPoint } from "@ultrapaint/contracts/snapshots";
 import { plural } from "@ultrapaint/shared/text";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { promptDialog } from "../components/dialogs.tsx";
 import { api } from "../state/connection.ts";
 import { useEditor } from "../state/editor.ts";
@@ -120,7 +120,7 @@ export const restorePoint = async (point: HistoryPoint) => {
     }
     await api().request("history.restore", { id: point.id });
     toast.success(`Restored to “${pointTitle(point)}”`, {
-      action: { label: "Undo", onClick: () => undoOrRedo(false) },
+      action: { label: "Undo", onAction: () => undoOrRedo(false) },
       ...(pending && {
         description: `Your ${plural(pending.edits, "edit")} since ${time.format(pending.since)} are kept in History.`,
       }),

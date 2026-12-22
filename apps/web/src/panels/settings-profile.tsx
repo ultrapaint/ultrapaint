@@ -7,10 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { useAutosave } from "../lib/autosave.ts";
 import { api } from "../state/connection.ts";

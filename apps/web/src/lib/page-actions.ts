@@ -6,7 +6,7 @@ import { componentTarget } from "@ultrapaint/contracts/implementation";
 import type { Page, ViewportPreset } from "@ultrapaint/contracts/pages";
 import { slugOf } from "@ultrapaint/shared/path";
 import { basePathOf } from "@ultrapaint/shared/route";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 
 import { clearCanvasPicks, useCanvasPicks } from "../state/canvas-picks.ts";

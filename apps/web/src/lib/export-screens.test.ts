@@ -58,7 +58,7 @@ vi.mock("./download.ts", () => ({
 const toasts = vi.hoisted(
   () => [] as { description?: string; kind: string; message: string }[]
 );
-vi.mock("sonner", () => {
+vi.mock("@/components/ui/toast", () => {
   const shown =
     (kind: string) => (message: string, options?: { description?: string }) => {
       toasts.push({ description: options?.description, kind, message });

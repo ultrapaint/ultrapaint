@@ -133,7 +133,10 @@ describe("Changes › the Git tab", () => {
     fakeApi.respond("git.commit", () => ({ sha: "abc" }));
     showGit();
     await vi.waitFor(() => expect(commitButton()).toBeDefined());
-    act(() => commitButton()?.click());
+    await act(async () => {
+      commitButton()?.click();
+      await Promise.resolve();
+    });
     expect(container.textContent).toContain(
       "Write a message to commit 1 change"
     );

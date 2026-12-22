@@ -91,7 +91,9 @@ describe("a menu the tools open", () => {
     ) as HTMLButtonElement;
     act(() => caret.click());
     // The menu lists Select, Pan and Interact: Pan is the one not in use.
-    const [, item] = document.querySelectorAll('[role="menuitemradio"]');
+    const [, item] = document.querySelectorAll<HTMLElement>(
+      '[role="menuitemradio"]'
+    );
     expect(item).not.toBeNull();
     const press = new MouseEvent("mousedown", {
       bubbles: true,
@@ -103,6 +105,7 @@ describe("a menu the tools open", () => {
       key: " ",
     });
     act(() => {
+      item?.focus();
       item?.dispatchEvent(press);
       item?.dispatchEvent(space);
       item?.dispatchEvent(

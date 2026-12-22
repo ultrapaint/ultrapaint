@@ -27,12 +27,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
@@ -311,8 +306,8 @@ const SavedRows = ({
             {start?.name ?? "A removed page"}
           </CutText>
         </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
+        <Menu>
+          <MenuTrigger
             render={
               <IconButton
                 className="text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
@@ -323,14 +318,14 @@ const SavedRows = ({
             }
           >
             <Ellipsis />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onClick={() => askRename(item)}>
+          </MenuTrigger>
+          <MenuContent align="end" className="w-44">
+            <MenuItem onSelect={() => askRename(item)}>
               <Pencil />
               Rename…
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => {
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
                 if (deleteSavedAnimation(animation.id) && open) {
                   toPageCanvas();
                 }
@@ -339,9 +334,9 @@ const SavedRows = ({
             >
               <Trash2 />
               Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </div>
       <ol className="flex flex-col">
         {presses.map((press) => (

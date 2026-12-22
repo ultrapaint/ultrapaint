@@ -22,7 +22,7 @@ import { createContext, useContext } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
-  CollapsibleContent,
+  CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
@@ -207,10 +207,10 @@ const WithoutPictures = ({
         {plural(pages.length, "page")}
         <ChevronRight
           aria-hidden
-          className="size-3.5 shrink-0 transition-transform duration-150 group-data-panel-open/without:rotate-90"
+          className="size-3.5 shrink-0 transition-transform duration-150 group-data-open/without:rotate-90"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent>
+      <CollapsiblePanel>
         <ul className="mt-0.5 flex flex-col font-body-small text-muted-foreground">
           {pages.map((p) => (
             <li key={p.file}>
@@ -218,7 +218,7 @@ const WithoutPictures = ({
             </li>
           ))}
         </ul>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   );
 };
@@ -394,7 +394,7 @@ export const RunCard = ({ plan }: { plan: PlanItem }) => {
         <span className="min-w-0 flex-1 font-body-medium">{review.detail}</span>
         <ChevronRight
           aria-hidden
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-panel-open/run:rotate-90"
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-open/run:rotate-90"
         />
       </CollapsibleTrigger>
       {last.end.unmet.length > 0 ? (
@@ -402,12 +402,12 @@ export const RunCard = ({ plan }: { plan: PlanItem }) => {
           Still short: {last.end.unmet.join("; ")}
         </p>
       ) : null}
-      <CollapsibleContent className="mt-2 border-t pt-2">
+      <CollapsiblePanel className="mt-2 border-t pt-2">
         {list}
         <div className="mt-2 pl-5.5">
           <Rounds rounds={runRounds} />
         </div>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   );
 };

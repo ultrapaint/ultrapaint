@@ -2,13 +2,15 @@
 
 /**
  * A tooltip that costs nothing until it is wanted. The trigger is the element it is given, with
- * a few handlers added; Base UI's tooltip (its root, positioner and popup) is mounted beside it,
- * anchored to it, only once a mouse rests on it or the keyboard focuses it, and goes when the
- * tooltip has closed. It is never mounted around the trigger, so the trigger is never mounted
- * again and keeps its focus. An inspector or a toolbar with a tooltip on each button draws a
- * selection without one of them.
+ * a few handlers added; ui-sdk's tooltip is mounted beside it, anchored to it, only once a mouse
+ * rests on it or the keyboard focuses it, and goes when the tooltip has closed. It is never
+ * mounted around the trigger, so the trigger is never mounted again and keeps its focus. An
+ * inspector or a toolbar with a tooltip on each button draws a selection without one of them.
  */
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import {
+  TooltipContent as ContentPrimitive,
+  Tooltip as TooltipPrimitive,
+} from "@ui-sdk/react/tooltip";
 import {
   cloneElement,
   createContext,
@@ -21,12 +23,15 @@ import {
   useEffect,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
+import { overlayContainer, WINDOW_EDGE } from "./overlay-container.ts";
+import type { Styled } from "./styled.ts";
 
 /** How long a mouse rests on a trigger before its tooltip opens, as the provider says. */
 const DelayContext = createContext(0);
 
-/** How soon after a tooltip closes the next one opens at once, as Base UI's provider has it. */
+/** How soon after a tooltip closes the next one opens at once. */
 const GROUP_TIMEOUT = 400;
 
 /**
@@ -82,7 +87,7 @@ const controlOf = (setShown: Dispatch<SetStateAction<Shown>>) => {
         setShown((s) => ({ ...s, open: false }));
       }
     },
-    // Its exit played: Base UI's parts go until it is wanted again.
+    // Its exit played: ui-sdk's parts go until it is wanted again.
     closed: () => setShown((s) => (s.open ? s : HIDDEN)),
     show: (anchor: HTMLElement, delay: number) => {
       clearTimeout(timer);
@@ -166,7 +171,7 @@ function TooltipTrigger({
   const own = render.props;
   const props: HTMLAttributes<HTMLElement> = {
     onBlur: both(own.onBlur, close),
-    // The keyboard's focus shows it, as Base UI's does; a press's does not.
+    // The keyboard's focus shows it; a press's does not.
     onFocus: both(own.onFocus, (event) => {
       if (event.currentTarget.matches(":focus-visible")) {
         show(event.currentTarget, 0);
@@ -188,30 +193,43 @@ function TooltipTrigger({
   );
 }
 
+/**
+ * Closes the open tooltip on Escape before ui-sdk's own layers hear the key. A tooltip is no layer
+ * the person opened, so the key goes on to what they did open (a dialog, a comment's card, a
+ * selection), which it closes too: ui-sdk would spend the key on the tooltip alone.
+ */
+const useEscape = (open: boolean, close: () => void) => {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) {
+        flushSync(close);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, { capture: true });
+    return () =>
+      document.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, [open, close]);
+};
+
 function TooltipContent({
   className,
   side = "top",
   sideOffset = 4,
-  align = "center",
-  alignOffset = 0,
-  children,
   ...props
-}: TooltipPrimitive.Popup.Props &
-  Pick<
-    TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+}: Styled<typeof ContentPrimitive>) {
   const { close, closed, shown } = useControl("TooltipContent");
+  useEscape(shown.open, close);
   if (!shown.anchor) {
     return null;
   }
   return (
-    <TooltipPrimitive.Root
-      onOpenChange={(open, details) => {
-        // Escape, as Base UI's tooltip hears it. A tooltip is no layer the person opened, so the
-        // key goes on to what they did open (a comment's card, a selection), which it closes too.
+    <TooltipPrimitive
+      container={overlayContainer()}
+      onOpenChange={(open) => {
         if (!open) {
-          details.allowPropagation();
           close();
         }
       }}
@@ -222,28 +240,18 @@ function TooltipContent({
       }}
       open={shown.open}
     >
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Positioner
-          align={align}
-          alignOffset={alignOffset}
-          anchor={shown.anchor}
-          className="isolate z-50"
-          side={side}
-          sideOffset={sideOffset}
-        >
-          <TooltipPrimitive.Popup
-            className={cn(
-              "data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-2 py-1 font-body-small text-background shadow-overlay has-data-[slot=kbd]:pr-1 data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm dark:bg-popover dark:text-popover-foreground dark:ring-1 dark:ring-border",
-              className
-            )}
-            data-slot="tooltip-content"
-            {...props}
-          >
-            {children}
-          </TooltipPrimitive.Popup>
-        </TooltipPrimitive.Positioner>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
+      <ContentPrimitive
+        anchor={shown.anchor}
+        className={cn(
+          "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-2 py-1 font-body-small text-background shadow-overlay transition-none has-data-[slot=kbd]:pr-1 data-closed:animate-out data-open:animate-in **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm dark:bg-popover dark:text-popover-foreground dark:ring-1 dark:ring-border",
+          className
+        )}
+        collisionPadding={WINDOW_EDGE}
+        side={side}
+        sideOffset={sideOffset}
+        {...props}
+      />
+    </TooltipPrimitive>
   );
 }
 

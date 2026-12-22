@@ -76,6 +76,55 @@
         "rules": {
           "performance": {
             "noJsxPropsBind": "off"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@base-ui/**", "sonner"],
+                    "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
+                  },
+                  {
+                    "group": ["@ui-sdk/react", "@ui-sdk/react/**"],
+                    "message": "Only components/ui imports ui-sdk's parts (ADR 0023): use its wrapper, or add one there."
+                  },
+                  {
+                    "group": ["@ui-sdk/core", "@ui-sdk/core/**"],
+                    "message": "@ui-sdk/core is imported in components/ui, canvas, panels and lib only (ADR 0023)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/canvas/**",
+        "apps/web/src/panels/**",
+        "apps/web/src/lib/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@base-ui/**", "sonner"],
+                    "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
+                  },
+                  {
+                    "group": ["@ui-sdk/react", "@ui-sdk/react/**"],
+                    "message": "Only components/ui imports ui-sdk's parts (ADR 0023): use its wrapper, or add one there."
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -86,6 +135,19 @@
         "rules": {
           "a11y": {
             "useSemanticElements": "off"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@base-ui/**", "sonner"],
+                    "message": "The editor's controls run on ui-sdk (ADR 0023): use the wrappers in components/ui."
+                  }
+                ]
+              }
+            }
           }
         }
       }

@@ -5,7 +5,7 @@
  */
 import type { Page } from "@ultrapaint/contracts/pages";
 import { formatNodeRef, type NodeRef } from "@ultrapaint/shared/node-ref";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { ownFrameOf } from "../state/frame-ref.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -42,7 +42,7 @@ const copyLink = async (link: string) => {
   try {
     await writeClipboard(link);
     toast.success("Link copied", {
-      action: { label: "Open", onClick: () => window.open(link, "_blank") },
+      action: { label: "Open", onAction: () => window.open(link, "_blank") },
       description:
         "It opens the editor on it, and an agent finds it by it, in the editor or outside.",
     });

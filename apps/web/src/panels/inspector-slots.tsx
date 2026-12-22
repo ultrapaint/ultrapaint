@@ -19,12 +19,7 @@ import {
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { fillSlots } from "@ultrapaint/design-document/slots";
 import { Plus } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -120,11 +115,11 @@ export const SlotsSection = ({
                   <TooltipContent>Select what fills it</TooltipContent>
                 ) : null}
               </Tooltip>
-              <DropdownMenu>
+              <Menu>
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <DropdownMenuTrigger
+                      <MenuTrigger
                         aria-label={`Add to the ${slot.label.toLowerCase()}`}
                         className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-expanded:bg-accent aria-expanded:text-foreground"
                       />
@@ -136,19 +131,19 @@ export const SlotsSection = ({
                     Add to the {slot.label.toLowerCase()}
                   </TooltipContent>
                 </Tooltip>
-                <DropdownMenuContent align="end">
+                <MenuContent align="end">
                   {ADDITIONS.map((addition) => (
-                    <DropdownMenuItem
+                    <MenuItem
                       key={addition.id}
-                      onClick={() =>
+                      onSelect={() =>
                         addTo(frame, node, slot, addition.id, button)
                       }
                     >
                       {addition.label}
-                    </DropdownMenuItem>
+                    </MenuItem>
                   ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                </MenuContent>
+              </Menu>
             </div>
           </Row>
         );

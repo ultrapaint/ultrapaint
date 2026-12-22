@@ -3,8 +3,8 @@ import "../testing/fake-browser.ts";
 import type { Thread, ThreadItem } from "@ultrapaint/contracts/threads";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/components/ui/toast";
 import { markUnread, useAgents } from "../state/agents.ts";
 import { CLOSED_AT_FIRST, useChatListFolds } from "../state/chat-list-folds.ts";
 import { useChatRename } from "../state/chat-rename.ts";
@@ -15,8 +15,8 @@ import { followServer } from "../state/server-data.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { ThreadList } from "./chat-list.tsx";
 
-vi.mock("sonner", async (original) => ({
-  ...(await original<typeof import("sonner")>()),
+vi.mock("@/components/ui/toast", async (original) => ({
+  ...(await original<typeof import("@/components/ui/toast")>()),
   toast: vi.fn(),
 }));
 
@@ -263,9 +263,9 @@ describe("the chat list's actions (ADR 0019)", () => {
     expect(useDrafts.getState().byThread.t1).toBeUndefined();
     const [message, options] = vi.mocked(toast).mock.calls[0] ?? [];
     expect(message).toBe("Draft discarded");
-    const undo = (options as unknown as { action: { onClick: () => void } })
+    const undo = (options as unknown as { action: { onAction: () => void } })
       .action;
-    act(() => undo.onClick());
+    act(() => undo.onAction());
     expect(useDrafts.getState().byThread.t1).toBe("Also check the");
   });
 
@@ -275,9 +275,9 @@ describe("the chat list's actions (ADR 0019)", () => {
     await act(async () => button("Discard draft")?.click());
     act(() => useDrafts.setState({ byThread: { t1: "Something else" } }));
     const [, options] = vi.mocked(toast).mock.calls[0] ?? [];
-    const undo = (options as unknown as { action: { onClick: () => void } })
+    const undo = (options as unknown as { action: { onAction: () => void } })
       .action;
-    act(() => undo.onClick());
+    act(() => undo.onAction());
     expect(useDrafts.getState().byThread.t1).toBe("Something else");
   });
 

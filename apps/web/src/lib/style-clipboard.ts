@@ -13,8 +13,8 @@ import {
   styleOf,
 } from "@ultrapaint/design-document/style-fields";
 import { nodeLabel } from "@ultrapaint/design-document/tree";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import { nodeIn, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { asDrawnIn, editedFrameOf, inspected } from "../state/selection.ts";

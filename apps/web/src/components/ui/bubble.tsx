@@ -1,5 +1,8 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import {
+  mergeProps,
+  type PartProps,
+  renderElement,
+} from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import { cn } from "@/lib/cn";
@@ -61,27 +64,21 @@ function Bubble({
   );
 }
 
-function BubbleContent({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"div">) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
+function BubbleContent({ className, render, ...props }: PartProps<"div">) {
+  return renderElement(
+    "div",
+    mergeProps(
       {
         className: cn(
           "wrap-break-word w-fit min-w-0 max-w-full overflow-hidden rounded-lg border border-transparent px-2.5 py-1.5 font-body group-data-[align=end]/bubble:self-end [button,a]:outline-none [button,a]:transition-colors [button,a]:focus-visible:border-ring [button,a]:focus-visible:ring-2 [button,a]:focus-visible:ring-ring/25 [button]:text-left",
           className
         ),
+        "data-slot": "bubble-content",
       },
       props
     ),
-    render,
-    state: {
-      slot: "bubble-content",
-    },
-  });
+    render
+  );
 }
 
 const bubbleReactionsVariants = cva(

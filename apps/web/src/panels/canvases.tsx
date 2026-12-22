@@ -299,14 +299,14 @@ const CanvasPickerPopover = ({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        className="group mx-2 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-md bg-foreground/5 px-2 text-left outline-none ring-1 ring-border transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-foreground/8"
+        className="group mx-2 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-md bg-foreground/5 px-2 text-left outline-none ring-1 ring-border transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring/25 data-open:bg-foreground/8"
         title="Canvases"
       >
         <Frame className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-body-medium">
           {canvases.find((c) => c.id === current)?.name ?? "No canvas"}
         </span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-180" />
       </PopoverTrigger>
       <PopoverContent
         align="start"

@@ -1,22 +1,30 @@
 "use client";
 
-import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
+import {
+  TabsList as ListPrimitive,
+  TabsPanel as PanelPrimitive,
+  TabsTab as TabPrimitive,
+  Tabs as TabsPrimitive,
+} from "@ui-sdk/react/tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
+import type { Styled } from "./styled.ts";
 
+/** The arrow keys move along the tabs; Enter or Space opens one, as `activation` says. */
 function Tabs({
+  activation = "manual",
   className,
   orientation = "horizontal",
   ...props
-}: TabsPrimitive.Root.Props) {
+}: Styled<typeof TabsPrimitive>) {
   return (
-    <TabsPrimitive.Root
+    <TabsPrimitive
+      activation={activation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
         className
       )}
-      data-orientation={orientation}
-      data-slot="tabs"
+      orientation={orientation}
       {...props}
     />
   );
@@ -41,41 +49,38 @@ function TabsList({
   className,
   variant = "default",
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: Styled<typeof ListPrimitive> & VariantProps<typeof tabsListVariants>) {
   return (
-    <TabsPrimitive.List
+    <ListPrimitive
       className={cn(tabsListVariants({ variant }), className)}
-      data-slot="tabs-list"
       data-variant={variant}
       {...props}
     />
   );
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+function TabsTab({ className, ...props }: Styled<typeof TabPrimitive>) {
   return (
-    <TabsPrimitive.Tab
+    <TabPrimitive
       className={cn(
         "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 py-0.5 font-control text-muted-foreground transition-[color,background-color,border-color,box-shadow,opacity] hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:py-[calc(--spacing(1.25))] [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        "data-active:bg-background data-active:text-foreground dark:data-active:bg-foreground/13",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-horizontal/tabs:after:bottom-[-7px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
+        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-selected:bg-transparent dark:group-data-[variant=line]/tabs-list:data-selected:border-transparent dark:group-data-[variant=line]/tabs-list:data-selected:bg-transparent",
+        "data-selected:bg-background data-selected:text-foreground dark:data-selected:bg-foreground/13",
+        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-horizontal/tabs:after:bottom-[-7px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-selected:after:opacity-100",
         className
       )}
-      data-slot="tabs-trigger"
       {...props}
     />
   );
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+function TabsPanel({ className, ...props }: Styled<typeof PanelPrimitive>) {
   return (
-    <TabsPrimitive.Panel
+    <PanelPrimitive
       className={cn("flex-1 font-body outline-none", className)}
-      data-slot="tabs-content"
       {...props}
     />
   );
 }
 
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants };
+export { Tabs, TabsList, TabsPanel, TabsTab, tabsListVariants };

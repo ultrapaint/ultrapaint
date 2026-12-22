@@ -5,7 +5,7 @@
  * are applied. Offered by the first-run setup and by the Sync view.
  */
 import { defaultSettings, type Settings } from "@ultrapaint/contracts/settings";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { promptDialog } from "../components/dialogs.tsx";
 import { api } from "../state/connection.ts";
 import { save } from "./settings-actions.ts";

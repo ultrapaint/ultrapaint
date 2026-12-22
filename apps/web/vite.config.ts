@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 const serverPort = Number(process.env.ULTRAPAINT_PORT ?? 4770);
 const webPort = Number(process.env.ULTRAPAINT_WEB_PORT ?? 4771);
@@ -68,4 +68,5 @@ export default defineConfig({
       ],
     },
   },
+  test: { setupFiles: ["./src/testing/ui-sdk.ts"] },
 });

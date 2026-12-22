@@ -8,8 +8,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { IconButton } from "../components/icon-button.tsx";
 import { platform, type ShellFolders } from "../platform.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -68,7 +67,6 @@ export const FoldersGroup = () => {
   const served = useProject((s) => s.info.folders);
   const shell = platform().folders;
   const [current, setCurrent] = useState<ShellFolders | null>(null);
-  const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<{
     message: string;
     row: RowId;
@@ -109,9 +107,8 @@ export const FoldersGroup = () => {
       return;
     }
     setProblem(null);
-    setMoving(true);
     // Moved with a project open, its server starts again and the editor comes back here.
-    shell
+    return shell
       .moveUser()
       .then((outcome) => {
         if (outcome.problem) {
@@ -127,8 +124,7 @@ export const FoldersGroup = () => {
           message: `Couldn’t move your folder (${messageOf(error)}). Try again.`,
           row: "user",
         })
-      )
-      .finally(() => setMoving(false));
+      );
   };
 
   const changeNewProjects = () => {
@@ -177,9 +173,12 @@ export const FoldersGroup = () => {
                 <Button onClick={() => open("user", user)} variant="outline">
                   Open
                 </Button>
-                <Button disabled={moving} onClick={move} variant="outline">
-                  {moving ? <Spinner /> : null}
-                  {moving ? "Moving…" : "Move…"}
+                <Button
+                  onClick={move}
+                  pendingAnnouncement="Moving"
+                  variant="outline"
+                >
+                  <ButtonLabel pending="Moving…">Move…</ButtonLabel>
                 </Button>
               </>
             ) : (

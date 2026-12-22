@@ -2,6 +2,7 @@
  * A component's behaviour notes (ADR 0017), on its board's inspector, a system component's and an
  * app component's alike.
  */
+
 import {
   type ComponentFile,
   ROOT_SLOT,
@@ -10,11 +11,8 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { IconButton } from "../components/icon-button.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { changeFile } from "../state/components.ts";
 
 /**
@@ -89,19 +87,16 @@ export const Notes = ({
       )}
       {/* The part a note is about on a line of its own, so that neither it nor the note is cut. */}
       {choices.length > 1 ? (
-        <NativeSelect
+        <OptionSelect
           aria-label="About"
-          className="w-full"
-          onChange={(e) => setSlot(e.target.value)}
+          onChange={setSlot}
+          options={choices.map((s) => ({
+            label: s.label ?? s.name,
+            value: s.name,
+          }))}
           size="sm"
           value={slot}
-        >
-          {choices.map((s) => (
-            <NativeSelectOption key={s.name} value={s.name}>
-              {s.label ?? s.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       ) : null}
       <div className="flex gap-1.5">
         <Input

@@ -10,6 +10,7 @@ import {
   setPlatform,
 } from "../platform.ts";
 import { useProject } from "../state/project.ts";
+import { labelOf } from "../testing/buttons.ts";
 import { FoldersGroup } from "./settings-folders.tsx";
 
 vi.mock(
@@ -52,7 +53,7 @@ const render = async () => {
 };
 
 const button = (name: string) =>
-  [...container.querySelectorAll("button")].find((b) => b.textContent === name);
+  [...container.querySelectorAll("button")].find((b) => labelOf(b) === name);
 
 /** Each row's title. */
 const titles = () =>
@@ -92,7 +93,7 @@ describe("Settings › About › Folders (ADR 0004)", () => {
     expect(container.textContent).toContain("/work/shop/.ultrapaint");
     expect(container.textContent).not.toContain("ULTRAPAINT_USER_DIR");
     const opens = [...container.querySelectorAll("button")].filter(
-      (b) => b.textContent === "Open"
+      (b) => labelOf(b) === "Open"
     );
     expect(opens).toHaveLength(2);
     act(() => {
@@ -120,7 +121,7 @@ describe("Settings › About › Folders (ADR 0004)", () => {
     await render();
     act(() => button("Move…")?.click());
     const moving = button("Moving…");
-    expect(moving?.disabled).toBe(true);
+    expect(moving?.getAttribute("aria-disabled")).toBe("true");
     expect(moving?.querySelector("[data-slot=spinner]")).not.toBeNull();
     await act(async () => {
       answer({

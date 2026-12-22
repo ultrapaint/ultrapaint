@@ -54,8 +54,8 @@ vi.mock(
 
 /** The toasts shown, by their message. */
 const toasts = vi.hoisted(() => [] as string[]);
-vi.mock("sonner", async (original) => {
-  const real = await original<typeof import("sonner")>();
+vi.mock("@/components/ui/toast", async (original) => {
+  const real = await original<typeof import("@/components/ui/toast")>();
   return {
     ...real,
     toast: Object.assign((message: string) => {

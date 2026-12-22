@@ -4,7 +4,7 @@
  * file without asking, the toast's Undo taking it back.
  */
 
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { patternItemId } from "../boards/pattern-boards.ts";
 import { openBoard, useBoard } from "../state/board.ts";
 import { api } from "../state/connection.ts";
@@ -25,7 +25,7 @@ export const deletePattern = async (name: string) => {
     action: {
       label: "Undo",
       // Only while the delete is the step Undo takes: never an edit made after it.
-      onClick: () => {
+      onAction: () => {
         if (useProject.getState().undo.undoLabel === step) {
           undoOrRedo(false);
         } else {

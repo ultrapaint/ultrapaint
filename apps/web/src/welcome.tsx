@@ -27,12 +27,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
@@ -46,7 +46,6 @@ import { IconButton } from "./components/icon-button.tsx";
 import { ImageThumb } from "./components/image-thumb.tsx";
 import { Lockup } from "./components/logo.tsx";
 import { OpeningSplash } from "./components/opening-splash.tsx";
-import { ProjectNoticeToasts } from "./components/project-notice-toasts.tsx";
 import { QuietSelect } from "./components/quiet-select.tsx";
 import {
   canAddRemoteProjects,
@@ -60,6 +59,7 @@ import {
   editOwnConnection,
 } from "./lib/edit-connection.ts";
 import { attachmentOfFile, type FileChip } from "./lib/file-chips.ts";
+import { followProjectNotices } from "./lib/project-notices.ts";
 import { removeFromList } from "./lib/remove-project.ts";
 import {
   firstStartModel,
@@ -532,22 +532,18 @@ const OpenProject = ({ onProblem }: { onProblem: (m: string) => void }) => {
     );
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="sm" variant="outline" />}>
+    <Menu>
+      <MenuTrigger render={<Button size="sm" variant="outline" />}>
         Open project
         <ChevronDown data-icon="inline-end" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={here}>
-            A folder on this computer…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={openRemoteProject}>
-            A folder over SSH…
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuTrigger>
+      <MenuContent align="end" className="w-56">
+        <MenuGroup>
+          <MenuItem onSelect={here}>A folder on this computer…</MenuItem>
+          <MenuItem onSelect={openRemoteProject}>A folder over SSH…</MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   );
 };
 
@@ -584,8 +580,8 @@ const ProjectRow = ({
         />
       ) : null}
     </button>
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={`Actions for ${project.name}`}
@@ -597,17 +593,15 @@ const ProjectRow = ({
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-44">
+      <MenuContent align="end" className="w-44">
         {onEdit ? (
-          <DropdownMenuItem onClick={onEdit}>
-            {editLabel(project)}
-          </DropdownMenuItem>
+          <MenuItem onSelect={onEdit}>{editLabel(project)}</MenuItem>
         ) : null}
-        <DropdownMenuItem disabled={isOpen} onClick={onRemove}>
+        <MenuItem disabled={isOpen} onSelect={onRemove}>
           Remove from list
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   </li>
 );
 
@@ -754,11 +748,14 @@ const WindowTop = () =>
   ) : null;
 
 /** The whole page, as the window's entry draws it (`welcome-main.tsx`) and the tests do. */
-export const WelcomePage = () => (
-  <TooltipProvider delay={300}>
-    <WindowTop />
-    <Welcome />
-    <DialogHost />
-    <ProjectNoticeToasts />
-  </TooltipProvider>
-);
+export const WelcomePage = () => {
+  // The desktop app's notices of its other projects show here too (ADR 0005).
+  useEffect(() => followProjectNotices(), []);
+  return (
+    <TooltipProvider delay={300}>
+      <WindowTop />
+      <Welcome />
+      <DialogHost />
+    </TooltipProvider>
+  );
+};

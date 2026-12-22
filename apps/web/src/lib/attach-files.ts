@@ -6,7 +6,7 @@
  * pictures and `MAX_TEXT_BYTES` of text, so what it sends fits the wire and the agent's context.
  */
 import { TEXT_ATTACHMENT_LIMIT } from "@ultrapaint/contracts/threads";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import {
   type ImageChip,
   imageChip,

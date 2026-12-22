@@ -95,19 +95,20 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-} from "@/components/ui/context-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuShortcut,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+} from "@/components/ui/menu";
 import { keysOf } from "../lib/commands.ts";
 import {
   type MenuAction,
@@ -313,21 +314,9 @@ const pointAnchor = (anchor: MenuAnchor) =>
           DOMRect.fromRect({ height: 0, width: 0, x: anchor.x, y: anchor.y }),
       };
 
-/** An item was picked, as opposed to the menu being dismissed. */
-let chosen = false;
-
-/**
- * A dismissed menu gives the focus back where it was. A picked item decides where it goes: a
- * dialog's field, a comment being written, the text being edited.
- */
-const finalFocus = () => {
-  const back = !chosen;
-  chosen = false;
-  return back;
-};
-
 const choose = (action: MenuAction) => {
-  chosen = true;
+  // Drawn before the menu closes, which reads where the focus goes from what is drawn.
+  flushSync(() => useContextMenu.setState({ chosen: true }));
   runMenuAction(action);
 };
 
@@ -398,35 +387,35 @@ const Entry = ({
       return null;
     case "label":
       return (
-        <ContextMenuGroup>
-          <ContextMenuLabel className="max-w-64 truncate">
+        <MenuGroup>
+          <MenuGroupLabel className="max-w-64 truncate">
             {entry.label}
-          </ContextMenuLabel>
-        </ContextMenuGroup>
+          </MenuGroupLabel>
+        </MenuGroup>
       );
     case "submenu":
       return (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger
+        <MenuSub>
+          <MenuSubTrigger
             disabled={entry.disabled}
             // The primitive styles the attribute whatever its value: absent unless inset.
             inset={inset || undefined}
           >
             {icon ? <Glyph icon={icon} /> : null}
             {entry.label}
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="min-w-40">
+          </MenuSubTrigger>
+          <MenuSubContent alignOffset={4} className="min-w-40">
             <Entries entries={entry.entries} />
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+          </MenuSubContent>
+        </MenuSub>
       );
     default: {
       const keys = entry.command ? keysOf(entry.command) : undefined;
       return (
-        <ContextMenuItem
+        <MenuItem
           disabled={entry.disabled}
           inset={inset || undefined}
-          onClick={() => choose(entry.action)}
+          onSelect={() => choose(entry.action)}
           variant={entry.destructive ? "destructive" : "default"}
         >
           {icon ? <Glyph icon={icon} /> : null}
@@ -437,13 +426,13 @@ const Entry = ({
               <Check />
             </span>
           ) : null}
-          {keys ? <ContextMenuShortcut>{keys}</ContextMenuShortcut> : null}
+          {keys ? <MenuShortcut>{keys}</MenuShortcut> : null}
           {entry.detail ? (
-            <ContextMenuShortcut className="pl-4 tabular-nums">
+            <MenuShortcut className="pl-4 tabular-nums">
               {entry.detail}
-            </ContextMenuShortcut>
+            </MenuShortcut>
           ) : null}
-        </ContextMenuItem>
+        </MenuItem>
       );
     }
   }
@@ -460,7 +449,7 @@ const Entries = ({ entries }: { entries: readonly MenuEntry[] }) => {
   return groups.map((group, g) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: a menu is drawn as it was read, group by group.
     <Fragment key={`group-${g}`}>
-      {g > 0 ? <ContextMenuSeparator /> : null}
+      {g > 0 ? <MenuSeparator /> : null}
       {group.map((entry, i) => (
         <Entry
           entry={entry}
@@ -517,6 +506,7 @@ const useCloseWhenStale = (target: MenuTarget | null, open: boolean) => {
 };
 
 export const ContextMenuHost = () => {
+  const chosen = useContextMenu((s) => s.chosen);
   const open = useContextMenu((s) => s.open);
   const request = useContextMenu((s) => s.request);
   const target = request?.target ?? null;
@@ -529,22 +519,33 @@ export const ContextMenuHost = () => {
     () => (request ? pointAnchor(request.anchor) : null),
     [request]
   );
+  // No trigger of ui-sdk's opens it, so it takes the focus here: its keys are heard at once, and
+  // no item is lit before an arrow asks for one.
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open && request) {
+      content.current?.focus({ preventScroll: true });
+    }
+  }, [open, request]);
   return (
-    <ContextMenu onOpenChange={onOpenChange} open={open && !!entries}>
+    <Menu onOpenChange={onOpenChange} open={open && !!entries}>
       {request && anchor && entries ? (
-        <ContextMenuContent
+        <MenuContent
           align={onElement ? "end" : "start"}
           alignOffset={onElement ? 0 : 4}
           anchor={anchor}
-          className="min-w-52 max-w-80"
-          finalFocus={finalFocus}
+          className="w-auto min-w-52 max-w-80"
+          // A dismissed menu gives the focus back where it was. A picked item decides where it
+          // goes: a dialog's field, a comment being written, the text being edited.
+          finalFocus={chosen ? "none" : "trigger"}
           key={request.id}
+          ref={content}
           side={onElement ? "bottom" : "right"}
           sideOffset={onElement ? 4 : 0}
         >
           <Entries entries={entries} />
-        </ContextMenuContent>
+        </MenuContent>
       ) : null}
-    </ContextMenu>
+    </Menu>
   );
 };

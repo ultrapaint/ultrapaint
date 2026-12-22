@@ -545,7 +545,7 @@ const RepeatRows = ({
             />
           </Row>
           <Row label="">
-            {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is Base UI's button */}
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is a control */}
             <label className="flex items-center gap-2 font-body-small">
               <Checkbox
                 checked={repeat.mirror === true}

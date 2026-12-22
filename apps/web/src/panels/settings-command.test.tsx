@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Platform, setPlatform } from "../platform.ts";
+import { labelOf } from "../testing/buttons.ts";
 import { CommandRow } from "./settings-agents.tsx";
 
 (
@@ -39,7 +40,7 @@ const shell = (dev: boolean, installed: InstalledCommand | null = null) =>
 const render = () => act(async () => root.render(<CommandRow />));
 
 const installButton = () =>
-  [...host.querySelectorAll("button")].find((b) => b.textContent === "Install");
+  [...host.querySelectorAll("button")].find((b) => labelOf(b) === "Install");
 
 afterEach(() => {
   act(() => root.render(null));

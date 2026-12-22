@@ -6,9 +6,9 @@ import type {
 } from "@ultrapaint/contracts/shell-bridge";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Toaster } from "@/components/ui/sonner";
+import { OverlayHost } from "@/components/ui/overlays";
+import { toast } from "@/components/ui/toast";
 import { type Platform, setPlatform } from "../platform.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { WelcomePage } from "../welcome.tsx";
@@ -45,7 +45,7 @@ let stop: (() => void) | null = null;
  * would.
  */
 const page = async (own: string | null) => {
-  // fake clock: the toaster draws a toast on the timer after it is asked for one.
+  // fake clock: `OverlayHost` draws a toast on the timer after it is asked for one.
   vi.useFakeTimers();
   const asked: string[] = [];
   let current: ProjectNotice | null = null;
@@ -83,7 +83,12 @@ const page = async (own: string | null) => {
   const root = createRoot(document.getElementById("root") as HTMLElement);
   mounted = root;
   await act(async () => {
-    root.render(own === null ? <WelcomePage /> : <Toaster />);
+    root.render(
+      <>
+        {own === null ? <WelcomePage /> : null}
+        <OverlayHost />
+      </>
+    );
     await Promise.resolve();
   });
   // The editor follows them from its app (`app.tsx`); Home's page on its own.
@@ -109,7 +114,7 @@ const goToIt = () =>
 afterEach(() => {
   stop?.();
   stop = null;
-  // The toaster keeps its toasts for the next one drawn.
+  // Its toasts outlive an `OverlayHost`: the next one drawn would show them.
   toast.dismiss();
   vi.useRealTimers();
   act(() => mounted?.unmount());

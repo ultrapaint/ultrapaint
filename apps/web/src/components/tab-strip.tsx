@@ -16,14 +16,14 @@ import type { ShellTab } from "@ultrapaint/contracts/shell-bridge";
 import { House, LoaderCircle, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { editConnection, editLabel, editName } from "../lib/edit-connection.ts";
@@ -157,9 +157,9 @@ const RecentItem = ({
 }) => {
   const { projects } = platform();
   return (
-    <DropdownMenuItem
+    <MenuItem
       className="group/recent gap-2 py-1.5"
-      onClick={() => quietly(projects?.open(project.id))}
+      onSelect={() => quietly(projects?.open(project.id))}
     >
       <ProjectIcon
         icon={project.icon}
@@ -199,7 +199,7 @@ const RecentItem = ({
       >
         <X className="size-3.5" />
       </button>
-    </DropdownMenuItem>
+    </MenuItem>
   );
 };
 
@@ -262,7 +262,7 @@ const NewTab = ({
       );
   };
   return (
-    <DropdownMenu
+    <Menu
       onOpenChange={(next) => {
         if (next) {
           setProblem(null);
@@ -271,17 +271,17 @@ const NewTab = ({
       }}
       open={open}
     >
-      <DropdownMenuTrigger
+      <MenuTrigger
         aria-label="Open a project"
-        className="window-no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 data-popup-open:bg-accent data-popup-open:text-foreground"
+        className="window-no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 data-open:bg-accent data-open:text-foreground"
       >
         <Plus className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72">
+      </MenuTrigger>
+      <MenuContent align="start" className="w-72">
         {recent.length > 0 ? (
           <>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Recent</DropdownMenuLabel>
+            <MenuGroup>
+              <MenuGroupLabel>Recent</MenuGroupLabel>
               {recent.map((project) => (
                 <RecentItem
                   key={project.id}
@@ -298,25 +298,23 @@ const NewTab = ({
                   {problem}
                 </p>
               ) : null}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            </MenuGroup>
+            <MenuSeparator />
           </>
         ) : null}
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => quietly(projects?.add())}>
+        <MenuGroup>
+          <MenuItem onSelect={() => quietly(projects?.add())}>
             Open folder…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={openRemoteProject}>
-            Open over SSH…
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+          </MenuItem>
+          <MenuItem onSelect={openRemoteProject}>Open over SSH…</MenuItem>
+        </MenuGroup>
+        <MenuSeparator />
         {/* The start page is where a project is made: Home shows it. */}
-        <DropdownMenuItem onClick={() => quietly(projects?.show(null))}>
+        <MenuItem onSelect={() => quietly(projects?.show(null))}>
           New project…
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 };
 

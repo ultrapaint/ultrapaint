@@ -9,8 +9,8 @@ import {
   type ImplementationItem,
   type ImplementationList,
 } from "@ultrapaint/contracts/implementation";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import { api } from "./connection.ts";
 import { reportError } from "./project.ts";
 import { follow } from "./server-data.ts";

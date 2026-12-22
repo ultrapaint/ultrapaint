@@ -11,7 +11,7 @@
  */
 import type { ProjectNotice } from "@ultrapaint/contracts/shell-bridge";
 import { createElement } from "react";
-import { toast } from "sonner";
+import { type ToastExtras, toast } from "@/components/ui/toast";
 import { platform } from "../platform.ts";
 import { type Notifications, usePreferences } from "../state/preferences.ts";
 
@@ -102,17 +102,21 @@ export const followProjectNotices = () => {
     toast(notice.title, {
       action: {
         label: "Go to it",
-        onClick: () => {
+        onAction: () => {
           // A tab closed meanwhile has nothing to show.
           shell.projects?.show(notice.project).catch(() => undefined);
         },
       },
+      data: { icon: dotOf(notice) } satisfies ToastExtras,
       duration: NOTICE_MS,
-      icon: dotOf(notice),
       id: toastId(notice),
       // Over, it is over in every view: none shows it again, one loaded later included.
-      onAutoClose: () => over(notice),
-      onDismiss: () => over(notice),
+      onDismiss: ({ reason }) => {
+        // Going to it says it to the shell already.
+        if (reason !== "action") {
+          over(notice);
+        }
+      },
     });
   };
   take(source.current());

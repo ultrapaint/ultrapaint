@@ -15,11 +15,7 @@ import {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { findNode, nodeLabel, walk } from "@ultrapaint/design-document/tree";
 import { Component, Plus } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem } from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -71,13 +67,13 @@ const overridesOf = (tree: DesignNode, key: string) => {
 
 /** Adds a property of a kind, from the section's +. */
 const AddProperty = ({ file }: { file: AppComponentFile }) => (
-  <DropdownMenu>
+  <Menu>
     <AddPropertyTrigger />
-    <DropdownMenuContent align="end">
+    <MenuContent align="end">
       {KINDS.map(({ kind, label }) => (
-        <DropdownMenuItem
+        <MenuItem
           key={kind}
-          onClick={() =>
+          onSelect={() =>
             changeFile(file, {
               op: "addProperty",
               property: newProperty(file, kind),
@@ -85,10 +81,10 @@ const AddProperty = ({ file }: { file: AppComponentFile }) => (
           }
         >
           {label}
-        </DropdownMenuItem>
+        </MenuItem>
       ))}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 );
 
 /**

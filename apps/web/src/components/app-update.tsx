@@ -219,7 +219,7 @@ export const UpdateRailItem = () => {
                 aria-label={label}
                 className={cn(
                   RAIL_ITEM,
-                  "text-foreground data-popup-open:bg-foreground/6"
+                  "text-foreground data-open:bg-foreground/6"
                 )}
               />
             }

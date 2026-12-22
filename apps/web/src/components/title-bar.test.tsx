@@ -3,8 +3,8 @@ import "../testing/fake-browser.ts";
 import type { StorageInfo } from "@ultrapaint/contracts/settings";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/components/ui/toast";
 import { useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
@@ -23,7 +23,9 @@ vi.mock(
   "../state/connection.ts",
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/components/ui/toast", () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
+}));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -85,9 +87,9 @@ describe("the first change's save", () => {
     expect(options?.description).toBe(
       "In ultrapaint.config.json. Change them in Settings."
     );
-    const action = options?.action as { label: string; onClick: () => void };
+    const action = options?.action as { label: string; onAction: () => void };
     expect(action.label).toBe("Settings");
-    action.onClick();
+    action.onAction();
     expect(useProject.getState().settingsOpen).toBe(true);
     expect(useProject.getState().settingsSection).toBe("sources");
   });

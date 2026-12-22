@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { frameErrors, frameOf } from "./canvas/editor-frame.ts";
+import { OverlayHost } from "./components/ui/overlays.tsx";
 import { followAgentNotifications } from "./lib/agent-notifications.ts";
 import { openCanvas } from "./lib/canvas-actions.ts";
 import { openLookPage } from "./lib/look-page.ts";
@@ -70,4 +71,9 @@ followPersonPreferences();
 followProjectColorPresets();
 followShellTab();
 
-createRoot(document.getElementById("root") as HTMLElement).render(<App />);
+createRoot(document.getElementById("root") as HTMLElement).render(
+  <>
+    <App />
+    <OverlayHost />
+  </>
+);
