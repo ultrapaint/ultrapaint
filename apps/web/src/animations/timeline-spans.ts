@@ -195,8 +195,12 @@ const createTimelineSpans = (initial: Options) => {
     }
   };
 
+  /** The press that is down, until it is let go. */
+  let pressed: AbortController | null = null;
+
   return {
     destroy: () => {
+      pressed?.abort();
       for (const destroy of destroyers) {
         destroy();
       }
@@ -235,14 +239,29 @@ const createTimelineSpans = (initial: Options) => {
       const edge = edgeOf(draft);
       return { edge, span: dragged(to, edge) };
     },
-    /** A press on a span, or on its end (`data-span-edge`): a drag follows it. */
-    press: (e: PointerEvent<HTMLElement>, id: string) => {
+    /**
+     * A press on a span, or on its end (`data-span-edge`): a drag follows it. `after` runs once it is
+     * let go and what it moved is read, as whatever it opens may move the timeline.
+     */
+    press: (e: PointerEvent<HTMLElement>, id: string, after?: () => void) => {
       release();
       set({ free: e.altKey });
       // What is pressed holds the pointer, and so its cursor, until it is let go.
       const unbind = spans.bindSpan(e.currentTarget, id);
       spans.spanPointerdown(e.nativeEvent, id);
       unbind();
+      if (after) {
+        // The window hears it last: ui-sdk's drag ends in the document.
+        pressed?.abort();
+        const over = new AbortController();
+        pressed = over;
+        const letGo = () => {
+          over.abort();
+          after();
+        };
+        window.addEventListener("pointerup", letGo, over);
+        window.addEventListener("pointercancel", letGo, over);
+      }
     },
     release,
     store,
