@@ -17,15 +17,21 @@ import {
   Stream,
 } from "effect";
 import { makeWriteAtomic } from "../atomic-write.ts";
-import { EventBus } from "../events.ts";
 import { makeStamp } from "../file-stamp.ts";
-import { makeWalk } from "../fs-walk.ts";
 import { componentLookHash, hashContent } from "../hash.ts";
 import { LAYERS_CHUNK, layerMapOf, layerMapText } from "../layer-map.ts";
 import { readPngText, withPngText } from "../png-text.ts";
 import { ComponentService } from "./components.ts";
 import { DesignSystemService } from "./design-system.ts";
-import { DocumentService } from "./documents.ts";
+import {
+  type CompanionsRemoved,
+  companionOf,
+  followDesigns,
+  keepOnly,
+  makeCompanions,
+  makePageReads,
+  PNG_SUFFIX,
+} from "./page-companions.ts";
 import { PagesService } from "./pages.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { pageShown, Screenshots } from "./screenshots.ts";
@@ -34,13 +40,6 @@ import { pageShown, Screenshots } from "./screenshots.ts";
 const KEYWORD = "ultrapaint";
 /** Bumped when what goes into the key, or how a page is drawn, changes: every PNG is redrawn. */
 const DRAWING = "3";
-const PAGE_SUFFIX = ".page.json";
-const PNG_SUFFIX = ".page.png";
-
-/** `orders.page.json` is drawn into `orders.page.png`, beside it. */
-const pngFileOf = (pageFile: string) =>
-  `${pageFile.slice(0, -PAGE_SUFFIX.length)}${PNG_SUFFIX}`;
-
 /** What one pass did. */
 interface PngRefresh {
   readonly drawn: readonly string[];
@@ -64,15 +63,6 @@ const pageRead = ({
 }): PageRead => ({ hash, placed: componentsPlaced(root) });
 
 const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
-
-/** Forgets what was read of whatever is not there any more. */
-const keepOnly = <A>(read: Map<string, A>, there: ReadonlySet<string>) => {
-  for (const key of read.keys()) {
-    if (!there.has(key)) {
-      read.delete(key);
-    }
-  }
-};
 
 /**
  * A PNG of every page beside its file, when the project's `pagePngs` setting says so: a picture
@@ -100,6 +90,10 @@ export class PagePngs extends Context.Service<
   {
     /** Draws the pages whose PNG is missing or out of date, and removes those of pages gone. */
     readonly refresh: Effect.Effect<PngRefresh, ForbiddenPath>;
+    /** Removes every PNG this service wrote: what is asked once the setting is off. */
+    readonly remove: Effect.Effect<CompanionsRemoved, ForbiddenPath>;
+    /** The PNGs this service wrote, whatever the setting says now. */
+    readonly written: Effect.Effect<readonly string[], ForbiddenPath>;
   }
 >()("ultrapaint/server/PagePngs") {
   static readonly layer = Layer.effect(
@@ -109,13 +103,10 @@ export class PagePngs extends Context.Service<
       const path = yield* Path.Path;
       const paths = yield* ProjectPaths;
       const pages = yield* PagesService;
-      const documents = yield* DocumentService;
       const componentFiles = yield* ComponentService;
       const designSystem = yield* DesignSystemService;
       const screenshots = yield* Screenshots;
-      const events = yield* EventBus;
       const writeAtomic = makeWriteAtomic(fs, path);
-      const walk = makeWalk(fs, path);
       const { settings } = paths;
 
       const stampOf = makeStamp(fs);
@@ -124,11 +115,7 @@ export class PagePngs extends Context.Service<
         string,
         { readonly key: string | null; readonly stamp: string }
       >();
-      /** What each page's file was, as it was read when the file had this stamp. */
-      const pagesRead = new Map<
-        string,
-        PageRead & { readonly stamp: string }
-      >();
+      const reads = yield* makePageReads(pageRead);
 
       const keyOf = Effect.fnUntraced(function* (absPng: string) {
         // Stamped before it is read: a write made meanwhile is seen by the next pass.
@@ -145,52 +132,10 @@ export class PagePngs extends Context.Service<
         return key;
       });
 
-      /** The page as its file has it now; none for a file that does not read as a page. */
-      const pageOf = Effect.fnUntraced(function* (page: Page) {
-        const state = yield* Effect.option(documents.get(page.id));
-        // A page that does not read keeps its last picture; the editor reports the page.
-        return Option.isSome(state) && state.value.root?.type === "page"
-          ? Option.some({ hash: state.value.hash, root: state.value.root })
-          : Option.none();
-      });
-
-      /** The page's file, read only when it was written since; null as `pageOf`. */
-      const readOf = Effect.fnUntraced(function* (page: Page) {
-        const stamp = yield* stampOf([yield* paths.resolve(page.file)]);
-        const known = pagesRead.get(page.id);
-        if (known?.stamp === stamp) {
-          return known;
-        }
-        const read = yield* pageOf(page);
-        if (Option.isNone(read)) {
-          pagesRead.delete(page.id);
-          return null;
-        }
-        const now = pageRead(read.value);
-        pagesRead.set(page.id, { ...now, stamp });
-        return now;
-      });
-
-      /** PNGs this service wrote whose page is not there any more. */
-      const removeOrphans = Effect.fnUntraced(function* (
-        wanted: ReadonlySet<string>
-      ) {
-        const designsDir = yield* paths.resolve(settings.designsDir);
-        const found = yield* walk(designsDir, {
-          includeFile: (name) => name.endsWith(PNG_SUFFIX),
-          skipDir: (name) => name.startsWith(".") || name === "node_modules",
-        });
-        keepOnly(keysRead, new Set([...wanted, ...found]));
-        const removed: string[] = [];
-        for (const abs of found) {
-          if (wanted.has(abs) || (yield* keyOf(abs)) === null) {
-            continue;
-          }
-          yield* Effect.ignore(fs.remove(abs), { log: true });
-          removed.push(paths.relative(abs));
-        }
-        return removed;
-      });
+      /** The PNGs this service wrote: those that carry a key. */
+      const pngs = yield* makeCompanions(PNG_SUFFIX, (abs) =>
+        Effect.map(keyOf(abs), (key) => key !== null)
+      );
 
       const refresh = Effect.fn("PagePngs.refresh")(function* () {
         if (!settings.pagePngs) {
@@ -238,7 +183,7 @@ export class PagePngs extends Context.Service<
           page: Page,
           absPng: string
         ) {
-          const read = yield* readOf(page);
+          const read = yield* reads.read(page);
           if (read === null) {
             return null;
           }
@@ -260,7 +205,7 @@ export class PagePngs extends Context.Service<
           }: Effect.Success<ReturnType<typeof drawingOf>>
         ) {
           // Read as it is drawn: the picture and its key are of the same file.
-          const now = yield* pageOf(page);
+          const now = yield* reads.now(page);
           if (Option.isNone(now)) {
             return "kept" as const;
           }
@@ -303,13 +248,18 @@ export class PagePngs extends Context.Service<
           return "drawn" as const;
         });
 
-        keepOnly(pagesRead, new Set(all.map((page) => page.id)));
+        reads.keep(all);
         const wanted = new Set<string>();
         const drawn: string[] = [];
         const stale: string[] = [];
         for (const page of all) {
-          const absPng = yield* paths.resolve(pngFileOf(page.file));
+          const absPng = yield* paths.resolve(
+            companionOf(page.file, PNG_SUFFIX)
+          );
           wanted.add(absPng);
+          if (yield* pngs.isTheirs(absPng)) {
+            continue;
+          }
           const drawing = yield* outdated(page, absPng);
           if (drawing === null) {
             continue;
@@ -320,40 +270,28 @@ export class PagePngs extends Context.Service<
           if (outcome === "stale") {
             stale.push(page.file);
           } else if (outcome === "drawn") {
-            drawn.push(pngFileOf(page.file));
+            drawn.push(companionOf(page.file, PNG_SUFFIX));
           }
         }
-        const removed = yield* removeOrphans(wanted);
+        const { removed, there } = yield* pngs.removeBut(wanted);
+        keepOnly(keysRead, new Set([...wanted, ...there]));
         return { drawn, removed, stale } satisfies PngRefresh;
       });
 
-      const pass = refresh().pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("page PNGs not refreshed", cause)
-        )
-      );
-
       if (settings.pagePngs) {
-        // Whatever can change a picture, and an editor arriving that can draw what is waiting.
-        yield* Stream.mergeAll(
-          [
-            Stream.as(events.subscribe("document"), true),
-            Stream.as(events.subscribe("canvas"), true),
-            Stream.as(events.subscribe("pages"), true),
-            Stream.as(events.subscribe("designSystem"), true),
-            Stream.as(events.subscribe("components"), true),
-            Stream.map(screenshots.editors, (n) => n > 0),
-          ],
-          { concurrency: "unbounded" }
-        ).pipe(
-          Stream.filter((wanted) => wanted),
-          Stream.debounce("1500 millis"),
-          Stream.runForEach(() => pass),
-          Effect.forkScoped
-        );
+        yield* followDesigns({
+          // An editor arriving can draw what is waiting.
+          also: [Stream.filter(screenshots.editors, (n) => n > 0)],
+          name: "page PNGs",
+          pass: refresh(),
+        });
       }
 
-      return PagePngs.of({ refresh: refresh() });
+      return PagePngs.of({
+        refresh: refresh(),
+        remove: pngs.remove,
+        written: pngs.written,
+      });
     })
   );
 }

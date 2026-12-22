@@ -47,6 +47,7 @@ import { ImplementationService } from "./services/implementation.ts";
 import { McpAccess } from "./services/mcp/access.ts";
 import { ReferenceGateway } from "./services/mcp/reference-gateway.ts";
 import { OutsideAgents } from "./services/outside-agents.ts";
+import { PageBriefs } from "./services/page-briefs.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
 import { PagesService } from "./services/pages.ts";
@@ -147,6 +148,7 @@ export const projectLayer = (
   // Figma's import maps a frame's components to the catalogue's.
   Layer.mergeAll(
     PagePngs.layer,
+    PageBriefs.layer,
     DesignTargets.layer,
     FigmaImportService.layer,
     // The pictures agents were given, which a point is read against (ADR 0008).

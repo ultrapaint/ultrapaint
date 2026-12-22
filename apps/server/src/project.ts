@@ -68,6 +68,7 @@ import { GitService } from "./services/git.ts";
 import type { GivenPictures } from "./services/given-pictures.ts";
 import { type History, moveHistory } from "./services/history.ts";
 import type { ImplementationService } from "./services/implementation.ts";
+import type { PageBriefs } from "./services/page-briefs.ts";
 import type { PagePngs } from "./services/page-pngs.ts";
 import { PageVariants } from "./services/page-variants.ts";
 import type { PagesService } from "./services/pages.ts";
@@ -107,6 +108,7 @@ export type ProjectServices =
   | GivenPictures
   | History
   | ImplementationService
+  | PageBriefs
   | PagePngs
   | ProjectImages
   | ProjectStyleSystem

@@ -9,6 +9,7 @@ import { CANVAS_FILE, ROOT_CANVAS } from "@ultrapaint/shared/canvas";
 import { Effect, type FileSystem, Stream } from "effect";
 import { toPosix } from "../hash.ts";
 import { DesignFiles } from "./design-files.ts";
+import { isCompanionFile } from "./page-companions.ts";
 import type { PagesReading } from "./pages-reading.ts";
 
 /** Forks, into the layer's scope, the fibres that follow the designs' changes for the pages. */
@@ -71,7 +72,7 @@ export const watchDesigns = Effect.fnUntraced(function* (
     if (event._tag === "Remove") {
       // What is gone cannot be asked what it was: only a file that is surely no page and
       // no directory of pages is let go.
-      const passing = name.endsWith(".tmp") || name.endsWith(".page.png");
+      const passing = name.endsWith(".tmp") || isCompanionFile(name);
       return (
         listed ||
         !passing ||

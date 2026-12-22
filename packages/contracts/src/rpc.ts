@@ -59,6 +59,8 @@ import {
   CanvasLayout,
   FrameLayout,
   Page,
+  PageCompanion,
+  PageCompanions,
   PageList,
   SavedAnimation,
   UploadAssetInput,
@@ -323,6 +325,17 @@ const requestRpcs = [
   Rpc.make("pages.delete", {
     error: PagesError,
     payload: { ids: Schema.Array(Schema.String) },
+  }),
+  /** The briefs and PNGs the editor has written beside the pages (ADR 0009). */
+  Rpc.make("pages.companions", { error: PagesError, success: PageCompanions }),
+  /**
+   * Removes the briefs, or the PNGs, the editor wrote beside the pages, and no file it did not:
+   * for a setting turned off. Answers with how many went, and how many could not be removed.
+   */
+  Rpc.make("pages.removeCompanions", {
+    error: PagesError,
+    payload: { kind: PageCompanion },
+    success: Schema.Struct({ left: Schema.Number, removed: Schema.Number }),
   }),
   /**
    * The page drawn again in a state (ADR 0017): a copy of it in the file of the state

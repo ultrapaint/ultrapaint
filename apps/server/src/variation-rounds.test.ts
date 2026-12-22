@@ -420,6 +420,11 @@ inProject(
       assert.include(task, "what the thing is for and who uses it");
       assert.include(task, "every text, image, component, link and state");
       assert.include(task, "Do not read the original by any tool or file");
+      // What the editor keeps beside a page shows the original as much as its file does.
+      assert.include(
+        task,
+        "nor the picture (.page.png) and the brief (.page.md)"
+      );
       assert.include(task, "within the design system");
       assert.notInclude(task, "Keep the brand");
     })

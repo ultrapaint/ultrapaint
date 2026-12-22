@@ -52,6 +52,14 @@ export const PageList = Schema.Struct({
 });
 export type PageList = typeof PageList.Type;
 
+/** A file the editor keeps beside each page when a setting says so: its brief, or its PNG. */
+export const PageCompanion = Schema.Literals(["brief", "png"]);
+export type PageCompanion = typeof PageCompanion.Type;
+
+/** How many of each there are, those the editor wrote, whatever the settings say now. */
+export const PageCompanions = Schema.Record(PageCompanion, Schema.Number);
+export type PageCompanions = typeof PageCompanions.Type;
+
 export const ViewportPreset = Schema.Literals([
   "mobile",
   "tablet",
