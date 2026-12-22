@@ -1,0 +1,285 @@
+# Adds two options to every popup's content. `inline`: the popup stays out of the top layer, painted
+# where it renders, and is placed beside its anchor when it has a `boundary`. `boundary`, which
+# `position()` takes too: what a popup stays inside instead of the viewport, an element or a function
+# that returns a rect.
+# Where none is given, nothing changes. Remove this patch, and the one of `@ui-sdk/core`, once
+# ui-sdk ships them (ADR 0015).
+diff --git a/dist/autocomplete.js b/dist/autocomplete.js
+index df3a12e04c1d9656a8bac736cdf8fe92dcb7ddea..ca768a210b0b4f38a1ab7285a20062b0dfe2d2b4 100644
+--- a/dist/autocomplete.js
++++ b/dist/autocomplete.js
+@@ -91,6 +91,8 @@ function AutocompleteContent({
+   anchor,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   render,
+   children,
+   ...props
+@@ -106,7 +108,9 @@ function AutocompleteContent({
+     collisionPadding,
+     arrowPadding,
+     anchor,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const header = useSheetHeader(autocomplete);
+   const viewport = useSheetViewport(autocomplete, render);
+diff --git a/dist/combobox.js b/dist/combobox.js
+index ba1998f5462a42570af878535559bdd43853aedf..6d29f09285912cbbc1f4776a43a4ed6b2344bc46 100644
+--- a/dist/combobox.js
++++ b/dist/combobox.js
+@@ -118,6 +118,8 @@ function ComboboxContent({
+   anchor,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   render,
+   children,
+   ...props
+@@ -133,7 +135,9 @@ function ComboboxContent({
+     collisionPadding,
+     arrowPadding,
+     anchor,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const header = useSheetHeader(combobox);
+   const viewport = useSheetViewport(combobox, render);
+diff --git a/dist/date-picker.js b/dist/date-picker.js
+index 8f37fa61ef84d232a018d799a9219807a699c942..221d28246c0744c7656ba98264f6721ff64075f6 100644
+--- a/dist/date-picker.js
++++ b/dist/date-picker.js
+@@ -231,6 +231,8 @@ function DatePickerContent({
+   finalFocus,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   render,
+   children,
+   ...props
+@@ -246,7 +248,9 @@ function DatePickerContent({
+     arrowPadding,
+     anchor,
+     finalFocus,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const { months } = picker.state;
+   const body = children === void 0 ? /* @__PURE__ */ jsxs(Fragment, { children: [
+diff --git a/dist/drawer.js b/dist/drawer.js
+index a5854a5e78108a7a9c3a8c7ab175c2ea21370036..ea7fef255a2c9a1a47b3568332860f13a00c2d4a 100644
+--- a/dist/drawer.js
++++ b/dist/drawer.js
+@@ -80,6 +80,7 @@ function DrawerContent({
+   initialFocus,
+   finalFocus,
+   keepMounted,
++  inline,
+   container,
+   render,
+   ...props
+@@ -93,7 +94,7 @@ function DrawerContent({
+   const element = usePart(
+     handle,
+     "content",
+-    { initialFocus, finalFocus, keepMounted },
++    { initialFocus, finalFocus, keepMounted, inline },
+     partProps
+   );
+   return element && renderPopup(element, target);
+diff --git a/dist/hover-card.js b/dist/hover-card.js
+index d11581130cb075b28c3d4a88c86ea1c3fd0600d2..3807879b7afa19b93202b3e8eb28fa08baefed31 100644
+--- a/dist/hover-card.js
++++ b/dist/hover-card.js
+@@ -53,6 +53,8 @@ function HoverCardContent({
+   anchor,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   ...props
+ }) {
+   const target = usePopupContainer(useOwnContainer(container, ContainerContext));
+@@ -64,7 +66,9 @@ function HoverCardContent({
+     collisionPadding,
+     arrowPadding,
+     anchor,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const element = usePart(
+     hoverCard,
+diff --git a/dist/menu.js b/dist/menu.js
+index 5562be6367a5ec025f2be9ef3309417a84dc733f..aeb93c6a715e01666829b437fa68056ee6cd5c80 100644
+--- a/dist/menu.js
++++ b/dist/menu.js
+@@ -158,6 +158,8 @@ function MenuContent({
+   finalFocus,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   render,
+   ...props
+ }) {
+@@ -173,7 +175,9 @@ function MenuContent({
+     arrowPadding,
+     anchor,
+     finalFocus,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const nested = menu.state.nested;
+   const viewport = useSheetViewport(menu, render);
+diff --git a/dist/navigation-menu.js b/dist/navigation-menu.js
+index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa352933f0dc 100644
+--- a/dist/navigation-menu.js
++++ b/dist/navigation-menu.js
+@@ -101,6 +101,8 @@ function NavigationMenuContent({
+   keepMounted,
+   hiddenUntilFound,
+   container,
++  inline,
++  boundary,
+   render,
+   ...props
+ }) {
+@@ -116,7 +118,9 @@ function NavigationMenuContent({
+     arrowPadding,
+     anchor,
+     keepMounted,
+-    hiddenUntilFound
++    hiddenUntilFound,
++    inline,
++    boundary
+   };
+   const element = usePart(menu, "content", content, { ...props, render });
+   if (!element) {
+@@ -139,6 +143,8 @@ function NavigationMenuViewport({
+   arrowPadding,
+   anchor,
+   container,
++  inline,
++  boundary,
+   ...props
+ }) {
+   const target = usePopupContainer(useOwnContainer(container, ContainerContext));
+@@ -149,7 +155,9 @@ function NavigationMenuViewport({
+     alignOffset,
+     collisionPadding,
+     arrowPadding,
+-    anchor
++    anchor,
++    inline,
++    boundary
+   };
+   const element = usePart(navigationMenu, "viewport", viewport, props);
+   return element && renderPopup(element, target);
+diff --git a/dist/popover.js b/dist/popover.js
+index 8ead1001ffa1e83245ef455ba0cde20675ec3255..dd9d118625fb183cfbbd0cb1e1535a22307db513 100644
+--- a/dist/popover.js
++++ b/dist/popover.js
+@@ -85,6 +85,7 @@ function PopoverContent({
+   finalFocus,
+   keepMounted,
+   inline,
++  boundary,
+   container,
+   render,
+   ...props
+@@ -101,7 +102,8 @@ function PopoverContent({
+     initialFocus,
+     finalFocus,
+     keepMounted,
+-    inline
++    inline,
++    boundary
+   };
+   const handle = useHandle(popover);
+   const partProps = {
+diff --git a/dist/select.js b/dist/select.js
+index 5697f15b1023222d91c5b0a1d8ea3748f718b399..33169c741d6119b8644e198a33487c1c839197be 100644
+--- a/dist/select.js
++++ b/dist/select.js
+@@ -206,6 +206,8 @@ function SelectContent({
+   finalFocus,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   render,
+   children,
+   ...props
+@@ -224,7 +226,9 @@ function SelectContent({
+     alignItemWithTrigger,
+     initialFocus,
+     finalFocus,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const body = (state) => typeof children === "function" ? children(state) : children ?? (state.items && select.state.items && /* @__PURE__ */ jsx(SelectItems, { items: state.items }));
+   const element = usePart(select, "content", content, {
+diff --git a/dist/tooltip.js b/dist/tooltip.js
+index 4e2a766b29a859785713021e89a620419d3e2c7c..a502d495f91e668e06ee16341706b5d4ff0eea5e 100644
+--- a/dist/tooltip.js
++++ b/dist/tooltip.js
+@@ -55,6 +55,8 @@ function TooltipContent({
+   arrowPadding,
+   anchor,
+   container,
++  inline,
++  boundary,
+   ...props
+ }) {
+   const target = usePopupContainer(useOwnContainer(container, ContainerContext));
+@@ -65,7 +67,9 @@ function TooltipContent({
+     alignOffset,
+     collisionPadding,
+     arrowPadding,
+-    anchor
++    anchor,
++    inline,
++    boundary
+   };
+   const element = usePart(
+     tooltip,
+diff --git a/dist/trigger-menu.js b/dist/trigger-menu.js
+index a56b60a6cf64d00f0ec6417548c21f89a95d0fe1..1eb3d46367e3f53d47950f096baeeeeac5dc6fea 100644
+--- a/dist/trigger-menu.js
++++ b/dist/trigger-menu.js
+@@ -73,6 +73,8 @@ function TriggerMenuContent({
+   anchor,
+   keepMounted,
+   container,
++  inline,
++  boundary,
+   children,
+   ...props
+ }) {
+@@ -86,7 +88,9 @@ function TriggerMenuContent({
+     collisionPadding,
+     arrowPadding,
+     anchor,
+-    keepMounted
++    keepMounted,
++    inline,
++    boundary
+   };
+   const body = children ?? /* @__PURE__ */ jsx(TriggerMenuList, {});
+   const element = usePart(triggerMenuPrimitive, "content", content, {

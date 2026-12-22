@@ -24,6 +24,8 @@ overrides:
   effect: 4.1.7
 
 patchedDependencies:
+  '@ui-sdk/core@0.1.0-beta.26': c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167
+  '@ui-sdk/react@0.1.0-beta.26': 341c2b82ecd5d6acd249a9dd2466649ce368c3592bfaf4e2c4322ce538df093a
   path-bool@1.0.4: a082ca993945abb012d85b8f5a212c3e8afa26875ea9b3f236386e0aca181b4e
 
 importers:
@@ -201,10 +203,10 @@ importers:
         version: 5.3.0
       '@ui-sdk/core':
         specifier: 'catalog:'
-        version: 0.1.0-beta.26
+        version: 0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167)
       '@ui-sdk/react':
         specifier: 'catalog:'
-        version: 0.1.0-beta.26(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 0.1.0-beta.26(patch_hash=341c2b82ecd5d6acd249a9dd2466649ce368c3592bfaf4e2c4322ce538df093a)(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@ultrapaint/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -4813,11 +4815,11 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@ui-sdk/core@0.1.0-beta.26': {}
+  '@ui-sdk/core@0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167)': {}
 
-  '@ui-sdk/react@0.1.0-beta.26(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@ui-sdk/react@0.1.0-beta.26(patch_hash=341c2b82ecd5d6acd249a9dd2466649ce368c3592bfaf4e2c4322ce538df093a)(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@ui-sdk/core': 0.1.0-beta.26
+      '@ui-sdk/core': 0.1.0-beta.26(patch_hash=c2dea954c2034729d7c0f291ee81d6bfb19fd245f83fbb37558194afe8e13167)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:

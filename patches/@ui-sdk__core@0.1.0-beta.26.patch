@@ -1,0 +1,300 @@
+# Adds two options to every popup's content. `inline`: the popup stays out of the top layer, painted
+# where it renders, and is placed beside its anchor when it has a `boundary`. `boundary`, which
+# `position()` takes too: what a popup stays inside instead of the viewport, an element or a function
+# that returns a rect. With one, a popup without the room is never laid over its anchor, and a place
+# that falls on half a pixel always rounds the same way, so a popup in a scaled surface keeps still
+# while the surface moves.
+# Adds one option to every popup's root but the navigation menu's. `hears`: whether an outside press
+# or an Escape is the popup's; one that isn't goes to the layers beneath.
+# Where none is given, nothing changes. Remove this patch, and the one of `@ui-sdk/react`, once
+# ui-sdk ships them (ADR 0015).
+diff --git a/dist/components/date-picker/date-picker-parts.js b/dist/components/date-picker/date-picker-parts.js
+index f5e876ce73e652edd0942ee7adeed47441ec3bb9..92d1d8d6e491ded847cfbbbcfd424086b1ce7023 100644
+--- a/dist/components/date-picker/date-picker-parts.js
++++ b/dist/components/date-picker/date-picker-parts.js
+@@ -289,6 +289,7 @@ var datePickerSlots = (slot) => ({
+       const { internal } = part.api;
+       const release = closeToFields(el);
+       const unbind = internal.presentation.bind(el, {
++        inline: !!internal.contentProps().inline,
+         anchor: () => contentAnchor(
+           el,
+           internal.contentProps().anchor,
+diff --git a/dist/components/drawer/drawer.js b/dist/components/drawer/drawer.js
+index a0c2aec568d06737907858db4026e451dab95016..2a6626c191691e088d1397a1467efe01d376d2db 100644
+--- a/dist/components/drawer/drawer.js
++++ b/dist/components/drawer/drawer.js
+@@ -232,6 +232,7 @@ var drawerPrimitive = /* @__PURE__ */ definePrimitive({
+             }
+             api.internal.attach(el, host, api.internal.backdropElement);
+             const unbind = api.internal.popup.bind(el, {
++              inline: !!api.internal.contentProps().inline,
+               initialFocus: api.internal.initialFocus,
+               chosenFocus: api.internal.chosenFocus,
+               backdrop: api.internal.backdropElement,
+diff --git a/dist/components/menu/menu-parts.js b/dist/components/menu/menu-parts.js
+index 7ebe774e1259c2af9820ed4b85814f454d02aae7..7b19322a5d1eb8cf8de0b1fcff71942af0b658ff 100644
+--- a/dist/components/menu/menu-parts.js
++++ b/dist/components/menu/menu-parts.js
+@@ -478,6 +478,7 @@ var menuSlots = (slot) => ({
+       const observer = new MutationObserver(name);
+       observer.observe(el, { attributeFilter: ["aria-label"] });
+       const unbind = api.internal.presentation.bind(el, {
++        inline: !!props().inline,
+         anchor: () => api.anchor(el, props().anchor),
+         position: () => {
+           const trigger = api.triggerElement();
+diff --git a/dist/components/navigation-menu/navigation-menu-api.js b/dist/components/navigation-menu/navigation-menu-api.js
+index 35188f8482d9141619e23b9a9efd3adda74b77bf..15b8150bed74fbb3363f2afdfc7bd83df2512b3e 100644
+--- a/dist/components/navigation-menu/navigation-menu-api.js
++++ b/dist/components/navigation-menu/navigation-menu-api.js
+@@ -400,6 +400,7 @@ function navigationMenuApiBody(context) {
+   context.onDestroy(viewportSize.disconnect);
+   function placement(el, props, key, part) {
+     return {
++      inline: !!props().inline,
+       anchor: () => contentAnchor(el, props().anchor, () => triggerOf(key ?? shownItem())),
+       // A new orientation moves the side it opens on, like new props.
+       rendered(listener) {
+diff --git a/dist/components/trigger-menu/trigger-menu-parts.js b/dist/components/trigger-menu/trigger-menu-parts.js
+index 1f3863a3c86147fdd88d06cbbc9dee4d137dfbd6..4cf16d97bb435bfea458df0fa6d9da08dc706406 100644
+--- a/dist/components/trigger-menu/trigger-menu-parts.js
++++ b/dist/components/trigger-menu/trigger-menu-parts.js
+@@ -155,6 +155,7 @@ var triggerMenuSlots = (slot) => ({
+         getBoundingClientRect: () => last = internal.anchorRect() ?? last
+       };
+       const unbind = internal.popup.bind(el, {
++        inline: !!internal.contentProps(key).inline,
+         anchor: () => contentAnchor(
+           el,
+           internal.contentProps(key).anchor,
+diff --git a/dist/foundation/lists/listbox-popup.js b/dist/foundation/lists/listbox-popup.js
+index 45d2de4e85fb85dc43112a6a6bcab1c2df2ec2ca..3ee2385d86e91f059e0d4a6cb64daa9b37a22934 100644
+--- a/dist/foundation/lists/listbox-popup.js
++++ b/dist/foundation/lists/listbox-popup.js
+@@ -72,6 +72,7 @@ function bindListContent(el, key, flags, internal, config) {
+   afterBind(() => active && flags.set({ settled: true }));
+   const unloading = internal.loadMore.bind(el);
+   const unbind = internal.presentation.bind(el, {
++    inline: !!internal.contentProps(key).inline,
+     snapPoints: config.snapPoints,
+     anchor: () => contentAnchor(
+       el,
+diff --git a/dist/foundation/platform/layers.d.ts b/dist/foundation/platform/layers.d.ts
+index 8c3a9b1c98597e7ef2f69d96c6ec816b5f234fb3..f88efc2c7ab7f1965922b6f2cebb46eea4fc1943 100644
+--- a/dist/foundation/platform/layers.d.ts
++++ b/dist/foundation/platform/layers.d.ts
+@@ -12,6 +12,7 @@ type Layer = {
+     returnTarget?: (take?: (target: HTMLElement) => boolean, strict?: boolean) => HTMLElement | undefined;
+     onEscape?: (event: KeyboardEvent) => void;
+     takesEscape?: () => boolean;
++    hears?: (event: Event) => boolean;
+     onOutsidePress?: (event: Event) => void;
+     onBlur?: (event: FocusEvent) => void;
+     blocking?: boolean;
+diff --git a/dist/foundation/platform/layers.js b/dist/foundation/platform/layers.js
+index 15161532c8489026612d2ba15c1a7bc7c36e325b..9737e573382ce97f1f8226d4b5a376e80fe05561 100644
+--- a/dist/foundation/platform/layers.js
++++ b/dist/foundation/platform/layers.js
+@@ -192,7 +192,7 @@ function listen(doc, win) {
+     if (inPersistentLayer(target)) {
+       return { dismissed, consume };
+     }
+-    for (const layer of [...realm.stack].reverse()) {
++    for (const layer of realm.stack.filter((each) => each.hears?.(event) !== false).reverse()) {
+       if (layer.active()) {
+         if (insideTree(layer, target, event)) {
+           break;
+@@ -384,16 +384,16 @@ function listenIn(doc) {
+ function documentOf(layer) {
+   return layer.el?.ownerDocument ?? document;
+ }
+-function escapeTarget(doc) {
++function escapeTarget(doc, event) {
+   return active().reverse().find(
+-    (layer) => documentOf(layer) === doc && layer.takesEscape?.() !== false
++    (layer) => documentOf(layer) === doc && layer.takesEscape?.() !== false && !(event && layer.hears?.(event) === false)
+   );
+ }
+ function escapeTop(doc, event, from) {
+   if (event.key !== "Escape" || event.defaultPrevented || isComposing(event)) {
+     return;
+   }
+-  const target = escapeTarget(doc);
++  const target = escapeTarget(doc, event);
+   if (!target?.onEscape || from && target !== from) {
+     return;
+   }
+diff --git a/dist/foundation/platform/position.d.ts b/dist/foundation/platform/position.d.ts
+index cedeea4a1d561c1bcce17f911c255e7a3cb6a85c..fa46fb63428d9462521379858abdc6dce63c36b8 100644
+--- a/dist/foundation/platform/position.d.ts
++++ b/dist/foundation/platform/position.d.ts
+@@ -55,6 +55,8 @@ type PositionProps = {
+      * move. A controller's `open({ anchor })` wins for that open.
+      */
+     anchor?: Anchor | string | null;
++    /** What the popup stays inside instead of the viewport. An `inline` popup is placed only with one. */
++    boundary?: Boundary | null;
+ };
+ /**
+  * Where a popup renders, for the cases the top layer doesn't cover.
+@@ -67,6 +69,10 @@ type PortalProps = {
+      * Nested popups render into it too, unless they set their own.
+      */
+     container?: Element | DocumentFragment | null;
++    /** Keeps the popup out of the top layer: it paints, scales and clips with what it renders in. */
++    inline?: boolean;
++    /** On the root: whether an outside press or an Escape is this popup's. One that isn't goes to the layers beneath. */
++    hears?: (event: Event) => boolean;
+ };
+ declare function anchorRect(anchor: Anchor | Rect): {
+     x: number;
+@@ -101,8 +107,12 @@ type PositionOptions = {
+     arrow?: HTMLElement | null | (() => HTMLElement | null | undefined);
+     /** Space to keep between the arrow and the corners, in pixels. @defaultValue 6 */
+     arrowPadding?: number;
++    /** What it stays inside instead of the viewport. */
++    boundary?: Boundary | null;
+ };
+-type Placement = Required<Omit<PositionOptions, "arrow" | "arrowPadding" | "side">> & {
++/** An element, or a function that returns a rect in the viewport's pixels. Read on every check. */
++type Boundary = Element | (() => Rect);
++type Placement = Required<Omit<PositionOptions, "arrow" | "boundary" | "arrowPadding" | "side">> & {
+     side: PhysicalSide;
+ };
+ type Rect = {
+diff --git a/dist/foundation/platform/position.js b/dist/foundation/platform/position.js
+index f0edfa4010ea03d7b419453057e653ee5bcab969..84b7106653dbf681da9e98ad60bc4963491bf4a4 100644
+--- a/dist/foundation/platform/position.js
++++ b/dist/foundation/platform/position.js
+@@ -119,7 +119,7 @@ function computePlacement(anchor, size, visible, placement) {
+   const padding = options.collisionPadding;
+   const room = available(side, anchor, viewport, options);
+   let inside = false;
+-  if (overflow(side, point, size, viewport, padding) > 0) {
++  if (!options.beside && overflow(side, point, size, viewport, padding) > 0) {
+     if ((side === "top" || side === "bottom") && size.height && (anchor.height >= size.height || options.inside)) {
+       inside = true;
+       point.y = clamp(
+@@ -208,7 +208,11 @@ function createWriter(el) {
+     reset: () => written.clear()
+   };
+ }
+-function visibleViewport() {
++function visibleViewport(boundary) {
++  const within = typeof boundary === "function" ? boundary() : boundary?.getBoundingClientRect();
++  if (within) {
++    return { x: within.x, y: within.y, width: within.width, height: within.height };
++  }
+   const visual = window.visualViewport;
+   return {
+     x: visual?.offsetLeft ?? 0,
+@@ -298,7 +302,7 @@ function position(anchorOrGetter, el, optionsOrGetter = {}, onAnchorHidden) {
+       unwatchRoots = watchShadowRoots(around);
+     }
+     unwatched = !node && "getBoundingClientRect" in anchor;
+-    const viewport = visibleViewport();
++    const viewport = visibleViewport(options.boundary);
+     if (anchoring && (node !== anchoring.anchor || !fillsLayoutViewport(viewport))) {
+       unanchor();
+     }
+@@ -364,6 +368,7 @@ function position(anchorOrGetter, el, optionsOrGetter = {}, onAnchorHidden) {
+     const placement = {
+       ...resolved,
+       inside: insideAt === surroundings,
++      beside: !!options.boundary,
+       sideOffset: resolved.sideOffset * (isVertical(resolved.side) ? scale.y : scale.x),
+       alignOffset: resolved.alignOffset * (isVertical(resolved.side) ? scale.x : scale.y),
+       rtl
+@@ -429,7 +434,8 @@ function position(anchorOrGetter, el, optionsOrGetter = {}, onAnchorHidden) {
+         y: box.y - (parseFloat(style.top) || 0) * scale.y
+       };
+       const ratio = el.ownerDocument.defaultView?.devicePixelRatio || 1;
+-      const snap = (value) => Math.round(value * ratio) / ratio;
++      const settle = options.boundary ? 0.01 : 0;
++      const snap = (value) => Math.round(value * ratio + settle) / ratio;
+       popup.style("left", `${snap((result.x - origin.x) / scale.x)}px`);
+       popup.style("top", `${snap((result.y - origin.y) / scale.y)}px`);
+     }
+diff --git a/dist/foundation/popups/create-popup.d.ts b/dist/foundation/popups/create-popup.d.ts
+index 14ea966d62127f4ee3fc885fabf86bb9e697c5cf..338193ad2992c60f2fd1c36b3591e4b81dbf86b2 100644
+--- a/dist/foundation/popups/create-popup.d.ts
++++ b/dist/foundation/popups/create-popup.d.ts
+@@ -23,6 +23,7 @@ type PopupOptions = {
+     closeDelay?: number;
+     disabled?: boolean;
+     dismissible?: boolean;
++    hears?: (event: Event) => boolean;
+     onDismissAttempt?: (details: never) => void;
+ };
+ /**
+diff --git a/dist/foundation/popups/create-popup.js b/dist/foundation/popups/create-popup.js
+index fe3dd819f4b4967f2f9ceaed760ff2841999aa1f..0eddb29b66c553fdc864e468bdcfa6df038d14bf 100644
+--- a/dist/foundation/popups/create-popup.js
++++ b/dist/foundation/popups/create-popup.js
+@@ -131,6 +131,7 @@ function createPopup(primitiveContext, config) {
+     persistent: () => rules?.persistent?.() ?? [],
+     finalFocus: () => contentProps().finalFocus,
+     takesEscape: rules?.takesEscape,
++    hears: (event) => options().hears?.(event) ?? true,
+     onEscape: (event) => rules?.onEscape ? rules.onEscape(event) : dismiss("escape-key", { event, focus: true }),
+     onShow(layer) {
+       const cleanup = rules?.onShow?.(layer);
+diff --git a/dist/foundation/popups/popup-features.js b/dist/foundation/popups/popup-features.js
+index 12f557b54b773647f7652ceef1ae8c16f8047ebe..73344c2ff4f1251765a9174bb062dbdf474fa053 100644
+--- a/dist/foundation/popups/popup-features.js
++++ b/dist/foundation/popups/popup-features.js
+@@ -56,6 +56,7 @@ function placementOptions(props, defaults, arrow) {
+     sideOffset: props.sideOffset ?? defaults.sideOffset ?? 4,
+     alignOffset: props.alignOffset ?? defaults.alignOffset ?? 0,
+     collisionPadding: props.collisionPadding,
++    boundary: props.boundary,
+     arrow,
+     arrowPadding: props.arrowPadding
+   };
+diff --git a/dist/foundation/popups/popup-slots.js b/dist/foundation/popups/popup-slots.js
+index 4f64e6a7ff7c3409909330393718750652d2ef1d..f602493128fa03bf66de4a56b9af81c269e1dc34 100644
+--- a/dist/foundation/popups/popup-slots.js
++++ b/dist/foundation/popups/popup-slots.js
+@@ -41,7 +41,7 @@ function bindPopupContent(el, internal, key, part) {
+     // What it's placed against: a controller's anchor, the content's, or the trigger.
+     anchor: () => control.anchor() ?? placement?.anchor(el, contentProps().anchor, triggerElement),
+     // Props are read on every check, so a new side applies while open.
+-    position: placement && !inline ? () => placement.options(
++    position: placement ? () => placement.options(
+       contentProps(key),
+       { side: preset.side, align: "center" },
+       element("arrow")
+diff --git a/dist/foundation/popups/popup.d.ts b/dist/foundation/popups/popup.d.ts
+index 76892ea8916f20cf688ef47f2d64bed184e96cf4..bae4a2676c7453c0cfb135e69b7cbf52bfeebf72 100644
+--- a/dist/foundation/popups/popup.d.ts
++++ b/dist/foundation/popups/popup.d.ts
+@@ -214,6 +214,7 @@ declare function createPopupLayer<State extends {
+     onOpenChangeComplete?: (open: boolean, closed?: PopupClose<Reason>) => void;
+     onEscape?: (event: KeyboardEvent) => void;
+     takesEscape?: () => boolean;
++    hears?: (event: Event) => boolean;
+     onShow?: (layer: Layer) => (() => void) | void;
+     persistent?: () => Element[];
+     position?: typeof position;
+diff --git a/dist/foundation/popups/popup.js b/dist/foundation/popups/popup.js
+index 4fbae66ec69806d697870f57b845ab180926e76e..1cba60d61b1b07ff955424d538e6f274a5bbf26e 100644
+--- a/dist/foundation/popups/popup.js
++++ b/dist/foundation/popups/popup.js
+@@ -704,7 +704,7 @@ function createPopupLayer(options) {
+     if (binding || wasHidden) {
+       entering.add(el);
+     }
+-    if (config.position && options.position) {
++    if (config.position && options.position && (!config.inline || config.position().boundary)) {
+       const placement = options.position(
+         () => config.anchor?.() ?? options.trigger(),
+         el,
+@@ -784,6 +784,7 @@ function createPopupLayer(options) {
+         });
+       },
+       takesEscape: options.takesEscape,
++      hears: options.hears,
+       onEscape: escape,
+       onBlur: blur === "never" ? void 0 : blur === "always" ? (event) => options.close("window-blur", { event, focus: false }) : (
+         // A click into an iframe never reaches the page.

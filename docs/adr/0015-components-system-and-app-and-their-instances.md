@@ -26,6 +26,11 @@ measures against the frame (`packages/system-components/src/frame-viewport.ts`),
 backdrop covers its page only. While designing, an overlay is open where the design's `open` says
 and the frame is inert.
 
+A frame's popups need three things ui-sdk does not have yet: to be drawn where they render (`inline`),
+to be kept inside their frame (`boundary`), and to leave the press or the Escape that isn't theirs to
+the popup beneath (`hears`). `patches/@ui-sdk__core@*.patch` and `patches/@ui-sdk__react@*.patch` add
+them, and change nothing where they are not given. They go once ui-sdk has the three.
+
 ## A component is one file in `components/`, of one of two origins
 
 Every component is `components/<Name>.component.json` in the designs directory, in one envelope:
