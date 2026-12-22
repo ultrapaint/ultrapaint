@@ -1,5 +1,5 @@
 /**
- * A colour picked, written the way the value it replaces was (ADR 0013): `#3B82F6` stays a hex,
+ * A colour picked, written the way the value it replaces was (ADR 0023): `#3B82F6` stays a hex,
  * `oklch(62.3% 0.188 259.8)` an `oklch()` with its lightness a percentage. No colour is narrowed
  * to fit: one a notation of sRGB has no room for is written as `oklch()`, and a colour that did
  * not change keeps its text.
@@ -12,7 +12,13 @@ import {
   formatColor,
   isInGamut,
 } from "@ui-sdk/core/color";
-import { parseColor, toOklch } from "@ultrapaint/contracts/token-value";
+import {
+  formatNumber,
+  parseColor,
+  toOklch,
+  toWideRgb,
+  type WideRgbSpace,
+} from "@ultrapaint/contracts/token-value";
 
 export type { Color } from "@ui-sdk/core/color";
 
@@ -44,6 +50,12 @@ const FORMATS: Partial<Record<string, ColorFormat>> = {
   "xyz-d50": "xyz-d50",
   "xyz-d65": "xyz-d65",
 };
+/** The wide RGB spaces ui-sdk does not write. */
+const WIDE_SPACES: readonly WideRgbSpace[] = [
+  "a98-rgb",
+  "prophoto-rgb",
+  "rec2020",
+];
 const SRGB_FORMATS: readonly ColorFormat[] = ["hex", "srgb", "hsl", "hwb"];
 /** Fewer digits where a value is a byte or a percentage: `rgb(59 130 246)`, `hsl(217.2 91.2% 59.8%)`. */
 const PRECISION: Partial<Record<ColorFormat, number>> = {
@@ -52,14 +64,27 @@ const PRECISION: Partial<Record<ColorFormat, number>> = {
   srgb: 3,
 };
 
+const nameOf = (like: string) => like.toLowerCase().replace(NAME_RE, "$1");
+
 /** The notation a value is in: hex where it is a name, or no colour. */
 const formatOf = (like: string): ColorFormat => {
   if (HEX_RE.test(like) || !parseColor(like)) {
     return "hex";
   }
-  const name = like.toLowerCase().replace(NAME_RE, "$1");
-  // The wide spaces nothing here writes are given as the one that holds any colour.
-  return FORMATS[name] ?? (like.includes("(") ? "oklch" : "hex");
+  // The wide spaces, which `inWideSpace` writes, hold any colour as `oklch()` does.
+  return FORMATS[nameOf(like)] ?? (like.includes("(") ? "oklch" : "hex");
+};
+
+/** `color` in the wide RGB space `like` is in; null when it is in none of them. */
+const inWideSpace = (color: Color, like: string): string | null => {
+  const space = WIDE_SPACES.find((s) => s === nameOf(like));
+  const xyz = space && parseColor(formatColor(color, "xyz-d65"));
+  if (!xyz) {
+    return null;
+  }
+  const channels = toWideRgb(space, xyz).map((n) => formatNumber(n, 5));
+  const alpha = color.alpha < 1 ? ` / ${formatNumber(color.alpha)}` : "";
+  return `color(${space} ${channels.join(" ")}${alpha})`;
 };
 
 const percent = (n: string, of: number) =>
@@ -104,6 +129,10 @@ export const writtenLike = (color: Color, like: string | undefined): string => {
     colorDistance(before, color) < SAME
   ) {
     return text;
+  }
+  const wide = inWideSpace(color, text);
+  if (wide) {
+    return wide;
   }
   const format = formatOf(text);
   if (SRGB_FORMATS.includes(format) && !isInGamut(color, "srgb")) {

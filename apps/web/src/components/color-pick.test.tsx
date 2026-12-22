@@ -67,6 +67,7 @@ afterEach(async () => {
   act(() => root.render(null));
   await settled();
   useDesignSystem.setState(initialDesignSystem, true);
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -114,6 +115,41 @@ const thumbs = () => [
     "[data-slot=popover-content] [role=slider]"
   ),
 ];
+
+/** The pointer on the hue's slider, 200 pixels long, or let go of it. */
+const drag = async (type: string, x: number) => {
+  const slider = thumbs()[1]?.closest<HTMLElement>(
+    "[data-slot=color-picker-slider]"
+  );
+  if (!slider) {
+    throw new Error("no hue to drag");
+  }
+  slider.getBoundingClientRect = () => new DOMRect(0, 0, 200, 12);
+  act(() => {
+    (type === "pointerdown" ? slider : document).dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        buttons: type === "pointerup" ? 0 : 1,
+        cancelable: true,
+        clientX: x,
+        isPrimary: true,
+        pointerId: 1,
+        pointerType: "mouse",
+      })
+    );
+  });
+  await settled();
+};
+
+const eyeDropper = () => {
+  const button = document.querySelector<HTMLElement>(
+    "[data-slot=color-picker-eye-dropper]"
+  );
+  if (!button) {
+    throw new Error("no eyedropper");
+  }
+  return button;
+};
 
 /** The picker open over a value of its own, and all it said of it. */
 const open = async (
@@ -202,6 +238,49 @@ describe("the picker of a colour field", () => {
     await key(hue, "keyup", "ArrowLeft");
     expect(said.at(-1)).toEqual(["cancel", "oklch(0.6 0.1 30)"]);
     expect(said.some(([what]) => what === "set")).toBe(false);
+  });
+
+  it("draws a slider dragged, and sets the colour once, when it is let go", async () => {
+    const { said, set } = await open("oklch(0.6 0.1 30)");
+    await drag("pointerdown", 50);
+    await drag("pointermove", 100);
+    expect(said.map(([what]) => what)).toEqual(["preview", "preview"]);
+    expect(set()).toEqual([]);
+    await drag("pointerup", 100);
+    expect(set()).toEqual([said[1]?.[1]]);
+  });
+
+  it("puts the colour back when a drag is interrupted", async () => {
+    const { said, set } = await open("oklch(0.6 0.1 30)");
+    await drag("pointerdown", 50);
+    await drag("pointercancel", 50);
+    expect(said.at(-1)).toEqual(["cancel", "oklch(0.6 0.1 30)"]);
+    expect(set()).toEqual([]);
+  });
+
+  it("puts the colour back when the picker closes in the middle of a drag", async () => {
+    const { said, set } = await open("oklch(0.6 0.1 30)");
+    await drag("pointerdown", 50);
+    act(() => root.render(null));
+    expect(said.at(-1)).toEqual(["cancel", "oklch(0.6 0.1 30)"]);
+    expect(set()).toEqual([]);
+  });
+
+  it("takes a colour of the screen, where the browser can", async () => {
+    vi.stubGlobal(
+      "EyeDropper",
+      class {
+        open = () => Promise.resolve({ sRGBHex: "#ff0000" });
+      }
+    );
+    const { set } = await open("#3b82f6");
+    await press(eyeDropper());
+    expect(set()).toEqual(["#ff0000"]);
+  });
+
+  it("takes none of the screen where the browser cannot", async () => {
+    await open("#3b82f6");
+    expect(eyeDropper().hasAttribute("disabled")).toBe(true);
   });
 
   it("writes the colour as the value was", async () => {

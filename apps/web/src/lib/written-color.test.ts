@@ -78,6 +78,19 @@ describe("a picked colour, written", () => {
     expect(colorDistance(readBack(css), WIDE)).toBeLessThan(5e-4);
   });
 
+  it.each(["rec2020", "a98-rgb", "prophoto-rgb"])(
+    "keeps a wide colour whole in %s, which ui-sdk does not write",
+    (space) => {
+      const like = `color(${space} 0.3 0.7 0.2)`;
+      const css = writtenLike(WIDE, like);
+      expect(css.startsWith(`color(${space} `)).toBe(true);
+      expect(colorDistance(fromCss(css), WIDE)).toBeLessThan(5e-4);
+      expect(writtenLike({ ...WIDE, alpha: 0.5 }, like)).toBe(
+        css.replace(")", " / 0.5)")
+      );
+    }
+  );
+
   it.each(["#3b82f6", "rgb(59 130 246)", "hsl(217 91% 60%)", "", "nonsense"])(
     "writes a colour %s has no room for as oklch(), never a narrower one",
     (like) => {
