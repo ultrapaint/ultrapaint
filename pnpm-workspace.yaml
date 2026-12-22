@@ -28,7 +28,11 @@ ignoredOptionalDependencies:
   - '@anthropic-ai/claude-agent-sdk-*'
   - '@openai/codex-*'
 
-# The boolean engine rules out segments that only meet at a shared end before its curve–curve
-# test, so two curved paths combine within a frame (ADR 0027).
 patchedDependencies:
+  # `inline` and `boundary` on every popup's content and `hears` on its root, so a component's popup stays
+  # in its frame and its frame dismisses it. Both patches go once ui-sdk ships them (ADR 0015).
+  '@ui-sdk/core@0.1.0-beta.26': patches/@ui-sdk__core@0.1.0-beta.26.patch
+  '@ui-sdk/react@0.1.0-beta.26': patches/@ui-sdk__react@0.1.0-beta.26.patch
+  # The boolean engine rules out segments that only meet at a shared end before its curve–curve
+  # test, so two curved paths combine within a frame (ADR 0027).
   path-bool@1.0.4: patches/path-bool@1.0.4.patch
