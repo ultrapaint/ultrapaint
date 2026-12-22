@@ -458,6 +458,9 @@ describe("a token the colour system made", () => {
     container = document.createElement("div");
     mounted = createRoot(container);
     act(() => mounted.render(<TokenInspector ds={ds} name="color-primary" />));
-    expect(field("color-primary in light")?.value).toBe("#2563eb");
+    const swatch = container.querySelector<HTMLElement>(
+      '[aria-label="Pick color-primary in light"]'
+    );
+    expect(swatch?.style.background).toBe("#2563eb");
   });
 });

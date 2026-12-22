@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { pickerHex } from "../lib/picker-hex.ts";
+import { ColorPick } from "./color-pick.tsx";
 
 /**
  * A colour: its swatch, a picker over it, and its value typed. Drawn while it is picked or
@@ -42,20 +42,21 @@ export const ColorField = ({
   };
   return (
     <>
-      <span
-        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring"
-        style={{ background: shown || inherits }}
-      >
-        {shown ? null : <span className="absolute inset-0 bg-background/60" />}
-        <input
-          aria-label={`Pick ${label}`}
-          className="absolute inset-0 cursor-pointer opacity-0"
-          onBlur={commit}
-          onChange={(e) => type(e.target.value)}
-          type="color"
-          value={pickerHex(shown || inherits)}
-        />
-      </span>
+      <ColorPick
+        drawn={{ css: shown || inherits, faded: !shown }}
+        label={label}
+        onCancel={() => {
+          setTyped(null);
+          onCancel();
+        }}
+        onPreview={type}
+        onSet={(color) => {
+          setTyped(null);
+          onSet(color);
+        }}
+        opaque
+        value={value || inherits}
+      />
       <Input
         aria-label={label}
         onBlur={commit}
