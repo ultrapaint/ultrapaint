@@ -14,9 +14,8 @@ import type {
 import { plural } from "@ultrapaint/shared/text";
 import { Check, ChevronLeft, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonSpinner } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import { ownProject } from "../lib/edit-connection.ts";
 import { platform } from "../platform.ts";
 import { api } from "../state/connection.ts";
@@ -185,7 +184,6 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
   const [where, setWhere] = useState<PlaceKind>("folder");
   const [path, setPath] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const [busy, setBusy] = useState(false);
   const { folders, pickFolder } = platform();
 
   const folder = path.trim().replace(TRAILING_SLASH_RE, "");
@@ -245,7 +243,6 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
       setProblem("Choose the folder the designs move to.");
       return;
     }
-    setBusy(true);
     try {
       const moved = await api().request("settings.moveDesigns", { place });
       onDone();
@@ -256,7 +253,7 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
           folders?.reveal && plan
             ? {
                 label: "Show the old folder",
-                onClick: () => folders.reveal(plan.from).catch(reportError),
+                onAction: () => folders.reveal(plan.from).catch(reportError),
               }
             : undefined,
         description: "The old folder is kept until you remove it.",
@@ -264,7 +261,6 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
       await followInShell(moved);
     } catch (error) {
       setProblem((error as Error).message);
-      setBusy(false);
     }
   };
 
@@ -385,8 +381,12 @@ const MoveDesignsForm = ({ onDone }: { onDone: () => void }) => {
         <Button onClick={onDone} variant="outline">
           Cancel
         </Button>
-        <Button disabled={busy || !plan || refused !== null} onClick={move}>
-          {busy ? <Spinner /> : null}
+        <Button
+          disabled={!plan || refused !== null}
+          onClick={move}
+          pendingAnnouncement="Moving"
+        >
+          <ButtonSpinner />
           Move designs
         </Button>
       </DialogFooter>

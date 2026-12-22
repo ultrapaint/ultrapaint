@@ -10,16 +10,16 @@ import { restorePoint, saveVersion } from "./history-actions.ts";
 const toasts = vi.hoisted(
   () =>
     [] as {
-      action?: { onClick: () => unknown };
+      action?: { onAction: () => unknown };
       description?: string;
       message: string;
     }[]
 );
-vi.mock("sonner", () => ({
+vi.mock("@/components/ui/toast", () => ({
   toast: {
     success: (
       message: string,
-      options?: { action?: { onClick: () => unknown }; description?: string }
+      options?: { action?: { onAction: () => unknown }; description?: string }
     ) => toasts.push({ message, ...options }),
   },
 }));
@@ -99,7 +99,7 @@ describe("restoring a point", () => {
 
     fakeApi.calls.length = 0;
     // The toast's Undo is the editor's undo, files and canvas alike.
-    await toasts[0]?.action?.onClick();
+    await toasts[0]?.action?.onAction();
     expect(fakeApi.calls.map((c) => c.method)).toContain("edit.undo");
     expect(reported).toEqual([]);
   });

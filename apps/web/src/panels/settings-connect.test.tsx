@@ -10,6 +10,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, setPlatform } from "../platform.ts";
+import { labelOf } from "../testing/buttons.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { McpConnectionGroup } from "./settings-agents.tsx";
 
@@ -62,12 +63,10 @@ const rowOf = (name: string) =>
   );
 
 const buttonIn = (row: Element | undefined, name: string) =>
-  [...(row?.querySelectorAll("button") ?? [])].find(
-    (b) => b.textContent === name
-  );
+  [...(row?.querySelectorAll("button") ?? [])].find((b) => labelOf(b) === name);
 
 const button = (name: string) =>
-  [...container.querySelectorAll("button")].find((b) => b.textContent === name);
+  [...container.querySelectorAll("button")].find((b) => labelOf(b) === name);
 
 beforeEach(() => {
   fakeApi.reset();
@@ -213,7 +212,7 @@ describe("Settings › Connections: Connect (ADR 0003)", () => {
     await render();
     act(() => buttonIn(rowOf("Codex"), "Connect")?.click());
     const connecting = buttonIn(rowOf("Codex"), "Connecting…");
-    expect(connecting?.disabled).toBe(true);
+    expect(connecting?.getAttribute("aria-disabled")).toBe("true");
     act(() => connecting?.click());
     await act(async () => {
       answer({

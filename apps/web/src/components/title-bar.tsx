@@ -20,7 +20,7 @@ import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -305,15 +305,15 @@ export const RightPanelToggle = () => {
  */
 export const RightTabsList = () => (
   <TabsList data-right-tabs variant="default">
-    <TabsTrigger className="px-2.5" value="design">
+    <TabsTab className="px-2.5" value="design">
       Design
-    </TabsTrigger>
-    <TabsTrigger className="px-2.5" value="code">
+    </TabsTab>
+    <TabsTab className="px-2.5" value="code">
       Code
-    </TabsTrigger>
-    <TabsTrigger className="px-2.5" value="presentation">
+    </TabsTab>
+    <TabsTab className="px-2.5" value="presentation">
       Presentation
-    </TabsTrigger>
+    </TabsTab>
   </TabsList>
 );
 

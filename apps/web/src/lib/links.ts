@@ -9,7 +9,7 @@ import {
   linkTargetOf,
   pageOfLink,
 } from "@ultrapaint/shared/link";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, useEditor } from "../state/editor.ts";
 import { goTo } from "../state/location.ts";
@@ -55,7 +55,7 @@ export const followLink = (link: string, options?: { push?: boolean }) => {
     toast(`${draft.name} is a draft`, {
       action: {
         label: "Give it a route",
-        onClick: () => {
+        onAction: () => {
           editPageUrl(draft);
         },
       },

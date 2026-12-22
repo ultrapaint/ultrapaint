@@ -3,6 +3,7 @@
  * each step: the inventory and the audits (how much of each kind is the system's, the values most
  * used off it), Map's mapping with a choice per value, and Migrate's batches.
  */
+
 import {
   defaultsOf,
   type MappingEntry,
@@ -18,10 +19,6 @@ import { ChevronDown, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
@@ -30,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CutPath } from "../components/cut-path.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { mapTargetsOf } from "../lib/map-targets.ts";
 import { useDesignSystem } from "../state/design-system.ts";
@@ -272,21 +270,18 @@ const MappingRow = ({
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <Swatch kind={entry.kind} value={entry.target ?? ""} />
-          <NativeSelect
+          <OptionSelect
             aria-label={`What ${entry.value} becomes`}
-            className="min-w-0 flex-1"
-            onChange={(e) => decide(e.target.value)}
+            className="flex-1"
+            onChange={decide}
+            options={[
+              { label: "Undecided", value: "" },
+              { label: "Keep as it is", value: KEEP },
+              ...options.map((t) => ({ label: t, value: t })),
+            ]}
             size="sm"
             value={choiceOf(entry)}
-          >
-            <NativeSelectOption value="">Undecided</NativeSelectOption>
-            <NativeSelectOption value={KEEP}>Keep as it is</NativeSelectOption>
-            {options.map((t) => (
-              <NativeSelectOption key={t} value={t}>
-                {t}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </span>
       </TooltipTrigger>
       {entry.example || entry.note ? (

@@ -6,8 +6,8 @@ import type {
   DocumentState,
 } from "@ultrapaint/contracts/document";
 import { applyOps } from "@ultrapaint/design-document/ops";
-import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/components/ui/toast";
 import { setPastePoint } from "../canvas/items.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
@@ -23,7 +23,7 @@ vi.mock(
   "../state/connection.ts",
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
-vi.mock("sonner", () => ({
+vi.mock("@/components/ui/toast", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
@@ -84,7 +84,7 @@ const nextToast = () =>
   new Promise<unknown[]>((resolve) => {
     vi.mocked(toast).mockImplementation((...args: unknown[]) => {
       resolve(args);
-      return 1;
+      return "1";
     });
   });
 

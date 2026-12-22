@@ -8,16 +8,16 @@
  * tabs and start page.
  */
 import { ChevronDown } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import { toast } from "@/components/ui/toast";
 import { editOwnConnection } from "../lib/edit-connection.ts";
 import { isMac } from "../lib/keys.ts";
 import { platform } from "../platform.ts";
@@ -55,8 +55,8 @@ export const ProjectMenu = () => {
     edit = show ? "Change folder…" : "Edit connection…";
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           // As Figma's file name: a fill only under the pointer or open.
           <Button
@@ -69,8 +69,8 @@ export const ProjectMenu = () => {
         <ProjectIcon icon={icon} name={name} size={16} />
         <span className="truncate">{name}</span>
         <ChevronDown className="text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-70">
+      </MenuTrigger>
+      <MenuContent align="start" className="w-70">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <ProjectIcon icon={icon} name={name} size={24} />
           <div className="flex min-w-0 flex-col">
@@ -81,18 +81,18 @@ export const ProjectMenu = () => {
             />
           </div>
         </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            onClick={() =>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuItem
+            onSelect={() =>
               useProject.getState().openSettings(true, "nameAndIcon")
             }
           >
             Project settings
-          </DropdownMenuItem>
+          </MenuItem>
           {edit ? (
-            <DropdownMenuItem
-              onClick={() => {
+            <MenuItem
+              onSelect={() => {
                 editOwnConnection()
                   .then((refused) => {
                     if (refused) {
@@ -103,22 +103,20 @@ export const ProjectMenu = () => {
               }}
             >
               {edit}
-            </DropdownMenuItem>
+            </MenuItem>
           ) : null}
           {show ? (
-            <DropdownMenuItem
-              onClick={() => {
+            <MenuItem
+              onSelect={() => {
                 show(repoPath).catch(reportError);
               }}
             >
               Show in {fileManager()}
-            </DropdownMenuItem>
+            </MenuItem>
           ) : null}
-          <DropdownMenuItem onClick={() => copyPath(repoPath)}>
-            Copy path
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <MenuItem onSelect={() => copyPath(repoPath)}>Copy path</MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   );
 };

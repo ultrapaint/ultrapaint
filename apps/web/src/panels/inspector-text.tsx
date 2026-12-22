@@ -35,7 +35,8 @@ import {
   Unlink2,
   X,
 } from "lucide-react";
-import { type ReactNode, useContext } from "react";
+import { type ComponentProps, type ReactNode, useContext } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Popover,
   PopoverClose,
@@ -44,6 +45,12 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
@@ -271,6 +278,35 @@ const CaseTextWrapLines = ({ nodes }: { nodes: readonly TextNode[] }) => (
 );
 
 /**
+ * An icon button that opens something to read in a read-only inspector, whose fieldset disables
+ * every button in it and holds back every press: a `span`, drawn as the button it stands for.
+ */
+const ReadingButton = ({
+  label,
+  ...props
+}: ComponentProps<"span"> & { label: string }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset disables a button element.
+        <span
+          aria-label={label}
+          className={cn(
+            buttonVariants({ size: "icon-sm", variant: "ghost" }),
+            "text-muted-foreground"
+          )}
+          data-read-only-passes=""
+          role="button"
+          tabIndex={0}
+          {...props}
+        />
+      }
+    />
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+);
+
+/**
  * A text's less frequent settings, in a popover the Text section's header opens, drawn as the
  * inspector's own rows: the section holds only what is changed often. Read-only where the inspector is (a variation's part),
  * though it still opens to be read.
@@ -281,18 +317,16 @@ const Formatting = ({ children }: { children: ReactNode }) => {
     <Popover>
       <span className="relative flex">
         <PopoverTrigger
-          nativeButton={!readOnly}
           render={
-            <IconButton
-              className="text-muted-foreground"
-              // A read-only inspector's fieldset disables every button and holds back every
-              // press: this one opens the popover all the same, to be read.
-              data-read-only-passes={readOnly ? "" : undefined}
-              nativeButton={!readOnly}
-              render={readOnly ? <span /> : undefined}
-              size="icon-sm"
-              tooltip="Formatting"
-            />
+            readOnly ? (
+              <ReadingButton label="Formatting" />
+            ) : (
+              <IconButton
+                className="text-muted-foreground"
+                size="icon-sm"
+                tooltip="Formatting"
+              />
+            )
           }
         >
           <SlidersHorizontal />

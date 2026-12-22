@@ -1,3 +1,4 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -11,6 +12,13 @@
 @source "../node_modules/streamdown/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
+
+/* ui-sdk marks a chosen tab or item with an empty attribute; shadcn's variant asks for "true". */
+@custom-variant data-selected {
+  &:where([data-selected]:not([data-selected="false"])) {
+    @slot;
+  }
+}
 
 /* Motion follows the person's Motion preference (state/preferences.ts) before the system's:
    Reduced stops it, Full keeps it, System asks the system. */

@@ -14,7 +14,7 @@ import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
 import { parentLayoutOf } from "@ultrapaint/design-document/slots";
 import { walk } from "@ultrapaint/design-document/tree";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
 import { appFileOf, rootOfFrame, useDocuments } from "../state/documents.ts";

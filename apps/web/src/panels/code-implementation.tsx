@@ -15,12 +15,7 @@ import type { Page } from "@ultrapaint/contracts/pages";
 import { Code, Ellipsis, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -83,15 +78,15 @@ const MoreMenu = ({
   const status = item?.status;
   const bound = status === "implemented" || status === "changed";
   return (
-    <DropdownMenu>
+    <Menu>
       <Tooltip>
         <TooltipTrigger
           render={
-            <DropdownMenuTrigger
+            <MenuTrigger
               render={
                 <Button
                   aria-label="More implementation actions"
-                  className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                  className="text-muted-foreground data-open:bg-accent data-open:text-foreground"
                   size="icon-sm"
                   variant="ghost"
                 />
@@ -103,50 +98,48 @@ const MoreMenu = ({
         </TooltipTrigger>
         <TooltipContent>More</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-60">
+      <MenuContent align="end" className="w-60">
         {bound ? null : (
-          <DropdownMenuItem onClick={() => adoptPages([page.id])}>
+          <MenuItem onSelect={() => adoptPages([page.id])}>
             Find its code with an agent
-          </DropdownMenuItem>
+          </MenuItem>
         )}
         {/* Not a button: a draft not built yet is unlinked too, and finds no code (ADR 0017). */}
         {bound ? null : (
-          <DropdownMenuItem onClick={() => updatePagesFromCode([page.id])}>
+          <MenuItem onSelect={() => updatePagesFromCode([page.id])}>
             Update from code
-          </DropdownMenuItem>
+          </MenuItem>
         )}
         {status === undefined ||
         status === "draft" ||
         status === "exploration" ? (
-          <DropdownMenuItem onClick={() => setPageReady(page, true)}>
+          <MenuItem onSelect={() => setPageReady(page, true)}>
             Mark ready to implement
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
         {status === "ready" ? (
-          <DropdownMenuItem onClick={() => setPageReady(page, false)}>
+          <MenuItem onSelect={() => setPageReady(page, false)}>
             Mark not ready
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
-        <DropdownMenuItem
-          onClick={() => markImplemented(page.id, page.name, item?.files)}
+        <MenuItem
+          onSelect={() => markImplemented(page.id, page.name, item?.files)}
         >
           {bound ? "Mark implemented again…" : "Mark implemented…"}
-        </DropdownMenuItem>
+        </MenuItem>
         {bound ? (
-          <DropdownMenuItem
-            onClick={() => unlinkImplementation(page.id, page.name)}
-          >
+          <MenuItem onSelect={() => unlinkImplementation(page.id, page.name)}>
             Unlink from its code
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
         {/* An agent's judgement that no code draws it, taken back (ADR 0017). */}
         {status === "exploration" ? (
-          <DropdownMenuItem onClick={() => unmarkExploration(page)}>
+          <MenuItem onSelect={() => unmarkExploration(page)}>
             Mark not an exploration
-          </DropdownMenuItem>
+          </MenuItem>
         ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuContent>
+    </Menu>
   );
 };
 

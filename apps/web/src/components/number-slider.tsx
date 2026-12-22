@@ -1,4 +1,10 @@
-import { Slider } from "@base-ui/react/slider";
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from "@/components/ui/slider";
 import { cn } from "@/lib/cn";
 
 /**
@@ -26,30 +32,30 @@ export const NumberSlider = ({
   value: number;
 }) => (
   <div className={cn("flex min-w-0 items-center gap-2", className)}>
-    <Slider.Root
-      aria-label={ariaLabel}
+    <Slider
       className="min-w-0 flex-1"
       max={max}
       min={min}
-      onValueChange={(next) => onDrag(next as number)}
-      onValueCommitted={(next) => onCommit(next as number)}
+      onValueChange={onDrag}
+      onValueCommit={onCommit}
       step={1}
       value={value}
     >
-      <Slider.Control className="relative flex h-6 cursor-pointer touch-none items-center">
-        <Slider.Track className="relative h-1 w-full rounded-full bg-foreground/15">
-          <Slider.Indicator className="rounded-full bg-primary" />
-          <Slider.Thumb
+      <SliderControl>
+        <SliderTrack>
+          <SliderIndicator />
+          <SliderThumb
+            aria-label={ariaLabel}
             className={cn(
-              "size-3.5 rounded-full bg-foreground outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "size-3.5 after:-inset-1.5",
               surface === "popover"
-                ? "focus-visible:ring-offset-popover"
-                : "focus-visible:ring-offset-sidebar"
+                ? "has-[:focus-visible]:ring-offset-popover"
+                : "has-[:focus-visible]:ring-offset-sidebar"
             )}
           />
-        </Slider.Track>
-      </Slider.Control>
-    </Slider.Root>
+        </SliderTrack>
+      </SliderControl>
+    </Slider>
     <span className="w-7 text-right font-body-small text-muted-foreground tabular-nums">
       {value}
     </span>

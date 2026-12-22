@@ -3,8 +3,8 @@ import "../testing/fake-browser.ts";
 import type { QueuedPrompt, Thread } from "@ultrapaint/contracts/threads";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/components/ui/toast";
 import { imageChip } from "../lib/file-chips.ts";
 import { useAgents } from "../state/agents.ts";
 import { addChip, useAttachments } from "../state/attachments.ts";
@@ -17,8 +17,8 @@ import { fakeApi } from "../testing/fake-api.ts";
 import { Composer } from "./thread-composer.tsx";
 import { QueuedPrompts } from "./thread-queue.tsx";
 
-vi.mock("sonner", async (original) => ({
-  ...(await original<typeof import("sonner")>()),
+vi.mock("@/components/ui/toast", async (original) => ({
+  ...(await original<typeof import("@/components/ui/toast")>()),
   toast: vi.fn(),
 }));
 

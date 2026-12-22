@@ -3,7 +3,7 @@
  * folder opened is set up in a chat (ADR 0007) and can be edited meanwhile; with none open, the
  * settings are where one is chosen. A missing design system asks nothing: the default look draws.
  */
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { pointTitle } from "../lib/history-words.ts";
 import { onNotConfigured, useProject } from "./project.ts";
 import { setupNeedOf } from "./setup-need.ts";

@@ -10,6 +10,7 @@
  * component still in its default look is taken over first, which starts its file from that
  * default; resetting it removes the file.
  */
+
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import {
@@ -35,13 +36,9 @@ import { defaultLookOf, lookOf } from "@ultrapaint/system-components/defaults";
 import { X } from "lucide-react";
 import type * as React from "react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -50,6 +47,7 @@ import {
 import { boardAxesOf, rowAxisOf } from "../boards/library-boards.ts";
 import { cellId, placeOfCell } from "../boards/pick.ts";
 import { IconButton } from "../components/icon-button.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
 import { displayOf, ValueField } from "../components/value-field.tsx";
@@ -252,24 +250,17 @@ const Choice = ({
   <Tooltip>
     <TooltipTrigger
       render={
-        <NativeSelect
+        <OptionSelect
           aria-label={label}
-          className="min-w-0 flex-1"
-          onChange={(e) =>
-            onChange(e.target.value === "" ? null : e.target.value)
-          }
+          className="flex-1"
+          onChange={(v) => onChange(v === "" ? null : v)}
+          options={[
+            { label: inheritedText(inherited), value: "" },
+            ...options.map((o) => ({ label: o, value: o })),
+          ]}
           size="sm"
           value={value ?? ""}
-        >
-          <NativeSelectOption value="">
-            {inheritedText(inherited)}
-          </NativeSelectOption>
-          {options.map((o) => (
-            <NativeSelectOption key={o} value={o}>
-              {o}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       }
     />
     <TooltipContent>{label}</TooltipContent>
@@ -609,7 +600,7 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
   const fromSelection = (use: (nodes: DesignNode[]) => void) => {
     const nodes = selectedNodes();
     if (nodes.length === 0) {
-      toast.message("Select the nodes on a page first.");
+      toast("Select the nodes on a page first.");
       return;
     }
     use(nodes);
@@ -620,11 +611,11 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
         <div className="flex flex-col">
           <span className="font-body-small text-muted-foreground">Shown</span>
           {optional.map((part) => (
-            // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is Base UI's button
+            // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is a control
             <label className="flex h-7 items-center gap-2" key={part.name}>
               <Checkbox
                 checked={!hidden.has(part.name)}
-                onCheckedChange={(shown) => show(part.name, shown)}
+                onCheckedChange={(shown) => show(part.name, shown === true)}
               />
               {part.label}
             </label>
@@ -760,7 +751,7 @@ const LookColors = ({ file }: { file: SystemComponentFile }) => {
       return changeFile(file, { op: "setColor", role: null, variable });
     }
     if (typeof value !== "string" || !value.startsWith("$")) {
-      toast.message("A colour variable reads a colour token: pick one.");
+      toast("A colour variable reads a colour token: pick one.");
       return;
     }
     return changeFile(file, {
@@ -891,19 +882,17 @@ export const LookInspector = ({
             value={slot}
           />
         ) : (
-          <NativeSelect
+          <OptionSelect
             aria-label="Part"
-            className="min-w-0 flex-1"
-            onChange={(e) => setSlot(e.target.value)}
+            className="flex-1"
+            onChange={setSlot}
+            options={parts.map((p) => ({
+              label: p.name === ROOT_SLOT ? name : p.label,
+              value: p.name,
+            }))}
             size="sm"
             value={slot}
-          >
-            {parts.map((p) => (
-              <NativeSelectOption key={p.name} value={p.name}>
-                {p.name === ROOT_SLOT ? name : p.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         )}
       </Row>
     ) : null;
@@ -911,51 +900,45 @@ export const LookInspector = ({
   const placeFields = (editing: boolean) => (
     <Section title="Place">
       <Row label="Variant">
-        <NativeSelect
+        <OptionSelect
           aria-label="Variant"
-          className="min-w-0 flex-1"
-          onChange={(e) => {
-            const [axis = "", member = ""] = e.target.value.split("=");
+          className="flex-1"
+          onChange={(key) => {
+            const [axis = "", member = ""] = key.split("=");
             pickPlace({
               ...place,
-              variant: e.target.value === "" ? null : { axis, member },
+              variant: key === "" ? null : { axis, member },
             });
           }}
+          options={[
+            { label: "Every variant", value: "" },
+            ...members.map((m) => ({
+              label: `${Object.keys(axes).length > 1 ? `${m.axis}: ` : ""}${m.member}`,
+              value: `${m.axis}=${m.member}`,
+            })),
+          ]}
           size="sm"
           value={memberKey(place)}
-        >
-          <NativeSelectOption value="">Every variant</NativeSelectOption>
-          {members.map((m) => (
-            <NativeSelectOption
-              key={`${m.axis}=${m.member}`}
-              value={`${m.axis}=${m.member}`}
-            >
-              {Object.keys(axes).length > 1 ? `${m.axis}: ` : ""}
-              {m.member}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </Row>
       {states.length > 0 ? (
         <Row label="State">
-          <NativeSelect
+          <OptionSelect
             aria-label="State"
-            className="min-w-0 flex-1"
-            onChange={(e) =>
+            className="flex-1"
+            onChange={(state) =>
               pickPlace({
                 ...place,
-                state: states.find((s) => s === e.target.value) ?? null,
+                state: states.find((s) => s === state) ?? null,
               })
             }
+            options={[null, ...states].map((s) => ({
+              label: stateLabel(s),
+              value: s ?? "",
+            }))}
             size="sm"
             value={place.state ?? ""}
-          >
-            {[null, ...states].map((s) => (
-              <NativeSelectOption key={s ?? ""} value={s ?? ""}>
-                {stateLabel(s)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </Row>
       ) : null}
       {editing ? partPicker : null}

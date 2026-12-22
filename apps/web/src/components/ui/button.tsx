@@ -1,9 +1,11 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { Styled } from "./styled.ts";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-clip-padding font-control outline-none transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-clip-padding font-control outline-none transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-disabled:opacity-50 has-data-[show=pending]:data-pending:pointer-events-none has-data-[show=pending]:data-pending:opacity-50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     defaultVariants: {
       size: "default",
@@ -38,19 +40,65 @@ const buttonVariants = cva(
   }
 );
 
+/**
+ * With a `pendingAnnouncement`, the button is pending while the promise its press returned runs:
+ * it takes no second press, and a screen reader hears the announcement if that takes a while.
+ * Without one the promise is let go of, as most presses wait on a question put to the person.
+ */
 function Button({
   className,
+  onClick,
+  pendingAnnouncement,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: Styled<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>) {
+  const letGo: typeof onClick =
+    onClick &&
+    ((event, details) => {
+      onClick(event, details);
+    });
   return (
     <ButtonPrimitive
       className={cn(buttonVariants({ className, size, variant }))}
-      data-slot="button"
+      onClick={pendingAnnouncement === undefined ? letGo : onClick}
+      pendingAnnouncement={pendingAnnouncement}
       {...props}
     />
   );
 }
 
-export { Button, buttonVariants };
+/** Turns in a button while it is pending; nothing at rest. */
+function ButtonSpinner() {
+  return (
+    <Loader2Icon
+      aria-hidden
+      className="not-in-data-pending:hidden animate-spin"
+      data-show="pending"
+      data-slot="spinner"
+    />
+  );
+}
+
+/** A button's words, and what they turn to while it is pending. */
+function ButtonLabel({
+  children,
+  pending,
+}: {
+  children: React.ReactNode;
+  pending: string;
+}) {
+  return (
+    <>
+      <ButtonSpinner />
+      <span className="in-data-pending:hidden" data-show="idle">
+        {children}
+      </span>
+      <span className="not-in-data-pending:hidden" data-show="pending">
+        {pending}
+      </span>
+    </>
+  );
+}
+
+export { Button, ButtonLabel, ButtonSpinner, buttonVariants };

@@ -10,7 +10,7 @@ import {
   tokenName,
 } from "@ultrapaint/design-document/tokens";
 import { vectorSvgFile } from "@ultrapaint/design-document/vector-svg";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import type { Selection } from "../state/editor.ts";

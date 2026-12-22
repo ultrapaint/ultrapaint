@@ -2,7 +2,7 @@
  * What is done to an agent thread from outside the chat: the strip under the canvas, an agent's
  * badge on a frame, the chat's thread picker and the context menu.
  */
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { confirmDialog } from "../components/dialogs.tsx";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";

@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
@@ -49,7 +49,7 @@ export const Segmented = <T extends string>({
     >
       {options.map((o) => {
         const item = (
-          <ToggleGroupItem
+          <Toggle
             aria-label={o.title}
             // Equal while the labels fit; a longer one takes the room it needs from the others.
             className="h-full min-w-fit flex-1 rounded-[calc(var(--radius-md)-2px)] px-1.5 font-control text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground dark:aria-pressed:bg-foreground/13 [&_svg:not([class*='size-'])]:size-4"
@@ -57,7 +57,7 @@ export const Segmented = <T extends string>({
             value={o.value}
           >
             {o.label}
-          </ToggleGroupItem>
+          </Toggle>
         );
         if (!o.title) {
           return item;

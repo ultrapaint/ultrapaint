@@ -1279,7 +1279,7 @@ const RowMenu = ({
   const open = useContextMenu(
     (s) => s.open && s.request !== null && menuKey(s.request.target) === key
   );
-  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
+  const onClick = (e: MouseEvent<HTMLElement>) => {
     e.stopPropagation();
     onOpen();
     showMenu(target, e.currentTarget);

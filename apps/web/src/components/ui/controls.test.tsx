@@ -2,25 +2,50 @@
 import "../../testing/fake-browser.ts";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pressKey, settled } from "../../testing/controls.ts";
 import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
+import { OptionSelect } from "../option-select.tsx";
 import { Segmented } from "../segmented.tsx";
 import { Button } from "./button.tsx";
-import { Combobox, ComboboxChips, ComboboxChipsInput } from "./combobox.tsx";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./dropdown-menu.tsx";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "./dialog.tsx";
 import { Input } from "./input.tsx";
-import { InputGroup, InputGroupInput } from "./input-group.tsx";
-import { NativeSelect, NativeSelectOption } from "./native-select.tsx";
-import { Select, SelectTrigger, SelectValue } from "./select.tsx";
-import { Tabs, TabsList, TabsTrigger } from "./tabs.tsx";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "./input-group.tsx";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "./menu.tsx";
+import { OverlayHost } from "./overlays.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./select.tsx";
+import { Switch } from "./switch.tsx";
+import { Tabs, TabsList, TabsTab } from "./tabs.tsx";
 import { Textarea } from "./textarea.tsx";
+import { toast } from "./toast.tsx";
 import { Toggle } from "./toggle.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -32,8 +57,13 @@ const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
   act(() => root.render(null));
+  vi.useRealTimers();
 });
 
 /** A rendered part of a control, found by its `data-slot` (a menu's items are in a portal). */
@@ -68,7 +98,7 @@ const segmented = (
 const tabs = (
   <Tabs defaultValue="a">
     <TabsList>
-      <TabsTrigger value="a">Design</TabsTrigger>
+      <TabsTab value="a">Design</TabsTab>
     </TabsList>
   </Tabs>
 );
@@ -81,24 +111,10 @@ const select = (
   </Select>
 );
 
-const nativeSelect = (
-  <NativeSelect>
-    <NativeSelectOption value="a">A</NativeSelectOption>
-  </NativeSelect>
-);
-
 const inputGroup = (
   <InputGroup>
     <InputGroupInput />
   </InputGroup>
-);
-
-const chips = (
-  <Combobox multiple>
-    <ComboboxChips>
-      <ComboboxChipsInput />
-    </ComboboxChips>
-  </Combobox>
 );
 
 const numberField = (
@@ -106,12 +122,12 @@ const numberField = (
 );
 
 const menu = (
-  <DropdownMenu open>
-    <DropdownMenuTrigger>Open</DropdownMenuTrigger>
-    <DropdownMenuContent>
-      <DropdownMenuItem>Rename</DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>
+  <Menu open>
+    <MenuTrigger>Open</MenuTrigger>
+    <MenuContent>
+      <MenuItem>Rename</MenuItem>
+    </MenuContent>
+  </Menu>
 );
 
 /** Each control and the height class that draws it 28px. */
@@ -155,21 +171,9 @@ const HEIGHTS: (Part & { height: string })[] = [
   },
   {
     height: "h-control",
-    name: "a native select",
-    node: nativeSelect,
-    slot: "native-select",
-  },
-  {
-    height: "h-control",
     name: "an input group",
     node: inputGroup,
     slot: "input-group",
-  },
-  {
-    height: "min-h-control",
-    name: "a combobox's chips",
-    node: chips,
-    slot: "combobox-chips",
   },
   {
     height: "h-control",
@@ -181,7 +185,7 @@ const HEIGHTS: (Part & { height: string })[] = [
     height: "min-h-control",
     name: "a menu item",
     node: menu,
-    slot: "dropdown-menu-item",
+    slot: "menu-item",
   },
 ];
 
@@ -202,14 +206,14 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
   {
     name: "a segmented item",
     node: segmented,
-    slot: "toggle-group-item",
+    slot: "toggle",
     text: "font-control",
   },
-  { name: "a tab", node: tabs, slot: "tabs-trigger", text: "font-control" },
+  { name: "a tab", node: tabs, slot: "tabs-tab", text: "font-control" },
   {
     name: "a menu item",
     node: menu,
-    slot: "dropdown-menu-item",
+    slot: "menu-item",
     text: "font-control",
   },
   { name: "a text field", node: <Input />, slot: "input", text: "font-field" },
@@ -226,18 +230,6 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
     text: "font-field",
   },
   {
-    name: "a native select",
-    node: nativeSelect,
-    slot: "native-select",
-    text: "font-field",
-  },
-  {
-    name: "a combobox's chips",
-    node: chips,
-    slot: "combobox-chips",
-    text: "font-field",
-  },
-  {
     name: "a number field",
     node: numberField,
     slot: "number-field",
@@ -250,9 +242,7 @@ const FIELDS: Part[] = [
   { name: "a text field", node: <Input />, slot: "input" },
   { name: "a text area", node: <Textarea />, slot: "textarea" },
   { name: "a select", node: select, slot: "select-trigger" },
-  { name: "a native select", node: nativeSelect, slot: "native-select" },
   { name: "an input group", node: inputGroup, slot: "input-group" },
-  { name: "a combobox's chips", node: chips, slot: "combobox-chips" },
   { name: "a number field", node: numberField, slot: "number-field" },
 ];
 
@@ -281,5 +271,297 @@ describe("the editor's controls", () => {
     const classes = composerBox.split(" ");
     expect(classes).toContain("border-border");
     expect(classes).not.toContain("border-transparent");
+  });
+});
+
+/** Draws `node` and answers the button that opens it, focused as a press leaves it. */
+const drawn = async (node: ReactNode) => {
+  act(() => root.render(node));
+  const opener = host.querySelector("button") as HTMLButtonElement;
+  opener.focus();
+  act(() => opener.click());
+  await settled();
+  return opener;
+};
+
+/** The open parts of a kind: `menu-content`, `dialog-content`. */
+const openPart = (slot: string) =>
+  document.querySelector<HTMLElement>(`[data-slot=${slot}][data-open]`);
+
+/** What is open, outermost first. */
+const opened = () =>
+  ["dialog-content", "popover-content", "menu-content"].filter(
+    (slot) => openPart(slot) !== null
+  );
+
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === name
+  );
+
+/** The item the keyboard is on. */
+const highlighted = () =>
+  document.querySelector("[data-highlighted]")?.textContent;
+
+const fruits = ["Apple", "Banana", "Cherry"];
+
+const fruitMenu = (
+  <Menu>
+    <MenuTrigger>Fruit</MenuTrigger>
+    <MenuContent>
+      {fruits.map((fruit) => (
+        <MenuItem key={fruit}>{fruit}</MenuItem>
+      ))}
+    </MenuContent>
+  </Menu>
+);
+
+const fruitSelect = (
+  <Select defaultValue="Apple">
+    <SelectTrigger>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      {fruits.map((fruit) => (
+        <SelectItem key={fruit} value={fruit}>
+          {fruit}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
+const popover = (
+  <Popover>
+    <PopoverTrigger>More</PopoverTrigger>
+    <PopoverContent aria-label="More">{fruitMenu}</PopoverContent>
+  </Popover>
+);
+
+const dialog = (
+  <Dialog>
+    <DialogTrigger>Settings</DialogTrigger>
+    <DialogContent>
+      <DialogTitle>Settings</DialogTitle>
+      <DialogDescription>What this project uses.</DialogDescription>
+      {popover}
+    </DialogContent>
+  </Dialog>
+);
+
+describe("what opens over the editor", () => {
+  it.each([
+    ["a menu", fruitMenu, "menu-content"],
+    ["a select", fruitSelect, "select-content"],
+    ["a popover", popover, "popover-content"],
+    ["a dialog", dialog, "dialog-content"],
+  ])(
+    "%s opens from its button, and Escape closes it and gives the button its focus back",
+    async (_, node, slot) => {
+      const opener = await drawn(node);
+      expect(openPart(slot)).not.toBeNull();
+      expect(document.activeElement).not.toBe(opener);
+
+      await pressKey("Escape");
+
+      expect(openPart(slot)).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    }
+  );
+
+  it("closes one at a time on Escape, the innermost first", async () => {
+    await drawn(dialog);
+    for (const name of ["More", "Fruit"]) {
+      const button = buttonNamed(name);
+      button?.focus();
+      act(() => button?.click());
+      // biome-ignore lint/performance/noAwaitInLoops: each opens from the one before
+      await settled();
+    }
+    expect(opened()).toEqual([
+      "dialog-content",
+      "popover-content",
+      "menu-content",
+    ]);
+
+    await pressKey("Escape");
+    expect(opened()).toEqual(["dialog-content", "popover-content"]);
+    await pressKey("Escape");
+    expect(opened()).toEqual(["dialog-content"]);
+    await pressKey("Escape");
+    expect(opened()).toEqual([]);
+  });
+
+  it.each([
+    ["a menu", fruitMenu],
+    ["a select", fruitSelect],
+  ])("%s goes to the item typed", async (_, node) => {
+    await drawn(node);
+    await pressKey("c");
+    expect(highlighted()).toContain("Cherry");
+  });
+
+  it("draws a menu item's mark on its left, in the room the text leaves it", async () => {
+    await drawn(
+      <Menu>
+        <MenuTrigger>View</MenuTrigger>
+        <MenuContent>
+          <MenuCheckboxItem checked>Grid</MenuCheckboxItem>
+          <MenuRadioGroup value="fit">
+            <MenuRadioItem value="fit">Fit</MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>
+    );
+    for (const role of ["menuitemcheckbox", "menuitemradio"]) {
+      const item = document.querySelector(`[role=${role}]`);
+      expect(item?.className.split(WHITESPACE)).toContain("pl-8");
+      expect(item?.querySelector(".absolute.left-2 svg")).not.toBeNull();
+    }
+  });
+});
+
+it("a press in a popover opened from a field's icon stays in it, and one on the icon goes to the field", async () => {
+  await drawn(
+    <InputGroup>
+      <InputGroupAddon>
+        <Popover>
+          <PopoverTrigger>Swatch</PopoverTrigger>
+          <PopoverContent aria-label="Colour">
+            <p>Colour</p>
+          </PopoverContent>
+        </Popover>
+      </InputGroupAddon>
+      <InputGroupInput />
+    </InputGroup>
+  );
+  const field = host.querySelector("input");
+  act(() => openPart("popover-content")?.querySelector("p")?.click());
+  await settled();
+  expect(openPart("popover-content")).not.toBeNull();
+  expect(document.activeElement).not.toBe(field);
+
+  act(() =>
+    host.querySelector<HTMLElement>("[data-slot=input-group-addon]")?.click()
+  );
+  expect(document.activeElement).toBe(field);
+});
+
+it("a switch turns on Enter, as a press turns it", async () => {
+  const control = await drawn(<Switch aria-label="Grid" />);
+  expect(control.getAttribute("aria-checked")).toBe("true");
+  await pressKey("Enter");
+  expect(control.getAttribute("aria-checked")).toBe("false");
+});
+
+it("a list of options shows the tooltip it is the trigger of", async () => {
+  act(() =>
+    root.render(
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <OptionSelect
+              aria-label="Align"
+              onChange={noop}
+              options={[{ label: "Start", value: "start" }]}
+              value="start"
+            />
+          }
+        />
+        <TooltipContent>Align</TooltipContent>
+      </Tooltip>
+    )
+  );
+  const trigger = host.querySelector("button");
+  // React hears a pointer enter through `pointerover`.
+  act(() => {
+    trigger?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+  });
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(openPart("tooltip-content")?.textContent).toBe("Align");
+});
+
+describe("a button whose press returns a promise", () => {
+  it.each([
+    ["is pending while it runs, where it says what it does", "Saving", 1],
+    ["takes the next press, where it says nothing", undefined, 2],
+  ])("%s", async (_, pendingAnnouncement, taken) => {
+    let presses = 0;
+    const save = () => {
+      presses += 1;
+      return new Promise<void>(noop);
+    };
+    const button = await drawn(
+      <Button onClick={save} pendingAnnouncement={pendingAnnouncement}>
+        Save
+      </Button>
+    );
+    expect(button.getAttribute("aria-busy")).toBe(taken === 1 ? "true" : null);
+    act(() => button.click());
+    expect(presses).toBe(taken);
+  });
+});
+
+describe("a toast", () => {
+  const shown = () => document.querySelector("[data-slot=toast]");
+
+  afterEach(async () => {
+    act(() => toast.dismiss());
+    await settled();
+  });
+
+  it("shows what it was told and its action, which a click does", async () => {
+    act(() => root.render(<OverlayHost />));
+    const done: string[] = [];
+    act(() => {
+      toast.success("Page deleted", {
+        action: { label: "Undo", onAction: () => done.push("undo") },
+        description: "Home",
+      });
+    });
+    await settled();
+
+    expect(shown()?.textContent).toContain("Page deleted");
+    expect(shown()?.textContent).toContain("Home");
+    act(() => buttonNamed("Undo")?.click());
+    expect(done).toEqual(["undo"]);
+  });
+
+  it("goes after 4 seconds, also while another window is in use", async () => {
+    act(() => root.render(<OverlayHost />));
+    act(() => {
+      toast("Copied");
+    });
+    await settled();
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(shown()?.textContent).toContain("Copied");
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(shown()).toBeNull();
+  });
+
+  it("says a promise is running, then how it ended, in the same toast", async () => {
+    act(() => root.render(<OverlayHost />));
+    let finish: (count: number) => void = noop;
+    const running = new Promise<number>((resolve) => {
+      finish = resolve;
+    });
+    act(() => {
+      toast.promise(running, {
+        error: "Not copied",
+        loading: "Copying…",
+        success: (count: number) => `${count} pages copied`,
+      });
+    });
+    await settled();
+    expect(shown()?.textContent).toContain("Copying…");
+
+    finish(3);
+    await settled();
+
+    expect(document.querySelectorAll("[data-slot=toast]")).toHaveLength(1);
+    expect(shown()?.textContent).toContain("3 pages copied");
   });
 });

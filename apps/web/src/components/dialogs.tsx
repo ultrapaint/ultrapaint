@@ -169,6 +169,10 @@ export const DialogHost = () => {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              // What destroys something is the person's to press, not an agent's.
+              data-agent-confirm={
+                confirm?.destructive ? confirm.title : undefined
+              }
               onClick={acceptConfirm}
               variant={confirm?.destructive ? "destructive" : "default"}
             >

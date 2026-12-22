@@ -21,7 +21,7 @@ import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import {
   Collapsible,
-  CollapsibleContent,
+  CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Marker, MarkerContent } from "@/components/ui/marker";
@@ -142,7 +142,7 @@ const WorkGroup = ({
           <span className="shrink-0 text-destructive">· {failed} failed</span>
         )}
       </Disclosure>
-      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-enter) data-ending-style:h-0 data-starting-style:h-0">
+      <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-enter) data-ending-style:h-0 data-starting-style:h-0">
         <div className="mt-0.5 ml-[7px] flex flex-col gap-0.5 border-l pl-2.5">
           {items.map((item) => (
             <Item
@@ -153,7 +153,7 @@ const WorkGroup = ({
             />
           ))}
         </div>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   );
 };
@@ -180,7 +180,7 @@ const Disclosure = ({
 );
 
 const disclosureChevron =
-  "transition-transform duration-150 group-data-panel-open/button:rotate-90";
+  "transition-transform duration-150 group-data-open/button:rotate-90";
 
 /** Keys plan entries by content, numbering repeats so keys stay unique. */
 const keyedEntries = <T extends { content: string }>(entries: readonly T[]) => {
@@ -412,12 +412,12 @@ const ToolCall = ({ item, threadId }: { item: ToolItem; threadId: string }) => {
           <ChevronRight
             className={cn(
               disclosureChevron,
-              "opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 group-data-panel-open/button:opacity-100"
+              "opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 group-data-open/button:opacity-100"
             )}
           />
         ) : null}
       </Disclosure>
-      <CollapsibleContent>
+      <CollapsiblePanel>
         <div className="my-1 flex flex-col gap-1 overflow-hidden rounded-md bg-muted py-1">
           {item.locations.length > 0 && (
             <div className="px-2.5 font-body-small text-muted-foreground">
@@ -437,7 +437,7 @@ const ToolCall = ({ item, threadId }: { item: ToolItem; threadId: string }) => {
             />
           ))}
         </div>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   );
 };
@@ -610,9 +610,9 @@ export const Item = ({
             <ChevronRight className={disclosureChevron} />
             <ShimmerText on={streaming}>Thinking</ShimmerText>
           </Disclosure>
-          <CollapsibleContent className="mt-0.5 mb-1 ml-[7px] select-text border-l pl-2.5 text-muted-foreground">
+          <CollapsiblePanel className="mt-0.5 mb-1 ml-[7px] select-text border-l pl-2.5 text-muted-foreground">
             <Markdown streaming={streaming}>{item.text}</Markdown>
-          </CollapsibleContent>
+          </CollapsiblePanel>
         </Collapsible>
       );
     case "tool":

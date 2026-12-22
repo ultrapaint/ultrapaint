@@ -9,18 +9,18 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -90,9 +90,8 @@ const SkillItem = ({
 }) => {
   const key = skillKey(skill);
   return (
-    <DropdownMenuCheckboxItem
+    <MenuCheckboxItem
       checked={chosen.includes(key)}
-      closeOnClick={false}
       onCheckedChange={(on) => onToggle(key, on)}
     >
       <span className="flex min-w-0 flex-1 flex-col">
@@ -110,7 +109,7 @@ const SkillItem = ({
           </span>
         ) : null}
       </span>
-    </DropdownMenuCheckboxItem>
+    </MenuCheckboxItem>
   );
 };
 
@@ -152,13 +151,11 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
       defaults
     );
   return (
-    <DropdownMenu
-      onOpenChange={(open) => setChosenAtOpen(open ? chosen : null)}
-    >
+    <Menu onOpenChange={(open) => setChosenAtOpen(open ? chosen : null)}>
       <Tooltip>
         <TooltipTrigger
           render={
-            <DropdownMenuTrigger
+            <MenuTrigger
               render={
                 <Button
                   aria-label={`Skills: ${titles.length > 0 ? titles.join(", ") : "None"}`}
@@ -187,9 +184,9 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
           </TooltipContent>
         ) : null}
       </Tooltip>
-      <DropdownMenuContent align="start" className="w-72" side="top">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Design skills</DropdownMenuLabel>
+      <MenuContent align="start" className="w-72" side="top">
+        <MenuGroup>
+          <MenuGroupLabel>Design skills</MenuGroupLabel>
           {near.map((skill) => (
             <SkillItem
               chosen={chosen}
@@ -200,9 +197,9 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
           ))}
           {/* The rest of the project's skills, off by default: one level down. */}
           {other.length > 0 ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Other skills</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-96 w-72 overflow-y-auto">
+            <MenuSub>
+              <MenuSubTrigger>Other skills</MenuSubTrigger>
+              <MenuSubContent className="max-h-96 w-72 overflow-y-auto">
                 {other.map((skill) => (
                   <SkillItem
                     chosen={chosen}
@@ -212,12 +209,12 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
                     summary
                   />
                 ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+              </MenuSubContent>
+            </MenuSub>
           ) : null}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuCheckboxItem
           checked={chosen.length === 0}
           onCheckedChange={(on) => {
             if (on) {
@@ -231,15 +228,15 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
               For a question or code: the agent gets no design rules
             </span>
           </span>
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => useProject.getState().openSettings(true, "skills")}
+        </MenuCheckboxItem>
+        <MenuSeparator />
+        <MenuItem
+          onSelect={() => useProject.getState().openSettings(true, "skills")}
         >
           Skill settings…
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 };
 

@@ -6,12 +6,12 @@ import { ChevronDown } from "lucide-react";
 import type { RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { trayTrigger } from "./composer-style.ts";
 
 /** A value of a tray choice: what it is called, and what it does when the name leaves it open. */
@@ -38,8 +38,8 @@ export const TrayChoice = <T extends string>({
   const chosen = options.find((o) => o.value === value)?.label ?? value;
   const described = options.some((o) => o.line !== undefined);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={`${name}: ${chosen}`}
@@ -54,20 +54,20 @@ export const TrayChoice = <T extends string>({
           className="size-3.5 shrink-0 opacity-70"
           data-icon="inline-end"
         />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
+      </MenuTrigger>
+      <MenuContent
         align="start"
         className={described ? "w-64" : "w-auto min-w-32"}
-        finalFocus={field}
+        finalFocus={() => field.current}
       >
-        <DropdownMenuRadioGroup
+        <MenuRadioGroup
           onValueChange={(next: string) =>
             onChange(options.find((o) => o.value === next)?.value ?? value)
           }
           value={value}
         >
           {options.map((o) => (
-            <DropdownMenuRadioItem closeOnClick key={o.value} value={o.value}>
+            <MenuRadioItem closeOnSelect key={o.value} value={o.value}>
               {o.line === undefined ? (
                 o.label
               ) : (
@@ -78,10 +78,10 @@ export const TrayChoice = <T extends string>({
                   </span>
                 </span>
               )}
-            </DropdownMenuRadioItem>
+            </MenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 };

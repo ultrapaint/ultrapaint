@@ -1,9 +1,9 @@
-# The editor's type is set by semantic tokens alone, in three faces
+# The editor's type is set by semantic tokens alone, in three faces, and its controls are ui-sdk's
 
 The editor's chrome sets every text with one of a fixed set of `font-*` type tokens, each carrying
 its face, size, line height, weight and tracking. Cal Sans sets the page-size headings, Allo
 everything else, and Geist Mono only blocks of code. The designs on the canvas are untouched: they
-draw in shadow roots with their own sheets.
+draw in shadow roots with their own sheets. Its controls are ui-sdk's, wrapped in `components/ui`.
 
 ## Type is set by the `font-*` tokens and nothing else
 
@@ -67,3 +67,40 @@ panel's own words ("The layers didn’t load"), the reason when known, a small s
 and `role="alert"`. It takes no red: the red box is for something the person can read and fix
 (git's words under a commit, a file that is not a valid page), and a failed read is neither.
 Changes keeps its red box with git's words.
+
+## A control is ui-sdk's, behind one wrapper in `components/ui`
+
+Every control of the editor whose behaviour a library gives (a button, a menu, a select, a dialog,
+a toast) is `@ui-sdk/react`'s, wrapped once in `apps/web/src/components/ui/`, in a file and under
+names that are ui-sdk's (`menu.tsx`: `Menu`, `MenuContent`, `MenuItem`). The look is the wrapper's
+classes over the tokens of `theme.css`: ui-sdk's `web.css` and `--ui-*` tokens are not loaded, only
+its `layer.css`. Biome refuses an import of `@ui-sdk/react` outside that folder, of `@ui-sdk/core`
+outside it, `canvas/`, `panels/` and `lib/` (the test setup aside), and of `@base-ui/*` or
+`sonner` anywhere in `apps/web`. A page mounts one `OverlayHost`, which draws what `toast()` says.
+The system components stay on Base UI (ADR 0015): the editor's controls and the designs' change
+apart.
+
+Two libraries' popups are never nested: each keeps its own list of what is open, so an Escape or a
+press outside would close the wrong one. That is why the folder holds one library, whole.
+
+What the wrappers settle over ui-sdk:
+
+- A popup is drawn in `<body>` and in the browser's top layer, so none has a `z-index`.
+- Escape over an open tooltip closes it and goes on to what is under it (`tooltip.tsx`): a comment
+  card or a selection steps back on the same press.
+- A menu's items act through `onSelect`, and the menu does not wait for what they started.
+- A button is pending while the promise its press returned runs only where it is given a
+  `pendingAnnouncement`: most presses wait on a question put to the person, which is no work to
+  announce. Work several controls share, or that a store runs, is shown from its own flag.
+- A question (`confirmDialog`, `promptDialog`) is drawn by the editor's `DialogHost` on ui-sdk's
+  dialogs, not by the `OverlayHost`, whose own `confirm()` takes neither our look nor a prompt. The
+  answer that destroys something carries `data-agent-confirm`, and a field that holds a secret
+  `data-agent-secret`: an agent driving the page leaves both to the person.
+- A toast goes in its time also while the window is not the one in use.
+- The box around a field and its icons (`input-group.tsx`) is plain markup: ui-sdk's own takes a
+  press in a popup opened from inside it for one on the box, and closes the popup.
+- A shortcut is written by the editor's own `lib/keys.ts`, which knows its chords, not by ui-sdk's
+  key formatting.
+
+The cost: ui-sdk is a young beta, so it is pinned to an exact version, and a new one is read
+through its changelog before it is taken.

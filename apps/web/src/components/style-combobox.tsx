@@ -1,12 +1,17 @@
-import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { ChevronDownIcon } from "lucide-react";
 import type * as React from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  Combobox,
+  ComboboxCell,
   ComboboxContent,
   ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxTrigger,
+  createComboboxController,
 } from "@/components/ui/combobox";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import {
@@ -274,7 +279,7 @@ const IdleCombobox = ({
           aria-expanded={false}
           aria-haspopup="listbox"
           className={INPUT_CLASS}
-          data-slot="input-group-control"
+          data-name="input-group-control"
           disabled={disabled}
           onFocus={() => onActivate("focus")}
           onPointerDown={open}
@@ -329,7 +334,7 @@ const ActiveCombobox = ({
   // It takes the place of the field that was focused or clicked: the focus goes on to it.
   useEffect(() => {
     group.current
-      ?.querySelector<HTMLInputElement>('[data-slot="input-group-control"]')
+      ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
       ?.focus();
   }, []);
   const [query, setQuery] = useState("");
@@ -345,44 +350,22 @@ const ActiveCombobox = ({
   const items = swatches
     ? swatches.flatMap((row) => row.cells)
     : [...ways, ...itemsFor(options, query, custom)];
+  // The list goes by keys: Use nearest and its token's swatch share a value.
+  const itemOf = (key: string | null) =>
+    items.find((item) => keyOf(item) === key) ?? null;
   // The item the keyboard or the pointer is on: a swatch is read under the palettes.
   const [highlighted, setHighlighted] = useState<Item | null>(null);
-  // The grid's items by their keys (Use nearest and its token's swatch share a value), for the
-  // arrow keys to hand the highlight to.
-  const cells = useRef(new Map<string, HTMLElement>());
-  const cellRef = (item: Item) => (element: HTMLElement | null) => {
-    if (element) {
-      cells.current.set(keyOf(item), element);
-    } else {
-      cells.current.delete(keyOf(item));
-    }
-  };
+  const [list] = useState(createComboboxController<string>);
   /**
-   * Up and down into or out of a palette go by step, which the grid's own keys cannot: they take
-   * the nearest place in the row, and Base UI's only the place at or before it.
+   * The arrow keys go through the palettes by row and step, which the list's own cannot: to it
+   * the swatches are items one after another.
    */
-  const onKeyDown = (
-    e: React.KeyboardEvent<HTMLInputElement> & {
-      preventBaseUIHandler?: () => void;
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const next =
+      swatches && highlighted && goneTo(swatches, highlighted, e.key);
+    if (next && list.highlight(keyOf(next))) {
+      e.preventDefault();
     }
-  ) => {
-    const direction = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (!(swatches && highlighted && direction)) {
-      return;
-    }
-    const next = stepTo(swatches, highlighted, direction);
-    const element = next && cells.current.get(keyOf(next));
-    if (!element) {
-      return;
-    }
-    e.preventDefault();
-    e.preventBaseUIHandler?.();
-    // Base UI keeps the focus in the input and leaves items no way in but the pointer's: a move
-    // over an item highlights it (WebKit counts a move only when the pointer did move).
-    element.dispatchEvent(
-      new MouseEvent("mousemove", { bubbles: true, movementX: 1 })
-    );
-    element.scrollIntoView?.({ block: "nearest" });
   };
 
   const onOpenChange = (next: boolean) => {
@@ -392,19 +375,18 @@ const ActiveCombobox = ({
       onPreview?.(null);
     }
   };
-  const onItemHighlighted = (item: Item | undefined) => {
-    setHighlighted(item ?? null);
+  const onHighlight = (key: string | null) => {
+    const item = itemOf(key);
+    setHighlighted(item);
     onPreview?.(item && item.way !== "new" ? item.value : null);
   };
-  const onInputValueChange = (
-    v: string,
-    details: ComboboxPrimitive.Root.ChangeEventDetails
-  ) => {
+  const onQueryChange = (v: string, details: { reason: string }) => {
     if (details.reason === "input-change") {
       setQuery(v);
     }
   };
-  const onValueChange = (item: Item | null) => {
+  const onValueChange = (key: string | null) => {
+    const item = itemOf(key);
     if (item?.way === "new") {
       if (group.current) {
         onNewToken?.(group.current);
@@ -417,25 +399,21 @@ const ActiveCombobox = ({
   };
   const selectAll = (e: React.FocusEvent<HTMLInputElement>) =>
     e.target.select();
-  const isEqual = (a: Item, b: Item) => a.value === b.value;
-  const toLabel = (i: Item) => i.label;
 
   return (
-    <ComboboxPrimitive.Root<Item>
+    <Combobox<string>
       autoHighlight
+      controller={list}
       disabled={disabled}
-      filter={null}
-      grid={swatches !== null}
-      inputValue={open ? query : (selected?.label ?? display)}
-      isItemEqualToValue={isEqual}
-      items={items}
-      itemToStringLabel={toLabel}
-      onInputValueChange={onInputValueChange}
-      onItemHighlighted={onItemHighlighted}
+      filter={false}
+      itemToLabel={(key) => itemOf(key)?.label ?? selected?.label ?? ""}
+      onHighlight={onHighlight}
       onOpenChange={onOpenChange}
+      onQueryChange={onQueryChange}
       onValueChange={onValueChange}
       open={open}
-      value={selected}
+      query={open ? query : (selected?.label ?? display)}
+      value={selected?.value ?? null}
     >
       <NamedGroup title={title}>
         <InputGroup
@@ -449,9 +427,9 @@ const ActiveCombobox = ({
               {leading}
             </InputGroupAddon>
           ) : null}
-          <ComboboxPrimitive.Input
+          <ComboboxInput
             className={INPUT_CLASS}
-            data-slot="input-group-control"
+            data-name="input-group-control"
             onFocus={selectAll}
             onKeyDown={onKeyDown}
             placeholder={selected?.label ?? display}
@@ -466,16 +444,17 @@ const ActiveCombobox = ({
               </CutText>
             ) : null}
             {arbitrary ? <ArbitraryDot /> : null}
-            <ComboboxPrimitive.Trigger
-              className={TRIGGER_CLASS}
-              disabled={disabled}
-            >
+            <ComboboxTrigger className={TRIGGER_CLASS} disabled={disabled}>
               <ChevronDownIcon className="size-3" />
-            </ComboboxPrimitive.Trigger>
+            </ComboboxTrigger>
           </InputGroupAddon>
         </InputGroup>
       </NamedGroup>
-      <ComboboxContent className="w-auto min-w-[max(10rem,var(--anchor-width))]">
+      <ComboboxContent
+        // A palette is wider than its field, at the window's right: it keeps to the field's end.
+        align={swatches ? "end" : "start"}
+        className="w-auto min-w-[max(10rem,var(--anchor-width))]"
+      >
         <ComboboxEmpty>
           {emptyText(custom !== undefined, query.trim().toLowerCase())}
         </ComboboxEmpty>
@@ -484,7 +463,7 @@ const ActiveCombobox = ({
             ? swatches.map((row, i) =>
                 row.palette ? (
                   <Fragment key={`palette:${row.palette}`}>
-                    <PaletteSwatches cellRef={cellRef} row={row} />
+                    <PaletteSwatches row={row} />
                     {swatches[i + 1]?.palette ? null : (
                       <SwatchReadout
                         swatch={
@@ -497,22 +476,16 @@ const ActiveCombobox = ({
                   </Fragment>
                 ) : (
                   row.cells.map((item) => (
-                    <ComboboxPrimitive.Row key={keyOf(item)}>
-                      <ListItem
-                        item={item}
-                        outside={outside}
-                        ref={cellRef(item)}
-                      />
-                    </ComboboxPrimitive.Row>
+                    <ListItem item={item} key={keyOf(item)} outside={outside} />
                   ))
                 )
               )
-            : (item: Item) => (
+            : items.map((item) => (
                 <ListItem item={item} key={keyOf(item)} outside={outside} />
-              )}
+              ))}
         </ComboboxList>
       </ComboboxContent>
-    </ComboboxPrimitive.Root>
+    </Combobox>
   );
 };
 
@@ -522,11 +495,9 @@ const keyOf = (item: Item) => (item.way ? `way:${item.way}` : item.value);
 const ListItem = ({
   item,
   outside,
-  ref,
 }: {
   item: Item;
   outside: ((value: string) => boolean) | undefined;
-  ref?: React.Ref<HTMLDivElement>;
 }) => (
   <ComboboxItem
     className={cn(
@@ -534,8 +505,8 @@ const ListItem = ({
       item.custom && "border-t border-dashed first:border-t-0",
       item.way === "new" && "border-b"
     )}
-    ref={ref}
-    value={item}
+    label={item.label}
+    value={keyOf(item)}
   >
     <ItemRow item={item} outside={outside} />
   </ComboboxItem>
@@ -553,7 +524,7 @@ interface GridRow {
 /**
  * A colour field's items laid out as the grid draws them, or null when it has no palette: the
  * ways onto the system and the other options a row each, the palettes, then Clear. Its items in
- * order are the combobox's, whose highlight goes by their place.
+ * order are the combobox's.
  */
 const swatchGridOf = (
   ways: readonly Item[],
@@ -612,15 +583,45 @@ const stepTo = (
   );
 };
 
+/** The palette's next or previous shade, round its ends; null where it is no palette's. */
+const beside = (
+  rows: readonly GridRow[],
+  item: Item,
+  direction: number
+): Item | null => {
+  const key = keyOf(item);
+  const row = rows.find((r) => r.cells.some((c) => keyOf(c) === key));
+  if (!row?.palette) {
+    return null;
+  }
+  const shades = row.cells.filter((c) => !c.empty);
+  const from = shades.findIndex((c) => keyOf(c) === key);
+  return shades.at((from + direction) % shades.length) ?? null;
+};
+
+/** Where an arrow key goes from an item, or null to leave the key to the list and the field. */
+const goneTo = (
+  rows: readonly GridRow[],
+  item: Item,
+  key: string
+): Item | null => {
+  switch (key) {
+    case "ArrowDown":
+      return stepTo(rows, item, 1);
+    case "ArrowUp":
+      return stepTo(rows, item, -1);
+    case "ArrowRight":
+      return beside(rows, item, 1);
+    case "ArrowLeft":
+      return beside(rows, item, -1);
+    default:
+      return null;
+  }
+};
+
 /** A palette's row: its name, then a swatch at each of its places, lightest first. */
-const PaletteSwatches = ({
-  cellRef,
-  row,
-}: {
-  cellRef: (item: Item) => React.Ref<HTMLDivElement>;
-  row: GridRow;
-}) => (
-  <ComboboxPrimitive.Row
+const PaletteSwatches = ({ row }: { row: GridRow }) => (
+  <ComboboxGroup
     aria-label={row.palette}
     className="flex items-center gap-1 px-2 py-1"
   >
@@ -631,21 +632,20 @@ const PaletteSwatches = ({
       {row.palette}
     </span>
     {row.cells.map((cell) => (
-      <ComboboxPrimitive.Item
+      <ComboboxCell
         aria-label={cell.empty ? undefined : cell.label}
         className="size-4 shrink-0 cursor-pointer rounded-sm border border-foreground/15 outline-none data-highlighted:ring-2 data-highlighted:ring-ring data-selected:ring-2 data-selected:ring-foreground data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover data-selected:ring-offset-1 data-selected:ring-offset-popover"
         disabled={cell.empty}
         key={cell.value}
-        ref={cellRef(cell)}
         style={
           cell.empty
             ? { visibility: "hidden" }
             : { background: cell.shade?.color }
         }
-        value={cell}
+        value={keyOf(cell)}
       />
     ))}
-  </ComboboxPrimitive.Row>
+  </ComboboxGroup>
 );
 
 /** The name and value of the swatch the keyboard or the pointer is on, or of the field's own. */

@@ -5,6 +5,7 @@
  * one of its slots. Each is a component change made on the file as the server has it (ADR 0001),
  * one undo step.
  */
+
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { metaOf, type PropMeta } from "@ultrapaint/contracts/catalogue";
 import type {
@@ -20,17 +21,8 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -38,6 +30,7 @@ import {
 } from "@/components/ui/tooltip";
 import { promptDialog } from "../components/dialogs.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import {
   appComponentOf,
   changeFile,
@@ -121,19 +114,13 @@ const DefaultField = ({
   }
   if (property.kind === "choice") {
     return (
-      <NativeSelect
+      <OptionSelect
         aria-label={`${property.name} when not set`}
-        className="w-full"
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        options={(property.members ?? []).map((m) => ({ label: m, value: m }))}
         size="sm"
         value={String(property.default)}
-      >
-        {(property.members ?? []).map((m) => (
-          <NativeSelectOption key={m} value={m}>
-            {m}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      />
     );
   }
   return (
@@ -256,7 +243,7 @@ export const AddPropertyTrigger = () => (
   <Tooltip>
     <TooltipTrigger
       render={
-        <DropdownMenuTrigger
+        <MenuTrigger
           aria-label="Add a property"
           className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-expanded:bg-accent aria-expanded:text-foreground"
         />
@@ -480,7 +467,7 @@ const NodeSection = ({
           <span className="min-w-0 flex-1 truncate px-2 font-body">
             {slot.name}
           </span>
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is Base UI's button */}
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is a control */}
           <label className="flex shrink-0 items-center gap-1.5 font-body-small text-muted-foreground">
             <Checkbox
               checked={slot.default === true}
@@ -532,13 +519,13 @@ export const IsolatedComponent = ({
     <>
       <Section
         action={
-          <DropdownMenu>
+          <Menu>
             <AddPropertyTrigger />
-            <DropdownMenuContent align="end">
+            <MenuContent align="end">
               {KINDS.map(({ kind, label }) => (
-                <DropdownMenuItem
+                <MenuItem
                   key={kind}
-                  onClick={() =>
+                  onSelect={() =>
                     changeFile(file, {
                       op: "addProperty",
                       property: newProperty(file, kind),
@@ -546,10 +533,10 @@ export const IsolatedComponent = ({
                   }
                 >
                   {label}
-                </DropdownMenuItem>
+                </MenuItem>
               ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </MenuContent>
+          </Menu>
         }
         title={`${file.name}’s properties`}
       >

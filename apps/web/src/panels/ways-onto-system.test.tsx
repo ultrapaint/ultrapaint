@@ -592,12 +592,13 @@ describe("a new token from a text style's setting", () => {
 
 describe("the place picked on a system component's board", () => {
   /** The states the inspector's State picker offers, by their values. */
-  const statesOffered = () =>
-    [
-      ...(document.querySelector<HTMLSelectElement>(
-        'select[aria-label="State"]'
-      )?.options ?? []),
-    ].map((o) => o.value);
+  const statesOffered = () => {
+    const field = document.querySelector<HTMLElement>(
+      '[role="combobox"][aria-label="State"]'
+    );
+    act(() => field?.click());
+    return options().map((o) => o.textContent);
+  };
 
   it("offers only the states the component's look can be given for (UP-227)", () => {
     const button = defaultLookOf("Button");
@@ -608,12 +609,12 @@ describe("the place picked on a system component's board", () => {
     useBoard.setState({ open: { item: "Button", view: "library" } });
     act(() => mounted.render(<LookInspector meta={undefined} name="Button" />));
     expect(statesOffered()).toEqual([
-      "",
-      "hover",
-      "focus",
-      "active",
-      "disabled",
-      "open",
+      "Default",
+      "Hover",
+      "Focus",
+      "Active",
+      "Disabled",
+      "Open",
     ]);
   });
 

@@ -115,7 +115,6 @@ const UpdateState = () => {
 
 const LinkButton = ({ children, href }: { children: string; href: string }) => (
   <Button
-    nativeButton={false}
     render={<a href={href} rel="noreferrer" target="_blank" />}
     variant="ghost"
   >

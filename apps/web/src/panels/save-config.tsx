@@ -5,7 +5,7 @@ import { CircleAlert } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { confirmDialog } from "../components/dialogs.tsx";
 import { saveToFile } from "../lib/settings-actions.ts";
 import { useProject } from "../state/project.ts";
@@ -44,7 +43,6 @@ const SaveConfigForm = ({ settings }: { settings: Settings }) => {
   const repo = settings.repoPath.replace(TRAILING_SLASH_RE, "");
   const [configPath, setConfigPath] = useState(`${repo}/${CONFIG_FILE_NAME}`);
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<PersistResult | null>(null);
 
   const persist = async (overwrite: boolean): Promise<void> => {
@@ -72,9 +70,7 @@ const SaveConfigForm = ({ settings }: { settings: Settings }) => {
   };
 
   const save = async () => {
-    setBusy(true);
     await persist(false);
-    setBusy(false);
   };
   const onConfigPath = (e: React.ChangeEvent<HTMLInputElement>) =>
     setConfigPath(e.target.value);
@@ -147,9 +143,8 @@ const SaveConfigForm = ({ settings }: { settings: Settings }) => {
         <Button onClick={close} variant="outline">
           Not now
         </Button>
-        <Button disabled={busy} onClick={save}>
-          {busy ? <Spinner /> : null}
-          {busy ? "Saving…" : "Save"}
+        <Button onClick={save} pendingAnnouncement="Saving">
+          <ButtonLabel pending="Saving…">Save</ButtonLabel>
         </Button>
       </DialogFooter>
     </>

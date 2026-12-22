@@ -11,21 +11,20 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "@/components/ui/message-scroller";
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaItem,
+  ScrollAreaScrollToEnd,
+  ScrollAreaViewport,
+} from "@/components/ui/scroll-area";
 import {
   Tooltip,
   TooltipContent,
@@ -135,11 +134,11 @@ const ThreadHeader = ({ thread }: { thread: Thread }) => {
           </Tooltip>
         ) : null}
       </h2>
-      <DropdownMenu>
+      <Menu>
         <Tooltip>
           <TooltipTrigger
             render={
-              <DropdownMenuTrigger
+              <MenuTrigger
                 render={
                   <Button
                     aria-label="More"
@@ -155,24 +154,24 @@ const ThreadHeader = ({ thread }: { thread: Thread }) => {
           </TooltipTrigger>
           <TooltipContent>More</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuCheckboxItem
+        <MenuContent align="end" className="w-56">
+          <MenuCheckboxItem
             checked={everyStep}
             onCheckedChange={(on) =>
               usePreferences.getState().set("everyStep", on)
             }
           >
             Show every step
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() => deleteThread(thread.id)}
+          </MenuCheckboxItem>
+          <MenuSeparator />
+          <MenuItem
+            onSelect={() => deleteThread(thread.id)}
             variant="destructive"
           >
             Delete chat…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </MenuItem>
+        </MenuContent>
+      </Menu>
     </div>
   );
 };
@@ -258,17 +257,14 @@ const EveryStep = ({
   return (
     <>
       {shown.map((entry) => (
-        <MessageScrollerItem
-          key={keyOfEntry(entry)}
-          messageId={keyOfEntry(entry)}
-        >
+        <ScrollAreaItem key={keyOfEntry(entry)}>
           <Entry
             entry={entry}
             last={last}
             running={busy}
             threadId={thread.id}
           />
-        </MessageScrollerItem>
+        </ScrollAreaItem>
       ))}
       {/* While a turn runs, the agent's start included, or is being stopped. */}
       {busy ? (
@@ -296,14 +292,14 @@ const Turns = ({
   const turns = useMemo(() => splitTurns(items), [items]);
   const { busy } = threadView(thread);
   return turns.map((turn, i) => (
-    <MessageScrollerItem key={turn.id} messageId={turn.id}>
+    <ScrollAreaItem key={turn.id}>
       <TurnView
         last={i === turns.length - 1}
         running={busy}
         thread={thread}
         turn={turn}
       />
-    </MessageScrollerItem>
+    </ScrollAreaItem>
   ));
 };
 
@@ -330,37 +326,31 @@ const ThreadView = ({
       {fresh && !stepThread ? <ChatStarters thread={thread} /> : null}
       {/* Keyed by thread so each one opens scrolled to its latest message. */}
       {fresh ? null : (
-        <MessageScrollerProvider
-          autoScroll
-          defaultScrollPosition="end"
-          key={`scroller:${thread.id}`}
-        >
-          <RunContextValue.Provider value={run}>
-            <MessageScroller className="flex-1">
-              <MessageScrollerViewport>
-                <MessageScrollerContent className="gap-3 px-3 pt-3 pb-4">
-                  {everyStep ? (
-                    <EveryStep items={items} run={run} thread={thread} />
-                  ) : (
-                    <Turns items={items} thread={thread} />
-                  )}
-                  {/* What waits to be sent, last: the chat's next words (ADR 0019). */}
-                  <QueuedPrompts thread={thread} />
-                  {failed ? (
-                    <Alert variant="destructive">
-                      <CircleAlert />
-                      <AlertTitle>The agent stopped</AlertTitle>
-                      <AlertDescription className="whitespace-pre-wrap">
-                        {thread.error}
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </RunContextValue.Provider>
-        </MessageScrollerProvider>
+        <RunContextValue.Provider key={`scroller:${thread.id}`} value={run}>
+          <ScrollArea className="flex-1" stickToEnd>
+            <ScrollAreaViewport>
+              <ScrollAreaContent className="gap-3 px-3 pt-3 pb-4">
+                {everyStep ? (
+                  <EveryStep items={items} run={run} thread={thread} />
+                ) : (
+                  <Turns items={items} thread={thread} />
+                )}
+                {/* What waits to be sent, last: the chat's next words (ADR 0019). */}
+                <QueuedPrompts thread={thread} />
+                {failed ? (
+                  <Alert variant="destructive">
+                    <CircleAlert />
+                    <AlertTitle>The agent stopped</AlertTitle>
+                    <AlertDescription className="whitespace-pre-wrap">
+                      {thread.error}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+              </ScrollAreaContent>
+            </ScrollAreaViewport>
+            <ScrollAreaScrollToEnd />
+          </ScrollArea>
+        </RunContextValue.Provider>
       )}
     </>
   );

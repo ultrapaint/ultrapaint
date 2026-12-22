@@ -45,16 +45,22 @@ interface Request {
 
 // `open` is kept apart from `request` so the content stays while the menu animates out.
 export const useContextMenu = create<{
+  /** An item was picked, as opposed to the menu being dismissed. */
+  chosen: boolean;
   open: boolean;
   request: Request | null;
-}>(() => ({ open: false, request: null }));
+}>(() => ({ chosen: false, open: false, request: null }));
 
 let nextId = 1;
 
 export const showMenu = (target: MenuTarget, anchor: MenuAnchor) => {
   const id = nextId;
   nextId += 1;
-  useContextMenu.setState({ open: true, request: { anchor, id, target } });
+  useContextMenu.setState({
+    chosen: false,
+    open: true,
+    request: { anchor, id, target },
+  });
 };
 
 export const closeMenu = () => useContextMenu.setState({ open: false });

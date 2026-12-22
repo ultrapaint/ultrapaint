@@ -25,7 +25,7 @@ import {
 import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
@@ -612,13 +612,13 @@ const DeviceSwitch = () => {
           <Tooltip key={d.value}>
             <TooltipTrigger
               render={
-                <ToggleGroupItem
+                <Toggle
                   aria-label={d.label}
                   className="size-8 rounded-lg text-muted-foreground data-pressed:bg-accent data-pressed:text-foreground"
                   value={d.value}
                 >
                   <Icon />
-                </ToggleGroupItem>
+                </Toggle>
               }
             />
             <TooltipContent side="top">

@@ -16,17 +16,12 @@ import { Ellipsis, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { assetsAddress } from "../canvas/preview-module.ts";
 import { promptDialog } from "../components/dialogs.tsx";
 import { requestAsk } from "../lib/ask-variations.ts";
@@ -121,8 +116,8 @@ const VariationRow = ({
   thing: Thing;
   variation: Variation;
 }) => (
-  <ContextMenu>
-    <ContextMenuTrigger
+  <Menu>
+    <MenuContextTrigger
       render={
         <button
           aria-label={variation.name}
@@ -143,29 +138,27 @@ const VariationRow = ({
           In use
         </Badge>
       ) : null}
-    </ContextMenuTrigger>
-    <ContextMenuContent>
-      <ContextMenuItem
-        onClick={() => rename(thing, variation).catch(reportError)}
-      >
+    </MenuContextTrigger>
+    <MenuContent className="w-auto">
+      <MenuItem onSelect={() => rename(thing, variation).catch(reportError)}>
         Rename
-      </ContextMenuItem>
+      </MenuItem>
       {/* The original stays while other variations remain. */}
-      <ContextMenuItem
+      <MenuItem
         disabled={variation.id === ORIGINAL_ID}
-        onClick={() => deleteVariation(thing, variation.id).catch(reportError)}
+        onSelect={() => deleteVariation(thing, variation.id).catch(reportError)}
         variant="destructive"
       >
         Delete
-      </ContextMenuItem>
-    </ContextMenuContent>
-  </ContextMenu>
+      </MenuItem>
+    </MenuContent>
+  </Menu>
 );
 
 /** The section's ⋯: what acts on the whole set. */
 const SetMenu = ({ thing }: { thing: Thing }) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger
+  <Menu>
+    <MenuTrigger
       render={
         <Button
           aria-label="More about the variations"
@@ -177,24 +170,22 @@ const SetMenu = ({ thing }: { thing: Thing }) => (
         </Button>
       }
     />
-    <DropdownMenuContent align="end">
+    <MenuContent align="end">
       {/*
        * Ask an agent's popover on the thing, set to make more: another round in a new chat, from
        * where its last round started (a Fresh one's in that round's chat).
        */}
-      <DropdownMenuItem
-        onClick={() => requestAsk(lastRoundOf(targetOf(thing)))}
-      >
+      <MenuItem onSelect={() => requestAsk(lastRoundOf(targetOf(thing)))}>
         Make more…
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={() => clearVariations(thing).catch(reportError)}
+      </MenuItem>
+      <MenuItem
+        onSelect={() => clearVariations(thing).catch(reportError)}
         variant="destructive"
       >
         Clear variations
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>
+      </MenuItem>
+    </MenuContent>
+  </Menu>
 );
 
 /** The variations of the node selected in `frame`. */

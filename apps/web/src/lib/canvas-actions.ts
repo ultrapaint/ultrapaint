@@ -4,7 +4,7 @@
  */
 import type { Canvas, Page } from "@ultrapaint/contracts/pages";
 import { plural } from "@ultrapaint/shared/text";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { promptDialog } from "../components/dialogs.tsx";
 
 import { useBoard } from "../state/board.ts";

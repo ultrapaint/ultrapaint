@@ -22,17 +22,17 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -189,7 +189,7 @@ const discardDraft = (threadId: string, draft: string) => {
     // Back only into an empty composer: a draft written since is not thrown away for it.
     action: {
       label: "Undo",
-      onClick: () =>
+      onAction: () =>
         setDraft(threadId, (current) => (current === "" ? draft : current)),
     },
   });
@@ -368,14 +368,14 @@ const FilterMenu = ({
   filter: Filter;
   onChange: (filter: Filter) => void;
 }) => (
-  <DropdownMenu>
+  <Menu>
     <Tooltip>
       <TooltipTrigger
         render={
-          <DropdownMenuTrigger
+          <MenuTrigger
             aria-label="Filter chats"
             className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent data-popup-open:text-foreground",
+              "flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent data-open:text-foreground",
               filter !== "all" && "bg-accent text-foreground"
             )}
           />
@@ -385,24 +385,24 @@ const FilterMenu = ({
       </TooltipTrigger>
       <TooltipContent>Filter</TooltipContent>
     </Tooltip>
-    <DropdownMenuContent align="end" className="w-48">
-      <DropdownMenuRadioGroup
+    <MenuContent align="end" className="w-48">
+      <MenuRadioGroup
         onValueChange={(v) => onChange(v as Filter)}
         value={filter}
       >
         {FILTERS.map((f) => (
-          <DropdownMenuRadioItem closeOnClick key={f.value} value={f.value}>
+          <MenuRadioItem closeOnSelect key={f.value} value={f.value}>
             <span className="flex-1">{f.label}</span>
             {counts[f.value] === undefined ? null : (
               <span className="font-body-small text-muted-foreground tabular-nums">
                 {counts[f.value]}
               </span>
             )}
-          </DropdownMenuRadioItem>
+          </MenuRadioItem>
         ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuContent>
-  </DropdownMenu>
+      </MenuRadioGroup>
+    </MenuContent>
+  </Menu>
 );
 
 /** A group's heading: none for the chats on top, a button with its count for one that folds. */

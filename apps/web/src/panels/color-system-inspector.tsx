@@ -27,13 +27,8 @@ import {
 import { ChevronRight, Ellipsis, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -160,15 +155,15 @@ const Choices = ({ colors }: { colors: PendingColors }) => {
   return (
     <Section
       action={
-        <DropdownMenu>
+        <Menu>
           <Tooltip>
             <TooltipTrigger
               render={
-                <DropdownMenuTrigger
+                <MenuTrigger
                   render={
                     <Button
                       aria-label="Colour system: more"
-                      className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                      className="text-muted-foreground data-open:bg-accent data-open:text-foreground"
                       size="icon-sm"
                       variant="ghost"
                     />
@@ -180,17 +175,17 @@ const Choices = ({ colors }: { colors: PendingColors }) => {
             </TooltipTrigger>
             <TooltipContent>More</TooltipContent>
           </Tooltip>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem
-              onClick={() => {
+          <MenuContent align="end" className="w-56">
+            <MenuItem
+              onSelect={() => {
                 usePendingColors.setState({ pending: null });
                 commitEdits([{ op: "setColorSystem", system: null }]);
               }}
             >
               Edit the colours by hand
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       }
       title="Colour system"
     >
@@ -469,15 +464,15 @@ const Families = ({ colors }: { colors: PendingColors }) => {
           >
             <Sparkles />
           </SectionAction>
-          <DropdownMenu>
+          <Menu>
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <DropdownMenuTrigger
+                  <MenuTrigger
                     render={
                       <Button
                         aria-label="Add a family"
-                        className="text-muted-foreground data-popup-open:bg-accent data-popup-open:text-foreground"
+                        className="text-muted-foreground data-open:bg-accent data-open:text-foreground"
                         size="icon-sm"
                         variant="ghost"
                       />
@@ -489,19 +484,19 @@ const Families = ({ colors }: { colors: PendingColors }) => {
               </TooltipTrigger>
               <TooltipContent>Add a family</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                onClick={() => choose(colors, withNewFamily(system, "status"))}
+            <MenuContent align="end" className="w-44">
+              <MenuItem
+                onSelect={() => choose(colors, withNewFamily(system, "status"))}
               >
                 Add a status
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => choose(colors, withNewFamily(system, "accent"))}
+              </MenuItem>
+              <MenuItem
+                onSelect={() => choose(colors, withNewFamily(system, "accent"))}
               >
                 Add an accent
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
         </>
       }
       title="Families"

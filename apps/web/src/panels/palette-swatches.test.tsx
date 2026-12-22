@@ -145,9 +145,16 @@ const openField = (value: string) => {
   });
 };
 
-const grid = () => document.querySelector<HTMLElement>('[role="grid"]');
+const palettes = () => [
+  ...document.querySelectorAll<HTMLElement>(
+    '[role="listbox"] > [role="group"]'
+  ),
+];
+/** The open list's rows: a palette's group of swatches, or an option of its own. */
 const rows = () => [
-  ...document.querySelectorAll<HTMLElement>('[role="grid"] > [role="row"]'),
+  ...document.querySelectorAll<HTMLElement>(
+    '[role="listbox"] > :is([role="group"], [role="option"])'
+  ),
 ];
 /** Each row as it is read: a palette's by its name, a list row by its text. */
 const rowNames = () =>
@@ -161,11 +168,11 @@ const swatchesOf = (name: string) =>
   [
     ...(rows()
       .find((row) => row.getAttribute("aria-label") === name)
-      ?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-label]') ?? []),
+      ?.querySelectorAll<HTMLElement>('[role="option"][aria-label]') ?? []),
   ].map((cell) => cell.getAttribute("aria-label"));
 const swatch = (name: string) => {
   const found = document.querySelector<HTMLElement>(
-    `[role="gridcell"][aria-label="${name}"]`
+    `[role="option"][aria-label="${name}"]`
   );
   if (!found) {
     throw new Error(`no swatch ${name}`);
@@ -174,7 +181,7 @@ const swatch = (name: string) => {
 };
 const highlighted = () =>
   document
-    .querySelector<HTMLElement>("[role=gridcell][data-highlighted]")
+    .querySelector<HTMLElement>("[role=option][data-highlighted]")
     ?.getAttribute("aria-label") ?? null;
 /** What the line under the palettes reads. */
 const readout = () =>
@@ -310,7 +317,7 @@ describe("a colour field's palettes (UP-136)", () => {
     showing([box("$color-blue-300")]);
     openField("blue-300");
     const selected = document.querySelector(
-      '[role="gridcell"][aria-selected="true"]'
+      '[role="option"][aria-selected="true"]'
     );
     expect(selected?.getAttribute("aria-label")).toBe("blue-300");
   });
@@ -319,7 +326,7 @@ describe("a colour field's palettes (UP-136)", () => {
     showing([box("$color-primary")]);
     openField("primary");
     type("blue-6");
-    expect(grid()).toBeNull();
+    expect(palettes()).toEqual([]);
     expect(
       [...document.querySelectorAll('[role="option"]')].map(
         (o) => o.textContent
@@ -335,7 +342,7 @@ describe("a colour field's palettes (UP-136)", () => {
       colors: ds.colors.slice(0, 1),
     });
     openField("primary");
-    expect(grid()).toBeNull();
+    expect(palettes()).toEqual([]);
     expect(document.querySelectorAll('[role="option"]')).toHaveLength(3);
   });
 

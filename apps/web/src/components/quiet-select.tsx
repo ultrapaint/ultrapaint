@@ -8,16 +8,16 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
 
 /** The trigger's look, shared with the composer's own pickers. */
@@ -72,8 +72,8 @@ export const QuietSelect = ({
 }) => {
   const current = choices.find((c) => c.value === value);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label={`${label}: ${current?.label ?? "none"}`}
@@ -88,39 +88,39 @@ export const QuietSelect = ({
           <span className="@max-sm:hidden shrink-0">{extra}</span>
         ) : null}
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-60">
-        <DropdownMenuRadioGroup
+      </MenuTrigger>
+      <MenuContent align={align} className="w-60">
+        <MenuRadioGroup
           onValueChange={(next: string) => onChange(next)}
           value={value}
         >
           {groupsOf(choices).map(([group, items]) => (
-            <DropdownMenuGroup key={group}>
+            <MenuGroup key={group}>
               {/* A group of one named as its group ("Codex" alone) says it once. */}
               {group && !(items.length === 1 && items[0]?.label === group) ? (
-                <DropdownMenuLabel>{group}</DropdownMenuLabel>
+                <MenuGroupLabel>{group}</MenuGroupLabel>
               ) : null}
               {items.map((choice) => (
-                <DropdownMenuRadioItem key={choice.value} value={choice.value}>
+                <MenuRadioItem key={choice.value} value={choice.value}>
                   <span className="truncate">{choice.label}</span>
-                </DropdownMenuRadioItem>
+                </MenuRadioItem>
               ))}
-            </DropdownMenuGroup>
+            </MenuGroup>
           ))}
-        </DropdownMenuRadioGroup>
+        </MenuRadioGroup>
         {actions.length > 0 ? (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
+            <MenuSeparator />
+            <MenuGroup>
               {actions.map((action) => (
-                <DropdownMenuItem key={action.label} onClick={action.run}>
+                <MenuItem key={action.label} onSelect={action.run}>
                   {action.label}
-                </DropdownMenuItem>
+                </MenuItem>
               ))}
-            </DropdownMenuGroup>
+            </MenuGroup>
           </>
         ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuContent>
+    </Menu>
   );
 };

@@ -21,12 +21,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -465,11 +460,11 @@ const Card = ({ comment }: { comment: Comment }) => {
           >
             {comment.resolved ? <Undo2 /> : <CircleCheck />}
           </IconButton>
-          <DropdownMenu>
+          <Menu>
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <DropdownMenuTrigger
+                  <MenuTrigger
                     render={
                       <Button
                         aria-label="More"
@@ -484,17 +479,17 @@ const Card = ({ comment }: { comment: Comment }) => {
               </TooltipTrigger>
               <TooltipContent>More</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem onClick={() => setEditing(true)}>
+            <MenuContent align="end" className="w-40">
+              <MenuItem onSelect={() => setEditing(true)}>
                 <Pencil />
                 Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={remove} variant="destructive">
+              </MenuItem>
+              <MenuItem onSelect={remove} variant="destructive">
                 <Trash2 />
                 Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
           <IconButton onClick={close} size="icon-sm" tooltip="Close">
             <X />
           </IconButton>

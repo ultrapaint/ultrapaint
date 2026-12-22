@@ -1,7 +1,11 @@
 "use client";
 
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import {
+  Switch as SwitchPrimitive,
+  SwitchThumb as SwitchThumbPrimitive,
+} from "@ui-sdk/react/switch";
 import { cn } from "@/lib/cn";
+import type { Styled } from "./styled.ts";
 
 const trackClass =
   "peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent outline-none transition-[color,background-color,border-color,box-shadow,opacity] after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-[size=default]:h-[16.6px] data-[size=sm]:h-[14px] data-[size=default]:w-[28px] data-[size=sm]:w-[24px] data-disabled:cursor-not-allowed data-unchecked:border-muted-foreground/70 data-checked:bg-primary data-unchecked:bg-foreground/15 data-disabled:opacity-50 dark:data-unchecked:bg-foreground/10 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
@@ -11,20 +15,29 @@ const thumbClass =
 
 function Switch({
   className,
+  onKeyDown,
   size = "default",
   ...props
-}: SwitchPrimitive.Root.Props & {
+}: Styled<typeof SwitchPrimitive> & {
   size?: "sm" | "default";
 }) {
+  // Enter turns it as Space does; ui-sdk leaves Enter to a form, and none of these is in one.
+  const onEnter: typeof onKeyDown = (event) => {
+    onKeyDown?.(event);
+    if (event.key === "Enter" && !event.defaultPrevented) {
+      event.preventDefault();
+      event.currentTarget.click();
+    }
+  };
   return (
-    <SwitchPrimitive.Root
+    <SwitchPrimitive
       className={cn(trackClass, className)}
       data-size={size}
-      data-slot="switch"
+      onKeyDown={onEnter}
       {...props}
     >
-      <SwitchPrimitive.Thumb className={thumbClass} data-slot="switch-thumb" />
-    </SwitchPrimitive.Root>
+      <SwitchThumbPrimitive className={thumbClass} />
+    </SwitchPrimitive>
   );
 }
 

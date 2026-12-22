@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   Collapsible,
-  CollapsibleContent,
+  CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
@@ -28,9 +28,9 @@ export const Fold = ({
         {lead}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {trail}
-        <ChevronRight className="text-muted-foreground transition-transform duration-150 group-data-panel-open/fold:rotate-90" />
+        <ChevronRight className="text-muted-foreground transition-transform duration-150 group-data-open/fold:rotate-90" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="px-3 pb-3">{children}</CollapsibleContent>
+      <CollapsiblePanel className="px-3 pb-3">{children}</CollapsiblePanel>
     </Collapsible>
   );
 };

@@ -15,8 +15,8 @@ import type {
 } from "@ultrapaint/contracts/design-system-setup";
 import { setupStepOf } from "@ultrapaint/contracts/design-system-setup";
 import { commandOf } from "@ultrapaint/contracts/tasks";
-import { toast } from "sonner";
 import { create } from "zustand";
+import { toast } from "@/components/ui/toast";
 import { confirmDialog } from "../components/dialogs.tsx";
 import { api } from "./connection.ts";
 import { showLeftPanel } from "./panels.ts";

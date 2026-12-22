@@ -34,17 +34,12 @@ import {
 } from "@ultrapaint/contracts/threads";
 import { Check, Copy, Ellipsis } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { AgentIcon } from "../components/agent-icon.tsx";
 import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
@@ -234,7 +229,6 @@ const DevCommandRow = ({
 export const CommandRow = () => {
   const { command } = platform();
   const [installed, setInstalled] = useState<InstalledCommand | null>();
-  const [installing, setInstalling] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     command?.installed().then(setInstalled).catch(reportError);
@@ -243,25 +237,20 @@ export const CommandRow = () => {
     return null;
   }
   const install = () => {
-    setInstalling(true);
     setProblem(null);
-    command
+    return command
       .install()
       .then(setInstalled, (error: unknown) =>
         setProblem(error instanceof Error ? error.message : String(error))
-      )
-      .finally(() => setInstalling(false));
+      );
   };
   const installButton = (label: string) => (
-    <Button disabled={installing} onClick={install} variant="outline">
-      {installing ? (
-        <>
-          <Spinner />
-          Installing…
-        </>
-      ) : (
-        label
-      )}
+    <Button
+      onClick={install}
+      pendingAnnouncement="Installing"
+      variant="outline"
+    >
+      <ButtonLabel pending="Installing…">{label}</ButtonLabel>
     </Button>
   );
   if (devCheckout()) {
@@ -330,15 +319,12 @@ const OutsideAgentRow = ({
   line: OutsideAgentLine;
   onConnected: (connected: OutsideAgentConnected) => void;
 }) => {
-  const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const connect = () => {
-    setConnecting(true);
     setProblem(null);
-    api()
+    return api()
       .request("mcp.connectAgent", { agentId: line.id })
-      .then(onConnected, (error: unknown) => setProblem(messageOf(error)))
-      .finally(() => setConnecting(false));
+      .then(onConnected, (error: unknown) => setProblem(messageOf(error)));
   };
   let action: ReactNode = null;
   if (agent.status === "connected") {
@@ -352,18 +338,11 @@ const OutsideAgentRow = ({
     action = (
       <Button
         className="shrink-0"
-        disabled={connecting}
         onClick={connect}
+        pendingAnnouncement="Connecting"
         variant="outline"
       >
-        {connecting ? (
-          <>
-            <Spinner />
-            Connecting…
-          </>
-        ) : (
-          "Connect"
-        )}
+        <ButtonLabel pending="Connecting…">Connect</ButtonLabel>
       </Button>
     );
   }
@@ -879,26 +858,26 @@ const InstallSkillGroup = () => {
           }
           title="Save in this repository"
         >
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          <Menu>
+            <MenuTrigger
               render={<Button disabled={saving} variant="outline" />}
             >
               {saving ? <Spinner /> : null}
               {saving ? "Saving…" : "Save…"}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            </MenuTrigger>
+            <MenuContent align="end">
               {INSTALL_INTO.map(({ into, label }) => (
-                <DropdownMenuItem key={into} onClick={() => save(into)}>
+                <MenuItem key={into} onSelect={() => save(into)}>
                   <span className="flex flex-col">
                     <span>{label}</span>
                     <span className="font-body-small text-muted-foreground">
                       {designSkillFolder(into)}
                     </span>
                   </span>
-                </DropdownMenuItem>
+                </MenuItem>
               ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </MenuContent>
+          </Menu>
         </Row>
       </Group>
     </section>
@@ -1230,6 +1209,7 @@ const ApiKeyField = ({
       <Input
         aria-label="API key"
         autoComplete="off"
+        data-agent-secret
         onChange={(e) => setKey(e.target.value)}
         placeholder="sk-ant-…"
         type="password"
@@ -1335,36 +1315,34 @@ const MachineAgentRow = ({
           </div>
         </div>
         {next}
-        <DropdownMenu>
-          <DropdownMenuTrigger
+        <Menu>
+          <MenuTrigger
             render={
               <IconButton disabled={busy} tooltip={`More for ${agent.name}`} />
             }
           >
             <Ellipsis />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() => change(() => setup.choosePath(agent.id))}
-            >
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuItem onSelect={() => change(() => setup.choosePath(agent.id))}>
               Choose the executable…
-            </DropdownMenuItem>
+            </MenuItem>
             {agent.customPath ? (
-              <DropdownMenuItem
-                onClick={() => change(() => setup.clearPath(agent.id))}
+              <MenuItem
+                onSelect={() => change(() => setup.clearPath(agent.id))}
               >
                 Use the one on your PATH
-              </DropdownMenuItem>
+              </MenuItem>
             ) : null}
             {agent.apiKey ? (
-              <DropdownMenuItem
-                onClick={() => change(() => setup.setApiKey(agent.id, null))}
+              <MenuItem
+                onSelect={() => change(() => setup.setApiKey(agent.id, null))}
               >
                 Forget the API key
-              </DropdownMenuItem>
+              </MenuItem>
             ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </MenuContent>
+        </Menu>
       </div>
       {progress?.phase === "failed" ? (
         <RowMessage kind="error">

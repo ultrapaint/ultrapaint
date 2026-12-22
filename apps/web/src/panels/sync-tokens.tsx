@@ -9,6 +9,7 @@
  * agreement to tell, the user picks, token by token or all at once. Applying keeps where the two
  * agree, and the matches, for the next sync.
  */
+
 import type {
   SyncPlan,
   TokenComparison,
@@ -22,15 +23,12 @@ import { TOKEN_NAME_SHAPE } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
 import { Check, ChevronDown, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Button, ButtonSpinner } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
+import { OptionSelect } from "../components/option-select.tsx";
 import { PanelFailed } from "../components/panel.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { startTask } from "../lib/start-thread.ts";
@@ -174,29 +172,29 @@ const MatchRow = ({
         {token.variable}
         {token.alias ? ` → ${token.alias}` : ""}
       </CutText>
-      <NativeSelect
+      <OptionSelect
         aria-label={`What ${token.variable} is in ${target}`}
-        className="min-w-0"
-        onChange={(e) => decide(e.target.value)}
+        className="w-fit"
+        onChange={decide}
+        options={[
+          { label: "Not matched", value: "" },
+          { label: "Left out", value: LEAVE_OUT },
+          ...(fresh
+            ? [
+                {
+                  label: matched
+                    ? `New: ${fresh}`
+                    : `New, as ${LABEL[source]} names it: ${fresh}`,
+                  value: fresh,
+                },
+              ]
+            : []),
+          { label: "New, named…", value: NEW_NAMED },
+          ...targets.map((t) => ({ label: t, value: t })),
+        ]}
         size="sm"
         value={choiceOf(token)}
-      >
-        <NativeSelectOption value="">Not matched</NativeSelectOption>
-        <NativeSelectOption value={LEAVE_OUT}>Left out</NativeSelectOption>
-        {fresh ? (
-          <NativeSelectOption value={fresh}>
-            {matched
-              ? `New: ${fresh}`
-              : `New, as ${LABEL[source]} names it: ${fresh}`}
-          </NativeSelectOption>
-        ) : null}
-        <NativeSelectOption value={NEW_NAMED}>New, named…</NativeSelectOption>
-        {targets.map((t) => (
-          <NativeSelectOption key={t} value={t}>
-            {t}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      />
     </li>
   );
 };
@@ -522,7 +520,6 @@ export const TokensStep = ({
 }) => {
   const { comparison, failed, retry } = useComparison(plan, source);
   const [picks, setPicks] = useState<Picks>({});
-  const [busy, setBusy] = useState(false);
   const main = useStepVariant();
 
   if (!comparison) {
@@ -541,11 +538,9 @@ export const TokensStep = ({
     taken.length + conflicts.length + unmatched === 0 && comparison.baseline;
 
   const apply = async () => {
-    setBusy(true);
     if (await applyPicks(comparison, conflicts, picks)) {
       setPicks({});
     }
-    setBusy(false);
   };
 
   if (agreed) {
@@ -597,12 +592,13 @@ export const TokensStep = ({
       />
       <Button
         className="self-start"
-        disabled={busy || undecided > 0 || (writes === 0 && unmatched > 0)}
+        disabled={undecided > 0 || (writes === 0 && unmatched > 0)}
         onClick={apply}
+        pendingAnnouncement="Writing the tokens"
         size="sm"
         variant={main}
       >
-        {busy ? <Spinner /> : null}
+        <ButtonSpinner />
         {applyLabel(undecided, writes, unmatched, target)}
       </Button>
     </div>

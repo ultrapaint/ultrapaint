@@ -6,7 +6,7 @@
  * chat suggests it while the settings are detected and not saved (ADR 0002).
  */
 import { defaultSettings } from "@ultrapaint/contracts/settings";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { platform } from "../platform.ts";
 import { useProject } from "../state/project.ts";
 import { detect, setUpDesigns } from "./settings-actions.ts";
@@ -24,7 +24,7 @@ const openFolder = async (folder: string) => {
     const problems = await setUpDesigns(onto(defaultSettings(folder)));
     if (problems.length > 0) {
       toast.error("Couldn’t open the folder", {
-        action: { label: "Settings", onClick: openRepository },
+        action: { label: "Settings", onAction: openRepository },
         description: problems.join(" "),
       });
     }

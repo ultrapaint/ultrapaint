@@ -16,12 +16,7 @@ import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { Ellipsis, LayoutGrid, Palette, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { OVERVIEW } from "../boards/library-boards.ts";
 import { isPatternItem } from "../boards/pattern-boards.ts";
 import { type DesignSystemPick, designSystemPickOf } from "../boards/pick.ts";
@@ -118,8 +113,8 @@ const PickMenu = ({ ds, picked }: { ds: DesignSystem; picked: Picked }) => {
     return null;
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu>
+      <MenuTrigger
         render={
           <Button
             aria-label="More"
@@ -131,9 +126,9 @@ const PickMenu = ({ ds, picked }: { ds: DesignSystem; picked: Picked }) => {
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem
-          onClick={async () => {
+      <MenuContent align="end" className="w-44">
+        <MenuItem
+          onSelect={async () => {
             if (await commitEdits([remove.op])) {
               pickOnBoard(null);
             }
@@ -142,9 +137,9 @@ const PickMenu = ({ ds, picked }: { ds: DesignSystem; picked: Picked }) => {
         >
           <Trash2 />
           {remove.label}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 };
 

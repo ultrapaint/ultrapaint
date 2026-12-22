@@ -2,14 +2,14 @@ import type { Page } from "@ultrapaint/contracts/pages";
 import { basePathOf } from "@ultrapaint/shared/route";
 import { FilePlus, Plus, Route } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -60,8 +60,8 @@ const entriesOf = (pages: readonly Page[], states: readonly string[]) => {
 
 /** Gives the canvas a route: a new page that serves one, or one of its drafts given one. */
 const NewRoute = ({ drafts }: { drafts: readonly Page[] }) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger
+  <Menu>
+    <MenuTrigger
       render={
         <IconButton
           className="text-muted-foreground"
@@ -72,32 +72,29 @@ const NewRoute = ({ drafts }: { drafts: readonly Page[] }) => (
       }
     >
       <Plus />
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-60">
-      <DropdownMenuGroup>
-        <DropdownMenuItem onClick={() => newRoutedPage()}>
+    </MenuTrigger>
+    <MenuContent align="end" className="w-60">
+      <MenuGroup>
+        <MenuItem onSelect={() => newRoutedPage()}>
           <FilePlus />
           New page with a route…
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
+        </MenuItem>
+      </MenuGroup>
       {drafts.length > 0 ? (
         <>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Give a draft a route</DropdownMenuLabel>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>Give a draft a route</MenuGroupLabel>
             {drafts.map((draft) => (
-              <DropdownMenuItem
-                key={draft.id}
-                onClick={() => editPageUrl(draft)}
-              >
+              <MenuItem key={draft.id} onSelect={() => editPageUrl(draft)}>
                 <span className="min-w-0 flex-1 truncate">{draft.name}</span>
-              </DropdownMenuItem>
+              </MenuItem>
             ))}
-          </DropdownMenuGroup>
+          </MenuGroup>
         </>
       ) : null}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 );
 
 /**

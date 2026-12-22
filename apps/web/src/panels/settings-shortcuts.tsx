@@ -11,7 +11,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -19,6 +18,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import {
@@ -269,7 +269,7 @@ export const ShortcutsSection = () => {
     toast("Shortcuts reset", {
       action: {
         label: "Undo",
-        onClick: () => useKeybindings.getState().setAll(before),
+        onAction: () => useKeybindings.getState().setAll(before),
       },
     });
   };

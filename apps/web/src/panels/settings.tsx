@@ -25,13 +25,13 @@ import { plural } from "@ultrapaint/shared/text";
 import { FolderSearch, Search, Wand2, X } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonSpinner } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { OptionSelect } from "../components/option-select.tsx";
@@ -957,7 +957,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       setFound(detection.found);
       replace(detection.onto(latest.current));
       toast("Filled in from the folder", {
-        action: { label: "Undo", onClick: () => replace(before) },
+        action: { label: "Undo", onAction: () => replace(before) },
       });
     } catch (error) {
       setDetectProblem(`Couldn’t read the folder: ${(error as Error).message}`);
@@ -986,9 +986,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       .catch(() => setFound(null));
   }, [firstRepoPath]);
 
-  const [creating, setCreating] = useState(false);
   const createDesigns = async () => {
-    setCreating(true);
     try {
       const refused = await setUpDesigns(latest.current);
       sent.current = refused.length > 0 ? null : latest.current;
@@ -998,7 +996,6 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     } catch (error) {
       setRefusal({ at: "designs", problems: [(error as Error).message] });
     }
-    setCreating(false);
   };
 
   // A shell with a native folder picker offers it beside the typed path (Platform).
@@ -1159,7 +1156,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       {
         action: {
           label: "Undo",
-          onClick: () => change({ code: before.code }, "code", "now"),
+          onAction: () => change({ code: before.code }, "code", "now"),
         },
       }
     );
@@ -1237,12 +1234,12 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           message={messageAt(
             "designs",
             <Button
-              disabled={creating}
               onClick={createDesigns}
+              pendingAnnouncement="Creating"
               size="sm"
               variant="outline"
             >
-              {creating ? <Spinner /> : null}
+              <ButtonSpinner />
               Create {draft.designsDir}
             </Button>
           )}
