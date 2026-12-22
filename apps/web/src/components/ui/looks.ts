@@ -11,6 +11,9 @@ export const fadedClass =
 export const ringOffClass =
   "outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid focus-visible:outline-offset-2";
 
+/** The same, on a button whose own ring sits on its edge: it takes that one's place. */
+export const ringOffButtonClass = `${ringOffClass} focus-visible:border-transparent focus-visible:ring-0`;
+
 /**
  * The box around a field's own parts, a grey fill with no edge at rest. The edge shows on hover, and
  * the ring while the text in it is focused: a button in the box has a ring of its own.

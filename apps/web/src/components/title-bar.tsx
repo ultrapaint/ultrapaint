@@ -50,7 +50,7 @@ const ProjectName = () => {
   if (!configured) {
     return (
       <button
-        className="window-no-drag min-w-0 truncate px-2 text-left font-body-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
+        className="window-no-drag min-w-0 truncate rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         onClick={chooseFolder}
         type="button"
       >
@@ -120,7 +120,7 @@ const TopButton = ({
         <button
           aria-label={label}
           aria-pressed={pressed}
-          className="window-no-drag flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:size-4"
+          className="window-no-drag flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:size-4"
           data-top-button={name}
           onClick={onClick}
           type="button"
@@ -158,7 +158,7 @@ export const WayOut = ({
       <TooltipTrigger
         render={
           <button
-            className="window-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md pr-2.5 pl-2 font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25 [&_svg]:size-4 [&_svg]:text-muted-foreground"
+            className="window-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md pr-2.5 pl-2 font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:text-muted-foreground"
             onClick={onClick}
             type="button"
           />

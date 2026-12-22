@@ -10,11 +10,13 @@ import { findNode, findPath } from "@ultrapaint/design-document/tree";
 import { Check } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { ringOffClass } from "@/components/ui/looks";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
 import { type AgentWork, useAgents } from "../state/agents.ts";
 import { openMenuAt } from "../state/context-menu.ts";
@@ -124,7 +126,10 @@ const Tag = ({ threadId, work }: { threadId: string; work: AgentWork }) => {
       <TooltipTrigger
         render={
           <button
-            className="pointer-events-auto absolute left-0 flex h-5 max-w-72 cursor-pointer items-center gap-1 whitespace-nowrap rounded-t-sm bg-agent px-1.5 font-body-small-medium text-agent-foreground outline-none focus-visible:underline"
+            className={cn(
+              ringOffClass,
+              "pointer-events-auto absolute left-0 flex h-5 max-w-72 cursor-pointer items-center gap-1 whitespace-nowrap rounded-t-sm bg-agent px-1.5 font-body-small-medium text-agent-foreground"
+            )}
             onClick={() => showLeftPanel({ chat: threadId })}
             onContextMenu={(e) => openMenuAt(e, { kind: "thread", threadId })}
             style={{

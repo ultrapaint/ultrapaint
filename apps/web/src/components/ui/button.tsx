@@ -2,10 +2,11 @@ import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { ringOffButtonClass } from "./looks.ts";
 import type { Styled } from "./styled.ts";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md border border-transparent font-control outline-none transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-disabled:opacity-50 has-data-[show=pending]:data-pending:pointer-events-none has-data-[show=pending]:data-pending:opacity-50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md border border-transparent font-control outline-none transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-disabled:opacity-50 has-data-[show=pending]:data-pending:pointer-events-none has-data-[show=pending]:data-pending:opacity-50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     defaultVariants: {
       size: "default",
@@ -24,10 +25,9 @@ const buttonVariants = cva(
         xs: "h-5 gap-1 rounded-sm px-1.5 font-body-small-medium has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-2.5",
       },
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary/88 active:bg-primary/80",
+        default: `${ringOffButtonClass} bg-primary text-primary-foreground hover:bg-primary/88 active:bg-primary/80`,
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/16 focus-visible:border-destructive focus-visible:ring-destructive/20 dark:bg-destructive/15 dark:focus-visible:ring-destructive/40 dark:hover:bg-destructive/22",
+          "bg-destructive/10 text-destructive hover:bg-destructive/16 focus-visible:border-destructive focus-visible:ring-destructive dark:bg-destructive/15 dark:hover:bg-destructive/22",
         ghost:
           "hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
         link: "text-foreground underline decoration-foreground/30 underline-offset-3 hover:decoration-foreground",

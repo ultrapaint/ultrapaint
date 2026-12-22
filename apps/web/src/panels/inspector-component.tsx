@@ -245,7 +245,7 @@ export const AddPropertyTrigger = () => (
       render={
         <MenuTrigger
           aria-label="Add a property"
-          className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-expanded:bg-accent aria-expanded:text-foreground"
+          className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-foreground"
         />
       }
     >

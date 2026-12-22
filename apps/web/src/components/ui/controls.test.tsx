@@ -1049,6 +1049,18 @@ it("a group fades whole with its field, whose own fade it takes back", () => {
   expect(classes.filter((c) => c.endsWith("pointer-events-none"))).toEqual([]);
 });
 
+describe("a control filled with the accent", () => {
+  it.each<Part>([
+    { name: "a primary button", node: <Button>Save</Button>, slot: "button" },
+    { name: "a switch", node: <Switch aria-label="Grid" />, slot: "switch" },
+  ])("$name has its focus ring 2px off the fill", (part) => {
+    const classes = classesOf(part);
+    expect(classes).toContain("focus-visible:outline-offset-2");
+    expect(classes).toContain("focus-visible:outline-ring");
+    expect(classes).not.toContain("focus-visible:ring-1");
+  });
+});
+
 it("a primary button paints its whole box, under its clear edge too", () => {
   expect(
     classesOf({ name: "button", node: <Button>Save</Button>, slot: "button" })

@@ -25,12 +25,14 @@ import {
 import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { ringOffButtonClass } from "@/components/ui/looks";
 import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { CHANGE_SCREEN_MARK } from "../animations/morph.ts";
 import { IconButton } from "../components/icon-button.tsx";
 import { followLink } from "../lib/links.ts";
@@ -684,7 +686,10 @@ const PresentationControls = () => {
       <HotspotsToggle />
       <IconButton
         aria-pressed={commenting}
-        className="size-8 rounded-lg aria-pressed:bg-brand aria-pressed:text-brand-foreground aria-pressed:hover:bg-brand/90"
+        className={cn(
+          ringOffButtonClass,
+          "size-8 rounded-lg aria-pressed:bg-brand aria-pressed:text-brand-foreground aria-pressed:hover:bg-brand/90"
+        )}
         disabled={canvas === null}
         label="Comment"
         onClick={toggleCommenting}

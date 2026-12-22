@@ -43,7 +43,7 @@ export const ColorField = ({
   return (
     <>
       <span
-        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring/25"
+        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)] focus-within:ring-2 focus-within:ring-ring"
         style={{ background: shown || inherits }}
       >
         {shown ? null : <span className="absolute inset-0 bg-background/60" />}

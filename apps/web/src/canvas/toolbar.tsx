@@ -43,6 +43,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { ringOffButtonClass } from "@/components/ui/looks";
 import {
   Menu,
   MenuContent,
@@ -607,8 +608,11 @@ const ActionsButton = () => (
   </IconButton>
 );
 
-const PRESSED =
-  "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground";
+/** What a tool adds to its button: the accent while it is in hand, and a focus ring clear of it. */
+const IN_HAND = cn(
+  ringOffButtonClass,
+  "aria-pressed:bg-brand aria-pressed:text-brand-foreground data-pressed:bg-brand data-pressed:text-brand-foreground"
+);
 
 type ModeTool = (typeof modes)[number];
 
@@ -619,7 +623,7 @@ const ModeButton = ({ mode }: { mode: ModeTool }) => (
       render={
         <Toggle
           aria-label={mode.label}
-          className={cn(TOOL, PRESSED)}
+          className={cn(TOOL, IN_HAND)}
           value={mode.value}
         >
           {mode.icon}
@@ -747,7 +751,7 @@ const EditTools = () => {
               render={
                 <Toggle
                   aria-label={t.label}
-                  className={cn(TOOL, PRESSED)}
+                  className={cn(TOOL, IN_HAND)}
                   value={t.tool}
                 >
                   {t.icon}

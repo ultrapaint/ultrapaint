@@ -35,6 +35,7 @@ import {
   useState,
 } from "react";
 import { Kbd } from "@/components/ui/kbd";
+import { ringOffClass } from "@/components/ui/looks";
 import {
   Tooltip,
   TooltipContent,
@@ -411,7 +412,7 @@ const AskTarget = ({
         <button
           aria-label={inChat ? "Ask in: the open chat" : "Ask in: a new chat"}
           aria-pressed={inChat}
-          className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 [&_svg]:size-3.5 [&_svg]:shrink-0"
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0"
           onClick={onToggle}
           onMouseDown={(e) => e.preventDefault()}
           type="button"
@@ -445,7 +446,8 @@ const AskButton = ({
         <button
           aria-label="Ask an agent"
           className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring/25",
+            "flex size-7 shrink-0 items-center justify-center rounded-full transition-colors duration-100",
+            ringOffClass,
             disabled
               ? "bg-foreground/10 text-muted-foreground"
               : "bg-primary text-primary-foreground hover:bg-primary/90"

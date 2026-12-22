@@ -47,7 +47,7 @@ export const PatternInspector = ({ item }: { item: string }) => {
             const page = pages.find((p) => p.id === example.page);
             return (
               <button
-                className="mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left font-body-medium outline-none hover:bg-accent focus-visible:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"
+                className="mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left font-body-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground disabled:hover:bg-transparent"
                 disabled={!page}
                 key={`${example.page}\n${example.caption}`}
                 onClick={() => page && goToPage(page)}

@@ -853,6 +853,7 @@ export const HEADER_NAME =
  * than the frame there (as Figma and tldraw have it), so zoomed out the names do not run into
  * each other. The name (`HEADER_NAME`) is cut short with an ellipsis, and gone on a frame too
  * narrow for one; what follows it shows only where it fits whole, as it wraps out of the one line.
+ * The room past its edges is the focus ring's.
  */
 export const FrameHeader = ({
   children,
@@ -866,7 +867,7 @@ export const FrameHeader = ({
 }) => (
   <div
     className={cn(
-      "@container pointer-events-none absolute left-0 flex flex-wrap items-center gap-x-1.5 overflow-hidden whitespace-nowrap font-body-small *:pointer-events-auto",
+      "@container pointer-events-none absolute left-0 flex flex-wrap items-center gap-x-1.5 overflow-clip whitespace-nowrap font-body-small [overflow-clip-margin:2px] *:pointer-events-auto",
       className
     )}
     style={{
@@ -928,7 +929,7 @@ export const FrameChrome = ({
             HEADER_NAME,
             // The arrow, and no hover of its own: a name, not a link (styles.css gives a button
             // the pointer).
-            "cursor-default select-none outline-none focus-visible:underline",
+            "cursor-default select-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
             lit && "text-selection",
             !lit &&
               (holdsSelection ? "text-foreground" : "text-muted-foreground")

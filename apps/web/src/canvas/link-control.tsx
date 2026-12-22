@@ -54,7 +54,7 @@ export const LinkControl = ({ node }: { node: DesignNode }) => {
             <PopoverTrigger
               render={
                 <button
-                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 data-open:bg-accent data-[broken=true]:text-destructive data-[linked=true]:text-foreground"
+                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent data-[broken=true]:text-destructive data-[linked=true]:text-foreground"
                   data-broken={described?.broken ?? false}
                   data-linked={described !== null}
                   type="button"

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Kbd } from "@/components/ui/kbd";
+import { ringOffClass } from "@/components/ui/looks";
 import {
   Tooltip,
   TooltipContent,
@@ -75,7 +76,7 @@ export const ChatButton = ({
           <button
             aria-label={label}
             aria-pressed={inChat}
-            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(ringOffClass, "rounded-md")}
             onClick={() => toggleInChat(targets)}
             // A press here is not a press on the canvas or the frame under it.
             onPointerDown={(e) => e.stopPropagation()}

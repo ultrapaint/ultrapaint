@@ -515,7 +515,7 @@ const RunTimeline = ({
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys its buttons name, from its slider or a button of it
     <section
       aria-label="Timeline"
-      className="pointer-events-auto flex max-h-64 flex-col overflow-hidden rounded-lg border bg-sidebar shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+      className="pointer-events-auto flex max-h-64 flex-col overflow-hidden rounded-lg border bg-sidebar shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onKeyDown={(e) => {
         const s = useAnimations.getState();
         if (e.key === " ") {
@@ -684,7 +684,7 @@ const RunTimeline = ({
             aria-valuemin={Math.round(span.start)}
             aria-valuenow={Math.round(time)}
             aria-valuetext={formatMs(time)}
-            className="relative min-w-0 flex-1 cursor-col-resize border-l outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+            className="relative min-w-0 flex-1 cursor-col-resize border-l outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onPointerDown={(e) => {
               if ((e.target as HTMLElement).closest("[data-bar]")) {
                 return;

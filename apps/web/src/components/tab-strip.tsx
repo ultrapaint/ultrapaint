@@ -51,7 +51,7 @@ const quietly = (call: Promise<unknown> | undefined) => {
 };
 
 const TAB =
-  "window-no-drag group/tab flex h-8 cursor-pointer shrink-0 items-center gap-2 rounded-lg px-2.5 font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring/25";
+  "window-no-drag group/tab flex h-8 cursor-pointer shrink-0 items-center gap-2 rounded-lg px-2.5 font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * What a tab says past its name: the dot while an agent there waits on the person, the spinner
@@ -122,7 +122,7 @@ const ProjectTab = ({ tab }: { tab: ShellTab }) => {
         <button
           aria-label={`Close ${tab.name}`}
           className={cn(
-            "absolute inset-0 flex cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:visible focus-visible:ring-2 focus-visible:ring-ring/25",
+            "absolute inset-0 flex cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:visible focus-visible:ring-2 focus-visible:ring-ring",
             !tab.shown && "invisible group-hover/tab:visible"
           )}
           onClick={(event) => {
@@ -140,7 +140,7 @@ const ProjectTab = ({ tab }: { tab: ShellTab }) => {
 
 /** What a row's buttons share: hidden until the row is under the pointer or highlighted. */
 const ROW_BUTTON =
-  "flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 group-hover/recent:opacity-100 group-data-highlighted/recent:opacity-100";
+  "flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-hover/recent:opacity-100 group-data-highlighted/recent:opacity-100";
 
 /**
  * A project of Recent: the row opens it, its pencil changes where it is (ADR 0005), its × takes
@@ -273,7 +273,7 @@ const NewTab = ({
     >
       <MenuTrigger
         aria-label="Open a project"
-        className="window-no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 data-open:bg-accent data-open:text-foreground"
+        className="window-no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent data-open:text-foreground"
       >
         <Plus className="size-4" />
       </MenuTrigger>

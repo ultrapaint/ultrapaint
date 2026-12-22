@@ -228,7 +228,7 @@ export const BehaviourSection = ({
       <div className="-mx-1 flex flex-col gap-0.5">
         {notes.map((note) => (
           <button
-            className="flex w-full min-w-0 items-start gap-2 rounded-md px-1 py-1 text-left outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/25"
+            className="flex w-full min-w-0 items-start gap-2 rounded-md px-1 py-1 text-left outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             key={note.id}
             onClick={() => openComment(note.id)}
             type="button"

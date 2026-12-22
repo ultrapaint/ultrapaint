@@ -21,6 +21,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { ringOffClass } from "@/components/ui/looks";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -367,7 +368,8 @@ const Pin = ({ comment, open }: { comment: Comment; open: boolean }) => {
         // At rest a teardrop around the avatar. The preview opens into a card with the same
         // sharp corner on the spot, rounded like the card rather than stretched into a pill.
         PIN,
-        "group flex min-h-8 w-max min-w-8 cursor-pointer items-center gap-2 p-1 text-popover-foreground outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring",
+        ringOffClass,
+        "group flex min-h-8 w-max min-w-8 cursor-pointer items-center gap-2 p-1 text-popover-foreground transition-colors duration-100",
         open
           ? "bg-primary"
           : "bg-popover hover:items-start hover:rounded-xl hover:rounded-bl-none hover:p-2 hover:pr-3",

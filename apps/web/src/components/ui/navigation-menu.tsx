@@ -51,7 +51,7 @@ function NavigationMenuTrigger({
     <TriggerPrimitive
       className={cn(
         buttonVariants({ variant: "ghost" }),
-        "group/navigation-menu-trigger cursor-pointer border-0 px-[11px] text-muted-foreground focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent data-open:text-foreground",
+        "group/navigation-menu-trigger cursor-pointer border-0 px-[11px] text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset data-open:bg-accent data-open:text-foreground",
         className
       )}
       {...props}
