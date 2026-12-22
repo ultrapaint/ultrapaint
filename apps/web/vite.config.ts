@@ -68,5 +68,5 @@ export default defineConfig({
       ],
     },
   },
-  test: { setupFiles: ["./src/testing/ui-sdk.ts"] },
+  test: { setupFiles: ["@ultrapaint/system-components/testing/ui-sdk"] },
 });

@@ -74,14 +74,15 @@ Every control of the editor whose behaviour a library gives (a button, a menu, a
 a toast) is `@ui-sdk/react`'s, wrapped once in `apps/web/src/components/ui/`, in a file and under
 names that are ui-sdk's (`menu.tsx`: `Menu`, `MenuContent`, `MenuItem`). The look is the wrapper's
 classes over the tokens of `theme.css`: ui-sdk's `web.css` and `--ui-*` tokens are not loaded, only
-its `layer.css`. Biome refuses an import of `@ui-sdk/react` outside that folder, of `@ui-sdk/core`
-outside it, `canvas/`, `panels/` and `lib/` (the test setup aside), and of `@base-ui/*` or
-`sonner` anywhere in `apps/web`. A page mounts one `OverlayHost`, which draws what `toast()` says.
-The system components stay on Base UI (ADR 0015): the editor's controls and the designs' change
-apart.
+its `layer.css`. In `apps/web`, Biome refuses an import of `@ui-sdk/react` outside that folder, of
+`@ui-sdk/core` outside it, `canvas/`, `panels/` and `lib/`, and of `@base-ui/*` or `sonner`
+anywhere. A page mounts one `OverlayHost`, which draws what `toast()` says.
+The system components are ui-sdk's too, drawn inside their frames (ADR 0015), with wrappers and looks
+of their own: the editor's controls and the designs' change apart.
 
 Two libraries' popups are never nested: each keeps its own list of what is open, so an Escape or a
-press outside would close the wrong one. That is why the folder holds one library, whole.
+press outside would close the wrong one. That is why the editor and its frames hold one library,
+whole.
 
 What the wrappers settle over ui-sdk:
 

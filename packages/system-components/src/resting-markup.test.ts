@@ -69,6 +69,22 @@ describe("restingMarkupOf", () => {
     expect(select).not.toContain("select-popup");
   });
 
+  it("lets the keyboard reach a trigger and a control, and says what each is", () => {
+    const reachable = (
+      component: string,
+      props: Parameters<typeof restingMarkupOf>[1] = {}
+    ) =>
+      elementsOf(restingMarkupOf(component, props, ["trigger"]))
+        .filter((e) => e.attributes.role)
+        .map((e) => [e.attributes.role, e.attributes.tabindex]);
+    for (const overlay of ["Dialog", "Menu", "Popover"]) {
+      expect(reachable(overlay)).toEqual([["button", "0"]]);
+    }
+    expect(reachable("Checkbox")).toEqual([["checkbox", "0"]]);
+    expect(reachable("Switch")).toEqual([["switch", "0"]]);
+    expect(reachable("Switch", { disabled: true })).toEqual([["switch", "-1"]]);
+  });
+
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
     expect(
       restingMarkupOf("Dialog", { open: true, title: "Sure?" }, [])
@@ -141,6 +157,21 @@ describe("systemDrawingOf", () => {
     expect(html).toContain("  Go\n</button>");
     expect(html).not.toContain("data-system");
     expect(html).not.toContain(INSTANCE_MARK);
+  });
+
+  it("writes a value a textarea holds with no line break of its own", () => {
+    const plan: DesignNode = {
+      component: "Select",
+      from: SYSTEM_FROM,
+      id: "s",
+      props: { items: ["Pro"], value: "Pro" },
+      type: "instance",
+    };
+    const html = toHtml(plan, writer, {
+      catalogue,
+      systemDrawing: systemDrawingOf([]),
+    });
+    expect(html).toContain(">Pro</textarea>");
   });
 
   it("draws the project's look over the default one", () => {

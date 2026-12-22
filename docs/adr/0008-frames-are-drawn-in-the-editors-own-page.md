@@ -39,9 +39,10 @@ only detects a repository and scaffolds one for the setup (ADR 0001).
 A frame takes no focus and no events while designing: the editor selects through the core's hit
 test, and its shortcuts, paste and wheel ignore what comes from inside a frame. Interact mode and
 the presentation lift `inert`, and the system components behave as in an application, each kept
-to its frame: a press, a focus or an Escape elsewhere closes nothing of it. A popup's viewport is
-its frame (`packages/system-components/src/frame-viewport.ts`), so it sits where its page puts it
-whatever the camera does.
+to its frame: a press, a focus or an Escape elsewhere closes nothing of it. A popup is drawn inside
+its frame, not in the browser's top layer (ui-sdk's `inline`), and its `boundary` is the frame's box
+(`packages/system-components/src/frame.ts`), so it sits where its page puts it whatever the camera
+does.
 
 ## A frame drawn once keeps its page, and the camera stays out of React
 

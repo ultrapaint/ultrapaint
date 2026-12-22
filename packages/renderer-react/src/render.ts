@@ -1,6 +1,6 @@
 /**
  * Draws design documents in the editor's frames, with the editor's own React (ADR 0015): a
- * page's nodes as elements, an instance as one of the editor's system components (on Base UI) or
+ * page's nodes as elements, an instance as one of the editor's system components (on ui-sdk) or
  * as an app component's tree. Nothing of the repository's is loaded or run.
  */
 

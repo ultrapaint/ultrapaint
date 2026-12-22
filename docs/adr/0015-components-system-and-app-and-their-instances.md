@@ -8,28 +8,38 @@ design never needs the repository's code to be drawn.
 ## The canvas draws the editor's own system components, never the repository's
 
 The system components (`packages/system-components`: Button, Badge, Input, Select, Menu, Dialog,
-Toast and the rest) are built on Base UI and run by the editor's own React in every frame. Their
+Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their
 catalogue (`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`,
 slots and the states a look can be given for. An instance names one with
 `from: "@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other
-origin does not read. "Primitive" means only Base UI's own primitives, in code.
+origin does not read. "Primitive" means only ui-sdk's own building blocks, in code.
 
 Nothing of the repository runs on the canvas: no preview server, no generated entry, no sandbox.
 A project designs with no code at all and a design opens without its toolchain. The cost: the
 canvas shows the design, not the running application; a component the application has and the
 editor lacks is redrawn from system components as an app component; a system component behaves
-as Base UI does, which the application's library may not match. Drift between the two is the
+as ui-sdk does, which the application's library may not match. Drift between the two is the
 implementation link's to report (ADR 0017).
 
-Each frame is a viewport of its own: a popup is portalled into its frame's body and Floating UI
-measures against the frame (`packages/system-components/src/frame-viewport.ts`), so a dialog's
-backdrop covers its page only. While designing, an overlay is open where the design's `open` says
-and the frame is inert.
+Each frame is a viewport of its own: a popup is drawn inline in its frame's body, never in the
+browser's top layer, and is placed within the frame's box, 6 px in from its edges
+(`packages/system-components/src/frame.ts`), so a dialog's backdrop covers its page only and a popup
+is scaled and clipped as its page is. Where the frame lacks the room, a popup lines up with its
+trigger's other edge, and a popover or a tooltip opens on the other axis (`placement.ts`). While
+designing, an overlay is open where the design's `open` says and the frame is inert.
 
-A frame's popups need three things ui-sdk does not have yet: to be drawn where they render (`inline`),
-to be kept inside their frame (`boundary`), and to leave the press or the Escape that isn't theirs to
-the popup beneath (`hears`). `patches/@ui-sdk__core@*.patch` and `patches/@ui-sdk__react@*.patch` add
-them, and change nothing where they are not given. They go once ui-sdk has the three.
+ui-sdk keeps one list of what is open for the whole page, the editor's own popups included, and the
+topmost takes an Escape or an outside press. So a frame's popup says what it `hears`: running, a
+press in its own frame and an Escape while its frame is the active one; designed, nothing. What it
+does not hear goes to the popup beneath it.
+
+`inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
+`patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. They go
+once ui-sdk has the three. Rejected: a build of the popups of our own, which would lose ui-sdk's
+focus and keyboard behaviour, the reason for using it.
+
+A part keeps the name the catalogue gives it (`data-slot`), whatever ui-sdk calls its own: a design's
+looks are written against those names.
 
 ## A component is one file in `components/`, of one of two origins
 

@@ -208,11 +208,11 @@ const layoutCss = (style: PartStyle): Record<string, string> => {
 
 /**
  * What a state is in the DOM: its pseudo-class and the attributes the headless libraries set
- * (Base UI, Radix, React Aria). `data-ed-state` pins it on the instance for the look's matrix.
+ * (ui-sdk, Base UI, Radix, React Aria). `data-ed-state` pins it on the instance for the look's matrix.
  */
 const STATE_SELECTORS: Record<ComponentState, readonly string[]> = {
-  // A tab that is the selected one is active, as Base UI marks it.
-  active: [":active", "[data-pressed]", "[data-active]"],
+  // A tab that is the selected one is active: ui-sdk marks it selected, Base UI active.
+  active: [":active", "[data-pressed]", "[data-selected]", "[data-active]"],
   checked: [
     "[data-checked]",
     '[data-state="checked"]',
@@ -251,7 +251,7 @@ const POINTER_STATES: ReadonlySet<ComponentState> = new Set([
  * Where a rule matches. `host` is added to the element the renderer marks (the component's root,
  * or the wrapper drawn around it); `target` to the component's own root element, where its
  * pseudo-classes and the headless libraries' attributes are; `part` to the part itself, where
- * Base UI puts a part's own state (a checkbox's `data-checked`, a tab's `data-active`, an item's
+ * ui-sdk puts a part's own state (a checkbox's `data-checked`, a tab's `data-selected`, an item's
  * `data-highlighted`).
  */
 interface Match {

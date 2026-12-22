@@ -39,6 +39,31 @@ describe("the element at a point", () => {
     expect(byId("main").hasAttribute("inert")).toBe(true);
   });
 
+  describe("with a menu over an inert page", () => {
+    const inert = (id: string) => byId(id).hasAttribute("inert");
+    /** The browser: what is inert is out of hit-testing, the menu is over the page. */
+    const drawMenu = (state: string) => {
+      document.body.innerHTML = `<main id="main" inert><button id="button">Go</button></main>
+<div id="menu" ${state}><div id="item">Edit</div></div>`;
+      stack(() => [
+        ...(inert("menu") ? [] : [byId("item"), byId("menu")]),
+        ...(inert("main") ? [] : [byId("button"), byId("main")]),
+        document.body,
+      ]);
+    };
+
+    it("answers with the open menu's item", () => {
+      drawMenu("data-open");
+      expect(elementAt(1, 1)).toBe(byId("item"));
+    });
+
+    it("looks past a menu that is closing, which stays inert", () => {
+      drawMenu("inert data-ending-style");
+      expect(elementAt(1, 1)).toBe(byId("button"));
+      expect(inert("menu")).toBe(true);
+    });
+  });
+
   it("keeps the page's answer over an element it holds that is drawn on top", () => {
     document.body.innerHTML = `<div id="card"><span id="icon"></span><p id="text">Hi</p></div>`;
     let unblocked = false;

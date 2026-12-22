@@ -2,12 +2,15 @@
  * Hit-testing that answers with what is painted rather than with what would be clicked.
  *
  * A component library that opens a popup covers the page to catch the click that dismisses it.
- * Base UI drops a transparent `position: fixed` sheet over the viewport and marks everything
- * outside the popup `inert`, which takes those elements out of hit-testing altogether; Radix
- * turns pointer events off on the body. The browser then answers every point outside the popup
+ * ui-sdk, which the system components run on, marks everything outside a modal popup `inert`,
+ * which takes those elements out of hit-testing altogether; Base UI does too, and drops a
+ * transparent `position: fixed` sheet over the viewport; Radix turns pointer events off on the
+ * body. The browser then answers every point outside the popup
  * with the sheet or the document element — right for a click, useless for a canvas, where
  * hovering is how the design is read. A lookup here undoes all of it for the instant it takes,
  * so an open dropdown can be inspected in select mode and the screen behind it stays selectable.
+ * One thing keeps its `inert`: a popup of ui-sdk's on its way out, which is no longer there to point
+ * at though it is painted a moment more.
  *
  * The same is true one element at a time. A design system turns pointer events off on every
  * icon it draws, so that a click on the tick of a menu item still lands on the item; a design
@@ -17,6 +20,8 @@
 import { paintsNothing } from "./dom.ts";
 
 const INERT = "inert";
+/** Inert as the page beside a popup is, not as a popup that has closed is while it fades. */
+const BLOCKED = `[${INERT}]:not([data-ending-style])`;
 
 let sheet: CSSStyleSheet | null | undefined;
 
@@ -56,7 +61,7 @@ const documentScope: HitScope = {
  */
 const unblocked = <T>(scope: HitScope, read: () => T): T => {
   const { root } = scope;
-  const inert = Array.from(root.querySelectorAll(`[${INERT}]`));
+  const inert = Array.from(root.querySelectorAll(BLOCKED));
   for (const el of inert) {
     el.removeAttribute(INERT);
   }

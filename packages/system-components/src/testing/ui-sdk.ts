@@ -1,8 +1,8 @@
 /**
- * What ui-sdk's controls ask of a browser that happy-dom leaves out, for every test of `apps/web`
- * (`vite.config.ts`), and ui-sdk's strict mode: a part used wrongly throws rather than warns.
+ * What ui-sdk's controls ask of a browser that happy-dom leaves out, for every test of this package,
+ * of `renderer-react` and of `apps/web` (their `setupFiles`), and ui-sdk's strict mode: a part used
+ * wrongly throws rather than warns.
  */
-// biome-ignore lint/style/noRestrictedImports: the setup stands in for the page around a control.
 import { overlays } from "@ui-sdk/core/overlays";
 
 declare global {
@@ -59,6 +59,24 @@ const fillPopover = () => {
   });
 };
 
+/** What a shadow root answers while the focus is in another one: nothing, where happy-dom throws. */
+const fillActiveElement = () => {
+  const own = Object.getOwnPropertyDescriptor(
+    ShadowRoot.prototype,
+    "activeElement"
+  );
+  Object.defineProperty(ShadowRoot.prototype, "activeElement", {
+    ...own,
+    get(this: ShadowRoot) {
+      try {
+        return own?.get?.call(this) ?? null;
+      } catch {
+        return null;
+      }
+    },
+  });
+};
+
 const fillElements = () => {
   const proto = Element.prototype;
   proto.getAnimations ??= () => [];
@@ -78,7 +96,8 @@ if (typeof HTMLElement !== "undefined") {
     fillPopover();
   }
   fillElements();
-  // The pages mount `OverlayHost` (`main.tsx`). A test of what toasts draws no page, and without a
+  fillActiveElement();
+  // The editor's pages mount `OverlayHost` (`main.tsx`). A test of what toasts draws no page, and without a
   // host strict mode throws a second later, whatever test runs by then.
   overlays.attachHost();
 }

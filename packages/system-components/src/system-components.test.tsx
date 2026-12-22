@@ -1,14 +1,11 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { SYSTEM_COMPONENTS } from "./catalogue.ts";
 import { SYSTEM_COMPONENT_VIEWS } from "./components.tsx";
-import { type ComponentFrame, ComponentFrameProvider } from "./frame.ts";
+import { clearFrames, draw, frame, type TestFrame } from "./testing/frame.tsx";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
+afterEach(clearFrames);
 
 describe("the catalogue", () => {
   it("names a component for every system component, and a system component for every component", () => {
@@ -28,44 +25,6 @@ describe("the catalogue", () => {
     }
   });
 });
-
-let root: Root | null = null;
-afterEach(() => {
-  act(() => root?.unmount());
-  root = null;
-  document.body.replaceChildren();
-});
-
-/** A frame of the editor's page: a host with a shadow root, its body where popups go. */
-const frame = () => {
-  const host = document.createElement("div");
-  host.setAttribute("data-ed-frame-host", "test");
-  document.body.append(host);
-  const shadow = host.attachShadow({ mode: "open" });
-  const body = document.createElement("div");
-  const canvas = document.createElement("div");
-  body.append(canvas);
-  shadow.append(body);
-  return { body, canvas, host, shadow };
-};
-
-const draw = (
-  at: ReturnType<typeof frame>,
-  interactive: boolean,
-  element: React.ReactNode
-) => {
-  const value: ComponentFrame = {
-    container: at.body,
-    host: at.host,
-    interactive,
-  };
-  root ??= createRoot(at.canvas);
-  act(() =>
-    root?.render(
-      <ComponentFrameProvider frame={value}>{element}</ComponentFrameProvider>
-    )
-  );
-};
 
 const Dialog = SYSTEM_COMPONENT_VIEWS.Dialog as (
   props: Record<string, unknown>
@@ -173,10 +132,10 @@ const RadioGroup = SYSTEM_COMPONENT_VIEWS.RadioGroup as (
 
 describe("a radio group (UP-250)", () => {
   const PLANS = ["Starter", "Pro", "Enterprise"];
-  const radios = (at: ReturnType<typeof frame>) => [
+  const radios = (at: TestFrame) => [
     ...at.shadow.querySelectorAll<HTMLElement>('[data-slot="radio"]'),
   ];
-  const checked = (at: ReturnType<typeof frame>) =>
+  const checked = (at: TestFrame) =>
     at.shadow
       .querySelector('[data-slot="radio-item"]:has([data-checked])')
       ?.querySelector('[data-slot="radio-label"]')?.textContent;
@@ -213,7 +172,7 @@ describe("a radio group (UP-250)", () => {
         new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
       );
     });
-    // Base UI moves the focus, which selects, once the key's handlers are done.
+    // ui-sdk moves the focus, which selects, once the key's handlers are done.
     await act(() => Promise.resolve());
     expect(checked(at)).toBe("Pro");
   });

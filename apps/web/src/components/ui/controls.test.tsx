@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import "../../testing/fake-browser.ts";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pressKey, settled } from "../../testing/controls.ts";
 import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
 import { OptionSelect } from "../option-select.tsx";
