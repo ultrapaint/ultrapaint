@@ -24,6 +24,12 @@ describe("the first implementation of a designs-only project", () => {
     expect(text).toContain("call save_setup with stylesheet");
   });
 
+  it("has the components written as the application's own on ui-sdk, its layer loaded", () => {
+    expect(stackStep(null, agentWays(true))).toContain(
+      "written as the application's own on ui-sdk (@ui-sdk/react and @ui-sdk/core, with @ui-sdk/core/layer.css imported first in the stylesheet)"
+    );
+  });
+
   it("names no face or namespace the design system does not have", () => {
     const text = stackStep(null, agentWays(false));
     expect(text).toContain("the system's own sans");

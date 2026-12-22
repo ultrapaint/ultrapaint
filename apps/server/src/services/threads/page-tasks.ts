@@ -62,7 +62,7 @@ import { ProjectStyleSystem } from "../style-system.ts";
 import { componentBody, memberLines } from "./agent-docs.ts";
 import { type AgentWays, handoffCall, ownFiles } from "./agent-ways.ts";
 import { makeDesignPictures } from "./design-pictures.ts";
-import { designsOnly, stackStep } from "./first-implementation.ts";
+import { designsOnly, stackStep, UI_SDK } from "./first-implementation.ts";
 import {
   needsTools,
   OUTLINE_DEPTH,
@@ -386,6 +386,10 @@ const FIND_THE_SCREEN = `Find where the application's pages live and how its rou
    that serves each page's URL; a page without a URL is matched by its name and what it shows.
    Ask the user where you cannot tell, a few pages at a time.`;
 
+/** What a component the application does not have yet is written on: its own library, or its first. */
+const ON_ITS_LIBRARY = `on the library its other components use, or on ${UI_SDK}
+   when the application has no library of its own; never add a second one`;
+
 /** What a system component's implementation is: its look on the application's own component. */
 const systemIntro = (
   component: SystemComponentFile,
@@ -396,7 +400,7 @@ const systemIntro = (
 on the application's own ${component.name}: find the component the application uses for it, whatever library it
 is written with (Base UI, Radix, shadcn, MUI…), and give each of its parts the look of the matching part,
 in each variant and state, as closely as the library allows. Where the application has none, create
-it, on Base UI when the application has no library of its own. Its behaviour stays the library's${asked ? ", with what its behaviour notes ask" : ""}.${membersSaid(component)}`;
+it ${ON_ITS_LIBRARY}. Its behaviour stays the library's${asked ? ", with what its behaviour notes ask" : ""}.${membersSaid(component)}`;
 };
 
 /**
@@ -427,8 +431,8 @@ const formatOf = (origin: "system" | "app") =>
   origin === "app"
     ? `The file, of ${componentBody("app")}`
     : `The file, of ${componentBody("system")}
-In the code, a state is its state class (\`hover:\`, \`focus-visible:\`, \`active:\` or \`data-active:\`,
-\`data-highlighted:\`, \`disabled:\`, \`data-open:\` or \`data-[state=open]:\`, \`data-checked:\`, \`aria-invalid:\`),
+In the code, a state is its state class (\`hover:\`, \`focus-visible:\`, \`active:\`, \`data-active:\` or
+\`data-selected:\`, \`data-highlighted:\`, \`disabled:\` or \`data-disabled:\`, \`data-open:\` or \`data-[state=open]:\`, \`data-checked:\`, \`aria-invalid:\`),
 on the part itself or on the root, and disabled wins over every other state; a part other than
 root is the element with that \`data-slot\`, its direction, align, crossAlign and order its flex
 layout. Values are the design system's tokens, or CSS over their variables (a hover's \`color-mix()\`).`;
@@ -1105,7 +1109,7 @@ ${numbered([
    design node by node where a component already does the job. Each instance of a system
    component (from "${SYSTEM_FROM}") is written as the application's own component
    for it, its slots as that component's parts (a Dialog's "dialog-footer" is its footer), and
-   where the application has none, write one in its component library's way.`,
+   where the application has none, write one ${ON_ITS_LIBRARY}.`,
   `Implement each behaviour note with the application's own services, guards and data; ask the
    user where one is unclear rather than inventing it.`,
   comments.length > 0

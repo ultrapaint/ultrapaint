@@ -24,6 +24,10 @@ const faceOf = (ds: DesignSystem | null) => {
 const fontsourceOf = (face: string) =>
   `@fontsource-variable/${face.toLowerCase().replaceAll(" ", "-")}`;
 
+/** How a prompt names ui-sdk where a component is to be written on it: what to install and load. */
+export const UI_SDK =
+  "ui-sdk (@ui-sdk/react and @ui-sdk/core, with @ui-sdk/core/layer.css imported first in the stylesheet)";
+
 /** The step a first implementation starts with, the stack's choices filled in from `ds`. */
 export const stackStep = (ds: DesignSystem | null, ways: AgentWays) => {
   const face = faceOf(ds);
@@ -39,7 +43,7 @@ of each recommended:
 - Styling: Tailwind CSS v4, its @theme written from the design system's tokens${detailed ? " in their own namespaces (--text-color-*, --background-color-*, --border-color-*), with the roles the components read (--color-primary…) set to them" : ""}.
 - Typeface: ${face ? `${face}, from ${fontsourceOf(face)}` : "the system's own sans"}.
 - Icons: lucide-react, at strokeWidth ${stroke}.
-- Components: the system components the designs use, written as the application's own on Base UI.
+- Components: the system components the designs use, written as the application's own on ${UI_SDK}.
 Then write the application in that stack in app/ (its package.json, the stylesheet with the
 @theme, the entry and its routes), install its packages, and ${save}. Then go on below.
 `;
