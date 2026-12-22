@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  act,
+  createElement,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDrag } from "../canvas/drag.ts";
 import {
@@ -26,7 +31,13 @@ import {
   type LayerRow,
   shortcuts,
 } from "./commands.ts";
-import { bindingFor, pressWindowKey, scopeKeyDown, scopeOf } from "./keymap.ts";
+import {
+  bindingFor,
+  pressWindowKey,
+  scopeKeyDown,
+  scopeOf,
+  useKeymap,
+} from "./keymap.ts";
 import { isMac, type Keys } from "./keys.ts";
 import {
   canvasEntries,
@@ -39,6 +50,16 @@ vi.mock(
   "../state/connection.ts",
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** The window's key handler, in a component of its own. */
+const Keymap = () => {
+  useKeymap();
+  return null;
+};
 
 const WINDOW_SCOPES = ["always", "editor", "canvas"];
 
@@ -308,6 +329,35 @@ describe("the scopes", () => {
     useProject.setState({ settingsOpen: true });
     expect(pressOn("mod+k").ran).toBe(false);
     expect(pressOn("?").ran).toBe(false);
+  });
+
+  it("leave Enter to a button the keyboard reached, until the pointer is pressed", () => {
+    const mounted = createRoot(document.createElement("div"));
+    act(() => mounted.render(createElement(Keymap)));
+    const editText = commandList().find((c) => c.id === "editText");
+    const run = vi
+      .spyOn(editText as { run: () => boolean }, "run")
+      .mockReturnValue(true);
+    const button = document.createElement("button");
+    const enter = () =>
+      button.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          key: "Enter",
+        })
+      );
+    document.body.append(button);
+
+    button.focus();
+    expect(enter()).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+
+    // The canvas pressed, or the button itself: it may keep the focus, and Enter is the canvas's.
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(enter()).toBe(false);
+    expect(run).toHaveBeenCalledOnce();
+    act(() => mounted.unmount());
   });
 
   it("keep the canvas's keys off the presentation, and give the browser its zoom keys there", () => {

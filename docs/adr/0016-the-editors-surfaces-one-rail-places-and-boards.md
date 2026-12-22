@@ -92,7 +92,9 @@ it works in (anywhere, outside text fields, on the canvas, a focused Layers row)
 handler, the Actions bar (⌘K), the shortcut sheet, the menus and the tooltips read it, so a key
 shown is a key that works. The Actions bar also offers what depends on the moment: the selection's
 context menu item by item, the canvas's pages, the other canvases and the chats; an item added to a
-menu is in the bar too. The bar offers every panel from every surface.
+menu is in the bar too. The bar offers every panel from every surface. Enter on a button, a link or a
+tab reached with the keyboard presses it, whatever the canvas's own Enter would do; after a click,
+Enter is the canvas's.
 
 ## Search and ask are one field, in the tools' place
 

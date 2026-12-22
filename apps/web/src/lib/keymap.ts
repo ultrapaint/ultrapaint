@@ -74,8 +74,41 @@ const windowScopes = (e: Event): readonly WindowScope[] => {
     : ["always", "editor", "canvas"];
 };
 
+/** What Enter presses while it has the focus. */
+const PRESSED_BY_ENTER = "a[href], button, summary, [role=button], [role=tab]";
+
+/**
+ * What the keyboard brought the focus to, until the pointer is pressed anywhere. It is read as the
+ * focus arrives: at the next key a browser shows the focus of a button clicked with the pointer too.
+ */
+let reached: EventTarget | null = null;
+
+const onFocusIn = ({ target }: FocusEvent) => {
+  reached =
+    target instanceof HTMLElement && target.matches(":focus-visible")
+      ? target
+      : null;
+};
+
+const onPointerDown = () => {
+  reached = null;
+};
+
+/**
+ * Enter on a control the keyboard reached, which it presses. After a click Enter is the canvas's,
+ * as where a tool or a variation clicked is finished with it.
+ */
+const pressesControl = (e: KeyboardEvent) =>
+  e.key === "Enter" &&
+  e.target instanceof HTMLElement &&
+  e.target === reached &&
+  e.target.matches(PRESSED_BY_ENTER);
+
 /** Runs the command a key pressed in the window is; true when it ran, the key's default then prevented. */
 export const pressWindowKey = (e: KeyboardEvent): boolean => {
+  if (pressesControl(e)) {
+    return false;
+  }
   const binding = bindingFor(e, commandList(), windowScopes(e));
   // A clipboard chord is left to the browser, whose clipboard event the editor takes; a key of
   // what the main area does not offer (the grid on a board view) is the browser's too.
@@ -119,6 +152,12 @@ export const useKeymap = () => {
       pressWindowKey(e);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("focusin", onFocusIn, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("focusin", onFocusIn, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+    };
   }, []);
 };
