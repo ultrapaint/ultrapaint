@@ -67,6 +67,9 @@ picked. A box drawn from inside a page selects that page's elements instead.
 
 Several elements selected at once are changed together everywhere, in the inspector (where the
 fields they differ on say "Mixed"), the menus, the selection's bar and the keys, as one undo step.
+A side panel is as wide as you drag its inner edge, or as the arrow keys make it once the edge has
+the focus. Dragged past half its least width, or with Enter on the edge, it is put away, and Enter
+or a double-click there brings it back; a double-click while it is out gives it its first width.
 ⌘\ (Ctrl+\) puts the panels away, and `?` lists every shortcut, written as your platform writes
 them. ⌘K (Ctrl+K) finds any command by its name: a panel, a tool, a zoom, what the selection's
 right-click menu offers, a page, a canvas or a chat.

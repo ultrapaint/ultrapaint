@@ -11,6 +11,7 @@ const Panels = ({
 }: {
   "data-force"?: string;
   "data-hovering"?: "";
+  edge?: boolean;
   orientation?: "horizontal" | "vertical";
 }) => (
   <div className="h-28 w-full overflow-hidden rounded-lg border font-body text-muted-foreground">
@@ -40,6 +41,17 @@ export default () => (
     {FORCED.slice(1, 2).map(({ force, name }) => (
       <Specimen key={name} name={name}>
         <Panels data-force={force} />
+      </Specimen>
+    ))}
+    <Specimen name="At a panel's own edge, hover">
+      <Panels data-hovering="" edge />
+    </Specimen>
+    {FORCED.slice(1, 2).map(({ force, name }) => (
+      <Specimen
+        key={name}
+        name={`At a panel's own edge, ${name.toLowerCase()}`}
+      >
+        <Panels data-force={force} edge />
       </Specimen>
     ))}
   </>

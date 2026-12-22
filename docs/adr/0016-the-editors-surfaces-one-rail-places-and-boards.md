@@ -79,6 +79,10 @@ brings the panel back on itself, the toggle on the tab it had, and the focus mov
 now in that place. With no right panel drawn, Play sits alone at the same corner (`PlayCorner`).
 The cost: the closed card is as wide as its tabs.
 
+A panel is resized with the keyboard as with the pointer, on ui-sdk's Resizable (ADR 0023): the
+handle at a side panel's inner edge widens and narrows it with the arrows and puts it away and back
+with Enter.
+
 ## Every command is in one list, with its key
 
 `apps/web/src/lib/commands.ts` declares every command with its chord (`mod+shift+z`) and the scope
