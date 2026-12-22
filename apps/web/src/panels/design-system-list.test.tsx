@@ -6,6 +6,7 @@ import {
   emptyDesignSystem,
 } from "@ultrapaint/contracts/design-system";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
+import type { Preview } from "@ultrapaint/preview-core/preview";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,8 +14,11 @@ import { useBoard } from "../state/board.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";
 import { useEditor } from "../state/editor.ts";
+import { followLook } from "../state/look.ts";
 import { useLookPage } from "../state/look-page.ts";
+import { useProblems } from "../state/problems.ts";
 import { useProject } from "../state/project.ts";
+import { followServer } from "../state/server-data.ts";
 import { useSync } from "../state/sync.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { until } from "../testing/until.ts";
@@ -82,8 +86,14 @@ beforeEach(() => {
   mounted = createRoot(container);
 });
 
+/** What a test followed, stopped after it. */
+const stops: (() => void)[] = [];
+
 afterEach(() => {
   act(() => mounted.unmount());
+  for (const stop of stops.splice(0)) {
+    stop();
+  }
   useProject.setState(initialProject, true);
   useDesignSystem.setState(initialDesignSystem, true);
   useDesignSystemSetup.setState(initialSetup, true);
@@ -226,6 +236,64 @@ describe("Design system › a face it names that cannot be loaded (ADR 0013)", (
   it("says nothing once every face loads", async () => {
     await listOf({ designSystem: own, document: null, faces: [] });
     expect(problem()).toBeUndefined();
+  });
+
+  it("leaves the page and Problems once the server says the face's source is had, and is declared", async () => {
+    const designSystem: DesignSystem = {
+      ...own,
+      typography: {
+        ...own.typography,
+        fonts: [
+          {
+            name: "font-brand",
+            source: "fonts/Brand.woff2",
+            value: "Brand, sans-serif",
+          },
+        ],
+      },
+    };
+    const missing: DesignSystemState = {
+      designSystem,
+      document: null,
+      faces: [
+        {
+          face: "Brand",
+          font: "font-brand",
+          reason: "missing-file",
+          source: "fonts/Brand.woff2",
+        },
+      ],
+    };
+    const declared = () =>
+      document.head.querySelectorAll('style[data-face="Brand"]').length;
+    const setLook = vi.fn();
+    stops.push(
+      followServer({ report: () => undefined }),
+      followLook({ setLook } as unknown as Preview)
+    );
+    let listed: readonly string[] = [];
+    const Listed = () => {
+      listed = useProblems().map(({ title }) => title);
+      return <DesignSystemList />;
+    };
+    fakeApi.respond("designSystem.get", () => missing);
+    act(() => mounted.render(<Listed />));
+    await act(() => until(useDesignSystem, (s) => s.loaded));
+    expect(problem()).toContain("Brand comes from fonts/Brand.woff2");
+    expect(listed).toEqual(["Brand can’t be loaded"]);
+    expect(declared()).toBe(0);
+
+    const { faces: _, ...had } = missing;
+    act(() => fakeApi.emit("designSystem", had));
+    expect(problem()).toBeUndefined();
+    expect(listed).toEqual([]);
+    expect(declared()).toBe(1);
+
+    // Its file removed: the problem is back, and the face with it gone.
+    act(() => fakeApi.emit("designSystem", missing));
+    expect(problem()).toContain("Brand comes from fonts/Brand.woff2");
+    expect(listed).toEqual(["Brand can’t be loaded"]);
+    expect(declared()).toBe(0);
   });
 });
 

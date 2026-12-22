@@ -118,7 +118,7 @@ const inCode = (text: string) =>
 /**
  * The faces the design system names that cannot be loaded (ADR 0013), said over the list: each
  * by its name, where its font says it comes from and what to do. The frames still draw, in a
- * fallback face; the server checks again each time the design system is read.
+ * fallback face; the server follows each source, and a face leaves the list once its source is had.
  */
 const FacesProblem = () => {
   const faces = useDesignSystem((s) => s.faces);

@@ -110,9 +110,11 @@ const designLook = (): Look =>
 
 /** Sets the look on `preview` now and whenever it changes; answers the function that stops it. */
 export const followLook = (preview: Preview): (() => void) => {
+  const loadFaces = () =>
+    loadFonts(drawnSystem(), useDesignSystem.getState().faces);
   const changed = () => {
     preview.setLook(designLook());
-    loadFonts(drawnSystem());
+    loadFaces();
   };
   changed();
   const stops = [
@@ -124,6 +126,9 @@ export const followLook = (preview: Preview): (() => void) => {
     useDesignSystem.subscribe((now, before) => {
       if (now.designSystem !== before.designSystem) {
         changed();
+      } else if (now.faces !== before.faces) {
+        // A face whose source is had now, or no longer: the look is the same.
+        loadFaces();
       }
     }),
     useLookDraft.subscribe(changed),
