@@ -7,6 +7,7 @@ import {
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONTROLS } from "../../dev/controls-page.tsx";
 import { composerBox } from "../composer-style.ts";
 import { NumberField } from "../number-field.tsx";
 import { OptionSelect } from "../option-select.tsx";
@@ -275,6 +276,80 @@ describe("the editor's controls", () => {
     expect(classes).toContain("border-border");
     expect(classes).not.toContain("border-transparent");
   });
+});
+
+/**
+ * The parts a wrapper draws, each by its `data-slot` with one of the classes of our look. They are
+ * looked for in the wrapper's section of the Controls page, which draws them all.
+ */
+const PARTS: Record<string, Record<string, string>> = {
+  accordion: {
+    accordion: "flex-col",
+    "accordion-panel": "overflow-hidden",
+    "accordion-trigger": "font-control",
+  },
+  avatar: { avatar: "rounded-full", "avatar-fallback": "size-full" },
+  meter: {
+    meter: "grid",
+    "meter-indicator": "bg-primary",
+    "meter-label": "font-heading-xsmall",
+    "meter-track": "bg-foreground/15",
+    "meter-value": "tabular-nums",
+  },
+  pagination: {
+    "pagination-ellipsis": "size-control",
+    "pagination-link": "font-control",
+    "pagination-next": "size-control",
+    "pagination-previous": "size-control",
+  },
+  "password-input": {
+    "password-input": "bg-muted",
+    "password-input-control": "font-field",
+    "password-input-toggle": "size-control-sm",
+  },
+  progress: {
+    progress: "grid",
+    "progress-indicator": "bg-primary",
+    "progress-label": "font-heading-xsmall",
+    "progress-track": "bg-foreground/15",
+  },
+  radio: {
+    radio: "size-4",
+    "radio-group": "flex-col",
+    "radio-indicator": "size-1.5",
+  },
+  rating: { rating: "inline-flex", "rating-item": "size-control-sm" },
+  "segmented-control": {
+    "segmented-control": "bg-muted",
+    "segmented-control-indicator": "bg-card",
+    "segmented-control-item": "font-control",
+  },
+};
+
+const sectionOf = (file: string) => {
+  const Section = CONTROLS.find((control) => control.file === file)?.Section;
+  if (!Section) {
+    throw new Error(`no section for ${file}`);
+  }
+  return <Section />;
+};
+
+describe("a wrapper's parts", () => {
+  it.each(Object.entries(PARTS))(
+    "%s draws its parts in our look",
+    (file, parts) => {
+      act(() => root.render(sectionOf(file)));
+      const drawnIn = Object.fromEntries(
+        Object.keys(parts).map((slot) => {
+          const part = document.querySelector(`[data-slot=${slot}]`);
+          return [slot, part?.getAttribute("class")?.split(WHITESPACE)];
+        })
+      );
+      for (const [slot, look] of Object.entries(parts)) {
+        expect(drawnIn[slot], slot).toContain(look);
+      }
+    }
+  );
 });
 
 /** Draws `node` and answers the button that opens it, focused as a press leaves it. */

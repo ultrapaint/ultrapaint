@@ -22,6 +22,12 @@ moves; `ULTRAPAINT_SKILL_DIR=<dir>` reads another skill folder instead, a clone 
 ([ADR 0022](adr/0022-the-design-skill-is-a-core-and-its-references.md)). Read
 [`AGENTS.md`](../AGENTS.md) before writing server code.
 
+The Controls page shows every wrapper of `apps/web/src/components/ui` in its variants and states,
+light and dark and in each colour preset: `/controls.html` on the editor's address under `pnpm dev`,
+or `pnpm --filter @ultrapaint/web exec vite` alone. No build has it. A wrapper's section is the file of
+its name in `apps/web/src/dev/sections/`, and a test fails for a wrapper without one. An element with
+`data-force="hover"` (`focus-visible`, `active`) is drawn in that state.
+
 The desktop app on another machine shows this checkout's sources as they change: `pnpm
 install:cli` here, then in the app an SSH project on this machine (over Tailscale, say) with the
 command `ultrapaint --dev`. The editor reloads and the server restarts as files change; only

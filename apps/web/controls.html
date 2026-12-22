@@ -1,0 +1,19 @@
+<!doctype html>
+<!--
+  The Controls page: every wrapper of `src/components/ui` in its variants and states, for whoever
+  works on the editor. Vite serves it at `/controls.html` in dev; a build leaves it out, as
+  `vite.config.ts` does not name it.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Controls</title>
+    <!-- biome-ignore lint/performance/noSyncScripts: it runs before the page is first drawn, so the page is never drawn in the other theme. -->
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="/src/dev/controls.tsx" type="module"></script>
+  </body>
+</html>
