@@ -1,5 +1,5 @@
 /**
- * The secrets of the project's MCP server references (ADR 0028), on their way in and out of the
+ * The secrets of the project's MCP server and S3 bucket references (ADR 0028), on their way in and out of the
  * settings: a secret given in the editor or pasted in a file is moved to the person's store and
  * replaced by where it is; the editor is told only whether each one is there, its last
  * characters, and why it cannot be used; a secret no reference names any more is forgotten; and a
@@ -8,8 +8,11 @@
 import type { McpServerConfig } from "@ultrapaint/acp/acp-agent";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
+  isKeyed,
   isShared,
+  type KeyedReference,
   keptEntry,
+  keysOwner,
   type McpReference,
   type Reference,
   type SecretEntry,
@@ -36,33 +39,38 @@ export const mcpOf = (
     (reference): reference is McpReference => reference.storage === "mcp"
   );
 
+/** The references with keys of their own: MCP servers and S3 buckets. */
+export const keyedOf = (
+  references: readonly Reference[]
+): readonly KeyedReference[] => references.filter(isKeyed);
+
 /** Whether any secret in the settings is still the secret itself, rather than where it is. */
 export const holdsSecrets = (settings: Settings): boolean =>
-  mcpOf(settings.references).some((reference) =>
+  keyedOf(settings.references).some((reference) =>
     (reference.secrets ?? []).some((entry) => entry.value !== undefined)
   );
 
 /** The ids of the secrets the settings keep in the person's store. */
 export const storeIds = (settings: Settings): ReadonlySet<string> =>
   new Set(
-    mcpOf(settings.references).flatMap((reference) =>
+    keyedOf(settings.references).flatMap((reference) =>
       (reference.secrets ?? []).flatMap((entry) =>
         entry.secret?.from === "store" ? [entry.secret.id] : []
       )
     )
   );
 
-/** The settings with each MCP server's secret entries mapped by `f`, in order. */
+/** The settings with each keyed reference's secret entries mapped by `f`, in order. */
 const mapSecrets = <E>(
   settings: Settings,
   f: (
-    reference: McpReference,
+    reference: KeyedReference,
     entry: SecretEntry
   ) => Effect.Effect<SecretEntry, E>
 ) =>
   Effect.map(
     Effect.forEach(settings.references, (reference) =>
-      reference.storage === "mcp" && reference.secrets !== undefined
+      isKeyed(reference) && reference.secrets !== undefined
         ? Effect.map(
             Effect.forEach(reference.secrets, (entry) => f(reference, entry)),
             (secrets): Reference => ({ ...reference, secrets })
@@ -80,8 +88,9 @@ const mapSecrets = <E>(
  */
 export const seal = (secrets: Secrets, projectId: string, settings: Settings) =>
   mapSecrets(settings, (reference, given) => {
+    const owner = keysOwner(reference);
     const entry = isShared(reference)
-      ? sharedEntry(projectId, reference.name, given)
+      ? sharedEntry(projectId, owner, given)
       : given;
     if (entry.value === undefined) {
       return Effect.succeed(keptEntry(entry));
@@ -89,7 +98,7 @@ export const seal = (secrets: Secrets, projectId: string, settings: Settings) =>
     if (entry.value.trim() === "") {
       return Effect.succeed({ name: entry.name } satisfies SecretEntry);
     }
-    const id = secretId(projectId, reference.name, entry.name);
+    const id = secretId(projectId, owner, entry.name);
     return Effect.as(secrets.put(id, entry.value.trim()), {
       name: entry.name,
       secret: { from: "store", id },

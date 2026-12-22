@@ -47,6 +47,21 @@ export const connectHost = (host: string): string => {
 export const isLoopback = (host: string): boolean =>
   host === "127.0.0.1" || host === "localhost" || host === "::1";
 
+/** An address over http, on this computer or another. */
+export const HTTP_URL_RE = /^https?:\/\/\S+$/;
+
+/** An IPv6 address's brackets, as a URL's host name keeps them. */
+const BRACKETS_RE = /^\[|\]$/g;
+
+/** Whether an address is plain http to another computer, where a key would travel in the clear. */
+export const inTheClear = (url: string): boolean => {
+  if (!URL.canParse(url)) {
+    return false;
+  }
+  const { hostname, protocol } = new URL(url);
+  return protocol === "http:" && !isLoopback(hostname.replace(BRACKETS_RE, ""));
+};
+
 /** A `Host` header: a name or an address, a bracketed IPv6 address, and maybe a port. */
 const HOST_RE = /^(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::\d+)?$/i;
 

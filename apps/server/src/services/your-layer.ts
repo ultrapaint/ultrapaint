@@ -99,10 +99,26 @@ export const overSettings = (
 });
 
 /** A reference as it is kept: its secrets where they are, with nothing the editor was told. */
-const withoutTold = (reference: Reference): Reference =>
-  reference.storage === "mcp" && reference.secrets !== undefined
-    ? { ...reference, secrets: reference.secrets.map(keptEntry) }
-    : reference;
+const withoutTold = (reference: Reference): Reference => {
+  switch (reference.storage) {
+    case "folder":
+      return reference;
+    case "git": {
+      const { copy: _copy, ...kept } = reference;
+      return kept;
+    }
+    case "s3": {
+      const { copy: _copy, secrets, ...kept } = reference;
+      return { ...kept, ...(secrets && { secrets: secrets.map(keptEntry) }) };
+    }
+    case "mcp":
+      return reference.secrets === undefined
+        ? reference
+        : { ...reference, secrets: reference.secrets.map(keptEntry) };
+    default:
+      return reference satisfies never;
+  }
+};
 
 /** The person's layer in the settings: what `overSettings` put there, to keep. */
 export const layerOf = (settings: Settings): YourLayerFile => {

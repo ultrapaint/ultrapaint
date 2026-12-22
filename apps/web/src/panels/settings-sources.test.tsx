@@ -604,3 +604,263 @@ describe("Settings › Sources: MCP servers (ADR 0028)", () => {
     expect(button("Add your key")).toBeTruthy();
   });
 });
+
+describe("Settings › Sources: repositories and buckets (ADR 0028)", () => {
+  const choose = (value: string) =>
+    act(() =>
+      document.querySelector<HTMLElement>(`[data-choice='${value}']`)?.click()
+    );
+  const field = (selector: string) => {
+    const found = document.querySelector<HTMLInputElement>(selector);
+    if (!found) {
+      throw new Error(`no field ${selector}`);
+    }
+    return found;
+  };
+  const refreshes = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "settings.refreshReference")
+      .map((c) => (c.input as { name: string }).name);
+  /** The time the tests run at: a copy made now was made at it. */
+  const NOW = Date.parse("2026-12-22T10:00:00Z");
+  const madeNow = () => ({ at: new Date(NOW).toISOString() });
+  /** As the server does, the saved settings are the project's from then on. */
+  const keepSaved = (
+    told: (saved: Settings) => Settings = (saved) => saved
+  ) => {
+    let current = settings;
+    fakeApi.respond("settings.set", (saved) => {
+      current = told(saved as Settings);
+      useProject.setState({ settings: current });
+      return { ok: true, problems: [] };
+    });
+    fakeApi.respond("project.info", () => ({
+      configured: true,
+      settings: current,
+      storage: {
+        configPath: "/work/shop/ultrapaint.config.json",
+        mode: "file",
+      },
+    }));
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("adds a folder of a GitHub repository for everyone, and copies it at once", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    fakeApi.respond("settings.refreshReference", madeNow);
+    keepSaved();
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("github");
+    type(field("#add-source-repository"), "acme/brand-kit");
+    type(field("#add-source-path"), "/logos/");
+    type(field("#add-source-ref"), "v2");
+    type(field("#add-source-name"), "brand");
+    choose("everyone");
+    await act(async () => {
+      button("Add reference")?.click();
+      await fakeApi.requested("settings.set");
+      await fakeApi.requested("settings.refreshReference");
+    });
+    expect(sets().at(-1)?.references.at(-1)).toEqual({
+      enabled: true,
+      name: "brand",
+      path: "logos",
+      purpose: "",
+      ref: "v2",
+      remote: "acme/brand-kit",
+      shared: true,
+      storage: "git",
+    });
+    expect(refreshes()).toEqual(["brand"]);
+    expect(text()).toContain("GitHub · acme/brand-kit/logos · v2");
+    expect(text()).toContain("Copied just now");
+  });
+
+  it("adds a bucket read with the person's AWS profile", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    fakeApi.respond("settings.refreshReference", () => ({}));
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("s3");
+    type(field("#add-source-endpoint"), "https://storage.example.com/");
+    type(field("#add-source-bucket"), "brand-assets");
+    type(field("#add-source-prefix"), "screens");
+    type(field("[aria-label='AWS profile']"), "design");
+    type(field("#add-source-name"), "assets");
+    await act(async () => {
+      button("Add reference")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets().at(-1)?.references.at(-1)).toEqual({
+      bucket: "brand-assets",
+      enabled: true,
+      endpoint: "https://storage.example.com",
+      name: "assets",
+      prefix: "screens/",
+      profile: "design",
+      purpose: "",
+      shared: false,
+      storage: "s3",
+    });
+  });
+
+  it("asks a shared bucket's keys of each person, and keeps no profile", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    fakeApi.respond("settings.refreshReference", () => ({}));
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("s3");
+    type(field("#add-source-bucket"), "brand-assets");
+    type(field("#add-source-name"), "assets");
+    choose("everyone");
+    expect(button("AWS profile")).toBeUndefined();
+    expect(document.body.textContent).toContain(
+      "Everyone else in the project adds their own."
+    );
+    type(field("[aria-label='Access key']"), "AKIAEXAMPLE");
+    type(field("[aria-label='Secret']"), "shh-0123");
+    await act(async () => {
+      button("Add reference")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets().at(-1)?.references.at(-1)).toEqual({
+      bucket: "brand-assets",
+      enabled: true,
+      name: "assets",
+      purpose: "",
+      secrets: [
+        { name: "AWS_ACCESS_KEY_ID", value: "AKIAEXAMPLE" },
+        { name: "AWS_SECRET_ACCESS_KEY", value: "shh-0123" },
+      ],
+      shared: true,
+      storage: "s3",
+    });
+  });
+
+  it("reads a bucket with the default AWS profile when none is named", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    fakeApi.respond("settings.refreshReference", () => ({}));
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("s3");
+    type(field("#add-source-bucket"), "brand-assets");
+    type(field("#add-source-name"), "assets");
+    await act(async () => {
+      button("Add reference")?.click();
+      await fakeApi.requested("settings.set");
+    });
+    expect(sets().at(-1)?.references.at(-1)).toMatchObject({
+      profile: "default",
+    });
+  });
+
+  it("refuses a bucket's access key without its secret", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    await open(null);
+    act(() => button("Add source")?.click());
+    choose("s3");
+    type(field("#add-source-bucket"), "brand-assets");
+    type(field("#add-source-name"), "assets");
+    choose("everyone");
+    type(field("[aria-label='Access key']"), "AKIAEXAMPLE");
+    act(() => button("Add reference")?.click());
+    expect(document.body.textContent).toContain(
+      "Give the access key and its secret, or neither for a public bucket."
+    );
+    expect(sets()).toEqual([]);
+  });
+
+  it("copies a shared bucket once a teammate has given both its keys", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    fakeApi.respond("settings.refreshReference", madeNow);
+    // The server keeps the key given and tells only that it is there.
+    keepSaved((saved) => ({
+      ...saved,
+      references: saved.references.map((reference) =>
+        reference.storage === "s3"
+          ? {
+              ...reference,
+              secrets: (reference.secrets ?? []).map(({ name }) => ({
+                name,
+                set: true,
+              })),
+            }
+          : reference
+      ),
+    }));
+    useProject.setState({
+      settings: {
+        ...settings,
+        references: [
+          {
+            bucket: "brand-assets",
+            copy: { problem: "Needs your AWS_SECRET_ACCESS_KEY" },
+            enabled: true,
+            name: "assets",
+            purpose: "",
+            secrets: [
+              { name: "AWS_ACCESS_KEY_ID", set: true },
+              { name: "AWS_SECRET_ACCESS_KEY", set: false },
+            ],
+            shared: true,
+            storage: "s3",
+          },
+        ],
+      },
+    });
+    await open(null);
+    expect(text()).toContain("Needs your AWS_SECRET_ACCESS_KEY.");
+    act(() => button("Add your key")?.click());
+    type(field("#mcp-key"), "shh-0123");
+    await act(async () => {
+      button("Keep it")?.click();
+      await fakeApi.requested("settings.set");
+      await fakeApi.requested("settings.refreshReference");
+    });
+    expect(refreshes()).toEqual(["assets"]);
+    expect(text()).toContain("Copied just now");
+  });
+
+  it("says why a copy could not refresh, keeps the last one, and refreshes on Refresh", async () => {
+    fakeApi.respond("settings.keyKeeping", () => "keychain");
+    const at = new Date(NOW - 3 * 3600 * 1000).toISOString();
+    fakeApi.respond("settings.refreshReference", madeNow);
+    useProject.setState({
+      settings: {
+        ...settings,
+        references: [
+          {
+            bucket: "brand-assets",
+            copy: {
+              at,
+              problem: "Bucket brand-assets answered 403 AccessDenied",
+            },
+            enabled: true,
+            name: "assets",
+            purpose: "",
+            storage: "s3",
+          },
+        ],
+      },
+    });
+    await open(null);
+    expect(text()).toContain("S3 · brand-assets");
+    expect(text()).toContain(
+      "Bucket brand-assets answered 403 AccessDenied. Chats read the copy from 3 hours ago."
+    );
+    await act(async () => {
+      button("Refresh assets")?.click();
+      await fakeApi.requested("settings.refreshReference");
+    });
+    expect(refreshes()).toEqual(["assets"]);
+    expect(text()).not.toContain("AccessDenied");
+    expect(text()).toContain("Copied just now");
+    expect(sets()).toEqual([]);
+  });
+});

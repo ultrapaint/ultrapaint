@@ -93,6 +93,7 @@ import {
 } from "./snapshots.ts";
 import {
   CodeSource,
+  CopyState,
   DesignsMove,
   DesignsMoved,
   DesignsPlace,
@@ -216,6 +217,12 @@ const requestRpcs = [
   }),
   // Where this person's keys are kept: the keychain, or files that are not encrypted (ADR 0028).
   Rpc.make("settings.keyKeeping", { success: KeyKeeping }),
+  // Refresh: the copy of a git or S3 reference made again, and what it is now (ADR 0028).
+  Rpc.make("settings.refreshReference", {
+    error: BadRequest,
+    payload: { name: Schema.String },
+    success: CopyState,
+  }),
 
   // Move…: what a move of the designs to a place would do, and the move (ADR 0028).
   Rpc.make("settings.planMove", {

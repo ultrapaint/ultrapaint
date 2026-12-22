@@ -11,11 +11,8 @@ import {
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { toPosix } from "../hash.ts";
-import { runGit } from "./git.ts";
+import { githubSignIn, NO_PROMPT, runGit } from "./git.ts";
 import { SetupService } from "./setup.ts";
-
-/** Git never stops to ask for a password the editor has no way to type: it fails instead. */
-const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" };
 
 const SCP_RE = /^([^@/:]+@)?([^/:]+):(?!\/)(.*)$/;
 const URL_RE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.*)$/i;
@@ -261,6 +258,7 @@ export class CodeSources extends Context.Service<
           });
         }
         const result = yield* git(parent, [
+          ...githubSignIn(remote),
           "clone",
           "--quiet",
           "--",

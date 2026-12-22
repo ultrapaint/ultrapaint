@@ -3,7 +3,8 @@
 What a project is made of beyond its settings is a list of **sources**: its designs, its code and
 the references agents read before they design. Each names a **storage provider** (what keeps it;
 *Storage* in Add source) and a place in it. Today the providers are **Folder**, a folder of this
-computer, and **MCP server**, a server agents call for what it knows; a code source outside the
+computer; **GitHub** and **S3-compatible**, a repository or a bucket the editor copies for agents
+to read; and **MCP server**, a server agents call for what it knows; a code source outside the
 repository is kept by git, and shown by its remote. This area covers the sources,
 where each is kept, and who gets which. A storage provider is not the `Storage` service, which
 says where the project's own state is kept (`managed`, `file`, `ephemeral`).
@@ -182,6 +183,47 @@ for an agent that starts servers by command only, is not given, and the log says
 is told each server it was given and what it is for on its first prompt, and again on a session
 resumed, even where the briefing is off: a tool it does not know the use of is of no use. A
 command from a shared settings file runs as the repository's own scripts do, with the same trust.
+
+## A repository or a bucket is read from a copy in the person's folder
+
+A reference may be a git repository (`storage: "git"`: a `remote`, `owner/name` for GitHub or any
+address git clones, and optionally a folder of it, `path`, and a branch or tag, `ref`) or an
+S3-compatible bucket (`storage: "s3"`: a `bucket`, an `endpoint` where it is not Amazon S3, a
+folder of it, `prefix`, and a `region`). Like an MCP server, it means the same on every computer,
+so Add source asks **Who uses it**, and a shared one is written to the settings file.
+
+Agents never reach either: the editor keeps a **copy** in the person's folder
+(`projects/<id>/references/<storage>-<hash of the place>/copy`), and a chat is told and given the
+copy as it is told a folder, read-only (`readableReferences`). A copy is made when the reference is
+added, on the row's **Refresh** (`settings.refreshReference`), and as a chat starts when the last
+try is an hour old (`freshen`, which makes up to four at once and holds the chat until they are
+made); one copy of a reference is made at a time, into a folder of its own that replaces the old
+one only once it is whole. A copy that cannot be made keeps the last one, and the row says why and
+from when the chat's copy is (`copy`: `at`, `problem`, told and never saved). A reference whose copy
+was never made is not told. A reference is checked again before it is copied, as it is before it is
+saved: settings a file brings are taken as they are, and one a person could not have saved is never
+copied, its row saying why. When a teammate gives the last key a shared bucket needs, its copy is
+made at once.
+
+- **Git** clones at depth 1, only the folder named where there is one, with `git`'s own sign-in and
+  never a prompt; a GitHub address also takes the person's `gh` sign-in after their own, so a
+  private repository needs no token typed, and so does a code source's Clone. A
+  link in the repository is copied as a file naming its target (`core.symlinks=false`), so a chat
+  never follows one out of the copy. The copy holds no `.git`. An address with a key in it, or a
+  folder outside the repository, is refused.
+
+- **S3** lists the bucket and downloads each object, signed (AWS Signature 4) with the person's
+  keys: an AWS profile of theirs (`profile`, `default` unless they name one), read from their AWS
+  credentials file or through the `aws` CLI, which Add source offers first; or
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as secret references, as an MCP server's are; or
+  none, for a public bucket. The region is the reference's, else the one an AWS endpoint names,
+  else the profile's, else `AWS_REGION` or `AWS_DEFAULT_REGION` where the editor was started, else
+  `us-east-1`. A shared bucket takes `store` keys only and no profile: each teammate adds their own
+  keys, kept under the bucket and its endpoint's host. A bucket with keys must be at `https://`, as
+  an MCP server must.
+
+A copy holds at most 2,000 files and 200 MB, and an object whose key would leave its folder is not
+copied: a reference is material to read, not a backup.
 
 ## Settings › Sources shows the project file first, then its sources
 

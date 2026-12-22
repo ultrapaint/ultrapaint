@@ -12,7 +12,9 @@ import {
 } from "@ultrapaint/contracts/setup";
 import type { SkillsConfig } from "@ultrapaint/contracts/skills";
 import {
+  type CopyState,
   inRepository,
+  isCopy,
   REPOSITORY_CODE,
   type Reference,
   repositoryStylesheets,
@@ -1087,10 +1089,64 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     }
     return refused;
   };
-  const addReference = (reference: Reference) =>
-    saveReferences(withReference(latest.current, reference).references);
-  const keyReference = (index: number, entry: string, value: string) =>
-    saveReferences(withKey(latest.current.references, index, entry, value));
+  const [refreshing, setRefreshing] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  /** Copies a repository or a bucket again now; its row says when, or why it could not. */
+  const refreshReference = async (name: string) => {
+    setRefreshing((now) => new Set(now).add(name));
+    try {
+      const copy = await api().request("settings.refreshReference", { name });
+      // The copy's state is told, never saved: the form takes it without a save.
+      const withCopy = (settings: Settings): Settings => ({
+        ...settings,
+        references: settings.references.map((reference) =>
+          isCopy(reference) && reference.name === name
+            ? { ...reference, copy: copy satisfies CopyState }
+            : reference
+        ),
+      });
+      latest.current = withCopy(latest.current);
+      if (sent.current) {
+        sent.current = withCopy(sent.current);
+      }
+      setDraft((now) => withCopy(now));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : `Could not copy ${name}`
+      );
+    } finally {
+      setRefreshing((now) => {
+        const next = new Set(now);
+        next.delete(name);
+        return next;
+      });
+    }
+  };
+  const addReference = async (reference: Reference) => {
+    const refused = await saveReferences(
+      withReference(latest.current, reference).references
+    );
+    if (refused.length === 0 && isCopy(reference)) {
+      refreshReference(reference.name);
+    }
+    return refused;
+  };
+  /** Keeps a key the person gave; a copy that waited on its keys is made once it has them all. */
+  const keyReference = async (index: number, entry: string, value: string) => {
+    const refused = await saveReferences(
+      withKey(latest.current.references, index, entry, value)
+    );
+    const kept = latest.current.references[index];
+    if (
+      refused.length === 0 &&
+      kept?.storage === "s3" &&
+      (kept.secrets ?? []).every((each) => each.set === true)
+    ) {
+      refreshReference(kept.name);
+    }
+    return refused;
+  };
   /** Removes a code source, with Undo in its toast: none left, the project is its designs. */
   const removeCode = (index: number) => {
     const before = latest.current;
@@ -1254,7 +1310,9 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         onAdd={() => setAdding(true)}
         onChange={(references) => change({ references }, "references", "now")}
         onKey={keyReference}
+        onRefresh={refreshReference}
         references={draft.references}
+        refreshing={refreshing}
       />
       <AddSourceDialog
         onAdd={addReference}

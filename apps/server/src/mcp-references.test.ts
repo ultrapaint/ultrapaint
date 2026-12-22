@@ -11,6 +11,7 @@ import { AppLog } from "./app-log.ts";
 import { ServerConfig, type StorageTarget } from "./config.ts";
 import { EventBus } from "./events.ts";
 import { runCommand } from "./process.ts";
+import { ReferenceCopies } from "./services/reference-copies.ts";
 import { COMMITTED_KEY } from "./services/reference-secrets.ts";
 import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
@@ -35,6 +36,7 @@ const settingsOf = (repo: string, userDir: string) => {
     stateDir: `${repo}/.ultrapaint`,
   };
   return SettingsService.layer.pipe(
+    Layer.provideMerge(ReferenceCopies.layer),
     Layer.provideMerge(SecretStore.layer),
     Layer.provideMerge(Storage.layer),
     Layer.provideMerge(AppLog.layer),
@@ -457,7 +459,7 @@ describe("MCP servers as references (ADR 0028)", () => {
     Effect.gen(function* () {
       assert.deepStrictEqual(
         yield* problemsOf([tickets(false, []), tickets(false, [])]),
-        ["Two MCP servers are named tickets"]
+        ["Two references are named tickets"]
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   );

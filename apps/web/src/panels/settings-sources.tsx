@@ -7,18 +7,34 @@
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
   type CodeSource,
+  type CopyState,
   codeSourceName,
+  GITHUB_REPOSITORY_RE,
+  type GitReference,
   inRepository,
+  isCopy,
+  isKeyed,
   isYours,
+  type KeyedReference,
   type KeyKeeping,
   MCP_NAME_RE,
   type McpReference,
   type ProjectFile,
   type ProjectFileState,
   type Reference,
+  S3_KEYS,
+  type S3Reference,
+  type SecretEntry,
 } from "@ultrapaint/contracts/sources";
 import { folderName } from "@ultrapaint/shared/project-name";
-import { Check, Copy, FolderOpen, FolderPlus, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  FolderOpen,
+  FolderPlus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import type * as React from "react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,8 +53,10 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { relativeTime } from "../canvas/comments.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { fileManager } from "../components/project-menu.tsx";
+import { Segmented } from "../components/segmented.tsx";
 import { platform } from "../platform.ts";
 import { api } from "../state/connection.ts";
 import { reportError, useProject } from "../state/project.ts";
@@ -764,11 +782,32 @@ const Problems = ({ problems }: { problems: readonly string[] }) =>
     </Alert>
   ) : null;
 
-/** The key a reference is known by in the list: its folder, or its server's name. */
+/** The key a reference is known by in the list: its folder, or its name. */
 const referenceKey = (reference: Reference) =>
   reference.storage === "folder"
     ? `folder:${reference.path}`
-    : `mcp:${reference.name}`;
+    : `${reference.storage}:${reference.name}`;
+
+/** Where a git reference is: `GitHub · acme/brand`, or the remote git clones. */
+const gitWhere = (remote: string) => {
+  const github: RegExpExecArray | null = GITHUB_RE.exec(remote);
+  if (github) {
+    return `GitHub · ${github[1]}`;
+  }
+  return GITHUB_REPOSITORY_RE.test(remote)
+    ? `GitHub · ${remote}`
+    : `Git · ${remote}`;
+};
+
+/** What a copy's row says of it: when it was copied, or that it is being, or never was. */
+const copyLine = (copy: CopyState | undefined, refreshing: boolean) => {
+  if (refreshing) {
+    return "Copying…";
+  }
+  return copy?.at
+    ? `Copied ${relativeTime(Date.parse(copy.at))}`
+    : "Not copied yet";
+};
 
 /** Where an MCP server is: the host of its address, or its command. */
 const serverWhere = (reference: McpReference) => {
@@ -826,18 +865,24 @@ export const ReferencesGroup = ({
   onAdd,
   onChange,
   onKey,
+  onRefresh,
   references,
+  refreshing,
 }: {
   message: React.ReactNode;
   onAdd: () => void;
   onChange: (references: Reference[]) => void;
-  /** Saves a key of a server, answering what is wrong: nothing when it was kept. */
+  /** Saves a key of a server or a bucket, answering what is wrong: nothing when it was kept. */
   onKey: (
     index: number,
     entry: string,
     value: string
   ) => Promise<readonly string[]>;
+  /** Makes the copy of a repository or a bucket again. */
+  onRefresh: (name: string) => void;
   references: readonly Reference[];
+  /** The names of the copies being made now. */
+  refreshing: ReadonlySet<string>;
 }) => {
   const [asked, setAsked] = useState<KeyAsked | null>(null);
   const keeping = useKeyKeeping();
@@ -871,17 +916,29 @@ export const ReferencesGroup = ({
                 references.map((r, i) => (i === index ? { ...r, enabled } : r))
               )
             }
+            onRefresh={() =>
+              reference.storage === "folder"
+                ? undefined
+                : onRefresh(reference.name)
+            }
             onRemove={() => onChange(references.filter((_, i) => i !== index))}
             reference={reference}
+            refreshing={
+              reference.storage !== "folder" && refreshing.has(reference.name)
+            }
           />
         ))
       )}
       <Dialog
         onOpenChange={(open) => setAsked(open ? asked : null)}
-        open={asked !== null && askedReference?.storage === "mcp"}
+        open={
+          asked !== null &&
+          askedReference !== undefined &&
+          isKeyed(askedReference)
+        }
       >
         <DialogContent className="gap-5 sm:max-w-lg">
-          {asked && askedReference?.storage === "mcp" ? (
+          {asked && askedReference && isKeyed(askedReference) ? (
             <KeyForm
               entry={asked.entry}
               keeping={keeping}
@@ -906,6 +963,15 @@ const referenceFacts = (reference: Reference) => {
       where: `Folder · ${reference.path}`,
     };
   }
+  const shared = reference.shared ? " · shared with the project" : "";
+  if (reference.storage === "git") {
+    return {
+      hints: [],
+      missing: undefined,
+      name: reference.name,
+      where: `${gitWhere(reference.remote)}${reference.path ? `/${reference.path}` : ""}${reference.ref ? ` · ${reference.ref}` : ""}${shared}`,
+    };
+  }
   const secrets = reference.secrets ?? [];
   return {
     hints: secrets.flatMap((entry) =>
@@ -913,24 +979,77 @@ const referenceFacts = (reference: Reference) => {
     ),
     missing: secrets.find((entry) => entry.set === false),
     name: reference.name,
-    where: `MCP server · ${serverWhere(reference)}${reference.shared ? " · shared with the project" : ""}`,
+    where:
+      reference.storage === "s3"
+        ? `S3 · ${reference.bucket}${reference.prefix ? `/${reference.prefix.replace(TRAILING_SLASH_RE, "")}` : ""}${reference.profile ? ` · profile ${reference.profile}` : ""}${shared}`
+        : `MCP server · ${serverWhere(reference)}${shared}`,
   };
+};
+
+/** What a reference's row says is wrong: a key it needs, or why its copy is old. */
+const ReferenceMessage = ({
+  copy,
+  failed,
+  missing,
+  onAsk,
+}: {
+  copy: CopyState | undefined;
+  failed: string | undefined;
+  missing: ReturnType<typeof referenceFacts>["missing"];
+  onAsk: (entry: string) => void;
+}) => {
+  if (missing) {
+    return (
+      <RowMessage kind="notice">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {missing.problem
+              ? `${missing.problem}.`
+              : `Needs your ${missing.name}.`}
+          </span>
+          <Button
+            onClick={() => onAsk(missing.name)}
+            size="sm"
+            variant="outline"
+          >
+            Add your key
+          </Button>
+        </div>
+      </RowMessage>
+    );
+  }
+  if (!failed) {
+    return null;
+  }
+  return (
+    <RowMessage kind="notice">
+      {copy?.at
+        ? `${failed}. Chats read the copy from ${relativeTime(Date.parse(copy.at))}.`
+        : `${failed}.`}
+    </RowMessage>
+  );
 };
 
 const ReferenceRow = ({
   first,
   onAsk,
   onEnabled,
+  onRefresh,
   onRemove,
   reference,
+  refreshing,
 }: {
   first: boolean;
   onAsk: (entry: string) => void;
   onEnabled: (enabled: boolean) => void;
+  onRefresh: () => void;
   onRemove: () => void;
   reference: Reference;
+  refreshing: boolean;
 }) => {
   const { hints, missing, name, where } = referenceFacts(reference);
+  const copy = isCopy(reference) ? reference.copy : undefined;
+  const failed = refreshing ? undefined : copy?.problem;
   return (
     <Row
       description={
@@ -938,32 +1057,32 @@ const ReferenceRow = ({
           {reference.purpose ? <p>{reference.purpose}</p> : null}
           <p className="break-all">{where}</p>
           {hints.length > 0 ? <p>{hints.join(" · ")}</p> : null}
+          {isCopy(reference) ? <p>{copyLine(copy, refreshing)}</p> : null}
         </>
       }
       message={
-        missing ? (
-          <RowMessage kind="notice">
-            <div className="flex flex-wrap items-center gap-2">
-              <span>
-                {missing.problem
-                  ? `${missing.problem}.`
-                  : `Needs your ${missing.name}.`}
-              </span>
-              <Button
-                onClick={() => onAsk(missing.name)}
-                size="sm"
-                variant="outline"
-              >
-                Add your key
-              </Button>
-            </div>
-          </RowMessage>
-        ) : undefined
+        <ReferenceMessage
+          copy={copy}
+          failed={failed}
+          missing={missing}
+          onAsk={onAsk}
+        />
       }
       setting={first ? "references" : undefined}
       title={name}
     >
       <div className="flex items-center gap-2">
+        {isCopy(reference) ? (
+          <IconButton
+            disabled={refreshing}
+            label={`Refresh ${name}`}
+            onClick={onRefresh}
+            size="icon-sm"
+            tooltip="Refresh"
+          >
+            {refreshing ? <Spinner /> : <RefreshCw />}
+          </IconButton>
+        ) : null}
         <Switch
           aria-label={`Tell chats about ${name}`}
           checked={reference.enabled}
@@ -994,7 +1113,7 @@ const KeyForm = ({
   keeping: KeyKeeping | null;
   onDone: () => void;
   onSubmit: (value: string) => Promise<readonly string[]>;
-  server: McpReference;
+  server: KeyedReference;
 }) => {
   const [value, setValue] = useState("");
   const [problems, setProblems] = useState<readonly string[]>([]);
@@ -1007,11 +1126,13 @@ const KeyForm = ({
     setBusy(true);
     try {
       const refused = await onSubmit(
-        sentKey(
-          server.url === undefined ? "command" : "address",
-          entry,
-          value.trim()
-        )
+        server.storage === "mcp"
+          ? sentKey(
+              server.url === undefined ? "command" : "address",
+              entry,
+              value.trim()
+            )
+          : value.trim()
       );
       setProblems(refused);
       if (refused.length === 0) {
@@ -1071,18 +1192,14 @@ const PROVIDERS: readonly Choice<StorageProvider>[] = [
     value: "folder",
   },
   {
-    description: "A repository, or a folder in it.",
-    disabled: true,
-    label: "GitHub",
-    tag: "Later",
-    value: "github",
+    description: "A bucket, or a folder in one.",
+    label: "S3-compatible",
+    value: "s3",
   },
   {
-    description: "A bucket, or a folder in one.",
-    disabled: true,
-    label: "S3-compatible",
-    tag: "Later",
-    value: "s3",
+    description: "A repository, or a folder in it.",
+    label: "GitHub",
+    value: "github",
   },
   {
     description: "Tools from another app: tickets, docs, files.",
@@ -1109,15 +1226,139 @@ const SERVER_KINDS: readonly Choice<ServerKind>[] = [
 
 type Audience = "everyone" | "me";
 
-const AUDIENCES: readonly Choice<Audience>[] = [
+/** What sharing a reference keeps in the project, and what stays each person's. */
+const SHARED_AS: Record<Exclude<StorageProvider, "folder">, string> = {
+  github:
+    "The repository is saved in the project. Each person reads it with their own sign-in.",
+  mcp: "The server is saved in the project. Each person adds their own key.",
+  s3: "The bucket is saved in the project. Each person adds their own keys.",
+};
+
+const audiencesOf = (
+  storage: Exclude<StorageProvider, "folder">
+): readonly Choice<Audience>[] => [
   { description: "Kept in your folder.", label: "Only me", value: "me" },
   {
-    description:
-      "The server is saved in the project. Each person adds their own key.",
+    description: SHARED_AS[storage],
     label: "Everyone in this project",
     value: "everyone",
   },
 ];
+
+/** How a bucket's keys are had: a profile of the person's, typed and kept, or variables. */
+type S3Credentials = "env" | "key" | "profile";
+
+/** The person's AWS profile first: the keys they already have, which nobody types. */
+const S3_CREDENTIALS: { label: string; value: S3Credentials }[] = [
+  { label: "AWS profile", value: "profile" },
+  { label: "Access key", value: "key" },
+  { label: "Environment", value: "env" },
+];
+
+/** The profile the AWS tools read when none is named. */
+const DEFAULT_PROFILE = "default";
+
+/** Slashes around a folder's path, which it is named without. */
+const EDGE_SLASHES_RE = /^[/\\]+|[/\\]+$/g;
+
+/** The repository the GitHub form describes, or what is missing from it. */
+const repositoryOf = (form: {
+  audience: Audience;
+  folder: string;
+  name: string;
+  purpose: string;
+  ref: string;
+  remote: string;
+}): GitReference | string => {
+  const name = form.name.trim();
+  const remote = form.remote.trim();
+  if (!remote) {
+    return "Give the repository: owner/name, or its address.";
+  }
+  if (!name) {
+    return "Name the reference.";
+  }
+  const folder = form.folder.trim().replace(EDGE_SLASHES_RE, "");
+  const ref = form.ref.trim();
+  return {
+    enabled: true,
+    name,
+    purpose: form.purpose.trim(),
+    remote,
+    shared: form.audience === "everyone",
+    storage: "git",
+    ...(folder && { path: folder }),
+    ...(ref && { ref }),
+  };
+};
+
+/** A bucket's key entries: variables of the editor's environment, typed keys, or none. */
+const bucketSecrets = (
+  credentials: S3Credentials,
+  keyId: string,
+  secret: string
+): SecretEntry[] | undefined => {
+  if (credentials === "env") {
+    return S3_KEYS.map((key) => ({
+      name: key,
+      secret: { from: "env", name: key },
+    }));
+  }
+  const [idName, secretName] = S3_KEYS;
+  return credentials === "key" && keyId
+    ? [
+        { name: idName, value: keyId },
+        { name: secretName, value: secret },
+      ]
+    : undefined;
+};
+
+/** The bucket the S3 form describes, or what is missing from it. */
+const bucketOf = (form: {
+  audience: Audience;
+  bucket: string;
+  credentials: S3Credentials;
+  endpoint: string;
+  folder: string;
+  keyId: string;
+  name: string;
+  profile: string;
+  purpose: string;
+  secret: string;
+}): S3Reference | string => {
+  const name = form.name.trim();
+  const bucket = form.bucket.trim();
+  if (!bucket) {
+    return "Give the bucket’s name.";
+  }
+  if (!name) {
+    return "Name the reference.";
+  }
+  const shared = form.audience === "everyone";
+  // A shared bucket takes each person's own keys: a profile or variables are one person's.
+  const credentials = shared ? "key" : form.credentials;
+  const keyId = form.keyId.trim();
+  const secret = form.secret.trim();
+  const profile = form.profile.trim() || DEFAULT_PROFILE;
+  if (credentials === "key" && Boolean(keyId) !== Boolean(secret)) {
+    return "Give the access key and its secret, or neither for a public bucket.";
+  }
+  const secrets = bucketSecrets(credentials, keyId, secret);
+  const endpoint = form.endpoint.trim().replace(TRAILING_SLASH_RE, "");
+  const folder = form.folder.trim().replace(EDGE_SLASHES_RE, "");
+  return {
+    bucket,
+    enabled: true,
+    name,
+    purpose: form.purpose.trim(),
+    shared,
+    storage: "s3",
+    ...(endpoint && { endpoint }),
+    ...(folder && { prefix: `${folder}/` }),
+    ...(credentials === "profile" && { profile }),
+    ...(secrets && { secrets }),
+  };
+};
 
 /** Spaces: between a command's words, and after a key's scheme (`Bearer …`). */
 const SPACE_RE = /\s+/;
@@ -1207,6 +1448,377 @@ const sentKey = (kind: ServerKind, keyName: string, key: string) =>
     ? `Bearer ${key}`
     : key;
 
+/** What a repository or a bucket is called in its row and in chats. */
+const NameField = ({
+  onChange,
+  placeholder,
+  value,
+}: {
+  onChange: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) => (
+  <Field>
+    <FieldLabel htmlFor="add-source-name">Name</FieldLabel>
+    <Input
+      id="add-source-name"
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      value={value}
+    />
+  </Field>
+);
+
+/** What Add source has been given, whichever storage it is for. */
+interface SourceForm {
+  audience: Audience;
+  bucket: string;
+  credentials: S3Credentials;
+  endpoint: string;
+  folder: string;
+  key: string;
+  keyId: string;
+  keyName: string;
+  kind: ServerKind;
+  name: string;
+  path: string;
+  place: string;
+  profile: string;
+  purpose: string;
+  ref: string;
+  remote: string;
+  secret: string;
+}
+
+const EMPTY_FORM: SourceForm = {
+  audience: "me",
+  bucket: "",
+  credentials: "profile",
+  endpoint: "",
+  folder: "",
+  key: "",
+  keyId: "",
+  keyName: "Authorization",
+  kind: "address",
+  name: "",
+  path: "",
+  place: "",
+  profile: "",
+  purpose: "",
+  ref: "",
+  remote: "",
+  secret: "",
+};
+
+/** A setter for one field of the form. */
+type SetField = <K extends keyof SourceForm>(
+  field: K
+) => (value: SourceForm[K]) => void;
+
+interface FieldsProps {
+  form: SourceForm;
+  keeping: KeyKeeping | null;
+  set: SetField;
+}
+
+/** How the purpose field asks what a reference is for, by its storage. */
+const PURPOSE_OF: Record<
+  StorageProvider,
+  { description: string; label: string; placeholder: string }
+> = {
+  folder: {
+    description: "Told to each chat with the folder.",
+    label: "What it’s for",
+    placeholder:
+      "Screens we like for the new onboarding: take the calm, not the colours.",
+  },
+  github: {
+    description:
+      "Told to each chat with its copy, which agents read and never change.",
+    label: "What it’s for",
+    placeholder: "Our logos and brand guidelines: use them as they are.",
+  },
+  mcp: {
+    description: "Told to every chat, with the server’s tools.",
+    label: "When agents use it",
+    placeholder: "Read the ticket a screen comes from before designing it.",
+  },
+  s3: {
+    description:
+      "Told to each chat with its copy, which agents read and never change.",
+    label: "What it’s for",
+    placeholder: "Product photos for the shop’s pages.",
+  },
+};
+
+/** The fields of an MCP server: its name, where it is, and the person's key. */
+const ServerFields = ({ form, keeping, set }: FieldsProps) => {
+  const address = form.kind === "address";
+  const chooseKind = (next: ServerKind) => {
+    set("kind")(next);
+    // The header most servers at an address read; a command names its own variable.
+    if (next === "command" && form.keyName === "Authorization") {
+      set("keyName")("");
+    }
+    if (next === "address" && form.keyName === "") {
+      set("keyName")("Authorization");
+    }
+  };
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor="add-source-name">Name</FieldLabel>
+        <Input
+          id="add-source-name"
+          onChange={(e) => set("name")(e.target.value)}
+          placeholder="tickets"
+          spellCheck={false}
+          value={form.name}
+        />
+        <FieldDescription className="font-body-small">
+          Agents see its tools under this name.
+        </FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel>Server</FieldLabel>
+        <div className="rounded-lg border">
+          <OptionList
+            aria-label="Server"
+            onChange={chooseKind}
+            options={SERVER_KINDS}
+            value={form.kind}
+          />
+        </div>
+        <Input
+          aria-label={address ? "Address" : "Command"}
+          onChange={(e) => set("place")(e.target.value)}
+          placeholder={
+            address ? "https://mcp.tickets.example/v1" : "npx -y tickets-mcp"
+          }
+          spellCheck={false}
+          value={form.place}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="add-source-key">Key</FieldLabel>
+        <div className="flex gap-1">
+          <Input
+            aria-label={address ? "Header" : "Variable"}
+            className="w-2/5"
+            onChange={(e) => set("keyName")(e.target.value)}
+            placeholder={address ? "Authorization" : "TICKETS_TOKEN"}
+            spellCheck={false}
+            value={form.keyName}
+          />
+          <Input
+            autoComplete="off"
+            id="add-source-key"
+            onChange={(e) => set("key")(e.target.value)}
+            placeholder="Optional"
+            spellCheck={false}
+            type="password"
+            value={form.key}
+          />
+        </div>
+        <FieldDescription className="font-body-small">
+          {address
+            ? "Sent in that header; a bare token goes as Bearer <token>."
+            : "Given to the command in that variable."}{" "}
+          {keeping ? KEPT_IN[keeping] : null}
+        </FieldDescription>
+      </Field>
+    </>
+  );
+};
+
+/** The fields of a GitHub repository: which one, a folder and a branch of it, and its name. */
+const RepositoryFields = ({ form, set }: FieldsProps) => (
+  <>
+    <Field>
+      <FieldLabel htmlFor="add-source-repository">Repository</FieldLabel>
+      <Input
+        id="add-source-repository"
+        onChange={(e) => set("remote")(e.target.value)}
+        placeholder="acme/brand-kit"
+        spellCheck={false}
+        value={form.remote}
+      />
+      <FieldDescription className="font-body-small">
+        Its owner and name on GitHub, or any address git clones. A private one
+        is read with your GitHub CLI sign-in.
+      </FieldDescription>
+    </Field>
+    <div className="grid grid-cols-2 gap-3">
+      <Field>
+        <FieldLabel htmlFor="add-source-path">Folder in it</FieldLabel>
+        <Input
+          id="add-source-path"
+          onChange={(e) => set("folder")(e.target.value)}
+          placeholder="All of it"
+          spellCheck={false}
+          value={form.folder}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="add-source-ref">Branch or tag</FieldLabel>
+        <Input
+          id="add-source-ref"
+          onChange={(e) => set("ref")(e.target.value)}
+          placeholder="Its default"
+          spellCheck={false}
+          value={form.ref}
+        />
+      </Field>
+    </div>
+    <NameField
+      onChange={set("name")}
+      placeholder="Brand kit"
+      value={form.name}
+    />
+  </>
+);
+
+/** How a bucket's keys are had, past the access key: a profile, or variables. */
+const OtherCredentials = ({ form, set }: FieldsProps) =>
+  form.credentials === "profile" ? (
+    <>
+      <Input
+        aria-label="AWS profile"
+        onChange={(e) => set("profile")(e.target.value)}
+        placeholder={DEFAULT_PROFILE}
+        spellCheck={false}
+        value={form.profile}
+      />
+      <FieldDescription className="font-body-small">
+        Read from your AWS configuration on this computer.
+      </FieldDescription>
+    </>
+  ) : (
+    <FieldDescription className="font-body-small">
+      Read from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY where Ultrapaint was
+      started.
+    </FieldDescription>
+  );
+
+/** The fields of a bucket: where it is, a folder of it, its keys, and its name. */
+const BucketFields = (props: FieldsProps) => {
+  const { form, keeping, set } = props;
+  const shared = form.audience === "everyone";
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor="add-source-endpoint">Endpoint</FieldLabel>
+        <Input
+          id="add-source-endpoint"
+          onChange={(e) => set("endpoint")(e.target.value)}
+          placeholder="https://storage.example.com"
+          spellCheck={false}
+          value={form.endpoint}
+        />
+        <FieldDescription className="font-body-small">
+          Leave it empty for Amazon S3.
+        </FieldDescription>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field>
+          <FieldLabel htmlFor="add-source-bucket">Bucket</FieldLabel>
+          <Input
+            id="add-source-bucket"
+            onChange={(e) => set("bucket")(e.target.value)}
+            placeholder="brand-assets"
+            spellCheck={false}
+            value={form.bucket}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="add-source-prefix">Folder in it</FieldLabel>
+          <Input
+            id="add-source-prefix"
+            onChange={(e) => set("folder")(e.target.value)}
+            placeholder="All of it"
+            spellCheck={false}
+            value={form.folder}
+          />
+        </Field>
+      </div>
+      <Field>
+        <FieldLabel>Credentials</FieldLabel>
+        {shared ? null : (
+          <Segmented
+            aria-label="Credentials"
+            onChange={set("credentials")}
+            options={S3_CREDENTIALS}
+            value={form.credentials}
+          />
+        )}
+        {shared || form.credentials === "key" ? (
+          <>
+            <Input
+              aria-label="Access key"
+              autoComplete="off"
+              onChange={(e) => set("keyId")(e.target.value)}
+              placeholder="Access key"
+              spellCheck={false}
+              value={form.keyId}
+            />
+            <Input
+              aria-label="Secret"
+              autoComplete="off"
+              onChange={(e) => set("secret")(e.target.value)}
+              placeholder="Secret"
+              spellCheck={false}
+              type="password"
+              value={form.secret}
+            />
+            <FieldDescription className="font-body-small">
+              {shared
+                ? "Kept on this computer only. Everyone else in the project adds their own."
+                : "Leave both empty for a public bucket."}{" "}
+              {keeping ? KEPT_IN[keeping] : null}
+            </FieldDescription>
+          </>
+        ) : (
+          <OtherCredentials {...props} />
+        )}
+      </Field>
+      <NameField
+        onChange={set("name")}
+        placeholder="Brand kit"
+        value={form.name}
+      />
+    </>
+  );
+};
+
+/** The reference the form describes for `storage`, or what is missing from it. */
+const referenceOf = (
+  storage: StorageProvider,
+  form: SourceForm
+): Reference | string => {
+  switch (storage) {
+    case "mcp":
+      return serverOf(form);
+    case "github":
+      return repositoryOf(form);
+    case "s3":
+      return bucketOf(form);
+    case "folder": {
+      const chosen = form.path.trim().replace(TRAILING_SLASH_RE, "");
+      if (!chosen) {
+        return "Choose the folder agents should read.";
+      }
+      return {
+        enabled: true,
+        path: chosen,
+        purpose: form.purpose.trim(),
+        storage: "folder",
+      };
+    }
+    default:
+      return storage satisfies never;
+  }
+};
+
 /** Mounted with the dialog, so every open starts empty. */
 const AddSourceForm = ({
   onAdd,
@@ -1216,44 +1828,15 @@ const AddSourceForm = ({
   onDone: () => void;
 }) => {
   const [storage, setStorage] = useState<StorageProvider>("folder");
-  const [path, setPath] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<ServerKind>("address");
-  const [place, setPlace] = useState("");
-  const [keyName, setKeyName] = useState("Authorization");
-  const [key, setKey] = useState("");
-  const [audience, setAudience] = useState<Audience>("me");
+  const [form, setForm] = useState<SourceForm>(EMPTY_FORM);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const keeping = useKeyKeeping();
-  const chooseKind = (next: ServerKind) => {
-    setKind(next);
-    // The header most servers at an address read; a command names its own variable.
-    if (next === "command" && keyName === "Authorization") {
-      setKeyName("");
-    }
-    if (next === "address" && keyName === "") {
-      setKeyName("Authorization");
-    }
-  };
-  const referenceOf = (): Reference | string => {
-    if (storage === "mcp") {
-      return serverOf({ audience, key, keyName, kind, name, place, purpose });
-    }
-    const folder = path.trim().replace(TRAILING_SLASH_RE, "");
-    if (!folder) {
-      return "Choose the folder agents should read.";
-    }
-    return {
-      enabled: true,
-      path: folder,
-      purpose: purpose.trim(),
-      storage: "folder",
-    };
-  };
+  const set: SetField = (field) => (value) =>
+    setForm((now) => ({ ...now, [field]: value }));
+  const purpose = PURPOSE_OF[storage];
   const add = async () => {
-    const reference = referenceOf();
+    const reference = referenceOf(storage, form);
     if (typeof reference === "string") {
       setProblems([reference]);
       return;
@@ -1270,6 +1853,7 @@ const AddSourceForm = ({
     }
     setBusy(false);
   };
+  const fields = { form, keeping, set };
   return (
     <>
       <DialogHeader>
@@ -1287,123 +1871,50 @@ const AddSourceForm = ({
           value={storage}
         />
       </div>
-      {storage === "mcp" ? (
-        <>
-          <Field>
-            <FieldLabel htmlFor="add-source-name">Name</FieldLabel>
-            <Input
-              id="add-source-name"
-              onChange={(e) => setName(e.target.value)}
-              placeholder="tickets"
-              spellCheck={false}
-              value={name}
-            />
-            <FieldDescription className="font-body-small">
-              Agents see its tools under this name.
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel>Server</FieldLabel>
-            <div className="rounded-lg border">
-              <OptionList
-                aria-label="Server"
-                onChange={chooseKind}
-                options={SERVER_KINDS}
-                value={kind}
-              />
-            </div>
-            <Input
-              aria-label={kind === "address" ? "Address" : "Command"}
-              onChange={(e) => setPlace(e.target.value)}
-              placeholder={
-                kind === "address"
-                  ? "https://mcp.tickets.example/v1"
-                  : "npx -y tickets-mcp"
-              }
-              spellCheck={false}
-              value={place}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="add-source-key">Key</FieldLabel>
-            <div className="flex gap-1">
-              <Input
-                aria-label={kind === "address" ? "Header" : "Variable"}
-                className="w-2/5"
-                onChange={(e) => setKeyName(e.target.value)}
-                placeholder={
-                  kind === "address" ? "Authorization" : "TICKETS_TOKEN"
-                }
-                spellCheck={false}
-                value={keyName}
-              />
-              <Input
-                autoComplete="off"
-                id="add-source-key"
-                onChange={(e) => setKey(e.target.value)}
-                placeholder="Optional"
-                spellCheck={false}
-                type="password"
-                value={key}
-              />
-            </div>
-            <FieldDescription className="font-body-small">
-              {kind === "address"
-                ? "Sent in that header; a bare token goes as Bearer <token>."
-                : "Given to the command in that variable."}{" "}
-              {keeping ? KEPT_IN[keeping] : null}
-            </FieldDescription>
-          </Field>
-        </>
-      ) : (
+      {storage === "mcp" ? <ServerFields {...fields} /> : null}
+      {storage === "github" ? <RepositoryFields {...fields} /> : null}
+      {storage === "s3" ? <BucketFields {...fields} /> : null}
+      {storage === "folder" ? (
         <FolderField
           id="add-source-folder"
           label="Folder"
-          onChange={setPath}
+          onChange={set("path")}
           onProblem={(problem) => setProblems([problem])}
           placeholder="/Users/you/Design/moodboards"
           title="A folder of references"
-          value={path}
+          value={form.path}
         >
           <FieldDescription className="font-body-small">
             Agents may read it and never change it.
           </FieldDescription>
         </FolderField>
-      )}
+      ) : null}
       <Field>
-        <FieldLabel htmlFor="add-source-purpose">
-          {storage === "mcp" ? "When agents use it" : "What it’s for"}
-        </FieldLabel>
+        <FieldLabel htmlFor="add-source-purpose">{purpose.label}</FieldLabel>
         <Textarea
           id="add-source-purpose"
-          onChange={(e) => setPurpose(e.target.value)}
-          placeholder={
-            storage === "mcp"
-              ? "Read the ticket a screen comes from before designing it."
-              : "Screens we like for the new onboarding: take the calm, not the colours."
-          }
+          onChange={(e) => set("purpose")(e.target.value)}
+          placeholder={purpose.placeholder}
           rows={3}
-          value={purpose}
+          value={form.purpose}
         />
         <FieldDescription className="font-body-small">
-          {storage === "mcp"
-            ? "Told to every chat, with the server’s tools."
-            : "Told to each chat with the folder."}
+          {purpose.description}
         </FieldDescription>
       </Field>
-      {storage === "mcp" ? (
+      {storage === "folder" ? null : (
         <Field>
           <FieldLabel>Who uses it</FieldLabel>
           <div className="rounded-lg border">
             <OptionList
               aria-label="Who uses it"
-              onChange={setAudience}
-              options={AUDIENCES}
-              value={audience}
+              onChange={set("audience")}
+              options={audiencesOf(storage)}
+              value={form.audience}
             />
           </div>
         </Field>
-      ) : null}
+      )}
       <Problems problems={problems} />
       <DialogFooter>
         <Button onClick={onDone} variant="outline">
@@ -1440,7 +1951,7 @@ export const withKey = (
   value: string
 ): Reference[] =>
   references.map((reference, i) =>
-    i === index && reference.storage === "mcp"
+    i === index && isKeyed(reference)
       ? {
           ...reference,
           secrets: (reference.secrets ?? []).map((e) =>
@@ -1452,7 +1963,7 @@ export const withKey = (
 
 /** A reference as the editor may hold it after a save: each key's state, never a key typed. */
 export const withoutKeys = (reference: Reference): Reference =>
-  reference.storage === "mcp"
+  isKeyed(reference)
     ? {
         ...reference,
         secrets: reference.secrets?.map(({ value: _, ...entry }) => entry),

@@ -6,7 +6,9 @@ import {
 import {
   isShared,
   isYours,
-  type McpReference,
+  keysOwner,
+  type ShareableReference,
+  type SharedReference,
   sharedEntry,
   sharedOf,
   withoutFolder,
@@ -15,9 +17,33 @@ import type { Path } from "effect";
 import { toPosix } from "../hash.ts";
 
 /**
+ * A reference of the settings file as each teammate has it: on, and with their own keys, from
+ * their own store, never ones the file points elsewhere.
+ */
+const asShared = (
+  projectId: string | undefined,
+  reference: SharedReference
+): ShareableReference => {
+  if (reference.storage === "git") {
+    return { ...reference, enabled: true, shared: true };
+  }
+  const owner = keysOwner(reference);
+  return {
+    ...reference,
+    enabled: true,
+    ...(reference.secrets && {
+      secrets: reference.secrets.map((entry) =>
+        sharedEntry(projectId, owner, entry)
+      ),
+    }),
+    shared: true,
+  };
+};
+
+/**
  * Resolves what a configuration file says against the directory it lives in. The code it named
- * in the old form is read as the repository's code source (ADR 0028). Its references are the MCP
- * servers everyone is given, on until the person's layer turns one off; their own references, and
+ * in the old form is read as the repository's code source (ADR 0028). Its references are the ones
+ * everyone is given, on until the person's layer turns one off; their own references, and
  * where each code source is on this computer, are their layer's, never the file's.
  */
 export const toSettings = (
@@ -39,18 +65,8 @@ export const toSettings = (
     ...rest,
     // Where a code source is on this computer is the person's, from their layer, never the file's.
     code: codeOf(config).map(withoutFolder),
-    // Each teammate's own key, from their own store: never one the file points elsewhere.
-    references: (references ?? []).map(
-      (server): McpReference => ({
-        ...server,
-        enabled: true,
-        ...(server.secrets && {
-          secrets: server.secrets.map((entry) =>
-            sharedEntry(config.id, server.name, entry)
-          ),
-        }),
-        shared: true,
-      })
+    references: (references ?? []).map((reference) =>
+      asShared(config.id, reference)
     ),
     repoPath: path.resolve(baseDir, repoPath ?? "."),
   };
