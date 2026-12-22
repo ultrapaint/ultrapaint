@@ -28,7 +28,11 @@ import { useIsolation } from "../state/isolation.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { usePatterns } from "../state/patterns.ts";
 import { useProject } from "../state/project.ts";
-import { boardChipOf } from "./board-chip.ts";
+import {
+  type BoardFacts,
+  boardChipOf,
+  designSystemChips,
+} from "./board-chip.ts";
 import { isAttached } from "./chat-link.ts";
 import { textChip } from "./file-chips.ts";
 import { reveal } from "./reveal.ts";
@@ -111,13 +115,8 @@ export const addChipsToChat = async (
   await showLeftPanel({ chat: thread.id });
 };
 
-/**
- * The chip of what is picked on the board view open, as the stores have it now; null on the page
- * canvas and where a board has nothing to tell.
- */
-export const useBoardChip = (): BoardAttachment | null => {
-  const open = useBoard((s) => boardOpen(s.open));
-  const pick = useBoard(pickOf);
+/** What a board's chips say, as the stores have it now; null before the project's settings are read. */
+const useBoardFacts = (): BoardFacts | null => {
   const ds = useDesignSystem((s) => s.designSystem);
   const document = useDesignSystem((s) => s.document);
   const catalogue = useComponents((s) => s.catalogue);
@@ -127,8 +126,9 @@ export const useBoardChip = (): BoardAttachment | null => {
   const patterns = usePatterns((s) => s.entries);
   return useMemo(
     () =>
-      open && designsDir !== undefined
-        ? boardChipOf(open, pick, {
+      designsDir === undefined
+        ? null
+        : {
             catalogue,
             components,
             designsDir,
@@ -136,20 +136,29 @@ export const useBoardChip = (): BoardAttachment | null => {
             ds,
             editedOn,
             patterns,
-          })
-        : null,
-    [
-      open,
-      pick,
-      ds,
-      document,
-      catalogue,
-      components,
-      designsDir,
-      editedOn,
-      patterns,
-    ]
+          },
+    [ds, document, catalogue, components, designsDir, editedOn, patterns]
   );
+};
+
+/**
+ * The chip of what is picked on the board view open; null on the page canvas and where a board
+ * has nothing to tell.
+ */
+export const useBoardChip = (): BoardAttachment | null => {
+  const open = useBoard((s) => boardOpen(s.open));
+  const pick = useBoard(pickOf);
+  const facts = useBoardFacts();
+  return useMemo(
+    () => (open && facts ? boardChipOf(open, pick, facts) : null),
+    [open, pick, facts]
+  );
+};
+
+/** The chips of the design system's components, text styles and tokens; null before it is known. */
+export const useDesignSystemChips = () => {
+  const facts = useBoardFacts();
+  return useMemo(() => (facts ? designSystemChips(facts) : null), [facts]);
 };
 
 /**

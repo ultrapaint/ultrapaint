@@ -9,7 +9,12 @@ import { catalogueOf } from "@ultrapaint/system-components/catalogue";
 import { defaultLookOf } from "@ultrapaint/system-components/defaults";
 import { describe, expect, it, vi } from "vitest";
 import { attachmentsOf, chipKey } from "../state/attachments.ts";
-import { type BoardFacts, boardChipLabel, boardChipOf } from "./board-chip.ts";
+import {
+  type BoardFacts,
+  boardChipLabel,
+  boardChipOf,
+  designSystemChips,
+} from "./board-chip.ts";
 
 vi.mock(
   "../state/connection.ts",
@@ -189,6 +194,23 @@ describe("a board's pick as a chip (ADR 0016, B11)", () => {
     expect(attachmentsOf([token, cell])).toEqual([token, cell]);
     expect(chipKey(cell)).toBe(
       "board:systemComponent/Button/variant=outline/hover"
+    );
+  });
+});
+
+describe("the design system as a prompt names it (ADR 0019)", () => {
+  it("is a chip for each component, text style and token, as a pick of it on its board is", () => {
+    const { components, styles, tokens } = designSystemChips(facts);
+    expect(tokens).toContainEqual(system("color", "token:color-primary-600"));
+    expect(styles).toEqual([system("typography", "style:body")]);
+    expect(components).toHaveLength(facts.catalogue.length);
+    expect(components).toContainEqual(library("Plan"));
+  });
+
+  it("names a component whole while one of its variants is edited on the canvas", () => {
+    const editing = { ...facts, editedOn: "board:library/Plan/tone=featured" };
+    expect(designSystemChips(editing).components).toContainEqual(
+      library("Plan")
     );
   });
 });

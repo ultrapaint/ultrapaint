@@ -27,15 +27,21 @@ const TokenInput = ({
   <RootPrimitive renderToken={renderToken} {...props} />
 );
 
-/** Where the text is typed. The placeholder is text, drawn before nothing else is there. */
+/**
+ * Where the text is typed: a field, or `plain` in a box that has the fill and the ring itself. The
+ * placeholder is text, drawn before nothing else is there.
+ */
 function TokenInputEditor({
   className,
+  variant = "field",
   ...props
-}: Omit<Styled<typeof EditorPrimitive>, "children">) {
+}: Omit<Styled<typeof EditorPrimitive>, "children"> & {
+  variant?: "field" | "plain";
+}) {
   return (
     <EditorPrimitive
       className={cn(
-        textareaClass,
+        variant === "field" ? textareaClass : "w-full outline-none",
         "relative block max-h-60 cursor-text overflow-y-auto whitespace-pre-wrap break-words data-disabled:pointer-events-none data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)]",
         className
       )}

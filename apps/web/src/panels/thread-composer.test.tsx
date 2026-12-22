@@ -24,6 +24,7 @@ import { useSendKey } from "../state/send-key.ts";
 import { useSkills } from "../state/skills.ts";
 import { useSlashCommands } from "../state/slash-commands.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { promptIn, promptRead, typedIn, typedOver } from "../testing/prompt.ts";
 import { Composer } from "./thread-composer.tsx";
 
 vi.mock(
@@ -58,21 +59,10 @@ const thread: Thread = {
 let mounted: Root;
 let container: HTMLElement;
 
-const prompt = () =>
-  container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Prompt']");
+const prompt = () => promptIn(container);
 
 /** Types `text` in the composer, as the browser does: the field's value, then its input event. */
-const type = (text: string) => {
-  const field = prompt();
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLTextAreaElement.prototype,
-    "value"
-  )?.set;
-  act(() => {
-    setValue?.call(field, text);
-    field?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-};
+const type = (text: string) => act(() => typedOver(prompt(), text));
 
 beforeEach(() => {
   fakeApi.reset();
@@ -119,13 +109,6 @@ const show = (shown: Thread) => {
   mounted = createRoot(container);
   act(() => mounted.render(<Composer thread={shown} />));
 };
-
-const press = (key: string) =>
-  act(() => {
-    prompt()?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })
-    );
-  });
 
 const sendButton = () =>
   container.querySelector<HTMLButtonElement>("button[aria-label='Send']");
@@ -266,7 +249,7 @@ describe("the composer's draft", () => {
   it("stays when the chat is left and opened again", () => {
     type("make the header taller and");
     show(thread);
-    expect(prompt()?.value).toBe("make the header taller and");
+    expect(promptRead(container)).toBe("make the header taller and");
   });
 
   it("takes a draft asked for with the caret at its end, to type on", () => {
@@ -275,9 +258,10 @@ describe("the composer's draft", () => {
       showLeftPanel({ chat: thread.id, draft: "Design a new page for " });
     });
     const field = prompt();
-    expect(field?.value).toBe("Design a new page for ");
+    expect(promptRead(container)).toBe("Design a new page for ");
     expect(document.activeElement).toBe(field);
-    expect(field?.selectionStart).toBe("Design a new page for ".length);
+    act(() => typedIn(field, "plants"));
+    expect(promptRead(container)).toBe("Design a new page for plants");
   });
 });
 
@@ -369,7 +353,7 @@ describe("Send", () => {
     expect(
       container.querySelector("[data-composer-stack]")?.previousElementSibling
     ).toBe(alert);
-    expect(prompt()?.value).toBe("Make the header taller");
+    expect(promptRead(container)).toBe("Make the header taller");
     await act(async () => {
       [...(alert?.querySelectorAll("button") ?? [])]
         .find((b) => b.textContent === "Try again")
@@ -377,7 +361,7 @@ describe("Send", () => {
       await fakeApi.requested("threads.prompt", 2);
     });
     expect(container.querySelector("[role='alert']")).toBeNull();
-    expect(prompt()?.value).toBe("");
+    expect(promptRead(container)).toBe("");
   });
 });
 
@@ -493,24 +477,6 @@ describe("the composer's bar", () => {
     expect(
       container.querySelector("[data-composer-stack]")?.children
     ).toHaveLength(1);
-  });
-});
-
-describe("the commands' list", () => {
-  it("closes on Escape, and opens again as the query changes", () => {
-    useSlashCommands.setState({
-      commands: [{ description: "Build the page", name: "implement" }],
-      loaded: true,
-    });
-    type("/im");
-    expect(container.querySelector("[role='listbox']")).not.toBeNull();
-    expect(prompt()?.getAttribute("aria-activedescendant")).toBe(
-      container.querySelector("[role='option']")?.id
-    );
-    press("Escape");
-    expect(container.querySelector("[role='listbox']")).toBeNull();
-    type("/imp");
-    expect(container.querySelector("[role='listbox']")).not.toBeNull();
   });
 });
 

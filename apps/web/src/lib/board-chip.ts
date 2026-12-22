@@ -24,7 +24,7 @@ import {
 } from "@ultrapaint/contracts/patterns";
 import { defaultTheme } from "@ultrapaint/contracts/themes";
 import type { BoardAttachment } from "@ultrapaint/contracts/threads";
-import { tokenOf } from "@ultrapaint/contracts/token-table";
+import { allTokens, tokenOf } from "@ultrapaint/contracts/token-table";
 import {
   appInPlace,
   appVariantOfBoard,
@@ -229,6 +229,34 @@ export const boardChipOf = (
   open.view === "system"
     ? systemChip(open.item, pick, facts)
     : libraryChip(open, pick, facts);
+
+/** The design system as the prompt names it: a chip for each component, text style and token. */
+export const designSystemChips = (
+  facts: BoardFacts
+): Record<"components" | "styles" | "tokens", readonly BoardAttachment[]> => {
+  const { catalogue, designsDir, ds } = facts;
+  const file = `${designsDir}/${DESIGN_SYSTEM_FILE}`;
+  const of = (
+    pick: BoardAttachment["pick"],
+    name: string,
+    detail: string | undefined
+  ) => withDetail({ file, kind: "board", name, pick }, detail);
+  return {
+    components: catalogue.flatMap(({ name }) => {
+      const chip = libraryChip({ item: name, view: "library" }, null, {
+        ...facts,
+        editedOn: null,
+      });
+      return chip ? [chip] : [];
+    }),
+    styles: (ds?.typography.styles ?? []).map(({ name }) =>
+      of("textStyle", name, ds ? styleOf(ds, name) : undefined)
+    ),
+    tokens: ds
+      ? allTokens(ds).map(({ name }) => of("token", name, valuesOf(ds, name)))
+      : [],
+  };
+};
 
 /** How a board's chip reads: `Button · variant=outline, hover`. */
 export const boardChipLabel = (chip: BoardAttachment) => {

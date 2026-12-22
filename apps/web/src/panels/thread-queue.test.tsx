@@ -14,6 +14,7 @@ import { useQueuedEdits } from "../state/queued-edit.ts";
 import { useSkills } from "../state/skills.ts";
 import { useSlashCommands } from "../state/slash-commands.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { promptIn, promptRead, typedOver } from "../testing/prompt.ts";
 import { Composer } from "./thread-composer.tsx";
 import { QueuedPrompts } from "./thread-queue.tsx";
 
@@ -72,20 +73,9 @@ const render = (thread: Thread) =>
     )
   );
 
-const prompt = () =>
-  container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Prompt']");
+const prompt = () => promptIn(container);
 
-const type = (text: string) => {
-  const field = prompt();
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLTextAreaElement.prototype,
-    "value"
-  )?.set;
-  act(() => {
-    setValue?.call(field, text);
-    field?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-};
+const type = (text: string) => act(() => typedOver(prompt(), text));
 
 /** The `n`th queued prompt's row. */
 const row = (n: number) =>
@@ -327,7 +317,7 @@ describe("editing a queued prompt", () => {
       addChip("t1", imageChip("draft.png", "data:image/png;base64,BBBB"))
     );
     await edit();
-    expect(prompt()?.value).toBe("Make the header taller");
+    expect(promptRead(container)).toBe("Make the header taller");
     expect(chipNames()).toEqual(["ref.png"]);
     expect(row(0)?.textContent).toContain("Editing in the composer");
     type("Make the header taller, and bold");
@@ -345,7 +335,7 @@ describe("editing a queued prompt", () => {
     });
     // Updated, not sent as a prompt of its own.
     expect(fakeApi.calls.map((c) => c.method)).not.toContain("threads.prompt");
-    expect(prompt()?.value).toBe("and the footer shorter");
+    expect(promptRead(container)).toBe("and the footer shorter");
     expect(chipNames()).toEqual(["draft.png"]);
   });
 
@@ -371,7 +361,7 @@ describe("editing a queued prompt", () => {
       answer(header);
       await Promise.resolve();
     });
-    expect(prompt()?.value).toBe("");
+    expect(promptRead(container)).toBe("");
     expect(toast).not.toHaveBeenCalled();
   });
 
@@ -410,7 +400,7 @@ describe("editing a queued prompt", () => {
       id: "q1",
       threadId: "t1",
     });
-    expect(prompt()?.value).toBe("and the footer shorter");
+    expect(promptRead(container)).toBe("and the footer shorter");
   });
 
   it("keeps the edit in an empty composer when its prompt left the queue some other way", async () => {
@@ -418,7 +408,7 @@ describe("editing a queued prompt", () => {
     await edit();
     type("Make the header taller, and bold");
     render(running([]));
-    expect(prompt()?.value).toBe("Make the header taller, and bold");
+    expect(promptRead(container)).toBe("Make the header taller, and bold");
     expect(useQueuedEdits.getState().byThread.t1).toBeUndefined();
   });
 
@@ -430,7 +420,7 @@ describe("editing a queued prompt", () => {
     expect(useQueuedEdits.getState().byThread.t1).toBeDefined();
     render(running([header]));
     expect(useQueuedEdits.getState().byThread.t1).toBeUndefined();
-    expect(prompt()?.value).toBe("and the footer shorter");
+    expect(promptRead(container)).toBe("and the footer shorter");
     expect(toast).toHaveBeenCalled();
   });
 
@@ -439,6 +429,6 @@ describe("editing a queued prompt", () => {
     type("and the footer shorter");
     await edit();
     render(running([]));
-    expect(prompt()?.value).toBe("and the footer shorter");
+    expect(promptRead(container)).toBe("and the footer shorter");
   });
 });
