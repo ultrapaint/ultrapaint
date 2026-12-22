@@ -600,6 +600,21 @@ inProject("a fresh round's chat is refused the original's picture", () =>
 );
 
 inProject(
+  "a fresh round's chat is refused a point of the original's picture, its layers and its size with it",
+  () =>
+    Effect.gen(function* () {
+      const threadId = yield* freshChat;
+      const at = yield* callRawTool(
+        GetScreenshot,
+        { at: "1,1", route: HOME },
+        { thread: threadId }
+      );
+      assert.include(wordsOf(at), WITHHELD);
+      assert.notInclude(wordsOf(at), "deepest first");
+    })
+);
+
+inProject(
   "a fresh round's chat is refused the task that implements the original, which carries its tree and pictures",
   () =>
     Effect.gen(function* () {

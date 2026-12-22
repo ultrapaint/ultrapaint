@@ -1,35 +1,28 @@
 /**
  * `get_screenshot`: a picture of a page or a node, so an agent can see what it made and fix it;
  * with `saveTo`, a canvas's screens written as PNG files at 2× into a folder of the repository,
- * as the editor's Export screens… takes them (ADR 0008).
+ * as the editor's Export screens… takes them (ADR 0008); with `at`, the layers at a point of the
+ * picture it was given, in words.
  *
  * Every other tool answers with JSON, which the toolkit turns into text. A picture has to reach
  * the agent as an image, so this one is answered by hand (`rawTool`).
  */
-import {
-  ownThemeOf,
-  pictureFrameOf,
-} from "@ultrapaint/contracts/canvas-layout";
-import type { Page } from "@ultrapaint/contracts/pages";
+import { ownThemeOf } from "@ultrapaint/contracts/canvas-layout";
 import {
   EXPORT_SCALE,
   type ExportedScreen,
   screensOf,
 } from "@ultrapaint/contracts/screen-export";
-import { findNode, findPath } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { McpSchema, Tool } from "effect/ai";
 import { makeWriteAtomic } from "../../atomic-write.ts";
 import { readPngText, withPngText } from "../../png-text.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
-import {
-  type ScreenshotFailure,
-  Screenshots,
-  whatItShows,
-} from "../screenshots.ts";
-import { TOOLS } from "../threads/agent-ways.ts";
-import { type Given, makeLookup, type Where } from "./lookup.ts";
+import { Screenshots, whatItShows } from "../screenshots.ts";
+import { makeDrawings } from "./drawings.ts";
+import { makeLayersAt } from "./layers-at.ts";
+import { type Given, makeLookup } from "./lookup.ts";
 import { makeSourcePageLookup } from "./source-page-lookup.ts";
 import {
   doing,
@@ -41,14 +34,15 @@ import {
   within,
 } from "./tool-helpers.ts";
 
-/** The width a node on the canvas is drawn in, when it fills its parent. */
-const CANVAS_WIDTH = 1200;
-const CANVAS_HEIGHT = 900;
-
 export const GetScreenshot = Tool.make("get_screenshot", {
   description:
-    "A page or node as drawn, at its frame's size or width: look after a change. node may be a reference; loose: true for a loose one. saveTo: a repo folder for 2× PNGs, all pages without route, all widths without width.",
+    'A page or node as drawn, at its frame\'s size or width: look after a change. node may be a reference; loose: true for a loose one. at: "x,y" in pixels of your last picture of it: the layers there. saveTo: a repo folder for 2× PNGs, all pages without route, all widths without width.',
   parameters: Schema.Struct({
+    /**
+     * A point of the picture last given of the same thing, in its own pixels, `120,40`: the layers
+     * there instead of a picture (ADR 0008).
+     */
+    at: opt(Schema.String),
     /** Needed only when the project has several canvases. */
     canvas: opt(Schema.String),
     /** Picture a node placed on the canvas beside the pages; `node` says which. */
@@ -100,102 +94,8 @@ export const screenshotTool = Effect.gen(function* () {
     withheldWhy,
   } = yield* makeLookup;
   const sources = yield* makeSourcePageLookup;
-
-  /**
-   * Why there is no picture, for the agent: with no editor open and no browser for the server to
-   * draw with, why, and what to install (ADR 0008).
-   */
-  const noPicture = (failure: ScreenshotFailure) =>
-    missing(
-      failure.noBrowser === true
-        ? `no editor is open, and the server has no browser to draw it with: ${failure.message}; then ask again, or go on without the picture and say so`
-        : failure.message
-    );
-
-  /** A picture the editor draws, or why not, in the agent's words. */
-  const pictured = <A>(capture: Effect.Effect<A, ScreenshotFailure>) =>
-    capture.pipe(Effect.catchTag("ScreenshotFailure", noPicture));
-
-  /** A node on the canvas, drawn inside the one placed there that holds it, at its own size. */
-  const drawOnCanvas = Effect.fnUntraced(function* (
-    { canvas, doc, nodeId }: Where,
-    width: number | undefined,
-    theme: string | undefined
-  ) {
-    if (nodeId === undefined) {
-      return yield* missing(
-        `say which node on the canvas with \`node\`; ${TOOLS.read_canvas} lists them`
-      );
-    }
-    const state = yield* documents((d) => d.get(doc));
-    const placed = findPath(state.root, nodeId)?.[1];
-    if (!placed) {
-      return yield* missing(
-        `no node ${nodeId} on the canvas; ${TOOLS.read_canvas} lists them`
-      );
-    }
-    const picture = yield* pictured(
-      screenshots.capture({
-        canvas,
-        height: CANVAS_HEIGHT,
-        mode: "fit",
-        root: placed,
-        width: width ?? CANVAS_WIDTH,
-        ...(placed.id !== nodeId && { nodeId }),
-        ...(theme !== undefined && { theme }),
-      })
-    );
-    return { picture, what: `node ${nodeId} on the canvas` };
-  });
-
-  /** A page as a window of its frame's size shows it, or one node of it in place. */
-  const drawPage = Effect.fnUntraced(function* (
-    page: Page,
-    nodeId: string | undefined,
-    width: number | undefined,
-    asked: string | undefined
-  ) {
-    const state = yield* documents((d) => d.get(page.id));
-    if (state.problem !== undefined || !state.root) {
-      return yield* missing(
-        `${page.file} is not a valid page: ${state.problem ?? "it is empty"}`
-      );
-    }
-    if (nodeId !== undefined && !findNode(state.root, nodeId)) {
-      return yield* missing(
-        `no node ${nodeId} on ${page.route ?? page.file}; ${TOOLS.read_page} lists them`
-      );
-    }
-    const layout = yield* reported(
-      project.use(
-        Effect.flatMap(PagesService, (pages) => pages.readCanvas(page.canvas))
-      )
-    );
-    // In the theme asked for, else the page's own or that of its one view at the width asked;
-    // the canvas's when it has none.
-    const { frame, theme: own } = pictureFrameOf(
-      layout.frames[page.path],
-      width
-    );
-    const viewport = width ?? frame.width;
-    const theme = asked ?? own;
-    const picture = yield* pictured(
-      screenshots.capture({
-        canvas: page.canvas,
-        height: frame.height,
-        mode: "page",
-        root: state.root,
-        width: viewport,
-        ...(nodeId !== undefined && { nodeId }),
-        ...(theme !== undefined && { theme }),
-      })
-    );
-    const shown = `${page.route ?? page.file} at ${viewport}px wide${theme === undefined ? "" : `, in ${theme}`}`;
-    return {
-      picture,
-      what: nodeId === undefined ? shown : `node ${nodeId} of ${shown}`,
-    };
-  });
+  const { noPicture } = yield* makeDrawings;
+  const { drawn: drawnFor, layersAt } = yield* makeLayersAt;
 
   /** A screen drawn at 2×, or why it is not: the page is not a valid one. */
   const drawScreen = Effect.fnUntraced(function* (
@@ -339,36 +239,39 @@ export const screenshotTool = Effect.gen(function* () {
   });
 
   /** Where it is, by the one rule every tool reads it by (`where`): a reference says it all. */
-  const draw = Effect.fnUntraced(function* ({
-    saveTo: _,
+  const placeOf = Effect.fnUntraced(function* ({
     theme,
-    width,
     ...given
-  }: typeof GetScreenshot.parametersSchema.Type) {
+  }: Given & { readonly theme?: string | undefined }) {
     yield* themesKnown([theme]);
-    const at = yield* readable(yield* where(given));
-    yield* sources.worked(at);
-    return at.page === null
-      ? yield* drawOnCanvas(at, width, theme)
-      : yield* drawPage(at.page, at.nodeId, width, theme);
+    // Before anything is said of it, a point of a picture given earlier too (ADR 0021).
+    const place = yield* readable(yield* where(given));
+    yield* sources.worked(place);
+    return place;
   });
 
-  return rawTool(GetScreenshot, (parameters) =>
-    parameters.saveTo === undefined
-      ? Effect.map(
-          draw(parameters),
-          ({ picture, what }) =>
-            new McpSchema.CallToolResult({
-              content: [
-                { data: picture.png, mimeType: "image/png", type: "image" },
-                { text: whatItShows(what, picture), type: "text" },
-              ],
-              isError: false,
-            })
-        )
-      : Effect.map(
-          save(parameters.saveTo, parameters.width, parameters),
-          (text) => said(text)
-        )
+  return rawTool(
+    GetScreenshot,
+    Effect.fnUntraced(function* ({ at, saveTo, theme, width, ...given }) {
+      if (saveTo !== undefined) {
+        return at === undefined
+          ? said(yield* save(saveTo, width, { ...given, theme }))
+          : yield* missing(
+              "at reads a picture you were given, saveTo writes files: ask one, then the other"
+            );
+      }
+      const place = yield* placeOf({ ...given, theme });
+      if (at !== undefined) {
+        return said(yield* layersAt(at, place, width, theme));
+      }
+      const { picture, what } = yield* drawnFor(place, width, theme);
+      return new McpSchema.CallToolResult({
+        content: [
+          { data: picture.png, mimeType: "image/png", type: "image" },
+          { text: whatItShows(what, picture), type: "text" },
+        ],
+        isError: false,
+      });
+    })
   );
 });

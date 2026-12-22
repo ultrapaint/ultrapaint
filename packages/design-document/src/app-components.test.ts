@@ -3,6 +3,8 @@ import type { InstanceNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import {
   appComponentCycle,
+  componentsDrawn,
+  componentsPlaced,
   detachedOf,
   expandAppInstance,
 } from "./app-components.ts";
@@ -275,5 +277,28 @@ describe("appComponentCycle", () => {
     expect(
       appComponentCycle([placing("Loop", "Loop"), PLAN], PLAN.name)
     ).toBeNull();
+  });
+});
+
+describe("componentsDrawn", () => {
+  const placing = (component: string): AppComponentFile["tree"] => ({
+    children: [{ component, from: "#app", id: "i", type: "instance" }],
+    id: "r",
+    type: "row",
+  });
+
+  it("names what a tree places and what that places in turn, once round a cycle", () => {
+    const files = [
+      { ...PLAN, name: "Outer", tree: placing("Inner") },
+      { ...PLAN, name: "Inner", tree: placing("Outer") },
+      PLAN,
+    ];
+    expect([
+      ...componentsDrawn(componentsPlaced(placing("Outer")), files),
+    ]).toEqual(["Outer", "Inner"]);
+    expect([
+      ...componentsDrawn(componentsPlaced(placing("Plan")), files),
+    ]).toContain("Button");
+    expect([...componentsDrawn(componentsPlaced(null), files)]).toEqual([]);
   });
 });

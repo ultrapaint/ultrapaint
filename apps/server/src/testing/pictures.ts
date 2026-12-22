@@ -1,4 +1,7 @@
-import type { ScreenshotRequest } from "@ultrapaint/contracts/screenshots";
+import type {
+  PictureLayers,
+  ScreenshotRequest,
+} from "@ultrapaint/contracts/screenshots";
 import { Effect, Stream } from "effect";
 import { PictureBrowser } from "../services/picture-browser.ts";
 import { Screenshots } from "../services/screenshots.ts";
@@ -17,9 +20,12 @@ export const aServersBrowser = PictureBrowser.layerWith(
 
 /**
  * The server's browser's picture page (ADR 0008): it draws a tiny picture of every request it is
- * served, and keeps the requests, in order.
+ * served, and keeps the requests, in order. Asked where the layers are, it says what `layersIn`
+ * does, and nothing without it, as an editor that does not read them.
  */
-export const aPicturePage = Effect.gen(function* () {
+export const aPicturePageWith = Effect.fnUntraced(function* (
+  layersIn?: (request: ScreenshotRequest) => PictureLayers
+) {
   const screenshots = yield* Screenshots;
   const served: ScreenshotRequest[] = [];
   yield* Effect.forkScoped(
@@ -30,6 +36,8 @@ export const aPicturePage = Effect.gen(function* () {
           return screenshots.deliver({
             dataUrl: `data:image/png;base64,${TINY_PNG}`,
             requestId: request.requestId,
+            ...(layersIn &&
+              request.layers === true && { layers: layersIn(request) }),
           });
         })
       )
@@ -38,3 +46,6 @@ export const aPicturePage = Effect.gen(function* () {
   );
   return served;
 });
+
+/** The picture page of an editor that does not say where the layers are. */
+export const aPicturePage = aPicturePageWith();

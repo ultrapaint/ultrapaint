@@ -65,6 +65,7 @@ import type { FigmaBaseline } from "./services/figma-baseline.ts";
 import type { FigmaImportService } from "./services/figma-import.ts";
 import type { FontFaces } from "./services/font-faces.ts";
 import { GitService } from "./services/git.ts";
+import type { GivenPictures } from "./services/given-pictures.ts";
 import { type History, moveHistory } from "./services/history.ts";
 import type { ImplementationService } from "./services/implementation.ts";
 import type { PagePngs } from "./services/page-pngs.ts";
@@ -103,6 +104,7 @@ export type ProjectServices =
   | FigmaImportService
   | FontFaces
   | GitService
+  | GivenPictures
   | History
   | ImplementationService
   | PagePngs

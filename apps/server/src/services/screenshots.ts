@@ -13,7 +13,9 @@
  * review of many pages then loses seconds, not minutes, and the agent learns at once to ask the
  * person to reload the editor.
  */
+import type { Page } from "@ultrapaint/contracts/pages";
 import type {
+  PictureLayers,
   RecordedElement,
   RenderedFinding,
   ScreenshotRequest,
@@ -75,6 +77,14 @@ export const whatItShows = (what: string, { note, undrawn }: Picture) =>
     ...(note === undefined ? [] : [note]),
   ].join("\n");
 
+/** What a page's picture shows, as its caption says it: `/orders at 1440px wide, in dark`. */
+export const pageShown = (
+  { file, route }: Pick<Page, "file" | "route">,
+  width: number,
+  theme: string | undefined
+) =>
+  `${route ?? file} at ${width}px wide${theme === undefined ? "" : `, in ${theme}`}`;
+
 /** A picture, and what the checks measured on it when they were asked for (ADR 0020). */
 export interface CheckedPicture extends Picture {
   readonly findings: readonly RenderedFinding[];
@@ -85,13 +95,22 @@ export interface RecordedPicture extends Picture {
   readonly elements: readonly RecordedElement[];
 }
 
+/** A picture, and where each of its layers is in it (ADR 0008). */
+export interface LayeredPicture extends Picture {
+  /** Absent when the editor that drew it did not say: one open since before it could. */
+  readonly layers?: PictureLayers;
+}
+
 /** Whatever an answer carried. */
-interface Drawn extends CheckedPicture {
+interface Drawn extends CheckedPicture, LayeredPicture {
   readonly elements?: readonly RecordedElement[];
 }
 
 /** What a capture is asked: the request, less what each capture sets itself. */
-type Asked = Omit<ScreenshotRequest, "requestId" | "checks" | "elements">;
+export type Asked = Omit<
+  ScreenshotRequest,
+  "requestId" | "checks" | "elements" | "layers"
+>;
 
 /**
  * What the editors' preview is doing, as the answers show: starting, until it draws a picture;
@@ -138,6 +157,10 @@ export class Screenshots extends Context.Service<
     readonly captureElements: (
       request: Asked
     ) => Effect.Effect<RecordedPicture, ScreenshotFailure>;
+    /** A PNG of the node, with where each of its layers is in it (ADR 0008). */
+    readonly captureLayers: (
+      request: Asked
+    ) => Effect.Effect<LayeredPicture, ScreenshotFailure>;
     /** An editor's or the picture page's answer to a request. One nobody waits for is dropped. */
     readonly deliver: (result: ScreenshotResult) => Effect.Effect<void>;
     /** How many editors can draw, now and whenever that changes. */
@@ -286,14 +309,23 @@ export class Screenshots extends Context.Service<
       const capture = Effect.fn("Screenshots.capture")(function* (
         request: Asked
       ) {
-        const { elements: _e, findings: _f, ...picture } = yield* ask(request);
+        const {
+          elements: _e,
+          findings: _f,
+          layers: _l,
+          ...picture
+        } = yield* ask(request);
         return picture satisfies Picture;
       });
 
       const captureChecked = Effect.fn("Screenshots.captureChecked")(function* (
         request: Asked
       ) {
-        const { elements: _, ...picture } = yield* ask({
+        const {
+          elements: _e,
+          layers: _l,
+          ...picture
+        } = yield* ask({
           ...request,
           checks: true,
         });
@@ -304,7 +336,8 @@ export class Screenshots extends Context.Service<
         function* (request: Asked) {
           const {
             elements,
-            findings: _,
+            findings: _f,
+            layers: _l,
             ...picture
           } = yield* ask({
             ...request,
@@ -320,10 +353,25 @@ export class Screenshots extends Context.Service<
         }
       );
 
+      const captureLayers = Effect.fn("Screenshots.captureLayers")(function* (
+        request: Asked
+      ) {
+        const {
+          elements: _e,
+          findings: _f,
+          ...picture
+        } = yield* ask({
+          ...request,
+          layers: true,
+        });
+        return picture satisfies LayeredPicture;
+      });
+
       const deliver = Effect.fn("Screenshots.deliver")(function* ({
         dataUrl,
         elements,
         findings,
+        layers,
         problem,
         requestId,
         undrawn,
@@ -342,6 +390,7 @@ export class Screenshots extends Context.Service<
           yield* Deferred.succeed(entry.deferred, {
             ...(elements !== undefined && { elements }),
             findings: findings ?? [],
+            ...(layers !== undefined && { layers }),
             png: new Uint8Array(bytes),
             undrawn: undrawn ?? [],
           });
@@ -364,6 +413,7 @@ export class Screenshots extends Context.Service<
         capture,
         captureChecked,
         captureElements,
+        captureLayers,
         deliver,
         editors: SubscriptionRef.changes(editors),
         pictureRequests,

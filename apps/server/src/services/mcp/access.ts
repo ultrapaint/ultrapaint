@@ -55,6 +55,16 @@ export const CallingThread: Context.Reference<string | undefined> =
     defaultValue: (): string | undefined => undefined,
   });
 
+/**
+ * The MCP session the call being served is in, as an agent's client keeps it: what tells two agents
+ * outside the editor apart, both with the project's one token. None from a client that speaks the
+ * stateless revision. It says who asks, never what they may do.
+ */
+export const CallingSession: Context.Reference<string | undefined> =
+  Context.Reference<string | undefined>("ultrapaint/server/CallingSession", {
+    defaultValue: (): string | undefined => undefined,
+  });
+
 export class McpAccess extends Context.Service<
   McpAccess,
   {

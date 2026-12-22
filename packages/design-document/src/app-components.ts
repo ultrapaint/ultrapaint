@@ -19,13 +19,14 @@ import {
 import type {
   AppComponentFile,
   AppSlot,
+  ComponentFile,
   ComponentProperty,
 } from "@ultrapaint/contracts/components";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { layOver } from "./breakpoints.ts";
 import { type IdGenerator, idPrefix } from "./ids.ts";
 import { fillSlots } from "./slots.ts";
-import { childrenOf } from "./tree.ts";
+import { childrenOf, walk } from "./tree.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -392,6 +393,42 @@ export const appComponentFrom = (
       type: "instance",
     } as InstanceNode,
   };
+};
+
+/** The components a tree places itself, by name: the system's and the app's. */
+export const componentsPlaced = (
+  root: DesignNode | null | undefined
+): Set<string> => {
+  const placed = new Set<string>();
+  if (root) {
+    for (const node of walk(root)) {
+      if (node.type === "instance") {
+        placed.add(node.component);
+      }
+    }
+  }
+  return placed;
+};
+
+/**
+ * The components a tree is drawn from, by name: those it places (`componentsPlaced`), and those they
+ * place in turn. A change to the file of any of them changes how the tree is drawn.
+ */
+export const componentsDrawn = (
+  placed: ReadonlySet<string>,
+  files: readonly ComponentFile[]
+): Set<string> => {
+  const drawn = new Set(placed);
+  // What is added while the set is read is read too.
+  for (const name of drawn) {
+    const file = files.find((c) => c.name === name);
+    if (file?.origin === "app") {
+      for (const inner of componentsPlaced(file.tree)) {
+        drawn.add(inner);
+      }
+    }
+  }
+  return drawn;
 };
 
 /** The app components a tree places, by name, nested ones not included. */

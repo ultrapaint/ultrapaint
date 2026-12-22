@@ -68,7 +68,7 @@ const CanvasSummary = Schema.Struct({
 
 export const GetContext = Tool.make("get_context", {
   description:
-    "The project: root, designs directory, canvases, and the nodes selected in the editor; list_pages has the pages. Call it first unless told the pages.",
+    "The project: root, designs directory, canvases, nodes selected in the editor; list_pages has the pages. Call it first unless told the pages.",
   failure: ToolFailure,
   success: Schema.Struct({
     canvases: Schema.Array(CanvasSummary),
@@ -221,8 +221,7 @@ const DuplicatePage = Tool.make("duplicate_page", {
 }).annotateMerge(doing("edit"));
 
 const ListTemplates = Tool.make("list_templates", {
-  description:
-    "The templates a page can start from, by id and name: pass one as create_page's template.",
+  description: "The templates create_page can start from, by id and name.",
   failure: ToolFailure,
   success: Schema.Struct({
     templates: Schema.Array(
