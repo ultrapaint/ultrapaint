@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { ShellTab } from "@ultrapaint/contracts/shell-bridge";
+import { pressKey } from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Platform,
   type PlatformProject,
   setPlatform,
 } from "../platform.ts";
+import { pressEnter } from "../testing/press-enter.ts";
 import { closeRemoteProject } from "./remote-project-dialog.tsx";
 import { TabStripPage } from "./tab-strip.tsx";
 
@@ -455,5 +457,28 @@ describe("Ultrapaint Dev's tab strip", () => {
     await draw([SHOP, DOCS]);
     expect(paper()).toBeNull();
     expect(drawing()).toBeNull();
+  });
+});
+
+describe("the + menu from the keyboard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens on Enter, goes to the project typed by its name, and gives the + the focus back on Escape", async () => {
+    const { asked } = await draw();
+    act(() => (byLabel("Open a project") as HTMLElement).focus());
+    await pressEnter();
+    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    await pressKey("b");
+    await pressKey("i");
+    expect(document.activeElement).toBe(item("bike-shop"));
+    await pressKey("Escape");
+    expect(document.body.querySelector("[role=menu]")).toBeNull();
+    expect(document.activeElement).toBe(byLabel("Open a project"));
+    expect(asked).toEqual(["cover false", "cover true", "cover false"]);
   });
 });

@@ -85,3 +85,9 @@ command reached with this one has it, when the browser or system keeps it (⌘W,
 ⌘R), or, for a command that works in a text field, when it would type there. Copy, cut, paste and
 the arrows that walk the selection are fixed: the browser turns the first into clipboard events, and
 the arrows' command reads which one was pressed.
+
+The window has one key listener for them, the editor's own (`apps/web/src/lib/keymap.ts`), and a
+dialog, a menu or a list that is open pauses it until it closes. ui-sdk's shortcut registry does not
+take its place: it keeps from the browser a key whose command declined it, never runs the canvas's
+command for Enter pressed on a button the pointer left focused, and runs nothing for a tool's letter
+pressed on a Layers row.

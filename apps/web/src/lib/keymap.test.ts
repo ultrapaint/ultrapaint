@@ -20,6 +20,7 @@ import { useComments } from "../state/comments.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useIsolation } from "../state/isolation.ts";
+import { useKeybindings } from "../state/keybindings.ts";
 import { useProject } from "../state/project.ts";
 import { keyEventOf } from "../testing/key-events.ts";
 import {
@@ -137,6 +138,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  useKeybindings.getState().resetAll();
   document.body.innerHTML = "";
 });
 
@@ -185,6 +187,17 @@ describe("every key shown has a handler", () => {
         expect(run, text).toHaveBeenCalledTimes(1);
       }
     }
+  });
+
+  it("runs a command by the keys the person gave it, and no longer by its own", () => {
+    const undo = commandList().find((c) => c.id === "undo");
+    const run = vi
+      .spyOn(undo as { run: () => boolean }, "run")
+      .mockReturnValue(true);
+    useKeybindings.setState({ overrides: { undo: ["mod+u"] } });
+    expect(pressOn("mod+u")).toEqual({ prevented: true, ran: true });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(pressOn("mod+z")).toEqual({ prevented: false, ran: false });
   });
 
   it("leaves copy, cut and paste to the browser, whose clipboard events the editor takes", () => {
@@ -320,12 +333,20 @@ describe("the scopes", () => {
     expect(select).not.toHaveBeenCalled();
   });
 
-  it("let no key through while a dialog or the settings are open", () => {
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    document.body.append(dialog);
-    expect(pressOn("mod+k").ran).toBe(false);
-    dialog.remove();
+  it.each(["dialog", "alertdialog", "menu", "listbox"])(
+    "let no key through while a %s is open, until it closes",
+    (role) => {
+      const open = document.createElement("div");
+      open.setAttribute("role", role);
+      document.body.append(open);
+      expect(pressOn("v").ran).toBe(false);
+      expect(pressOn("mod+k").ran).toBe(false);
+      open.remove();
+      expect(pressOn("v").ran).toBe(true);
+    }
+  );
+
+  it("let no key through while the settings are open", () => {
     useProject.setState({ settingsOpen: true });
     expect(pressOn("mod+k").ran).toBe(false);
     expect(pressOn("?").ran).toBe(false);
