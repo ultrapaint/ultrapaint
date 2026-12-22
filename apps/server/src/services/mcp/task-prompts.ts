@@ -1,9 +1,10 @@
 /**
  * The editor's tasks as MCP prompts: each slash command (contracts' `slashCommands`) is a prompt
  * of the same name whose message is the task `AgentTasks` writes, as a thread's command is
- * (`SlashCommands.expand`), worded for an agent with the tools. Its one argument is what follows
- * the command, completed from what the project has: pages, components and canvases. Claude Code
- * offers an MCP server's prompts as slash commands of its own; prompts cost no tool definition.
+ * (`SlashCommands.expand`), worded for an agent with the tools, its pictures the messages after.
+ * Its one argument is what follows the command, completed from what the project has: pages,
+ * components and canvases. Claude Code offers an MCP server's prompts as slash commands of its own;
+ * prompts cost no tool definition.
  */
 import { SETUP_STEPS } from "@ultrapaint/contracts/design-system-setup";
 import { componentTarget } from "@ultrapaint/contracts/implementation";
@@ -134,7 +135,25 @@ export const TaskPrompts = Layer.effectDiscard(
             commands.expand(command, { tools: true }),
             (task) => {
               const text = task?.text ?? command;
-              return matchesFigma(command) ? `${text}\n\n${FIGMA_RULES}` : text;
+              return [
+                {
+                  content: {
+                    text: matchesFigma(command)
+                      ? `${text}\n\n${FIGMA_RULES}`
+                      : text,
+                    type: "text" as const,
+                  },
+                  role: "user" as const,
+                },
+                ...(task?.pictures ?? []).map((data) => ({
+                  content: {
+                    data,
+                    mimeType: "image/png",
+                    type: "image" as const,
+                  },
+                  role: "user" as const,
+                })),
+              ];
             }
           );
         },

@@ -100,7 +100,11 @@ The design is what the UI looks like and which states it has; the code is what i
   writing the page. An agent cannot mark a page implemented while one of its tokens waits.
 - **Implement what changed.** An implement chat is told the changes since the page was
   implemented, its behaviour notes, its states and the tokens it waits on, then the whole
-  design, and marks the page implemented with the files it wrote.
+  design with a picture of it at each of its widths and in each of its states. Once the page is
+  written, the agent runs your application, checks the build against the design and fixes what
+  differs, up to three times. It leaves a comment where the build still departs from the design,
+  and marks the page implemented with the files it wrote. If it cannot run the application, it
+  says so in its summary.
 - **Behaviour notes.** A comment can be a behaviour note: what the code must do that a design
   cannot show ("only admins can delete", "disabled until the form is valid"): **Make it a
   behaviour note** in the comment's menu. It is pinned to its element and goes to the code with

@@ -60,6 +60,21 @@ export interface Picture {
   readonly undrawn: readonly string[];
 }
 
+/**
+ * The line beside a picture: what it shows, and the images it could not draw (ADR 0008), so a
+ * place left empty or grey is not read as the design.
+ */
+export const whatItShows = (what: string, { note, undrawn }: Picture) =>
+  [
+    what,
+    ...(undrawn.length > 0
+      ? [
+          `Images that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`,
+        ]
+      : []),
+    ...(note === undefined ? [] : [note]),
+  ].join("\n");
+
 /** A picture, and what the checks measured on it when they were asked for (ADR 0020). */
 export interface CheckedPicture extends Picture {
   readonly findings: readonly RenderedFinding[];

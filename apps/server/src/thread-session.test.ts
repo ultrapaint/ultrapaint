@@ -34,6 +34,7 @@ import {
 } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
 import { perTest } from "./testing/each-test.ts";
+import { TINY_PNG } from "./testing/pictures.ts";
 import {
   type LaunchedAgent,
   ScriptedAgents,
@@ -43,6 +44,7 @@ import {
   FixtureProject,
   HeldTask,
   onThread,
+  PICTURED,
   promptThread,
   SCRIPTED_SANDBOX_META,
   skillsNoteFor,
@@ -1455,6 +1457,32 @@ describe("a turn", () => {
         typed?.kind === "user" && typed.text,
         "/implement /home"
       );
+    }));
+
+  test("gives the agent a task's pictures after its text, before what the user attached", () =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadSessions;
+      const agents = yield* ScriptedAgents;
+      const { id: threadId } = yield* threads.create({ agentId: "scripted" });
+      yield* promptThread({
+        attachments: [{ kind: "file", path: "ui/button.tsx" }],
+        text: `/${PICTURED} /home`,
+        threadId,
+      });
+      const { prompt } = yield* (yield* agents.next).nextTurn;
+      assert.deepStrictEqual(
+        prompt.slice(-3).map((block) => block.type),
+        ["text", "image", "resource"]
+      );
+      assert.deepStrictEqual(prompt.at(-3), {
+        text: taskFor(PICTURED, "/home"),
+        type: "text",
+      });
+      assert.deepStrictEqual(prompt.at(-2), {
+        data: TINY_PNG,
+        mimeType: "image/png",
+        type: "image",
+      });
     }));
 
   test("writes for the agent in the repository, attributes the file, and refuses .git", () =>

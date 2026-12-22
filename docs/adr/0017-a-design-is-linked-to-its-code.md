@@ -18,11 +18,27 @@ design through a rename, a move to another canvas or a delete and its undo; a co
 ## `/implement` is incremental, and behaviour is written down, not drawn
 
 For a bound design the Implement task carries the node diff since it was implemented
-(`diffTrees`), the open notes and comments, the states, links and files, then the whole design,
-and ends by marking it implemented through `handoff`. A request about behaviour ("only admins can
+(`diffTrees`), the open notes and comments, the states, links and files, then the whole design: its
+tree, or its outline when it is large, and its pictures, one for each width and theme it and its
+states are drawn at, as `get_screenshot` draws them. A picture that cannot be drawn is named with
+why, and the task goes on without it; so are those past the tenth, and those not drawn within 45
+seconds, as when the first picture waits for its browser's download (ADR 0008). An agent with the
+editor's tools gets the same text and pictures in a chat, as an MCP prompt and from `handoff`
+`read`. One without them reads a large page's parts in its file, and compares the build with the
+pictures by eye.
+
+The task ends with a loop: run the application, check each width and state (`check`, below), fix,
+and check again, until nothing differs or after 3 rounds. The agent looks at both pictures, the
+design's and the build's, before it acts on a difference the check lists. What still differs it
+leaves as departures, then it marks the design implemented through `handoff`. An agent that cannot run
+the application stops at the type check and says so. A component's task has neither pictures nor
+the loop: the check takes pages.
+
+A request about behaviour ("only admins can
 delete") becomes a behaviour note (`kind: "behaviour"`), a comment pinned to a node, never executed
-or mocked, which `/implement` carries as a requirement. Where a build departs from the design, the
-agent leaves a `plain` comment instead, so the next build does not take the departure as one.
+or mocked, which `/implement` carries as a requirement. Where a build departs from the design (a
+difference left after the rounds, a step added, a block left out), the agent leaves a `plain`
+comment instead, so the next build does not take the departure as one.
 
 A project already built is brought in, not implemented again: `/implement --adopt [canvas |
 page…]` has an agent find the files that draw each unlinked page and mark them, changing no code.

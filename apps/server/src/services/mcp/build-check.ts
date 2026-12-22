@@ -8,9 +8,8 @@
  * cannot reach, it compares the pictures alone and says so.
  */
 
-import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
+import type { Page } from "@ultrapaint/contracts/pages";
 import { isDarkTheme } from "@ultrapaint/contracts/themes";
 import {
   type CheckBox,
@@ -26,6 +25,7 @@ import {
 import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
 import { BuildBrowser, type CheckBrowser } from "../build-browser.ts";
+import { type View, viewsOf } from "../drawn-views.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
 import { type RecordedPicture, Screenshots } from "../screenshots.ts";
@@ -50,13 +50,6 @@ export interface CheckAsked {
 export interface Checked {
   readonly pictures: readonly Uint8Array[];
   readonly text: string;
-}
-
-/** A view of the page the build is checked at. */
-interface View {
-  readonly height: number;
-  readonly theme: string | undefined;
-  readonly width: number;
 }
 
 /** The widest a side-by-side picture is, in pixels. */
@@ -89,42 +82,6 @@ export const layersOf = (root: DesignNode): DesignLayers => {
   };
   walk(root);
   return layers;
-};
-
-/**
- * The views a page is checked at: its frame and each of its views, in its own theme, or those
- * of the width and the theme asked. A width no view has is checked at the frame's height.
- */
-export const viewsOf = (
-  saved: FrameLayout | undefined,
-  width: number | undefined,
-  theme: string | undefined
-): View[] => {
-  const { frame, theme: own } = pictureFrameOf(saved);
-  const all = [
-    { height: frame.height, theme: own, width: frame.width },
-    ...(saved?.views ?? []).map((v) => ({
-      height: v.height,
-      theme: v.theme ?? own,
-      width: v.width,
-    })),
-  ];
-  const kept = all.filter(
-    (v, i) =>
-      (width === undefined || v.width === width) &&
-      all.findIndex((w) => w.width === v.width && w.theme === v.theme) === i
-  );
-  const atWidth =
-    kept.length > 0
-      ? kept
-      : [{ height: frame.height, theme: own, width: width ?? frame.width }];
-  const themed = atWidth.map((v) =>
-    theme === undefined ? v : { ...v, theme }
-  );
-  return themed.filter(
-    (v, i) =>
-      themed.findIndex((w) => w.width === v.width && w.theme === v.theme) === i
-  );
 };
 
 /** Whether two addresses are one page: the same but for a fragment or a closing slash. */

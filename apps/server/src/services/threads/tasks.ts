@@ -104,6 +104,8 @@ const looksStep = (ways: AgentWays, designsDir: string, before: boolean) =>
 
 /** A task: what the agent is told, and what the thread that runs it is for. */
 export interface AgentTask {
+  /** PNGs the agent is given after the text, which says what each shows; most tasks have none. */
+  readonly pictures?: readonly Uint8Array[];
   readonly purpose: ThreadPurpose;
   readonly text: string;
 }
@@ -335,7 +337,10 @@ ${userAdds(extra)}</ultrapaint-task>`
           request,
           options.thread
         ).pipe(
-          Effect.map((text) => ({ purpose: taskPurpose(request), text })),
+          Effect.map((written) => ({
+            purpose: taskPurpose(request),
+            ...(typeof written === "string" ? { text: written } : written),
+          })),
           // What the project or a service could not give: the reason is the error's own.
           Effect.mapError((error) =>
             error._tag === "TaskFailure"

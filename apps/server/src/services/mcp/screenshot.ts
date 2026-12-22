@@ -24,9 +24,9 @@ import { readPngText, withPngText } from "../../png-text.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
 import {
-  type Picture,
   type ScreenshotFailure,
   Screenshots,
+  whatItShows,
 } from "../screenshots.ts";
 import { TOOLS } from "../threads/agent-ways.ts";
 import { type Given, makeLookup, type Where } from "./lookup.ts";
@@ -74,21 +74,6 @@ export const GetScreenshot = Tool.make("get_screenshot", {
    * repository, and never over a file it did not export.
    */
 }).annotateMerge(doing("read"));
-
-/**
- * The line beside a picture: what it shows, and the images it could not draw (ADR 0008), so a
- * place left empty or grey is not read as the design.
- */
-const whatItShows = (what: string, { note, undrawn }: Picture) =>
-  [
-    what,
-    ...(undrawn.length > 0
-      ? [
-          `Images that could not be fetched, drawn empty (a mask, a tinted icon) or grey, not as designed: ${undrawn.join(", ")}`,
-        ]
-      : []),
-    ...(note === undefined ? [] : [note]),
-  ].join("\n");
 
 /** The text chunk an exported PNG is marked with: one without it is never written over. */
 const EXPORTED = "ultrapaint-export";
