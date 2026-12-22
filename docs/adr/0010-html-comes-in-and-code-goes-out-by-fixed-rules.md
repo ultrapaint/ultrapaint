@@ -43,7 +43,7 @@ component's instance is the markup its own view renders at rest: the server rend
 translation of the rules agents are told (`codeRules`), for reading a design as code, never written
 to the repository; the rules and the translation change together.
 
-The costs: the server depends on `react` and `react-dom` and its bundle carries Base UI. At rest
+The costs: the server depends on `react` and `react-dom` and its bundle carries ui-sdk. At rest
 means what the canvas shows before anything happens, so an overlay is its trigger alone and hover,
 focus and open are left to the JSX component. Layout the default look's stylesheet gives the parts
 is CSS, not data, and is not written.

@@ -263,7 +263,7 @@ describe("the default look", () => {
     ).toEqual(new Array(5).fill(["$color-border", "1px"]));
   });
 
-  it("styles a part's own state where Base UI puts it, on the part", () => {
+  it("styles a part's own state where ui-sdk puts it, on the part", () => {
     expect(SYSTEM_COMPONENTS_CSS).toContain(
       '[data-ed-c="Checkbox"] [data-slot="checkbox"][data-checked]'
     );

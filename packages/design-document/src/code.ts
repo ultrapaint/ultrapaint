@@ -1306,7 +1306,9 @@ const viewElement = (d: Drawn, m: MarkupElement): Child[] => {
           .filter(([name]) => !EDITOR_ATTRIBUTE_RE.test(name))
           .map(([name, value]) => stringAttribute(name, value)),
       ],
-      m.children.flatMap((c) => fromView(d, c))
+      m.children.flatMap((c) => fromView(d, c)),
+      // A line break beside a textarea's text would be part of its value.
+      m.tag === "textarea"
     ),
   ];
 };

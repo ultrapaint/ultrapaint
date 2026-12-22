@@ -1,6 +1,6 @@
 /**
  * Components (ADR 0015): everything an instance places is a component, of two origins. A
- * **system component** is one of the editor's own on Base UI (ADR 0015), its look the project's
+ * **system component** is one of the editor's own on ui-sdk (ADR 0015), its look the project's
  * design system; an **app component** is the project's own, a tree of nodes built from system
  * components and other app components. Each is a file of the designs directory,
  * `components/<Name>.component.json`, in one envelope (`version`, `name`, `origin`, a description,
@@ -133,7 +133,7 @@ const envelope = {
 /**
  * What a Select or a Menu draws for each of its items (ADR 0015): design nodes, the item's label
  * in the text node `label` names and its picture in the image `image` names. Selecting and
- * highlighting an item stay Base UI's.
+ * highlighting an item stay ui-sdk's.
  */
 export const ItemTemplate = Schema.Struct({
   /** The image node that shows the item's picture, when it has one. */
@@ -162,7 +162,7 @@ export type AxisMembers = typeof AxisMembers.Type;
  * each slot holds when an instance gives it
  * nothing; which optional parts it leaves out; for a Select or a Menu, what an item draws; and the
  * variant members it adds or takes out (ADR 0015). Its parts and states are the catalogue's;
- * behaviour is Base UI's, and its behavioural parts are fixed: a component that adds behaviour or
+ * behaviour is ui-sdk's, and its behavioural parts are fixed: a component that adds behaviour or
  * removes one of them is an app component built on it.
  */
 const lookFields = {

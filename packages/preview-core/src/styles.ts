@@ -56,10 +56,13 @@ img[data-ed-skeleton] { opacity: 0.35; }
  * does not scroll, keeping where it was scrolled: a frame that scrolls is a layer of its own, which
  * the browser sorts again at every key typed anywhere in the editor.
  *
- * The reset is a layer of its own, the frames' first: every later rule on the page's root (the
- * system components' layer, the design's tokens) wins over it as it would over the browser's defaults.
+ * The reset is a layer of its own, before the look's: every later rule on the page's root (the
+ * system components' layer, the design's tokens) wins over it as it would over the browser's
+ * defaults. What ui-sdk's parts bring of their own is the first layer of all, so any style wins
+ * over it.
  */
 const BASE_CSS = `
+@layer ui-sdk;
 @layer ed-frame {
   :host { all: initial; }
 }

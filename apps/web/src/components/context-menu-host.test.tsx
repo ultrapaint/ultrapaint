@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { showMenu } from "../state/context-menu.ts";
-import { pressKey, settled } from "../testing/controls.ts";
 import { ContextMenuHost } from "./context-menu-host.tsx";
 
 (

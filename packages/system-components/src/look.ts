@@ -7,7 +7,7 @@
  * frame, animations and a focus outline. What a state does to a part, in every variant or in one
  * (a button's hover), is the files'.
  *
- * What a pointer does (`:hover`, Base UI's `data-highlighted`) shows only in a frame that runs:
+ * What a pointer does (`:hover`, ui-sdk's `data-highlighted`) shows only in a frame that runs:
  * a designed frame is inert and takes no pointer, and a state shows there only when the design
  * pins it (`data-ed-state`). Responsive parts answer the frame's width (`@container ed-frame`),
  * not the window's. A rule here that changes what a look sets is as specific as the look's rule,
@@ -130,7 +130,7 @@ export const SYSTEM_COMPONENTS_CSS = `
 ${DEFAULT_TOKENS}
 ${DEFAULT_LOOK}
   [data-system] { box-sizing: border-box; font-family: inherit; }
-  [data-system] *, [data-system-positioner] *, [data-system-dialog] * { box-sizing: border-box; }
+  [data-system] *, [data-slot="dialog-backdrop"], [data-system-portal], [data-system-portal] * { box-sizing: border-box; }
 
   /* ---- Button ---- */
   [data-system="button"] {
@@ -220,9 +220,10 @@ ${DEFAULT_LOOK}
 
   /* ---- Triggers and popups ---- */
   [data-system="trigger"] { display: inline-flex; align-items: center; gap: 0.5rem; }
-  [data-system-positioner] { z-index: 50; outline: 0; }
+  [data-system-portal] { z-index: 50; outline: 0; }
+  :where([data-system-popup], [data-slot="tooltip"]) { width: max-content; }
   [data-system-popup] {
-    min-width: max(var(--anchor-width, 0px), 10rem); max-height: min(var(--available-height, 20rem), 20rem); overflow: auto;
+    min-width: max(var(--anchor-width, 0px), 10rem); max-height: 20rem; overflow: auto;
     outline: 0; transform-origin: var(--transform-origin); transition: opacity 0.14s, scale 0.14s;
   }
   [data-system-popup]:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.96; }
@@ -271,7 +272,7 @@ ${DEFAULT_LOOK}
   }
   [data-slot="dialog-close"] svg { width: 1rem; height: 1rem; }
   @container ed-frame (max-width: 640px) {
-    [data-system-dialog] [data-slot="dialog"], [data-system-dialog] [data-slot="dialog"]:is([data-size="sm"], [data-size="lg"]) {
+    [data-system-portal][data-slot="dialog"], [data-system-portal][data-slot="dialog"]:is([data-size="sm"], [data-size="lg"]) {
       top: auto; bottom: 0; left: 0; translate: 0 0; width: 100%; max-height: calc(100% - 2.5rem);
       border-radius: ${RADIUS_LG} ${RADIUS_LG} 0 0; border-bottom-width: 0;
     }

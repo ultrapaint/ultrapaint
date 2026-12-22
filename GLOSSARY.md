@@ -835,8 +835,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   application's file and part names for a component are `applicationFileOf` and
   `applicationNameOf`, which the Code tab and the starter application share.
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
-  0015): Button, Input, Select, Menu, Popover, Tooltip, Dialog, Toast and the rest, on Base
-  UI, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
+  0015): Button, Input, Select, Menu, Popover, Tooltip, Dialog, Toast and the rest, on
+  ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
   is one of the two origins (`InstanceFrom`), and a page that names anything else does not read. Its
   entry in the catalogue's source (`SYSTEM_COMPONENTS`) says its props, variant axes, parts (`data-slot`, the optional ones a look
   may leave out), slots and **interaction states** (hover, focus, disabled…). Its **look** is its file: style fields per part at its

@@ -301,4 +301,16 @@ describe("lookCss", () => {
       '[data-ed-p="Button"] [data-slot="box"][data-checked]'
     );
   });
+
+  it("draws a selected part as active, whichever of the libraries' marks it carries", () => {
+    const css = lookCss(
+      [button({ states: { active: { tab: { fill: "red" } } } })],
+      ctx
+    );
+    for (const mark of ["[data-selected]", "[data-active]"]) {
+      expect(css).toContain(
+        `:where(:not(:disabled, [data-disabled])) [data-slot="tab"]${mark}`
+      );
+    }
+  });
 });

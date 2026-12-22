@@ -2,7 +2,7 @@
 // The runtime said here, not only in this package's tsconfig: the server runs this file under
 // tsx in development with its own tsconfig, which tsx applies to its own files alone (ADR 0010).
 /**
- * The system components, drawn (ADR 0015): Base UI's behaviour, every part marked with its `data-slot`
+ * The system components, drawn (ADR 0015): ui-sdk's behaviour, every part marked with its `data-slot`
  * for the look (`look.ts`, then the project's looks) to style. The renderer gives each one the
  * props of its instance, its children (the default slot) and the nodes of its other slots
  * (`slots`), and the node's marks and box (`data-ed-*`, `style`), which go on the element that is
@@ -12,21 +12,53 @@
  * popup carries the node's marks too, so it can be pointed at and measured; its parts are marked
  * for the looks (`data-ed-p`) as they are not inside the instance's element.
  */
-import { Avatar } from "@base-ui/react/avatar";
-import { Checkbox } from "@base-ui/react/checkbox";
-import { Dialog } from "@base-ui/react/dialog";
-import { Menu } from "@base-ui/react/menu";
-import { Popover } from "@base-ui/react/popover";
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
-import { Select } from "@base-ui/react/select";
-import { Separator } from "@base-ui/react/separator";
-import { Switch } from "@base-ui/react/switch";
-import { Tabs } from "@base-ui/react/tabs";
-import { Tooltip } from "@base-ui/react/tooltip";
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@ui-sdk/react/dialog";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@ui-sdk/react/popover";
+import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectLabel,
+  SelectList,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import { Separator } from "@ui-sdk/react/separator";
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { Tabs, TabsIndicator, TabsList, TabsTab } from "@ui-sdk/react/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
+import {
+  type CSSProperties,
+  createElement,
+  type ReactNode,
+  useId,
+} from "react";
 import { createPortal } from "react-dom";
-import { useComponentFrame, useOverlayOpen } from "./frame.ts";
+import { useComponentFrame, useOverlay, usePlacement } from "./frame.ts";
 
 /** An item of a Select or a Menu: its label, and the picture a template may show (ADR 0015). */
 interface ListItem {
@@ -103,6 +135,18 @@ const items = (value: unknown): ListItem[] => {
   }
   return [];
 };
+/**
+ * The element a ui-sdk part renders, under the catalogue's name for it. The part marks its element
+ * with ui-sdk's own name (`select-content`) over any it is given, but not over its `render`'s.
+ */
+const named = (slot: string, tag: "button" | "div" | "span" = "div") =>
+  createElement(tag, { "data-slot": slot });
+/**
+ * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
+ * the markup at rest never does (ADR 0010).
+ */
+const pressable = { role: "button", tabIndex: 0 } as const;
+const tabStop = (disabled: boolean) => ({ tabIndex: disabled ? -1 : 0 });
 /** Whether a slot was given anything to draw. */
 const has = (node: ReactNode) =>
   node !== undefined && node !== null && node !== false;
@@ -114,8 +158,20 @@ const specMarksOf = (props: SystemComponentProps) => ({
   "data-ed-v": props["data-ed-v"],
 });
 
-/** The frame's body, where popups go; nothing without a frame (a test, a picture still building). */
-const usePortal = () => useComponentFrame().container ?? undefined;
+/** Its children in the frame's body, where popups go; nothing without a frame (markup at rest). */
+const InFrame = ({ children }: { readonly children: ReactNode }) => {
+  const { container } = useComponentFrame();
+  return container ? createPortal(children, container) : null;
+};
+
+/** What a popup beside its trigger carries: the marks of a portal, painted in the frame itself. */
+const anchoredProps = (props: SystemComponentProps) => ({
+  ...portalMarksOf(props),
+  // The boundary is already kept in from the frame's edges.
+  collisionPadding: 0,
+  "data-system-portal": "",
+  inline: true,
+});
 
 /* ---------------- Inline ---------------- */
 
@@ -173,20 +229,24 @@ function Spinner(props: SystemComponentProps) {
 
 function SystemAvatar(props: SystemComponentProps) {
   const src = str(props.src);
+  const { container } = useComponentFrame();
   return (
-    <Avatar.Root
+    <Avatar
       {...marksOf(props)}
       data-size={str(props.size, "md")}
-      data-slot="root"
       data-system="avatar"
       onClickCapture={props.onClickCapture}
+      render={named("root", "span")}
       style={props.style}
     >
-      {src && <Avatar.Image data-slot="avatar-image" src={src} />}
-      <Avatar.Fallback data-slot="avatar-fallback">
+      {/* At rest, outside a frame, nothing loads the picture: the fallback stands for it. */}
+      {src !== "" && container && (
+        <AvatarImage data-slot="avatar-image" src={src} />
+      )}
+      <AvatarFallback data-slot="avatar-fallback">
         {str(props.fallback, "AL")}
-      </Avatar.Fallback>
-    </Avatar.Root>
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -231,9 +291,9 @@ function SystemSeparator(props: SystemComponentProps) {
   return (
     <Separator
       {...marksOf(props)}
-      data-slot="root"
       data-system="separator"
       orientation={orientation}
+      render={named("root")}
       style={props.style}
     />
   );
@@ -312,7 +372,7 @@ function Textarea(props: SystemComponentProps) {
 function SystemCheckbox(props: SystemComponentProps) {
   const checked = bool(props.checked);
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's control, inside the label, is a button with its role
+    // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a span with its role and an input
     <label
       {...marksOf(props)}
       data-slot="root"
@@ -320,13 +380,14 @@ function SystemCheckbox(props: SystemComponentProps) {
       onClickCapture={props.onClickCapture}
       style={props.style}
     >
-      <Checkbox.Root
+      <Checkbox
         data-slot="checkbox"
         defaultChecked={checked}
         disabled={bool(props.disabled)}
         key={String(checked)}
+        render={<span {...tabStop(bool(props.disabled))} />}
       >
-        <Checkbox.Indicator data-slot="checkbox-indicator">
+        <CheckboxIndicator data-slot="checkbox-indicator">
           <svg aria-hidden viewBox="0 0 16 16">
             <path
               d="m3.5 8.5 3 3 6-7"
@@ -335,8 +396,8 @@ function SystemCheckbox(props: SystemComponentProps) {
               style={{ strokeWidth: "var(--icon-stroke, 2)" }}
             />
           </svg>
-        </Checkbox.Indicator>
-      </Checkbox.Root>
+        </CheckboxIndicator>
+      </Checkbox>
       {str(props.label) && (
         <span data-slot="field-label">{str(props.label)}</span>
       )}
@@ -347,7 +408,7 @@ function SystemCheckbox(props: SystemComponentProps) {
 function SystemSwitch(props: SystemComponentProps) {
   const checked = bool(props.checked);
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's control, inside the label, is a button with its role
+    // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a span with its role and an input
     <label
       {...marksOf(props)}
       data-slot="root"
@@ -355,14 +416,15 @@ function SystemSwitch(props: SystemComponentProps) {
       onClickCapture={props.onClickCapture}
       style={props.style}
     >
-      <Switch.Root
+      <Switch
         data-slot="switch"
         defaultChecked={checked}
         disabled={bool(props.disabled)}
         key={String(checked)}
+        render={<span {...tabStop(bool(props.disabled))} />}
       >
-        <Switch.Thumb data-slot="switch-thumb" />
-      </Switch.Root>
+        <SwitchThumb data-slot="switch-thumb" />
+      </Switch>
       {str(props.label) && (
         <span data-slot="field-label">{str(props.label)}</span>
       )}
@@ -411,15 +473,15 @@ function SystemRadioGroup(props: SystemComponentProps) {
           : { value: designed || null })}
       >
         {labels.map((option) => (
-          // biome-ignore lint/a11y/noLabelWithoutControl: Base UI's radio, inside the label, is a span with its role and an input
+          // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's radio, inside the label, is a span with its role and an input
           <label
             data-disabled={disabled || undefined}
             data-slot="radio-item"
             key={option}
           >
-            <Radio.Root data-slot="radio" value={option}>
-              <Radio.Indicator data-slot="radio-indicator" />
-            </Radio.Root>
+            <Radio data-slot="radio" render={<span />} value={option}>
+              <RadioIndicator data-slot="radio-indicator" />
+            </Radio>
             <span data-slot="radio-label">{option}</span>
           </label>
         ))}
@@ -433,51 +495,50 @@ function SystemTabs(props: SystemComponentProps) {
   const designed = str(props.value) || labels[0] || "";
   const { interactive } = useComponentFrame();
   return (
-    <Tabs.Root
+    <Tabs
       {...marksOf(props)}
-      data-slot="root"
+      activation="manual"
       data-system="tabs"
       // Designed, the design's tab is selected; running, it is where the user starts.
       key={interactive ? `run:${designed}` : "designed"}
+      render={named("root")}
       {...(interactive ? { defaultValue: designed } : { value: designed })}
       onClickCapture={props.onClickCapture}
       style={props.style}
     >
-      <Tabs.List data-slot="tabs-list">
+      <TabsList data-slot="tabs-list">
         {labels.map((label) => (
-          <Tabs.Tab data-slot="tab" key={label} value={label}>
+          <TabsTab key={label} render={named("tab", "button")} value={label}>
             {label}
-          </Tabs.Tab>
+          </TabsTab>
         ))}
-        <Tabs.Indicator data-slot="tabs-indicator" />
-      </Tabs.List>
+        <TabsIndicator data-slot="tabs-indicator" />
+      </TabsList>
       {/* The children are the designed tab's panel: what another tab shows is not drawn. */}
       <div data-slot="tab-panel">{props.children}</div>
-    </Tabs.Root>
+    </Tabs>
   );
 }
 
 /* ---------------- Anchored ---------------- */
 
+const SELECT_PLACE = { align: "center", offset: 6, side: "bottom" } as const;
+
 function SystemSelect(props: SystemComponentProps) {
   const options = items(props.items);
   const { drawItem } = props;
-  const container = usePortal();
-  const { open, onOpenChange, interactive } = useOverlayOpen(
-    props.open as boolean | undefined
-  );
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement(SELECT_PLACE);
   const value = str(props.value);
   return (
-    <Select.Root
-      items={options.map(({ label }) => ({ label, value: label }))}
+    <Select
       key={interactive ? `run:${value}` : "designed"}
       {...(interactive
         ? { defaultValue: value || null }
         : { value: value || null })}
+      {...overlay}
       disabled={bool(props.disabled)}
-      modal={interactive}
-      onOpenChange={onOpenChange}
-      open={open}
+      modal={interactive ? "pointer" : false}
     >
       <div
         {...marksOf(props)}
@@ -487,69 +548,76 @@ function SystemSelect(props: SystemComponentProps) {
         style={props.style}
       >
         {str(props.label) && (
-          <Select.Label data-slot="field-label">
+          <SelectLabel render={named("field-label")}>
             {str(props.label)}
-          </Select.Label>
+          </SelectLabel>
         )}
-        <Select.Trigger data-slot="select-trigger">
-          <Select.Value
+        <SelectTrigger data-slot="select-trigger" ref={trigger}>
+          <SelectValue
             data-slot="select-value"
             placeholder={str(props.placeholder, "Choose…")}
           />
-          <Select.Icon data-slot="select-icon">
+          <span aria-hidden data-slot="select-icon">
             <Chevron />
-          </Select.Icon>
-        </Select.Trigger>
+          </span>
+        </SelectTrigger>
       </div>
-      <Select.Portal container={container}>
-        <Select.Positioner
-          {...portalMarksOf(props)}
-          // Aligning the chosen item over the trigger places the popup in the window's
-          // coordinates, which a frame's containment moves: it opens below instead.
+      <InFrame>
+        <SelectContent
+          {...anchoredProps(props)}
+          {...content}
+          // Laid over the trigger, the popup would cover what the design draws: it opens below.
           alignItemWithTrigger={false}
-          collisionPadding={0}
-          data-system-positioner=""
-          sideOffset={6}
+          data-system-popup=""
+          ref={popup}
+          render={named("select-popup")}
         >
-          <Select.Popup data-slot="select-popup" data-system-popup="">
-            <Select.List>
-              {options.map((option) => (
-                <Select.Item
-                  data-slot="select-item"
-                  key={option.label}
-                  value={option.label}
-                >
-                  <Select.ItemIndicator data-slot="select-item-indicator">
-                    <Check />
-                  </Select.ItemIndicator>
-                  <Select.ItemText>
-                    {drawItem ? drawItem(option) : option.label}
-                  </Select.ItemText>
-                </Select.Item>
-              ))}
-            </Select.List>
-          </Select.Popup>
-        </Select.Positioner>
-      </Select.Portal>
-    </Select.Root>
+          <SelectList>
+            {options.map((option) => (
+              <SelectItem
+                key={option.label}
+                label={option.label}
+                // Designed, the list shows as it opens: at the item that is picked.
+                render={
+                  <div
+                    data-highlighted={
+                      !interactive && option.label === value ? "" : undefined
+                    }
+                    data-slot="select-item"
+                  />
+                }
+                value={option.label}
+              >
+                <SelectItemIndicator data-slot="select-item-indicator">
+                  <Check />
+                </SelectItemIndicator>
+                <div>{drawItem ? drawItem(option) : option.label}</div>
+              </SelectItem>
+            ))}
+          </SelectList>
+        </SelectContent>
+      </InFrame>
+    </Select>
   );
 }
 
 function SystemMenu(props: SystemComponentProps) {
   const entries = items(props.items);
   const { drawItem } = props;
-  const container = usePortal();
-  const { open, onOpenChange, interactive } = useOverlayOpen(
-    props.open as boolean | undefined
-  );
-  const align = str(props.align, "start") as "start" | "center" | "end";
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement({
+    align: str(props.align, "start") as "start" | "center" | "end",
+    offset: 6,
+    side: "bottom",
+  });
   return (
-    <Menu.Root modal={interactive} onOpenChange={onOpenChange} open={open}>
-      <Menu.Trigger
-        nativeButton={false}
+    <Menu {...overlay} modal={interactive ? "pointer" : false}>
+      <MenuTrigger
+        ref={trigger}
         render={
           <span
             {...marksOf(props)}
+            {...pressable}
             data-slot="root"
             data-system="trigger"
             onClickCapture={props.onClickCapture}
@@ -558,30 +626,33 @@ function SystemMenu(props: SystemComponentProps) {
         }
       >
         {props.children}
-      </Menu.Trigger>
-      <Menu.Portal container={container}>
-        <Menu.Positioner
-          {...portalMarksOf(props)}
-          align={align}
-          collisionPadding={0}
-          data-system-positioner=""
-          sideOffset={6}
+      </MenuTrigger>
+      <InFrame>
+        <MenuContent
+          {...anchoredProps(props)}
+          {...content}
+          data-system-popup=""
+          finalFocus={interactive ? undefined : "none"}
+          ref={popup}
+          render={named("menu-popup")}
         >
-          <Menu.Popup data-slot="menu-popup" data-system-popup="">
-            {entries.map((entry, i) =>
-              entry.label === "-" ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name
-                <Menu.Separator data-slot="menu-separator" key={`-${i}`} />
-              ) : (
-                <Menu.Item data-slot="menu-item" key={entry.label}>
-                  {drawItem ? drawItem(entry) : entry.label}
-                </Menu.Item>
-              )
-            )}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+          {entries.map((entry, i) =>
+            entry.label === "-" ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name
+              <MenuSeparator data-slot="menu-separator" key={`-${i}`} />
+            ) : (
+              <MenuItem
+                data-slot="menu-item"
+                key={entry.label}
+                label={entry.label}
+              >
+                {drawItem ? drawItem(entry) : entry.label}
+              </MenuItem>
+            )
+          )}
+        </MenuContent>
+      </InFrame>
+    </Menu>
   );
 }
 
@@ -596,18 +667,22 @@ const sideOf = (value: unknown, fallback: "top" | "bottom") => {
 };
 
 function SystemPopover(props: SystemComponentProps) {
-  const container = usePortal();
-  const { open, onOpenChange, interactive } = useOverlayOpen(
-    props.open as boolean | undefined
-  );
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement({
+    align: "center",
+    anyAxis: true,
+    offset: 8,
+    side: sideOf(props.side, "bottom"),
+  });
   const title = str(props.title);
   return (
-    <Popover.Root onOpenChange={onOpenChange} open={open}>
-      <Popover.Trigger
-        nativeButton={false}
+    <Popover {...overlay} modal={false}>
+      <PopoverTrigger
+        ref={trigger}
         render={
           <span
             {...marksOf(props)}
+            {...pressable}
             data-slot="trigger"
             data-system="trigger"
             onClickCapture={props.onClickCapture}
@@ -616,68 +691,61 @@ function SystemPopover(props: SystemComponentProps) {
         }
       >
         {props.slots?.trigger}
-      </Popover.Trigger>
-      <Popover.Portal container={container}>
-        <Popover.Positioner
-          {...portalMarksOf(props)}
-          collisionPadding={0}
-          data-system-positioner=""
-          side={sideOf(props.side, "bottom")}
-          sideOffset={8}
+      </PopoverTrigger>
+      <InFrame>
+        <PopoverContent
+          {...anchoredProps(props)}
+          {...content}
+          data-system-popup=""
+          finalFocus={interactive ? undefined : "none"}
+          ref={popup}
+          render={named("popover")}
         >
-          <Popover.Popup
-            data-slot="popover"
-            data-system-popup=""
-            finalFocus={interactive}
-            initialFocus={interactive}
-          >
-            {title && (
-              <Popover.Title data-slot="popover-title">{title}</Popover.Title>
-            )}
-            <div data-slot="popover-content">{props.children}</div>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+          {title && (
+            <PopoverTitle data-slot="popover-title">{title}</PopoverTitle>
+          )}
+          <div data-slot="popover-content">{props.children}</div>
+        </PopoverContent>
+      </InFrame>
+    </Popover>
   );
 }
 
 function SystemTooltip(props: SystemComponentProps) {
-  const container = usePortal();
-  const { open, onOpenChange } = useOverlayOpen(
-    props.open as boolean | undefined
-  );
+  const { interactive: _, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement({
+    align: "center",
+    anyAxis: true,
+    offset: 8,
+    side: sideOf(props.side, "top"),
+  });
   return (
-    <Tooltip.Provider delay={300}>
-      <Tooltip.Root onOpenChange={onOpenChange} open={open}>
-        <Tooltip.Trigger
-          render={
-            <span
-              {...marksOf(props)}
-              data-slot="root"
-              data-system="trigger"
-              onClickCapture={props.onClickCapture}
-              style={props.style}
-            />
-          }
+    <Tooltip {...overlay} delay={300}>
+      <TooltipTrigger
+        ref={trigger}
+        render={
+          <span
+            {...marksOf(props)}
+            data-slot="root"
+            data-system="trigger"
+            onClickCapture={props.onClickCapture}
+            style={props.style}
+          />
+        }
+      >
+        {props.children}
+      </TooltipTrigger>
+      <InFrame>
+        <TooltipContent
+          {...anchoredProps(props)}
+          {...content}
+          ref={popup}
+          render={named("tooltip")}
         >
-          {props.children}
-        </Tooltip.Trigger>
-        <Tooltip.Portal container={container}>
-          <Tooltip.Positioner
-            {...portalMarksOf(props)}
-            collisionPadding={0}
-            data-system-positioner=""
-            side={sideOf(props.side, "top")}
-            sideOffset={8}
-          >
-            <Tooltip.Popup data-slot="tooltip">
-              {str(props.content, "A helpful hint")}
-            </Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
+          {str(props.content, "A helpful hint")}
+        </TooltipContent>
+      </InFrame>
+    </Tooltip>
   );
 }
 
@@ -687,7 +755,7 @@ function SystemTooltip(props: SystemComponentProps) {
  */
 function Toast(props: SystemComponentProps) {
   const { container } = useComponentFrame();
-  const { open } = useOverlayOpen(props.open as boolean | undefined);
+  const { open } = useOverlay(props.open);
   if (!(open && container)) {
     return null;
   }
@@ -718,30 +786,27 @@ function Toast(props: SystemComponentProps) {
 /* ---------------- Blocking ---------------- */
 
 function SystemDialog(props: SystemComponentProps) {
-  const container = usePortal();
-  const { open, onOpenChange, interactive } = useOverlayOpen(
-    props.open as boolean | undefined
-  );
+  const { interactive, ...overlay } = useOverlay(props.open);
   const title = str(props.title);
   const description = str(props.description);
   const trigger = props.slots?.trigger;
   const header = props.slots?.["dialog-header"];
   const footer = props.slots?.["dialog-footer"];
   const marks = marksOf(props);
+  const { open } = overlay;
   return (
-    <Dialog.Root
+    <Dialog
+      {...overlay}
       // The backdrop is the frame's: the editor around it keeps working.
       modal={interactive ? "trap-focus" : false}
-      onOpenChange={onOpenChange}
-      open={open}
     >
       {has(trigger) && (
-        <Dialog.Trigger
-          nativeButton={false}
+        <DialogTrigger
           render={
             <span
               // Closed, the trigger is the instance on the page; open, the dialog is.
               {...(open ? {} : marks)}
+              {...pressable}
               data-slot="trigger"
               data-system="trigger"
               onClickCapture={props.onClickCapture}
@@ -749,20 +814,19 @@ function SystemDialog(props: SystemComponentProps) {
           }
         >
           {trigger}
-        </Dialog.Trigger>
+        </DialogTrigger>
       )}
-      <Dialog.Portal
-        container={container}
-        {...specMarksOf(props)}
-        data-system-dialog=""
-      >
-        <Dialog.Backdrop data-slot="dialog-backdrop" />
-        <Dialog.Popup
+      <InFrame>
+        <DialogBackdrop {...specMarksOf(props)} data-slot="dialog-backdrop" />
+        <DialogContent
+          {...specMarksOf(props)}
           {...(open ? portalMarksOf(props) : {})}
           data-size={str(props.size, "md")}
-          data-slot="dialog"
-          finalFocus={interactive}
-          initialFocus={interactive}
+          data-system-portal=""
+          finalFocus={interactive ? undefined : "none"}
+          initialFocus={interactive ? undefined : "none"}
+          inline
+          render={named("dialog")}
           style={props.style}
         >
           {has(header) || title || description ? (
@@ -770,14 +834,12 @@ function SystemDialog(props: SystemComponentProps) {
               {header ?? (
                 <>
                   {title && (
-                    <Dialog.Title data-slot="dialog-title">
-                      {title}
-                    </Dialog.Title>
+                    <DialogTitle data-slot="dialog-title">{title}</DialogTitle>
                   )}
                   {description && (
-                    <Dialog.Description data-slot="dialog-description">
+                    <DialogDescription data-slot="dialog-description">
                       {description}
-                    </Dialog.Description>
+                    </DialogDescription>
                   )}
                 </>
               )}
@@ -787,12 +849,12 @@ function SystemDialog(props: SystemComponentProps) {
             <div data-slot="dialog-content">{props.children}</div>
           ) : null}
           {has(footer) ? <div data-slot="dialog-footer">{footer}</div> : null}
-          <Dialog.Close aria-label="Close" data-slot="dialog-close">
+          <DialogClose aria-label="Close" data-slot="dialog-close">
             <Cross />
-          </Dialog.Close>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </DialogClose>
+        </DialogContent>
+      </InFrame>
+    </Dialog>
   );
 }
 

@@ -4,7 +4,7 @@
  * look styles. No React here: the server, the agents' briefings and the editor's panels read it
  * without loading a component.
  *
- * A system component's behaviour is Base UI's, run by the editor; its look is the design's (a file per
+ * A system component's behaviour is ui-sdk's, run by the editor; its look is the design's (a file per
  * system component, over the default look in `look.ts`). Implementing a design hands the look of each
  * part in each state to an agent, which applies it to whatever the application uses.
  */
