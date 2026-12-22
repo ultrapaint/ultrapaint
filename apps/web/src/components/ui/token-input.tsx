@@ -6,7 +6,7 @@ import {
   TokenInputTokenRemove as TokenRemovePrimitive,
 } from "@ui-sdk/react/token-input";
 import { XIcon } from "lucide-react";
-import type { ComponentProps, CompositionEvent } from "react";
+import type { ComponentProps, CompositionEvent, SyntheticEvent } from "react";
 import { cn } from "@/lib/cn";
 import type { Styled } from "./styled.ts";
 import { textareaClass } from "./textarea.tsx";
@@ -37,6 +37,43 @@ const placeCaretAnew = (e: CompositionEvent<HTMLElement>) => {
   }
 };
 
+/** Where the caret is drawn; on an empty line, which has none, where what ends the line is. */
+const caretRect = (caret: Range) => {
+  const { endContainer: node, endOffset: at } = caret;
+  const [own] = caret.getClientRects();
+  if (own) {
+    return own;
+  }
+  if (node instanceof Text && at < node.length) {
+    const next = caret.cloneRange();
+    next.setEnd(node, at + 1);
+    return next.getClientRects()[0];
+  }
+  const after = node instanceof Text ? node.nextSibling : node.childNodes[at];
+  return after instanceof Element ? after.getBoundingClientRect() : undefined;
+};
+
+/**
+ * Scrolls a long text to its caret. Chrome does it for the letters it writes itself, not for a new
+ * line, a paste or a token, which ui-sdk writes.
+ */
+const keepCaretInView = ({ currentTarget: field }: SyntheticEvent) => {
+  const selection = field.ownerDocument.getSelection();
+  if (
+    !(selection?.isCollapsed && field.contains(selection.anchorNode)) ||
+    field.scrollHeight <= field.clientHeight
+  ) {
+    return;
+  }
+  const caret = caretRect(selection.getRangeAt(0));
+  const box = field.getBoundingClientRect();
+  if (caret && caret.top < box.top) {
+    field.scrollTop -= box.top - caret.top;
+  } else if (caret && caret.bottom > box.bottom) {
+    field.scrollTop += caret.bottom - box.bottom;
+  }
+};
+
 /**
  * Where the text is typed: a field, or `plain` in a box that has the fill and the ring itself. The
  * placeholder is text, drawn before nothing else is there.
@@ -56,6 +93,7 @@ function TokenInputEditor({
         className
       )}
       onCompositionStart={placeCaretAnew}
+      onSelect={keepCaretInView}
       {...props}
     />
   );
