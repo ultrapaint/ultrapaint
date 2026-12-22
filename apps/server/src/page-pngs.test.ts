@@ -156,6 +156,27 @@ describe("page PNGs", () => {
       )
   );
 
+  it.effect("leave a file someone else put where a page's PNG goes", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      const theirs = new Uint8Array(Buffer.from(PNG, "base64"));
+      yield* fs.writeFile(`${repo}/designs/home.page.png`, theirs);
+      yield* anEditor;
+      assert.deepStrictEqual(
+        yield* project(Effect.flatMap(PagePngs, (p) => p.refresh)),
+        { drawn: [], removed: [], stale: [] }
+      );
+      assert.deepStrictEqual(
+        Buffer.from(yield* fs.readFile(`${repo}/designs/home.page.png`)),
+        Buffer.from(theirs)
+      );
+    }).pipe(
+      Effect.provide(ProjectTest({ settings: { pagePngs: true } })),
+      Effect.scoped
+    )
+  );
+
   /** An editor that draws every picture asked, and keeps the theme each was asked in. */
   const anEditorKeepingThemes = Effect.gen(function* () {
     const screenshots = yield* Screenshots;

@@ -101,8 +101,9 @@ ${brief}`,
         edit: `Draw what goes inside node ${node}`,
         start: `
 Start from: a fresh start. Each copy holds node ${node} emptied: draw each take from empty, from
-the content brief below, not from today's design. Do not read the original by any tool or file;
-the brief is all of it you need.
+the content brief below, not from today's design. Do not read the original by any tool or file,
+nor the picture (.page.png) and the brief (.page.md) kept beside it; the content brief is all of
+it you need.
 ${brief}
 Before the first take, write in the chat, in a line each, what the thing is for and who uses it.
 Check each take against the brief: every text, image, component, link and state in it is there.

@@ -28,6 +28,8 @@ import { History } from "./services/history.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { McpAccess } from "./services/mcp/access.ts";
 import { OutsideAgents } from "./services/outside-agents.ts";
+import { PageBriefs } from "./services/page-briefs.ts";
+import { PagePngs } from "./services/page-pngs.ts";
 import { PagesService } from "./services/pages.ts";
 import { PatternService } from "./services/patterns.ts";
 import { ProfileService } from "./services/profile.ts";
@@ -105,6 +107,8 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
     const sync = yield* DesignSystemSyncService;
 
     const pages = open.service(PagesService);
+    const pageBriefs = open.service(PageBriefs);
+    const pagePngs = open.service(PagePngs);
     const comments = open.service(CommentsService);
     const edit = open.service(EditService);
     const git = open.service(GitService);
@@ -286,6 +290,17 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "mcp.connectAgent": ({ agentId }) => outsideAgents.connect(agentId),
       "mcp.connection": () => access.connection,
       "mcp.outsideAgents": () => outsideAgents.state,
+      "pages.companions": () =>
+        Effect.all({
+          brief: Effect.map(
+            pageBriefs((s) => s.written),
+            (files) => files.length
+          ),
+          png: Effect.map(
+            pagePngs((s) => s.written),
+            (files) => files.length
+          ),
+        }),
       "pages.copyTo": ({ ids, move, target }) =>
         pages((s) => s.copyTo(ids, target, move)),
       "pages.create": ({ canvas, name, route, template }) =>
@@ -296,6 +311,13 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "pages.duplicate": ({ id }) => pages((s) => s.duplicate(id)),
 
       "pages.list": () => pages((s) => s.list),
+      "pages.removeCompanions": ({ kind }) =>
+        Effect.map(
+          kind === "brief"
+            ? pageBriefs((s) => s.remove)
+            : pagePngs((s) => s.remove),
+          ({ left, removed }) => ({ left, removed: removed.length })
+        ),
       "pages.rename": ({ id, name }) => pages((s) => s.rename(id, name)),
       "pages.setRoute": ({ id, route }) => pages((s) => s.setRoute(id, route)),
       "patterns.list": () => patterns((p) => p.list),

@@ -4,7 +4,7 @@
  * date from their code, an uploaded Figma file as pages, and a canvas redrawn another way. The components in every variant and state are the Library's boards
  * (ADR 0016), which no agent draws.
  */
-import { familyOf, frameThemeOf } from "@ultrapaint/contracts/canvas-layout";
+import { familyOf } from "@ultrapaint/contracts/canvas-layout";
 import {
   APP_FROM,
   type AppComponentFile,
@@ -28,11 +28,7 @@ import {
   isBound,
   isComponentTarget,
 } from "@ultrapaint/contracts/implementation";
-import {
-  type FrameLayout,
-  type Page,
-  presetSize,
-} from "@ultrapaint/contracts/pages";
+import type { Page } from "@ultrapaint/contracts/pages";
 import { componentDirsOf } from "@ultrapaint/contracts/sources";
 import { baselineKey, type TokenDiff } from "@ultrapaint/contracts/sync";
 import {
@@ -46,14 +42,13 @@ import {
   componentsDrawn,
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
-import { linksOfNode } from "@ultrapaint/design-document/text-runs";
-import { nodeLabel, walk } from "@ultrapaint/design-document/tree";
 import { inWords } from "@ultrapaint/design-md/themes";
 import { plural } from "@ultrapaint/shared/text";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
 import { Effect, FileSystem, Option } from "effect";
 import { OpenProject } from "../../project.ts";
 import { ComponentService } from "../components.ts";
+import { linksOf, pinnedOn, themesDrawnOf, widthsOf } from "../design-facts.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { DesignTargets } from "../design-targets.ts";
 import { DocumentService } from "../documents.ts";
@@ -391,45 +386,6 @@ const FIND_THE_SCREEN = `Find where the application's pages live and how its rou
    that serves each page's URL; a page without a URL is matched by its name and what it shows.
    Ask the user where you cannot tell, a few pages at a time.`;
 
-/**
- * The widths a page is drawn at: its frame's, then its views'. A page the canvas has no frame
- * for yet is drawn at the desktop size, as its picture is.
- */
-const widthsOf = (frame: FrameLayout | undefined) =>
-  frame
-    ? [frame.width, ...(frame.views ?? []).map((v) => v.width)]
-    : [presetSize.desktop.width];
-
-/**
- * The themes a page and its views are drawn in (ADR 0011), each once, the page's first: a frame
- * that names none is in the design system's default, the first of `themes`.
- */
-const themesDrawnOf = (
-  frame: FrameLayout | undefined,
-  canvas: string | undefined,
-  themes: readonly string[]
-): string[] => [
-  ...new Set(
-    [null, ...(frame?.views ?? []).map((v) => v.id)].flatMap((view) => {
-      const drawnIn = frameThemeOf(frame, view, canvas, themes);
-      // A canvas's theme the design system lacks is drawn in its default too.
-      const theme =
-        drawnIn !== undefined && themes.includes(drawnIn) ? drawnIn : themes[0];
-      return theme === undefined ? [] : [theme];
-    })
-  ),
-];
-
-/** The nodes of a page that lead somewhere in the presentation, and where. */
-const linksOf = (root: DesignNode | null | undefined) =>
-  root
-    ? [...walk(root)].flatMap((node) =>
-        linksOfNode(node).map(
-          (link) => `${nodeLabel(node)} (${node.id}) → ${link}`
-        )
-      )
-    : [];
-
 /** What a system component's implementation is: its look on the application's own component. */
 const systemIntro = (
   component: SystemComponentFile,
@@ -485,14 +441,6 @@ const whereOf = (page: Page) => {
   return page.route === undefined
     ? "It has no URL in the design: ask the user where it belongs before writing anything."
     : `It serves ${page.route} in the design's presentation.`;
-};
-
-/** Where a note or a comment is pinned, as a task's list starts its line: `on Hello (heading): `. */
-const pinnedOn = (n: Note) => {
-  if (!n.element) {
-    return n.nodeId ? `on ${n.nodeId}: ` : "";
-  }
-  return n.nodeId ? `on ${n.element} (${n.nodeId}): ` : `on ${n.element}: `;
 };
 
 const notesSection = (

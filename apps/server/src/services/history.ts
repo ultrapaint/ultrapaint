@@ -12,7 +12,8 @@
  *   and the files as they are found when the project opens;
  * - a restore, the designs put back as a point kept them, in one undo step.
  *
- * A point the person names is a version. Each point keeps every design file but the comments,
+ * A point the person names is a version. Each point keeps every design file but the comments and
+ * the pages' briefs, which are written from the pages again when a version is brought back,
  * as the snapshot store keeps them: a file unchanged from one point to the next is kept once.
  * The editor is told the points as one is made or named (`history`), and the person's edits not
  * in a point yet as they come (`history.pending`).
@@ -49,6 +50,7 @@ import { EventBus } from "../events.ts";
 import { makeWalk } from "../fs-walk.ts";
 import { hashContent, toPosix } from "../hash.ts";
 import { makeId, newestFirst } from "../ids.ts";
+import { isBrief } from "../page-brief.ts";
 import { COMMENTS_FILE } from "./comments-file.ts";
 import { DesignFiles } from "./design-files.ts";
 import { parseDocument } from "./document-file.ts";
@@ -73,6 +75,7 @@ export const OUTSIDE_SETTLE = Duration.seconds(1);
 const ONE_EDIT_MS = 500;
 
 const DESIGN_FILE_RE = /\.(tsx?|json|css|md)$/;
+const isDesignFile = (name: string) => DESIGN_FILE_RE.test(name);
 const TRAILING_SLASH_RE = /\/$/;
 /** What checkpoints kept before 11 Nov 2026 began their prompt with. */
 const OLD_PREFIX_RE = /^Before: /;
@@ -278,12 +281,12 @@ export class History extends Context.Service<
       const turns = new Map<string, TurnStart>();
 
       /**
-       * Every text file of the designs but the comments, and DESIGN.md beside them: what a
-       * point keeps. Images are left out; they are not in the undo journal either.
+       * Every text file of the designs but the comments and the briefs the server writes, and
+       * DESIGN.md beside them: what a point keeps. Images are left out; they are not in the undo journal either.
        */
       const designFiles = Effect.gen(function* () {
         const files = yield* walk(paths.designsDir, {
-          includeFile: (name) => DESIGN_FILE_RE.test(name),
+          includeFile: isDesignFile,
           skipDir: (name) => name === "node_modules" || name.startsWith("."),
         }).pipe(Effect.orElseSucceed((): string[] => []));
         const notes = path.join(paths.root, DESIGN_NOTES_FILE);
@@ -297,7 +300,11 @@ export class History extends Context.Service<
         );
         const out: { [file: string]: string } = {};
         for (const entry of entries) {
-          if (entry && basename(entry[0]) !== COMMENTS_FILE) {
+          if (
+            entry &&
+            basename(entry[0]) !== COMMENTS_FILE &&
+            !isBrief(entry[1])
+          ) {
             out[entry[0]] = entry[1];
           }
         }
