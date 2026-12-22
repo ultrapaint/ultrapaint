@@ -299,9 +299,9 @@ export const nameClickSelects = (detail: number | undefined): boolean => {
 };
 
 /**
- * Pages and nodes on the canvas moved together: pages by their frames, saved as one step, nodes
- * held where they go until their documents have them. A locked node stays where it is; `ids` are
- * those that move.
+ * Pages and nodes on the canvas moved together: the pages' frames saved as one step, and the nodes
+ * as one step of the canvas's document, held where they go until it has them. A locked node stays
+ * where it is; `ids` are those that move.
  */
 export const carryFrames = (picked: readonly string[]) => {
   const s = useEditor.getState();
@@ -342,14 +342,21 @@ export const carryFrames = (picked: readonly string[]) => {
         setFrames(placed);
       }
       const { held } = useEditor.getState();
-      for (const node of nodes) {
+      const landed = nodes.flatMap((node) => {
         const to = held[node.id];
-        if (to?.x !== undefined && to.y !== undefined) {
-          const box = { x: Math.round(to.x), y: Math.round(to.y) };
-          holdUntil(node.id, { ...node.box, ...box }, () =>
-            updateNodes([{ frame: node.id, nodeId: node.nodeId }], box, "Move")
-          );
-        }
+        return to?.x !== undefined && to.y !== undefined
+          ? [{ node, to: { x: Math.round(to.x), y: Math.round(to.y) } }]
+          : [];
+      });
+      // One edit for them all, so undo takes them back together.
+      const places = new Map(landed.map(({ node, to }) => [node.nodeId, to]));
+      const saving = updateNodesWith(
+        landed.map(({ node }) => ({ frame: node.id, nodeId: node.nodeId })),
+        (node) => places.get(node.id) ?? {},
+        "Move"
+      );
+      for (const { node, to } of landed) {
+        holdUntil(node.id, { ...node.box, ...to }, () => saving);
       }
     },
     /** Draws them this far from where they were. */

@@ -431,6 +431,49 @@ describe("a frame gesture", () => {
     useCanvasPicks.setState({ ids: [] });
   });
 
+  it("moves the canvas nodes picked together in one edit, so one undo takes them all back", async () => {
+    const other = "node:n2";
+    const root = canvasDoc.root as unknown as { children: DesignNode[] };
+    useDocuments.setState({
+      docs: {
+        [CANVAS]: {
+          ...canvasDoc,
+          root: {
+            ...root,
+            children: [
+              ...root.children,
+              { ...root.children[0], id: "n2", x: 500, y: 0 },
+            ],
+          } as unknown as DesignNode,
+        },
+      },
+    });
+    useCanvasPicks.setState({ ids: [NODE, other] });
+    beginFrameGesture(press(0, 0), other, "move");
+    fire("pointermove", 50, 30);
+    fire("pointerup", 50, 30);
+    await fakeApi.requested("documents.apply");
+    expect(edits()).toEqual([
+      {
+        edits: [
+          {
+            doc: CANVAS,
+            ops: [
+              { id: "n1", op: "update", set: { x: 150, y: 130 } },
+              { id: "n2", op: "update", set: { x: 550, y: 30 } },
+            ],
+          },
+        ],
+        label: "Move",
+      },
+    ]);
+    await until(
+      useEditor,
+      (s) => s.held[NODE] === undefined && s.held[other] === undefined
+    );
+    useCanvasPicks.setState({ ids: [] });
+  });
+
   it("adds a frame by its name pressed with Shift, its click keeping it so with the key let go (ADR 0024)", () => {
     const about = "about.page.json";
     useCanvasPicks.setState({ ids: [home.id, NODE] });
