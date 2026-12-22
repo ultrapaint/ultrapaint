@@ -39,6 +39,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright-core";
+import { chromePath } from "./chrome-path.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -74,20 +75,6 @@ const AGENTS = Number(args.agents);
 const SECONDS = Number(args.seconds);
 const HISTORY = Number(args.history);
 const QUIET_SECONDS = 5;
-
-const chromePath = () => {
-  const found = [
-    args.chrome,
-    process.env.CHROME_PATH,
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ].find((c) => c && existsSync(c));
-  if (!found) {
-    throw new Error("No Chrome found: pass --chrome or set CHROME_PATH.");
-  }
-  return found;
-};
 
 /** What the page under test records for the bench. */
 interface Recorded {
@@ -447,7 +434,7 @@ const settledEdits = async (page: Page, started: string[]) => {
 const main = async () => {
   const profileDir = await mkdtemp(path.join(tmpdir(), "bench-chats-"));
   const browser = await chromium.launchPersistentContext(profileDir, {
-    executablePath: chromePath(),
+    executablePath: chromePath(args.chrome),
     headless: true,
     viewport: { height: 900, width: 1600 },
   });

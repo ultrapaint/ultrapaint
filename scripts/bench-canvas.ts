@@ -21,7 +21,7 @@
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -32,6 +32,7 @@ import {
   chromium,
   type Page,
 } from "playwright-core";
+import { chromePath } from "./chrome-path.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -62,21 +63,6 @@ const SCENARIOS = new Set(
     .split(",")
     .map((s) => s.trim())
 );
-
-const chromePath = () => {
-  const candidates = [
-    args.chrome,
-    process.env.CHROME_PATH,
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ];
-  const found = candidates.find((c) => c && existsSync(c));
-  if (!found) {
-    throw new Error("No Chrome found: pass --chrome or set CHROME_PATH.");
-  }
-  return found;
-};
 
 interface Box {
   height: number;
@@ -369,7 +355,7 @@ const launch = async () => {
       "--disable-renderer-backgrounding",
       "--disable-background-timer-throttling",
     ],
-    executablePath: chromePath(),
+    executablePath: chromePath(args.chrome),
     headless: true,
     viewport: { height: 1000, width: 1600 },
   });
