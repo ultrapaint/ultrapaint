@@ -25,9 +25,9 @@ const popupMotionClass =
 /** A popup's surface, with its motion: what it holds gives the padding. */
 export const popupClass = `${popupMotionClass} rounded-lg bg-popover text-popover-foreground shadow-overlay outline-none ring-1 ring-border`;
 
-/** The point of a popup, at what it is about. */
+/** The point of a popup, at what it is about. ui-sdk places it along the edge, and this on it. */
 export const popupArrowClass =
-  "size-2 rotate-45 border-border bg-popover data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=left]:border-t data-[side=left]:border-r data-[side=right]:border-b data-[side=right]:border-l data-[side=top]:border-r data-[side=top]:border-b";
+  "size-2 rotate-45 border-border bg-popover data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1 data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=left]:border-t data-[side=left]:border-r data-[side=right]:border-b data-[side=right]:border-l data-[side=top]:border-r data-[side=top]:border-b";
 
 /** A row of a list the keyboard and the pointer highlight. */
 export const rowClass =
@@ -53,3 +53,11 @@ export const barValueClass =
   "col-start-2 font-body-small text-muted-foreground tabular-nums";
 export const barTrackClass =
   "relative col-span-2 h-1 w-full overflow-hidden rounded-full bg-foreground/15";
+
+/** One part of a date or a time typed in a field's box: its placeholder is muted, as is the text between two parts. */
+export const segmentClass =
+  "min-w-0 rounded-xs bg-transparent text-center tabular-nums outline-none [field-sizing:content] focus:bg-ring/25 data-[type=literal]:whitespace-pre data-[type=literal]:px-px data-empty:text-muted-foreground data-[type=literal]:text-muted-foreground";
+
+/** A link in the editor's text. */
+export const linkClass =
+  "rounded-xs text-foreground underline decoration-foreground/30 underline-offset-3 outline-none transition-colors hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring";
