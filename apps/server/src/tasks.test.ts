@@ -14,7 +14,8 @@ import {
 } from "@ultrapaint/design-document/look-dials";
 import { makeFixture as makeFigma } from "@ultrapaint/figma-import/testing/fixture";
 import { SYSTEM_ROLES } from "@ultrapaint/system-components/default-look";
-import { Effect, FileSystem } from "effect";
+import { Deferred, Effect, Fiber, FileSystem, Stream } from "effect";
+import { TestClock } from "effect/testing";
 import { OpenProject, ProjectManager } from "./project.ts";
 import { CommentsService } from "./services/comments.ts";
 import { DesignSystemService } from "./services/design-system.ts";
@@ -27,12 +28,15 @@ import { AskUser } from "./services/mcp/ask-user.ts";
 import { EditorTools, MCP_INSTRUCTIONS } from "./services/mcp/route.ts";
 import { GetScreenshot } from "./services/mcp/screenshot.ts";
 import { PagesService } from "./services/pages.ts";
+import { PictureBrowser } from "./services/picture-browser.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
+import { Screenshots } from "./services/screenshots.ts";
 import { ProjectBriefing } from "./services/threads/briefing.ts";
 import { SlashCommands } from "./services/threads/commands.ts";
 import { AgentTasks } from "./services/threads/tasks.ts";
 import { writeComponentFile } from "./testing/components.ts";
 import { eachTest } from "./testing/each-test.ts";
+import { aPicturePage, aServersBrowser, TINY_PNG } from "./testing/pictures.ts";
 import {
   callTool,
   heardOf,
@@ -44,9 +48,9 @@ import {
 const OWN_FILES_LINE =
   "Marking a design implemented, notes and replies write only Ultrapaint's own files, in designs, and need no commit: do them even when those files are kept out of the repository's commits, unless the user said not to touch them.";
 
-/** The Implement task's departure step, with the tools, last before its summary (UP-235). */
-const DEPARTURE_LAST_RE =
-  /\d\. Where the build departs from the design \(a step added, a block left out, a different component\), write it on its node with handoff with action "note" and plain true, target "home\.page\.json", node its id and text what the code does instead and why, so the designer finds it among the page's comments\. \d\. End with a short summary/;
+/** The Implement task's last steps, with the tools: departures (UP-235), the mark, the summary. */
+const LAST_STEPS_RE =
+  /\d\. Where the build still departs from the design \(a difference left, a step added, a block left out, a different component\), write it on its node with handoff with action "note" and plain true, target "home\.page\.json", node its id and text what the code does instead and why, so the designer finds it among the page's comments\. \d\. Then mark it implemented: call handoff with action "mark", target "home\.page\.json" and files, .* \d\. End with a short summary/;
 
 /** A comment on Home, of a kind, maybe on its heading. */
 const pinOnHome = (
@@ -292,11 +296,11 @@ describe("tasks, with the editor's MCP server", () => {
     );
 
     it.effect(
-      "asks the Implement task, last before its summary, to write each departure from the design as a plain comment on its node (UP-235)",
+      "asks the Implement task to end by writing each departure from the design as a plain comment on its node (UP-235), then marking the page",
       () =>
         Effect.gen(function* () {
           const text = yield* textOf({ _tag: "Implement", target: "/home" });
-          assert.match(text.replaceAll(/\s+/g, " "), DEPARTURE_LAST_RE);
+          assert.match(text.replaceAll(/\s+/g, " "), LAST_STEPS_RE);
         })
     );
 
@@ -1621,6 +1625,285 @@ describe("bringing components up to date from their code (ADR 0017)", () => {
   });
 });
 
+/** Home drawn on a desktop and a phone, and its empty state, which is drawn at both too. */
+const homeInViews = Effect.gen(function* () {
+  yield* callTool(EditorTools, "set_frame", {
+    frames: [{ route: "/home", views: [390] }],
+  });
+  const project = yield* OpenProject;
+  yield* project.use(
+    Effect.flatMap(PagesService, (pages) =>
+      pages.createState("home.page.json", "Empty")
+    )
+  );
+});
+
+/** Three paragraphs too long to give whole, three groups down in Home. */
+const makeHomeLarge = callTool(EditorTools, "apply_operations", {
+  ops: [
+    {
+      node: {
+        children: [
+          {
+            children: [
+              {
+                children: ["one", "two", "three"].map((id) => ({
+                  id,
+                  role: "paragraph",
+                  text: "word ".repeat(3000),
+                  type: "text",
+                })),
+                id: "c",
+                type: "group",
+              },
+            ],
+            id: "b",
+            type: "group",
+          },
+        ],
+        id: "a",
+        type: "group",
+      },
+      op: "insert",
+      parent: null,
+    },
+  ],
+  route: "/home",
+});
+
+describe("a page's Implement task, its pictures and its check (ADR 0017)", () => {
+  eachTest(ProjectTest({ mcp: true, pictureBrowser: aServersBrowser }))(
+    (it) => {
+      it.effect(
+        "carries the page's picture at each of its widths and in each of its states, and says which is which",
+        () =>
+          Effect.gen(function* () {
+            yield* homeInViews;
+            const served = yield* aPicturePage;
+            const { pictures, text } = yield* task({
+              _tag: "Implement",
+              target: "/home",
+            });
+            assert.deepStrictEqual(
+              served.map(({ mode, width }) => ({ mode, width })),
+              [
+                { mode: "page", width: 1440 },
+                { mode: "page", width: 390 },
+                { mode: "page", width: 1440 },
+                { mode: "page", width: 390 },
+              ]
+            );
+            assert.deepStrictEqual(
+              (pictures ?? []).map((png) =>
+                Buffer.from(png).toString("base64")
+              ),
+              [TINY_PNG, TINY_PNG, TINY_PNG, TINY_PNG]
+            );
+            assert.include(
+              text,
+              `The design's pictures follow this text, in this order:
+1. designs/home.page.json at 1440px wide
+2. designs/home.page.json at 390px wide
+3. designs/home@empty.page.json, the empty state, at 1440px wide
+4. designs/home@empty.page.json, the empty state, at 390px wide
+`
+            );
+          })
+      );
+
+      it.effect(
+        "names the picture that could not be drawn and why, and carries the others",
+        () =>
+          Effect.gen(function* () {
+            yield* homeInViews;
+            const screenshots = yield* Screenshots;
+            yield* Effect.forkScoped(
+              screenshots.pictureRequests.pipe(
+                Stream.runForEach(({ requestId, width }) =>
+                  screenshots.deliver(
+                    width === 390
+                      ? { problem: "the page threw", requestId }
+                      : {
+                          dataUrl: `data:image/png;base64,${TINY_PNG}`,
+                          requestId,
+                        }
+                  )
+                )
+              ),
+              { startImmediately: true }
+            );
+            const { pictures, text } = yield* task({
+              _tag: "Implement",
+              target: "/home",
+            });
+            assert.lengthOf(pictures ?? [], 2);
+            assert.include(
+              text,
+              "Not pictured; ask get_screenshot for one before you write it, then for the next if it came, and go on without the rest if not:\n- designs/home.page.json at 390px wide: "
+            );
+            assert.include(text, "the page threw");
+          })
+      );
+
+      it.effect(
+        "ends by checking the build at each width and state, up to 3 rounds, looking at both pictures before acting on a difference",
+        () =>
+          Effect.gen(function* () {
+            yield* homeInViews;
+            yield* aPicturePage;
+            const text = (yield* textOf({
+              _tag: "Implement",
+              target: "/home",
+            })).replaceAll(/\s+/g, " ");
+            assert.include(
+              text,
+              'call handoff with action "check", target "designs/home.page.json", then "designs/home@empty.page.json", and url the address the running build shows it at'
+            );
+            assert.include(
+              text,
+              "Look at both pictures, the design's and the build's, before you act on a difference"
+            );
+            assert.include(text, "until nothing differs or after 3 rounds");
+            assert.include(
+              text,
+              "If you cannot run the application, the type check is your last check: say so in your summary, and that the build was not compared."
+            );
+            assert.include(
+              text,
+              'target "home.page.json" or the state it departs in, node its id'
+            );
+          })
+      );
+
+      it.effect(
+        "carries ten pictures at most, and names the rest for the agent to ask for",
+        () =>
+          Effect.gen(function* () {
+            yield* callTool(EditorTools, "set_frame", {
+              frames: [
+                {
+                  route: "/home",
+                  views: Array.from({ length: 10 }, (_, i) => 400 + i * 50),
+                },
+              ],
+            });
+            yield* aPicturePage;
+            const { pictures, text } = yield* task({
+              _tag: "Implement",
+              target: "/home",
+            });
+            assert.lengthOf(pictures ?? [], 10);
+            assert.include(
+              text,
+              "- designs/home.page.json at 850px wide: a task carries 10 pictures at most"
+            );
+          })
+      );
+
+      it.effect("gives a large page's outline, not its whole tree", () =>
+        Effect.gen(function* () {
+          yield* makeHomeLarge;
+          yield* aPicturePage;
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.notInclude(text, "word word");
+          assert.include(text, '"childCount":3');
+          assert.include(
+            text,
+            'Read each part with read_page (route "designs/home.page.json", node its id) as you write it'
+          );
+        })
+      );
+    }
+  );
+
+  eachTest(ProjectTest({ mcp: true }))("with no browser to draw with", (it) => {
+    it.effect("stands without its pictures, and says why there are none", () =>
+      Effect.gen(function* () {
+        yield* homeInViews;
+        const { pictures, text } = yield* task({
+          _tag: "Implement",
+          target: "/home",
+        });
+        assert.deepStrictEqual(pictures, []);
+        assert.notInclude(text, "pictures follow this text");
+        assert.include(
+          text,
+          "- designs/home@empty.page.json, the empty state, at 1440px wide: no browser to draw pictures with"
+        );
+      })
+    );
+  });
+
+  test.effect(
+    "goes on without its pictures when the browser is still being had after 45 seconds",
+    () =>
+      Effect.gen(function* () {
+        const asked = yield* Deferred.make<void>();
+        const had = yield* Deferred.make<void>();
+        const slowBrowser = PictureBrowser.layerWith(
+          Deferred.succeed(asked, undefined).pipe(
+            Effect.andThen(Deferred.await(had)),
+            Effect.as({ stopped: Effect.never })
+          )
+        );
+        yield* Effect.gen(function* () {
+          const writing = yield* Effect.forkScoped(
+            task({ _tag: "Implement", target: "/home" })
+          );
+          yield* Deferred.await(asked);
+          yield* TestClock.adjust("45 seconds");
+          const { pictures, text } = yield* Fiber.join(writing);
+          assert.deepStrictEqual(pictures, []);
+          assert.include(
+            text,
+            "- designs/home.page.json at 1440px wide: it was not drawn in the 45 seconds the task waits for its pictures"
+          );
+        }).pipe(
+          Effect.ensuring(Deferred.succeed(had, undefined)),
+          Effect.provide(
+            ProjectTest({ mcp: true, pictureBrowser: slowBrowser })
+          )
+        );
+      })
+  );
+
+  eachTest(ProjectTest({ mcp: false, pictureBrowser: aServersBrowser }))(
+    "without the editor's tools",
+    (it) => {
+      it.effect("reads a large page's parts in its file", () =>
+        Effect.gen(function* () {
+          yield* makeHomeLarge;
+          yield* aPicturePage;
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.notInclude(text, "word word");
+          assert.include(
+            text,
+            "Read each part in designs/home.page.json, by its id, as you write it"
+          );
+        })
+      );
+
+      it.effect(
+        "compares the running screen by eye with the pictures it carries",
+        () =>
+          Effect.gen(function* () {
+            yield* aPicturePage;
+            const { pictures, text } = yield* task({
+              _tag: "Implement",
+              target: "/home",
+            });
+            assert.lengthOf(pictures ?? [], 1);
+            assert.include(
+              text,
+              `beside the design's picture of "designs/home.page.json"`
+            );
+            assert.notInclude(text, "handoff");
+          })
+      );
+    }
+  );
+});
+
 describe("tasks, without the editor's MCP server", () => {
   eachTest(ProjectTest({ mcp: false }))((it) => {
     it.effect("says how to do each thing by hand", () =>
@@ -1636,7 +1919,7 @@ describe("tasks, without the editor's MCP server", () => {
         assert.strictEqual(implement.purpose, "implement");
         assert.include(
           implement.text,
-          "Once it is done, tell the user which files implement it, so they can mark it implemented in the editor."
+          "Then tell the user which files implement it, so they can mark it implemented in the editor."
         );
         // A departure is a comment on its node, written in the file (UP-235).
         assert.include(

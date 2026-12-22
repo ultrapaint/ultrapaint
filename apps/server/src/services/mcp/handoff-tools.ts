@@ -78,7 +78,7 @@ const Handoff = Tool.make("handoff", {
     width: opt(Schema.Finite),
   }),
   success: Schema.Struct({
-    /** A check's side-by-side pictures, each answered as an image (`route.ts`). */
+    /** A task's pictures of its design, or a check's side by side, each answered as an image (`route.ts`). */
     pictures: opt(Schema.Array(Schema.Uint8Array)),
     text: Schema.String,
   }),
@@ -264,7 +264,7 @@ export const HandoffToolsLive = HandoffTools.toLayer(
           { tools: true }
         )
         .pipe(
-          Effect.map(({ text }) => ({ text })),
+          Effect.map(({ pictures, text }) => ({ pictures, text })),
           Effect.catchTag("TaskFailure", (failure) => missing(failure.message))
         );
 

@@ -5,7 +5,7 @@
  * other services. The briefing and the slash commands are
  * stand-ins: the briefing says which purpose it was asked for, and a command `/name rest` stands
  * for the task `taskFor` writes, with the purpose of the request it reads as; `/hold` is written
- * only once the test lets it go (`HeldTask`). Two agents are configured, `scripted` and `other`.
+ * only once the test lets it go (`HeldTask`), and `/pictured`'s carries a picture. Two agents are configured, `scripted` and `other`.
  */
 import { NodeServices } from "@effect/platform-node";
 import { NotConfigured } from "@ultrapaint/contracts/errors";
@@ -51,6 +51,7 @@ import {
 import { ThreadStore } from "../services/threads/thread-store.ts";
 import { WorkingTree } from "../services/working-tree.ts";
 import { makeFixture } from "./harness.ts";
+import { TINY_PNG } from "./pictures.ts";
 import { TEST_PORT } from "./project.ts";
 import { ReplayAgents } from "./replay-agents.ts";
 import { ScriptedAgents } from "./scripted-agents.ts";
@@ -167,6 +168,10 @@ const COMMAND_RE = /^\/([\w-]+)(?:\s+([\s\S]*))?$/;
 export const taskFor = (name: string, rest = "", tools = false) =>
   `<ultrapaint-task command="${name}"${tools ? " tools" : ""}>\n${rest}\n</ultrapaint-task>`;
 
+/** The command whose task carries a picture in these tests, and the picture. */
+export const PICTURED = "pictured";
+export const TASK_PICTURE = new Uint8Array(Buffer.from(TINY_PNG, "base64"));
+
 /**
  * A prompt held while it is accepted: `/hold`'s task is written once the test lets it go
  * (`release`), and `reached` says the prompt has come that far.
@@ -206,6 +211,7 @@ const commands = Layer.effect(
         }
         const parsed = parseCommand(text);
         return {
+          ...(name === PICTURED && { pictures: [TASK_PICTURE] }),
           purpose:
             parsed?._tag === "Request"
               ? taskPurpose(parsed.request)

@@ -347,7 +347,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   press inside it that travels (ADR 0024). A page is
   drawn in a **frame**, and in **views** beside it, each at another width, in another theme or
   both (ADR 0011); an edit lands at the **breakpoint** of the view it is made in once the
-  page is drawn at more than one width (contracts' `drawnAtWidths`). A page's **theme** is its own
+  page is drawn at more than one width (contracts' `drawnAtWidths`). What a page is pictured and
+  checked at counts the frame among its views (the server's `viewsOf`, ADR 0017). A page's **theme** is its own
   (`FrameLayout.theme`), else its canvas's (`defaults.theme`), and a view's its own else its
   page's (contracts' `frameThemeOf`), a page's or view's one the design system lacks drawn in its
   default. The breakpoint a frame is at is the one its width falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`). A page's **family** is its base page with its
@@ -547,9 +548,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   opens (`purposeFor`), and the task's text is written once the session says what the agent
   takes. The agent's own
   slash commands are offered after the editor's (`agentCommands`). What a prompt carries to the
-  agent (its text, its attachments as content blocks) is `prompt-content`'s: a selected node goes
+  agent (its text, a task's pictures, its attachments as content blocks) is `prompt-content`'s: a selected node goes
   as a line with the nodes it sits in and its node reference, read from its document
-  (`placeOfSelection`), its file linked and never sent; a page goes whole only when attached.
+  (`placeOfSelection`), its file linked and never sent; a page goes whole only when attached. An
+  Implement task's pictures show the page and its states at each view (`design-pictures`).
 - **Design target**: what `/implement` and `handoff` name a design by (the server's
   `design-targets`, by `designTargetNamed` beside `pageNamed`): `component:Button`, or a bare
   component name, is a component's file; anything else is a page by the page rule, a canvas written first
@@ -561,7 +563,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   (written through a tool, with no **spot**, `hasSpot`, they are not pinned on the canvas: ADR
   0024), and listed in the inspector's Behaviour section of what they are on (ADR 0024);
   a component's are in its file, deleted when done. A **departure** is where an implementation's
-  code moved away from the design (a step added, a block left out), written on the page's node as a
+  code moved away from the design (a difference left, a step added, a block left out), written on the page's node as a
   plain comment (`handoff`'s `note` with `plain`, UP-235), never a behaviour note, which the next
   implementation would take for a requirement. A design not marked ready and not
   implemented is a **draft** of the link (ADR 0017), which `handoff`'s list gives after the

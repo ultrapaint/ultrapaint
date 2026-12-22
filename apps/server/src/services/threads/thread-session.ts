@@ -933,7 +933,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         session.editorMcp
       );
       if (task !== null) {
-        blocks[0] = { text: task, type: "text" };
+        blocks.splice(0, 1, ...task);
       }
       const now = (yield* store.get(threadId)) ?? thread;
       yield* withholdOriginals(now);

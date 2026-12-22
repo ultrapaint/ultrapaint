@@ -51,7 +51,7 @@ import {
   initializeLegacy,
   toolCaller,
 } from "./testing/mcp.ts";
-import { aPicturePage, aServersBrowser } from "./testing/pictures.ts";
+import { aPicturePage, aServersBrowser, TINY_PNG } from "./testing/pictures.ts";
 import {
   callRawTool,
   callTool,
@@ -821,6 +821,48 @@ describe("the editor's MCP server, over the wire", () => {
         assert.include(text, "Implement the page Home");
         // Worded for an agent with the tools: it marks the design implemented through them.
         assert.include(text, 'handoff with action "mark"');
+      })
+  );
+
+  onAServer(
+    "gives the Implement task's pictures as images after its text, as a prompt and through handoff",
+    () =>
+      Effect.gen(function* () {
+        const { client, port, settings } = yield* TestEnv;
+        yield* client["settings.set"](settings);
+        const { token } = yield* client["mcp.connection"]();
+        // The test is the editor: it draws every picture asked.
+        yield* subscribed(
+          client["events.screenshot"]().pipe(
+            Stream.runForEach(({ requestId }) =>
+              client["screenshots.deliver"]({
+                dataUrl: `data:image/png;base64,${TINY_PNG}`,
+                requestId,
+              })
+            )
+          )
+        );
+        const ask = askMcp(port, token);
+        const image = { data: TINY_PNG, mimeType: "image/png", type: "image" };
+        const prompt = (yield* ask("prompts/get", {
+          arguments: { argument: "/home" },
+          name: "implement",
+        })).result as {
+          messages: { content: Partial<typeof image & { text: string }> }[];
+        };
+        const [first, ...pictures] = prompt.messages;
+        assert.deepStrictEqual(
+          pictures.map((message) => message.content),
+          [image]
+        );
+        const read = (yield* ask("tools/call", {
+          arguments: { action: "read", target: "/home" },
+          name: "handoff",
+        })).result as { content: Partial<typeof image & { text: string }>[] };
+        assert.deepStrictEqual(read.content.slice(1), [image]);
+        // One text, whichever way it is asked for.
+        assert.include(first?.content.text ?? "", "Implement the page Home");
+        assert.strictEqual(read.content[0]?.text, first?.content.text);
       })
   );
 

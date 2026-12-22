@@ -184,6 +184,12 @@ export interface AgentWays {
    */
   readonly changingDesigns: string;
   /**
+   * Comparing the running build with its design (ADR 0017), at every width and theme each page is
+   * drawn at: a clause, its verb first. The pages as the text names them: the page's own, then its
+   * states'.
+   */
+  readonly compareBuild: (pages: readonly string[]) => string;
+  /**
    * Making a state's page beside its screen, named for its state (UP-233): a clause after a
    * colon.
    */
@@ -312,6 +318,8 @@ after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page}
 first (depth) and a part at a time (node). A decision that is the user's goes to ${TOOLS.ask_user}: its
 result is their answers, unless it says they were shown, when you end your turn. Start other chats
 with ${TOOLS.chats} only when the user's prompt asks for one.`,
+  compareBuild: (pages) =>
+    `call ${handoffCall("check")}, target ${pages.join(", then ")}, and url the address the running build shows it at; with no width it is checked at every width and theme it is drawn at${pages.length > 1 ? ". A state no address shows is checked from pictures: url a PNG file of the build in that state, one check for each of its widths" : ""}`,
   drawState: DRAW_STATE,
   editPages: (
     canvas
@@ -392,6 +400,8 @@ ${systemParts()}`,
    its own with its members all added, the first its default`,
   changingDesigns:
     "Edit the .page.json files directly and keep them valid; every node needs a unique id.",
+  compareBuild: (pages) =>
+    `look at the running screen, in a browser or a view at a width of it, beside the design's picture of ${pages.join(", then of ")}, at every width and theme it is drawn at, and list each difference`,
   drawState:
     "copy the page's file to orders-empty.page.json in its folder, and draw the state there",
   editPages:

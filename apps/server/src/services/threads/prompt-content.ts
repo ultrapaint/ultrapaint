@@ -371,15 +371,24 @@ export const makePromptContent = Effect.fnUntraced(function* () {
 
   /**
    * The task a prompt stands for, worded for an agent with the editor's tools (`tools`) or
-   * without them; null when the prompt is not a command.
+   * without them: its text, then its pictures; null when the prompt is not a command.
    */
   const taskFor = Effect.fnUntraced(function* (
     thread: Thread,
     text: string,
     tools: boolean
-  ): Effect.fn.Return<string | null> {
+  ): Effect.fn.Return<readonly ContentBlock[] | null> {
     const task = yield* commands.expand(text, { thread: thread.id, tools });
-    return task === null ? null : task.text;
+    return task === null
+      ? null
+      : [
+          { text: task.text, type: "text" },
+          ...(task.pictures ?? []).map((png) => ({
+            data: Buffer.from(png).toString("base64"),
+            mimeType: "image/png",
+            type: "image" as const,
+          })),
+        ];
   });
 
   return { attachmentBlocks, sessionContext, skillsChange, taskFor };

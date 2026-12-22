@@ -53,6 +53,7 @@ import { ComponentService } from "../components.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { DesignTargets } from "../design-targets.ts";
 import { DocumentService } from "../documents.ts";
+import { layoutOf } from "../drawn-views.ts";
 import { FigmaImportService } from "../figma-import.ts";
 import { ImplementationService, type Note } from "../implementation.ts";
 import { pageEntry, pageNamed } from "../page-names.ts";
@@ -61,6 +62,7 @@ import { ProjectPaths } from "../project-paths.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import { componentBody, memberLines } from "./agent-docs.ts";
 import { type AgentWays, handoffCall, ownFiles } from "./agent-ways.ts";
+import { makeDesignPictures } from "./design-pictures.ts";
 import { designsOnly, stackStep } from "./first-implementation.ts";
 import {
   needsTools,
@@ -583,19 +585,18 @@ pass the instance's value.`
 
 /**
  * A page's design as a task gives it, as `read_page` does (`treeForAgent`): its tree as compact
- * JSON, or, too big for that and with the tools there to read it in parts, its outline and how to
- * read the rest.
+ * JSON, or, too big for that, its outline and where each part is read whole.
  */
 const designOf = (
   root: DesignNode | null,
   ways: AgentWays,
   page: Page
 ): string => {
-  const shown = root && ways.tools ? treeForAgent(root) : null;
-  if (!(shown?.outlined && ways.tools)) {
+  const shown = root ? treeForAgent(root) : null;
+  if (!shown?.outlined) {
     return `The design, as the editor holds it:\n${JSON.stringify(root)}`;
   }
-  return `The design is large: its outline, ${OUTLINE_DEPTH} levels down (a node there counts its children). Read each part with ${ways.tools.read_page} (route "${page.file}", node its id) as you write it:
+  return `The design is large: its outline, ${OUTLINE_DEPTH} levels down (a node there counts its children). Read each part ${ways.tools ? `with ${ways.tools.read_page} (route "${page.file}", node its id)` : `in ${page.file}, by its id,`} as you write it:
 ${JSON.stringify(shown.tree)}`;
 };
 
@@ -605,6 +606,7 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
   const { ways } = deps;
   const project = yield* OpenProject;
   const { tools } = ways;
+  const picturesOf = yield* makeDesignPictures;
 
   /** What a design refused a mark is to do: marking checks the tokens only through the tool. */
   const markRefused = tools
@@ -617,8 +619,9 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
   /**
    * Implement (ADR 0017): a page or a component turned into the application's code. A
    * design implemented before is given with what changed since, its behaviour notes and its
-   * states, a page with its open comments; the agent answers those, marks it implemented when it
-   * is done, and writes where its code departs from the design on the page (UP-235).
+   * states, a page with its open comments and its pictures; the agent answers those, checks its
+   * build of a page against the design until it holds, writes where its code still departs from it
+   * on the page (UP-235), and marks it implemented.
    */
   const implement = ({ canvas, extra, target }: ImplementTask) =>
     project.use(
@@ -633,7 +636,10 @@ export const makePageTasks = Effect.fnUntraced(function* (deps: {
           );
         const notes = yield* designTargets.notes(design);
         if (design._tag === "Component") {
-          return yield* implementComponent(design.component, notes, extra);
+          return {
+            pictures: [],
+            text: yield* implementComponent(design.component, notes, extra),
+          };
         }
         const { pages } = yield* (yield* PagesService).list;
         const components = yield* (yield* ComponentService).components;
@@ -1107,13 +1113,7 @@ ${used.map(waitingLine).join("\n")}
     page: Page,
     themes: readonly string[]
   ) {
-    const layout = yield* (yield* PagesService).readCanvas(page.canvas).pipe(
-      // A canvas whose layout can't be read draws its pages in one theme: nothing to say.
-      Effect.catchTags({
-        Conflict: () => Effect.succeed(undefined),
-        NotFound: () => Effect.succeed(undefined),
-      })
-    );
+    const layout = yield* layoutOf(page.canvas);
     const drawn = themesDrawnOf(
       layout?.frames[page.path],
       layout?.defaults?.theme,
@@ -1154,19 +1154,20 @@ the tokens, so each theme shows it as drawn.
     const owned = files.filter((c) => used.has(c.name));
     const where = whereOf(page);
     const tokens = yield* tokensFor(page.id);
+    const { pictures, section } = yield* picturesOf([page, ...states], ways);
     const stack = (yield* designsOnly(fs)) ? stackStep(designSystem, ways) : "";
     const themes = yield* themesSaid(
       page,
       themesOf(designSystem ?? emptyDesignSystem())
     );
-    return `<ultrapaint-task command="implement">
+    const text = `<ultrapaint-task command="implement">
 ${stack}Implement the page ${page.name} of the design (${page.file}) in this repository's application,
 in its own conventions. ${where}
 The design is what it looks like and which states it has; what it does (data, permissions,
 validation, what a button calls) is the code's, and the behaviour notes below say what is wanted.
 
 ${before}
-${themes}${notesSection(notes)}${commentsSection(comments)}${statesSection(states)}${ownedSection(owned)}${tokens.section}
+${themes}${notesSection(notes)}${commentsSection(comments)}${statesSection(states)}${ownedSection(owned)}${tokens.section}${section}
 ${designOf(state?.root ?? null, ways, page)}
 
 ${codeRules}
@@ -1187,12 +1188,19 @@ ${numbered([
     ? `Answer each comment above that the build answers: ${ways.replyToComment(page.canvas)}.`
     : null,
   "Run the repository's type check and linter on what you changed.",
-  `Once it is done, ${ways.markImplemented(named(page.id))}`,
-  `Where the build departs from the design (a step added, a block left out, a different
-   component), ${ways.noteDeparture(named(page.id))}, so the designer finds it among the page's comments.`,
+  `Run the application and compare the build with the design, each width and each state:
+   ${ways.compareBuild([page, ...states].map((p) => named(p.file)))}.
+   Look at both pictures, the design's and the build's, before you act on a difference: the
+   comparison finds it, the pictures show whether it is there. Fix what they bear out and compare
+   again, until nothing differs or after 3 rounds. If you cannot run the application, the type
+   check is your last check: say so in your summary, and that the build was not compared.`,
+  `Where the build still departs from the design (a difference left, a step added, a block left
+   out, a different component), ${ways.noteDeparture(`${named(page.id)}${states.length > 0 ? " or the state it departs in" : ""}`)}, so the designer finds it among the page's comments.`,
+  `Then ${ways.markImplemented(named(page.id))}`,
   "End with a short summary, and what the design asked for that the code could not do.",
 ])}
 ${userAdds(extra)}</ultrapaint-task>`;
+    return { pictures, text };
   });
 
   const implementComponent = Effect.fnUntraced(function* (
