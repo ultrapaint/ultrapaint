@@ -198,20 +198,28 @@ export const FieldLabel = ({
   ) : null;
 
 /**
- * The label of a control that no `<label>` can point at (a group, a slider): what draws it, and
- * what names the control: its own label, else the Field's it is in, else `fallback`.
+ * The label of a control that no `<label>` can point at (a group, a slider): what draws it, what
+ * names the control (its own label, else that of the Field it is in, else `fallback`), and the
+ * control's id, the one its Field gives where it is in one.
  */
 export const useFieldLabel = (
   props: SystemComponentProps,
   fallback: string
 ) => {
-  const id = useId();
-  const inField = useFieldControl() !== null;
+  const ownId = useId();
+  const labelId = useId();
+  // A Field that has no label points at none.
+  const inField: Record<string, string | undefined> | undefined =
+    useFieldControl()?.props({});
   const text = str(props.label);
-  const own = text ? { "aria-labelledby": id } : { "aria-label": fallback };
+  const labelledBy = text ? labelId : inField?.["aria-labelledby"];
   return {
-    label: <FieldLabel id={id} text={text} />,
-    nameProps: inField && !text ? {} : own,
+    id: inField?.id ?? ownId,
+    label: <FieldLabel id={labelId} text={text} />,
+    labelledBy,
+    nameProps: labelledBy
+      ? { "aria-labelledby": labelledBy }
+      : { "aria-label": fallback },
   };
 };
 

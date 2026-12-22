@@ -309,13 +309,23 @@ function SystemRating(props: SystemComponentProps) {
   const given = num(props.value, 0);
   // A score that is shown is drawn as it is (an average); one to be given is one a person can give.
   const value = readOnly ? given : Math.round(given / step) * step;
-  const { label, nameProps } = useFieldLabel(props, "Rating");
+  const { id, label, labelledBy, nameProps } = useFieldLabel(props, "Rating");
   return (
     <div {...rootOf(props, "field")}>
       {label}
       <Rating
-        // Read-only, it is a picture that ui-sdk names by its score, beside its label.
-        {...(readOnly ? {} : nameProps)}
+        // Read-only, it is a picture that ui-sdk names by its score: read after its label.
+        {...(readOnly
+          ? {
+              render: (
+                <div
+                  aria-labelledby={labelledBy && `${labelledBy} ${id}`}
+                  role="img"
+                />
+              ),
+            }
+          : nameProps)}
+        id={id}
         {...startsAt(interactive, value || null)}
         disabled={bool(props.disabled)}
         key={startKey(interactive, String(value))}

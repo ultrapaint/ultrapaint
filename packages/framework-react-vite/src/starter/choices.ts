@@ -193,11 +193,10 @@ function Toggle({
 export { Toggle, toggleVariants };
 `;
 
-const TOGGLE_GROUP = `import { useFieldControl } from "@ui-sdk/react/field";
-import { ToggleGroup as ToggleGroupPrimitive, Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
+const TOGGLE_GROUP = `import { ToggleGroup as ToggleGroupPrimitive, Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
 import { type Item, itemsOf } from "@/lib/items";
 
 const toggleGroupVariants = cva("flex w-fit max-w-full gap-0.5 rounded-md border border-input p-0.5", {
@@ -249,8 +248,7 @@ function ToggleGroup({
   value?: readonly Item[] | string;
 } & VariantProps<typeof toggleGroupVariants> &
   VariantProps<typeof toggleGroupItemVariants>) {
-  const field = useFieldControl();
-  const labelId = useId();
+  const { disabled: off, labelId, labelledBy } = useInField(label);
   const options = itemsOf(items);
   const on = itemsOf(value)
     .map((item) => item.label)
@@ -259,12 +257,12 @@ function ToggleGroup({
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <ToggleGroupPrimitive
-        aria-label={label || field ? undefined : "Options"}
-        aria-labelledby={label ? labelId : undefined}
+        aria-label={labelledBy ? undefined : "Options"}
+        aria-labelledby={labelledBy}
         className={toggleGroupVariants({ orientation })}
         data-slot="toggle-group"
         defaultValue={multiple ? on : on.slice(0, 1)}
-        disabled={disabled || field?.disabled}
+        disabled={disabled || off}
         multiple={multiple}
         onValueChange={(next) => onValueChange?.([...next])}
         orientation={orientation ?? "horizontal"}
@@ -287,14 +285,13 @@ function ToggleGroup({
 export { ToggleGroup, toggleGroupItemVariants, toggleGroupVariants };
 `;
 
-const SEGMENTED_CONTROL = `import { useFieldControl } from "@ui-sdk/react/field";
-import {
+const SEGMENTED_CONTROL = `import {
   SegmentedControlItem,
   SegmentedControl as SegmentedControlPrimitive,
 } from "@ui-sdk/react/segmented-control";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
 import { type Item, itemsOf } from "@/lib/items";
 
 const segmentedControlItemVariants = cva(
@@ -330,16 +327,15 @@ function SegmentedControl({
   onValueChange?: (value: string) => void;
   value?: string;
 } & VariantProps<typeof segmentedControlItemVariants>) {
-  const field = useFieldControl();
-  const labelId = useId();
+  const { labelId, labelledBy } = useInField(label);
   const options = itemsOf(items);
   const picked = options.find((option) => option.label === value) ?? options[0];
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <SegmentedControlPrimitive
-        aria-label={label || field ? undefined : "Options"}
-        aria-labelledby={label ? labelId : undefined}
+        aria-label={labelledBy ? undefined : "Options"}
+        aria-labelledby={labelledBy}
         className="relative flex gap-0.5 rounded-md bg-muted p-0.5"
         data-slot="segmented-control"
         defaultValue={picked?.label}
@@ -372,8 +368,8 @@ const SLIDER = `import {
   SliderTrack,
   SliderValue,
 } from "@ui-sdk/react/slider";
-import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
 
 /** A number picked along a track, its label and its value (\`showValue\`) above it. */
 function Slider({
@@ -397,7 +393,7 @@ function Slider({
   step?: number;
   value?: number;
 }) {
-  const labelId = useId();
+  const { labelId, labelledBy } = useInField(label);
   return (
     <SliderPrimitive
       className={cn("flex min-w-0 flex-col gap-2", className)}
@@ -429,8 +425,8 @@ function Slider({
           <SliderIndicator className="rounded-full bg-primary" data-slot="slider-indicator" />
         </SliderTrack>
         <SliderThumb
-          aria-label={label ? undefined : "Value"}
-          aria-labelledby={label ? labelId : undefined}
+          aria-label={labelledBy ? undefined : "Value"}
+          aria-labelledby={labelledBy}
           className="size-5 rounded-full border border-primary bg-background shadow-sm has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/35"
           data-slot="slider-thumb"
         />
@@ -442,11 +438,10 @@ function Slider({
 export { Slider };
 `;
 
-const RATING = `import { useFieldControl } from "@ui-sdk/react/field";
-import { RatingItem, Rating as RatingPrimitive } from "@ui-sdk/react/rating";
+const RATING = `import { RatingItem, Rating as RatingPrimitive } from "@ui-sdk/react/rating";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
 
 const ratingItemVariants = cva(
   "relative block shrink-0 rounded-sm p-1 text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/35 data-disabled:opacity-50 [&_button:disabled]:cursor-not-allowed [&_button]:cursor-pointer [&_button]:outline-none",
@@ -499,23 +494,27 @@ function Rating({
   readOnly?: boolean;
   value?: number;
 } & VariantProps<typeof ratingItemVariants>) {
-  const field = useFieldControl();
-  const labelId = useId();
+  const { id, labelId, labelledBy } = useInField(label);
+  const step = halves ? 0.5 : 1;
+  // A score that is shown is drawn as it is (an average); one to be given is one a person can give.
+  const score = readOnly ? value : Math.round((value ?? 0) / step) * step;
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <RatingPrimitive
-        // Read-only, it is a picture named by its score, beside its label.
-        aria-label={label || readOnly || field ? undefined : "Rating"}
-        aria-labelledby={label && !readOnly ? labelId : undefined}
+        // Read-only, it is a picture named by its score: read after its label.
+        aria-label={labelledBy || readOnly ? undefined : "Rating"}
+        aria-labelledby={readOnly ? undefined : labelledBy}
         className="flex w-fit"
         data-slot="rating"
-        defaultValue={value || null}
+        defaultValue={score || null}
         disabled={disabled}
+        id={id}
         max={max}
         onValueChange={(next) => onValueChange?.(next)}
         readOnly={readOnly}
-        step={halves ? 0.5 : 1}
+        render={readOnly && labelledBy ? <div aria-labelledby={\`\${labelledBy} \${id}\`} /> : undefined}
+        step={step}
       >
         <RatingItem className={ratingItemVariants({ size })} data-slot="rating-item">
           <Star />
