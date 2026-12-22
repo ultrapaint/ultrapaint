@@ -447,6 +447,7 @@ export const TokenInspector = ({
       {group ? (
         <Section title="Group">
           <OptionSelect
+            aria-label="Group"
             onChange={(to) =>
               commitEdits([{ group: to, name, op: "moveToken" }])
             }

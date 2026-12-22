@@ -217,6 +217,7 @@ export const BreakpointSection = ({
       ))}
       <Row fields={["hidden"]} label="Shown at">
         <OptionSelect
+          aria-label="Shown at"
           onChange={(v) => showByChoice(frame, own, v)}
           options={visibilityOptions(breakpoints, visibility)}
           value={choiceOf(visibility)}
@@ -225,6 +226,7 @@ export const BreakpointSection = ({
       {editing === null ? null : (
         <Row fields={["order"]} label="Order">
           <Segmented
+            aria-label="Order"
             onChange={(v) => set("order", ORDER_VALUE[v])}
             options={[...ORDER_OPTIONS]}
             value={orderChoice(node.order)}

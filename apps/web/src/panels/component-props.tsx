@@ -150,6 +150,7 @@ const EnumControl = ({
   const onChange = (v: string) => onSet(name, v === "__unset" ? null : v);
   return (
     <OptionSelect
+      aria-label={name}
       onChange={onChange}
       options={[
         ...members.map((m) => ({ label: m, value: m })),

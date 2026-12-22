@@ -191,6 +191,7 @@ const TextStyleRow = ({
   return (
     <Row fields={["textStyle"]} label="Style">
       <OptionSelect
+        aria-label="Text style"
         onChange={onStyle}
         options={options}
         placeholder={named === MIXED ? "Mixed" : placeholder}
@@ -456,6 +457,7 @@ export const TextSection = ({
           <Formatting>
             <Row fields={ROLE_FIELDS} label="Role">
               <OptionSelect
+                aria-label="Role"
                 onChange={onRole}
                 options={ROLE_OPTIONS}
                 placeholder="Mixed"
