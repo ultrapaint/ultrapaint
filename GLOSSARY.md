@@ -1046,10 +1046,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn as it goes, saved once when let go (a page's frame rounded to the pixel, a node in one
   "Resize" edit). A cancelled pointer or Escape puts back whatever the pointer is doing, a drag or
   a group being drawn too, and saves nothing.
-- **Space pan**: the hand Space held over a canvas gives, whatever the tool (`spacePan`, ADR
-  0024): the key is the pan's alone while it pans, never a focused control's, and the pan ends on
-  its release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the
-  same hand, kept until another tool is picked.
+- **Space pan**: the hand Space held over a canvas gives, whatever the tool (`spacePan`, ADR 0024):
+  the key is the pan's alone while it pans, never a focused control's, and the pan ends on its
+  release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the same
+  hand, kept until another tool is picked. With the focus in the **timeline**, Space plays it
+  instead.
 - **Pointer tools**: Select, Pan and Interact, one button in the canvas's tools with a caret
   beside it (the web's `PointerTools`, ADR 0024): the button shows the one in use, else the one
   last used, and the caret's menu picks another. Space held shows Pan in it while it pans.
@@ -1172,8 +1173,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`apps/web/src/animations/timeline.tsx`), drawn from an animation's run: on a Stage, its
   animation's, named after its page and what it is there ("Home · Press Buy"), a saved animation by
   its name; on the page canvas, the entrance of the page it plays while it has one, named after its
-  page. Play, steps of a frame or 100 ms, speed, loop, and a row per **track**, at its segment's
-  time, whose bar is moved for its delay (body) or its duration (end), dragged to the ruler's marks
+  page. Play (Space, while the focus is in it), steps of a frame or 100 ms, speed, loop, and a row
+  per **track**, at its segment's time, whose bar is moved for its delay (body) or its duration (end), dragged to the ruler's marks
   or by the arrow keys (`timeline-spans.ts`), a spring's settling a faint tail after it, and each
   repeated play a faint bar after it. A saved animation's timeline has a row per page change
   ("Home → Paid") and a marker per press on its ruler, moved the same way for the press's `after`.

@@ -1,16 +1,17 @@
 /**
  * The Animations place's timeline (ADR 0012), docked at the foot of the canvas: on a Stage, its
  * animation's (an entrance, a press from the press, an exit, or a saved animation across its
- * pages); on the page canvas, the entrance of the page the selection is in, when it has one. It is
- * drawn from the animation's run (design-document's `animation-run`): its clock and one row per
- * track, each at its segment's time, and a row per page change. Play, pause, a frame back or
- * forward (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a
- * drag on a bar moves its delay, and on its end its duration, on the ruler's marks (Alt off them).
- * A saved animation's presses are marked on the ruler, and a drag on one moves how long after the
- * part before it the press happens. A bar, its end and a press mark are focused too, and ← → move
- * them (`timeline-spans.ts`); each drag or key let go is one undo step. Each row selects its element
- * (a page change's, the element pressed), and its Solo, shown on the selected element's row, plays
- * that element alone, looped; otherwise every element of the animation plays.
+ * pages); on the page canvas, the entrance of the page the selection is in, when it has one. It
+ * is drawn from the animation's run (design-document's `animation-run`): its clock and one row
+ * per track, each at its segment's time, and a row per page change. Play and pause (Space, while
+ * the focus is in it), a frame back or forward (← →, Shift for 100 ms), the speed and the loop;
+ * a press or a drag on the ruler scrubs; a drag on a bar moves its delay, and on its end its
+ * duration, on the ruler's marks (Alt off them). A saved animation's presses are marked on the
+ * ruler, and a drag on one moves how long after the part before it the press happens. A bar, its
+ * end and a press mark are focused too, and ← → move them (`timeline-spans.ts`); each drag or
+ * key let go is one undo step. Each row selects its element (a page change's, the element
+ * pressed), and its Solo, shown on the selected element's row, plays that element alone, looped;
+ * otherwise every element of the animation plays.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
@@ -616,10 +617,19 @@ const RunTimeline = ({
     <section
       aria-label="Timeline"
       className="pointer-events-auto flex max-h-64 flex-col overflow-hidden rounded-lg border bg-sidebar shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-space-plays
       onKeyDown={(e) => {
+        // A key of the speed's menu, which opens elsewhere in the page, is the menu's.
+        if (!e.currentTarget.contains(e.target as Element)) {
+          return;
+        }
         const s = useAnimations.getState();
-        if (e.key === " ") {
-          toggle();
+        // By its place, as the pan reads it: ⌥ Space types another character on a Mac.
+        if (e.code === "Space") {
+          // Held down, it plays or pauses once.
+          if (!e.repeat) {
+            toggle();
+          }
         } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           s.step(e.key === "ArrowLeft" ? -1 : 1, e.shiftKey, span);
         } else if (e.key === "Home") {
@@ -631,6 +641,15 @@ const RunTimeline = ({
         }
         e.preventDefault();
         e.stopPropagation();
+      }}
+      onKeyUp={(e) => {
+        // Some browsers click a focused button as Space is let go: here it played instead.
+        if (
+          e.code === "Space" &&
+          e.currentTarget.contains(e.target as Element)
+        ) {
+          e.preventDefault();
+        }
       }}
       onPointerMove={timeline.follow}
     >
