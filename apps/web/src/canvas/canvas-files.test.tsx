@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { Canvas } from "./canvas.tsx";
 
@@ -10,6 +10,12 @@ vi.mock(
   "../state/connection.ts",
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
+
+const addImages = vi.hoisted(() => vi.fn());
+vi.mock("./items.ts", async (original) => ({
+  ...(await original<typeof import("./items.ts")>()),
+  addImages,
+}));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -23,9 +29,22 @@ const AnotherBox = () => {
   );
 };
 
-it("takes pictures dragged from the desktop while a composer is open beside it", async () => {
+let root: Root;
+
+const canvas = () => document.querySelector("[data-canvas]");
+
+/** A drag event over the canvas that carries files, and what the canvas made of it. */
+const dragged = (type: string, files: readonly File[] = []) => {
+  const e = new DragEvent(type, { bubbles: true, cancelable: true });
+  const data = { dropEffect: "none", files, types: ["Files"] };
+  Object.defineProperty(e, "dataTransfer", { value: data });
+  canvas()?.dispatchEvent(e);
+  return data;
+};
+
+beforeEach(async () => {
   document.body.innerHTML = "<div></div>";
-  const root = createRoot(document.body.firstElementChild as HTMLElement);
+  root = createRoot(document.body.firstElementChild as HTMLElement);
   await act(async () => {
     root.render(
       <>
@@ -35,10 +54,25 @@ it("takes pictures dragged from the desktop while a composer is open beside it",
     );
     await Promise.resolve();
   });
-  const over = new DragEvent("dragover", { bubbles: true, cancelable: true });
-  const data = { dropEffect: "none", types: ["Files"] };
-  Object.defineProperty(over, "dataTransfer", { value: data });
-  document.querySelector("[data-canvas]")?.dispatchEvent(over);
-  expect(data.dropEffect).toBe("copy");
+});
+
+afterEach(() => {
   act(() => root.unmount());
+  addImages.mockClear();
+});
+
+it("takes the pictures dropped on it while a composer is open beside it", () => {
+  const picture = new File(["x"], "shot.png", { type: "image/png" });
+  dragged("dragover", [picture]);
+  act(() => {
+    dragged("drop", [picture]);
+  });
+  expect(addImages).toHaveBeenCalledExactlyOnceWith(
+    [picture],
+    expect.anything()
+  );
+});
+
+it("takes pictures dragged from the desktop while a composer is open beside it", () => {
+  expect(dragged("dragover").dropEffect).toBe("copy");
 });

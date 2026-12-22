@@ -8,16 +8,9 @@ import type {
 } from "@ultrapaint/contracts/variations";
 import type { RefObject } from "react";
 import type { StartFrom } from "../lib/ask-variations.ts";
-import { OptionSelect } from "./ui/select.tsx";
+import { OptionSelect, type SelectOption } from "./ui/select.tsx";
 
-/** Where to start or what to keep, and the line of what it does. */
-interface Start<T extends string> {
-  readonly description: string;
-  readonly label: string;
-  readonly value: T;
-}
-
-const DISTANCES: readonly Start<VariationDistance>[] = [
+const DISTANCES: readonly (SelectOption & { value: VariationDistance })[] = [
   {
     description: "Each take changes what should vary",
     label: "This design",
@@ -35,7 +28,7 @@ const DISTANCES: readonly Start<VariationDistance>[] = [
   },
 ];
 
-const KEEPS: readonly Start<VariationKeep>[] = [
+const KEEPS: readonly (SelectOption & { value: VariationKeep })[] = [
   {
     description: "Its colours, type, spacing and components",
     label: "Design system",
