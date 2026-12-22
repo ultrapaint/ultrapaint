@@ -28,6 +28,11 @@ import { Kbd } from "@/components/ui/kbd";
 import { ringOffButtonClass } from "@/components/ui/looks";
 import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import {
+  Toolbar,
+  ToolbarInput,
+  ToolbarSeparator,
+} from "@/components/ui/toolbar";
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -71,6 +76,8 @@ import {
   usePresented,
 } from "./presentation-motion.ts";
 import { PreviewSurface } from "./preview-surface.tsx";
+import { ToolButton } from "./tool-button.tsx";
+import { BAR_BUTTON } from "./tool-style.ts";
 
 /** Room kept free around the page for Close presentation at the top and the bar at the bottom. */
 const inset = { bottom: 72, side: 32, top: 64 };
@@ -572,9 +579,10 @@ const AddressField = () => {
       className="group/address mx-1 flex h-8 w-64 min-w-0 shrink items-center gap-1.5 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover"
       onSubmit={go}
     >
-      <input
+      <ToolbarInput
         aria-label="URL"
-        className="min-w-0 flex-1 bg-transparent font-body-small outline-none placeholder:text-muted-foreground"
+        // The form around it is its box, which draws its fill, its edge and its ring.
+        className="h-full w-auto flex-1 rounded-none border-0 bg-transparent p-0 font-body-small focus-visible:ring-0"
         onBlur={() => setDraft(null)}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={(e) => e.currentTarget.select()}
@@ -616,7 +624,10 @@ const DeviceSwitch = () => {
               render={
                 <Toggle
                   aria-label={d.label}
-                  className="size-8 rounded-lg text-muted-foreground data-pressed:bg-accent data-pressed:text-foreground"
+                  className={cn(
+                    BAR_BUTTON,
+                    "rounded-lg text-muted-foreground data-pressed:bg-accent data-pressed:text-foreground"
+                  )}
                   value={d.value}
                 >
                   <Icon />
@@ -635,7 +646,7 @@ const DeviceSwitch = () => {
 };
 
 const BarDivider = () => (
-  <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-foreground/15" />
+  <ToolbarSeparator className="bg-foreground/15 data-[orientation=vertical]:h-5" />
 );
 
 /**
@@ -649,51 +660,39 @@ const PresentationControls = () => {
   const commenting = useEditor((s) => s.mode === "comment");
 
   return (
-    <div
+    <Toolbar
       aria-label="Presentation"
-      className="floating pointer-events-auto flex min-w-0 items-center gap-0.5 p-1"
-      role="toolbar"
+      className="floating pointer-events-auto min-w-0 gap-0.5 p-1"
     >
-      <IconButton
-        className="size-8 rounded-lg"
-        onClick={back}
-        side="top"
-        tooltip="Back"
-      >
+      <ToolButton className={BAR_BUTTON} onClick={back} tooltip="Back">
         <ArrowLeft />
-      </IconButton>
-      <IconButton
-        className="size-8 rounded-lg"
-        onClick={forward}
-        side="top"
-        tooltip="Forward"
-      >
+      </ToolButton>
+      <ToolButton className={BAR_BUTTON} onClick={forward} tooltip="Forward">
         <ArrowRight />
-      </IconButton>
-      <IconButton
-        className="size-8 rounded-lg"
+      </ToolButton>
+      <ToolButton
+        className={BAR_BUTTON}
         disabled={canvas === null}
         onClick={reload}
-        side="top"
         tooltip="Restart"
       >
         <RotateCw />
-      </IconButton>
+      </ToolButton>
       <AddressField />
       <BarDivider />
       <DeviceSwitch />
       <BarDivider />
       <HotspotsToggle />
-      <IconButton
+      <ToolButton
         aria-pressed={commenting}
         className={cn(
           ringOffButtonClass,
-          "size-8 rounded-lg aria-pressed:bg-brand aria-pressed:text-brand-foreground aria-pressed:hover:bg-brand/90"
+          BAR_BUTTON,
+          "aria-pressed:bg-brand aria-pressed:text-brand-foreground aria-pressed:hover:bg-brand/90"
         )}
         disabled={canvas === null}
         label="Comment"
         onClick={toggleCommenting}
-        side="top"
         tooltip={
           <>
             {commenting ? "Stop commenting" : "Comment"} <Kbd>C</Kbd>
@@ -701,7 +700,7 @@ const PresentationControls = () => {
         }
       >
         <MessageCircle />
-      </IconButton>
-    </div>
+      </ToolButton>
+    </Toolbar>
   );
 };

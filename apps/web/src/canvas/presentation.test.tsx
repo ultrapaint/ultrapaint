@@ -8,6 +8,10 @@ import type {
   Preview,
   RenderRequest,
 } from "@ultrapaint/preview-core/preview";
+import {
+  pressKey,
+  settled,
+} from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +21,8 @@ import { followHistory, goTo } from "../state/location.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { pressEnter } from "../testing/press-enter.ts";
+import { typed } from "../testing/typed.ts";
 import { changeFrameOf, frameIdOf, Presentation } from "./presentation.tsx";
 import { usePresented } from "./presentation-motion.ts";
 
@@ -525,5 +531,60 @@ describe("the presentation's motion", () => {
     expect(useEditor.getState().route).toBe("/about");
     await wait(1000);
     expect(usePresented.getState().page).toBe(ABOUT);
+  });
+});
+
+describe("the presentation's bar from the keyboard", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+  });
+
+  const bar = () =>
+    document.querySelector<HTMLElement>(
+      '[role="toolbar"][aria-label="Presentation"]'
+    );
+  const focused = () => document.activeElement?.getAttribute("aria-label");
+
+  it("is one stop of Tab, the arrows going through it by way of the address", async () => {
+    present();
+    await settled();
+    const stops = [
+      ...(bar()?.querySelectorAll<HTMLElement>("button, input") ?? []),
+    ].filter((control) => control.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    act(() => stops[0]?.focus());
+    const walked = [focused()];
+    for (let i = 0; i < 8; i += 1) {
+      // The arrows leave a field from the end of its text.
+      if (document.activeElement instanceof HTMLInputElement) {
+        const { length } = document.activeElement.value;
+        document.activeElement.setSelectionRange(length, length);
+      }
+      // biome-ignore lint/performance/noAwaitInLoops: each press starts where the one before it left the focus.
+      await pressKey("ArrowRight");
+      walked.push(focused());
+    }
+    expect(walked).toEqual([
+      "Back",
+      "Forward",
+      "Restart",
+      "URL",
+      "Mobile",
+      "Tablet",
+      "Desktop",
+      "Show hotspots",
+      "Comment",
+    ]);
+  });
+
+  it("follows the route typed in its address on Enter", async () => {
+    present();
+    await settled();
+    const address = bar()?.querySelector("input") as HTMLInputElement;
+    act(() => address.focus());
+    act(() => typed(address, "/about"));
+    await pressEnter();
+    expect(useEditor.getState().route).toBe("/about");
   });
 });

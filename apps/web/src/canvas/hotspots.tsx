@@ -3,10 +3,12 @@ import { linkedNodeIds } from "@ultrapaint/shared/link";
 import { MousePointerClick } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { IconButton } from "../components/icon-button.tsx";
+import { cn } from "@/lib/cn";
 import { linkedNodesOf } from "../lib/links.ts";
 import { useDocuments } from "../state/documents.ts";
 import { frameOf } from "./editor-frame.ts";
+import { ToolButton } from "./tool-button.tsx";
+import { BAR_BUTTON } from "./tool-style.ts";
 
 const SHOWN_KEY = "ultrapaint:hotspots";
 /** How long the hotspots stay up after a press that led nowhere. */
@@ -115,15 +117,17 @@ export const HotspotLayer = ({
 export const HotspotsToggle = () => {
   const shown = useHotspots((s) => s.shown);
   return (
-    <IconButton
+    <ToolButton
       aria-pressed={shown}
-      className="size-8 rounded-lg aria-pressed:bg-accent aria-pressed:text-foreground"
+      className={cn(
+        BAR_BUTTON,
+        "aria-pressed:bg-accent aria-pressed:text-foreground"
+      )}
       label="Show hotspots"
       onClick={() => useHotspots.getState().toggle()}
-      side="top"
       tooltip={shown ? "Hide hotspots" : "Show hotspots"}
     >
       <MousePointerClick />
-    </IconButton>
+    </ToolButton>
   );
 };
