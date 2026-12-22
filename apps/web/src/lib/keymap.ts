@@ -1,10 +1,10 @@
 /**
  * The editor's key handler, made from the command list's bindings: a key pressed is matched
  * against the chords of the scopes it reaches, and the command it is runs by its own `run`, the
- * one the palette calls. The window has one listener, for `always`, `editor` and `canvas`; what
- * has the focus and keys of its own (a row of the Layers panel, a canvas in the list) hosts its scope with
- * `scopeKeyDown`, whose keys go first and stop there. A key a command declines (⌘D with nothing
- * selected) is left to the browser.
+ * one the palette calls. The window has one listener that runs them, for `always`, `editor` and
+ * `canvas`; what has the focus and keys of its own (a row of the Layers panel, a canvas in the
+ * list) hosts its scope with `scopeKeyDown`, whose keys go first and stop there. A key a command
+ * declines (⌘D with nothing selected) is left to the browser.
  */
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect } from "react";
 import { useEditor } from "../state/editor.ts";
@@ -58,12 +58,25 @@ export const bindingFor = <B extends Chorded>(
   );
 
 /**
+ * Whether the key now down was pressed while a dialog, a menu or a list was open. The key may close
+ * it, which is then gone before the window's turn, and at each repeat of the key held: an Escape
+ * that closed a list is not also a step back.
+ */
+let pressedInOverlay = false;
+
+const onKeyArrives = (e: KeyboardEvent) => {
+  if (!e.repeat) {
+    pressedInOverlay = overlayOpen();
+  }
+};
+
+/**
  * The window's scopes a key reaches now: none while a dialog, a menu or the settings are open
  * (a dialog over the editor: nothing under it is to be acted on); in a text
  * field, only what nothing is typed with; else the editor's, and the canvas's on the canvas.
  */
 const windowScopes = (e: Event): readonly WindowScope[] => {
-  if (overlayOpen() || useProject.getState().settingsOpen) {
+  if (pressedInOverlay || overlayOpen() || useProject.getState().settingsOpen) {
     return [];
   }
   if (isTyping(e)) {
@@ -164,10 +177,12 @@ export const useKeymap = () => {
     const onKey = (e: KeyboardEvent) => {
       pressWindowKey(e);
     };
+    window.addEventListener("keydown", onKeyArrives, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("focusin", onFocusIn, true);
     window.addEventListener("pointerdown", onPointerDown, true);
     return () => {
+      window.removeEventListener("keydown", onKeyArrives, true);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("pointerdown", onPointerDown, true);

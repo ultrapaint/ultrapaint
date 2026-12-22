@@ -87,7 +87,7 @@ the arrows that walk the selection are fixed: the browser turns the first into c
 the arrows' command reads which one was pressed.
 
 The window has one key listener for them, the editor's own (`apps/web/src/lib/keymap.ts`), and a
-dialog, a menu or a list that is open pauses it until it closes. ui-sdk's shortcut registry does not
-take its place: it keeps from the browser a key whose command declined it, never runs the canvas's
-command for Enter pressed on a button the pointer left focused, and runs nothing for a tool's letter
-pressed on a Layers row.
+dialog, a menu or a list that is open pauses it until it closes; the key that closes one does nothing
+else. ui-sdk's shortcut registry does not take its place: it keeps from the browser a key whose
+command declined it, never runs the canvas's command for Enter pressed on a button the pointer left
+focused, and runs nothing for a tool's letter pressed on a Layers row.
