@@ -15,6 +15,7 @@ import {
   Console,
   Effect,
   FileSystem,
+  Logger,
   Option,
   Path,
   Predicate,
@@ -124,6 +125,18 @@ const stop = (message: string) =>
       process.exitCode = 2;
     })
   );
+
+/**
+ * Ends the process with the exit code set, once its output is written. A server started for the
+ * check holds this process open through its pipes; ending the process closes them, and that
+ * server stops unless an editor is connected.
+ */
+const end = Effect.andThen(
+  Effect.callback<void>((resume) => {
+    process.stdout.write("", () => resume(Effect.void));
+  }),
+  Effect.sync(() => process.exit())
+);
 
 const NO_PROJECT =
   "No Ultrapaint project here: run it in the project's folder, or give an editor link (Copy link) to one of its pages.";
@@ -244,8 +257,12 @@ export const checkCommand = Command.make(
     },
     Effect.catchTags({
       CheckUnanswered: (error) => stop(error.message),
+      PlatformError: (error) => stop(error.message),
       RelayUnreachable: (error) => stop(error.message),
-    })
+    }),
+    // Stdout is the report's: the logs go to stderr.
+    Effect.provideService(Logger.LogToStderr, true),
+    Effect.andThen(end)
   )
 ).pipe(
   Command.withDescription(
