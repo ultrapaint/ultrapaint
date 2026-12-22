@@ -21,7 +21,8 @@ The editor owns `colors`, `rounded`, `spacing`, `typography` and `components`, a
 when the design system changes. `name`, `description`, `omitted`, unknown keys and the body are the
 authors'; the editor only renames a `{colors.primary}` reference with its token. The front matter
 holds the default theme's values and a text style's own settings; the body says how other themes
-differ and how a style steps.
+differ and how a style steps. An empty document is left empty: many editors save by emptying the
+file and then filling it, and the values written in between would be all that is left.
 
 A change to the document is a side compared with the design system against the `designMd`
 baseline, matched first as Figma's tokens are (ADR 0013); text styles, built from several tokens,
