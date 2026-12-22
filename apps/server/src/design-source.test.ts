@@ -285,6 +285,11 @@ describe("the design as the source, and its link to the code (ADR 0013–0030)",
         assert.include(task, "Only signed-in users see the greeting");
         assert.include(task, "home@empty.page.json");
         assert.include(task, 'call handoff with action "mark"');
+        // A component the application has none for goes on its own library, or on ui-sdk.
+        assert.include(
+          task.replaceAll(/\s+/g, " "),
+          "write one on the library its other components use, or on ui-sdk (@ui-sdk/react"
+        );
 
         assert.include(
           yield* handoff({

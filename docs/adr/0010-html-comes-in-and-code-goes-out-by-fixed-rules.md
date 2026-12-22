@@ -41,7 +41,9 @@ component's instance is the markup its own view renders at rest: the server rend
 (`restingDeclarations`). `code.write` is the one place code is written for any client, and takes
 `format: "tsx" | "html"`. The Code tab shows the selected node through it as JSX: the reference
 translation of the rules agents are told (`codeRules`), for reading a design as code, never written
-to the repository; the rules and the translation change together.
+to the repository; the rules and the translation change together. The components it names are the
+application's own: on whatever library they are written with, and on ui-sdk where Ultrapaint starts
+the application or its first component (ADR 0015).
 
 The costs: the server depends on `react` and `react-dom` and its bundle carries ui-sdk. At rest
 means what the canvas shows before anything happens, so an overlay is its trigger alone and hover,

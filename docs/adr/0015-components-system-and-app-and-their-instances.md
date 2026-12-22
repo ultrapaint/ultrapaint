@@ -184,8 +184,9 @@ for it; `get_component` returns it so an agent reads it before placing. Agents w
 ## Implementing writes the design onto the application's own components
 
 `/implement` on a system component applies its look to the application's component in whatever
-library it uses, created on Base UI where there is none, giving variant props the members the file
-adds and keeping a removed member while code uses it. On an app component it writes an
+library it uses, created on ui-sdk where there is none, giving variant props the members the file
+adds and keeping a removed member while code uses it. An application with a library of its own gets
+no second one. On an app component it writes an
 application component with a prop per property and children or a named prop per slot; each field
 some instance overrides becomes a prop too, so a component can gain props in code its file never
 declared (ADR 0017).

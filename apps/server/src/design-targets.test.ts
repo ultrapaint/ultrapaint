@@ -719,6 +719,31 @@ describe("a system component's own variant members, changed through handoff (ADR
     );
 
     it.effect(
+      "has /implement write on the library the application has, and on ui-sdk only where it has none",
+      () =>
+        Effect.gen(function* () {
+          yield* handoff({
+            action: "change",
+            change: { axis: "shape", member: "pill", op: "addMember" },
+            target: "component:Badge",
+          });
+          const task = (yield* implementTask("Badge")).replaceAll("\n", " ");
+          assert.include(
+            task,
+            "whatever library it is written with (Base UI, Radix, shadcn, MUI…)"
+          );
+          assert.include(
+            task.replaceAll(/\s+/g, " "),
+            "create it on the library its other components use, or on ui-sdk (@ui-sdk/react and @ui-sdk/core, with @ui-sdk/core/layer.css imported first in the stylesheet) when the application has no library of its own; never add a second one."
+          );
+          // The states ui-sdk marks on the parts it draws, beside the other libraries'.
+          for (const state of ["data-selected:", "data-disabled:"]) {
+            assert.include(task, state);
+          }
+        })
+    );
+
+    it.effect(
       "refuses a member that cannot be taken out, naming the ones it offers",
       () =>
         Effect.gen(function* () {
