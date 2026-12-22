@@ -40,6 +40,7 @@ import {
   TriggerMenuStatus,
 } from "@/components/ui/trigger-menu";
 import { composerText } from "../components/composer-style.ts";
+import { takingPictures } from "../components/file-drop.tsx";
 import { useDesignSystemChips, useSelectedChip } from "../lib/add-to-chat.ts";
 import {
   COMMAND,
@@ -264,6 +265,7 @@ export const PromptText = ({
   chips,
   commands,
   controller,
+  onFiles,
   onKeyDown,
   placeholder,
   prompt: { known, onValueChange, value },
@@ -271,6 +273,8 @@ export const PromptText = ({
   chips: readonly Chip[];
   commands: readonly SlashCommand[];
   controller: TokenInputController;
+  /** Attaches the pictures pasted. */
+  onFiles: (files: File[]) => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
   placeholder: string;
   prompt: ReturnType<typeof usePromptValue>;
@@ -334,6 +338,7 @@ export const PromptText = ({
           aria-label="Prompt"
           className={composerText}
           onKeyDown={onKeyDown}
+          onPasteCapture={takingPictures(onFiles)}
           placeholder={placeholder}
           variant="plain"
         />

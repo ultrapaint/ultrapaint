@@ -23,7 +23,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ColorPick } from "../components/color-pick.tsx";
-import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
+import {
+  FileDropBox,
+  takingPictures,
+  useFilePicker,
+} from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { Segmented } from "../components/segmented.tsx";
@@ -241,6 +245,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
               send();
             }
           }}
+          onPasteCapture={takingPictures(add)}
           placeholder="Like example.com, but warmer"
           value={text}
         />

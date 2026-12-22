@@ -49,6 +49,10 @@ export interface Attached<C extends Carried = ImageChip | TextChip> {
   readonly refused: readonly string[];
 }
 
+/** The image files a paste carries; none for a paste of text alone. */
+export const pastedImages = (data: DataTransfer): File[] =>
+  [...data.files].filter((file) => file.type.startsWith("image/"));
+
 /**
  * Files dropped, with the folders among them told apart: a folder comes as every file in it, and
  * is refused as the one thing it is.

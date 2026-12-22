@@ -6,13 +6,13 @@
  */
 
 import { Upload } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ClipboardEvent, type ComponentProps, useState } from "react";
 import {
   createFileInputController,
   FileInput,
   FileInputBox,
 } from "@/components/ui/file-input";
-import { takenApart, tellRefused } from "../lib/attach-files.ts";
+import { pastedImages, takenApart, tellRefused } from "../lib/attach-files.ts";
 import { IconButton } from "./icon-button.tsx";
 
 /** Nothing is held: what comes is handed on, and the same file can come again. */
@@ -58,6 +58,20 @@ export const FileDropBox = ({
     </FileInput>
   );
 };
+
+/**
+ * What a prompt in a `FileDropBox` does with a paste, before the box and the prompt hear it: a
+ * picture is attached, whatever text was copied with it, which the box would leave to be pasted.
+ */
+export const takingPictures =
+  (onFiles: (files: File[]) => void) => (e: ClipboardEvent) => {
+    const pictures = pastedImages(e.clipboardData);
+    if (pictures.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      onFiles(pictures);
+    }
+  };
 
 /** A button that opens the system's file picker for one picture, and hands it on. */
 export const UploadImage = ({

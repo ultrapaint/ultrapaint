@@ -286,6 +286,29 @@ describe("a command picked in the prompt", () => {
 });
 
 describe("the prompt's text", () => {
+  it("takes a picture pasted as an attachment, and leaves out the text copied with it", async () => {
+    const picture = new File(["a"], "image.png", { type: "image/png" });
+    const paste = new ClipboardEvent("paste", {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        files: [picture],
+        getData: () => "Total 42",
+        items: [],
+        types: ["Files", "text/html", "text/plain"],
+      },
+    });
+    act(() => {
+      prompt()?.dispatchEvent(paste);
+    });
+    await settled();
+    expect(paste.defaultPrevented).toBe(true);
+    expect(draft()).toBe("");
+    await vi.waitFor(() => expect(attached()).toEqual(["Pasted image"]));
+  });
+
   it("draws an attachment that the text does not name over it", async () => {
     const chip: Chip = pageChip(home);
     act(() => useAttachments.setState({ byThread: { t1: [chip] } }));
