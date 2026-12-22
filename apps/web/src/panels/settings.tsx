@@ -30,7 +30,6 @@ import { Button, ButtonSpinner } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
@@ -64,6 +63,10 @@ import {
 } from "./settings-agents.tsx";
 import { AppearanceSection } from "./settings-appearance.tsx";
 import { CanvasSection } from "./settings-canvas.tsx";
+import {
+  CompanionRows,
+  type CompanionSetting,
+} from "./settings-companions.tsx";
 import { FoldersGroup } from "./settings-folders.tsx";
 import { GeneralSection } from "./settings-general.tsx";
 import { Group, PathList, Row, RowMessage, Status } from "./settings-group.tsx";
@@ -504,7 +507,7 @@ type ChangedAt =
   | "detect"
   | "icon"
   | "name"
-  | "pagePngs"
+  | CompanionSetting
   | "review"
   | "skills"
   | "stylesheets";
@@ -1261,21 +1264,11 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
             <MoveDesignsAction shown={saved !== null} />
           </div>
         </Row>
-        <Row
-          description="Beside each design, so pull requests show image diffs."
-          htmlFor="settings-page-pngs"
-          message={messageAt("pagePngs")}
-          setting="page-pngs"
-          title="Save a PNG of every design"
-        >
-          <Switch
-            checked={draft.pagePngs === true}
-            id="settings-page-pngs"
-            onCheckedChange={(on) =>
-              change({ pagePngs: on || undefined }, "pagePngs", "now")
-            }
-          />
-        </Row>
+        <CompanionRows
+          draft={draft}
+          message={messageAt}
+          onChange={(key, on) => change({ [key]: on || undefined }, key, "now")}
+        />
       </Group>
       <CodeGroup
         action={

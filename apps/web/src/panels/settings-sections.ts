@@ -280,6 +280,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: "Save a PNG of every design",
   },
   {
+    id: "page-briefs",
+    section: "sources",
+    terms: "brief markdown agents outside handoff",
+    title: "Save a brief of every design",
+  },
+  {
     id: "code",
     section: "sources",
     terms: "code repository application package.json app monorepo",
