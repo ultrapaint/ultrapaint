@@ -2,7 +2,7 @@
 import "../testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Markdown } from "./markdown.tsx";
 
 (
@@ -12,6 +12,12 @@ import { Markdown } from "./markdown.tsx";
 const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
+
+// Drawn from a module loaded apart: there before a test waits for what it draws, however long a
+// busy machine takes to load it.
+beforeAll(async () => {
+  await import("./markdown-render.tsx");
+});
 
 afterEach(() => {
   act(() => root.render(null));
