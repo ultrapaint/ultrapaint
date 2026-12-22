@@ -1173,11 +1173,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   animation's, named after its page and what it is there ("Home · Press Buy"), a saved animation by
   its name; on the page canvas, the entrance of the page it plays while it has one, named after its
   page. Play, steps of a frame or 100 ms, speed, loop, and a row per **track**, at its segment's
-  time, whose bar is dragged for its delay (body) or its duration (end), a spring's settling a faint
-  tail after it, and each repeated play a faint bar after it. A saved animation's timeline has a row
-  per page change ("Home → Paid") and a marker per press on its ruler, dragged for the press's
-  `after`. Its one **clock** (`apps/web/src/state/animations.ts`) is a time in ms of the run that
-  each frame's own elements are drawn at, as inline styles (`apps/web/src/animations/player.ts`,
+  time, whose bar is moved for its delay (body) or its duration (end), dragged to the ruler's marks
+  or by the arrow keys (`timeline-spans.ts`), a spring's settling a faint tail after it, and each
+  repeated play a faint bar after it. A saved animation's timeline has a row per page change
+  ("Home → Paid") and a marker per press on its ruler, moved the same way for the press's `after`.
+  Its one **clock** (`apps/web/src/state/animations.ts`) is a time in ms of the run that each
+  frame's own elements are drawn at, as inline styles (`apps/web/src/animations/player.ts`,
   `playRun`, ADR 0012).
 - **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
   on the selected element's row (`useAnimations`'s `setSolo`).

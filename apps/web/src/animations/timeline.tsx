@@ -5,18 +5,18 @@
  * drawn from the animation's run (design-document's `animation-run`): its clock and one row per
  * track, each at its segment's time, and a row per page change. Play, pause, a frame back or
  * forward (← →, Shift for 100 ms), the speed and the loop; a press or a drag on the ruler scrubs; a
- * drag on a bar moves its delay, and on its end its duration, one undo step when let go. A saved
- * animation's presses are marked on the ruler, and a drag on one moves how long after the part
- * before it the press happens. Each row selects its element (a page change's, the element pressed),
- * and its Solo, shown on the selected element's row, plays that element alone, looped; otherwise
- * every element of the animation plays.
+ * drag on a bar moves its delay, and on its end its duration, on the ruler's marks (Alt off them).
+ * A saved animation's presses are marked on the ruler, and a drag on one moves how long after the
+ * part before it the press happens. A bar, its end and a press mark are focused too, and ← → move
+ * them (`timeline-spans.ts`); each drag or key let go is one undo step. Each row selects its element
+ * (a page change's, the element pressed), and its Solo, shown on the selected element's row, plays
+ * that element alone, looped; otherwise every element of the animation plays.
  */
 import type { Animation } from "@ultrapaint/contracts/animation";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
   arrivalOf,
-  durationOf,
   repeatOf,
   type Track,
   withAnimationAt,
@@ -41,7 +41,16 @@ import {
   StepForward,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import { ringOffClass } from "@/components/ui/looks";
 import { cn } from "@/lib/cn";
 import { frameOf as editorFrameOf } from "../canvas/editor-frame.ts";
 import { CutText } from "../components/cut-text.tsx";
@@ -68,6 +77,15 @@ import { select } from "../state/selection.ts";
 import { animationLabel, pageOfFrame, useAnimationsFrame } from "./items.ts";
 import { framesOfRun, type Playing, playRun } from "./player.ts";
 import { stageFramesOf } from "./stage.tsx";
+import {
+  type Edge,
+  type Moved,
+  type TimelineSpan,
+  type TimelineSpans,
+  TRACK,
+  timeOf,
+  useTimelineSpans,
+} from "./timeline-spans.ts";
 
 /** What the frame draws, while it is a page. */
 export const usePageOf = (frame: string | null): DesignNode | null => {
@@ -243,49 +261,107 @@ const playsAfter = (
 /** A ruler's mark: the unit said once, on the first. */
 const tickLabel = (ms: number) => (ms === 0 ? formatMs(ms) : String(ms));
 
-/** A bar's drag: which edge, from where, and what it reads now. */
-interface BarDrag {
-  /** The frame its element is drawn in. */
-  readonly frame: string;
-  readonly id: string;
-  /** Which of the element's animations. */
-  readonly index: number;
-  readonly kind: "delay" | "duration";
-  /** Its segment's place in the run. */
-  readonly seg: number;
-  readonly start: number;
-  readonly value: number;
-  readonly x: number;
-}
+/** A bar's name: its segment, its element, and which of the element's animations it is. */
+const barId = (seg: number, { id, index }: Track) => `${seg}:${id}:${index}`;
 
-const withDrag = (animation: Animation, drag: BarDrag): Animation => {
-  if (drag.kind === "delay") {
-    return { ...animation, delay: drag.value };
-  }
+/** A track's bar, as a span of the run: from its delay to where it arrives. */
+const barSpan = (
+  seg: number,
+  { start: base }: PageSegment,
+  track: Track
+): TimelineSpan => {
+  const start = base + track.start;
   return {
-    ...animation,
-    transition: { ...animation.transition, duration: drag.value },
+    base,
+    end: start + arrivalOf(track.animation.transition),
+    id: barId(seg, track),
+    start,
+    track: TRACK,
   };
 };
+
+const pressId = (index: number) => `press:${index}`;
+
+/** A press's mark, as a span of the run without length, counted from the end of the part before. */
+const pressSpan = ({ after, at, index }: PressMark): TimelineSpan => ({
+  base: at - after,
+  end: at,
+  id: pressId(index),
+  start: at,
+  track: TRACK,
+});
+/** Every span of a run: its bars, and the presses of a saved animation. */
+const spansOf = (run: Run): TimelineSpan[] => [
+  ...run.segments.flatMap((segment, seg) =>
+    segment.kind === "page"
+      ? segment.tracks.map((track) => barSpan(seg, segment, track))
+      : []
+  ),
+  ...(run.animation.kind === "saved" ? run.presses.map(pressSpan) : []),
+];
+
+/** An animation with what its bar's edge sets: its delay, or its duration. */
+const withEdge = (animation: Animation, edge: Edge, ms: number): Animation =>
+  edge === "start"
+    ? { ...animation, delay: ms }
+    : { ...animation, transition: { ...animation.transition, duration: ms } };
+
+/** How many times the lane's length a drag is followed for, past its end. */
+const REACH = 10;
+
+/**
+ * What makes a bar, its end or a press mark a slider of the milliseconds it sets, `max` the ruler's
+ * end: its keys, and the ring it has while it is focused, clear of its own fill.
+ */
+const sliderProps = (
+  timeline: TimelineSpans,
+  {
+    edge,
+    id,
+    label,
+    max,
+    ms,
+    said = formatMs(ms),
+  }: {
+    edge: Edge;
+    id: string;
+    label: string;
+    max: number;
+    ms: number;
+    /** The time in words, when it is not only a time. */
+    said?: string;
+  }
+) => ({
+  "aria-label": label,
+  "aria-valuemax": Math.round(Math.max(max, ms)),
+  "aria-valuemin": 0,
+  "aria-valuenow": Math.round(ms),
+  "aria-valuetext": said,
+  onBlur: timeline.release,
+  onKeyDown: (e: KeyboardEvent) => timeline.key(e, id, edge),
+  onKeyUp: timeline.release,
+  role: "slider",
+  tabIndex: 0,
+});
 
 /** The room a drag's value takes after its bar, in px. */
 const DRAG_LABEL_ROOM = 130;
 
-/** What a bar's drag sets, read while it is set: after the bar's end. */
+/** What moving a bar sets, read while it is set: after the bar's end. */
 const DragValue = ({
-  drag,
+  moved,
   from,
   to,
   width,
 }: {
-  drag: BarDrag | null;
+  moved: Moved | null;
   /** The bar's start and end, in px along the lane. */
   from: number;
   to: number;
   /** The lane's width: a label with no room after the bar goes before it. */
   width: number;
 }) =>
-  drag ? (
+  moved ? (
     <span
       className="pointer-events-none absolute top-1.5 flex h-4 items-center whitespace-nowrap font-body-small text-foreground tabular-nums"
       style={
@@ -294,7 +370,8 @@ const DragValue = ({
           : { left: to + 6 }
       }
     >
-      {drag.kind === "delay" ? "Delay" : "Duration"} {formatMs(drag.value)}
+      {moved.edge === "start" ? "Delay" : "Duration"}{" "}
+      {formatMs(timeOf(moved.span, moved.edge))}
     </span>
   ) : null;
 
@@ -462,7 +539,6 @@ const RunTimeline = ({
   const perMs = Math.max(width, 1) / total;
   const tick = tickOf(perMs);
 
-  const [drag, setDrag] = useState<BarDrag | null>(null);
   const scrubbing = useRef<boolean>(false);
   const saved = run.animation.kind === "saved" ? run.animation.id : null;
 
@@ -482,34 +558,48 @@ const RunTimeline = ({
     }
   };
 
-  const commitDrag = (d: BarDrag) => {
-    const row = rows.find(
-      (r) => r.seg === d.seg && r.track.id === d.id && r.track.index === d.index
-    );
-    const page = row ? rootOf(row.segment.page) : null;
-    const node = page ? findNode(page, d.id) : null;
-    if (!(row && node)) {
+  /** The track a bar is of, by the bar's id. */
+  const rowOf = (id: string) => rows.find((r) => barId(r.seg, r.track) === id);
+  const write = async (at: TimelineSpan, edge: Edge) => {
+    const ms = timeOf(at, edge);
+    const press = run.presses.find((p) => pressId(p.index) === at.id);
+    if (press && saved !== null) {
+      setSavedPressAfter(saved, press.index, ms);
       return;
     }
-    const { track } = row;
-    const before =
-      d.kind === "delay"
-        ? (track.animation.delay ?? 0)
-        : durationOf(track.animation.transition);
-    if (d.value !== before) {
-      updateSelection(
+    const row = rowOf(at.id);
+    const page = row ? rootOf(row.segment.page) : null;
+    const node = row && page ? findNode(page, row.track.id) : null;
+    if (row && node) {
+      const { animation, id, index } = row.track;
+      await updateSelection(
         {
           animation: withAnimationAt(
             node.animation,
-            d.index,
-            withDrag(track.animation, d)
+            index,
+            withEdge(animation, edge, ms)
           ) as unknown as JsonValue,
         },
-        d.kind === "delay" ? "Change delay" : "Change duration",
-        { frame: d.frame, nodeId: d.id }
+        edge === "start" ? "Change delay" : "Change duration",
+        { frame: row.frame, nodeId: id }
       );
     }
   };
+  const spans = useMemo(() => spansOf(run), [run]);
+  const { moved, timeline, trackRef } = useTimelineSpans({
+    label: (at, edge) => {
+      const press = run.presses.find((p) => pressId(p.index) === at.id);
+      const ms = timeOf(at, edge);
+      return press
+        ? `${pressLabel(press, rootOf)}, ${pressTime(ms)}`
+        : `${rowOf(at.id)?.track.name}, ${edge === "start" ? "delay" : "duration"} ${formatMs(ms)}`;
+    },
+    marks: tick,
+    max: total * REACH,
+    spans,
+    write,
+  });
+  const movedOf = (id: string) => (moved?.span.id === id ? moved : null);
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys its buttons name, from its slider or a button of it
@@ -532,6 +622,7 @@ const RunTimeline = ({
         e.preventDefault();
         e.stopPropagation();
       }}
+      onPointerMove={timeline.follow}
     >
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
         {title === null ? null : (
@@ -678,34 +769,40 @@ const RunTimeline = ({
               );
             })}
           </div>
-          <div
-            aria-label="Time"
-            aria-valuemax={Math.round(span.end)}
-            aria-valuemin={Math.round(span.start)}
-            aria-valuenow={Math.round(time)}
-            aria-valuetext={formatMs(time)}
-            className="relative min-w-0 flex-1 cursor-col-resize border-l outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest("[data-bar]")) {
-                return;
-              }
-              scrubbing.current = true;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              seekAt(e.clientX);
-            }}
-            onPointerMove={(e) => {
-              if (scrubbing.current) {
+          <div className="relative min-w-0 flex-1 border-l" ref={lane}>
+            <div
+              aria-label="Time"
+              aria-valuemax={Math.round(span.end)}
+              aria-valuemin={Math.round(span.start)}
+              aria-valuenow={Math.round(time)}
+              aria-valuetext={formatMs(time)}
+              className="absolute inset-0 cursor-col-resize outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onPointerDown={(e) => {
+                scrubbing.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 seekAt(e.clientX);
-              }
-            }}
-            onPointerUp={() => {
-              scrubbing.current = false;
-            }}
-            ref={lane}
-            role="slider"
-            tabIndex={0}
-          >
-            <div className="sticky top-0 z-10 h-6 border-b bg-sidebar">
+              }}
+              onPointerMove={(e) => {
+                if (scrubbing.current) {
+                  seekAt(e.clientX);
+                }
+              }}
+              onPointerUp={() => {
+                scrubbing.current = false;
+              }}
+              role="slider"
+              tabIndex={0}
+            />
+            {/* What a drag is followed on: the ruler's time, and as far again as it may go. */}
+            <div className="pointer-events-none absolute inset-0 overflow-clip">
+              <div
+                className="h-full"
+                ref={trackRef}
+                style={{ width: width * REACH }}
+              />
+            </div>
+            {/* The ruler and the rows lie over the lane, which takes every press but on a span. */}
+            <div className="pointer-events-none sticky top-0 z-10 h-6 border-b bg-sidebar">
               {Array.from(
                 { length: Math.floor(total / tick) + 1 },
                 (_, i) => i * tick
@@ -723,12 +820,12 @@ const RunTimeline = ({
                 : run.presses.map((press) => (
                     <PressMarker
                       key={press.index}
-                      onMove={(after) =>
-                        setSavedPressAfter(saved, press.index, after)
-                      }
+                      label={pressLabel(press, rootOf)}
+                      max={total}
+                      moved={movedOf(pressId(press.index))}
                       perMs={perMs}
                       press={press}
-                      rootOf={rootOf}
+                      timeline={timeline}
                     />
                   ))}
             </div>
@@ -742,122 +839,18 @@ const RunTimeline = ({
                   />
                 );
               }
-              const t = r.track;
-              // The segment's start: its tracks' times are the segment's own.
-              const offset = r.segment.start;
-              const d =
-                drag?.seg === r.seg &&
-                drag.id === t.id &&
-                drag.index === t.index
-                  ? drag
-                  : null;
-              const start = d?.kind === "delay" ? d.value : t.start;
-              const designed = arrivalOf(t.animation.transition);
-              // A spring visibly arrives at its duration and settles after it: the bar is the
-              // duration, the faint tail the settling, which scales with it.
-              const arrive = d?.kind === "duration" ? d.value : designed;
-              const settle = t.play * (designed > 0 ? arrive / designed : 1);
-              const instant = t.animation.transition.type === "instant";
-              const { count, gap } = repeatOf(t.animation);
-              const again = playsAfter(
-                offset + start,
-                settle + gap,
-                count,
-                total,
-                perMs
-              );
               return (
-                <div
-                  className="relative h-7"
-                  key={`${r.seg}:${t.id}:${t.index}`}
-                >
-                  {again.map((at) => (
-                    <div
-                      className="pointer-events-none absolute top-1.5 h-4 rounded-sm bg-foreground/8 ring-1 ring-foreground/12"
-                      key={at}
-                      style={{
-                        left: at * perMs,
-                        width: Math.max(4, arrive * perMs),
-                      }}
-                    />
-                  ))}
-                  <DragValue
-                    drag={d}
-                    from={(offset + start) * perMs}
-                    to={(offset + start + arrive) * perMs}
-                    width={width}
-                  />
-                  {settle > arrive ? (
-                    <div
-                      className="pointer-events-none absolute top-2.5 h-2 rounded-r-sm bg-foreground/8"
-                      style={{
-                        left: (offset + start + arrive) * perMs,
-                        width: (settle - arrive) * perMs,
-                      }}
-                    />
-                  ) : null}
-                  <div
-                    className={cn(
-                      "absolute top-1.5 h-4 cursor-grab rounded-sm bg-foreground/15 ring-1 ring-foreground/25 active:cursor-grabbing",
-                      isSelected(r) && "bg-primary ring-primary",
-                      solo && t.id !== solo.id && "opacity-40"
-                    )}
-                    data-bar
-                    onPointerDown={(e) => {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      // The end's handle, a third of a short bar at most, so its body still moves.
-                      const box = e.currentTarget.getBoundingClientRect();
-                      const edge =
-                        !instant &&
-                        e.clientX > box.right - Math.min(8, box.width / 3);
-                      setDrag({
-                        frame: r.frame,
-                        id: t.id,
-                        index: t.index,
-                        kind: edge ? "duration" : "delay",
-                        seg: r.seg,
-                        start: edge
-                          ? durationOf(t.animation.transition)
-                          : t.start,
-                        value: edge
-                          ? durationOf(t.animation.transition)
-                          : t.start,
-                        x: e.clientX,
-                      });
-                      select({ frame: r.frame, nodeId: t.id });
-                    }}
-                    onPointerMove={(e) => {
-                      if (!d) {
-                        return;
-                      }
-                      const ms = (e.clientX - d.x) / perMs;
-                      const value = Math.max(
-                        0,
-                        Math.round((d.start + ms) / 10) * 10
-                      );
-                      setDrag({ ...d, value });
-                    }}
-                    onPointerUp={() => {
-                      if (d) {
-                        commitDrag(d);
-                        setDrag(null);
-                      }
-                    }}
-                    style={{
-                      left: (offset + start) * perMs,
-                      width: Math.max(instant ? 4 : 8, arrive * perMs),
-                    }}
-                  >
-                    {instant ? null : (
-                      <span
-                        className={cn(
-                          "absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-sm bg-foreground/25",
-                          isSelected(r) && "bg-primary-foreground/50"
-                        )}
-                      />
-                    )}
-                  </div>
-                </div>
+                <TrackBars
+                  faded={solo !== null && r.track.id !== solo.id}
+                  key={`${r.seg}:${r.track.id}:${r.track.index}`}
+                  moved={movedOf(barId(r.seg, r.track))}
+                  perMs={perMs}
+                  row={r}
+                  selected={isSelected(r)}
+                  timeline={timeline}
+                  total={total}
+                  width={width}
+                />
               );
             })}
             <div
@@ -923,68 +916,162 @@ const ChangeBar = ({
 );
 
 /**
- * A saved animation's press on the ruler, at the time it happens: a drag moves it, and so how long
- * after the part before it it happens, in 10 ms steps, one undo step when let go.
+ * A track's row of the lane: its bar, whose start is its delay and whose end its duration, what is
+ * left of a spring after it, and each play after the first.
+ */
+const TrackBars = ({
+  faded,
+  moved,
+  perMs,
+  row,
+  selected,
+  timeline,
+  total,
+  width,
+}: {
+  /** Another element plays alone. */
+  faded: boolean;
+  moved: Moved | null;
+  perMs: number;
+  row: Row;
+  selected: boolean;
+  timeline: TimelineSpans;
+  /** The ruler's length in ms, and the lane's in px. */
+  total: number;
+  width: number;
+}) => {
+  const { frame, seg, segment, track } = row;
+  const bar = moved?.span ?? barSpan(seg, segment, track);
+  const { count, gap } = repeatOf(track.animation);
+  const instant = track.animation.transition.type === "instant";
+  // A spring visibly arrives at its duration and settles after it: the bar is the duration, the
+  // faint tail the settling, which scales with it.
+  const arrive = timeOf(bar, "end");
+  const designed = arrivalOf(track.animation.transition);
+  const settle = track.play * (designed > 0 ? arrive / designed : 1);
+  const again = playsAfter(bar.start, settle + gap, count, total, perMs);
+  const left = bar.start * perMs;
+  const long = Math.max(instant ? 4 : 8, arrive * perMs);
+  // The end's handle, a third of a short bar at most, so its body still moves.
+  const handle = Math.min(8, long / 3);
+  const press = (e: PointerEvent<HTMLElement>) => {
+    timeline.press(e, bar.id);
+    select({ frame, nodeId: track.id });
+  };
+  return (
+    <div className="pointer-events-none relative h-7">
+      {again.map((at) => (
+        <div
+          className="absolute top-1.5 h-4 rounded-sm bg-foreground/8 ring-1 ring-foreground/12"
+          key={at}
+          style={{ left: at * perMs, width: Math.max(4, arrive * perMs) }}
+        />
+      ))}
+      <DragValue from={left} moved={moved} to={bar.end * perMs} width={width} />
+      {settle > arrive ? (
+        <div
+          className="absolute top-2.5 h-2 rounded-r-sm bg-foreground/8"
+          style={{ left: bar.end * perMs, width: (settle - arrive) * perMs }}
+        />
+      ) : null}
+      <div
+        {...sliderProps(timeline, {
+          edge: "start",
+          id: bar.id,
+          label: `${track.name}, delay`,
+          max: total,
+          ms: timeOf(bar, "start"),
+        })}
+        className={cn(
+          ringOffClass,
+          "pointer-events-auto absolute top-1.5 h-4 cursor-grab rounded-sm bg-foreground/15 ring-1 ring-foreground/25 active:cursor-grabbing",
+          selected && "bg-primary ring-primary",
+          faded && "opacity-40"
+        )}
+        onPointerDown={press}
+        style={{ left, width: long }}
+      />
+      {instant ? null : (
+        <div
+          {...sliderProps(timeline, {
+            edge: "end",
+            id: bar.id,
+            label: `${track.name}, duration`,
+            max: total,
+            ms: arrive,
+          })}
+          className={cn(
+            ringOffClass,
+            "pointer-events-auto absolute top-1.5 h-4 cursor-ew-resize rounded-r-sm bg-foreground/25",
+            selected && "bg-primary-foreground/50",
+            faded && "opacity-40"
+          )}
+          data-span-edge="end"
+          onPointerDown={press}
+          style={{ left: left + long - handle, width: handle }}
+        />
+      )}
+    </div>
+  );
+};
+
+/** A press's name: the element pressed, "Press Buy". */
+const pressLabel = (
+  { node, page }: PressMark,
+  rootOf: (page: string) => DesignNode | null
+) => animationLabel({ kind: "press", node, page }, rootOf(page));
+
+/** When a press happens, in words: `after` ms after the part of the run before it. */
+const pressTime = (after: number) => `${formatMs(after)} after the part before`;
+
+/**
+ * A saved animation's press on the ruler, at the time it happens: moved, it sets how long after the
+ * part before it that is.
  */
 const PressMarker = ({
-  onMove,
+  label,
+  max,
+  moved,
   perMs,
   press,
-  rootOf,
+  timeline,
 }: {
-  onMove: (after: number) => void;
+  label: string;
+  max: number;
+  moved: Moved | null;
   perMs: number;
   press: PressMark;
-  rootOf: (page: string) => DesignNode | null;
+  timeline: TimelineSpans;
 }) => {
-  const [drag, setDrag] = useState<{ after: number; x: number } | null>(null);
-  const after = drag?.after ?? press.after;
-  const at = press.at - press.after + after;
-  const root = rootOf(press.page);
-  const label = animationLabel(
-    { kind: "press", node: press.node, page: press.page },
-    root
-  );
+  const mark = moved?.span ?? pressSpan(press);
+  const after = timeOf(mark, "start");
+  const left = mark.start * perMs;
   return (
     <>
       <div
-        aria-label={label}
-        className="absolute top-0.5 z-10 size-3 -translate-x-1/2 cursor-ew-resize rounded-full bg-primary ring-2 ring-sidebar"
-        data-bar
+        {...sliderProps(timeline, {
+          edge: "start",
+          id: mark.id,
+          label,
+          max,
+          ms: after,
+          said: pressTime(after),
+        })}
+        className={cn(
+          ringOffClass,
+          "pointer-events-auto absolute top-1 z-10 size-3 -translate-x-1/2 cursor-ew-resize rounded-full bg-primary ring-2 ring-sidebar"
+        )}
         data-press={press.index}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setDrag({ after: press.after, x: e.clientX });
-        }}
-        onPointerMove={(e) => {
-          if (!drag) {
-            return;
-          }
-          const ms = (e.clientX - drag.x) / perMs;
-          setDrag({
-            ...drag,
-            after: Math.max(0, Math.round((press.after + ms) / 10) * 10),
-          });
-        }}
-        onPointerUp={() => {
-          if (drag) {
-            if (drag.after !== press.after) {
-              onMove(drag.after);
-            }
-            setDrag(null);
-          }
-        }}
-        role="presentation"
-        style={{ left: at * perMs }}
-        title={`${label}, ${formatMs(after)} after the part before`}
+        onPointerDown={(e) => timeline.press(e, mark.id)}
+        style={{ left }}
+        title={`${label}, ${pressTime(after)}`}
       />
-      {drag ? (
+      {moved ? (
         <span
-          className="pointer-events-none absolute top-0 z-10 whitespace-nowrap bg-sidebar pl-1 font-body-small text-foreground tabular-nums"
-          style={{ left: at * perMs + 8 }}
+          className="absolute top-0 z-10 whitespace-nowrap bg-sidebar pl-1 font-body-small text-foreground tabular-nums"
+          style={{ left: left + 8 }}
         >
-          {label} after {formatMs(drag.after)}
+          {label} after {formatMs(after)}
         </span>
       ) : null}
     </>
