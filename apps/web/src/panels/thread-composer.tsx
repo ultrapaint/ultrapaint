@@ -645,7 +645,7 @@ const placeholderOf = (
   if (running) {
     return followUp === "steer" ? "Steer the agent…" : "Queue a follow-up…";
   }
-  return "Describe a change, or type / for commands, @ or # to name things…";
+  return "Describe a change, or type @, # or /…";
 };
 
 /** Whether ⌘ or Ctrl is held: a send button's click with it does the other follow-up. */
