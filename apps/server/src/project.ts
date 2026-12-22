@@ -213,6 +213,8 @@ export interface SetupChange {
 /** Where a setup was saved, and why it was not when `problems` says so. */
 export interface SetupSaved {
   readonly configPath?: string;
+  /** The instruction files the paragraph for other agents was added to; absent when to none. */
+  readonly instructions?: readonly string[];
   readonly problems: readonly string[];
 }
 
@@ -705,7 +707,22 @@ export class ProjectManager extends Context.Service<
           if (made.length > 0) {
             return { problems: made };
           }
-          const saved = yield* saveSettings(next);
+          const saved: SetupSaved = yield* saveSettings(next);
+          let instructions: readonly string[] = [];
+          if (saved.problems.length === 0) {
+            // How its designs are built, for agents outside the editor (ADR 0017). The folder
+            // was there a moment ago; without it there is nothing to write in.
+            instructions = yield* setup
+              .writeProcedure({
+                configPath: saved.configPath,
+                designsDir,
+                repoPath: settings.repoPath,
+              })
+              .pipe(
+                Effect.map(({ written }) => written),
+                Effect.orElseSucceed((): readonly string[] => [])
+              );
+          }
           // The directory detection made, left empty, goes once the setup chose another and
           // the project opened there; one that cannot be removed is only left behind.
           if (
@@ -722,7 +739,10 @@ export class ProjectManager extends Context.Service<
               Effect.ignore
             );
           }
-          return saved;
+          return {
+            ...saved,
+            ...(instructions.length > 0 && { instructions }),
+          };
         });
 
         const renameConfig = inForce

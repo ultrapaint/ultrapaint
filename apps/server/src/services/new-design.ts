@@ -182,6 +182,15 @@ export class NewDesignService extends Context.Service<
                   ...defaultSettings(folder),
                   ...made.settings,
                 };
+                // How its designs are built, for agents outside the editor (ADR 0017).
+                const { written: procedure } = yield* Effect.mapError(
+                  setup.writeProcedure({
+                    configPath,
+                    designsDir: NEW_DESIGNS_DIR,
+                    repoPath: folder,
+                  }),
+                  said
+                );
                 // Last: a configuration says the files are all there.
                 yield* Effect.mapError(
                   Effect.flatMap(
@@ -195,7 +204,9 @@ export class NewDesignService extends Context.Service<
                       message: `${configPath} could not be written: ${error.message}`,
                     })
                 );
-                return { detail: `${made.created.length + 1} files` };
+                return {
+                  detail: `${made.created.length + procedure.length + 1} files`,
+                };
               })
         );
 

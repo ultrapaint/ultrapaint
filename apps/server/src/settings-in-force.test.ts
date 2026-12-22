@@ -285,6 +285,7 @@ describe("the settings in force", () => {
           );
           assert.deepStrictEqual(result, {
             configPath: `${repo}/ultrapaint.config.json`,
+            instructions: ["AGENTS.md"],
             problems: [],
           });
           assert.strictEqual(told?.storage.mode, "file");
@@ -296,7 +297,12 @@ describe("the settings in force", () => {
           // Saved again, it goes where the settings are kept now.
           const again = yield* project.saveSetup({});
           assert.deepStrictEqual(again.problems, []);
+          assert.isUndefined(again.instructions);
           assert.strictEqual((yield* running).designsDir, "ui-designs");
+
+          // The project says once, to agents outside the editor, how its designs are built.
+          const agents = yield* fs.readFileString(`${repo}/AGENTS.md`);
+          assert.strictEqual(agents.split("`ui-designs`").length, 2);
         })
     );
   });

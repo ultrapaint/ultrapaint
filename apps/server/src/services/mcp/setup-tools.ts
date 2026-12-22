@@ -81,6 +81,8 @@ const SaveSetup = Tool.make("save_setup", {
   }),
   success: Schema.Struct({
     configPath: Schema.optionalKey(Schema.String),
+    /** The instruction files the paragraph for other agents was added to (ADR 0017). */
+    instructions: Schema.optionalKey(Schema.Array(Schema.String)),
     problems: Schema.Array(Schema.String),
   }),
 }).annotateMerge(doing("edit", { idempotent: true }));

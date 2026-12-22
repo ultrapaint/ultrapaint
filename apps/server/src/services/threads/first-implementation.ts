@@ -7,6 +7,7 @@
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { CONFIG_FILE_NAMES } from "@ultrapaint/contracts/settings";
 import { Effect, type FileSystem } from "effect";
+import { INSTRUCTION_FILES } from "../../procedure.ts";
 import { ProjectPaths } from "../project-paths.ts";
 import type { AgentWays } from "./agent-ways.ts";
 
@@ -44,9 +45,10 @@ Then write the application in that stack in app/ (its package.json, the styleshe
 `;
 };
 
-/** What a designs-only folder holds beside its designs: its configuration and its notes. */
+/** What a designs-only folder holds beside its designs: its configuration, notes and instructions. */
 const BESIDE_DESIGNS = new Set([
   ...CONFIG_FILE_NAMES,
+  ...INSTRUCTION_FILES,
   "DESIGN.md",
   "README.md",
 ]);

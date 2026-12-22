@@ -107,6 +107,10 @@ describe("a new design", () => {
           designsDir: "designs",
         });
         assert.isTrue(yield* fs.exists(path.join(folder, "designs")));
+        assert.include(
+          yield* fs.readFileString(path.join(folder, "AGENTS.md")),
+          "`designs`"
+        );
         assert.isTrue(yield* fs.exists(path.join(folder, "app/package.json")));
         assert.isTrue(
           yield* fs.exists(path.join(folder, "app/src/components"))

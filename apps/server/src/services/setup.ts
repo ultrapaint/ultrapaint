@@ -15,6 +15,13 @@ import { ChildProcessSpawner } from "effect/process";
 import { makeWriteAtomic } from "../atomic-write.ts";
 import { makeExists } from "../fs-exists.ts";
 import { toPosix } from "../hash.ts";
+import {
+  type DesignsPlace,
+  hasProcedure,
+  INSTRUCTION_FILES,
+  importsFile,
+  procedureAfter,
+} from "../procedure.ts";
 import { runCommand } from "../process.ts";
 import { locateStyleSystem } from "./style-system.ts";
 
@@ -25,6 +32,22 @@ const INSTALL_LOG_LINES = 12;
 
 /** A theme by token name, as a Figma file's tokens give it. */
 type Theme = Readonly<Record<string, string>>;
+
+/** What the paragraph for agents outside the editor is written from. */
+interface ProcedureInput {
+  /** The settings file, absolute, wherever it is; absent when there is none. */
+  readonly configPath?: string | undefined;
+  readonly designsDir: string;
+  readonly repoPath: string;
+}
+
+/** A file agents read their instructions from, as it is in a repository. */
+interface InstructionFile {
+  readonly name: string;
+  /** Where it is, its links followed. */
+  readonly real: string;
+  readonly text: string;
+}
 
 /** What an install came to. */
 export interface Installed {
@@ -72,6 +95,15 @@ export class SetupService extends Context.Service<
       input: ScaffoldInput,
       theme?: Effect.Effect<Theme, E>
     ) => Effect.Effect<ScaffoldResult, BadRequest | ForbiddenPath>;
+    /**
+     * Adds the procedure (ADR 0017) to the end of the project's instruction file, unless it is
+     * there: `AGENTS.md`, `CLAUDE.md`, or each of them when neither reads the other. Answers
+     * with the files it was written in. What the person wrote is only ever added to, and a
+     * file that cannot be written is left without it.
+     */
+    readonly writeProcedure: (
+      input: ProcedureInput
+    ) => Effect.Effect<{ readonly written: readonly string[] }, BadRequest>;
   }
 >()("ultrapaint/server/SetupService") {
   static readonly layer = Layer.effect(
@@ -311,7 +343,91 @@ export class SetupService extends Context.Service<
         } satisfies ScaffoldResult;
       });
 
-      return SetupService.of({ createDesigns, detect, install, scaffold });
+      /** An instruction file as it is: not there, or its text when it can be added to. */
+      const instructionFile = Effect.fnUntraced(function* (
+        root: string,
+        name: string
+      ) {
+        const file = path.join(root, name);
+        const linked = yield* Effect.isSuccess(fs.readLink(file));
+        if (!(linked || (yield* exists(file)))) {
+          return { _tag: "Absent" } as const;
+        }
+        // A link that leads nowhere or out of the project is the person's, and is not followed.
+        return yield* Effect.gen(function* () {
+          const real = yield* fs.realPath(file);
+          return real.startsWith(root + path.sep)
+            ? ({
+                _tag: "Text",
+                name,
+                real,
+                text: yield* fs.readFileString(real),
+              } as const)
+            : ({ _tag: "Unusable" } as const);
+        }).pipe(Effect.orElseSucceed(() => ({ _tag: "Unusable" }) as const));
+      });
+
+      const writeProcedure = Effect.fn("SetupService.writeProcedure")(
+        function* ({ configPath, designsDir, repoPath }: ProcedureInput) {
+          const root = yield* repository(repoPath);
+          const configFile =
+            configPath && toPosix(path.relative(repoPath, configPath));
+          const designs: DesignsPlace = {
+            designsDir,
+            // One kept elsewhere is this computer's, which the project's other readers lack.
+            ...(configFile && !configFile.startsWith("..") && { configFile }),
+          };
+          const found = yield* Effect.forEach(INSTRUCTION_FILES, (name) =>
+            instructionFile(root, name)
+          );
+          const [first] = INSTRUCTION_FILES;
+          const files = found.every((file) => file._tag === "Absent")
+            ? [{ name: first, real: path.join(root, first), text: "" }]
+            : found.filter((file) => file._tag === "Text");
+          const [agents, claude] = files;
+          // Two files an agent reads as one, by a link or an import, are written in once.
+          const oneOf = (a: InstructionFile, b: InstructionFile) => {
+            if (a.real === b.real || importsFile(b.text, a.name)) {
+              return a;
+            }
+            return importsFile(a.text, b.name) ? b : undefined;
+          };
+          const one = agents && claude ? oneOf(agents, claude) : undefined;
+          const known = files.some((file) => hasProcedure(file.text));
+          const targets =
+            one && known
+              ? []
+              : (one ? [one] : files).filter(
+                  (file) => !hasProcedure(file.text)
+                );
+          const written: string[] = [];
+          for (const { name, real, text } of targets) {
+            // Added in place, never written again whole: the file keeps its links and its mode.
+            yield* fs
+              .writeFileString(real, procedureAfter(text, designs), {
+                flag: "a",
+              })
+              .pipe(
+                Effect.andThen(Effect.sync(() => written.push(name))),
+                // The setup is saved without it: the designs do not depend on this file.
+                Effect.catch((error) =>
+                  Effect.logWarning(
+                    `${name} was left without how designs are built: ${error.message}`
+                  )
+                )
+              );
+          }
+          return { written };
+        }
+      );
+
+      return SetupService.of({
+        createDesigns,
+        detect,
+        install,
+        scaffold,
+        writeProcedure,
+      });
     })
   );
 }
