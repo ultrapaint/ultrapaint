@@ -29,6 +29,17 @@ export default () => (
         <TokenInputEditor aria-label="Message" />
       </TokenInput>
     </Specimen>
+    <Specimen className="w-72" name="Plain, in a box of its own">
+      <div className="rounded-lg border border-border bg-muted has-[[role=textbox]:focus-visible]:border-ring">
+        <TokenInput defaultValue={message}>
+          <TokenInputEditor
+            aria-label="Message"
+            className="min-h-16 px-3 py-2 font-body"
+            variant="plain"
+          />
+        </TokenInput>
+      </div>
+    </Specimen>
     <Specimen className="w-72" name="Selected and pending">
       <TokenInput
         defaultValue={message}

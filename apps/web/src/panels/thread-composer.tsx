@@ -14,25 +14,17 @@ import {
 import {
   AppWindow,
   ArrowUp,
-  BookText,
   Camera,
   Check,
   CircleAlert,
-  Component,
   FilePlus,
-  FileText,
   ListPlus,
-  Palette,
   Paperclip,
   SquareDashedMousePointer,
-  Type,
-  Workflow,
 } from "lucide-react";
 import {
-  type ChangeEvent,
   type KeyboardEvent,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -49,6 +41,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
+import { createTokenInputController } from "@/components/ui/token-input";
 import {
   Tooltip,
   TooltipContent,
@@ -58,11 +51,10 @@ import { cn } from "@/lib/cn";
 import { frameOf } from "../canvas/editor-frame.ts";
 import { frameIdOf } from "../canvas/presentation.tsx";
 import { ChipTag } from "../components/chip.tsx";
-import { composerBox, composerText } from "../components/composer-style.ts";
+import { composerBox } from "../components/composer-style.ts";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
-import { sizeLabel } from "../lib/attach-files.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import { facesDeclared } from "../lib/fonts.ts";
@@ -103,6 +95,8 @@ import {
 import { useSlashCommands } from "../state/slash-commands.ts";
 import { useSync } from "../state/sync.ts";
 import { ComposerTray } from "./composer-tray.tsx";
+import { AttachmentChip } from "./prompt-chip.tsx";
+import { PromptText, usePromptValue } from "./prompt-text.tsx";
 import { ModelPicker } from "./thread-pickers.tsx";
 import {
   AnswerButtons,
@@ -160,8 +154,6 @@ const shotFrameOf = (
     ? frameIdOf(canvas)
     : (page?.id ?? "");
 
-const COMMAND_QUERY_RE = /^\/([\w-]*)$/;
-
 /**
  * The commands a prompt may start with: the editor's, read once for every composer, then the
  * ones the thread's agent says its session has (`create_plan`), which go to it as typed.
@@ -188,7 +180,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const text = useDraft(thread.id);
   const setText = (next: string | ((current: string) => string)) =>
     setDraft(thread.id, next);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const [field] = useState(createTokenInputController);
   /** Counts the drafts written in from elsewhere (a starter, a task), each placed for typing on. */
   const [placed, setPlaced] = useState(0);
   const sendKey = useSendKey((s) => s.sendKey);
@@ -199,14 +191,13 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     setPlaced((n) => n + 1);
   });
   useEffect(() => {
-    const el = field.current;
-    if (placed === 0 || !el) {
-      return;
+    if (placed > 0) {
+      field.focus({ at: "end" });
     }
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, [placed]);
+  }, [placed, field]);
   const chips = useChips(thread.id);
+  const commands = useCommands(thread);
+  const prompt = usePromptValue(thread.id, text, chips, commands);
   const [attachShot, setAttachShot] = useState(false);
   const [busy, setBusy] = useState(false);
   /** How the last prompt was sent, the other follow-up or not: Try again sends it the same way. */
@@ -223,9 +214,12 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const edit = useQueuedEdit(thread.id);
   const editing = edit !== undefined;
   const followUp = useSendKey((s) => s.followUp);
-  // Pictures show as themselves, over the chips of the places the prompt is about and its files.
+  // Pictures show as themselves, over the chips of the places the prompt is about and its files;
+  // a place named in the text is there already.
   const images = chips.filter(isImage);
-  const tags = chips.filter((chip) => !isImage(chip));
+  const tags = chips.filter(
+    (chip) => !(isImage(chip) || prompt.named.has(chipKey(chip)))
+  );
   const workspace = useEditor((s) => s.workspace);
   const canvas = useEditor((s) => s.canvas);
   const shotFrame = shotFrameOf(workspace, canvas, page);
@@ -233,7 +227,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   // A turn being stopped takes nothing more: what is sent then waits in the queue.
   const stopping = isStopping(thread.status);
   const answering = useAnswering(thread.id);
-  const menu = useCommandMenu(thread, text, setText, answering === null);
 
   // While the agent works, what is sent goes into its turn or waits in the thread's queue, as the
   // send key does, or the other way with `alternate` (ADR 0019). A queued prompt being edited is
@@ -249,7 +242,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       return;
     }
     if (!sent.trim()) {
-      field.current?.focus();
+      field.focus();
       return;
     }
     // Where the sync stands is the editor's to show: the Sync view opens rather than a turn.
@@ -321,17 +314,11 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     clearChips(thread.id, sentChips);
   };
 
-  const onTextChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
-    menu.reset();
-  };
-  const onTextKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (answering) {
-      onAnswerKey(e, answering, thread.id, sendKey, running);
-      return;
-    }
-    if (menu.onKey(e)) {
-      e.preventDefault();
+  const onPromptKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // The menu at the caret took it (the arrows, Enter, Escape), or the text did: not the canvas's.
+    // It takes ⌘↵ too and does nothing with it, which sends.
+    if (e.defaultPrevented && !isModEnter(e)) {
+      e.stopPropagation();
       return;
     }
     const empty = text.trim() === "" && chips.length === 0;
@@ -410,28 +397,25 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               ) : null}
             </div>
           ) : null}
-          <CommandList menu={menu} />
           {answering ? (
-            <AnswerField answering={answering} onKeyDown={onTextKeyDown} />
+            <AnswerField
+              answering={answering}
+              onKeyDown={(e) =>
+                onAnswerKey(e, answering, thread.id, sendKey, running)
+              }
+            />
           ) : (
-            // The commands' list is the prompt's: the arrows move through it while the caret stays.
-            <textarea
-              aria-activedescendant={menu.activeId}
-              aria-autocomplete="list"
-              aria-controls={menu.id}
-              aria-expanded={menu.offered.length > 0}
-              aria-label="Prompt"
-              className={composerText}
-              onChange={onTextChange}
-              onKeyDown={onTextKeyDown}
+            <PromptText
+              chips={chips}
+              commands={commands}
+              controller={field}
+              onKeyDown={onPromptKeyDown}
               placeholder={placeholderOf(
                 running,
                 followUpOf(stopping, followUp),
                 editing
               )}
-              ref={field}
-              role="combobox"
-              value={text}
+              prompt={prompt}
             />
           )}
           {/* Attach at the start; the pickers of how it is done, then Send, at the end. */}
@@ -473,106 +457,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     </div>
   );
 };
-
-type CommandMenu = ReturnType<typeof useCommandMenu>;
-
-/**
- * The slash commands offered as the prompt is typed: a `/` at the start offers the commands, the
- * server's and the agent's, until the name is typed or Escape closes the list for that query. The
- * list is the prompt's (a combobox): the arrows move through it while the caret stays.
- */
-const useCommandMenu = (
-  thread: Thread,
-  text: string,
-  setText: (text: string) => void,
-  open: boolean
-) => {
-  const commands = useCommands(thread);
-  const [index, setIndex] = useState(0);
-  /** The query Escape closed the list on; it opens again once the query changes. */
-  const [closedFor, setClosedFor] = useState<string | null>(null);
-  const id = useId();
-  const match: RegExpExecArray | null = COMMAND_QUERY_RE.exec(text);
-  const query = match?.[1];
-  const offered =
-    query === undefined || query === closedFor || !open
-      ? []
-      : commands.filter((c) => c.name.startsWith(query.toLowerCase()));
-  const complete = (name: string) => setText(`/${name} `);
-  const optionId = (i: number) => `${id}-${i}`;
-  const shown = offered.length > 0;
-  /** The list's keys: arrows move through it, Tab or Enter picks, Escape closes it. Whether it took one. */
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!shown) {
-      return false;
-    }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setIndex((i) => (i + step + offered.length) % offered.length);
-    } else if (
-      (e.key === "Tab" || e.key === "Enter") &&
-      !(e.metaKey || e.ctrlKey)
-    ) {
-      complete((offered[index] ?? offered[0])?.name ?? "");
-    } else if (e.key === "Escape") {
-      e.stopPropagation();
-      setClosedFor(query ?? null);
-    } else {
-      return false;
-    }
-    return true;
-  };
-  return {
-    /** The option the arrows are on, for the prompt to say. */
-    activeId: shown ? optionId(index) : undefined,
-    complete,
-    id,
-    index,
-    offered,
-    onKey,
-    optionId,
-    reset: () => setIndex(0),
-  };
-};
-
-/** The commands offered, over the prompt, the one the arrows are on filled. */
-const CommandList = ({ menu }: { menu: CommandMenu }) =>
-  menu.offered.length > 0 ? (
-    <div
-      className="mx-1 mt-1 flex max-h-56 flex-col overflow-y-auto border-b pb-1"
-      id={menu.id}
-      role="listbox"
-    >
-      {menu.offered.map((command, i) => (
-        <button
-          aria-selected={i === menu.index}
-          className={cn(
-            "flex flex-col items-start rounded-md px-2 py-1.5 text-left hover:bg-accent",
-            i === menu.index && "bg-accent"
-          )}
-          id={menu.optionId(i)}
-          key={command.name}
-          onClick={() => menu.complete(command.name)}
-          onMouseDown={(e) => e.preventDefault()}
-          role="option"
-          tabIndex={-1}
-          type="button"
-        >
-          <span className="text-foreground">
-            /{command.name}
-            {command.argument ? (
-              <span className="ml-1.5 text-muted-foreground">
-                {command.argument}
-              </span>
-            ) : null}
-          </span>
-          <span className="font-body-small text-muted-foreground">
-            {command.description}
-          </span>
-        </button>
-      ))}
-    </div>
-  ) : null;
 
 /**
  * Attach, at the composer's start: what there is to attach (the selection, the page shown, its screenshot),
@@ -705,12 +589,15 @@ const NotResponding = ({ onForceStop }: { onForceStop: () => void }) => (
   </div>
 );
 
+const isModEnter = (e: KeyboardEvent<HTMLElement>) =>
+  e.key === "Enter" && (e.metaKey || e.ctrlKey);
+
 /**
  * The queue's keys in the composer (ADR 0019): Escape lets an edit go; in an empty composer ⌥↑
  * edits the last queued prompt and ⌘⇧↵ sends the first one now. Whether it took the key.
  */
 const onQueueKey = (
-  e: KeyboardEvent<HTMLTextAreaElement>,
+  e: KeyboardEvent<HTMLElement>,
   thread: Thread,
   editing: boolean,
   empty: boolean
@@ -758,7 +645,7 @@ const placeholderOf = (
   if (running) {
     return followUp === "steer" ? "Steer the agent…" : "Queue a follow-up…";
   }
-  return "Describe a change, or type / for commands…";
+  return "Describe a change, or type / for commands, @ or # to name things…";
 };
 
 /** Whether ⌘ or Ctrl is held: a send button's click with it does the other follow-up. */
@@ -858,19 +745,6 @@ const SendButtons = ({
   );
 };
 
-const chipTitle = (chip: Chip) => {
-  if (chip.kind === "board") {
-    return `${boardChipLabel(chip)} · ${chip.file}`;
-  }
-  if (chip.kind === "image") {
-    return chip.name;
-  }
-  if (chip.kind === "text") {
-    return `${chip.name} · ${sizeLabel(chip.size)}`;
-  }
-  return chip.kind === "node" ? `${chip.name} · ${chip.file}` : chip.file;
-};
-
 /** The + menu's entry that attaches what is selected, or picked on a board. */
 const attachLabel = (chip: Chip | null) => {
   if (chip?.kind === "board") {
@@ -879,60 +753,4 @@ const attachLabel = (chip: Chip | null) => {
   return chip ? `Attach ${chip.name}` : "Attach the selection";
 };
 
-/** A board's chip's icon: a palette for tokens, type for a text style, a component, a page of text. */
-const BoardIcon = ({ chip }: { chip: Chip & { kind: "board" } }) => {
-  switch (chip.pick) {
-    case "textStyle":
-      return <Type />;
-    case "guideline":
-      return <BookText />;
-    case "pattern":
-      return <Workflow />;
-    case "systemComponent":
-    case "appComponent":
-      return <Component />;
-    default:
-      return <Palette />;
-  }
-};
-
-/** The icon a chip leads with: a page, a component, an element, a board's pick, a file. */
-const ChipIcon = ({ chip, component }: { chip: Chip; component: boolean }) => {
-  if (chip.kind === "board") {
-    return <BoardIcon chip={chip} />;
-  }
-  if (chip.kind === "text") {
-    return <FileText />;
-  }
-  if (chip.kind === "page") {
-    return <AppWindow />;
-  }
-  return component ? <Component /> : <SquareDashedMousePointer />;
-};
-
 const isImage = (chip: Chip): chip is ImageChip => chip.kind === "image";
-
-/**
- * An attachment of the next prompt: a raised tag with its icon, an element, a component, a page
- * or a board's pick, its whole name and file in its tooltip.
- */
-const AttachmentChip = ({
-  chip,
-  onRemove,
-}: {
-  chip: Chip;
-  onRemove: () => void;
-}) => {
-  const component =
-    (chip.kind === "node" && chip.component) ||
-    (chip.kind === "board" &&
-      (chip.pick === "systemComponent" || chip.pick === "appComponent"));
-  return (
-    <ChipTag
-      icon={<ChipIcon chip={chip} component={component} />}
-      name={chip.kind === "board" ? boardChipLabel(chip) : chip.name}
-      onRemove={onRemove}
-      tip={chipTitle(chip)}
-    />
-  );
-};

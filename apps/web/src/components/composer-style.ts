@@ -9,7 +9,7 @@
  * edge is the tray's under it, so the two read as one.
  */
 export const composerBox =
-  "flex flex-col rounded-lg border border-border bg-muted transition-colors duration-100 hover:border-input-hover has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring";
+  "flex flex-col rounded-lg border border-border bg-muted transition-colors duration-100 hover:border-input-hover has-[:is(textarea,[role=textbox]):focus-visible]:border-ring has-[:is(textarea,[role=textbox]):focus-visible]:ring-1 has-[:is(textarea,[role=textbox]):focus-visible]:ring-ring";
 
 /** The composer's text: the prompt, or an answer of one's own. */
 export const composerText =
