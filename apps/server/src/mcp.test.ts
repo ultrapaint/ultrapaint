@@ -3493,52 +3493,61 @@ describe("the Radio group, through the tools (UP-250)", () => {
   );
 });
 
-describe("a Field, through the tools", () => {
-  inAProject(
-    "is listed with the other form components and placed around the control it names",
-    () =>
-      Effect.gen(function* () {
-        const { components } = yield* tool("list_components", {
-          match: "field",
-        });
-        assert.include(
-          components,
-          "Field — props: label, description, error, required, invalid, disabled; slots: field-content*"
-        );
-        yield* pageAt("Sign up", "/sign-up");
-        yield* tool("apply_operations", {
-          ops: [
-            inserted({
-              children: [
-                {
-                  component: "Input",
-                  from: "@ultrapaint/system",
-                  props: { placeholder: "you@example.com" },
-                  type: "instance",
-                },
-              ],
-              component: "Field",
-              from: "@ultrapaint/system",
-              props: { label: "Email" },
-              type: "instance",
-            }),
-          ],
-          route: "/sign-up",
-        });
-        const { document } = yield* tool("read_page", { route: "/sign-up" });
-        const [field] = (
-          document as {
-            root: {
-              children: { children: { component: string }[]; props: object }[];
-            };
-          }
-        ).root.children;
-        assert.deepStrictEqual(field?.props, { label: "Email" });
-        assert.deepStrictEqual(
-          field?.children.map((c) => c.component),
-          ["Input"]
-        );
-      })
+describe("the form components, through the tools", () => {
+  inAProject("are listed, each with its variants, props and slots", () =>
+    Effect.gen(function* () {
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "Field — props: label, description, error, required, invalid, disabled; slots: field-content*",
+        "Label — props: required, disabled; slots: root*",
+        "Toggle — size: md|sm|lg; variant: default|outline; props: pressed, disabled; slots: root*",
+        "ToggleGroup — orientation: horizontal|vertical; size: md|sm|lg; props: label, items, value, multiple, disabled",
+        "SegmentedControl — size: md|sm|lg; props: label, items, value, disabled",
+        "Slider — props: label, value, min, max, step, showValue, disabled",
+        "Rating — size: md|sm|lg; props: label, value, max, halves, readOnly, disabled",
+      ]) {
+        assert.include(listed, line);
+      }
+    })
+  );
+
+  inAProject("place a Field around the control it names", () =>
+    Effect.gen(function* () {
+      yield* pageAt("Sign up", "/sign-up");
+      yield* tool("apply_operations", {
+        ops: [
+          inserted({
+            children: [
+              {
+                component: "Input",
+                from: "@ultrapaint/system",
+                props: { placeholder: "you@example.com" },
+                type: "instance",
+              },
+            ],
+            component: "Field",
+            from: "@ultrapaint/system",
+            props: { label: "Email" },
+            type: "instance",
+          }),
+        ],
+        route: "/sign-up",
+      });
+      const { document } = yield* tool("read_page", { route: "/sign-up" });
+      const [field] = (
+        document as {
+          root: {
+            children: { children: { component: string }[]; props: object }[];
+          };
+        }
+      ).root.children;
+      assert.deepStrictEqual(field?.props, { label: "Email" });
+      assert.deepStrictEqual(
+        field?.children.map((c) => c.component),
+        ["Input"]
+      );
+    })
   );
 });
 

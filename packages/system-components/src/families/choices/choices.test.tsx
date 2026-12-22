@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { SYSTEM_COMPONENT_VIEWS } from "../../components.tsx";
 import { press, pressKey, settled } from "../../testing/controls.ts";
 import {
@@ -15,6 +23,7 @@ const viewOf = (name: string) =>
   SYSTEM_COMPONENT_VIEWS[name] as (
     props: Record<string, unknown>
   ) => React.ReactNode;
+const Field = viewOf("Field");
 const Toggle = viewOf("Toggle");
 const ToggleGroup = viewOf("ToggleGroup");
 const SegmentedControl = viewOf("SegmentedControl");
@@ -105,6 +114,12 @@ describe("a toggle group", () => {
     expect(on(at)).toEqual(["Italic"]);
   });
 
+  it("leaves out of its value what is none of its items", () => {
+    const at = frame();
+    draw(at, false, <ToggleGroup items={STYLES} value={["Strike", "Bold"]} />);
+    expect(on(at)).toEqual(["Bold"]);
+  });
+
   it("moves the focus between its items with the arrow keys", async () => {
     const at = frame();
     draw(at, true, <ToggleGroup items={STYLES} />);
@@ -137,11 +152,14 @@ describe("a segmented control", () => {
     expect(picked(at)).toEqual(["Week"]);
   });
 
-  it("starts on its first segment when the design picks none", () => {
-    const at = frame();
-    draw(at, false, <SegmentedControl items={VIEWS} />);
-    expect(picked(at)).toEqual(["Day"]);
-  });
+  it.each([undefined, "Year"])(
+    "starts on its first segment when the design picks none of them (%s)",
+    (value) => {
+      const at = frame();
+      draw(at, false, <SegmentedControl items={VIEWS} value={value} />);
+      expect(picked(at)).toEqual(["Day"]);
+    }
+  );
 });
 
 describe("a slider", () => {
@@ -173,6 +191,10 @@ describe("a slider", () => {
     // Drawn in the page: in a shadow root, happy-dom finds no element `:focus-visible`.
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
+    onTestFinished(() => {
+      act(() => root.unmount());
+      host.remove();
+    });
     act(() => root.render(<Slider value={5} />));
     const marked = () =>
       host
@@ -181,8 +203,6 @@ describe("a slider", () => {
     expect(marked()).toBe(false);
     act(() => host.querySelector("input")?.focus());
     expect(marked()).toBe(true);
-    act(() => root.unmount());
-    host.remove();
   });
 });
 
@@ -211,11 +231,61 @@ describe("a rating", () => {
     expect(stars(at)).toEqual([1, 1, 1, 1, 0]);
   });
 
-  it("is a picture of its score when it is read-only, and takes no press", async () => {
+  it("gives a score its step can give, a whole star without halves", () => {
     const at = frame();
-    draw(at, true, <Rating label="Quality" readOnly value={2} />);
-    expect(part(at, "rating")?.getAttribute("role")).toBe("img");
-    await press(score(at, "4 stars"));
-    expect(stars(at)).toEqual([1, 1, 0, 0, 0]);
+    draw(at, false, <Rating max={3} value={1.6} />);
+    expect(stars(at)).toEqual([1, 1, 0]);
+    expect(score(at, "2 stars")?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("is a picture named by its score when it is read-only, an average as it is", () => {
+    const at = frame();
+    draw(at, true, <Rating label="Quality" max={3} readOnly value={2.5} />);
+    const rating = part(at, "rating");
+    expect(rating?.getAttribute("role")).toBe("img");
+    expect(rating?.getAttribute("aria-label")).toBe("2.5 stars");
+    expect(stars(at)).toEqual([1, 1, 0.5]);
+  });
+});
+
+describe("a control in a field", () => {
+  /** ui-sdk finds a field's control once its handlers are bound, in a microtask. */
+  const inField = async (control: React.ReactNode, disabled = false) => {
+    const at = frame();
+    draw(
+      at,
+      true,
+      <Field disabled={disabled} label="Range">
+        {control}
+      </Field>
+    );
+    await settled();
+    return at;
+  };
+  const OPTIONS = ["Day", "Week"];
+
+  it.each([
+    { control: <ToggleGroup items={OPTIONS} />, slot: "toggle-group" },
+    {
+      control: <SegmentedControl items={OPTIONS} />,
+      slot: "segmented-control",
+    },
+    { control: <Rating />, slot: "rating" },
+  ])("is named by the field's label ($slot)", async ({ control, slot }) => {
+    const at = await inField(control);
+    expect(nameOf(at, part(at, slot))).toBe("Range");
+    expect(part(at, slot)?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it.each([
+    { control: <ToggleGroup items={OPTIONS} />, slot: "toggle-group-item" },
+    {
+      control: <SegmentedControl items={OPTIONS} />,
+      slot: "segmented-control-item",
+    },
+    { control: <Toggle>Bold</Toggle>, slot: "root" },
+  ])("is disabled with the field ($slot)", async ({ control, slot }) => {
+    const at = await inField(control, true);
+    expect(parts(at, slot).at(-1)?.hasAttribute("data-disabled")).toBe(true);
   });
 });

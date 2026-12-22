@@ -42,7 +42,7 @@ export const GROUP_LABEL = `{label ? (
       ) : null}`;
 
 /** A toggle's colours, alone or in a group: quiet until it is on. */
-export const TOGGLE =
+export const TOGGLE_CLASSES =
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-transparent bg-transparent font-medium text-muted-foreground text-sm outline-none transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-pressed:bg-accent data-pressed:text-accent-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50";
 
 export const FIELD_BOX =

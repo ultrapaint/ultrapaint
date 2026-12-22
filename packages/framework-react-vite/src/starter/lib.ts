@@ -36,13 +36,13 @@ export type Item = string | { image?: string; label: string };
 
 /**
  * A list's items, each with its label: given as labels, as \`{ label, image }\`, or as one string
- * of labels with commas between them. An item with no label is left out.
+ * of labels with commas between them. An item with no label is left out, as is a label's second.
  */
 export function itemsOf(items: readonly Item[] | string): { image?: string; label: string }[] {
   const list: readonly Item[] = typeof items === "string" ? items.split(",").map((item) => item.trim()) : items;
   return list
     .map((item) => (typeof item === "string" ? { label: item } : item))
-    .filter((item) => item.label !== "");
+    .filter((item, at, all) => item.label !== "" && all.findIndex((other) => other.label === item.label) === at);
 }
 `;
 

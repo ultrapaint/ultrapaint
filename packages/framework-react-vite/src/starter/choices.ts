@@ -1,4 +1,4 @@
-import { CHECK_ICON, GROUP_LABEL, TOGGLE } from "./kit.ts";
+import { CHECK_ICON, GROUP_LABEL, TOGGLE_CLASSES } from "./kit.ts";
 
 const CHECKBOX = `import { CheckboxIndicator, Checkbox as CheckboxPrimitive } from "@ui-sdk/react/checkbox";
 import type * as React from "react";
@@ -141,13 +141,14 @@ function RadioGroup({
 export { RadioGroup, radioGroupVariants };
 `;
 
-const TOGGLE_COMPONENT = `import { Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
+const TOGGLE = `import { useFieldControl } from "@ui-sdk/react/field";
+import { Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import { cn } from "@/lib/cn";
 
 const toggleVariants = cva(
-  "rounded-md ${TOGGLE}",
+  "rounded-md ${TOGGLE_CLASSES}",
   {
     defaultVariants: {
       size: "md",
@@ -170,16 +171,19 @@ const toggleVariants = cva(
 /** A button that stays on until it is pressed again. */
 function Toggle({
   className,
+  disabled,
   pressed,
   size = "md",
   variant = "default",
   ...props
 }: Omit<React.ComponentProps<typeof TogglePrimitive>, "className" | "defaultPressed" | "pressed" | "render"> &
   VariantProps<typeof toggleVariants> & { className?: string; pressed?: boolean }) {
+  const field = useFieldControl();
   return (
     <TogglePrimitive
       className={cn(toggleVariants({ size, variant }), className)}
       defaultPressed={pressed}
+      disabled={disabled || field?.disabled}
       render={<button data-slot="root" type="button" />}
       {...props}
     />
@@ -189,7 +193,8 @@ function Toggle({
 export { Toggle, toggleVariants };
 `;
 
-const TOGGLE_GROUP = `import { ToggleGroup as ToggleGroupPrimitive, Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
+const TOGGLE_GROUP = `import { useFieldControl } from "@ui-sdk/react/field";
+import { ToggleGroup as ToggleGroupPrimitive, Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
@@ -208,16 +213,16 @@ const toggleGroupVariants = cva("flex w-fit max-w-full gap-0.5 rounded-md border
 });
 
 const toggleGroupItemVariants = cva(
-  "rounded-sm ${TOGGLE}",
+  "rounded-sm ${TOGGLE_CLASSES}",
   {
     defaultVariants: {
       size: "md",
     },
     variants: {
       size: {
-        lg: "h-10 px-4",
-        md: "h-8 px-3",
-        sm: "h-7 px-2.5",
+        lg: "h-9.5 px-4",
+        md: "h-7.5 px-3",
+        sm: "h-6.5 px-2.5",
       },
     },
   }
@@ -244,23 +249,27 @@ function ToggleGroup({
   value?: readonly Item[] | string;
 } & VariantProps<typeof toggleGroupVariants> &
   VariantProps<typeof toggleGroupItemVariants>) {
+  const field = useFieldControl();
   const labelId = useId();
-  const on = itemsOf(value).map((item) => item.label);
+  const options = itemsOf(items);
+  const on = itemsOf(value)
+    .map((item) => item.label)
+    .filter((asked) => options.some((option) => option.label === asked));
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <ToggleGroupPrimitive
-        aria-label={label ? undefined : "Options"}
+        aria-label={label || field ? undefined : "Options"}
         aria-labelledby={label ? labelId : undefined}
         className={toggleGroupVariants({ orientation })}
         data-slot="toggle-group"
         defaultValue={multiple ? on : on.slice(0, 1)}
-        disabled={disabled}
+        disabled={disabled || field?.disabled}
         multiple={multiple}
         onValueChange={(next) => onValueChange?.([...next])}
         orientation={orientation ?? "horizontal"}
       >
-        {itemsOf(items).map((item) => (
+        {options.map((item) => (
           <TogglePrimitive
             className={toggleGroupItemVariants({ size })}
             key={item.label}
@@ -278,7 +287,8 @@ function ToggleGroup({
 export { ToggleGroup, toggleGroupItemVariants, toggleGroupVariants };
 `;
 
-const SEGMENTED_CONTROL = `import {
+const SEGMENTED_CONTROL = `import { useFieldControl } from "@ui-sdk/react/field";
+import {
   SegmentedControlItem,
   SegmentedControl as SegmentedControlPrimitive,
 } from "@ui-sdk/react/segmented-control";
@@ -320,17 +330,19 @@ function SegmentedControl({
   onValueChange?: (value: string) => void;
   value?: string;
 } & VariantProps<typeof segmentedControlItemVariants>) {
+  const field = useFieldControl();
   const labelId = useId();
   const options = itemsOf(items);
+  const picked = options.find((option) => option.label === value) ?? options[0];
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <SegmentedControlPrimitive
-        aria-label={label ? undefined : "Options"}
+        aria-label={label || field ? undefined : "Options"}
         aria-labelledby={label ? labelId : undefined}
         className="relative flex gap-0.5 rounded-md bg-muted p-0.5"
         data-slot="segmented-control"
-        defaultValue={value || options[0]?.label}
+        defaultValue={picked?.label}
         disabled={disabled}
         onValueChange={(next) => next !== null && onValueChange?.(next)}
       >
@@ -410,7 +422,7 @@ function Slider({
         </div>
       ) : null}
       <SliderControl
-        className="relative flex h-5 cursor-pointer items-center data-disabled:cursor-not-allowed data-disabled:opacity-50"
+        className="relative flex h-6 cursor-pointer items-center data-disabled:cursor-not-allowed data-disabled:opacity-50"
         data-slot="slider-control"
       >
         <SliderTrack className="h-1.5 min-w-0 flex-[1_1_10rem] rounded-full bg-input" data-slot="slider-track">
@@ -430,22 +442,23 @@ function Slider({
 export { Slider };
 `;
 
-const RATING = `import { RatingItem, Rating as RatingPrimitive } from "@ui-sdk/react/rating";
+const RATING = `import { useFieldControl } from "@ui-sdk/react/field";
+import { RatingItem, Rating as RatingPrimitive } from "@ui-sdk/react/rating";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 const ratingItemVariants = cva(
-  "relative block shrink-0 rounded-sm p-0.5 text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/35 data-disabled:opacity-50 [&_button:disabled]:cursor-not-allowed [&_button]:cursor-pointer [&_button]:outline-none",
+  "relative block shrink-0 rounded-sm p-1 text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/35 data-disabled:opacity-50 [&_button:disabled]:cursor-not-allowed [&_button]:cursor-pointer [&_button]:outline-none",
   {
     defaultVariants: {
       size: "md",
     },
     variants: {
       size: {
-        lg: "size-8",
-        md: "size-6",
-        sm: "size-5",
+        lg: "size-9",
+        md: "size-7",
+        sm: "size-6",
       },
     },
   }
@@ -486,14 +499,16 @@ function Rating({
   readOnly?: boolean;
   value?: number;
 } & VariantProps<typeof ratingItemVariants>) {
+  const field = useFieldControl();
   const labelId = useId();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${GROUP_LABEL}
       <RatingPrimitive
-        aria-label={label ? undefined : "Rating"}
-        aria-labelledby={label ? labelId : undefined}
-        className="flex w-fit gap-0.5"
+        // Read-only, it is a picture named by its score, beside its label.
+        aria-label={label || readOnly || field ? undefined : "Rating"}
+        aria-labelledby={label && !readOnly ? labelId : undefined}
+        className="flex w-fit"
         data-slot="rating"
         defaultValue={value || null}
         disabled={disabled}
@@ -528,6 +543,6 @@ export const CHOICES_STARTERS: Readonly<Record<string, string>> = {
   SegmentedControl: SEGMENTED_CONTROL,
   Slider: SLIDER,
   Switch: SWITCH,
-  Toggle: TOGGLE_COMPONENT,
+  Toggle: TOGGLE,
   ToggleGroup: TOGGLE_GROUP,
 };

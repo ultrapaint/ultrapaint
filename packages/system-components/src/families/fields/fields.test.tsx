@@ -35,8 +35,8 @@ describe("a label", () => {
     const at = frame();
     draw(at, false, <Label required>Email</Label>);
     expect(part(at, "root")?.tagName).toBe("LABEL");
-    expect(part(at, "label-required")?.getAttribute("aria-hidden")).toBe(
-      "true"
+    expect(part(at, "label-required")?.getAttribute("aria-label")).toBe(
+      "required"
     );
     draw(at, false, <Label>Email</Label>);
     expect(part(at, "root")?.textContent).toBe("Email");
