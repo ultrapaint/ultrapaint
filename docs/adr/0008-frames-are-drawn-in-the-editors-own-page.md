@@ -94,7 +94,7 @@ rewriting moves everywhere.
 
 `get_screenshot`, the review's pictures, page PNGs, Export screens and the Library ask an open
 editor to draw a picture, in a frame nobody sees (ADR 0009); with none open, the server's own
-browser draws it with the same code (below). `pictureOf` (`packages/preview-core/src/picture.ts`)
+browser, or a hidden window of the desktop app's, draws it with the same code (below). `pictureOf` (`packages/preview-core/src/picture.ts`)
 draws it with snapdom (`@zumer/snapdom`, pinned), which
 waits on no animation frame, so a picture comes from a tab in the background as from one in front.
 Nothing is cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet
@@ -125,7 +125,35 @@ started it. A browser that stopped by itself is started again for the next pictu
 picture it was drawing fails with what the browser last said. Where no browser can be had, the
 error says why and what to install, and the agent goes on without the picture.
 
-The desktop app's project servers draw with this browser too.
+## The desktop app draws in a hidden window of its own
+
+The app is a browser already, so a project server it runs has no other started and none
+downloaded: `PictureBrowser` holds a hidden window of the app's instead, on the same picture page
+and for as long, until a quiet minute after the last picture. Everything over the browser is the
+same. The window is only another way to be given one.
+
+The app starts its servers with `--picture-window`. Such a server asks for its window on its
+stdout, one line of JSON each time, after its ready line or before it:
+`{"pictureWindow":"open"}` and `{"pictureWindow":"close"}` (`PictureWindowRequest`). That pipe is
+the app's and the server's alone: no other process of the machine can write to it, nor can the
+page. A request says only when; the page's address is the app's to name, from the server's ready
+line. The app does not answer. The server sees the picture page connect, and leave, on its own
+socket.
+
+A server has one window at most, and it closes when the server lets it go, when the server's
+process ends however it ends, and when the app quits. When no page connects in 20 seconds, the
+server lets the window go, says so in its log and starts its own browser. A window that crashes
+fails the picture it was drawing, saying to ask again, and the next picture opens another.
+
+The window is never shown, and it does not depend on being drawn: snapdom reads the page, not the
+screen, and waits on no animation frame. It has no bridge and no Node, and is isolated and
+sandboxed. Its session is in memory and apart from the views', with every permission and download
+refused. It stays on its page, opens no window and shows no dialog, since the page draws the
+design's own content.
+
+Two servers still start their own browser, on their own machine: one reached over SSH, and one
+started from a terminal, which the app attached to. So does a design check, for the build it reads (ADR 0017):
+that page is the person's running app, not the editor's.
 
 ## A picture says which layers are at a point of it
 
@@ -177,6 +205,12 @@ For the server's browser: driving it with a library over the DevTools protocol (
 dependency, for one page that needs only to be opened); drawing with no browser at all, which
 cannot draw the editor's React components either; a browser started with the server, which costs
 every server a browser it may never use.
+
+For the desktop app's window: the app's own binary started by the server as its browser, a second
+copy of the app with its single-instance lock and its icon in the Dock; an endpoint of the app's
+the server calls, open to every process of the machine; an answer from the app to each request,
+which says less than the page's own connection does; Electron's offscreen rendering, whose
+pictures were the same, pixel for pixel, as a plain hidden window's.
 
 ## A picture's files from the web come through the server
 

@@ -71,6 +71,7 @@ import { LoginShell } from "./login-shell.ts";
 import { NewDesigns } from "./new-design.ts";
 import { Notices } from "./notices.ts";
 import { OpenProjects } from "./open-projects.ts";
+import { openPictureWindow } from "./picture-window.ts";
 import { ProjectServer } from "./project-server.ts";
 import { ProjectStore } from "./projects.ts";
 import { RemoteProjects } from "./remote-project.ts";
@@ -649,6 +650,7 @@ const ElectronShell = Layer.succeed(
         properties: ["openDirectory", "createDirectory"],
         title,
       }),
+    pictureWindow: openPictureWindow,
     revealPath: (file) => Effect.sync(() => shell.showItemInFolder(file)),
     show: (id) => Effect.sync(() => showOnScreen(id)),
     status: (id, status) =>
@@ -931,6 +933,12 @@ const makeWindow = () => {
     width: 1500,
   });
   guard(created.webContents);
+  created.on("close", (event) => {
+    if (!quitting) {
+      event.preventDefault();
+      quit(true);
+    }
+  });
   created.on("closed", () => {
     window = null;
   });
@@ -1077,14 +1085,6 @@ const quit = (ask: boolean, update = false) => {
     });
 };
 
-app.on("browser-window-created", (_event, created) => {
-  created.on("close", (event) => {
-    if (!quitting) {
-      event.preventDefault();
-      quit(true);
-    }
-  });
-});
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", (event) => {
   if (!quitting) {

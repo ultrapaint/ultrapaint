@@ -4,6 +4,9 @@
  *
  *   ready   prints a log line, then a ready line, and stays until it is stopped
  *   silent  says why on stderr and exits without a ready line
+ *   draws   as `ready`, asking for a window for pictures before and after its ready line; each
+ *           request of its `/ask/<open|close>` asks again, and `/exit` ends it
+ *   attached  as `draws`, its ready line that of a server running already
  *   chatty  as `ready`, then writes more on stdout than a pipe holds; its `/api/health` answers
  *           once all of it was read, with one agent at work
  *
@@ -34,6 +37,8 @@ if (process.env.FAKE_SERVER === "silent") {
 
 const token = "fake-token";
 let port = 4999;
+const draws = ["draws", "attached"].includes(process.env.FAKE_SERVER);
+const ask = (pictureWindow) => console.log(JSON.stringify({ pictureWindow }));
 /** Done once what was written after the ready line was read. */
 let read = Promise.resolve();
 if (process.env.FAKE_SERVER === "chatty") {
@@ -46,9 +51,23 @@ if (process.env.FAKE_SERVER === "chatty") {
   ({ port } = server.address());
 }
 
+if (draws) {
+  const server = createServer((request, response) => {
+    if (request.url === "/exit") {
+      process.exit(0);
+    }
+    ask(request.url.split("/").at(-1));
+    response.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  ({ port } = server.address());
+  ask("open");
+}
+
 console.log("a log line a dependency printed");
 console.log(
   JSON.stringify({
+    ...(process.env.FAKE_SERVER === "attached" && { attached: true }),
     pid: process.pid,
     port,
     token,

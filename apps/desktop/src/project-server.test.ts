@@ -10,6 +10,7 @@ import {
   serverEnv,
   serverVersion,
 } from "./project-server.ts";
+import { fakeShell, makeRecorded, type Recorded, until } from "./testing.ts";
 
 const fake = path.resolve(import.meta.dirname, "../testing/fake-server.mjs");
 
@@ -22,11 +23,16 @@ const alive = (pid: number) => {
   }
 };
 
-const withFake = ProjectServer.layer({
-  args: [fake],
-  command: process.execPath,
-  webDist: "/app/web",
-}).pipe(Layer.provideMerge(NodeServices.layer));
+const withFakeAnd = (recorded: Recorded) =>
+  ProjectServer.layer({
+    args: [fake],
+    command: process.execPath,
+    webDist: "/app/web",
+  }).pipe(
+    Layer.provideMerge(fakeShell(recorded)),
+    Layer.provideMerge(NodeServices.layer)
+  );
+const withFake = withFakeAnd(makeRecorded());
 
 describe("serverEnv", () => {
   it("keeps the app's environment but what would choose the server's storage, and runs Electron as Node", () => {
@@ -77,6 +83,7 @@ describe("ProjectServer", () => {
           "0",
           "--ready-json",
           "--stop-with-stdin",
+          "--picture-window",
           "/app/web",
           path.join(dir, "session"),
         ]);
@@ -155,6 +162,93 @@ describe("ProjectServer", () => {
           "something the server could not get past"
         );
       }).pipe(Effect.scoped, Effect.provide(withFake))
+  );
+});
+
+describe("the window a server's pictures are drawn in", () => {
+  /** A server started in a folder of its own, which asks for a window as `FAKE_SERVER` says. */
+  const started = (mode: "draws" | "attached") =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const dir = yield* fs.makeTempDirectoryScoped();
+      const servers = yield* ProjectServer;
+      const running = yield* servers.start({
+        cwd: dir,
+        env: { FAKE_SERVER: mode },
+        sessionDir: dir,
+        userDirIn: dir,
+      });
+      const opened = `open window ${running.url}/picture.html`;
+      const closed = `close window ${running.url}/picture.html`;
+      /** The server asks for `what`, or exits. */
+      const tell = (what: "ask/open" | "ask/close" | "exit") =>
+        Effect.promise(() =>
+          fetch(`${running.url}/${what}`).then(
+            () => undefined,
+            // Exiting, it answers nothing.
+            () => undefined
+          )
+        );
+      return { closed, opened, tell };
+    });
+
+  it.effect(
+    "opens on its picture page when it asks for one, and closes when it lets it go",
+    () => {
+      const recorded = makeRecorded();
+      return Effect.gen(function* () {
+        const { closed, opened, tell } = yield* started("draws");
+        yield* until(recorded, () => recorded.events.length === 1);
+        yield* tell("ask/close");
+        yield* until(recorded, () => recorded.events.length === 2);
+        assert.deepStrictEqual(recorded.events, [opened, closed]);
+      }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+    }
+  );
+
+  it.effect("is one per server: another asked for takes its place", () => {
+    const recorded = makeRecorded();
+    return Effect.gen(function* () {
+      const { closed, opened, tell } = yield* started("draws");
+      yield* tell("ask/open");
+      yield* until(recorded, () => recorded.events.length === 3);
+      assert.deepStrictEqual(recorded.events, [opened, closed, opened]);
+    }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+  });
+
+  it.effect("closes when the server is stopped", () => {
+    const recorded = makeRecorded();
+    return Effect.gen(function* () {
+      const { closed, opened } = yield* Effect.scoped(
+        Effect.tap(started("draws"), () =>
+          until(recorded, () => recorded.events.length === 1)
+        )
+      );
+      assert.deepStrictEqual(recorded.events, [opened, closed]);
+    }).pipe(Effect.provide(withFakeAnd(recorded)));
+  });
+
+  it.effect("closes when the server ends by itself", () => {
+    const recorded = makeRecorded();
+    return Effect.gen(function* () {
+      const { closed, opened, tell } = yield* started("draws");
+      yield* until(recorded, () => recorded.events.length === 1);
+      yield* tell("exit");
+      yield* until(recorded, () => recorded.events.length === 2);
+      assert.deepStrictEqual(recorded.events, [opened, closed]);
+    }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+  });
+
+  it.effect(
+    "is not opened for a server the app did not start, which asks who did",
+    () => {
+      const recorded = makeRecorded();
+      return Effect.gen(function* () {
+        const { tell } = yield* Effect.scoped(started("attached"));
+        yield* tell("exit");
+        assert.deepStrictEqual(recorded.events, []);
+      }).pipe(Effect.provide(withFakeAnd(recorded)));
+    }
   );
 });
 

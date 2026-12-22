@@ -24,9 +24,13 @@ const decodeLine = Schema.decodeUnknownResult(Schema.fromJsonString(ReadyLine));
  * that did not start.
  *
  * It is read without letting go of the rest: a pipe no one reads any more would end what writes
- * to it, `ssh` among them. The rest is read and dropped as long as the scope lasts.
+ * to it, `ssh` among them. The rest is read as long as the scope lasts, each line that is not a
+ * ready line given to `other`, or dropped without one.
  */
-export const watchReadyLine = <E>(stdout: Stream.Stream<Uint8Array, E>) =>
+export const watchReadyLine = <E>(
+  stdout: Stream.Stream<Uint8Array, E>,
+  other: (line: string) => Effect.Effect<void> = () => Effect.void
+) =>
   Effect.gen(function* () {
     const found = yield* Deferred.make<ReadyLine, ServerStartError>();
     yield* stdout.pipe(
@@ -34,9 +38,9 @@ export const watchReadyLine = <E>(stdout: Stream.Stream<Uint8Array, E>) =>
       Stream.splitLines,
       Stream.runForEach((line) =>
         Result.match(decodeLine(line.trim()), {
-          onFailure: () => Effect.void,
+          onFailure: () => other(line),
           // The first one counts; any after it is not waited for.
-          onSuccess: (ready) => Deferred.succeed(found, ready),
+          onSuccess: (ready) => Effect.asVoid(Deferred.succeed(found, ready)),
         })
       ),
       Effect.andThen(
