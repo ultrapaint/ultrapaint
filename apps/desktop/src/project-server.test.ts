@@ -14,6 +14,9 @@ import { fakeShell, makeRecorded, type Recorded, until } from "./testing.ts";
 
 const fake = path.resolve(import.meta.dirname, "../testing/fake-server.mjs");
 
+/** For a test that starts a process of its own. */
+const PROCESSES_TIMEOUT_MS = 30_000;
+
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -23,7 +26,7 @@ const alive = (pid: number) => {
   }
 };
 
-const withFakeAnd = (recorded: Recorded) =>
+const withFakeRecording = (recorded: Recorded) =>
   ProjectServer.layer({
     args: [fake],
     command: process.execPath,
@@ -32,7 +35,7 @@ const withFakeAnd = (recorded: Recorded) =>
     Layer.provideMerge(fakeShell(recorded)),
     Layer.provideMerge(NodeServices.layer)
   );
-const withFake = withFakeAnd(makeRecorded());
+const withFake = withFakeRecording(makeRecorded());
 
 describe("serverEnv", () => {
   it("keeps the app's environment but what would choose the server's storage, and runs Electron as Node", () => {
@@ -54,7 +57,7 @@ describe("serverEnv", () => {
   });
 });
 
-describe("ProjectServer", () => {
+describe("ProjectServer", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   it.effect(
     "starts the server in the project's folder, reads where it is, and stops it with the scope",
     () =>
@@ -165,7 +168,7 @@ describe("ProjectServer", () => {
   );
 });
 
-describe("the window a server's pictures are drawn in", () => {
+describe("the picture window", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   /** A server started in a folder of its own, which asks for a window as `FAKE_SERVER` says. */
   const started = (mode: "draws" | "attached") =>
     Effect.gen(function* () {
@@ -189,7 +192,9 @@ describe("the window a server's pictures are drawn in", () => {
             () => undefined
           )
         );
-      return { closed, opened, tell };
+      /** All it wrote on stdout so far is read. */
+      const read = Effect.promise(() => fetch(`${running.url}/read`));
+      return { closed, opened, read, tell };
     });
 
   it.effect(
@@ -202,7 +207,7 @@ describe("the window a server's pictures are drawn in", () => {
         yield* tell("ask/close");
         yield* until(recorded, () => recorded.events.length === 2);
         assert.deepStrictEqual(recorded.events, [opened, closed]);
-      }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+      }).pipe(Effect.scoped, Effect.provide(withFakeRecording(recorded)));
     }
   );
 
@@ -213,7 +218,7 @@ describe("the window a server's pictures are drawn in", () => {
       yield* tell("ask/open");
       yield* until(recorded, () => recorded.events.length === 3);
       assert.deepStrictEqual(recorded.events, [opened, closed, opened]);
-    }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+    }).pipe(Effect.scoped, Effect.provide(withFakeRecording(recorded)));
   });
 
   it.effect("closes when the server is stopped", () => {
@@ -225,7 +230,7 @@ describe("the window a server's pictures are drawn in", () => {
         )
       );
       assert.deepStrictEqual(recorded.events, [opened, closed]);
-    }).pipe(Effect.provide(withFakeAnd(recorded)));
+    }).pipe(Effect.provide(withFakeRecording(recorded)));
   });
 
   it.effect("closes when the server ends by itself", () => {
@@ -236,7 +241,7 @@ describe("the window a server's pictures are drawn in", () => {
       yield* tell("exit");
       yield* until(recorded, () => recorded.events.length === 2);
       assert.deepStrictEqual(recorded.events, [opened, closed]);
-    }).pipe(Effect.scoped, Effect.provide(withFakeAnd(recorded)));
+    }).pipe(Effect.scoped, Effect.provide(withFakeRecording(recorded)));
   });
 
   it.effect(
@@ -244,10 +249,11 @@ describe("the window a server's pictures are drawn in", () => {
     () => {
       const recorded = makeRecorded();
       return Effect.gen(function* () {
-        const { tell } = yield* Effect.scoped(started("attached"));
-        yield* tell("exit");
+        const { read } = yield* started("attached");
+        // Read past what it asked for, with nothing opened.
+        yield* read;
         assert.deepStrictEqual(recorded.events, []);
-      }).pipe(Effect.provide(withFakeAnd(recorded)));
+      }).pipe(Effect.scoped, Effect.provide(withFakeRecording(recorded)));
     }
   );
 });

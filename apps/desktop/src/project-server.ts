@@ -6,7 +6,7 @@
  * already (D5) is found by the server itself, from the run file, which says so in its ready line
  * and exits: that server is attached to, and the scope holds nothing to stop.
  *
- * While no editor is open, the server asks here, on its stdout, for a hidden window of the app's
+ * While no editor is open, the server asks here, on its stdout, for a picture window of the app's
  * to draw its pictures in (ADR 0008).
  */
 import {
@@ -206,7 +206,7 @@ export class ProjectServer extends Context.Service<
         const shell = yield* Shell;
 
         /**
-         * Opens the server's window on its picture page when it asks for one, in place of the
+         * Opens the server's picture window when it asks for one, in place of the
          * one before, and closes it when the server lets it go. The page is the app's to name:
          * the request says only when.
          */
@@ -223,7 +223,7 @@ export class ProjectServer extends Context.Service<
                   ? FiberHandle.run(
                       open,
                       shell
-                        .pictureWindow(`${url}/picture.html`)
+                        .openPictureWindow(`${url}/picture.html`)
                         .pipe(Effect.andThen(Effect.never), Effect.scoped)
                     )
                   : Effect.void

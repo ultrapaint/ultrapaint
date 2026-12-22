@@ -662,7 +662,7 @@ const requestRpcs = [
   /** An editor's answer to a `screenshot` event, or the picture page's to one it was served. */
   Rpc.make("screenshots.deliver", { payload: ScreenshotResult }),
   /**
-   * The pictures the server's own browser is to draw, for its picture page (ADR 0008): asked only
+   * The pictures the server's browser is to draw, for its picture page (ADR 0008): asked only
    * while no editor is open. It answers each with `screenshots.deliver`.
    */
   Rpc.make("pictures.serve", { stream: true, success: ScreenshotRequest }),

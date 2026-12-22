@@ -23,7 +23,7 @@ export default defineConfig({
     outDir: "dist",
     rolldownOptions: {
       // The editor, the desktop app's start page, its tabs over the window, and the page the
-      // server's own browser draws pictures in (ADR 0008).
+      // server's browser draws pictures in (ADR 0008).
       input: {
         index: fileURLToPath(new URL("./index.html", import.meta.url)),
         picture: fileURLToPath(new URL("./picture.html", import.meta.url)),

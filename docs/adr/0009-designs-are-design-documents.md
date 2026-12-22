@@ -57,7 +57,7 @@ agents learn.
 
 With `pagePngs: true` the server keeps `<name>.page.png` beside each page file, so a pull request
 shows a screen. It is drawn as `get_screenshot` draws a picture: by an open editor's frame, else by
-the server's own browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's
+the server's browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's
 file, the components it draws as they look, the design system, the faces it could not have, the
 frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
 unchanged page never shows as a change in git. A PNG drawn in a fallback face is drawn again once

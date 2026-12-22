@@ -42,7 +42,7 @@ as Node (`ELECTRON_RUN_AS_NODE=1`, removed from the environment before the serve
 on a free loopback port, and stops what it started. Its environment is the login shell's
 (`LoginShell`, `$SHELL -ilc`), so Node and agents are found as a terminal finds them. What the
 shell adds reaches the editor only through `Platform`. While no editor is open, a server it
-started asks it for a hidden window to draw pictures in (ADR 0008). The app is packaged with `asar: false`:
+started asks it for a picture window (ADR 0008). The app is packaged with `asar: false`:
 the server and the adapters are run by other processes and read through the agents' sandbox.
 
 The agents' ACP adapters ship inside the app, bundled with esbuild and run through a wrapper that

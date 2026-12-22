@@ -141,11 +141,17 @@ const decodeReady = Schema.decodeUnknownOption(
 );
 
 /**
- * Whether a line is the server's request to the desktop app for a window to draw pictures in
+ * Whether a line is the server's request to the desktop app for the picture window
  * (`--picture-window`, ADR 0008): the app reads it on this command's stdout.
  */
 const asksForWindow = (line: string) =>
   Option.isSome(readPictureWindowLine(line));
+
+/** Passes a request for the picture window on as it is, and gives any other line to `other`. */
+const passRequestOn =
+  <A, E, R>(other: (line: string) => Effect.Effect<A, E, R>) =>
+  (line: string) =>
+    asksForWindow(line) ? Console.log(line) : other(line);
 
 /** The value of `--name value` or `--name=value` in the arguments, if given. */
 const flagValue = (args: readonly string[], name: string) => {
@@ -296,9 +302,8 @@ const run = (
             Stream.runForEach((line) =>
               Option.match(ready ? decodeReady(line.trim()) : Option.none(), {
                 onNone: () =>
-                  options.toStderr && asksForWindow(line)
-                    ? Console.log(line)
-                    : print(line),
+                  // Of the processes run here, only the server is read for its ready line, and asks.
+                  (ready ? passRequestOn(print) : print)(line),
                 // The first is kept; a restart's own line says nothing new to whoever read it.
                 onSome: (found) =>
                   ready
@@ -590,7 +595,7 @@ export const main = (args: readonly string[]): void => {
         Stream.splitLines,
         Stream.runForEach((line) =>
           Option.match(decodeReady(line), {
-            onNone: () => (asksForWindow(line) ? Console.log(line) : say(line)),
+            onNone: () => passRequestOn(say)(line),
             onSome: (found) =>
               Effect.gen(function* () {
                 if (asked) {

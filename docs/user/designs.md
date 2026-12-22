@@ -20,10 +20,11 @@ A page file is JSON written one node per line: a node's own fields on its line, 
 indented below it. A change in the inspector is a change to one line, and a reviewer reads the tree
 from the indentation. With `pagePngs` on (**Settings** › **Sources** › **Save a PNG of every
 design**), every page also gets a PNG beside its file, `orders.page.png`, drawn at the size of the
-page's frame by the editor's preview, or by the server's own browser when no editor is open. It is drawn again only when the page, its frame, a
+page's frame by the editor's preview, or by the server's browser when no editor is open. It is drawn again only when the page, its frame, a
 component on it or the design system changes, so anyone browsing the repository sees the screens and a pull request shows
-them as image diffs. The server's browser is your Chrome or Chromium; with neither installed, the
-first picture downloads a headless Chrome of about 130 MB, once. Without one, a page changed while
+them as image diffs. In the desktop app, that browser is a hidden window of the app's own. Otherwise
+it is your Chrome or Chromium; with neither installed, the first picture downloads a headless Chrome
+of about 130 MB, once. Without one, a page changed while
 no editor is open keeps its old picture until one opens.
 
 Each PNG also knows which layer is where. `ultrapaint inspect <png> <x,y>` prints the layers at a

@@ -642,6 +642,7 @@ const ElectronShell = Layer.succeed(
       Effect.promise(() => shell.openPath(folder)).pipe(
         Effect.map((why) => Option.fromNullishOr(why || undefined))
       ),
+    openPictureWindow,
     pickFile: (title) =>
       pickPath({ properties: ["openFile", "showHiddenFiles"], title }),
     pickFolder: ({ defaultPath, title }) =>
@@ -650,7 +651,6 @@ const ElectronShell = Layer.succeed(
         properties: ["openDirectory", "createDirectory"],
         title,
       }),
-    pictureWindow: openPictureWindow,
     revealPath: (file) => Effect.sync(() => shell.showItemInFolder(file)),
     show: (id) => Effect.sync(() => showOnScreen(id)),
     status: (id, status) =>

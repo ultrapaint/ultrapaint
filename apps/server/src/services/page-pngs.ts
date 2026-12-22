@@ -92,7 +92,7 @@ const contextOf = ({
  * of each screen that anyone browsing the repository sees, and that a pull request shows as an
  * image diff.
  *
- * The pictures are drawn by an open editor's preview, else by the server's own browser (ADR 0008),
+ * The pictures are drawn by an open editor's preview, else by the server's browser (ADR 0008),
  * at the size of the page's frame, with the design's look (its components and design system). Each PNG
  * carries the key of what it was drawn from — the page's file, the components it draws, the design
  * system, the faces it could not have, the frame's size and the theme — and is drawn again only

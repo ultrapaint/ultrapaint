@@ -4,9 +4,8 @@
  * A picture is drawn by the editor's preview, which draws with the design's look, its components
  * and design system. So a picture is asked of every editor that is open, and the first to draw it
  * answers. An editor that cannot (its preview is not running) says why, and the request fails only
- * once every editor asked has said so. While no editor is open, the server's own browser draws it,
- * or the desktop app's hidden window (`PictureBrowser`), on the editor's picture page, with the
- * same code.
+ * once every editor asked has said so. While no editor is open, the server's browser draws it
+ * (`PictureBrowser`), on the editor's picture page, with the same code.
  *
  * An editor that does not answer at all has a preview that is still starting, before any picture
  * was drawn, or one that stopped drawing, after one was. Stopped, it is still asked, so one that
@@ -36,7 +35,7 @@ import {
 import { EventBus } from "../events.ts";
 import { makeId } from "../ids.ts";
 import { PNG_DATA_URL } from "../png-text.ts";
-import { PictureBrowser } from "./picture-browser.ts";
+import { PictureBrowser, untilListening } from "./picture-browser.ts";
 
 export class ScreenshotFailure extends Schema.TaggedError<ScreenshotFailure>()(
   "ScreenshotFailure",
@@ -250,14 +249,11 @@ export class Screenshots extends Context.Service<
               orElse: () =>
                 Effect.fail(
                   new ScreenshotFailure({
-                    message: `the server's browser did not ${what} in ${seconds} seconds`,
+                    message: `the browser that draws pictures while no editor is open did not ${what} in ${seconds} seconds`,
                   })
                 ),
             });
-        const opened = SubscriptionRef.changes(browser.pages).pipe(
-          Stream.filter((n) => n > 0),
-          Stream.take(1),
-          Stream.runDrain,
+        const opened = untilListening(browser.pages, true).pipe(
           within(OPENING_SECONDS, "open its picture page")
         );
         const drawn = Effect.andThen(opened, () =>

@@ -102,12 +102,12 @@ export class Shell extends Context.Service<
       opening: Opening | null
     ) => Effect.Effect<void>;
     /**
-     * Opens a hidden window on a project's picture page, where its server's pictures are drawn
-     * while no editor is open (ADR 0008), closed with the scope. The page is all it shows, and it
+     * Opens the picture window: hidden, on a project's picture page, where its server's pictures
+     * are drawn while no editor is open (ADR 0008). It closes with the scope. The page is all it shows, and it
      * has no bridge. A page that does not load is said in the app's log, not here: the server,
      * which never hears from it, draws otherwise.
      */
-    readonly pictureWindow: (
+    readonly openPictureWindow: (
       url: string
     ) => Effect.Effect<void, never, Scope.Scope>;
     /** Puts a project view on screen, its page loaded already; Home with `null`. */

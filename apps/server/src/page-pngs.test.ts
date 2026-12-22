@@ -284,7 +284,7 @@ describe("page PNGs", () => {
   );
 
   it.effect(
-    "are drawn by the server's own browser with no editor open, and again when a page changes",
+    "are drawn by the server's browser with no editor open, and again when a page changes",
     () =>
       Effect.gen(function* () {
         const served = yield* aPicturePage;

@@ -94,7 +94,7 @@ rewriting moves everywhere.
 
 `get_screenshot`, the review's pictures, page PNGs, Export screens and the Library ask an open
 editor to draw a picture, in a frame nobody sees (ADR 0009); with none open, the server's own
-browser, or a hidden window of the desktop app's, draws it with the same code (below). `pictureOf` (`packages/preview-core/src/picture.ts`)
+browser, or the desktop app's picture window, draws it with the same code (below). `pictureOf` (`packages/preview-core/src/picture.ts`)
 draws it with snapdom (`@zumer/snapdom`, pinned), which
 waits on no animation frame, so a picture comes from a tab in the background as from one in front.
 Nothing is cached between pictures (`cache: "disabled"`): a canvas's file and a look's stylesheet
@@ -102,10 +102,10 @@ change under the same URL. snapdom still remembers for some seconds that a file 
 by its proxy too, so each picture has a proxy of its own (`proxyOf`): a face or an image had since
 is in the next one. A release of snapdom is taken on purpose, its pictures compared again.
 
-## With no editor open, the server's own browser draws the picture
+## With no editor open, the server's browser draws the picture
 
-An agent asks for pictures while nobody has the editor open, so the server keeps a browser of its
-own (`PictureBrowser`). An open editor is still asked first, and no browser starts while one is
+An agent asks for pictures while nobody has the editor open, so the server keeps a browser
+(`PictureBrowser`): one it starts, or the desktop app's picture window (next section). An open editor is still asked first, and no browser starts while one is
 open. The browser shows the editor's picture page (`picture.html`, `servePictures`), which draws
 with the code an editor draws with (`answerPicture`), in the look the server has at that moment.
 The page connects on a socket of its own (`/ws?pictures`, `PICTURE_SOCKET`), which the server
@@ -113,7 +113,7 @@ does not count as an editor's: it neither keeps the server up nor has a selectio
 event, so it is never sent an editor's requests either. It is served the requests
 (`pictures.serve`) and answers as an editor does (`screenshots.deliver`). A dev server (`--dev`) has Vite serve the page, at the editor's port.
 
-The browser is the person's Chrome, Chromium or Edge, wherever each installs itself and, on Linux,
+The browser it starts is the person's Chrome, Chromium or Edge, wherever each installs itself and, on Linux,
 along the `PATH`. With none installed, the first picture downloads a pinned headless Chrome into
 `~/.cache/ultrapaint/browsers`, which every project shares. The download is checked against its
 size and SHA-256 before it runs, and is unpacked whole or not at all. That picture says so.
@@ -125,35 +125,31 @@ started it. A browser that stopped by itself is started again for the next pictu
 picture it was drawing fails with what the browser last said. Where no browser can be had, the
 error says why and what to install, and the agent goes on without the picture.
 
-## The desktop app draws in a hidden window of its own
+## The desktop app draws in a picture window of its own
 
-The app is a browser already, so a project server it runs has no other started and none
-downloaded: `PictureBrowser` holds a hidden window of the app's instead, on the same picture page
-and for as long, until a quiet minute after the last picture. Everything over the browser is the
-same. The window is only another way to be given one.
+The app is a browser already, so a project server it runs starts no other and downloads none.
+`PictureBrowser` holds the app's **picture window** instead: hidden, on the same picture page, and
+for as long, until a quiet minute after the last picture. Everything over the browser is the same.
+The server, started with `--picture-window`, asks for the window and lets it go with a line of JSON
+on its stdout (`PictureWindowRequest`), and sees the picture page connect and leave on its own
+socket; the app sends no answer. Only what starts the server reads that pipe, and no other
+process, nor the page, can write to it, where an HTTP route or a bridge would be open to both. A
+request says only when: the page's address is the app's to name, from the server's ready line.
 
-The app starts its servers with `--picture-window`. Such a server asks for its window on its
-stdout, one line of JSON each time, after its ready line or before it:
-`{"pictureWindow":"open"}` and `{"pictureWindow":"close"}` (`PictureWindowRequest`). That pipe is
-the app's and the server's alone: no other process of the machine can write to it, nor can the
-page. A request says only when; the page's address is the app's to name, from the server's ready
-line. The app does not answer. The server sees the picture page connect, and leave, on its own
-socket.
+A server has one picture window at most. It closes when the server lets it go, when the server's
+process ends however it ends, and when the app quits. It is never shown, and it draws all the same:
+snapdom reads the page, not the screen, and waits on no animation frame. The page draws the
+design's own content, so the window has no bridge and no Node, is isolated and sandboxed, keeps its
+session in memory with every permission and download refused, and neither leaves its page, opens a
+window nor shows a dialog.
 
-A server has one window at most, and it closes when the server lets it go, when the server's
-process ends however it ends, and when the app quits. When no page connects in 20 seconds, the
-server lets the window go, says so in its log and starts its own browser. A window that crashes
-fails the picture it was drawing, saying to ask again, and the next picture opens another.
-
-The window is never shown, and it does not depend on being drawn: snapdom reads the page, not the
-screen, and waits on no animation frame. It has no bridge and no Node, and is isolated and
-sandboxed. Its session is in memory and apart from the views', with every permission and download
-refused. It stays on its page, opens no window and shows no dialog, since the page draws the
-design's own content.
-
-Two servers still start their own browser, on their own machine: one reached over SSH, and one
-started from a terminal, which the app attached to. So does a design check, for the build it reads (ADR 0017):
-that page is the person's running app, not the editor's.
+The cost is a server that learns of a failure only by waiting: when no page connects in 20 seconds
+it lets the window go, says so in its log and starts its own browser, and asks for no window for
+five minutes. One picture is slow, not each. A window that crashes fails the picture it was
+drawing, saying to ask again, and the next picture opens another. Two servers still start their own
+browser, on their own machine: one reached over SSH, and one the app attached to, started from a
+terminal or for an agent. So does a design check, for the build it reads (ADR 0017): that page is
+the person's running app, not the editor's.
 
 ## A picture says which layers are at a point of it
 
@@ -197,7 +193,8 @@ looked at; and numbered marks drawn on the picture, which hide it and ask for a 
 ## Considered options
 
 Patching html-to-image's wait on an animation frame (slower, and further from the page); keeping
-the renderer awake in the background (`backgroundThrottling`, the desktop app only); a renderer
+the editor's renderer awake in the background (`backgroundThrottling`, the desktop app only; the
+picture window, which is never on screen, does); a renderer
 without a browser, which cannot draw the editor's React components; the desktop app's
 `capturePage`, which a browser lacks.
 

@@ -1,6 +1,6 @@
 /**
- * The server's own picture page (ADR 0008): what the browser the server starts while no editor is
- * open shows. It draws each picture the server serves it with the code an editor draws with, in
+ * The server's own picture page (ADR 0008): what the server's browser shows while no editor is
+ * open, the desktop app's picture window included. It draws each picture the server serves it with the code an editor draws with, in
  * the design's look as the server has it then, and answers with `screenshots.deliver`. It follows
  * no event, so it is never sent an editor's requests.
  */
