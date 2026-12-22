@@ -240,6 +240,9 @@ const CONTENT_LOOKS: Record<SelectLook, string> = {
   tray: "w-auto min-w-32",
 };
 
+/** What names a select for a screen reader: `id` is the one a label's `htmlFor` points at. */
+type SelectName = { "aria-label": string } | { id: string } | { name: string };
+
 /**
  * A select drawn from its options, flat or grouped. What else it is given is its trigger's, so a
  * tooltip can be put on it.
@@ -278,7 +281,7 @@ function OptionSelect<T extends string = string>({
   options: readonly (SelectOption & { value: T })[];
   placeholder?: string;
   value: T | null;
-}) {
+} & SelectName) {
   const chosen = options.find((o) => o.value === value)?.label;
   const overField = look === "field";
   const onValueChange = (next: string | null) => {

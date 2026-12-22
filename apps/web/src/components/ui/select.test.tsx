@@ -95,6 +95,15 @@ it("says what it chooses before the value chosen", async () => {
   expect(trigger.getAttribute("aria-label")).toBe("Model: Sonnet");
 });
 
+it("is not drawn without a name for a screen reader", () => {
+  // Compiled, never run: a type error the compiler is asked to find.
+  const wrong = () => (
+    // @ts-expect-error neither a name, an aria-label nor a label's id
+    <OptionSelect onChange={() => undefined} options={MODELS} value={null} />
+  );
+  expect(wrong).toBeTypeOf("function");
+});
+
 it("gives the focus back to the composer's field, chosen or not", async () => {
   const { open, options, pick } = await model();
   await open();

@@ -532,6 +532,7 @@ const PageSection = ({ frame }: { frame: string }) => {
     <Section title="Page">
       <Row label="Viewport">
         <OptionSelect
+          aria-label="Viewport"
           onChange={(v) => setPreset(frame, v as ViewportPreset)}
           options={viewportPresets}
           value={presetOf(layout)}
