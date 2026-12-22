@@ -104,12 +104,18 @@ const pressesControl = (e: KeyboardEvent) =>
   e.target === reached &&
   e.target.matches(PRESSED_BY_ENTER);
 
+/** A row that is only walked with the keys: every other one it prevents is passed on, not taken. */
+const WALKED_ROW = "[data-walk-only] [role=treeitem]";
+
 /**
  * A key the control with the focus took: an arrow among a segmented control's options, a letter
  * typed on a closed select. Enter and Escape are weighed by what has the focus and what is open.
  */
 const takenByControl = (e: KeyboardEvent) =>
-  e.defaultPrevented && e.key !== "Enter" && e.key !== "Escape";
+  e.defaultPrevented &&
+  e.key !== "Enter" &&
+  e.key !== "Escape" &&
+  !(e.target instanceof Element && e.target.matches(WALKED_ROW));
 
 /** Runs the command a key pressed in the window is; true when it ran, the key's default then prevented. */
 export const pressWindowKey = (e: KeyboardEvent): boolean => {

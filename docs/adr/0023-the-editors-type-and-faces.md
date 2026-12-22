@@ -108,11 +108,16 @@ What the wrappers settle over ui-sdk:
 - The box around a field and its icons (`input-group.tsx`) is plain markup: ui-sdk's own takes a
   press in a popup opened from inside it for one on the box, and closes the popup.
 - A number steps by our steps, not along ui-sdk's grid, which would round a typed value to it; a key
-  held or a scrub is one edit, when let go.
+  held or a scrub is one edit, when let go. Home and End move the caret, not the value to a bound.
 - A colour is held in OKLCH while it is picked, the one space ui-sdk's picker keeps wide, and
   its channels are our number fields.
 - A file dragged over the canvas is the canvas's own: ui-sdk refuses, for the whole page, a file no
   drop zone of its own has taken, so the canvas keeps the drag from reaching it.
+- A tree walked with the keys alone (`walkOnly`, the Layers) prevents every other key on a row, which
+  is how its rows are made to leave it alone; the window's keys are told so (`data-walk-only`), and a
+  tool's letter works from a row.
+- A prompt longer than its field is scrolled to its caret after what ui-sdk writes in it: a new
+  line, a paste, a token.
 - A composition begun in a prompt just emptied has its caret placed anew (`token-input.tsx`): ui-sdk
   leaves the browser's stale, and the input method would write its text twice.
 - A shortcut is written by the editor's own `lib/keys.ts`, which knows its chords, not by ui-sdk's

@@ -16,6 +16,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pressWindowKey } from "../lib/keymap.ts";
 import { useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
 import { canvasNodes, useDocuments } from "../state/documents.ts";
@@ -424,6 +425,15 @@ describe("a page's layers", () => {
     await pressKey("ArrowDown");
     expect(focused()).toBe("legal");
     expect(nested()).toBe("note legal");
+  });
+
+  it("leave the editor its tools' letters while a row has the focus", async () => {
+    showPage([text("note", "note")]);
+    await focusRow("note");
+    window.addEventListener("keydown", pressWindowKey);
+    await pressKey("t");
+    window.removeEventListener("keydown", pressWindowKey);
+    expect(useEditor.getState().mode).toBe("text");
   });
 
   it("are drawn near what the list shows alone, thousands of them or not", async () => {
