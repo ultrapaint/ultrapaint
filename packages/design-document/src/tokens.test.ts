@@ -198,4 +198,10 @@ describe("the design's tokens as CSS", () => {
       "var(--spacing-1_5, 0.375rem)"
     );
   });
+
+  it("draws a step of the spacing scale as Tailwind's where a project has no design system", () => {
+    expect(makeTokenResolver(null).css("$spacing-4")).toBe(
+      "calc(var(--spacing, 0.25rem) * 4)"
+    );
+  });
 });
