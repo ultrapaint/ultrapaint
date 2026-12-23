@@ -3,7 +3,9 @@ import {
   choice,
   DISABLED,
   flag,
+  INVALID,
   list,
+  NAME,
   number,
   ORIENTATIONS,
   SIZES,
@@ -17,14 +19,14 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     description: "A box that is ticked or not, with its label.",
     example: { label: "Remember me" },
     name: "Checkbox",
-    props: [text("label"), flag("checked"), DISABLED],
+    props: [text("label"), flag("checked"), DISABLED, INVALID, NAME],
     slots: [
       { label: "Field", name: ROOT_SLOT },
       { label: "Box", name: "checkbox" },
       { label: "Tick", name: "checkbox-indicator" },
       { label: "Label", name: "field-label", optional: true },
     ],
-    states: ["hover", "focus", "checked", "disabled"],
+    states: ["hover", "focus", "checked", "disabled", "invalid"],
     variants: {},
   },
   {
@@ -32,14 +34,14 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     description: "A switch that is on or off, with its label.",
     example: { label: "Notifications" },
     name: "Switch",
-    props: [text("label"), flag("checked"), DISABLED],
+    props: [text("label"), flag("checked"), DISABLED, INVALID, NAME],
     slots: [
       { label: "Field", name: ROOT_SLOT },
       { label: "Track", name: "switch" },
       { label: "Thumb", name: "switch-thumb" },
       { label: "Label", name: "field-label", optional: true },
     ],
-    states: ["hover", "focus", "checked", "disabled"],
+    states: ["hover", "focus", "checked", "disabled", "invalid"],
     variants: {},
   },
   {
@@ -58,6 +60,8 @@ export const CHOICES: readonly SystemComponentMeta[] = [
       text("value"),
       choice("orientation", ["vertical", "horizontal"]),
       DISABLED,
+      INVALID,
+      NAME,
     ],
     // The options come from `items`, as a Select's do: no slot holds children.
     slots: [
@@ -69,7 +73,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
       { label: "Dot", name: "radio-indicator" },
       { label: "Option label", name: "radio-label" },
     ],
-    states: ["hover", "focus", "checked", "disabled"],
+    states: ["hover", "focus", "checked", "disabled", "invalid"],
     variants: { orientation: ["vertical", "horizontal"] },
   },
   {

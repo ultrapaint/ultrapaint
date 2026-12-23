@@ -9,6 +9,7 @@ import {
   ROUND,
   ring,
   UNUSABLE,
+  wrong,
 } from "../looks-kit.ts";
 
 /** A toggle, alone or in a group: quiet until it is on. */
@@ -50,6 +51,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     colors: {
       "checkbox-border": "color-input",
       "checkbox-border-checked": "color-primary",
+      "checkbox-border-invalid": "color-destructive",
       "checkbox-check": "color-primary-foreground",
       "checkbox-fill-checked": "color-primary",
     },
@@ -61,6 +63,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
         },
       },
       disabled: { checkbox: UNUSABLE },
+      invalid: { checkbox: wrong("checkbox") },
     },
   },
   RadioGroup: {
@@ -90,6 +93,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     colors: {
       "radio-group-border": "color-input",
       "radio-group-border-checked": "color-primary",
+      "radio-group-border-invalid": "color-destructive",
       "radio-group-dot": "color-primary",
       "radio-group-label-text": "color-foreground",
       "radio-group-option-text": "color-foreground",
@@ -99,6 +103,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
       checked: { radio: { border: { color: "$radio-group-border-checked" } } },
       disabled: { radio: UNUSABLE, "radio-label": UNUSABLE },
       focus: { radio: ring("radio-group") },
+      invalid: { radio: wrong("radio-group") },
     },
     variants: {
       orientation: {
@@ -247,6 +252,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
       },
     },
     colors: {
+      "switch-border-invalid": "color-destructive",
       "switch-fill": "color-input",
       "switch-fill-checked": "color-primary",
       "switch-thumb": "color-background",
@@ -254,6 +260,8 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
     states: {
       checked: { switch: { fill: "$switch-fill-checked" } },
       disabled: { switch: UNUSABLE },
+      // The track has no edge to colour, and one would move its thumb.
+      invalid: { switch: { shadow: "0 0 0 1px var(--switch-border-invalid)" } },
     },
   },
   Toggle: {

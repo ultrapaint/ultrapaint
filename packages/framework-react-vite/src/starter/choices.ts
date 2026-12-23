@@ -7,17 +7,23 @@ import { cn } from "@/lib/cn";
 /** A box that is ticked or not, with its label. */
 function Checkbox({
   className,
+  invalid,
   label,
   ...props
 }: Omit<React.ComponentProps<typeof CheckboxPrimitive>, "children" | "className"> & {
   className?: string;
+  invalid?: boolean;
   label?: string;
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a button with its role.
     <label className={cn("inline-flex cursor-pointer items-center gap-2 text-sm", className)} data-slot="root">
       <CheckboxPrimitive
-        className="inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-[0.25rem] border border-input bg-transparent text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+        aria-invalid={invalid || undefined}
+        className={cn(
+          "inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-[0.25rem] border border-input bg-transparent text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50",
+          invalid && "border-destructive"
+        )}
         data-slot="checkbox"
         {...props}
       >
@@ -40,17 +46,23 @@ import { cn } from "@/lib/cn";
 /** A switch that is on or off, with its label. */
 function Switch({
   className,
+  invalid,
   label,
   ...props
 }: Omit<React.ComponentProps<typeof SwitchPrimitive>, "children" | "className"> & {
   className?: string;
+  invalid?: boolean;
   label?: string;
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's control, inside the label, is a button with its role.
     <label className={cn("inline-flex cursor-pointer items-center gap-2 text-sm", className)} data-slot="root">
       <SwitchPrimitive
-        className="relative inline-flex cursor-pointer h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+        aria-invalid={invalid || undefined}
+        className={cn(
+          "relative inline-flex cursor-pointer h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50",
+          invalid && "ring-1 ring-destructive"
+        )}
         data-slot="switch"
         {...props}
       >
@@ -89,16 +101,21 @@ const radioGroupVariants = cva("flex", {
 function RadioGroup({
   className,
   disabled,
+  invalid,
   items = [],
   label,
+  name,
   onValueChange,
   orientation = "vertical",
   value,
 }: {
   className?: string;
   disabled?: boolean;
+  invalid?: boolean;
   items?: readonly Item[] | string;
   label?: string;
+  /** What the form sends it as. */
+  name?: string;
   onValueChange?: (value: string) => void;
   value?: string;
 } & VariantProps<typeof radioGroupVariants>) {
@@ -111,18 +128,23 @@ function RadioGroup({
         </span>
       ) : null}
       <RadioGroupPrimitive
+        aria-invalid={invalid || undefined}
         aria-labelledby={label ? labelId : undefined}
         className={radioGroupVariants({ orientation })}
         data-slot="radio-group"
         defaultValue={value}
         disabled={disabled}
+        name={name}
         onValueChange={(next) => next !== null && onValueChange?.(next)}
       >
         {itemsOf(items).map((item) => (
           // biome-ignore lint/a11y/noLabelWithoutControl: ui-sdk's radio, inside the label, is a button with its role.
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm" data-slot="radio-item" key={item.label}>
             <Radio
-              className="inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-full border border-input bg-transparent outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
+              className={cn(
+                "inline-grid cursor-pointer size-4 shrink-0 place-items-center rounded-full border border-input bg-transparent outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-checked:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50",
+                invalid && "border-destructive"
+              )}
               data-slot="radio"
               value={item.label}
             >

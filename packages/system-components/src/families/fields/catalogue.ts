@@ -3,7 +3,9 @@ import {
   choice,
   DISABLED,
   flag,
+  INVALID,
   list,
+  NAME,
   number,
   prop,
   SIZES,
@@ -36,7 +38,8 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       ]),
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
+      NAME,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -61,7 +64,8 @@ export const FIELDS: readonly SystemComponentMeta[] = [
         defaultValue: 3,
       }),
       DISABLED,
-      flag("invalid"),
+      INVALID,
+      NAME,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -101,7 +105,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       text("description"),
       text("error"),
       flag("required"),
-      flag("invalid"),
+      INVALID,
       DISABLED,
     ],
     slots: [
@@ -135,7 +139,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       number("step", 1),
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -160,7 +164,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       flag("visible"),
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -185,7 +189,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       flag("grouped"),
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -212,7 +216,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       flag("multiple"),
       choice("variant", FILE_VARIANTS),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },
@@ -242,7 +246,7 @@ export const FIELDS: readonly SystemComponentMeta[] = [
       text("placeholder"),
       text("value"),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       { label: "Field", name: ROOT_SLOT },

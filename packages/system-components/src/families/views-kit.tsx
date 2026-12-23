@@ -9,8 +9,10 @@ import { useFieldControl } from "@ui-sdk/react/field";
 import {
   type ComponentProps,
   type CSSProperties,
+  cloneElement,
   createElement,
   type FocusEvent,
+  type ReactElement,
   type ReactNode,
   useId,
   useState,
@@ -460,6 +462,22 @@ export const useInvalid = (props: SystemComponentProps) => {
   );
   return bool(props.invalid) || joined?.["aria-invalid"] === "true";
 };
+
+/**
+ * Draws a control as wrong by its own prop alone, for `render`: ui-sdk marks one in a Field that is
+ * wrong too, and a design made before these controls had the look would change with it.
+ */
+export const wrongByItself =
+  (props: SystemComponentProps, element: ReactElement) =>
+  (given: ComponentProps<"input">) => {
+    const invalid = bool(props.invalid);
+    return cloneElement(element, {
+      ...given,
+      ...(element.props as object),
+      "aria-invalid": invalid || undefined,
+      "data-invalid": invalid ? "" : undefined,
+    } as object);
+  };
 
 /**
  * A control's value: designed, it is the design's; running, it is where the person starts. A
