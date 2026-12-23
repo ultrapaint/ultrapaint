@@ -204,6 +204,24 @@ describe("lookCss", () => {
     expect(rules[3]).toContain('[data-ed-c="Button"][aria-disabled="true"]');
   });
 
+  it("draws a popup's part hovered when the pointer is on the part, not anywhere in the popup", () => {
+    const css = lookCss(
+      [button({ states: { hover: { label: { color: "red" } } } })],
+      ctx
+    );
+    const [hovered] = selectorsOf(css);
+    expect(hovered).toContain(
+      `[data-ed-p="Button"]${USABLE} [data-slot="label"]:hover`
+    );
+    expect(hovered).not.toContain(
+      `[data-ed-p="Button"]${USABLE}:hover [data-slot="label"]`
+    );
+    // A component's own root still passes it on: a checkbox's box, from its label.
+    expect(hovered).toContain(
+      `[data-ed-c="Button"]${USABLE}:hover [data-slot="label"]`
+    );
+  });
+
   it("writes a state in a member after the states, as specific, and disabled after them all", () => {
     const css = lookCss(
       [
