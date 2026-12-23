@@ -8,8 +8,8 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
   Separator, Label, Field, Input, NumberInput, PasswordInput, OTPInput, FileInput, Textarea,
   Checkbox, Switch, RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select,
   Combobox, Autocomplete, Listbox, ColorPicker, Menu, Menubar, NavigationMenu, Pagination,
-  Stepper, Toolbar, Command, TriggerMenu, Accordion, Collapsible, Progress, Meter, Popover,
-  HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
+  Stepper, Toolbar, Command, TriggerMenu, Accordion, Collapsible, Progress, Meter, Carousel,
+  ScrollArea, Resizable, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
   file, color or range input in HTML you paste on the canvas comes in as one of these, as a label, a
   list of suggestions and a select of several do, and as an alert dialog, a menu bar, a toolbar, a
   numbered pagination, a site menu whose lists open, a section that opens and closes (`<details>`),
@@ -45,7 +45,8 @@ typed as labels between commas, and an item's link, shortcut or description stay
 Menubar, a NavigationMenu and a Command, `File:` starts a menu, a panel or a group; `-` is a
 separator there, in a Menu and in a Toolbar, and in a NavigationMenu it ends the panel) and its **slots** — a Dialog's trigger,
 header, content and footer — with what fills each and a **+** that adds a text, a row, a column
-or a button to it; Layers shows the slot each child fills. A row in a dialog's footer, aligned
+or a button to it; Layers shows the slot each child fills. Each child of a Carousel is a slide, and
+a Resizable has a slot for each of its two panels. A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
 
 Each frame is a page of its own: a select opens inside it, a dialog's backdrop covers it alone,

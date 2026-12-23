@@ -30,7 +30,8 @@ ignoredOptionalDependencies:
 
 patchedDependencies:
   # `inline` and `boundary` on every popup's content and `hears` on its root, so a component's popup stays
-  # in its frame and its frame dismisses it. Both patches go once ui-sdk ships them (ADR 0015).
+  # in its frame and its frame dismisses it; and drags that keep to the pointer on a scaled canvas and
+  # inside a frame. Both patches go once ui-sdk ships them (ADR 0015).
   '@ui-sdk/core@0.1.0-beta.26': patches/@ui-sdk__core@0.1.0-beta.26.patch
   '@ui-sdk/react@0.1.0-beta.26': patches/@ui-sdk__react@0.1.0-beta.26.patch
   # The boolean engine rules out segments that only meet at a shared end before its curve–curve

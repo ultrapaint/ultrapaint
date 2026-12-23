@@ -924,7 +924,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Slot**: a part of a component that holds nodes (a Dialog's `trigger`, `dialog-header`,
   `dialog-content`, `dialog-footer`; an Input's `input-icon`, ADR 0015; a container of an app
   component's tree): an instance's child
-  fills the slot it names (`slot`), the rest fill the **default** slot. **Filling slots** is one
+  fills the slot it names (`slot`), the rest fill the **default** slot. A Carousel's holds each child in a part of
+  its own, a **slide** (`wrapsEach`). **Filling slots** is one
   rule for both origins (design-document's `fillSlots`): a child naming a slot the component lacks
   is in the default one, and a slot given nothing holds the component's own **content**. A slot's
   **layout** is how it lays out what it holds, the catalogue's with a look's `direction`, or an

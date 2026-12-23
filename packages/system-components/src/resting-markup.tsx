@@ -97,14 +97,16 @@ const parseMarkup = (html: string): Markup[] => {
 /**
  * The elements a system component's view renders at rest for an instance's props: the
  * instance's element marked (`INSTANCE_MARK`), what is closed in its page hidden, each slot named in `slots` held in a placeholder
- * (`SLOT_PLACEHOLDER`) where the view draws it, and the ids its parts make up for each other
- * (a label's, a control's) starting with `idPrefix`. None for a name that is no system component.
+ * (`SLOT_PLACEHOLDER`) where the view draws it, or one for each of the `count` nodes of a slot
+ * whose part goes around each, and the ids its parts make up for each other (a label's, a
+ * control's) starting with `idPrefix`. None for a name that is no system component.
  */
 export const restingMarkupOf = (
   component: string,
   props: Readonly<Record<string, JsonValue>>,
   slots: readonly string[],
-  idPrefix = ""
+  idPrefix = "",
+  count = 1
 ): Markup[] => {
   const View = SYSTEM_COMPONENT_VIEWS[component];
   const meta = systemComponentOf(component);
@@ -112,13 +114,20 @@ export const restingMarkupOf = (
     return [];
   }
   const held = (name: string) => createElement(SLOT_PLACEHOLDER, { name });
-  const fallback = meta.slots.find((s) => s.holds === "default")?.name;
+  const main = meta.slots.find((s) => s.holds === "default");
+  const fallback = main?.name;
+  const heldInMain = (name: string) =>
+    main?.wrapsEach
+      ? Array.from({ length: count }, (_, at) =>
+          createElement(SLOT_PLACEHOLDER, { at, key: at, name })
+        )
+      : held(name);
   const named = Object.fromEntries(
     slots.filter((s) => s !== fallback).map((s) => [s, held(s)])
   );
   const content =
     fallback !== undefined && slots.includes(fallback)
-      ? held(fallback)
+      ? heldInMain(fallback)
       : undefined;
   return parseMarkup(
     renderToStaticMarkup(
@@ -159,8 +168,8 @@ export const systemDrawingOf = (
         const look = f && lookOf(f);
         return look ? [look] : [];
       }),
-      markup: ({ id, props = {} }, slots) =>
-        restingMarkupOf(component, props, slots, `${id}-`),
+      markup: ({ id, props = {} }, slots, count) =>
+        restingMarkupOf(component, props, slots, `${id}-`, count),
     };
   };
 };

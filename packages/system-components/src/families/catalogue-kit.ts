@@ -20,6 +20,8 @@ export interface SystemComponentSlot {
    * through (a trigger, a popup, an item, a tab list) is never optional.
    */
   readonly optional?: true;
+  /** The view draws the part around each of the nodes it holds, not once around them all: a carousel's slide. */
+  readonly wrapsEach?: true;
 }
 
 export interface SystemComponentMeta {
@@ -27,6 +29,8 @@ export interface SystemComponentMeta {
   readonly description: string;
   /** The props a new instance starts with. */
   readonly example: Readonly<Record<string, JsonValue>>;
+  /** It takes the width it is given and has none of its own: its board gives it one. */
+  readonly fills?: true;
   readonly name: string;
   /** What it opens is part of the page, not a popup over it: at rest it is as open as its design says (ADR 0010). */
   readonly opensInPlace?: true;

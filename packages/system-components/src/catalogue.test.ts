@@ -127,6 +127,9 @@ describe("the catalogue", () => {
     { file: "collapsible", name: "Collapsible", props: { open: true } },
     { file: "progress", name: "Progress", props: { indeterminate: true } },
     { file: "meter", name: "Meter", props: { variant: "success" } },
+    { file: "carousel", name: "Carousel", props: { slidesPerPage: 2 } },
+    { file: "scroll-area", name: "ScrollArea", props: { type: "always" } },
+    { file: "resizable", name: "Resizable", props: { split: 30 } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

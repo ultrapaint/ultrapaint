@@ -27,6 +27,9 @@ const elementsOf = (markup: readonly Markup[]) => {
   return out;
 };
 
+/** What a slide's paragraph says. */
+const SLIDE_RE = /<p[^>]*>\s*(\w+)/;
+
 /** A style system that writes each declaration as a class, to see what it is given. */
 const writer: ClassWriter = {
   classes: (styles) =>
@@ -357,6 +360,39 @@ describe("systemDrawingOf", () => {
     expect(html).toContain(">Pro</textarea>");
   });
 
+  it("writes each child of a Carousel in a slide of its own, on its page, and says which is hidden", () => {
+    const line = (id: string, hidden?: true): DesignNode => ({
+      id,
+      role: "paragraph",
+      text: id,
+      type: "text",
+      ...(hidden && { hidden }),
+    });
+    const html = toHtml(
+      {
+        children: [line("one"), line("off", true), line("two"), line("three")],
+        component: "Carousel",
+        from: SYSTEM_FROM,
+        id: "c",
+        props: { slidesPerPage: 2 },
+        type: "instance",
+      },
+      writer,
+      { catalogue, systemDrawing: systemDrawingOf([]) }
+    );
+    const pages = html.split('data-slot="carousel-page"').slice(1);
+    expect(
+      pages.map((page) =>
+        page
+          .split('data-slot="carousel-item"')
+          .slice(1)
+          .map((slide) => slide.match(SLIDE_RE)?.[1])
+      )
+    ).toEqual([["one", "two"], ["three"]]);
+    expect(html).toContain("Hidden:");
+    expect(html.split('data-slot="carousel-indicator"')).toHaveLength(3);
+  });
+
   it("draws the project's look over the default one", () => {
     const own = defaultLookOf("Button");
     if (!own) {
@@ -404,7 +440,7 @@ describe("two instances written together", () => {
   it("keep the ids their parts make up apart, each starting with its instance's", () => {
     const drawing = systemDrawingOf([])("Select");
     const ids = ["a", "b"].map((id) =>
-      elementsOf(drawing?.markup({ id, props: { label: "Plan" } }, []) ?? [])
+      elementsOf(drawing?.markup({ id, props: { label: "Plan" } }, [], 0) ?? [])
         .map((e) => e.attributes.id)
         .filter((v): v is string => v !== undefined)
     );

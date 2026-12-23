@@ -27,6 +27,7 @@ import { FIELDS } from "./families/fields/catalogue.ts";
 import { MENUS } from "./families/menus/catalogue.ts";
 import { NAVIGATION } from "./families/navigation/catalogue.ts";
 import { OVERLAYS } from "./families/overlays/catalogue.ts";
+import { PANES } from "./families/panes/catalogue.ts";
 import { PICKERS } from "./families/pickers/catalogue.ts";
 
 export type { SystemComponentMeta } from "./families/catalogue-kit.ts";
@@ -39,6 +40,7 @@ export const SYSTEM_COMPONENTS: readonly SystemComponentMeta[] = [
   ...PICKERS,
   ...NAVIGATION,
   ...CONTENT,
+  ...PANES,
   ...OVERLAYS,
   ...MENUS,
 ];

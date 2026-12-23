@@ -40,6 +40,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** A starter component and its parts, from the source the scaffold writes. */
@@ -213,6 +214,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 };
 /** The children of what draws a part from them, and is opened by no press. */
 const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
+  Carousel: () => ["One", "Two"],
   HoverCard: withTrigger("HoverCardTrigger"),
   TriggerMenu: () => null,
 };
@@ -222,6 +224,8 @@ const UNSTYLED = new Set([
   "accordion-header",
   "autocomplete-item-text",
   "autocomplete-list",
+  "carousel-page",
+  "carousel-viewport",
   "collapsible-body",
   "color-picker-hidden-input",
   "combobox-item-text",
@@ -341,6 +345,43 @@ describe("the starter's components", () => {
     );
     expect(open()).toEqual(["Two"]);
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(["Two"]);
+  });
+
+  it("Carousel shows its slides by the page, and says which one an arrow or a dot moves it to", async () => {
+    // happy-dom lays nothing out: a viewport not drawn has ui-sdk go by the pages there are.
+    vi.spyOn(Element.prototype, "checkVisibility").mockReturnValue(false);
+    const onPageChange = vi.fn<(page: number) => void>();
+    await draw("Carousel", { onPageChange, slidesPerPage: 2 }, () => [
+      "One",
+      "Two",
+      "Three",
+    ]);
+    expect(
+      [...document.querySelectorAll('[data-slot="carousel-page"]')].map(
+        (el) => el.textContent
+      )
+    ).toEqual(["OneTwo", "Three"]);
+    await press(part("carousel-next"));
+    await press(part("carousel-indicator"));
+    expect(onPageChange.mock.calls).toEqual([[2], [1]]);
+  });
+
+  it("Resizable shares its space out by the arrow keys on its handle, no panel under its least, and says the first one's", async () => {
+    const onSplitChange = vi.fn<(split: number) => void>();
+    await draw(
+      "Resizable",
+      { minSize: 20, onSplitChange, split: 79 },
+      (parts) => [
+        "Files",
+        createElement(parts.ResizableEnd ?? "i", { key: "end" }, "Preview"),
+      ]
+    );
+    expect(part("resizable-start")?.textContent).toBe("Files");
+    expect(part("resizable-end")?.textContent).toBe("Preview");
+    part("resizable-handle")?.focus();
+    await pressKey("ArrowRight");
+    await pressKey("ArrowRight");
+    expect(onSplitChange.mock.calls).toEqual([[80]]);
   });
 
   it("Collapsible shows its children by a press on its label, and hides them by another", async () => {

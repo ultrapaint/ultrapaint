@@ -22,6 +22,7 @@ import { STARTER_LIB } from "./starter/lib.ts";
 import { MENUS_STARTERS } from "./starter/menus.ts";
 import { NAVIGATION_STARTERS } from "./starter/navigation.ts";
 import { OVERLAYS_STARTERS } from "./starter/overlays.ts";
+import { PANES_STARTERS } from "./starter/panes.ts";
 import { PICKERS_STARTERS } from "./starter/pickers.ts";
 
 /** The starter's components, one per system component, by file inside `src/` (`applicationFileOf`). */
@@ -34,6 +35,7 @@ export const STARTER_COMPONENTS: Readonly<Record<string, string>> = {
       ...PICKERS_STARTERS,
       ...NAVIGATION_STARTERS,
       ...CONTENT_STARTERS,
+      ...PANES_STARTERS,
       ...MENUS_STARTERS,
       ...OVERLAYS_STARTERS,
     }).map(([name, text]) => [
