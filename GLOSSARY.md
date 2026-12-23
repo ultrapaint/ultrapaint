@@ -811,6 +811,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   **Connect** (Settings › Connections, `OutsideAgents`) registers Claude Code or Codex by running
   the agent's own line on the server's machine; the agent's own `mcp get ultrapaint` says
   whether it is **connected**, and nothing else records it (ADR 0003).
+- **Filter**: a jq program an agent passes `read_page` to ask something of many pages, or of one,
+  without reading them (ADR 0003): run on each page a **value match** searches, in a worker that
+  sees the designs alone, and answered with what it gives by page (`makeDesignFilter`).
 - **Design system part**: what `read_design_system` answers with when asked, by one string
   (ADR 0003; `apps/server/src/services/mcp/design-system-parts.ts`): a token kind as
   `design-system.json` names it (`colors`), one of its groups (`colors:Brand`, `typography:sizes`),
@@ -820,8 +823,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Page outline**: a page as `read_page` answers it unless asked for more: a line a node, indented
   in its parent, with its id, what it is, its name and the start of its words (design-document's
   `outlineText`). One too long gives its upper levels, each node at the last counting what is inside.
-  It is sent as plain text, once, as the list of pages is and the index of the document format
-  (`TOOL_TEXT`, ADR 0003).
+  It is sent as plain text, once, as a filter's answer, the list of pages and the index of the
+  document format are (`TOOL_TEXT`, ADR 0003).
 - **Format part**: a part of the document format as `get_document_format` lists and gives it: a type
   of node, what every node may have (`box`), `animation`, `pageChange`, or a key of the design
   system and the `edits` on it (`formatIndex`, `formatParts`).

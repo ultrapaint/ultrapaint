@@ -930,7 +930,8 @@ describe("the editor's MCP server, over the wire", () => {
         // to 14,830 for when to call eight tools whose descriptions said only what they return
         // (map_values, next_batch, read_design_system, scan_design_system and four more);
         // to 15,050 for `full`, `canvas`, `frames` and `part` (ADR 0003): each is how an agent asks
-        // for what an answer now leaves out, tens of thousands of characters a read.
+        // for what an answer now leaves out, tens of thousands of characters a read;
+        // to 15,180 for `filter` (ADR 0003): a question over pages in one call, not a read of each.
         const visible = listed.result.tools.map((t) =>
           JSON.stringify({
             description: t.description,
@@ -939,7 +940,7 @@ describe("the editor's MCP server, over the wire", () => {
           })
         );
         const total = visible.join("").length;
-        assert.isBelow(total, 15_050, `the tools take ${total} characters`);
+        assert.isBelow(total, 15_180, `the tools take ${total} characters`);
         // An optional parameter is a plain property, not a union with null, and a number is a
         // number, not also the strings "NaN" and "Infinity".
         for (const t of listed.result.tools) {

@@ -1,7 +1,8 @@
 /**
- * What the read tools answer in words (ADR 0003): a page's outline, the list of pages and the
- * index of the document format, each plain text sent once, with no structured copy beside it. An
- * answer that is JSON (a node with every field, a part's schema) is compact JSON, once too.
+ * What the read tools answer in words (ADR 0003): a page's outline, what a filter gives, the list
+ * of pages and the index of the document format, each plain text sent once, with no structured copy
+ * beside it. An answer that is JSON (a node with every field, a part's schema) is compact JSON, once
+ * too.
  */
 import type { Tool } from "effect/ai";
 import type { GetDocumentFormat, ReadPage } from "./document-tools.ts";
@@ -11,8 +12,63 @@ type Read = Tool.Success<typeof ReadPage>;
 type Pages = Tool.Success<typeof ListPages>;
 type Format = Tool.Success<typeof GetDocumentFormat>;
 
+/** The first line of what is read of a tree: what a call that changes it names it by. */
+export const headingOf = ({
+  file,
+  hash,
+  variation,
+}: Pick<Read, "file" | "hash" | "variation">) =>
+  `${file}${variation === undefined ? "" : `, variation ${variation}`} hash ${hash}`;
+
+/** The most characters a filter answers with, all it says counted. */
+const FILTER_LIMIT = 20_000;
+
+/** What a filter's answer ends with: what it ran on, what it passed by, and what did not fit. */
+const filterEnd = ({
+  found,
+  more,
+  searched,
+  skipped,
+}: Pick<Read, "more" | "searched" | "skipped"> & { readonly found: boolean }) =>
+  [
+    `${found ? "Searched" : "Nothing in"} ${searched}.`,
+    ...(more === undefined
+      ? []
+      : [
+          `${more} more ${more === 1 ? "result" : "results"} past ${FILTER_LIMIT} characters: ask for less of each node, for a count, or of one page with route.`,
+        ]),
+    ...(skipped === undefined ? [] : [`Not searched: ${skipped.join(", ")}.`]),
+  ].join("\n");
+
+/** The characters a page's heading takes in `filteredText`: its line break and the empty line too. */
+export const headingRoom = (from: Parameters<typeof headingOf>[0]) =>
+  headingOf(from).length + 2;
+
+/** The characters left for what a filter outputs, under each page's heading. */
+export const roomForResults = (about: Pick<Read, "searched" | "skipped">) =>
+  FILTER_LIMIT -
+  filterEnd({ ...about, found: true, more: Number.MAX_SAFE_INTEGER }).length;
+
+/** What a filter found, by page under its file and hash, a result a line. */
+const filteredText = (
+  filtered: NonNullable<Read["filtered"]>,
+  { more, searched, skipped }: Read
+) =>
+  [
+    ...filtered.map((page) => [headingOf(page), ...page.outputs].join("\n")),
+    filterEnd({
+      found: filtered.length > 0 || more !== undefined,
+      more,
+      searched,
+      skipped,
+    }),
+  ].join("\n\n");
+
 /** A page's outline under what a call that changes it needs: its file, hash, theme and views. */
 const readPageText = (read: Read) => {
+  if (read.filtered !== undefined) {
+    return filteredText(read.filtered, read);
+  }
   if (read.outline === undefined) {
     return JSON.stringify(read);
   }
@@ -22,7 +78,7 @@ const readPageText = (read: Read) => {
     )
     .join(", ");
   return [
-    `${read.file}${read.variation === undefined ? "" : `, variation ${read.variation}`} hash ${read.hash}`,
+    headingOf(read),
     ...(read.theme === undefined ? [] : [`theme: ${read.theme}`]),
     ...(views === "" ? [] : [`views: ${views}`]),
     ...(read.cut === undefined ? [] : [read.cut]),

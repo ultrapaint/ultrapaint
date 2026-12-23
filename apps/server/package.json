@@ -29,6 +29,7 @@
     "@ultrapaint/system-components": "workspace:*",
     "effect": "catalog:",
     "ignore": "^7.0.14",
+    "jq-wasm": "3.0.0-jq-1.8.2",
     "launch-editor": "2.14.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
