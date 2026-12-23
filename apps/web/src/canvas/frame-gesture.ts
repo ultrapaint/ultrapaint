@@ -423,8 +423,12 @@ const carryPicked = (
         pages.length > 0
           ? placePicked(placed, updatesOfNodes(targets, setOf), kind)
           : updateNodesWith(targets, setOf, kind);
-      for (const { box, id, nodeId } of nodes) {
-        holdUntil<unknown>(id, { ...box, ...given.get(nodeId) }, () => saving);
+      for (const { before, id, nodeId } of nodes) {
+        holdUntil<unknown>(
+          id,
+          { ...before, ...given.get(nodeId) },
+          () => saving
+        );
       }
     },
     show: (place: (box: Box) => Box) => {
@@ -432,8 +436,9 @@ const carryPicked = (
       for (const { box, id } of pages) {
         redraw(id, { ...box, ...place(box), ...as.page });
       }
-      for (const { box, id } of nodes) {
-        hold(id, { ...box, ...place(box) });
+      // A node moved keeps the size it is drawn at: only what the gesture changes is held.
+      for (const { before, box, id } of nodes) {
+        hold(id, { ...before, ...as.nodeFields(place(box)) });
       }
     },
   };
