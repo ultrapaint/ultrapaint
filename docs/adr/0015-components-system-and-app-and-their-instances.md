@@ -39,15 +39,22 @@ pointer, the editor with it. The application's is ui-sdk's own.
 
 `inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
 `patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. The first
-also has a Drawer dragged on a zoomed canvas follow the pointer. They go once ui-sdk does all of it. Rejected: a build of the popups of our own, which would lose ui-sdk's
-focus and keyboard behaviour, the reason for using it.
-
-A list with sections stays one flat `items`, so every list is typed, read and written the same way:
-a label that ends in a colon (`File:`) starts a menu, a panel or a group, and `-` is a separator.
-Rejected: items within items, which the inspector's field of labels could not show.
+also has a Drawer dragged on a zoomed canvas follow the pointer, and a NavigationMenu find the focus
+inside a frame, so the arrows go on into its panels. They go once ui-sdk does all of it. Rejected: a
+build of the popups of our own, which would lose ui-sdk's focus and keyboard behaviour, the reason
+for using it.
 
 A part keeps the name the catalogue gives it (`data-slot`), whatever ui-sdk calls its own: a design's
 looks are written against those names.
+
+## A list with sections is one flat `items`
+
+Every list prop is typed, read and written the same way, a Menubar's menus as a Select's options: a
+label that ends in a colon (`File:`) is a heading, which starts a menu, a panel or a group, and `-`
+is a separator, a line between its neighbours; in a NavigationMenu, whose panels have no lines, it
+ends the panel, and what follows are the bar's own links. An item with a shortcut or a link is
+`{ label, shortcut }` or `{ label, href }`, which the inspector's field of labels keeps as its labels
+are typed. Rejected: items within items, which that field could not show.
 
 ## A component is one file in `components/`, of one of two origins
 
