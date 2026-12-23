@@ -242,10 +242,13 @@ describe("the default look", () => {
         defaultLookOf("Menu")?.base["menu-popup"],
         defaultLookOf("Select")?.base["select-popup"],
         defaultLookOf("Popover")?.base.popover,
+        defaultLookOf("HoverCard")?.base["hover-card"],
         defaultLookOf("Dialog")?.base.dialog,
+        defaultLookOf("AlertDialog")?.base["alert-dialog"],
+        defaultLookOf("Drawer")?.base.drawer,
         defaultLookOf("Toast")?.base.root,
       ].map((part) => part?.shadow)
-    ).toEqual(new Array(5).fill(shadowOf("Overlay")));
+    ).toEqual(new Array(8).fill(shadowOf("Overlay")));
     expect(SYSTEM_COMPONENTS_CSS).toContain("box-shadow: var(--shadow-lg)");
     expect(defaultLookOf("Switch")?.base["switch-thumb"]?.shadow).toBe(
       "$shadow-sm"
@@ -259,14 +262,17 @@ describe("the default look", () => {
           ["Menu", defaultLookOf("Menu")?.base["menu-popup"]],
           ["Select", defaultLookOf("Select")?.base["select-popup"]],
           ["Popover", defaultLookOf("Popover")?.base.popover],
+          ["HoverCard", defaultLookOf("HoverCard")?.base["hover-card"]],
           ["Dialog", defaultLookOf("Dialog")?.base.dialog],
+          ["AlertDialog", defaultLookOf("AlertDialog")?.base["alert-dialog"]],
+          ["Drawer", defaultLookOf("Drawer")?.base.drawer],
           ["Toast", defaultLookOf("Toast")?.base.root],
         ] as const
       ).map(([name, part]) => [
         roleOf(name, part?.border?.color),
         part?.border?.width,
       ])
-    ).toEqual(new Array(5).fill(["$color-border", "1px"]));
+    ).toEqual(new Array(8).fill(["$color-border", "1px"]));
   });
 
   it("styles a part's own state where ui-sdk puts it, on the part", () => {

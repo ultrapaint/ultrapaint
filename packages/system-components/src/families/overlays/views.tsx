@@ -11,6 +11,21 @@ import {
   DialogTrigger,
 } from "@ui-sdk/react/dialog";
 import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHandle,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@ui-sdk/react/drawer";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@ui-sdk/react/hover-card";
+import {
   Menu,
   MenuContent,
   MenuItem,
@@ -24,6 +39,12 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
+import {
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+} from "react";
 import { createPortal } from "react-dom";
 import { useComponentFrame, useOverlay, usePlacement } from "../../frame.ts";
 import {
@@ -32,6 +53,7 @@ import {
   has,
   InFrame,
   items,
+  linkTo,
   marksOf,
   named,
   portalMarksOf,
@@ -190,15 +212,125 @@ function SystemTooltip(props: SystemComponentProps) {
   );
 }
 
-function SystemDialog(props: SystemComponentProps) {
-  const { interactive, ...overlay } = useOverlay(props.open);
+function SystemHoverCard(props: SystemComponentProps) {
+  const { interactive: _, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement<HTMLAnchorElement>({
+    align: "center",
+    anyAxis: true,
+    offset: 8,
+    side: sideOf(props.side, "bottom"),
+  });
+  return (
+    <HoverCard {...overlay}>
+      <HoverCardTrigger
+        ref={trigger}
+        render={
+          <a
+            {...marksOf(props)}
+            {...linkTo(str(props.href))}
+            data-slot="trigger"
+            data-system="trigger"
+            onClickCapture={props.onClickCapture}
+            style={props.style}
+          />
+        }
+      >
+        {props.slots?.trigger}
+      </HoverCardTrigger>
+      <InFrame>
+        <HoverCardContent
+          {...anchoredProps(props)}
+          {...content}
+          data-system-popup=""
+          ref={popup}
+          render={named("hover-card")}
+        >
+          <div data-slot="hover-card-content">{props.children}</div>
+        </HoverCardContent>
+      </InFrame>
+    </HoverCard>
+  );
+}
+
+/** The trigger of what lies over the page. */
+const overPageTrigger = (props: SystemComponentProps, open: boolean) => (
+  <span
+    // Closed, the trigger is the instance on the page; open, what it opens is.
+    {...(open ? {} : marksOf(props))}
+    {...pressable}
+    data-slot="trigger"
+    data-system="trigger"
+    onClickCapture={props.onClickCapture}
+  />
+);
+
+/** What the content of one takes, `at` its part's name. */
+const overPageProps = (
+  props: SystemComponentProps,
+  at: string,
+  { interactive, open }: { interactive: boolean; open: boolean }
+) =>
+  ({
+    ...specMarksOf(props),
+    ...(open ? portalMarksOf(props) : {}),
+    "data-system-portal": "",
+    finalFocus: interactive ? undefined : "none",
+    initialFocus: interactive ? undefined : "none",
+    inline: true,
+    render: named(at),
+    style: props.style,
+  }) as const;
+
+interface TextPart {
+  readonly children: ReactNode;
+  readonly render: ReactElement;
+}
+
+/** Its header, the title and the description unless the design fills it, and its content. */
+function OverPageBody({
+  at,
+  Description,
+  props,
+  Title,
+}: {
+  readonly at: string;
+  readonly Description: ComponentType<TextPart>;
+  readonly props: SystemComponentProps;
+  readonly Title: ComponentType<TextPart>;
+}) {
   const title = str(props.title);
   const description = str(props.description);
-  const trigger = props.slots?.trigger;
-  const header = props.slots?.["dialog-header"];
-  const footer = props.slots?.["dialog-footer"];
-  const marks = marksOf(props);
+  const header = props.slots?.[`${at}-header`];
+  return (
+    <>
+      {has(header) || title || description ? (
+        <div data-slot={`${at}-header`}>
+          {header ?? (
+            <>
+              {title && (
+                <Title render={named(`${at}-title`, "h2")}>{title}</Title>
+              )}
+              {description && (
+                <Description render={named(`${at}-description`, "p")}>
+                  {description}
+                </Description>
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
+      {has(props.children) ? (
+        <div data-slot={`${at}-content`}>{props.children}</div>
+      ) : null}
+    </>
+  );
+}
+
+function SystemDialog(props: SystemComponentProps) {
+  const { interactive, ...overlay } = useOverlay(props.open);
   const { open } = overlay;
+  const trigger = props.slots?.trigger;
+  const footer = props.slots?.["dialog-footer"];
   return (
     <Dialog
       {...overlay}
@@ -206,53 +338,22 @@ function SystemDialog(props: SystemComponentProps) {
       modal={interactive ? "trap-focus" : false}
     >
       {has(trigger) && (
-        <DialogTrigger
-          render={
-            <span
-              // Closed, the trigger is the instance on the page; open, the dialog is.
-              {...(open ? {} : marks)}
-              {...pressable}
-              data-slot="trigger"
-              data-system="trigger"
-              onClickCapture={props.onClickCapture}
-            />
-          }
-        >
+        <DialogTrigger render={overPageTrigger(props, open)}>
           {trigger}
         </DialogTrigger>
       )}
       <InFrame>
         <DialogBackdrop {...specMarksOf(props)} data-slot="dialog-backdrop" />
         <DialogContent
-          {...specMarksOf(props)}
-          {...(open ? portalMarksOf(props) : {})}
+          {...overPageProps(props, "dialog", { interactive, open })}
           data-size={str(props.size, "md")}
-          data-system-portal=""
-          finalFocus={interactive ? undefined : "none"}
-          initialFocus={interactive ? undefined : "none"}
-          inline
-          render={named("dialog")}
-          style={props.style}
         >
-          {has(header) || title || description ? (
-            <div data-slot="dialog-header">
-              {header ?? (
-                <>
-                  {title && (
-                    <DialogTitle data-slot="dialog-title">{title}</DialogTitle>
-                  )}
-                  {description && (
-                    <DialogDescription data-slot="dialog-description">
-                      {description}
-                    </DialogDescription>
-                  )}
-                </>
-              )}
-            </div>
-          ) : null}
-          {has(props.children) ? (
-            <div data-slot="dialog-content">{props.children}</div>
-          ) : null}
+          <OverPageBody
+            at="dialog"
+            Description={DialogDescription}
+            props={props}
+            Title={DialogTitle}
+          />
           {has(footer) ? <div data-slot="dialog-footer">{footer}</div> : null}
           <DialogClose aria-label="Close" data-slot="dialog-close">
             <Cross />
@@ -260,6 +361,105 @@ function SystemDialog(props: SystemComponentProps) {
         </DialogContent>
       </InFrame>
     </Dialog>
+  );
+}
+
+/**
+ * ui-sdk's Dialog in an alert's role, since its AlertDialog always blocks the page, and here that is
+ * the editor: only an answer or Escape closes it, and the focus starts on its first answer, Cancel.
+ */
+function SystemAlertDialog(props: SystemComponentProps) {
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { open } = overlay;
+  const firstAnswer = useRef<HTMLButtonElement>(null);
+  const trigger = props.slots?.trigger;
+  const cancel = str(props.cancel, "Cancel");
+  return (
+    <Dialog
+      {...overlay}
+      closeOnOutsidePress={false}
+      modal={interactive ? "trap-focus" : false}
+    >
+      {has(trigger) && (
+        <DialogTrigger render={overPageTrigger(props, open)}>
+          {trigger}
+        </DialogTrigger>
+      )}
+      <InFrame>
+        <DialogBackdrop
+          {...specMarksOf(props)}
+          render={named("alert-dialog-backdrop")}
+        />
+        <DialogContent
+          {...overPageProps(props, "alert-dialog", { interactive, open })}
+          initialFocus={interactive ? () => firstAnswer.current : "none"}
+          render={<div data-slot="alert-dialog" role="alertdialog" />}
+        >
+          <OverPageBody
+            at="alert-dialog"
+            Description={DialogDescription}
+            props={props}
+            Title={DialogTitle}
+          />
+          <div data-slot="alert-dialog-footer">
+            {cancel && (
+              <DialogClose
+                ref={firstAnswer}
+                render={named("alert-dialog-cancel", "button")}
+              >
+                {cancel}
+              </DialogClose>
+            )}
+            <DialogClose
+              ref={cancel ? undefined : firstAnswer}
+              render={named("alert-dialog-action", "button")}
+            >
+              {str(props.action, "Continue")}
+            </DialogClose>
+          </div>
+        </DialogContent>
+      </InFrame>
+    </Dialog>
+  );
+}
+
+function SystemDrawer(props: SystemComponentProps) {
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { open } = overlay;
+  const trigger = props.slots?.trigger;
+  const footer = props.slots?.["drawer-footer"];
+  return (
+    <Drawer
+      {...overlay}
+      // Its other way to be dragged, a scroller's on a touch screen, is as large as the window.
+      driver="pointer"
+      modal={interactive ? "trap-focus" : false}
+      side={sideOf(props.side, "bottom")}
+    >
+      {has(trigger) && (
+        <DrawerTrigger render={overPageTrigger(props, open)}>
+          {trigger}
+        </DrawerTrigger>
+      )}
+      <InFrame>
+        <DrawerBackdrop {...specMarksOf(props)} data-slot="drawer-backdrop" />
+        <DrawerContent
+          {...overPageProps(props, "drawer", { interactive, open })}
+        >
+          <DrawerHandle aria-label="Drag to close" data-slot="drawer-handle" />
+          <OverPageBody
+            at="drawer"
+            Description={DrawerDescription}
+            props={props}
+            Title={DrawerTitle}
+          />
+          {has(footer) ? <div data-slot="drawer-footer">{footer}</div> : null}
+          <DrawerClose aria-label="Close" data-slot="drawer-close">
+            <Cross />
+          </DrawerClose>
+        </DrawerContent>
+      </InFrame>
+    </Drawer>
   );
 }
 
@@ -299,7 +499,10 @@ function Toast(props: SystemComponentProps) {
 
 /** The family's views, by the name an instance gives. */
 export const OVERLAYS_VIEWS: SystemComponentViews = {
+  AlertDialog: SystemAlertDialog,
   Dialog: SystemDialog,
+  Drawer: SystemDrawer,
+  HoverCard: SystemHoverCard,
   Menu: SystemMenu,
   Popover: SystemPopover,
   Toast,

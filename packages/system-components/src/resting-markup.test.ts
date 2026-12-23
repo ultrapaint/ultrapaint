@@ -78,18 +78,27 @@ describe("restingMarkupOf", () => {
       elementsOf(restingMarkupOf(component, props, ["trigger"]))
         .filter((e) => e.attributes.role)
         .map((e) => [e.attributes.role, e.attributes.tabindex]);
-    for (const overlay of ["Dialog", "Menu", "Popover"]) {
+    for (const overlay of [
+      "AlertDialog",
+      "Dialog",
+      "Drawer",
+      "Menu",
+      "Popover",
+    ]) {
       expect(reachable(overlay)).toEqual([["button", "0"]]);
     }
+    expect(reachable("HoverCard")).toEqual([["link", "0"]]);
     expect(reachable("Checkbox")).toEqual([["checkbox", "0"]]);
     expect(reachable("Switch")).toEqual([["switch", "0"]]);
     expect(reachable("Switch", { disabled: true })).toEqual([["switch", "-1"]]);
   });
 
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
-    expect(
-      restingMarkupOf("Dialog", { open: true, title: "Sure?" }, [])
-    ).toEqual([]);
+    for (const overlay of ["AlertDialog", "Dialog", "Drawer"]) {
+      expect(
+        restingMarkupOf(overlay, { open: true, title: "Sure?" }, [])
+      ).toEqual([]);
+    }
     expect(
       restingMarkupOf("Toast", { open: true, title: "Saved" }, [])
     ).toEqual([]);

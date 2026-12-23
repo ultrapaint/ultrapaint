@@ -15,8 +15,9 @@ export interface SystemComponentSlot {
   /** `root`, or the part's `data-slot`. */
   readonly name: string;
   /**
-   * A look can leave it out (`hidden`): a part that shows something, not one that does
-   * something. A behavioural part (a trigger, a popup, an item, a tab list) is never optional.
+   * A look can leave it out (`hidden`): a part the component works without, one that shows
+   * something or a second way to close it (a dialog's cross, a drawer's handle). A part it is used
+   * through (a trigger, a popup, an item, a tab list) is never optional.
    */
   readonly optional?: true;
 }

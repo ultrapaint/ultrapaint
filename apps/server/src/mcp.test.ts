@@ -2841,6 +2841,7 @@ describe("the tools for documents", () => {
           match: "dialog",
         });
         assert.deepStrictEqual(components, [
+          "AlertDialog — variant: default|destructive; props: title, description, cancel, action, open; slots: trigger, alert-dialog-content*",
           "Dialog — size: md|sm|lg; props: title, description, open; slots: trigger, dialog-header, dialog-content*, dialog-footer",
         ]);
         const format = yield* tool("get_document_format", {
@@ -3490,6 +3491,72 @@ describe("the Radio group, through the tools (UP-250)", () => {
           { radio: { border: { color: "$color-brand" } } }
         );
       })
+  );
+});
+
+describe("the overlays, through the tools", () => {
+  inAProject("are listed, each with its variants, props and slots", () =>
+    Effect.gen(function* () {
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "AlertDialog — variant: default|destructive; props: title, description, cancel, action, open; slots: trigger, alert-dialog-content*",
+        "Drawer — side: bottom|right|left|top; props: title, description, open; slots: trigger, drawer-header, drawer-content*, drawer-footer",
+        "HoverCard — props: href, side, open; slots: trigger, hover-card-content*",
+      ]) {
+        assert.include(listed, line);
+      }
+    })
+  );
+
+  inAProject("are placed open, with nodes in their slots", () =>
+    Effect.gen(function* () {
+      yield* pageAt("Team", "/team");
+      const placed = [
+        {
+          component: "AlertDialog",
+          props: { open: true, title: "Remove Ada?", variant: "destructive" },
+        },
+        { component: "Drawer", props: { open: true, side: "right" } },
+        { component: "HoverCard", props: { href: "/people/ada", open: true } },
+      ];
+      yield* tool("apply_operations", {
+        ops: placed.map((instance) =>
+          inserted({
+            ...instance,
+            children: [
+              { role: "paragraph", slot: "trigger", text: "Ada", type: "text" },
+            ],
+            from: "@ultrapaint/system",
+            type: "instance",
+          })
+        ),
+        route: "/team",
+      });
+      const { document } = yield* tool("read_page", { route: "/team" });
+      const { children } = (
+        document as {
+          root: {
+            children: {
+              children: { slot: string }[];
+              component: string;
+              props: object;
+            }[];
+          };
+        }
+      ).root;
+      assert.sameDeepMembers(
+        children.map((node) => ({
+          component: node.component,
+          props: node.props,
+        })),
+        placed
+      );
+      assert.deepEqual(
+        children.map((node) => node.children.map(({ slot }) => slot)),
+        [["trigger"], ["trigger"], ["trigger"]]
+      );
+    })
   );
 });
 
