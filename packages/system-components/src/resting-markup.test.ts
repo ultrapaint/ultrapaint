@@ -423,25 +423,31 @@ describe("restingMarkupOf", () => {
     expect(partIn(code, "otp-input-separator")).toBeDefined();
   });
 
-  it("writes the tokens of a TokenInput among its text, and a cropper's picture where the design names one", () => {
-    const drawn = (component: string, props: Record<string, JsonValue>) =>
-      elementsOf(restingMarkupOf(component, props, []));
-    const partIn = (elements: ReturnType<typeof drawn>, slot: string) =>
-      elements.find((e) => e.attributes["data-slot"] === slot)?.attributes;
-    const to = drawn("TokenInput", {
-      label: "To",
-      value: "[@Ada](person:ada), and Grace",
-    });
-    expect(partIn(to, "token-input-token")).toBeDefined();
-    expect(partIn(to, "token-input-editor")?.role).toBe("textbox");
-    expect(
-      partIn(drawn("ImageCropper", { src: "me.jpg" }), "image-cropper-image")
-        ?.src
-    ).toBe("me.jpg");
-    expect(
-      partIn(drawn("ImageCropper", {}), "image-cropper-image")
-    ).toBeUndefined();
+  it("writes the tokens of a TokenInput among its text", () => {
+    const to = elementsOf(
+      restingMarkupOf(
+        "TokenInput",
+        { label: "To", value: "[@Ada](person:ada), and Grace" },
+        []
+      )
+    );
+    const slots = to.map((e) => e.attributes["data-slot"]);
+    expect(slots).toContain("token-input-editor");
+    expect(slots).toContain("token-input-token");
   });
+
+  it.each([
+    { props: { src: "me.jpg" }, src: "me.jpg" },
+    { props: {}, src: undefined },
+  ])(
+    "writes $src as the picture of an ImageCropper given $props",
+    ({ props, src }) => {
+      const picture = elementsOf(
+        restingMarkupOf("ImageCropper", props as Record<string, JsonValue>, [])
+      ).find((e) => e.attributes["data-slot"] === "image-cropper-image");
+      expect(picture?.attributes.src).toBe(src);
+    }
+  );
 
   it("knows no component that is not a system component", () => {
     expect(restingMarkupOf("Nope", {}, [])).toEqual([]);

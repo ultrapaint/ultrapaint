@@ -154,6 +154,19 @@ const NO_PICTURE = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><path fill="#d4d4d8" d="M0 0h600v400H0z"/><circle cx="440" cy="110" r="44" fill="#f4f4f5"/><path fill="#a1a1aa" d="m0 290 170-150 140 140 90-70 200 150v40H0z"/><path fill="#71717a" d="m0 350 220-90 380 110v30H0z"/></svg>'
 )}`;
 
+/** A pinch, or a wheel with ⌘ or Ctrl, zooms the canvas: not the picture under it as well. */
+const leavePinch = (event: WheelEvent) => {
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault();
+  }
+};
+/** Heard before ui-sdk's own, which React's handlers come after and cannot prevent. */
+const leavesPinches = (area: HTMLElement | null) => {
+  const heard = { capture: true, passive: false };
+  area?.addEventListener("wheel", leavePinch, heard);
+  return () => area?.removeEventListener("wheel", leavePinch, heard);
+};
+
 function SystemImageCropper(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const atRest = useAtRest();
@@ -166,14 +179,14 @@ function SystemImageCropper(props: SystemComponentProps) {
       aria-label={alt || "Image"}
       aspectRatio={num(props.aspectRatio, 0) || undefined}
       disabled={bool(props.disabled)}
-      // What was cropped while it ran is not the design's: it starts again.
-      key={startKey(interactive, "")}
+      // It keeps its crop as its props change: it starts again, from what the design says.
+      key={[interactive, mode, props.aspectRatio].join(":")}
       mode={mode}
       render={<div {...rootOf(props, "image-cropper")} />}
       shape={CROP_SHAPES.find((known) => known === props.shape)}
       src={src}
     >
-      <ImageCropperViewport>
+      <ImageCropperViewport ref={leavesPinches}>
         {src ? <ImageCropperImage alt={alt} /> : null}
         <ImageCropperSelection>
           <ImageCropperGrid />

@@ -234,15 +234,15 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
         radius: "$radius-sm",
       },
       "token-input-token-remove": {
-        ...endButton("token-input"),
         height: "1rem",
+        // In its token's own colour, which changes as the token is selected.
+        opacity: 0.6,
+        radius: "$radius-sm",
         width: "1rem",
       },
     },
     colors: {
       ...fieldColors("token-input"),
-      "token-input-button-text": "color-muted-foreground",
-      "token-input-button-text-hover": "color-foreground",
       "token-input-token-fill": "color-secondary",
       "token-input-token-fill-active": "color-primary",
       "token-input-token-text": "color-secondary-foreground",
@@ -254,9 +254,7 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
       },
       disabled: { "token-input-editor": UNUSABLE },
       focus: { "token-input-editor": ring("token-input") },
-      hover: {
-        "token-input-token-remove": { color: "$token-input-button-text-hover" },
-      },
+      hover: { "token-input-token-remove": { opacity: 1 } },
       invalid: { "token-input-editor": wrong("token-input") },
     },
   },

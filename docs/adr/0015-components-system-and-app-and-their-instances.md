@@ -64,15 +64,16 @@ they are first named, and a path that ends in `/` is a branch with nothing in it
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
 holds no `/`. Rejected: items within items, which the inspector's field could not show.
 
-A TokenInput's value is one text, its tokens written in it as ui-sdk writes them:
+A TokenInput's value is one text, its input tokens written in it as ui-sdk writes them:
 `[@Ada Lovelace](person:ada)`, the label, the kind and what it stands for. So the inspector edits it
 in a field and an agent writes it in one prop. The list a typed `@` opens is the application's: what
-it offers is its data. Rejected: a list of parts, some text and some tokens, which no field of the
+it offers is its data. Rejected: a list of parts, some text and some input tokens, which no field of the
 inspector shows.
 
 An ImageCropper keeps no crop in the design: it starts from the one its `aspectRatio` gives, and what
 is cropped while it is tried is gone after. With no `src` it draws a grey picture of its own, so that
-there is something to crop, and its HTML names none.
+there is something to crop, as the application's does; its HTML names none. A pinch over it zooms the
+canvas and not its picture, as over any frame that runs.
 
 ## A date is drawn from the design, never from the clock
 

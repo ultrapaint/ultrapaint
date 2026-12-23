@@ -12,7 +12,7 @@
 # and a panel with the focus in it stays open as the pointer leaves.
 # A Carousel in a scaled surface is dragged by as much as the pointer moves on the screen.
 # An ImageCropper in a scaled surface is dragged, panned and zoomed at the pointer by as much as it moves on
-# the screen.
+# the screen, and leaves a wheel whose default is already prevented.
 # A Resizable's handles in a shadow root are found under the pointer, which the document sees on its host.
 # A TokenInput in a shadow root knows where its caret is, which the document says is on its host.
 # Remove this patch, and the one of `@ui-sdk/react`, once
@@ -62,7 +62,7 @@ index a0c2aec568d06737907858db4026e451dab95016..2a6626c191691e088d1397a1467efe01
                chosenFocus: api.internal.chosenFocus,
                backdrop: api.internal.backdropElement,
 diff --git a/dist/components/image-cropper/image-cropper-api.js b/dist/components/image-cropper/image-cropper-api.js
-index 055e7c0..f5c961f 100644
+index 055e7c0..61c0b46 100644
 --- a/dist/components/image-cropper/image-cropper-api.js
 +++ b/dist/components/image-cropper/image-cropper-api.js
 @@ -86,6 +86,11 @@ var keySteps = {
@@ -110,6 +110,15 @@ index 055e7c0..f5c961f 100644
              const next = resizeCrop(
                from,
                natural,
+@@ -412,7 +420,7 @@ function imageCropperApiBody(context) {
+       // The wheel zooms a frame at the pointer. A wheel has no release, so a pause commits.
+       wheel(event, el) {
+         const state = store.get();
+-        if (isLocked(state) || state.mode !== "frame") {
++        if (event.defaultPrevented || isLocked(state) || state.mode !== "frame") {
+           return;
+         }
+         event.preventDefault();
 @@ -543,20 +551,22 @@ function imageCropperApiBody(context) {
        return;
      }
@@ -236,7 +245,7 @@ index da3b0f5..133246e 100644
          );
          updateCursor(doc);
 diff --git a/dist/components/token-input/token-input-editing.js b/dist/components/token-input/token-input-editing.js
-index 5db875f..79c3966 100644
+index 5db875f..027db2e 100644
 --- a/dist/components/token-input/token-input-editing.js
 +++ b/dist/components/token-input/token-input-editing.js
 @@ -14,6 +14,7 @@ import {
@@ -265,7 +274,7 @@ index 5db875f..79c3966 100644
 +    const position = doc.caretPositionFromPoint?.(
 +      event.clientX,
 +      event.clientY,
-+      { shadowRoots: root === doc ? [] : [root] }
++      { shadowRoots: root instanceof ShadowRoot ? [root] : [] }
 +    );
      if (position) {
        return [position.offsetNode, position.offset];
@@ -290,7 +299,7 @@ index 5db875f..79c3966 100644
      }
      if (armed && !(range.end - range.start === 1 && tokenAt(value(), range.start)?.id === armed)) {
 diff --git a/dist/components/token-input/token-input-view.js b/dist/components/token-input/token-input-view.js
-index 8d11a0b..d8d66fe 100644
+index 8d11a0b..ded5f57 100644
 --- a/dist/components/token-input/token-input-view.js
 +++ b/dist/components/token-input/token-input-view.js
 @@ -35,6 +35,19 @@ function layout(value) {
@@ -304,7 +313,7 @@ index 8d11a0b..d8d66fe 100644
 +  if (!selected || !selected.rangeCount) {
 +    return null;
 +  }
-+  if (root === doc || !selected.getComposedRanges) {
++  if (!(root instanceof ShadowRoot && selected.getComposedRanges)) {
 +    return el.contains(selected.anchorNode) ? selected.getRangeAt(0) : null;
 +  }
 +  const [range] = selected.getComposedRanges({ shadowRoots: [root] });

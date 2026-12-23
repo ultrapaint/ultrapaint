@@ -58,7 +58,7 @@ export const PANES_LAYOUT = `
   [data-slot="image-cropper-flip"][data-direction="vertical"] svg { rotate: 90deg; }
   /* The browser's own slider, its thumb in the colour of its text and its track lighter. */
   [data-slot="image-cropper-zoom"] {
-    flex: 1; min-width: 0; margin: 0 0.25rem 0 0; appearance: none; background: none; cursor: pointer; outline: none;
+    flex: 1; min-width: 0; margin: 0; margin-inline-end: 0.25rem; appearance: none; background: none; cursor: pointer; outline: none;
   }
   [data-slot="image-cropper-zoom"]::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 9999px; background: color-mix(in oklab, currentColor 20%, transparent); }
   [data-slot="image-cropper-zoom"]::-webkit-slider-thumb { appearance: none; width: 1rem; height: 1rem; margin-top: -0.375rem; border-radius: 9999px; background: currentColor; }

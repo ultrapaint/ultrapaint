@@ -643,12 +643,12 @@ const placeCaretAnew = ({ currentTarget: field }: CompositionEvent<HTMLElement>)
 
 const drawToken: TokenInputProps["renderToken"] = (token) => (
   <TokenInputToken
-    className="group/token my-0.5 inline-flex max-w-full items-center gap-0.5 whitespace-nowrap rounded-sm bg-secondary px-1.5 text-secondary-foreground leading-5 data-selected:bg-primary data-selected:text-primary-foreground"
+    className="my-0.5 inline-flex max-w-full items-center gap-0.5 whitespace-nowrap rounded-sm bg-secondary px-1.5 text-secondary-foreground leading-5 data-selected:bg-primary data-selected:text-primary-foreground"
     data-slot="token-input-token"
   >
     <span className="min-w-0 truncate">{token.label}</span>
     <TokenInputTokenRemove
-      className="relative -me-1 inline-grid size-4 flex-none cursor-pointer place-items-center text-muted-foreground transition-colors after:absolute after:-inset-x-0.5 after:-inset-y-1 hover:text-foreground group-data-selected/token:text-inherit data-disabled:hidden [&_svg]:size-3"
+      className="relative -me-1 inline-grid size-4 flex-none cursor-pointer place-items-center rounded-sm opacity-60 transition-opacity after:absolute after:-inset-x-0.5 after:-inset-y-1 hover:opacity-100 data-disabled:hidden [&_svg]:size-3"
       data-slot="token-input-token-remove"
     >
       ${CROSS_ICON}
@@ -691,7 +691,7 @@ function TokenInput({
       ${GROUP_LABEL}
       <TokenInputPrimitive
         defaultValue={text}
-        disabled={disabled ?? off}
+        disabled={disabled || off}
         name={name}
         onValueChange={(next) => onValueChange?.(toText(next))}
         renderToken={drawToken}
