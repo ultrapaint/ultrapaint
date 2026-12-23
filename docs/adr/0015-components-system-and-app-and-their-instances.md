@@ -67,6 +67,8 @@ holds no `/`. Rejected: items within items, which the inspector's field could no
 A Waterfall's item is a span of time, `{ label, start, duration }` in milliseconds, and `marks` are
 moments, `{ label, start }`. A span named under another, `Checkout / Charge the card`, is inside it;
 the slash has a space on each side, for the name of a request (`api/pages`) has slashes of its own.
+`value` and `expanded` name spans whole, a second span of one name as `api/pages (2)`, and `locale`
+is read as a Calendar's is.
 Unlike a Tree's path, a name makes no span by itself, because each says its own times: a name that goes
 through a span not listed is in the nearest one that is. The axis goes from the first moment to the
 last, the marks' included. The cost: renaming a span takes out of it those named under its old name.

@@ -867,12 +867,15 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Path** (of a Tree's item): the names it goes through from the top, between slashes
   (`src/lib/format.ts`), which is how the Tree's list prop says what is inside what. A **branch** is
   an item with others under it, made by the paths through it or by one that ends in `/` (ADR 0015).
+- **Time span** (of a Waterfall): an item of its list, from its `start` for its `duration`, in
+  milliseconds, drawn as a bar. Its **whole name** goes through those it is inside, between spaced
+  slashes (`Checkout / Charge the card`). A **mark** is a moment across every row (ADR 0015).
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
   0015): Button, Field, Input, Slider, Select, Menu, Dialog, Toast and the rest, on
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
   is one of the two origins (`InstanceFrom`), and a page that names anything else does not read. Its
   entry in the catalogue's source (`SYSTEM_COMPONENTS`) says its props, variant axes, parts (`data-slot`, the optional ones a look
-  may leave out), slots and **interaction states** (hover, focus, disabled…; hover and press shown on every part, or, for a bar or a row of parts, on the part under the pointer: `pointedByPart`), whether what it opens is part of the page and so as open at rest as the design has it (`opensInPlace`), whether it takes the width it is given and has none of its own (`takesWidth`), how deep its parts are when it goes inside another of its own (`partsWithin`), and its **family** (`fields`, `choices`, `pickers`…) the directory its catalogue entry, view, look and starter component are written in. Its **look** is its file: style fields per part at its
+  may leave out), slots and **interaction states** (hover, focus, disabled…; hover and press shown on every part, or, for a bar or a row of parts, on the part under the pointer: `pointedByPart`), whether what it opens is part of the page and so as open at rest as the design has it (`opensInPlace`), whether it takes the width it is given and has none of its own (`takesWidth`, and `boardWidth`, how wide its board draws it), how deep its parts are when it goes inside another of its own (`partsWithin`), and its **family** (`fields`, `choices`, `pickers`…) the directory its catalogue entry, view, look and starter component are written in. Its **look** is its file: style fields per part at its
   base, in each variant, in each state and in a **state in a variant** (`variantStates`, ADR
   0015: an outline button's hover), the more specific winning and disabled over the other
   states, layout per part, content for a slot given nothing, the
