@@ -4,8 +4,15 @@
  * and reads the DOM it is given.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { Control } from "./controls.ts";
 import type { WarningKind } from "./warnings.ts";
+
+export type Props = Readonly<Record<string, JsonValue | undefined>>;
+
+/** A system component that stands for markup, and what the markup sets of it. */
+export interface Control {
+  readonly component: string;
+  readonly props: Readonly<Record<string, JsonValue>>;
+}
 
 /** What an element's style says of it, as the import reads it. */
 export interface Drawn {
@@ -53,6 +60,10 @@ export const HELD =
 
 export const collapsed = (text: string | null) =>
   (text ?? "").replace(SPACE_RE, " ").trim();
+/** An attribute as it is written, its ends trimmed; undefined for an empty one. */
+export const written = (element: Element, name: string): string | undefined =>
+  element.getAttribute(name)?.trim() || undefined;
+/** An attribute read as a line of words. */
 export const attribute = (element: Element, name: string): string | undefined =>
   collapsed(element.getAttribute(name)) || undefined;
 export const isElement = <T extends Node>(node: T): node is Element & T =>
@@ -131,10 +142,7 @@ export const every = <T>(list: readonly (T | null)[]): T[] | null => {
 };
 
 /** A component with the props that say something. */
-export const control = (
-  component: string,
-  props: Readonly<Record<string, JsonValue | undefined>>
-): Control => ({
+export const control = (component: string, props: Props): Control => ({
   component,
   props: Object.fromEntries(
     Object.entries(props).filter(
