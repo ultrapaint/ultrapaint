@@ -584,7 +584,7 @@ const InstanceSection = ({
       <ComponentProps
         mixed={mixed}
         node={{ ...node, props }}
-        onSet={(name, value) => setPropsOfSelection({ [name]: value })}
+        onSet={setPropsOfSelection}
         title={
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="truncate">{node.component}</span>

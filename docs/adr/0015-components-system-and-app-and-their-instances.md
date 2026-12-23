@@ -57,16 +57,22 @@ label that ends in a colon (`File:`) is a heading, which starts a menu, a panel 
 is a separator, a line between its neighbours; in a NavigationMenu, whose panels have no lines, it
 ends the panel, and what follows are the bar's own links. An item with a shortcut, a link, a time or
 a line under it is `{ label, shortcut }`, `{ label, href }`, `{ label, time }` or
-`{ label, description }`, which the inspector's field of labels keeps as its labels are typed.
+`{ label, description }`.
 
-The catalogue says beside the prop whether its items have headings and separators, and whether one is
+The inspector shows a list as a row for each item, renamed, moved, added and taken out one at a time,
+each an undo step of its own; an item keeps what it says besides its label through all of them. The
+catalogue says beside the prop whether its items have headings and separators, and whether one is
 inside another by its name (`form`), and which other props name an item by its label (`names`): a
-Timeline's `value`, a NavigationMenu's `current`.
+Timeline's `value`, a NavigationMenu's `current`. Renaming an item renames what names it in the same
+step, and taking it out clears it. A list emptied above the base is kept there as an empty one, since
+a prop taken away there is the level below's again. Lists that differ between the instances selected are not edited
+together. Rejected: one field of labels between commas, which could not hold a label with a comma
+nor show what else an item says.
 
 A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src/lib`, in the order
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
-holds no `/`. Rejected: items within items, which the inspector's field could not show.
+holds no `/`. Rejected: items within items, which would be a second form of list to write and read.
 
 A Waterfall's item is a span of time, `{ label, start, duration }` in milliseconds, and `marks` are
 moments, `{ label, start }`. A span named under another, `Checkout / Charge the card`, is inside it;
@@ -75,9 +81,14 @@ the slash has a space on each side, for the name of a request (`api/pages`) has 
 is read as a Calendar's is.
 Unlike a Tree's path, a name makes no span by itself, because each says its own times: a name that goes
 through a span not listed is in the nearest one that is. The axis goes from the first moment to the
-last, the marks' included. The cost: renaming a span takes out of it those named under its old name.
-Rejected: times written in the label (`Charge 230+480`), which the inspector's field shows as text to
-edit and a product's own names could be taken for.
+last, the marks' included. Rejected: times written in the label (`Charge 230+480`), which a product's
+own names could be taken for.
+
+In the inspector, a Tree's branch and a Waterfall's span take what is inside them along when they
+are renamed, moved or taken out: a branch or a span left without its items would leave them under a
+name nothing explains. A Tree's branch that no item names has no row: it is renamed through its items,
+and is open or picked under its new name once the last of them has left the old one. The cost: to take a span out and keep those inside it, they are renamed
+first. An agent, and a file edited by hand, change one item and nothing follows.
 
 A TokenInput's value is one text, its input tokens written in it as ui-sdk writes them:
 `[@Ada Lovelace](person:ada)`, the label, the kind and what it stands for. So the inspector edits it

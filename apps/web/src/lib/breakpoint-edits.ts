@@ -150,6 +150,9 @@ export const updateOpsAt = (
   }));
 };
 
+const isEmpty = (value: JsonValue) =>
+  value === "" || (Array.isArray(value) && value.length === 0);
+
 /** An instance's props set as edited in `frame`, as `updateOpsAt` sets fields. */
 export const propsOpsAt = (
   node: DesignNode,
@@ -164,28 +167,37 @@ export const propsOpsAt = (
   const breakpoints = currentBreakpoints();
   const shown = frameBreakpoint(frame);
   const target = hasViews(frame) ? shown : null;
-  const inheritedProps =
-    target === null
-      ? undefined
-      : (
-          resolveAtBreakpoint(
-            node,
-            breakpoints,
-            breakpointBelow(breakpoints, target)
-          ) as typeof node
-        ).props;
+  const below = (name: string) =>
+    (
+      resolveAtBreakpoint(
+        node,
+        breakpoints,
+        breakpointBelow(breakpoints, name)
+      ) as typeof node
+    ).props;
+  const inheritedProps = target === null ? undefined : below(target);
+  // Emptied, a list or a text is unset where nothing is under it to be seen again.
+  const settled = (value: JsonValue, under: JsonValue | undefined) =>
+    isEmpty(value) && !explicit && (under === undefined || isEmpty(under))
+      ? null
+      : value;
   const entries = Object.entries(props).map(([key, value]) => {
     if (target === null) {
       const from =
         shown === null
           ? null
           : sourceOf(node, `props.${key}`, breakpoints, shown);
-      return [key, value, from] as const;
+      const under = from === null ? undefined : below(from)?.[key];
+      return [key, settled(value, under), from] as const;
     }
     // A layer's prop taken away would show its main component's there, not the level below's.
     const same =
       !explicit && value !== null && sameJson(inheritedProps?.[key], value);
-    return [key, same ? null : value, target] as const;
+    return [
+      key,
+      same ? null : settled(value, inheritedProps?.[key]),
+      target,
+    ] as const;
   });
   return [...groupBy(entries)].map(([at, fields]) => ({
     ...(at !== null && { at }),

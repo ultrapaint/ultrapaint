@@ -195,7 +195,7 @@ tokens are tracked 0, and a small heading is set apart from the text by weight, 
 - `font-body-large` 16/24: a page's lead, where there is one.
 - `font-body` 14/20: everything read.
 - `font-control` 13/18 at 500: control text (a button's, a tab's, a toggle's, a segmented
-  item's, a menu item's). `font-field` 13/18 at 400: the value a field, a select or an option
+  item's, a menu item's, a heading typed among a list's items). `font-field` 13/18 at 400: the value a field, a select or an option
   holds. Both sit under the 14px floor for interface text on purpose: 13 in a 28px control
   leaves the room around its text a dense editor's controls have.
 - `font-body-medium` 14/20 at 500: names in a list, a word set apart in running text.

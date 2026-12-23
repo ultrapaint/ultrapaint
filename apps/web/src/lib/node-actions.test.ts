@@ -1,9 +1,12 @@
 import "../testing/fake-browser.ts";
+import type { JsonValue } from "@ultrapaint/contracts/base";
+import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type {
   AppliedChanges,
   ApplyInput,
   DesignNode,
   DocumentState,
+  InstanceNode,
 } from "@ultrapaint/contracts/document";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf, canvasOfDoc } from "@ultrapaint/design-document/tree";
@@ -256,10 +259,123 @@ describe("a nested instance's prop edited in a view (ADR 0015)", () => {
       },
     });
     select({ frame: TABLET, nodeId: "promo/badge" });
-    await setPropsOfSelection({ size: "small" });
+    await setPropsOfSelection(() => ({ size: "small" }));
     expect(applied().at(-1)?.edits[0]?.ops).toEqual([
       { at: "md", id: "promo/badge", op: "setProps", props: { size: "small" } },
     ]);
+  });
+});
+
+describe("a prop worked out from the instance's own (ADR 0015)", () => {
+  const counting = (id: string, props: Record<string, number>): DesignNode => ({
+    component: "Stepper",
+    from: SYSTEM_FROM,
+    id,
+    props,
+    type: "instance",
+  });
+  const more = ({ value }: { value?: JsonValue }) => ({
+    value: Number(value) + 1,
+  });
+  const propsNow = () => {
+    const root = useDocuments.getState().docs[ABOUT]?.root as DesignNode & {
+      children: InstanceNode[];
+    };
+    return root.children.map(({ props }) => props);
+  };
+
+  beforeEach(() => {
+    useDocuments.setState({
+      docs: {
+        [ABOUT]: stateOf(ABOUT, {
+          children: [
+            counting("one", { value: 1 }),
+            counting("ten", { value: 10 }),
+          ],
+          id: "about",
+          type: "page",
+        }),
+      },
+    });
+  });
+
+  it("is each one's of several selected, in one step", async () => {
+    selectMany([
+      { frame: ABOUT, nodeId: "one" },
+      { frame: ABOUT, nodeId: "ten" },
+    ]);
+    await setPropsOfSelection(more);
+    expect(propsNow()).toEqual([{ value: 2 }, { value: 11 }]);
+    expect(applied()).toHaveLength(1);
+  });
+
+  it("is worked out from what the change before it left, made before that one landed", async () => {
+    select({ frame: ABOUT, nodeId: "one" });
+    setPropsOfSelection(more);
+    const second = setPropsOfSelection(more);
+    select({ frame: ABOUT, nodeId: "ten" });
+    await second;
+    expect(propsNow()).toEqual([{ value: 3 }, { value: 10 }]);
+    expect(applied()).toHaveLength(2);
+  });
+
+  const showOnHome = (props: Record<string, JsonValue>) =>
+    useDocuments.setState({
+      docs: {
+        [HOME]: stateOf(HOME, {
+          children: [
+            {
+              component: "Stepper",
+              from: SYSTEM_FROM,
+              id: "steps",
+              props,
+              type: "instance",
+            },
+          ],
+          id: "home",
+          type: "page",
+        }),
+      },
+    });
+  const opsSent = () =>
+    applied().flatMap(({ edits }) => edits.flatMap(({ ops }) => ops));
+
+  it("lands at the breakpoint it was made at, whatever is selected by then", async () => {
+    showOnHome({ value: 1 });
+    select({ frame: TABLET, nodeId: "steps" });
+    setPropsOfSelection(more);
+    const second = setPropsOfSelection(more);
+    select({ frame: HOME, nodeId: "steps" });
+    await second;
+    expect(opsSent().map((op) => "at" in op && op.at)).toEqual(["md", "md"]);
+  });
+
+  it("is empty at a breakpoint once emptied where the one below has it, and unset where none has", async () => {
+    showOnHome({ items: ["Account"], value: "Account" });
+    const emptied = () => ({ items: [], value: "" });
+    select({ frame: TABLET, nodeId: "steps" });
+    await setPropsOfSelection(emptied);
+    expect(opsSent()).toEqual([
+      {
+        at: "md",
+        id: "steps",
+        op: "setProps",
+        props: { items: [], value: "" },
+      },
+    ]);
+    select({ frame: PHONE, nodeId: "steps" });
+    await setPropsOfSelection(emptied);
+    expect(opsSent().at(-1)).toEqual({
+      id: "steps",
+      op: "setProps",
+      props: { items: null, value: null },
+    });
+  });
+
+  it("sends nothing when there is nothing to set", async () => {
+    select({ frame: ABOUT, nodeId: "one" });
+    await setPropsOfSelection(() => ({}));
+    expect(applied()).toEqual([]);
   });
 });
 
