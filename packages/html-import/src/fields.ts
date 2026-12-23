@@ -57,7 +57,7 @@ const TEXT_ALIGN: Readonly<Record<string, TextAlign>> = {
 const BORDER_STYLES: readonly BorderStyle[] = ["solid", "dashed", "dotted"];
 const WEIGHTS: Readonly<Record<string, number>> = { bold: 700, normal: 400 };
 const HUGS = new Set(["fit-content", "max-content", "min-content"]);
-const URL_RE = /url\(/i;
+export const URL_RE = /url\(/i;
 const LAYER_SPLIT_RE = /,(?![^(]*\))/;
 const NUMBER_RE = /^-?\d*\.?\d+$/;
 /** A line height the format reads as a multiple of the size, as a number: one below 4. */

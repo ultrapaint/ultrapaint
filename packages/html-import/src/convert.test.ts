@@ -716,9 +716,9 @@ describe("a form control HTML names for a system component", () => {
   });
 
   it("is left out, and said, when no system component comes in for it", () => {
-    const html = `<input><input type="checkbox"><input list="gone"><select><option>a</option></select><textarea></textarea><progress></progress>`;
+    const html = `<input><input type="checkbox"><input list="gone"><select><option>a</option></select><textarea></textarea>`;
     expect(paste(html).nodes).toEqual([]);
-    expect(warned(html)).toEqual({ form: 6 });
+    expect(warned(html)).toEqual({ form: 5 });
   });
 
   it("keeps where it stands and how wide it is, and says its own look is not carried", () => {
@@ -1360,5 +1360,243 @@ describe("pasting what the project has no system component for", () => {
         `<div role="toolbar"><button>Undo</button><button>Redo</button></div>`
       )
     ).toEqual({ drawn: ["column"], warned: ["button"] });
+  });
+
+  it("makes a Collapsible each of a run of sections", () => {
+    expect(
+      pasteWithout(
+        "Accordion",
+        "<details><summary>One</summary>A</details><details><summary>Two</summary>B</details>"
+      )
+    ).toEqual({ drawn: ["Collapsible", "Collapsible"], warned: [] });
+  });
+});
+
+describe("a measure", () => {
+  it.each<[html: string, component: string, props: object]>([
+    [
+      "<progress value=3 max=8>3 of 8</progress>",
+      "Progress",
+      { max: 8, value: 3 },
+    ],
+    ["<progress value=0.4></progress>", "Progress", { max: 1, value: 0.4 }],
+    ["<progress max=5></progress>", "Progress", { indeterminate: true }],
+    [
+      "<label>Upload <progress value=2 max=1></progress></label>",
+      "Progress",
+      { label: "Upload", max: 1, value: 1 },
+    ],
+    [
+      "<meter value=6 min=2 max=10>6</meter>",
+      "Meter",
+      { max: 10, min: 2, value: 6 },
+    ],
+    ["<meter value=0.5></meter>", "Meter", { max: 1, value: 0.5 }],
+    [
+      "<meter value=50 max=100 low=30 high=80></meter>",
+      "Meter",
+      { max: 100, value: 50, variant: "success" },
+    ],
+    [
+      "<meter value=90 max=100 low=30 high=80></meter>",
+      "Meter",
+      { max: 100, value: 90, variant: "warning" },
+    ],
+    [
+      "<meter value=90 max=100 low=30 high=80 optimum=10></meter>",
+      "Meter",
+      { max: 100, value: 90, variant: "destructive" },
+    ],
+  ])("%s comes in as a %s", (html, component, props) => {
+    const { nodes, warnings } = paste(html);
+    expect(nodes).toMatchObject([{ component }]);
+    expect(nodes[0]).toHaveProperty("props", props);
+    expect(warnings).toEqual([]);
+  });
+});
+
+it("a measure in a disabled group is not disabled, which it has no state for", () => {
+  const { nodes } = paste(
+    "<fieldset disabled><progress value=0.2></progress></fieldset>"
+  );
+  expect(nodes).toHaveProperty("0.children.0.props", { max: 1, value: 0.2 });
+});
+
+describe("what opens and closes in its page", () => {
+  it("is a Collapsible, a closed one with all it holds", () => {
+    const { nodes, warnings } = paste(
+      `<details class="mt-4"><summary><h3>Filters</h3><svg></svg></summary><p>Pick some.</p><input type="number"></details>`
+    );
+    expect(nodes).toMatchObject([
+      {
+        children: [{ text: "Pick some." }, { component: "NumberInput" }],
+        component: "Collapsible",
+        margin: { top: "$spacing-4" },
+      },
+    ]);
+    expect(nodes[0]).toHaveProperty("props", { label: "Filters" });
+    expect(warnings).toEqual([]);
+  });
+
+  it.each([
+    [
+      "open",
+      "<details open><summary>More</summary>Words</details>",
+      { label: "More", open: true },
+    ],
+    [
+      "without a summary, by the name a browser gives it",
+      "<details>Words</details>",
+      { label: "Details" },
+    ],
+    [
+      "its mark left to the component's arrow",
+      `<details><summary class="flex"><span>More</span><span>+</span></summary>Words</details>`,
+      { label: "More" },
+    ],
+  ])("is a Collapsible %s", (_, html, props) => {
+    const [node] = paste(html).nodes;
+    expect(node).toMatchObject({
+      children: [{ text: "Words" }],
+      component: "Collapsible",
+    });
+    expect(node).toHaveProperty("props", props);
+  });
+
+  it("is one Accordion where several are one under the other, each what its section says", () => {
+    const { nodes, warnings } = paste(`<h2>Questions</h2>
+      <details open><summary>One</summary><p>First.</p></details>
+      <!-- the next -->
+      <details><summary>Two</summary><div><p>Second.</p></div></details>
+      <details><summary>Three</summary></details>
+      <p>After</p>`);
+    expect(nodes).toMatchObject([
+      { text: "Questions" },
+      { component: "Accordion" },
+      { text: "After" },
+    ]);
+    expect(nodes[1]).toHaveProperty("props", {
+      items: [
+        { description: "First.", label: "One" },
+        { description: "Second.", label: "Two" },
+        "Three",
+      ],
+      multiple: true,
+      value: ["One"],
+    });
+    expect(nodes[1]).not.toHaveProperty("children");
+    expect(warnings).toEqual([]);
+  });
+
+  it("is an Accordion that opens one at a time where all share a name, holding what the open section does", () => {
+    const [accordion] = paste(`<div>
+      <details name="q"><summary>One</summary>First.</details>
+      <details name="q" open><summary>Two</summary><p>Second.</p><ul><li>Third</li></ul></details>
+    </div>`).nodes;
+    expect(accordion).toMatchObject({
+      children: [
+        {
+          children: [{ text: "Second." }, { type: "column" }],
+          component: "Accordion",
+        },
+      ],
+    });
+    expect(accordion).toHaveProperty("children.0.props", {
+      items: [{ description: "First.", label: "One" }, "Two"],
+      value: ["Two"],
+    });
+  });
+
+  it.each([
+    [
+      "one that is closed holds more than words",
+      "<details><summary>One</summary>First.</details><details><summary>Two</summary><p>A</p><p>B</p></details>",
+    ],
+    [
+      "two say the same",
+      "<details><summary>One</summary>First.</details><details><summary>One</summary>Second.</details>",
+    ],
+    [
+      "they stand side by side",
+      `<div class="flex"><details><summary>One</summary>First.</details><details><summary>Two</summary>Second.</details></div>`,
+    ],
+    [
+      "one that is closed holds a line break",
+      "<details><summary>One</summary>First.</details><details><summary>Two</summary><p>A<br>B</p></details>",
+    ],
+    [
+      "one that is closed sets its words apart",
+      `<details><summary>One</summary>First.</details><details class="flex"><summary>Two</summary><span>A</span><span>B</span></details>`,
+    ],
+    [
+      "one that is closed holds a picture behind its words",
+      `<details><summary>One</summary>First.</details><details><summary>Two</summary><div style="background-image:url(a.png)">A</div></details>`,
+    ],
+    [
+      "there are words between them",
+      "<details><summary>One</summary>First.</details>or<details><summary>Two</summary>Second.</details>",
+    ],
+  ])("stays a Collapsible each where %s", (_, html) => {
+    const drawn = JSON.stringify(paste(html).nodes);
+    expect(drawn.match(/"component":"\w+"/g)).toEqual([
+      '"component":"Collapsible"',
+      '"component":"Collapsible"',
+    ]);
+  });
+
+  it.each([
+    ["a field", "<summary>Pick <input type=number></summary>"],
+    ["a link", `<summary>Pick <a href="/a">one</a></summary>`],
+    [
+      "two lines",
+      "<summary><div>Plan</div><div>Billed monthly</div></summary>",
+    ],
+    ["a line break", "<summary>Plan<br>Billed monthly</summary>"],
+    [
+      "a rating of signs",
+      `<summary class="flex"><span>Plan</span><span>★★★★☆</span></summary>`,
+    ],
+  ])(
+    "stays its layers, all shown and said, where its summary holds %s",
+    (_, summary) => {
+      const html = `<details>${summary}<p>Words</p></details>`;
+      expect(paste(html).nodes).toMatchObject([
+        { children: [{}, { text: "Words" }], type: "column" },
+      ]);
+      expect(warned(html)).toMatchObject({ disclosure: 1 });
+    }
+  );
+
+  it("keeps in an Accordion the words that are signs alone", () => {
+    expect(
+      paste(
+        "<details><summary>One</summary>★★★★★</details><details><summary>Two</summary>First.</details>"
+      ).nodes[0]
+    ).toHaveProperty("props.items.0", { description: "★★★★★", label: "One" });
+  });
+
+  it.each([
+    [
+      "an icon before its label and a bold word in it",
+      "<details><summary><svg></svg> <b>Key</b> points</summary>Words</details>",
+      { inline: 1, svg: 1 },
+    ],
+    [
+      "small words in its label",
+      "<details><summary>Plan <small>yearly</small></summary>Words</details>",
+      { inline: 1 },
+    ],
+    [
+      "a child it holds positioned absolutely",
+      `<details><summary>Plan</summary><div class="absolute top-8">Words</div></details>`,
+      { inFlow: 1 },
+    ],
+    [
+      "a grid of what it holds",
+      `<details class="grid"><summary>Plan</summary><p>Words</p></details>`,
+      { grid: 1 },
+    ],
+  ])("says what its component does not have: %s", (_, html, kinds) => {
+    expect(warned(html)).toEqual(kinds);
   });
 });

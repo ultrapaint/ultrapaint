@@ -150,8 +150,48 @@ const INPUTS: Readonly<
   ],
 };
 
+/** What shows a value and is never used: it has no state. */
+const MEASURES = new Set(["Meter", "Progress"]);
 /** The components without an invalid state. */
-const NEVER_INVALID = new Set(["Listbox", "Slider"]);
+const NEVER_INVALID = new Set([...MEASURES, "Listbox", "Slider"]);
+/** What a meter's value means, by how many of its ranges are between it and the best one. */
+const JUDGED = ["success", "warning", "destructive"] as const;
+
+const within = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+const progressOf = (progress: Element) => {
+  const asked = numberIn(progress, "max") ?? 1;
+  const max = asked > 0 ? asked : 1;
+  return [
+    "Progress",
+    progress.hasAttribute("value")
+      ? { max, value: within(numberIn(progress, "value") ?? 0, 0, max) }
+      : { indeterminate: true },
+  ] as const;
+};
+
+/** A meter, what its value means read as a browser colours it; one with a single range means nothing. */
+const meterOf = (meter: Element) => {
+  const min = numberIn(meter, "min") ?? 0;
+  const max = Math.max(min, numberIn(meter, "max") ?? 1);
+  const value = within(numberIn(meter, "value") ?? 0, min, max);
+  const low = within(numberIn(meter, "low") ?? min, min, max);
+  const high = within(numberIn(meter, "high") ?? max, low, max);
+  const best = within(numberIn(meter, "optimum") ?? (min + max) / 2, min, max);
+  /** Which range a value is in: under `low`, between, over `high`. */
+  const rangeAt = (at: number) => {
+    if (at < low) {
+      return 0;
+    }
+    return at > high ? 2 : 1;
+  };
+  const variant =
+    low > min || high < max
+      ? JUDGED[Math.abs(rangeAt(value) - rangeAt(best))]
+      : undefined;
+  return ["Meter", { max, min: min || undefined, value, variant }] as const;
+};
 
 const inputOf = (input: Element) => {
   const type = attribute(input, "type")?.toLowerCase() ?? "";
@@ -192,6 +232,10 @@ export const controlOf = (element: Element): Control | null => {
     found = inputOf(element);
   } else if (tag === "select" && element.hasAttribute("multiple")) {
     found = listboxOf(element);
+  } else if (tag === "progress") {
+    found = progressOf(element);
+  } else if (tag === "meter") {
+    found = meterOf(element);
   }
   if (!found) {
     return null;
@@ -199,7 +243,9 @@ export const controlOf = (element: Element): Control | null => {
   const [component, own] = found;
   const props: Props = {
     ...own,
-    disabled: isDisabled(element, "fieldset") || undefined,
+    disabled:
+      (isDisabled(element, "fieldset") && !MEASURES.has(component)) ||
+      undefined,
     invalid:
       (element.getAttribute("aria-invalid") === "true" &&
         !NEVER_INVALID.has(component)) ||

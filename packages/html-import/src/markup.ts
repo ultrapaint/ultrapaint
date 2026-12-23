@@ -9,12 +9,20 @@ import type { WarningKind } from "./warnings.ts";
 
 /** What an element's style says of it, as the import reads it. */
 export interface Drawn {
+  /** Whether it lays its children out as items, each apart from the words beside it. */
+  readonly apart: (element: Element) => boolean;
   /** The way a flex container lays its children out; null for any other box. */
   readonly direction: (element: Element) => "row" | "column" | null;
+  /** Whether a node is in a line of words: text, or an inline element holding only words. */
+  readonly flows: (node: ChildNode) => boolean;
   /** Whether it is hidden at every width of the page. */
   readonly folded: (element: Element) => boolean;
+  /** Whether it formats its words, which a prop's have no formatting. */
+  readonly formats: (element: Element) => boolean;
   /** Whether it has a line or a fill of its own. */
   readonly painted: (element: Element) => boolean;
+  /** Whether a picture is behind what it holds. */
+  readonly pictured: (element: Element) => boolean;
   /** Whether it is positioned out of the flow. */
   readonly placed: (element: Element) => boolean;
   /** Whether it lays its children out from the last to the first. */
@@ -26,6 +34,11 @@ export interface Drawn {
 /** A component that stands for markup, and how many of each thing it leaves out of it. */
 export interface Named extends Control {
   readonly left?: Partial<Record<WarningKind, number>>;
+}
+
+/** A component that takes some of what an element holds as its props: the rest is its children. */
+export interface Holder extends Named {
+  readonly taken: readonly Element[];
 }
 
 const TEXT = 3;
@@ -42,7 +55,8 @@ export const collapsed = (text: string | null) =>
   (text ?? "").replace(SPACE_RE, " ").trim();
 export const attribute = (element: Element, name: string): string | undefined =>
   collapsed(element.getAttribute(name)) || undefined;
-export const isElement = (node: Node): node is Element => "tagName" in node;
+export const isElement = <T extends Node>(node: T): node is Element & T =>
+  "tagName" in node;
 
 const textShown = (
   element: Element,
@@ -53,6 +67,9 @@ const textShown = (
     .map((node) => {
       if (node.nodeType === TEXT) {
         return node.textContent ?? "";
+      }
+      if (isElement(node) && node.tagName.toLowerCase() === "br") {
+        return " ";
       }
       return isElement(node) && !without.has(node) && drawn.shown(node)
         ? textShown(node, drawn, without)
