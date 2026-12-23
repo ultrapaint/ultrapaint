@@ -328,7 +328,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   reader reads them, folded so each field has one property. The rules make rows, columns, groups, texts,
   images and, for the form controls, measures, dialogs, menus, bars and sections that open HTML names,
   system components of it, as for a control the page draws itself over a hidden one, by its
-  **drawing** (one box, or a **base** and the **mark** placed over it), and for one drawn by its `role`, whose hidden one is its **twin**; they write each value with a token as that token, and count by kind what they cannot
+  **drawing** (one box, or a **base** and the **mark** placed over it; a **mark** of a Waterfall is
+  another thing), and for one drawn by its `role`, whose hidden one is its **twin**; they write each value with a token as that token, and count by kind what they cannot
   carry, its **warnings**. The editor's paste reads the clipboard for it in the web's
   `paste-markup`: its own nodes first, image files left to the canvas, then `text/plain` that is
   markup, then `text/html`. _Avoid_: HTML parser, converter.

@@ -231,21 +231,21 @@ const isOnly = (
 
 /** Whether what is drawn for the options tells them apart, as a colour to choose does: more than whether each is chosen. */
 const areSwatches = (options: readonly Option[], drawn: Drawn) => {
-  /** What the boxes of an option show that `counts`, each with all that is in it. */
-  const shownIn = (
-    boxes: readonly Element[],
-    counts: (inner: Element) => boolean
-  ) =>
-    boxes.flatMap((box) =>
-      shownInside(box, drawn).filter((inner) => inner === box || counts(inner))
-    );
   const isWordless = (inner: Element) => shownWords(inner, drawn) === "";
-  /** What an option is filled with: its boxes, and each box in those with no words. */
+  /** The boxes of an option, and each box in those with no words. */
+  const wordlessIn = (boxes: readonly Element[]) =>
+    boxes.flatMap((box) =>
+      shownInside(box, drawn).filter(
+        (inner) => inner === box || isWordless(inner)
+      )
+    );
+  /** What an option is filled with. */
   const fillsOf = (boxes: readonly Element[]) =>
-    shownIn(boxes, isWordless).map(drawn.fill).join(" ");
+    wordlessIn(boxes).map(drawn.fill).join(" ");
   /** The pictures drawn for an option. */
   const signOf = (boxes: readonly Element[]) =>
-    shownIn(boxes, isSvg)
+    boxes
+      .flatMap((box) => shownInside(box, drawn))
       .filter(isSvg)
       .map((svg) => svg.innerHTML)
       .join(" ");
@@ -266,7 +266,7 @@ const areSwatches = (options: readonly Option[], drawn: Drawn) => {
   }
   const isColoured =
     fillsOf(chosen) !== fillsOf(only) &&
-    shownIn(only, isWordless).some(
+    wordlessIn(only).some(
       (inner) =>
         isWordless(inner) && drawn.fill(inner) !== "" && !drawn.lined(inner)
     );

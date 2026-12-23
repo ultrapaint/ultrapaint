@@ -9,6 +9,7 @@ import { fieldOf, isDisabled, isUnread } from "./controls.ts";
 import {
   type Drawing,
   drawingsFrom,
+  type Hidden,
   isCovered,
   MAX_HEIGHT,
 } from "./drawn-pairs.ts";
@@ -157,12 +158,14 @@ const inTurn = (
   return isInTurn ? new Map(pairs) : null;
 };
 
-/** The hidden fields a drawing may hold. */
-type Fields = Pick<ReadonlySet<Element>, "has">;
-const NONE: Fields = new Set<Element>();
+const NONE: Hidden = new Set<Element>();
 
 /** Whether an element is what a page draws for a control: a box with a fill or a line, a tick in it at most. */
-const isDrawing = (element: Element, hidden: Fields, drawn: Drawn): boolean => {
+const isDrawnBox = (
+  element: Element,
+  hidden: Hidden,
+  drawn: Drawn
+): boolean => {
   if (
     !(drawn.size(element) && drawn.painted(element)) ||
     element.matches(MORE_THAN_DRAWN) ||
@@ -197,13 +200,13 @@ const isSmall = (drawn: Drawn) => (element: Element) => {
   );
 };
 
-/** The drawings in an element, itself one of them; what is in one is a part of it. */
-const drawingsIn = (
+/** The boxes drawn in an element, itself one of them; what is in one is a part of it. */
+const boxesIn = (
   element: Element,
-  hidden: Fields,
+  hidden: Hidden,
   drawn: Drawn,
   /** What holds the drawings of other fields. */
-  others: Fields = NONE
+  others: Hidden = NONE
 ): Element[] => {
   if (
     others.has(element) ||
@@ -212,24 +215,24 @@ const drawingsIn = (
   ) {
     return [];
   }
-  if (isDrawing(element, hidden, drawn)) {
+  if (isDrawnBox(element, hidden, drawn)) {
     return [element];
   }
   return tagOf(element) === "svg"
     ? []
     : [...element.children].flatMap((child) =>
-        drawingsIn(child, hidden, drawn, others)
+        boxesIn(child, hidden, drawn, others)
       );
 };
 
-/** The drawings of what an element holds hidden: all in a label, and in any other what is beside its words. */
-const drawingsAround = (
+/** The boxes drawn for what an element holds hidden: all in a label, and in any other what is beside its words. */
+const boxesAround = (
   scope: Element,
-  hidden: Fields,
+  hidden: Hidden,
   drawn: Drawn,
-  scopes: Fields
+  scopes: Hidden
 ): Element[] => {
-  if (isDrawing(scope, hidden, drawn)) {
+  if (isDrawnBox(scope, hidden, drawn)) {
     return [scope];
   }
   const isLabel = tagOf(scope) === "label";
@@ -238,7 +241,7 @@ const drawingsAround = (
       (child) =>
         isLabel || (tagOf(child) !== "label" && shownWords(child, drawn) === "")
     )
-    .flatMap((child) => drawingsIn(child, hidden, drawn, scopes));
+    .flatMap((child) => boxesIn(child, hidden, drawn, scopes));
 };
 
 /** Lists by what `keyOf` says each is of. */
@@ -271,15 +274,15 @@ const drawingsOf = (
     (field) => field.closest("label") ?? hidden.get(field)?.parentElement
   );
   const undrawn = new Set([...hidden].flat());
-  const from = (boxes: readonly Element[]) =>
+  const asDrawings = (boxes: readonly Element[]) =>
     drawingsFrom(boxes, undrawn, drawn);
   /** The drawings in the labels of a field that are not around it. */
   const inLabelsOf = (field: Element, scope: Element) =>
     labelsOf(field)
       .filter((label) => label !== scope)
-      .flatMap((label) => from(drawingsIn(label, hidden, drawn, scopes)));
+      .flatMap((label) => asDrawings(boxesIn(label, hidden, drawn, scopes)));
   for (const [scope, fields] of scopes) {
-    const found = from(drawingsAround(scope, hidden, drawn, scopes));
+    const found = asDrawings(boxesAround(scope, hidden, drawn, scopes));
     const byBase = new Map(found.map((drawing) => [drawing.base, drawing]));
     const pairs = inTurn(fields, [...byBase.keys()]);
     for (const field of fields) {
@@ -317,7 +320,7 @@ const shownBeside = (
 };
 
 /** Whether what is placed beside a box is drawn over it: no larger, and at its place. */
-const isOver = (placed: Element, box: Element, drawn: Drawn): boolean => {
+const isTickOver = (placed: Element, box: Element, drawn: Drawn): boolean => {
   const { height = 0, width = 0 } = drawn.size(box) ?? {};
   const fits = shownInside(placed, drawn).every((inner) => {
     const size = drawn.size(inner);
@@ -329,7 +332,10 @@ const isOver = (placed: Element, box: Element, drawn: Drawn): boolean => {
     fits &&
     // Alone with its box it is of that box, wherever it is in it.
     ((around !== null && shownWords(around, drawn) === "") ||
-      (x !== null && y !== null && x < width && y < height))
+      (typeof x === "number" &&
+        typeof y === "number" &&
+        x < width &&
+        y < height))
   );
 };
 
@@ -349,7 +355,7 @@ const tickOver = (drawing: Element, drawn: Drawn): Element | undefined => {
     shownWords(tick, drawn) === "" &&
     shownInside(tick, drawn).filter(isSvg).length === 1 &&
     !shownInside(drawing, drawn).some(isSvg) &&
-    isOver(tick, drawing, drawn)
+    isTickOver(tick, drawing, drawn)
     ? tick
     : undefined;
 };
@@ -531,7 +537,7 @@ export const wordsByRole = (
   }
   const hidden = new Set(twin ? [twin] : []);
   const drawings = [...element.children].flatMap((child) =>
-    drawingsIn(child, hidden, drawn)
+    boxesIn(child, hidden, drawn)
   );
   const isDrawnOnce =
     drawings.length <= 1 &&

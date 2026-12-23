@@ -14,11 +14,20 @@ export interface Control {
   readonly props: Readonly<Record<string, JsonValue>>;
 }
 
-/** A place across and down, or a room on the left and the top, in pixels. */
-export interface Offsets<T = number> {
+/** One thing across and the same down: a place, a room, how a container puts its items. */
+export interface PerAxis<T> {
   readonly x: T;
   readonly y: T;
 }
+
+/** Where a container puts its items along an axis; null for any other place. */
+export type Start = "start" | "middle" | null;
+
+/**
+ * Where a style places a box along an axis: in pixels, or at the middle of what is around it.
+ * Undefined where no style says it, and null where it is said in another way.
+ */
+export type Place = number | "middle" | null | undefined;
 
 /** What an element's style says of it, as the import reads it. */
 export interface Drawn {
@@ -26,8 +35,8 @@ export interface Drawn {
   readonly anchors: (element: Element) => boolean;
   /** Whether it lays its children out as items, each apart from the words beside it. */
   readonly apart: (element: Element) => boolean;
-  /** Whether what it holds begins at its left and at its top, not centred or from the other side. */
-  readonly begins: (element: Element) => Offsets<boolean>;
+  /** Where it puts what it holds: at its left and its top, in its middle, or elsewhere. */
+  readonly begins: (element: Element) => PerAxis<Start>;
   /** The way a flex container lays its children out; null for any other box. */
   readonly direction: (element: Element) => "row" | "column" | null;
   /** What it is filled with, as its style writes it. */
@@ -38,23 +47,22 @@ export interface Drawn {
   readonly folded: (element: Element) => boolean;
   /** Whether it formats its words, which a prop's have no formatting. */
   readonly formats: (element: Element) => boolean;
+  /** How tall its style makes it, in pixels: undefined where none says, null for no length. */
+  readonly height: (element: Element) => number | null | undefined;
   /** Whether it has a line around it. */
   readonly lined: (element: Element) => boolean;
   /** The room it leaves on its left and above it; null where that is no length. */
-  readonly margin: (element: Element) => Offsets<number | null>;
+  readonly margin: (element: Element) => PerAxis<number | null>;
   /** The room it leaves on the left and at the top of what it holds; null where that is no length. */
-  readonly padding: (element: Element) => Offsets<number | null>;
+  readonly padding: (element: Element) => PerAxis<number | null>;
   /** Whether it has a line or a fill of its own. */
   readonly painted: (element: Element) => boolean;
   /** Whether a picture is behind what it holds. */
   readonly pictured: (element: Element) => boolean;
   /** Whether it is positioned out of the flow. */
   readonly placed: (element: Element) => boolean;
-  /**
-   * Where one out of the flow is drawn, in pixels from the left and the top; undefined where no
-   * style says it, and null where it is said in another way.
-   */
-  readonly placedAt: (element: Element) => Offsets<number | null | undefined>;
+  /** Where one out of the flow is drawn, from the left and the top. */
+  readonly placedAt: (element: Element) => PerAxis<Place>;
   /** Whether it lays its children out from the last to the first. */
   readonly reversed: (element: Element) => boolean;
   /** Whether it shows anything, whatever is around it. */

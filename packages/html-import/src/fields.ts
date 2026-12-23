@@ -23,7 +23,7 @@ import { borderOfSides, CSS_SIDE } from "@ultrapaint/design-document/border";
 import { JUSTIFY } from "@ultrapaint/design-document/css";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { type ElementStyle, isUnset } from "./element-style.ts";
-import type { Offsets } from "./markup.ts";
+import type { PerAxis, Place } from "./markup.ts";
 import type { Values } from "./values.ts";
 import type { Warn } from "./warnings.ts";
 
@@ -372,21 +372,16 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
-  /**
-   * Where a style places a box, in pixels from the left and the top: undefined for a side no style
-   * says, and null for one said from the other side or in no length.
-   */
-  const placedAt = (
-    style: ElementStyle
-  ): Offsets<number | null | undefined> => {
+  /** Where a style places a box, from the left and the top. */
+  const placedAt = (style: ElementStyle): PerAxis<Place> => {
     const from = (
       near: DeclaredValue | undefined,
       far: DeclaredValue | undefined
-    ) => {
+    ): Place => {
       const isSaid = (value: DeclaredValue | undefined) =>
         value !== undefined && value !== "auto";
       if (near !== undefined && isSaid(near)) {
-        return pxOf(near);
+        return near === "50%" ? "middle" : pxOf(near);
       }
       return isSaid(far) ? null : undefined;
     };
@@ -396,6 +391,14 @@ export const makeFields = (
     };
   };
 
+  /** How tall a style makes a box at least, in pixels: undefined where it does not say, null for no length. */
+  const heightOf = ({ height, minHeight }: ElementStyle) => {
+    const said = [height, minHeight].find(
+      (value) => value !== undefined && value !== "auto"
+    );
+    return said === undefined ? undefined : pxOf(said);
+  };
+
   /**
    * The room a style leaves on the left and at the top, in pixels: around a box, or in it. Null
    * for one that is no length, as `auto` is.
@@ -403,7 +406,7 @@ export const makeFields = (
   const roomOf = (
     style: ElementStyle,
     name: "margin" | "padding"
-  ): Offsets<number | null> => {
+  ): PerAxis<number | null> => {
     const lengthOf = (value: DeclaredValue | undefined) =>
       value === undefined ? 0 : pxOf(value);
     return {
@@ -413,8 +416,8 @@ export const makeFields = (
   };
 
   /**
-   * How wide and how tall a style draws a box, in pixels, one placed at both edges of the box
-   * `around` it as that one; null where either is not said in a length.
+   * How wide and how tall a style draws a box, in pixels, one placed from both edges of the box
+   * `around` it as what they leave of that one; null where either is not said in a length.
    */
   const drawnSize = (
     style: ElementStyle,
@@ -429,17 +432,30 @@ export const makeFields = (
         ? toPx(value, { em: ROOT_PX })
         : pxOf(value);
     };
-    const isAtEdges = (...sides: (DeclaredValue | undefined)[]) =>
-      sides.every((side) => lengthOf(side) === 0);
+    /** What two opposite sides leave of a length of the box around. */
+    const between = (
+      near: DeclaredValue | undefined,
+      far: DeclaredValue | undefined,
+      whole: DeclaredValue | undefined
+    ) => {
+      const from = lengthOf(near);
+      const to = lengthOf(far);
+      const all = lengthOf(whole);
+      return from === null || to === null || all === null
+        ? null
+        : all - from - to;
+    };
     const { bottom, left, right, top } = style;
-    const width = lengthOf(
-      style.width ?? (isAtEdges(left, right) ? around?.width : undefined)
-    );
-    const height = lengthOf(
-      style.height ?? (isAtEdges(top, bottom) ? around?.height : undefined)
-    );
+    const width =
+      style.width === undefined
+        ? between(left, right, around?.width)
+        : lengthOf(style.width);
+    const height =
+      style.height === undefined
+        ? between(top, bottom, around?.height)
+        : lengthOf(style.height);
     return width === null || height === null ? null : { height, width };
   };
 
-  return { box, drawnSize, placedAt, position, roomOf, stack, text };
+  return { box, drawnSize, heightOf, placedAt, position, roomOf, stack, text };
 };

@@ -345,6 +345,7 @@ export const convertHtml = (
       !(shown(element) || WIDER_RE.test(element.getAttribute("class") ?? "")),
     formats: (element) =>
       INLINE.has(tagOf(element)) && !PLAIN_INLINE.has(tagOf(element)),
+    height: (element) => fields.heightOf(style(element)),
     lined: (element) =>
       Object.keys(style(element)).some((name) => LINE_RE.test(name)),
     margin: (element) => fields.roomOf(style(element), "margin"),
