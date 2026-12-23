@@ -67,7 +67,6 @@ const UNSTYLED = new Set([
   "accordion-header",
   "autocomplete-list",
   "carousel-page",
-  "carousel-viewport",
   "collapsible-body",
   "color-picker-hidden-input",
   "combobox-list",

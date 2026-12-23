@@ -11,7 +11,7 @@ import {
 /** The ways a ScrollArea scrolls; the first is the default. */
 const SCROLLS = ["vertical", "horizontal", "both"] as const;
 /** When its bars show: while there is more to see, under the pointer, while it scrolls, always. */
-const BARS = ["auto", "hover", "scroll", "always"] as const;
+export const BARS = ["auto", "hover", "scroll", "always"] as const;
 
 export const PANES: readonly SystemComponentMeta[] = [
   {
@@ -19,8 +19,8 @@ export const PANES: readonly SystemComponentMeta[] = [
     description:
       "Slides shown a page at a time, moved by its arrows, its dots, a swipe or the keys. Each child is a slide; `slidesPerPage` shows several at once, `page` is the one shown, and `loop` goes round.",
     example: {},
-    fills: true,
     name: "Carousel",
+    partsWithin: 4,
     pointedByPart: true,
     props: [
       number("page", 1),
@@ -30,6 +30,7 @@ export const PANES: readonly SystemComponentMeta[] = [
     ],
     slots: [
       { label: "Carousel", name: ROOT_SLOT },
+      { label: "Viewport", name: "carousel-viewport" },
       { label: "Slides", name: "carousel-content" },
       {
         holds: "default",
@@ -45,6 +46,7 @@ export const PANES: readonly SystemComponentMeta[] = [
       { label: "Dot", name: "carousel-indicator" },
     ],
     states: ["hover", "focus", "active", "disabled"],
+    takesWidth: true,
     variants: { orientation: ORIENTATIONS },
   },
   {
@@ -52,8 +54,8 @@ export const PANES: readonly SystemComponentMeta[] = [
     description:
       "A box whose children scroll inside it, with bars of its own. Give it a height, or a width where it scrolls sideways; `type` says when its bars show.",
     example: {},
-    fills: true,
     name: "ScrollArea",
+    partsWithin: 2,
     pointedByPart: true,
     props: [choice("orientation", SCROLLS), choice("type", BARS)],
     slots: [
@@ -69,6 +71,7 @@ export const PANES: readonly SystemComponentMeta[] = [
       { label: "Thumb", name: "scroll-area-thumb" },
     ],
     states: ["hover", "focus", "active"],
+    takesWidth: true,
     text: "Everything you add stays in this list until you take it out. The newest comes first, and what you have already seen is dimmed. Scroll to go back in time: older entries load as you reach them, and the list keeps its place when you come back to it. To find one faster, search by its name or by the day you added it. An entry you take out can be put back within thirty days, after which it is gone for good. Entries you share stay yours: the people you share them with can read them and add a note, and nobody else sees them. You choose what you hear about, from every change to none at all, and you can change your mind whenever you like.",
     variants: { orientation: SCROLLS },
   },
@@ -77,8 +80,8 @@ export const PANES: readonly SystemComponentMeta[] = [
     description:
       "Two panels with a handle between them that shares the space out. The children go in the first, those marked `resizable-end` in the second; `split` is the first one's share in percent, and neither goes under `minSize`. Another goes inside a panel for a third.",
     example: { split: 40 },
-    fills: true,
     name: "Resizable",
+    partsWithin: 2,
     pointedByPart: true,
     props: [
       number("split", 50),
@@ -104,6 +107,7 @@ export const PANES: readonly SystemComponentMeta[] = [
       },
     ],
     states: ["hover", "focus", "active", "disabled"],
+    takesWidth: true,
     variants: { orientation: ORIENTATIONS },
   },
 ];

@@ -5,7 +5,6 @@ export const PANES_LAYOUT = `
   /* The slides beyond the one shown are no part of the width it asks for. */
   [data-slot="carousel-viewport"] { min-width: min(12rem, 100%); contain: inline-size; border-radius: inherit; outline: 0; scrollbar-width: none; }
   [data-slot="carousel-viewport"][data-orientation="vertical"] { flex: 1; min-height: 0; contain: none; }
-  [data-slot="carousel-viewport"]:focus-visible { box-shadow: 0 0 0 2px var(--carousel-ring); }
   [data-slot="carousel-content"][data-orientation="vertical"] { height: 100%; }
   [data-slot="carousel-page"] {
     display: grid; flex: 0 0 100%; gap: inherit; min-width: 0; min-height: 0;
@@ -24,8 +23,8 @@ export const PANES_LAYOUT = `
   :is([data-slot="carousel-previous"], [data-slot="carousel-next"]) svg { width: 1rem; height: 1rem; }
   [data-slot="carousel-previous"] svg { rotate: 90deg; }
   [data-slot="carousel-next"] svg { rotate: -90deg; }
-  [data-system="carousel"][data-orientation="vertical"] [data-slot="carousel-previous"] svg { rotate: 180deg; }
-  [data-system="carousel"][data-orientation="vertical"] [data-slot="carousel-next"] svg { rotate: none; }
+  [data-system="carousel"][data-orientation="vertical"] > [data-slot="carousel-controls"] > [data-slot="carousel-previous"] svg { rotate: 180deg; }
+  [data-system="carousel"][data-orientation="vertical"] > [data-slot="carousel-controls"] > [data-slot="carousel-next"] svg { rotate: none; }
   [data-slot="carousel-indicators"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
   [data-slot="carousel-indicator"] {
     position: relative; flex: none; padding: 0; border: 0; cursor: pointer; outline: 0; transition: background-color 0.15s;
@@ -38,8 +37,8 @@ export const PANES_LAYOUT = `
   [data-slot="scroll-area-viewport"] { flex: 1 1 auto; width: 100%; min-height: 0; border-radius: inherit; outline: 0; }
   [data-slot="scroll-area-content"] { display: flex; flex-direction: column; box-sizing: border-box; line-height: 1.5; }
   /* What scrolls sideways keeps the width it asks for: text on one line, and nothing squeezed. */
-  [data-system="scroll-area"][data-orientation="horizontal"] [data-slot="scroll-area-content"] { width: max-content; min-width: 100% !important; }
-  [data-slot="scroll-area-scrollbar"] { display: flex; box-sizing: border-box; padding: 0.125rem; opacity: 0; transition: opacity 0.15s; }
+  [data-system="scroll-area"][data-orientation="horizontal"] > [data-slot="scroll-area-viewport"] > [data-slot="scroll-area-content"] { width: max-content; min-width: 100% !important; }
+  [data-slot="scroll-area-scrollbar"] { display: flex; box-sizing: border-box; opacity: 0; transition: opacity 0.15s; }
   [data-slot="scroll-area-scrollbar"][data-visible] { opacity: 1; }
   [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] { width: 0.625rem; }
   [data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] { flex-direction: column; height: 0.625rem; }
@@ -53,7 +52,7 @@ export const PANES_LAYOUT = `
     cursor: col-resize; outline: 0; transition: background-color 0.15s;
   }
   [data-slot="resizable-handle"][data-orientation="vertical"] { cursor: row-resize; }
-  [data-slot="resizable-handle"][data-disabled] { cursor: default; }
+  [data-slot="resizable-handle"][data-disabled] { cursor: not-allowed; }
   [data-slot="resizable-grip"] { flex: none; transition: background-color 0.15s; }
 
   @media (prefers-reduced-motion: reduce) {

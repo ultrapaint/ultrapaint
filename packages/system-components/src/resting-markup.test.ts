@@ -28,6 +28,7 @@ const elementsOf = (markup: readonly Markup[]) => {
 };
 
 /** What a slide's paragraph says. */
+const LINES_RE = /one[\s\S]*two/;
 const SLIDE_RE = /<p[^>]*>\s*(\w+)/;
 
 /** A style system that writes each declaration as a class, to see what it is given. */
@@ -360,25 +361,34 @@ describe("systemDrawingOf", () => {
     expect(html).toContain(">Pro</textarea>");
   });
 
-  it("writes each child of a Carousel in a slide of its own, on its page, and says which is hidden", () => {
-    const line = (id: string, hidden?: true): DesignNode => ({
-      id,
-      role: "paragraph",
-      text: id,
-      type: "text",
-      ...(hidden && { hidden }),
-    });
-    const html = toHtml(
+  const line = (id: string, more?: Partial<DesignNode>) =>
+    ({ id, role: "paragraph", text: id, type: "text", ...more }) as DesignNode;
+  const htmlOf = (
+    component: string,
+    children: readonly DesignNode[],
+    props: Record<string, unknown> = {}
+  ) =>
+    toHtml(
       {
-        children: [line("one"), line("off", true), line("two"), line("three")],
-        component: "Carousel",
+        children,
+        component,
         from: SYSTEM_FROM,
         id: "c",
-        props: { slidesPerPage: 2 },
+        props,
         type: "instance",
-      },
+      } as DesignNode,
       writer,
       { catalogue, systemDrawing: systemDrawingOf([]) }
+    );
+  /** What each part of a name holds, up to the next one. */
+  const held = (html: string, slot: string) =>
+    html.split(`data-slot="${slot}"`).slice(1);
+
+  it("writes each child of a Carousel in a slide of its own, on its page", () => {
+    const html = htmlOf(
+      "Carousel",
+      [line("one"), line("off", { hidden: true }), line("two"), line("three")],
+      { slidesPerPage: 2 }
     );
     const pages = html.split('data-slot="carousel-page"').slice(1);
     expect(
@@ -389,8 +399,32 @@ describe("systemDrawingOf", () => {
           .map((slide) => slide.match(SLIDE_RE)?.[1])
       )
     ).toEqual([["one", "two"], ["three"]]);
+    expect(held(html, "carousel-indicator")).toHaveLength(2);
+  });
+
+  it("says which slide of a Carousel is hidden", () => {
+    const html = htmlOf("Carousel", [
+      line("one"),
+      line("off", { hidden: true }),
+    ]);
     expect(html).toContain("Hidden:");
-    expect(html.split('data-slot="carousel-indicator"')).toHaveLength(3);
+  });
+
+  it("writes what a ScrollArea scrolls inside its viewport", () => {
+    const html = htmlOf("ScrollArea", [line("one"), line("two")]);
+    const [viewport = ""] = held(html, "scroll-area-viewport");
+    expect(viewport).toMatch(LINES_RE);
+  });
+
+  it("writes each child of a Resizable in the panel it names", () => {
+    const html = htmlOf("Resizable", [
+      line("files"),
+      line("preview", { slot: "resizable-end" }),
+    ]);
+    const [start = ""] = held(html, "resizable-start");
+    const [first, second] = start.split('data-slot="resizable-end"');
+    expect(first).toContain("files");
+    expect(second).toContain("preview");
   });
 
   it("draws the project's look over the default one", () => {

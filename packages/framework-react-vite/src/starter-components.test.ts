@@ -225,7 +225,6 @@ const UNSTYLED = new Set([
   "autocomplete-item-text",
   "autocomplete-list",
   "carousel-page",
-  "carousel-viewport",
   "collapsible-body",
   "color-picker-hidden-input",
   "combobox-item-text",
@@ -347,37 +346,49 @@ describe("the starter's components", () => {
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(["Two"]);
   });
 
-  it("Carousel shows its slides by the page, and says which one an arrow or a dot moves it to", async () => {
+  /** A Carousel of three slides, two on a page. */
+  const drawCarousel = (props: Record<string, unknown> = {}) => {
     // happy-dom lays nothing out: a viewport not drawn has ui-sdk go by the pages there are.
     vi.spyOn(Element.prototype, "checkVisibility").mockReturnValue(false);
-    const onPageChange = vi.fn<(page: number) => void>();
-    await draw("Carousel", { onPageChange, slidesPerPage: 2 }, () => [
+    return draw("Carousel", { slidesPerPage: 2, ...props }, () => [
       "One",
       "Two",
       "Three",
     ]);
+  };
+
+  it("Carousel shows its slides by the page", async () => {
+    await drawCarousel();
     expect(
       [...document.querySelectorAll('[data-slot="carousel-page"]')].map(
         (el) => el.textContent
       )
     ).toEqual(["OneTwo", "Three"]);
+  });
+
+  it("Carousel says which page an arrow or a dot moves it to", async () => {
+    const onPageChange = vi.fn<(page: number) => void>();
+    await drawCarousel({ onPageChange });
     await press(part("carousel-next"));
     await press(part("carousel-indicator"));
     expect(onPageChange.mock.calls).toEqual([[2], [1]]);
   });
 
-  it("Resizable shares its space out by the arrow keys on its handle, no panel under its least, and says the first one's", async () => {
-    const onSplitChange = vi.fn<(split: number) => void>();
-    await draw(
-      "Resizable",
-      { minSize: 20, onSplitChange, split: 79 },
-      (parts) => [
-        "Files",
-        createElement(parts.ResizableEnd ?? "i", { key: "end" }, "Preview"),
-      ]
-    );
+  const drawResizable = (props: Record<string, unknown> = {}) =>
+    draw("Resizable", props, (parts) => [
+      "Files",
+      createElement(parts.ResizableEnd ?? "i", { key: "end" }, "Preview"),
+    ]);
+
+  it("Resizable has what its ResizableEnd holds in the second panel and the rest in the first", async () => {
+    await drawResizable();
     expect(part("resizable-start")?.textContent).toBe("Files");
     expect(part("resizable-end")?.textContent).toBe("Preview");
+  });
+
+  it("Resizable says the first panel's share as the arrow keys move it, up to the least the second gets", async () => {
+    const onSplitChange = vi.fn<(split: number) => void>();
+    await drawResizable({ minSize: 20, onSplitChange, split: 79 });
     part("resizable-handle")?.focus();
     await pressKey("ArrowRight");
     await pressKey("ArrowRight");

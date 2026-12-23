@@ -82,15 +82,18 @@ describe("a carousel", () => {
     expect(all(at, "carousel-controls")).toEqual([]);
   });
 
-  it("moves by its arrows and its dots in a running frame, and stays where it is in a design", async () => {
+  it("moves by its arrows and its dots in a running frame", async () => {
     const at = await drawn(true, <Carousel>{slides}</Carousel>);
     await press(part(at, "carousel-next"));
     expect(page(at)).toBe(2);
     await press(all(at, "carousel-indicator")[2] ?? null);
     expect(page(at)).toBe(3);
-    const design = await drawn(false, <Carousel>{slides}</Carousel>);
-    await press(part(design, "carousel-next"));
-    expect(page(design)).toBe(1);
+  });
+
+  it("stays on its page while it is designed", async () => {
+    const at = await drawn(false, <Carousel>{slides}</Carousel>);
+    await press(part(at, "carousel-next"));
+    expect(page(at)).toBe(1);
   });
 });
 

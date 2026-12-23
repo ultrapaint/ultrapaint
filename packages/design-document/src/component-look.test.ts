@@ -216,6 +216,18 @@ describe("lookCss", () => {
     expect(byPart).toContain(`${ROOT}${USABLE} [data-slot="trigger"]:hover`);
   });
 
+  it("draws a variant on the parts of its own instance, not on those of one inside it", () => {
+    const variants = { side: { left: { panel: { opacity: 0.5 } } } };
+    const [own] = selectorsOf(
+      lookCss([button({ partsWithin: 2, variants })], ctx)
+    );
+    const left = `${ROOT}[data-ed-v~="side:left"]`;
+    const panel = '[data-slot="panel"]';
+    expect(own).toContain(`${left} > ${panel}`);
+    expect(own).toContain(`${left} > :where(:not(${ROOT})) > ${panel}`);
+    expect(own).not.toContain(`${left} ${panel}`);
+  });
+
   it("draws a popup's part hovered when the pointer is on the part, not anywhere in the popup", () => {
     const css = lookCss(
       [button({ states: { hover: { label: { color: "red" } } } })],

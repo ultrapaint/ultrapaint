@@ -38,6 +38,8 @@ export interface ComponentLook {
   readonly hidden?: readonly string[] | undefined;
   /** Its parts, the root first: the order their rules are written in. */
   readonly parts: readonly string[];
+  /** How deep in its root its parts are, for one that goes inside another of its own (`innerParts`). */
+  readonly partsWithin?: number | undefined;
   /** A pointer on the component is on none of its parts but the one it is over. */
   readonly pointedByPart?: boolean | undefined;
   /** Style fields per state, per part. */
@@ -267,16 +269,36 @@ interface Match {
 }
 
 /**
+ * A part inside a root in a variant or a state: any below it, or, for a component that goes inside
+ * another of its own, those of this one alone, with no other root on the way to them.
+ */
+const innerParts = (
+  root: string,
+  part: string,
+  { component, partsWithin }: ComponentLook
+): string[] => {
+  if (partsWithin === undefined) {
+    return [`${root} ${part}`];
+  }
+  const step = `:where(:not(${attribute(COMPONENT_ATTRIBUTE, "", component)})) > `;
+  return Array.from(
+    { length: partsWithin },
+    (_, between) => `${root} > ${step.repeat(between)}${part}`
+  );
+};
+
+/**
  * The selectors of a slot under one match: the root, or a part inside it. A part is also found
  * in a portal of the component's (an overlay's popup), inside it or as the portalled
  * element itself; only as the element itself under a pointer, which is over one part of a popup.
  * One of a component `pointedByPart` is not lit by a pointer elsewhere on the component either.
  */
 const selectorsOf = (
-  { component, pointedByPart = false }: ComponentLook,
+  look: ComponentLook,
   slot: string,
   { host, part: onPart = "", pointer = false, target }: Match
 ): string[] => {
+  const { component, pointedByPart = false } = look;
   const marked = attribute(COMPONENT_ATTRIBUTE, "", component);
   if (slot === ROOT_SLOT) {
     // The root is the part: a state on it is the root's.
@@ -285,8 +307,12 @@ const selectorsOf = (
   }
   const part = `${attribute("data-slot", "", slot)}${onPart}`;
   const portal = attribute(PORTAL_ATTRIBUTE, "", component);
+  const inside =
+    host || target
+      ? innerParts(`${marked}${host}${target}`, part, look)
+      : [`${marked} ${part}`];
   return [
-    ...(pointer && pointedByPart ? [] : [`${marked}${host}${target} ${part}`]),
+    ...(pointer && pointedByPart ? [] : inside),
     ...(pointer ? [] : [`${portal}${host}${target} ${part}`]),
     `${portal}${host}${target}${part}`,
   ];
