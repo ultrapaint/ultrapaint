@@ -18,6 +18,8 @@ const CONTROLS = `
   <input type="file" accept="image/*" multiple disabled aria-invalid="true">
   <input type="color" value="#ff0000" list="colors" disabled aria-invalid="true">
   <datalist id="colors"><option value="#00ff00"></datalist>
+  <input type="date" name="d" value="2027-01-14" min="2027-01-01" max="2027-12-31" disabled aria-invalid="true">
+  <input type="time" name="t" value="09:30:15" min="08:00" max="18:00" disabled aria-invalid="true">
   <input type="text" list="cities" value="Be" placeholder="c" disabled aria-invalid="true">
   <datalist id="cities"><option>Bern</option></datalist>
   <select multiple disabled aria-invalid="true"><option selected>Red</option></select>
@@ -25,6 +27,7 @@ const CONTROLS = `
   <progress></progress>
   <meter value="4" min="1" max="8" low="2" high="6"></meter>
   <label>Guests <input type="number"></label>
+  <label>Due <input type="date"></label>
   <label for="x">Name</label>
   <div role="alertdialog"><h2>Delete it?</h2><p>It goes.</p><button>Keep</button><button>Delete</button></div>
   <nav aria-label="Pagination"><a>Newer</a><a>1</a><a aria-current="page">2</a><a>Older</a></nav>
@@ -60,12 +63,15 @@ it("pastes what HTML names as a system component, with the props the catalogue g
     "PasswordInput",
     "FileInput",
     "ColorPicker",
+    "DatePicker",
+    "TimeInput",
     "Autocomplete",
     "Listbox",
     "Progress",
     "Progress",
     "Meter",
     "NumberInput",
+    "DatePicker",
     "Label",
     "AlertDialog",
     "Pagination",

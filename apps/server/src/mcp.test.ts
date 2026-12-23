@@ -3711,6 +3711,10 @@ describe("the form components, through the tools", () => {
         "Listbox — props: label, items, value, multiple, disabled",
         "FileInput — variant: dropzone|button; props: label, prompt, button, value, accept, multiple, disabled, invalid",
         "ColorPicker — size: md|sm|lg; props: label, value, alpha, swatches, open, disabled, invalid",
+        "Calendar — props: label, value, mode, month, today, min, max, locale, disabled",
+        "DateInput — size: md|sm|lg; props: label, value, min, max, locale, name, disabled, invalid",
+        "DatePicker — size: md|sm|lg; props: label, value, placeholder, month, today, min, max, locale, name, open, disabled, invalid",
+        "TimeInput — size: md|sm|lg; props: label, value, hourCycle, seconds, min, max, name, disabled, invalid",
       ]) {
         assert.include(listed, line);
       }
@@ -3741,6 +3745,16 @@ describe("the form components, through the tools", () => {
           component: "ColorPicker",
           props: { open: true, swatches: ["#ff0000"], value: "#3b82f6" },
         },
+        {
+          component: "Calendar",
+          props: { mode: "range", value: ["2027-01-14", "2027-01-20"] },
+        },
+        { component: "DateInput", props: { value: "1990-04-23" } },
+        {
+          component: "DatePicker",
+          props: { name: "from", open: true, value: "2027-01-14" },
+        },
+        { component: "TimeInput", props: { hourCycle: "24", value: "09:30" } },
       ];
       yield* tool("apply_operations", {
         ops: placed.map((instance) =>

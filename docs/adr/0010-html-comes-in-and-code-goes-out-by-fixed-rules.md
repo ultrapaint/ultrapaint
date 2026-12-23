@@ -34,6 +34,8 @@ dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 | `<input type="password">` | PasswordInput, never with its value |
 | `<input type="file">` | FileInput |
 | `<input type="color">` | ColorPicker, a `<datalist>` its swatches |
+| `<input type="date">` | DatePicker, with its `name` |
+| `<input type="time">` | TimeInput, with its `name`, its seconds shown where a browser shows them |
 | an input for words with a `<datalist>` | Autocomplete |
 | `<select multiple>` | Listbox |
 | `<progress>` | Progress, indeterminate without a value |

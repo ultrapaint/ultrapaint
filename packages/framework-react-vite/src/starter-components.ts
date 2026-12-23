@@ -17,6 +17,7 @@ import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
 import { BASICS_STARTERS } from "./starter/basics.ts";
 import { CHOICES_STARTERS } from "./starter/choices.ts";
 import { CONTENT_STARTERS } from "./starter/content.ts";
+import { DATES_STARTERS } from "./starter/dates.ts";
 import { FIELDS_STARTERS } from "./starter/fields.ts";
 import { STARTER_LIB } from "./starter/lib.ts";
 import { MENUS_STARTERS } from "./starter/menus.ts";
@@ -33,6 +34,7 @@ export const STARTER_COMPONENTS: Readonly<Record<string, string>> = {
       ...FIELDS_STARTERS,
       ...CHOICES_STARTERS,
       ...PICKERS_STARTERS,
+      ...DATES_STARTERS,
       ...NAVIGATION_STARTERS,
       ...CONTENT_STARTERS,
       ...PANES_STARTERS,

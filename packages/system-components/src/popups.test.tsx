@@ -66,11 +66,17 @@ const UNSTYLED = new Set([
   "accordion-body",
   "accordion-header",
   "autocomplete-list",
+  // The picker's month: its popup is the box around it.
+  "calendar",
+  "calendar-grid",
+  "calendar-week",
+  "calendar-weekdays",
   "carousel-page",
   "collapsible-body",
   "color-picker-hidden-input",
   "combobox-list",
   "command-group",
+  "date-input-hidden-input",
   "drawer-viewport",
   "navigation-menu-item",
   "number-input",
@@ -84,6 +90,7 @@ const UNSTYLED = new Set([
   "slider-input",
   "slider-thumb-input",
   "stepper-item",
+  "time-input-hidden-input",
   "tree-item",
   "trigger-menu-list",
 ]);
@@ -100,6 +107,11 @@ const POPUPS = [
     name: "ColorPicker",
     popup: "color-picker-popup",
     trigger: "color-picker-trigger",
+  },
+  {
+    name: "DatePicker",
+    popup: "date-picker-popup",
+    trigger: "date-picker-trigger",
   },
   {
     name: "Autocomplete",
@@ -452,6 +464,11 @@ describe("a popup of the editor beneath one a design opens", () => {
   });
 });
 
+/** What lies under a field, whose button is only what opens it. */
+const BESIDE_FIELD: Readonly<Record<string, string>> = {
+  Combobox: "combobox-input",
+  DatePicker: "date-picker-input",
+};
 describe("what a popup stays inside", () => {
   /** An element laid out as the browser would: its box on the screen, its size in the frame. */
   const laidOut = (
@@ -489,9 +506,11 @@ describe("what a popup stays inside", () => {
       );
     laidOut(at.host, () => boxOf(0, 0, 400, 800), [400, 800]);
     draw(at, false, drawn(name, { ...props, open: true }));
-    // A Combobox's list is under its field, whose button is only what opens it.
-    const beside = name === "Combobox" ? "combobox-input" : trigger;
-    laidOut(part(at, beside), () => boxOf(0, 200, 40, 20), [40, 20]);
+    laidOut(
+      part(at, BESIDE_FIELD[name] ?? trigger),
+      () => boxOf(0, 200, 40, 20),
+      [40, 20]
+    );
     const el = part(at, popup);
     const px = (side: "left" | "top") =>
       Number.parseFloat(el?.style[side] ?? "") || 0;

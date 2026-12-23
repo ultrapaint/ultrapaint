@@ -9,7 +9,7 @@ import {
   SLOT_PLACEHOLDER,
   toHtml,
 } from "@ultrapaint/design-document/code";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { catalogueOf } from "./catalogue.ts";
 import { defaultLookOf } from "./defaults.ts";
 import { restingMarkupOf, systemDrawingOf } from "./resting-markup.tsx";
@@ -368,6 +368,50 @@ describe("restingMarkupOf", () => {
       code.filter((e) => e.attributes["data-slot"] === "otp-input-slot")
     ).toHaveLength(4);
     expect(partIn(code, "otp-input-separator")).toBeDefined();
+  });
+
+  it("draws a date as its design says it, whatever the day: a calendar's month, a field's value", () => {
+    // fake clock: a day far from any the design names
+    vi.useFakeTimers({ now: new Date("2031-08-20T12:00:00Z") });
+    try {
+      const drawn = (component: string, props: Record<string, JsonValue>) =>
+        elementsOf(restingMarkupOf(component, props, []));
+      const slotOf = (e: ReturnType<typeof drawn>[number]) =>
+        e.attributes["data-slot"];
+      const days = drawn("Calendar", { value: ["2027-02-14"] }).filter(
+        (e) => slotOf(e) === "calendar-day"
+      );
+      expect(days.map((e) => e.attributes["data-value"]).at(0)).toBe(
+        "2027-01-31"
+      );
+      expect(
+        days
+          .filter((e) => "data-checked" in e.attributes)
+          .map((e) => e.attributes["data-value"])
+      ).toEqual(["2027-02-14"]);
+      expect(days.some((e) => "data-active" in e.attributes)).toBe(false);
+
+      const picker = drawn("DatePicker", {
+        label: "Due",
+        locale: "de-DE",
+        open: true,
+        value: "2027-02-14",
+      });
+      const input = picker.find((e) => slotOf(e) === "date-picker-input");
+      expect(input?.attributes.value).toBe("14.02.2027");
+      expect(
+        picker.find((e) => slotOf(e) === "field-label")?.attributes.for
+      ).toBe(input?.attributes.id);
+      expect(picker.some((e) => slotOf(e) === "calendar-day")).toBe(false);
+
+      expect(
+        drawn("TimeInput", { hourCycle: "24", value: "21:30" })
+          .filter((e) => slotOf(e) === "time-input-segment")
+          .map((e) => e.attributes.value)
+      ).toEqual(["21", "30"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("knows no component that is not a system component", () => {
