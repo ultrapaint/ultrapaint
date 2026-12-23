@@ -13,7 +13,8 @@ export const CHECK_ICON = `<svg
             <path d="M20 6 9 17l-5-5" />
           </svg>`;
 
-export const CHEVRON_ICON = `<svg
+/** An icon of 1rem drawn with `paths`, on a grid of 24. */
+const icon = (paths: string) => `<svg
             aria-hidden="true"
             className="size-4"
             fill="none"
@@ -23,12 +24,26 @@ export const CHEVRON_ICON = `<svg
             strokeWidth={2}
             viewBox="0 0 24 24"
           >
-            <path d="m6 9 6 6 6-6" />
+            ${paths}
           </svg>`;
+export const CHEVRON_ICON = icon('<path d="m6 9 6 6 6-6" />');
+export const MINUS_ICON = icon('<path d="M5 12h14" />');
+export const PLUS_ICON = icon('<path d="M5 12h14M12 5v14" />');
+export const EYE_ICON = icon(
+  '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />'
+);
+export const EYE_OFF_ICON = icon(
+  '<path d="M10 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.7C3.7 8.5 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.3-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />'
+);
 
 /** A popup's surface: a select's, a menu's, a popover's, edged as a dialog and a toast are. */
 export const POPUP =
   "inset-auto origin-(--transform-origin) rounded-md border bg-popover text-popover-foreground text-sm shadow-lg outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0";
+
+/** The popup of a list to pick from, as wide as its field at least, and an item of it. */
+export const LIST_POPUP = `${POPUP} max-h-(--available-height) w-max min-w-(--anchor-width) max-w-(--available-width) overflow-auto p-1`;
+export const LIST_ITEM =
+  "relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pr-2 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 /** A field's label and the box a value is typed in, as the Input and the Textarea share them. */
 export const FIELD_LABEL =
@@ -47,3 +62,31 @@ export const TOGGLE_CLASSES =
 
 export const FIELD_BOX =
   "w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
+
+/** The box of a one-line field by its size, exported as the component's `<name>Variants`. */
+export const fieldVariants = (name: string) => `const ${name}Variants = cva(
+  "${FIELD_BOX}",
+  {
+    defaultVariants: {
+      size: "md",
+    },
+    variants: {
+      size: {
+        lg: "h-11",
+        md: "h-9",
+        sm: "h-8",
+      },
+    },
+  }
+);`;
+
+/** The label of a control inside another element, which it points at by `id`. */
+export const POINTING_LABEL = `{label ? (
+        <label className="font-medium text-foreground text-sm leading-tight" data-slot="field-label" htmlFor={id}>
+          {label}
+        </label>
+      ) : null}`;
+
+/** A button over the end of a field's box. */
+export const END_BUTTON =
+  "absolute inset-y-0 my-auto inline-grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:cursor-not-allowed data-disabled:opacity-50";

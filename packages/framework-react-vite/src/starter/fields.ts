@@ -1,4 +1,14 @@
-import { FIELD_BOX, FIELD_LABEL } from "./kit.ts";
+import {
+  END_BUTTON,
+  EYE_ICON,
+  EYE_OFF_ICON,
+  FIELD_BOX,
+  FIELD_LABEL,
+  fieldVariants,
+  MINUS_ICON,
+  PLUS_ICON,
+  POINTING_LABEL,
+} from "./kit.ts";
 
 const INPUT = `import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
@@ -8,21 +18,7 @@ import { part, split } from "@/lib/parts";
 /** The icon at the start of the field's box: an envelope in an email field. */
 const InputIcon = part("InputIcon");
 
-const inputVariants = cva(
-  "${FIELD_BOX}",
-  {
-    defaultVariants: {
-      size: "md",
-    },
-    variants: {
-      size: {
-        lg: "h-11",
-        md: "h-9",
-        sm: "h-8",
-      },
-    },
-  }
-);
+${fieldVariants("input")}
 
 /** A text field, with an optional label above it and an icon at the start of its box. */
 function Input({
@@ -208,10 +204,269 @@ function Field({
 export { Field };
 `;
 
+const NUMBER_INPUT = `import {
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInput as NumberInputPrimitive,
+} from "@ui-sdk/react/number-input";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+
+${fieldVariants("numberInput")}
+
+/** A number typed, or stepped by its two buttons and by the arrow keys. */
+function NumberInput({
+  "aria-label": ariaLabel,
+  className,
+  disabled,
+  invalid,
+  label,
+  max,
+  min,
+  name,
+  onValueChange,
+  placeholder,
+  size = "md",
+  step = 1,
+  value,
+}: {
+  /** What a field that no label names is called; its placeholder when not given. */
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  label?: string;
+  max?: number;
+  min?: number;
+  name?: string;
+  onValueChange?: (value: number | null) => void;
+  placeholder?: string;
+  step?: number;
+  value?: number;
+} & VariantProps<typeof numberInputVariants>) {
+  const { id, labelledBy } = useInField(label);
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
+      ${POINTING_LABEL}
+      <NumberInputPrimitive
+        className="relative flex min-w-0 flex-col"
+        defaultValue={value ?? null}
+        disabled={disabled}
+        max={max}
+        min={min}
+        name={name}
+        onValueChange={(next) => onValueChange?.(next)}
+        step={step}
+      >
+        <NumberInputControl
+          aria-invalid={invalid || undefined}
+          aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder || "Number")}
+          className={cn(numberInputVariants({ size }), "pe-15 tabular-nums")}
+          data-slot="number-input-control"
+          id={id}
+          placeholder={placeholder}
+        />
+        <NumberInputDecrement aria-label="Decrease" className="${END_BUTTON} end-7.5" data-slot="number-input-decrement">
+          ${MINUS_ICON}
+        </NumberInputDecrement>
+        <NumberInputIncrement aria-label="Increase" className="${END_BUTTON} end-1.5" data-slot="number-input-increment">
+          ${PLUS_ICON}
+        </NumberInputIncrement>
+      </NumberInputPrimitive>
+    </div>
+  );
+}
+
+export { NumberInput, numberInputVariants };
+`;
+
+const PASSWORD_INPUT = `import {
+  PasswordInputControl,
+  PasswordInput as PasswordInputPrimitive,
+  PasswordInputToggle,
+} from "@ui-sdk/react/password-input";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+
+${fieldVariants("passwordInput")}
+
+/** A password, hidden until the button at its end shows it. */
+function PasswordInput({
+  "aria-label": ariaLabel,
+  autoComplete,
+  className,
+  disabled,
+  invalid,
+  label,
+  name,
+  onValueChange,
+  placeholder,
+  size = "md",
+  value,
+  visible,
+}: {
+  /** What a field that no label names is called; "Password" when not given. */
+  "aria-label"?: string;
+  /** \`new-password\` where one is chosen, for the browser to offer one. */
+  autoComplete?: "current-password" | "new-password";
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  label?: string;
+  name?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  value?: string;
+  visible?: boolean;
+} & VariantProps<typeof passwordInputVariants>) {
+  const { id, labelledBy } = useInField(label);
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
+      ${POINTING_LABEL}
+      <PasswordInputPrimitive
+        autoComplete={autoComplete}
+        className="relative flex min-w-0 flex-col"
+        defaultValue={value}
+        defaultVisible={visible}
+        disabled={disabled}
+        name={name}
+        onValueChange={(next) => onValueChange?.(next)}
+      >
+        <PasswordInputControl
+          aria-invalid={invalid || undefined}
+          aria-label={ariaLabel ?? (labelledBy ? undefined : "Password")}
+          className={cn(passwordInputVariants({ size }), "pe-9")}
+          data-slot="password-input-control"
+          id={id}
+          placeholder={placeholder}
+        />
+        <PasswordInputToggle aria-label="Show password" className="${END_BUTTON} end-1.5" data-slot="password-input-toggle">
+          {(state) =>
+            state.visible ? (
+          ${EYE_OFF_ICON}
+            ) : (
+          ${EYE_ICON}
+            )
+          }
+        </PasswordInputToggle>
+      </PasswordInputPrimitive>
+    </div>
+  );
+}
+
+export { PasswordInput, passwordInputVariants };
+`;
+
+const OTP_INPUT = `import {
+  OTPInputGroup,
+  OTPInput as OTPInputPrimitive,
+  OTPInputSeparator,
+  OTPInputSlot,
+} from "@ui-sdk/react/otp-input";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+
+const otpInputSlotVariants = cva(
+  "grid min-w-0 shrink place-items-center rounded-md border border-input text-base leading-none tabular-nums transition-[border-color,box-shadow] after:hidden after:h-[1.25em] after:w-px after:animate-[pulse_1s_step-end_infinite] after:bg-current data-active:border-ring data-active:ring-3 data-active:ring-ring/35 data-fake-caret:after:block data-disabled:opacity-50",
+  {
+    defaultVariants: {
+      size: "md",
+    },
+    variants: {
+      size: {
+        lg: "h-11 w-11",
+        md: "h-9 w-9",
+        sm: "h-8 w-8",
+      },
+    },
+  }
+);
+
+/** A code sent to a person, a box for each of its characters, in two halves when \`grouped\`. */
+function OTPInput({
+  "aria-label": ariaLabel,
+  className,
+  disabled,
+  grouped = false,
+  invalid,
+  label,
+  length = 6,
+  name,
+  onValueChange,
+  pattern = "digits",
+  size = "md",
+  value,
+}: {
+  /** What a code that no label names is called; "One-time code" when not given. */
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  grouped?: boolean;
+  invalid?: boolean;
+  label?: string;
+  length?: number;
+  name?: string;
+  onValueChange?: (value: string) => void;
+  pattern?: "alphanumeric" | "digits" | "letters";
+  value?: string;
+} & VariantProps<typeof otpInputSlotVariants>) {
+  const { id, invalid: refused, labelledBy } = useInField(label);
+  const half = grouped ? Math.ceil(length / 2) : length;
+  const boxes = (from: number, to: number) => (
+    <OTPInputGroup className="flex min-w-0 gap-1.5" data-slot="otp-input-group">
+      {Array.from({ length: to - from }, (_, at) => from + at).map((index) => (
+        <OTPInputSlot
+          className={cn(otpInputSlotVariants({ size }), (invalid || refused) && "border-destructive")}
+          data-slot="otp-input-slot"
+          index={index}
+          key={index}
+        />
+      ))}
+    </OTPInputGroup>
+  );
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
+      ${POINTING_LABEL}
+      <OTPInputPrimitive
+        aria-invalid={invalid || undefined}
+        aria-label={ariaLabel ?? (labelledBy ? undefined : "One-time code")}
+        className="flex w-fit max-w-full items-center gap-2"
+        defaultValue={value}
+        disabled={disabled}
+        id={id}
+        maxLength={length}
+        name={name}
+        onValueChange={(next) => onValueChange?.(next)}
+        pattern={pattern}
+      >
+        {boxes(0, half)}
+        {half < length ? (
+          <>
+            <OTPInputSeparator className="flex text-muted-foreground" data-slot="otp-input-separator">
+              ${MINUS_ICON}
+            </OTPInputSeparator>
+            {boxes(half, length)}
+          </>
+        ) : null}
+      </OTPInputPrimitive>
+    </div>
+  );
+}
+
+export { OTPInput, otpInputSlotVariants };
+`;
+
 /** The family's sources, by component. */
 export const FIELDS_STARTERS: Readonly<Record<string, string>> = {
   Field: FIELD,
   Input: INPUT,
   Label: LABEL,
+  NumberInput: NUMBER_INPUT,
+  OTPInput: OTP_INPUT,
+  PasswordInput: PASSWORD_INPUT,
   Textarea: TEXTAREA,
 };

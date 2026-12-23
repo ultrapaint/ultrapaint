@@ -7,6 +7,7 @@
  */
 import { useFieldControl } from "@ui-sdk/react/field";
 import {
+  type ComponentProps,
   type CSSProperties,
   createElement,
   type FocusEvent,
@@ -17,7 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import { useComponentFrame } from "../frame.ts";
 
-/** An item of a Select or a Menu: its label, and the picture a template may show (ADR 0015). */
+/** An item of a list, as a Select or a Menu has one: its label, and the picture a template may show (ADR 0015). */
 export interface ListItem {
   readonly image?: string | undefined;
   readonly label: string;
@@ -26,7 +27,7 @@ export interface ListItem {
 /** What the renderer gives a system component besides its instance's props. */
 export interface SystemComponentProps {
   readonly children?: ReactNode;
-  /** Draws an item of a Select or a Menu from the look's template; its label alone without one. */
+  /** Draws an item of its list from the look's template; its label alone without one. */
   readonly drawItem?: ((item: ListItem) => ReactNode) | undefined;
   readonly onClickCapture?: (event: {
     preventDefault: () => void;
@@ -108,12 +109,23 @@ export const items = (value: unknown): ListItem[] => {
   }
   return [];
 };
+/** The labels of a list prop, each once. */
+export const labelsOf = (value: unknown): string[] => [
+  ...new Set(items(value).map((item) => item.label)),
+];
+/** The items of a list prop, the first of each label. */
+export const optionsOf = (value: unknown): ListItem[] =>
+  items(value).filter(
+    (item, at, all) => all.findIndex((o) => o.label === item.label) === at
+  );
 /**
  * The element a ui-sdk part renders, under the catalogue's name for it. The part marks its element
  * with ui-sdk's own name (`select-content`) over any it is given, but not over its `render`'s.
  */
-export const named = (slot: string, tag: "button" | "div" | "span" = "div") =>
-  createElement(tag, { "data-slot": slot });
+export const named = (
+  slot: string,
+  tag: "button" | "div" | "label" | "span" = "div"
+) => createElement(tag, { "data-slot": slot });
 /**
  * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
  * the markup at rest never does (ADR 0010).
@@ -183,24 +195,57 @@ export const Cross = () => (
   </svg>
 );
 
-/** A field's label, when it has one. */
+/** An icon drawn on Lucide's 24px grid, by the paths of its lines. */
+const Lined = ({ lines }: { readonly lines: string }) => (
+  <svg aria-hidden viewBox="0 0 24 24">
+    <path
+      d={lines}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ strokeWidth: "var(--icon-stroke, 2)" }}
+    />
+  </svg>
+);
+export const Minus = () => <Lined lines="M5 12h14" />;
+export const Plus = () => <Lined lines="M5 12h14M12 5v14" />;
+export const Eye = () => (
+  <Lined lines="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+);
+export const EyeOff = () => (
+  <Lined lines="M10 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.7C3.7 8.5 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.3-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+);
+
+/** A field's label, when it has one: a `<label>` where a control can be pointed at. */
 export const FieldLabel = ({
+  htmlFor,
   id,
   text,
 }: {
+  readonly htmlFor?: string | undefined;
   readonly id?: string | undefined;
   readonly text: string;
-}) =>
-  text ? (
+}) => {
+  if (!text) {
+    return null;
+  }
+  return htmlFor ? (
+    <label data-slot="field-label" htmlFor={htmlFor} id={id}>
+      {text}
+    </label>
+  ) : (
     <span data-slot="field-label" id={id}>
       {text}
     </span>
-  ) : null;
+  );
+};
 
 /**
- * The label of a control that no `<label>` can point at (a group, a slider): what draws it, what
- * names the control (its own label, else that of the Field it is in, else `fallback`), and the
- * control's id, the one its Field gives where it is in one.
+ * The label of a control that is not inside it: what draws it (`label`; `pointing`, a `<label>` for
+ * a control that one can point at, not a group or a slider), what names the control (its own label,
+ * else that of the Field it is in, else `fallback`), and the control's id, the one its Field gives
+ * where it is in one.
  */
 export const useFieldLabel = (
   props: SystemComponentProps,
@@ -213,13 +258,15 @@ export const useFieldLabel = (
     useFieldControl()?.props({});
   const text = str(props.label);
   const labelledBy = text ? labelId : inField?.["aria-labelledby"];
+  const id = inField?.id ?? ownId;
   return {
-    id: inField?.id ?? ownId,
+    id,
     label: <FieldLabel id={labelId} text={text} />,
     labelledBy,
     nameProps: labelledBy
       ? { "aria-labelledby": labelledBy }
       : { "aria-label": fallback },
+    pointing: <FieldLabel htmlFor={id} id={labelId} text={text} />,
   };
 };
 
@@ -227,6 +274,17 @@ export const useFieldLabel = (
 export const useDisabled = (props: SystemComponentProps) => {
   const field = useFieldControl();
   return bool(props.disabled) || field?.disabled === true;
+};
+
+/**
+ * Whether a control is marked invalid: by its own prop, or by the Field it is in. For one drawn as
+ * parts beside its input, which cannot see the input's `aria-invalid`.
+ */
+export const useInvalid = (props: SystemComponentProps) => {
+  const joined: ComponentProps<"input"> | undefined = useFieldControl()?.props(
+    {}
+  );
+  return bool(props.invalid) || joined?.["aria-invalid"] === "true";
 };
 
 /**

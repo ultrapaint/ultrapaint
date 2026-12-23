@@ -23,6 +23,7 @@ import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
   items,
+  labelsOf,
   marksOf,
   named,
   num,
@@ -173,11 +174,6 @@ function SystemToggle(props: SystemComponentProps) {
     </Toggle>
   );
 }
-
-/** The labels of a list prop, each once. */
-const labelsOf = (value: unknown) => [
-  ...new Set(items(value).map((item) => item.label)),
-];
 
 function SystemToggleGroup(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();

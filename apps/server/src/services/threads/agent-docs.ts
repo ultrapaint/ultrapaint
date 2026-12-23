@@ -53,7 +53,7 @@ const SYSTEM_LOOK = `origin "system": the look of a system component, whose beha
   slot, drawn when an instance gives it none), "hidden" (optional parts left out), "members" (per
   axis, { add, remove }: the product's own members, styled as the others, and the editor's it
   takes out; an axis it lacks is the product's own, the first member its default; appearance
-  alone) and, for Select and Menu, "item" ({ tree, label, image }: nodes drawn per item, label and
+  alone) and, where it lists items, "item" ({ tree, label, image }: nodes drawn per item, label and
   image the ids showing them). Without a file it has its default look.`;
 
 /** An app component, as its file keeps it (ADR 0015). */

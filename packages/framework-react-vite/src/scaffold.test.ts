@@ -233,12 +233,18 @@ describe("its components", () => {
    * component that joins them gets its starter component, on the same modules, and its line here.
    */
   const ON_UI_SDK: Readonly<Record<string, readonly string[]>> = {
+    Autocomplete: ["autocomplete"],
     Avatar: ["avatar"],
     Checkbox: ["checkbox"],
+    Combobox: ["combobox"],
     Dialog: ["dialog"],
     Field: ["field"],
     Label: ["label"],
+    Listbox: ["listbox"],
     Menu: ["menu"],
+    NumberInput: ["number-input"],
+    OTPInput: ["otp-input"],
+    PasswordInput: ["password-input"],
     Popover: ["popover"],
     RadioGroup: ["radio"],
     Rating: ["rating"],

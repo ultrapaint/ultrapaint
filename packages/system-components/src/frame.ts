@@ -132,7 +132,7 @@ const boundaryOf = (host: HTMLElement | null) => {
 };
 
 /** Where a popup beside its trigger goes in its frame, and the refs of the two it is worked out from. */
-export const usePlacement = ({
+export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
   align,
   anyAxis = false,
   offset,
@@ -140,8 +140,8 @@ export const usePlacement = ({
 }: AskedPlacement) => {
   const { host } = useComponentFrame();
   const popup = useRef<HTMLDivElement>(null);
-  // ui-sdk types every trigger a button, and ours are the spans it renders as well.
-  const trigger = useRef<HTMLButtonElement>(null);
+  // ui-sdk types a trigger a button, and ours are the spans it renders as well; a list's is its field.
+  const trigger = useRef<Trigger>(null);
   // Settled for what was asked: a design that asks for another side starts again from it.
   const asked = `${side} ${align}`;
   const [settled, setSettled] = useState<Placement & { asked: string }>({

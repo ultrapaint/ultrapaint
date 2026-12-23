@@ -25,7 +25,8 @@ export const press = async (target: Element | null) => {
       new PointerEvent("pointerup", { ...PRESS, pointerType: "mouse" })
     );
     target.dispatchEvent(new MouseEvent("mouseup", PRESS));
-    target.dispatchEvent(new MouseEvent("click", PRESS));
+    // `detail` counts the clicks: without one it is a key's click, which a control takes as another.
+    target.dispatchEvent(new MouseEvent("click", { ...PRESS, detail: 1 }));
   });
   await settled();
 };
@@ -46,4 +47,46 @@ export const pressKey = async (
     );
   });
   await settled();
+};
+
+/**
+ * Adds `data` to what a field holds, through the element's own setter as the browser does: React
+ * watches what is assigned to `value`. The caret goes to the end with it; moving it there by hand
+ * tells ui-sdk of a selection before the input, which puts the old value back.
+ */
+const write = (field: HTMLInputElement | HTMLTextAreaElement, data: string) =>
+  Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(field),
+    "value"
+  )?.set?.call(field, field.value + data);
+
+/** Types `text` at the end of a field that is focused for it, a character at a time. */
+export const typeIn = async (
+  field: HTMLInputElement | HTMLTextAreaElement | null,
+  text: string
+) => {
+  if (!field) {
+    throw new Error("nothing to type in");
+  }
+  act(() => field.focus());
+  for (const data of text) {
+    act(() => {
+      const typed = {
+        bubbles: true,
+        composed: true,
+        data,
+        inputType: "insertText",
+      };
+      if (
+        field.dispatchEvent(
+          new InputEvent("beforeinput", { ...typed, cancelable: true })
+        )
+      ) {
+        write(field, data);
+        field.dispatchEvent(new InputEvent("input", typed));
+      }
+    });
+    // biome-ignore lint/performance/noAwaitInLoops: one key follows the other
+    await settled();
+  }
 };

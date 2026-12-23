@@ -81,7 +81,15 @@ const withTrigger = (name: string) => (parts: Parts) => [
 ];
 
 /** What a press opens: where it is pressed, what opens, and what it is drawn with. */
-const PRESSED = [
+const PRESSED: readonly {
+  readonly children: (parts: Parts) => ReactNode;
+  /** The part that has the focus while it is open and after; the one pressed when not given. */
+  readonly focused?: string;
+  readonly name: string;
+  readonly popup: string;
+  readonly pressed: string;
+  readonly props: Record<string, unknown>;
+}[] = [
   {
     children: () => "Open",
     name: "Menu",
@@ -104,6 +112,14 @@ const PRESSED = [
     props: { items: ["One", "Two"], label: "Label" },
   },
   {
+    children: () => null,
+    focused: "combobox-input",
+    name: "Combobox",
+    popup: "combobox-popup",
+    pressed: "combobox-trigger",
+    props: { items: ["One", "Two"], label: "Label" },
+  },
+  {
     children: withTrigger("DialogTrigger"),
     name: "Dialog",
     popup: "dialog",
@@ -122,6 +138,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
     required: true,
   },
   Label: { required: true },
+  OTPInput: { grouped: true },
   Rating: { value: 3 },
   Slider: { showValue: true, value: 40 },
   Switch: { checked: true },
@@ -129,6 +146,15 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 };
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
+  "autocomplete-item-text",
+  "autocomplete-list",
+  "combobox-item-text",
+  "combobox-list",
+  "number-input",
+  "number-input-hidden-input",
+  "otp-input",
+  "otp-input-control",
+  "password-input",
   "rating-radio",
   "select-item-text",
   "select-list",
@@ -184,7 +210,7 @@ describe("the starter's components", () => {
 
   it.each(PRESSED)(
     "$name opens by a press on its trigger and closes by Escape, the focus back on it",
-    async ({ children, name, popup, pressed, props }) => {
+    async ({ children, focused, name, popup, pressed, props }) => {
       await draw(name, props, children);
       expect(isOpen(popup)).toBe(false);
       await press(part(pressed));
@@ -195,7 +221,7 @@ describe("the starter's components", () => {
       ).not.toBe(true);
       await pressKey("Escape");
       expect(isOpen(popup)).toBe(false);
-      expect(document.activeElement).toBe(part(pressed));
+      expect(document.activeElement).toBe(part(focused ?? pressed));
     }
   );
 

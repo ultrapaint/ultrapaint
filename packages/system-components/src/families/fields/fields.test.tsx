@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SYSTEM_COMPONENT_VIEWS } from "../../components.tsx";
+import { press, pressKey, settled, typeIn } from "../../testing/controls.ts";
 import {
   clearFrames,
   draw,
@@ -16,6 +17,9 @@ const viewOf = (name: string) =>
 const Field = viewOf("Field");
 const Input = viewOf("Input");
 const Label = viewOf("Label");
+const NumberInput = viewOf("NumberInput");
+const OTPInput = viewOf("OTPInput");
+const PasswordInput = viewOf("PasswordInput");
 
 const part = (at: TestFrame, slot: string) =>
   at.shadow.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
@@ -28,7 +32,15 @@ const texts = (at: TestFrame, el: Element | null, attribute: string) =>
     .filter(Boolean)
     .map((id) => at.shadow.getElementById(id)?.textContent);
 
-afterEach(clearFrames);
+// fake clock: ui-sdk's fields settle a frame after a press.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(async () => {
+  clearFrames();
+  await settled();
+  vi.useRealTimers();
+});
 
 describe("a label", () => {
   it("is a label of its text, marked as required when the design says so", () => {
@@ -92,5 +104,173 @@ describe("a field", () => {
     );
     await bound();
     expect(part(at, "input")?.hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("a number input", () => {
+  const valueIn = (at: TestFrame) =>
+    (part(at, "number-input-control") as HTMLInputElement).value;
+
+  it("steps with its buttons between its ends in a running frame", async () => {
+    const at = frame();
+    draw(at, true, <NumberInput label="Guests" max={3} min={1} value={2} />);
+    await settled();
+    await press(part(at, "number-input-increment"));
+    expect(valueIn(at)).toBe("3");
+    await press(part(at, "number-input-increment"));
+    expect(valueIn(at)).toBe("3");
+    await press(part(at, "number-input-decrement"));
+    expect(valueIn(at)).toBe("2");
+  });
+
+  it("steps with the arrow keys, by its step", async () => {
+    const at = frame();
+    draw(at, true, <NumberInput label="Price" step={5} value={10} />);
+    await settled();
+    act(() => part(at, "number-input-control")?.focus());
+    await pressKey("ArrowUp", at.shadow);
+    expect(valueIn(at)).toBe("15");
+  });
+
+  it("stays as the design has it while it is designed", async () => {
+    const at = frame();
+    draw(at, false, <NumberInput label="Guests" value={2} />);
+    await settled();
+    await press(part(at, "number-input-increment"));
+    expect(valueIn(at)).toBe("2");
+  });
+});
+
+describe("a password input", () => {
+  const typeOf = (at: TestFrame) =>
+    part(at, "password-input-control")?.getAttribute("type");
+
+  it("hides what is typed until its button shows it", async () => {
+    const at = frame();
+    draw(at, true, <PasswordInput label="Password" />);
+    await settled();
+    await typeIn(
+      part(at, "password-input-control") as HTMLInputElement,
+      "secret"
+    );
+    expect(typeOf(at)).toBe("password");
+    await press(part(at, "password-input-toggle"));
+    expect(typeOf(at)).toBe("text");
+    expect(
+      part(at, "password-input-toggle")?.getAttribute("aria-pressed")
+    ).toBe("true");
+  });
+
+  it("is shown when the design says so", () => {
+    const at = frame();
+    draw(at, false, <PasswordInput label="Password" value="secret" visible />);
+    expect(typeOf(at)).toBe("text");
+  });
+});
+
+describe("a one-time code", () => {
+  const boxes = (at: TestFrame) =>
+    [...at.shadow.querySelectorAll('[data-slot="otp-input-slot"]')].map(
+      (slot) => slot.textContent
+    );
+
+  it("has a box for each character, its halves parted by a dash when they are grouped", () => {
+    const at = frame();
+    draw(at, false, <OTPInput label="Code" length={4} value="12" />);
+    expect(boxes(at)).toEqual(["1", "2", "", ""]);
+    expect(part(at, "otp-input-separator")).toBeNull();
+    draw(at, false, <OTPInput grouped label="Code" length={5} />);
+    const groups = at.shadow.querySelectorAll('[data-slot="otp-input-group"]');
+    expect([...groups].map((group) => group.children.length)).toEqual([3, 2]);
+    expect(part(at, "otp-input-separator")).not.toBeNull();
+  });
+
+  it("takes the characters its pattern has in a running frame, and marks the box the next one goes in", async () => {
+    const at = frame();
+    draw(at, true, <OTPInput label="Code" length={4} />);
+    await settled();
+    await typeIn(part(at, "otp-input-control") as HTMLInputElement, "1a2");
+    expect(boxes(at)).toEqual(["1", "2", "", ""]);
+    const slots = at.shadow.querySelectorAll('[data-slot="otp-input-slot"]');
+    expect(
+      [...slots].map((slot) => slot.hasAttribute("data-focus-visible"))
+    ).toEqual([false, false, true, false]);
+  });
+
+  it("is marked invalid by its own prop, or by the Field it is in", async () => {
+    const at = frame();
+    const marked = () =>
+      part(at, "otp-input-slot")?.closest('[data-slot="root"]');
+    draw(at, false, <OTPInput label="Code" />);
+    expect(marked()?.hasAttribute("data-invalid")).toBe(false);
+    draw(at, false, <OTPInput invalid label="Code" />);
+    expect(marked()?.hasAttribute("data-invalid")).toBe(true);
+    draw(
+      at,
+      false,
+      <Field error="Wrong code." invalid label="Code">
+        <OTPInput />
+      </Field>
+    );
+    await bound();
+    expect(marked()?.hasAttribute("data-invalid")).toBe(true);
+  });
+
+  it("draws at least one box and at most twelve", () => {
+    const at = frame();
+    draw(at, false, <OTPInput length={0} />);
+    expect(boxes(at)).toHaveLength(1);
+    draw(at, false, <OTPInput length={400} />);
+    expect(boxes(at)).toHaveLength(12);
+  });
+});
+
+/** The fields of one line that ui-sdk draws, by what their control is called. */
+const CONTROLS = [
+  { name: "NumberInput", own: "Number", slot: "number-input-control" },
+  { name: "PasswordInput", own: "Password", slot: "password-input-control" },
+  { name: "OTPInput", own: "One-time code", slot: "otp-input-control" },
+];
+describe.each(CONTROLS)("the control of a $name", ({ name, own, slot }) => {
+  const View = viewOf(name);
+
+  it("is what its label names and points at", async () => {
+    const at = frame();
+    draw(at, false, <View label="Amount" />);
+    await bound();
+    const control = part(at, slot);
+    expect(texts(at, control, "aria-labelledby")).toEqual(["Amount"]);
+    expect(part(at, "field-label")?.getAttribute("for")).toBe(control?.id);
+  });
+
+  it("has a name of its own without a label", async () => {
+    const at = frame();
+    draw(at, false, <View />);
+    await bound();
+    expect(part(at, slot)?.getAttribute("aria-label")).toBe(own);
+    expect(part(at, "field-label")).toBeNull();
+  });
+
+  it("is named, disabled and wrong as the Field it is in", async () => {
+    const at = frame();
+    draw(
+      at,
+      true,
+      <Field disabled invalid label="Amount">
+        <View />
+      </Field>
+    );
+    await settled();
+    const control = part(at, slot);
+    expect(texts(at, control, "aria-labelledby")).toEqual(["Amount"]);
+    expect(control?.hasAttribute("disabled")).toBe(true);
+    expect(control?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("says it is wrong when the design says so", async () => {
+    const at = frame();
+    draw(at, false, <View invalid label="Amount" />);
+    await bound();
+    expect(part(at, slot)?.getAttribute("aria-invalid")).toBe("true");
   });
 });

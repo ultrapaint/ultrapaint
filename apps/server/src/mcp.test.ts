@@ -3506,9 +3506,55 @@ describe("the form components, through the tools", () => {
         "SegmentedControl — size: md|sm|lg; props: label, items, value, disabled",
         "Slider — props: label, value, min, max, step, showValue, disabled",
         "Rating — size: md|sm|lg; props: label, value, max, halves, readOnly, disabled",
+        "NumberInput — size: md|sm|lg; props: label, placeholder, value, min, max, step, disabled, invalid",
+        "PasswordInput — size: md|sm|lg; props: label, placeholder, value, visible, disabled, invalid",
+        "OTPInput — size: md|sm|lg; props: label, value, length, pattern, grouped, disabled, invalid",
+        "Combobox — size: md|sm|lg; props: label, items, value, placeholder, empty, open, disabled, invalid",
+        "Autocomplete — size: md|sm|lg; props: label, items, value, placeholder, open, disabled, invalid",
+        "Listbox — props: label, items, value, multiple, disabled",
       ]) {
         assert.include(listed, line);
       }
+    })
+  );
+
+  inAProject("place a control to type or pick a value in", () =>
+    Effect.gen(function* () {
+      yield* pageAt("Booking", "/booking");
+      const placed = [
+        { component: "NumberInput", props: { label: "Guests", value: 2 } },
+        { component: "PasswordInput", props: { label: "Password" } },
+        { component: "OTPInput", props: { grouped: true, length: 8 } },
+        {
+          component: "Combobox",
+          props: { items: ["Italy", "France"], open: true, value: "France" },
+        },
+        { component: "Autocomplete", props: { items: ["Bern", "Basel"] } },
+        {
+          component: "Listbox",
+          props: { items: ["A", "B"], multiple: true, value: ["A", "B"] },
+        },
+      ];
+      yield* tool("apply_operations", {
+        ops: placed.map((instance) =>
+          inserted({
+            ...instance,
+            from: "@ultrapaint/system",
+            type: "instance",
+          })
+        ),
+        route: "/booking",
+      });
+      const { document } = yield* tool("read_page", { route: "/booking" });
+      const { children } = (
+        document as {
+          root: { children: { component: string; props: object }[] };
+        }
+      ).root;
+      assert.sameDeepMembers(
+        children.map(({ component, props }) => ({ component, props })),
+        placed
+      );
     })
   );
 

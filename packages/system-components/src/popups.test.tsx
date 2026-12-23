@@ -56,6 +56,13 @@ const drawn = (name: string, props: Record<string, unknown> = {}) => {
 
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
+  "autocomplete-list",
+  "combobox-list",
+  "number-input",
+  "number-input-hidden-input",
+  "otp-input",
+  "otp-input-control",
+  "password-input",
   "rating-radio",
   "select-list",
   "slider-input",

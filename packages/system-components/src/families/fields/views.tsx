@@ -9,15 +9,44 @@ import {
 } from "@ui-sdk/react/field";
 import { Label as LabelPrimitive } from "@ui-sdk/react/label";
 import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputIncrement,
+} from "@ui-sdk/react/number-input";
+import {
+  OTPInput,
+  OTPInputGroup,
+  OTPInputSeparator,
+  OTPInputSlot,
+  type OTPInputSlotState,
+} from "@ui-sdk/react/otp-input";
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from "@ui-sdk/react/password-input";
+import type { ComponentProps } from "react";
+import { useComponentFrame } from "../../frame.ts";
+import {
   bool,
+  Eye,
+  EyeOff,
   FieldLabel,
   has,
+  Minus,
   marksOf,
   named,
+  num,
+  Plus,
   rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
+  startKey,
+  startsAt,
   str,
+  useFieldLabel,
+  useInvalid,
 } from "../views-kit.tsx";
 
 /**
@@ -138,10 +167,145 @@ function Field(props: SystemComponentProps) {
   );
 }
 
+/** A number prop, or nothing when it is not one. */
+const numberOf = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+/** The box holds the value and keeps its border and states; its buttons lie over its end. */
+const EndBox = <div data-system="end-box" />;
+
+function SystemNumberInput(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const value = numberOf(props.value) ?? null;
+  const { id, nameProps, pointing } = useFieldLabel(props, "Number");
+  return (
+    <div {...rootOf(props, "field")}>
+      {pointing}
+      <NumberInput
+        {...startsAt(interactive, value)}
+        disabled={bool(props.disabled)}
+        key={startKey(interactive, String(value))}
+        max={numberOf(props.max)}
+        min={numberOf(props.min)}
+        render={EndBox}
+        step={num(props.step, 1)}
+      >
+        <NumberInputControl
+          {...nameProps}
+          aria-invalid={bool(props.invalid) || undefined}
+          placeholder={str(props.placeholder)}
+          render={<input id={id} />}
+        />
+        <NumberInputDecrement aria-label="Decrease">
+          <Minus />
+        </NumberInputDecrement>
+        <NumberInputIncrement aria-label="Increase">
+          <Plus />
+        </NumberInputIncrement>
+      </NumberInput>
+    </div>
+  );
+}
+
+function SystemPasswordInput(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const value = str(props.value);
+  const visible = bool(props.visible);
+  const { id, nameProps, pointing } = useFieldLabel(props, "Password");
+  return (
+    <div {...rootOf(props, "field")}>
+      {pointing}
+      <PasswordInput
+        {...startsAt(interactive, value)}
+        {...(interactive ? { defaultVisible: visible } : { visible })}
+        disabled={bool(props.disabled)}
+        key={startKey(interactive, `${visible}:${value}`)}
+        render={EndBox}
+      >
+        <PasswordInputControl
+          {...nameProps}
+          aria-invalid={bool(props.invalid) || undefined}
+          placeholder={str(props.placeholder)}
+          render={<input id={id} />}
+        />
+        <PasswordInputToggle aria-label="Show password">
+          {(state) => (state.visible ? <EyeOff /> : <Eye />)}
+        </PasswordInputToggle>
+      </PasswordInput>
+    </div>
+  );
+}
+
+/** The longest code drawn, whatever its `length` says. */
+const LONGEST_CODE = 12;
+const PATTERNS = ["digits", "letters", "alphanumeric"] as const;
+
+/** A character's box, drawn as the one with the focus while the next character goes there. */
+const drawCodeSlot = (
+  slot: ComponentProps<"div">,
+  state: OTPInputSlotState
+) => (
+  <div
+    {...slot}
+    data-focus-visible={state.active && state.focused ? "" : undefined}
+  />
+);
+
+function SystemOTPInput(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const length = Math.min(
+    Math.max(Math.round(num(props.length, 6)), 1),
+    LONGEST_CODE
+  );
+  const pattern = PATTERNS.find((p) => p === props.pattern) ?? "digits";
+  const value = str(props.value).slice(0, length);
+  const { id, nameProps, pointing } = useFieldLabel(props, "One-time code");
+  const slots = Array.from({ length }, (_, at) => at);
+  const half = bool(props.grouped) ? Math.ceil(length / 2) : length;
+  const second = slots.slice(half);
+  const invalid = useInvalid(props);
+  return (
+    <div {...rootOf(props, "field")} data-invalid={invalid ? "" : undefined}>
+      {pointing}
+      <OTPInput
+        {...nameProps}
+        {...startsAt(interactive, value)}
+        aria-invalid={invalid || undefined}
+        disabled={bool(props.disabled)}
+        id={id}
+        key={startKey(interactive, `${pattern}:${length}:${value}`)}
+        maxLength={length}
+        pattern={pattern}
+      >
+        <OTPInputGroup>
+          {slots.slice(0, half).map((index) => (
+            <OTPInputSlot index={index} key={index} render={drawCodeSlot} />
+          ))}
+        </OTPInputGroup>
+        {second.length > 0 && (
+          <>
+            <OTPInputSeparator>
+              <Minus />
+            </OTPInputSeparator>
+            <OTPInputGroup>
+              {second.map((index) => (
+                <OTPInputSlot index={index} key={index} render={drawCodeSlot} />
+              ))}
+            </OTPInputGroup>
+          </>
+        )}
+      </OTPInput>
+    </div>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const FIELDS_VIEWS: SystemComponentViews = {
   Field,
   Input,
   Label,
+  NumberInput: SystemNumberInput,
+  OTPInput: SystemOTPInput,
+  PasswordInput: SystemPasswordInput,
   Textarea,
 };

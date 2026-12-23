@@ -163,6 +163,42 @@ describe("restingMarkupOf", () => {
     ]);
   });
 
+  it("draws a field as it stands: its value, its label pointing at it, an open list closed", () => {
+    const drawn = (component: string, props: Record<string, JsonValue>) =>
+      elementsOf(restingMarkupOf(component, props, []));
+    const partIn = (elements: ReturnType<typeof drawn>, slot: string) =>
+      elements.find((e) => e.attributes["data-slot"] === slot)?.attributes;
+    for (const { component, slot, value } of [
+      { component: "NumberInput", slot: "number-input-control", value: 3 },
+      {
+        component: "PasswordInput",
+        slot: "password-input-control",
+        value: "a",
+      },
+      { component: "Combobox", slot: "combobox-input", value: "Italy" },
+      { component: "Autocomplete", slot: "autocomplete-input", value: "Italy" },
+    ]) {
+      const elements = drawn(component, {
+        items: ["France", "Italy"],
+        label: "Label",
+        open: true,
+        value,
+      });
+      const control = partIn(elements, slot);
+      expect(control?.value).toBe(String(value));
+      expect(control?.id).toBeTruthy();
+      expect(partIn(elements, "field-label")?.for).toBe(control?.id);
+      expect(
+        elements.some((e) => e.attributes["data-slot"]?.endsWith("-item"))
+      ).toBe(false);
+    }
+    expect(
+      drawn("Listbox", { items: ["Name", "Date"], value: ["Date"] })
+        .filter((e) => e.attributes["data-slot"] === "listbox-item")
+        .map((e) => e.attributes["aria-selected"])
+    ).toEqual(["false", "true"]);
+  });
+
   it("knows no component that is not a system component", () => {
     expect(restingMarkupOf("Nope", {}, [])).toEqual([]);
   });

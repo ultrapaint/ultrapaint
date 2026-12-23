@@ -699,8 +699,8 @@ const SystemView = ({
 };
 
 /**
- * What draws an item of a Select or a Menu from a look's template (ADR 0015): its tree, the
- * item's label in the text node `label` names and its picture in the image `image` names. The
+ * What draws an item of a list (a Select's, a Menu's) from a look's template (ADR 0015): its tree,
+ * the item's label in the text node `label` names and its picture in the image `image` names. The
  * template's nodes are the look's, not the page's.
  */
 const itemDrawer =

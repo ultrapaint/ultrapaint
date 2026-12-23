@@ -52,7 +52,8 @@ import { useId } from "react";
 
 /**
  * A control that no \`<label>\` can point at, a group or a slider: what names it, its own label
- * (drawn with \`labelId\`) or else that of the Field it is in, and whether that Field is disabled.
+ * (drawn with \`labelId\`) or else that of the Field it is in, and what that Field says of it. One
+ * that a \`<label>\` can point at takes its \`id\`.
  */
 export function useInField(label?: string) {
   const ownId = useId();
@@ -63,6 +64,7 @@ export function useInField(label?: string) {
   return {
     disabled: field?.disabled,
     id: given?.id ?? ownId,
+    invalid: given?.["aria-invalid"] === "true",
     labelId,
     labelledBy: label ? labelId : given?.["aria-labelledby"],
   };

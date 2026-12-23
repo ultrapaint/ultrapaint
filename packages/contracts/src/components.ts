@@ -131,9 +131,9 @@ const envelope = {
 };
 
 /**
- * What a Select or a Menu draws for each of its items (ADR 0015): design nodes, the item's label
- * in the text node `label` names and its picture in the image `image` names. Selecting and
- * highlighting an item stay ui-sdk's.
+ * What a component with a list of items (a Select, a Listbox, a Menu) draws for each of them
+ * (ADR 0015): design nodes, the item's label in the text node `label` names and its picture in the
+ * image `image` names. Selecting and highlighting an item stay ui-sdk's.
  */
 export const ItemTemplate = Schema.Struct({
   /** The image node that shows the item's picture, when it has one. */
@@ -160,8 +160,8 @@ export type AxisMembers = typeof AxisMembers.Type;
  * A system component's look as the project's design says it: style fields per part at its base,
  * per variant axis and member, per state, and per state in one variant member (ADR 0015); what
  * each slot holds when an instance gives it
- * nothing; which optional parts it leaves out; for a Select or a Menu, what an item draws; and the
- * variant members it adds or takes out (ADR 0015). Its parts and states are the catalogue's;
+ * nothing; which optional parts it leaves out; for one with a list of items, what an item
+ * draws; and the variant members it adds or takes out (ADR 0015). Its parts and states are the catalogue's;
  * behaviour is ui-sdk's, and its behavioural parts are fixed: a component that adds behaviour or
  * removes one of them is an app component built on it.
  */
@@ -180,7 +180,7 @@ const lookFields = {
   ),
   /** The optional parts left out (the catalogue says which are). */
   hidden: Schema.optional(Schema.Array(Schema.String)),
-  /** What each item of a Select or a Menu draws. */
+  /** What each item of its list draws, when it has one: a Select, a Listbox, a Menu. */
   item: Schema.optional(ItemTemplate),
   /** The members each variant axis adds or takes out, and the axes of its own (ADR 0015). */
   members: Schema.optional(Schema.Record(Schema.String, AxisMembers)),
