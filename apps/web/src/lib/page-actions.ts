@@ -5,7 +5,7 @@
 import { componentTarget } from "@ultrapaint/contracts/implementation";
 import type { Page, ViewportPreset } from "@ultrapaint/contracts/pages";
 import { slugOf } from "@ultrapaint/shared/path";
-import { basePathOf } from "@ultrapaint/shared/route";
+import { basePathOf, normaliseRoute } from "@ultrapaint/shared/route";
 import { toast } from "@/components/ui/toast";
 import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 
@@ -59,13 +59,13 @@ export const zoomToPage = (page: Page) => {
 export const setPagePreset = (page: Page, preset: ViewportPreset) =>
   setPreset(page.id, preset);
 
-/** What a URL is typed as: a slash in front, and nothing at all for none. */
+/** The route a URL typed is served as, and nothing at all for none. */
 const typedUrl = (value: string): string | null => {
   const trimmed = value.trim();
   if (trimmed === "") {
     return null;
   }
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return normaliseRoute(trimmed);
 };
 
 /**
@@ -102,11 +102,11 @@ export const setPageUrl = async (
 
 /**
  * Asks for the URL the page serves in the presentation, a draft's filled in from its name; left
- * empty, it serves none. Whether it serves one afterwards.
+ * empty, it serves none. The URL it serves afterwards, or null.
  */
-export const editPageUrl = async (page: Page): Promise<boolean> => {
+export const editPageUrl = async (page: Page): Promise<string | null> => {
   if (!ensureEditable()) {
-    return false;
+    return null;
   }
   const to = await promptDialog({
     confirmLabel: page.route === undefined ? "Set URL" : "Change",
@@ -122,9 +122,9 @@ export const editPageUrl = async (page: Page): Promise<boolean> => {
         : `Change the URL of ${page.name}`,
   });
   if (to === null) {
-    return page.route !== undefined;
+    return page.route ?? null;
   }
-  return (await setPageUrl(page, to)) && typedUrl(to) !== null;
+  return (await setPageUrl(page, to)) ? typedUrl(to) : null;
 };
 
 /** Renames the page; its file follows the name, and its URL and every link to it stay. */

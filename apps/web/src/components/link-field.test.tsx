@@ -2,11 +2,20 @@
 import "../testing/fake-browser.ts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
+import { fakeApi } from "../testing/fake-api.ts";
 import { typed } from "../testing/typed.ts";
 import { LinkField } from "./link-field.tsx";
+
+vi.mock(
+  "../state/connection.ts",
+  async () => (await import("../testing/fake-api.ts")).connectionModule
+);
+/** The person's answer to a URL asked for. */
+const asked = vi.hoisted(() => vi.fn<() => Promise<string>>());
+vi.mock("./dialogs.tsx", () => ({ promptDialog: asked }));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -38,6 +47,8 @@ beforeEach(() => {
     ],
   });
   links = [];
+  asked.mockReset();
+  fakeApi.reset();
   host = document.createElement("div");
   document.body.append(host);
   mounted = createRoot(host);
@@ -61,10 +72,14 @@ const field = () => {
 };
 
 /** The field for an element that leads to `link`, its list open. */
-const openFor = async (link?: string) => {
+const openFor = async (link?: string, address = false) => {
   act(() =>
     mounted.render(
-      <LinkField link={link} onChange={(next) => links.push(next)} />
+      <LinkField
+        address={address}
+        link={link}
+        onChange={(next) => links.push(next)}
+      />
     )
   );
   await act(() => {
@@ -155,5 +170,64 @@ describe("the link field (ADR 0012)", () => {
     await press("Escape");
     expect(links).toEqual([]);
     expect(field().value).toBe("Pricing");
+  });
+});
+
+describe("the link field of an address, one a component opens itself (ADR 0015)", () => {
+  it("names a page by its route, and offers no way back", async () => {
+    await openFor("/pricing", true);
+    expect(field().placeholder).toBe("Pricing");
+    expect(options()).toEqual([
+      "Nowhere",
+      "Home/",
+      "Invoice/invoices/:id",
+      "Pricing/pricing",
+      "A URL or another site…",
+    ]);
+    await type("home");
+    await press("Enter");
+    expect(links).toEqual(["/"]);
+  });
+
+  it.each([
+    { broken: false, link: "#prices" },
+    { broken: false, link: "https://example.com" },
+    { broken: true, link: "/nowhere" },
+    { broken: true, link: "Pricing.page.json" },
+  ])("says whether $link leads anywhere", async ({ broken, link }) => {
+    await openFor(link, true);
+    expect(host.textContent?.includes("a page that is not there")).toBe(broken);
+  });
+
+  it("asks for the parameters of a page's route, which is no address without them", async () => {
+    asked.mockResolvedValueOnce("/invoices/42");
+    await openFor(undefined, true);
+    await type("invoice");
+    await press("Enter");
+    expect(asked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ defaultValue: "/invoices/:id" })
+    );
+    expect(links).toEqual(["/invoices/42"]);
+  });
+
+  it("is a place in the page, typed", async () => {
+    await openFor(undefined, true);
+    await type("#prices");
+    await press("Enter");
+    expect(links).toEqual(["#prices"]);
+  });
+
+  it("is the route a draft is given as it is picked", async () => {
+    const draft = page("Terms");
+    useProject.setState({
+      info: { configured: true, storage: { mode: "managed" } },
+      pages: [page("Home", "/"), draft],
+    });
+    fakeApi.respond("pages.setRoute", () => page("Terms", "/legal"));
+    asked.mockResolvedValueOnce("//legal/");
+    await openFor(undefined, true);
+    await type("terms");
+    await press("Enter");
+    expect(links).toEqual(["/legal"]);
   });
 });

@@ -49,6 +49,11 @@ export const normaliseRoute = (route: string): string => {
     : `/${joined.replace(TRAILING_SLASHES_RE, "")}`;
 };
 
+const PARAMETER_RE = /(?:^|\/)[:*]/;
+/** Whether a route is a pattern many URLs match (`/invoices/:id`), and so is no URL itself. */
+export const takesParameters = (route: string): boolean =>
+  PARAMETER_RE.test(route);
+
 const routeSegments = (route: string): string[] => {
   const normalised = normaliseRoute(route);
   return normalised === ROOT_ROUTE ? [] : normalised.slice(1).split("/");

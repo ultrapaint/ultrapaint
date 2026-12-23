@@ -1,6 +1,8 @@
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { Page } from "@ultrapaint/contracts/pages";
 import { runLinks } from "@ultrapaint/design-document/text-runs";
 import { BACK_LINK, linkTargetOf } from "@ultrapaint/shared/link";
+import { takesParameters } from "@ultrapaint/shared/route";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import {
@@ -17,7 +19,7 @@ import {
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { ringOffClass } from "@/components/ui/looks";
 import { cn } from "@/lib/cn";
-import { describeLink, linkToPage } from "../lib/links.ts";
+import { describeAddress, describeLink, linkToPage } from "../lib/links.ts";
 import { basePageOf, editPageUrl, isDraft } from "../lib/page-actions.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
@@ -42,13 +44,19 @@ export const WordsLinkNote = () => (
 /** The option that asks for a URL of the canvas or another site. */
 const OTHER = "\u0000other";
 
+const PLACE_RE = /^#./;
+/** A place in the page an address is on: `#prices`. */
+const isPlace = (typed?: string) => PLACE_RE.test(typed ?? "");
+
 /** Asks for a URL with its parameters, or another site; null when the dialog is cancelled. */
 export const askLinkUrl = async (current?: string) => {
   const target = current ? linkTargetOf(current) : null;
   const typed = await promptDialog({
     confirmLabel: "Link",
     defaultValue:
-      target?.kind === "url" || target?.kind === "external" ? current : "",
+      target?.kind === "url" || target?.kind === "external" || isPlace(current)
+        ? current
+        : "",
     description:
       "A URL of this canvas with its parameters (/invoices/42), or another site (https://…), opened beside the presentation.",
     placeholder: "/invoices/42",
@@ -70,7 +78,11 @@ interface LinkOption {
  * The options what is typed finds, by name or route, in their groups; and, when it is a URL no
  * page serves as it is, a link to it, last.
  */
-const optionsFor = (options: readonly LinkOption[], query: string) => {
+const optionsFor = (
+  options: readonly LinkOption[],
+  query: string,
+  address: boolean
+) => {
   const typed = query.trim();
   const q = typed.toLowerCase();
   const found = options.filter((o) =>
@@ -78,7 +90,7 @@ const optionsFor = (options: readonly LinkOption[], query: string) => {
   );
   const kind = linkTargetOf(typed)?.kind;
   if (
-    (kind === "url" || kind === "external") &&
+    (kind === "url" || kind === "external" || (address && isPlace(typed))) &&
     !found.some((o) => o.description === typed || o.value === typed)
   ) {
     found.push({ group: "URL", label: typed, value: typed });
@@ -95,12 +107,17 @@ const optionsFor = (options: readonly LinkOption[], query: string) => {
  * site. A draft, a page without a route (ADR 0011), is listed after the routes: picked, it is
  * given its route first. The pages are found by typing their name or route, and a URL typed is a
  * link to it. A link to a page that is not there, or to a draft, says so.
+ *
+ * Where the link is an `address`, one a component opens itself (ADR 0015), a page is named by its
+ * route, and back and a page's states, which have no URL, are not offered.
  */
 export const LinkField = ({
+  address = false,
   link,
   mixed = false,
   onChange,
 }: {
+  address?: boolean;
   link: string | undefined;
   /** Several elements are set at once and lead to different places. */
   mixed?: boolean;
@@ -112,7 +129,9 @@ export const LinkField = ({
   const [query, setQuery] = useState("");
   const own = pages.filter((p) => p.canvas === canvas);
   const routed = own
-    .filter((p) => !isDraft(p, own))
+    .filter(
+      (p) => !(isDraft(p, own) || (address && basePageOf(p, own).id !== p.id))
+    )
     .sort((a, b) =>
       (basePageOf(a, own).route ?? "").localeCompare(
         basePageOf(b, own).route ?? ""
@@ -122,7 +141,9 @@ export const LinkField = ({
     .filter((p) => p.state === undefined && isDraft(p, own))
     .sort((a, b) => a.name.localeCompare(b.name));
   const current = link ?? NOWHERE;
-  const described = link ? describeLink(own, link) : null;
+  const described = link
+    ? (address ? describeAddress : describeLink)(own, link)
+    : null;
   const options: LinkOption[] = [
     { label: "Nowhere", value: NOWHERE },
     ...routed.map((p) => ({
@@ -130,7 +151,7 @@ export const LinkField = ({
       description: p.state === undefined ? (p.route ?? "") : "state",
       group: "Routes",
       label: p.state === undefined ? p.name : `${p.name} · ${p.state}`,
-      value: linkToPage(p),
+      value: address ? (p.route ?? "") : linkToPage(p),
     })),
     ...drafts.map((p) => ({
       description: "no route",
@@ -138,8 +159,10 @@ export const LinkField = ({
       label: p.name,
       value: linkToPage(p),
     })),
-    { group: "Other", label: "Back", value: BACK_LINK },
   ];
+  if (!address) {
+    options.push({ group: "Other", label: "Back", value: BACK_LINK });
+  }
   if (link && !options.some((o) => o.value === link)) {
     options.push({
       group: "Other",
@@ -153,18 +176,30 @@ export const LinkField = ({
     value: OTHER,
   });
 
-  const choose = async (value: string) => {
-    if (value === OTHER) {
-      const typed = await askLinkUrl(link);
-      if (typed !== null) {
-        onChange(typed);
-      }
-      return;
+  const ask = async (from?: string) => {
+    const typed = await askLinkUrl(from);
+    if (typed !== null) {
+      onChange(typed);
     }
-    // A draft is given its route first: the presentation shows only routes.
-    const draft = drafts.find((p) => linkToPage(p) === value);
-    if (draft && !(await editPageUrl(draft))) {
-      return;
+  };
+  /** A draft is given its route first: the presentation shows only routes. */
+  const chooseDraft = async (page: Page) => {
+    const route = await editPageUrl(page);
+    if (route) {
+      onChange(address ? route : linkToPage(page));
+    }
+  };
+  const choose = (value: string) => {
+    const picked = drafts.find((p) => linkToPage(p) === value);
+    if (picked) {
+      return chooseDraft(picked);
+    }
+    if (value === OTHER) {
+      return ask(link);
+    }
+    // A route with parameters is no address until they are typed.
+    if (address && value !== link && takesParameters(value)) {
+      return ask(value);
     }
     onChange(value === NOWHERE ? null : value);
   };
@@ -173,7 +208,7 @@ export const LinkField = ({
   const shown = mixed
     ? "Mixed"
     : (options.find((o) => o.value === current)?.label ?? "");
-  const found = optionsFor(options, query);
+  const found = optionsFor(options, query, address);
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
       <Combobox<string>

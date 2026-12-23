@@ -116,6 +116,22 @@ export const describeLink = (
   return { broken, draft, label: `${link} (no page)` };
 };
 
+/**
+ * The same for an address, which a component's own link opens as a browser does: a URL of the
+ * canvas, a place in the page (`#prices`) or another site, never a page's file.
+ */
+export const describeAddress = (
+  pages: readonly Page[],
+  address: string
+): { broken: boolean; draft: null; label: string } => {
+  const kind = linkTargetOf(address)?.kind;
+  if (kind === "url") {
+    return { ...describeLink(pages, address), draft: null };
+  }
+  const broken = kind !== "external" && !address.startsWith("#");
+  return { broken, draft: null, label: address };
+};
+
 /** The link a field writes for a page: its file, which no change of URL breaks. */
 export const linkToPage = (page: Page) => page.path;
 

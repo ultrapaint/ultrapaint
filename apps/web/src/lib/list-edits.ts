@@ -114,16 +114,29 @@ const insideOf = (
 };
 
 /**
+ * Where an item is now that was at a place, `called` what its field showed then: the list may have
+ * changed since. -1 when it is gone.
+ */
+const placeNow = (
+  list: readonly JsonValue[],
+  form: ListForm | undefined,
+  place: number,
+  called?: string
+) => {
+  const isIt = (item: JsonValue | undefined) =>
+    item !== undefined &&
+    (called === undefined || shownLabel(item, form) === called);
+  return isIt(list[place]) ? place : list.findIndex(isIt);
+};
+
+/**
  * An item with another label, and those inside it with it. `called` is what the item was when it
  * was typed over: the list may have changed since, and it is that item that is renamed.
  */
 export const renamed =
   (place: number, text: string, called?: string): ListEdit =>
   (list, form) => {
-    const isIt = (item: JsonValue | undefined) =>
-      item !== undefined &&
-      (called === undefined || shownLabel(item, form) === called);
-    const at = isIt(list[place]) ? place : list.findIndex(isIt);
+    const at = placeNow(list, form, place, called);
     if (at < 0) {
       return kept(list);
     }
@@ -154,11 +167,34 @@ export const renamed =
 export const detailOf = (item: JsonValue, detail: ItemDetail) =>
   isDetailed(item) ? (item[detail] ?? null) : null;
 
-/** An item that says something else of a detail, or nothing: with only its label left, it is that. */
+/** What an item may say besides its label: nothing for a heading, a separator or one no section holds where only those do. */
+export const detailsOf = (
+  list: readonly JsonValue[],
+  at: number,
+  form: ListForm | undefined
+): readonly ItemDetail[] => {
+  const isIn = () =>
+    form?.detailsIn !== "sections" ||
+    list.slice(0, at).some((item) => kindOf(item, form) === "heading");
+  return kindOf(list[at] ?? "", form) === "item" && isIn()
+    ? (form?.details ?? [])
+    : [];
+};
+
+/**
+ * An item that says something else of a detail, or nothing: with only its label left, it is that.
+ * `called` is what the item was when it was asked, as for a rename.
+ */
 export const detailed =
-  (at: number, detail: ItemDetail, said: string | number | null): ListEdit =>
-  (list) =>
-    kept(list).map(({ from, item }) => {
+  (
+    place: number,
+    detail: ItemDetail,
+    said: string | number | null,
+    called?: string
+  ): ListEdit =>
+  (list, form) => {
+    const at = placeNow(list, form, place, called);
+    return kept(list).map(({ from, item }) => {
       if (from !== at || detailOf(item, detail) === said) {
         return { from, item };
       }
@@ -173,6 +209,7 @@ export const detailed =
         item: only === "label" && others.length === 0 ? labelOf(item) : rest,
       };
     });
+  };
 
 /** The list without an item, and without those inside it. */
 export const removed =
@@ -246,7 +283,7 @@ const namedBy = (
 };
 
 /** What a value may name of a list, once each: its items or headings, or what holds others. */
-export const choicesOf = (
+const choicesOf = (
   items: readonly JsonValue[],
   form: ListForm | undefined,
   names: Names
@@ -263,18 +300,40 @@ export const choicesOf = (
   return [...new Set(holding)];
 };
 
-/** A value's names with another in it, or without one it has; `alone` has no other beside it. */
-export const picked = (
-  chosen: readonly string[],
+/** The items a list prop names, and those it may: one at most, `alone`, where `multiple` is off. */
+export const chosenOf = (
+  metas: readonly PropMeta[],
   name: string,
-  { alone, inside }: { alone: boolean; inside?: ListForm["inside"] }
-): string[] => {
-  const others = chosen.filter((own) => nameOf(own, inside) !== name);
-  if (others.length < chosen.length) {
-    return others;
-  }
-  return alone ? [name] : [...chosen, name];
+  props: Props
+) => {
+  const form = metas.find((meta) => meta.name === "items")?.form;
+  const names = metas.find((meta) => meta.name === name)?.names ?? "items";
+  const chosen = (listOf(props[name] ?? null) ?? []).map(labelOf);
+  const choices = choicesOf(listOf(props.items ?? null) ?? [], form, names);
+  const named = chosen.map((label) => nameOf(label, form?.inside));
+  return {
+    alone:
+      metas.some((meta) => meta.name === "multiple") && props.multiple !== true,
+    // One no item has any more is listed, so that it can be taken out.
+    choices: [...new Set([...choices, ...named])],
+    chosen,
+    isChosen: (choice: string) => named.includes(choice),
+  };
 };
+
+/** The props that picking an item sets: a list prop names it too, or no longer does. */
+export const chosenChange =
+  (metas: readonly PropMeta[], name: string, choice: string): PropsChange =>
+  (props) => {
+    const form = metas.find((meta) => meta.name === "items")?.form;
+    const { alone, chosen, isChosen } = chosenOf(metas, name, props);
+    if (isChosen(choice)) {
+      return {
+        [name]: chosen.filter((own) => nameOf(own, form?.inside) !== choice),
+      };
+    }
+    return { [name]: alone ? [choice] : [...chosen, choice] };
+  };
 
 /**
  * What a value names once the list is another: the item it named, by what that item is called now;

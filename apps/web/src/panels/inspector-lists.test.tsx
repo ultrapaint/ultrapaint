@@ -9,7 +9,7 @@ import type {
 } from "@ultrapaint/contracts/document";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { catalogueOf } from "@ultrapaint/system-components/catalogue";
-import { settled } from "@ultrapaint/system-components/testing/controls";
+import { press, settled } from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,6 +91,45 @@ const rename = async (name: string, text: string) => {
     field(name).blur();
   });
   await settled();
+};
+
+const details = (row: number, list = "items") =>
+  field(`${list} ${row}`)
+    .closest("[data-row]")
+    ?.querySelector<HTMLElement>('[aria-label="Details"]') ?? null;
+
+const openDetails = async (row: number, list?: string) => {
+  act(() => field(`${list ?? "items"} ${row}`).focus());
+  await act(() => {
+    details(row, list)?.click();
+    return settled();
+  });
+};
+
+/** Types in a field of the details that are open, and leaves it by Enter. */
+const say = async (name: string, text: string) => {
+  const input = document.querySelector<HTMLInputElement>(
+    `input[aria-label="${name}"], textarea[aria-label="${name}"]`
+  );
+  if (!input) {
+    throw new Error(`no detail ${name}`);
+  }
+  await act(() => {
+    input.focus();
+    typed(input, text);
+    return settled();
+  });
+  await act(() => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "Enter",
+      })
+    );
+    input.blur();
+    return settled();
+  });
 };
 
 beforeEach(() => {
@@ -232,5 +271,137 @@ describe("a component's list edited in the inspector (ADR 0015)", () => {
     act(() => toggleSelected({ frame: HOME, nodeId: "c_1" }));
     expect(container.textContent).toContain("Mixed");
     expect(container.querySelector("[data-item-field]")).toBeNull();
+  });
+
+  it("does not offer the options on to be picked for two instances that differ", () => {
+    const items = ["Bold", "Italic"];
+    design(
+      ["ToggleGroup", { items, value: ["Bold"] }],
+      ["ToggleGroup", { items, value: ["Italic"] }]
+    );
+    act(() => toggleSelected({ frame: HOME, nodeId: "c_1" }));
+    expect(container.textContent).toContain("Mixed");
+    expect(container.querySelector('[aria-label^="value:"]')).toBeNull();
+  });
+
+  it("picks an option for each instance as it takes one or several", async () => {
+    const has = { items: ["Bold", "Italic"], value: ["Bold"] };
+    design(["ToggleGroup", has], ["ToggleGroup", { ...has, multiple: true }]);
+    act(() => toggleSelected({ frame: HOME, nodeId: "c_1" }));
+    await press(container.querySelector('[aria-label="value: Bold"]'));
+    await act(() => {
+      document
+        .querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")[1]
+        ?.click();
+      return settled();
+    });
+    expect(propsNow().map((props) => props?.value)).toEqual([
+      ["Italic"],
+      ["Bold", "Italic"],
+    ]);
+  });
+
+  it.each<{
+    component: string;
+    detail: string;
+    gives: JsonValue;
+    has: JsonValue;
+    text: string;
+  }>([
+    {
+      component: "NavigationMenu",
+      detail: "Goes to",
+      gives: { href: "https://example.com", label: "Docs" },
+      has: "Docs",
+      text: "https://example.com",
+    },
+    {
+      component: "Command",
+      detail: "Keys",
+      gives: { label: "Docs", shortcut: "⌘D" },
+      has: "Docs",
+      text: "⌘D",
+    },
+    {
+      component: "Stepper",
+      detail: "Description",
+      gives: { description: "Read them", label: "Docs" },
+      has: "Docs",
+      text: "Read them",
+    },
+    {
+      component: "Waterfall",
+      detail: "Duration",
+      gives: { duration: 250, label: "Docs", start: 10 },
+      has: { duration: 100, label: "Docs", start: 10 },
+      text: "250",
+    },
+  ])(
+    "sets what an item of a $component says besides its label, in one step",
+    async ({ component, detail, gives, has, text }) => {
+      design([component, { items: ["Home", has] }]);
+      await openDetails(2);
+      await say(detail, text);
+      expect(propsNow()).toEqual([{ items: ["Home", gives] }]);
+      expect(requests()).toHaveLength(1);
+    }
+  );
+
+  it("links an item to the page picked by its name", async () => {
+    design(["NavigationMenu", { items: ["Home", "Docs"] }]);
+    await openDetails(1);
+    await say("Goes to", "home");
+    expect(propsNow()).toEqual([
+      { items: [{ href: "/", label: "Home" }, "Docs"] },
+    ]);
+  });
+
+  it("leaves an item its label alone once its detail is emptied", async () => {
+    design(["Command", { items: [{ label: "Docs", shortcut: "⌘D" }] }]);
+    await openDetails(1);
+    await say("Keys", "");
+    expect(propsNow()).toEqual([{ items: ["Docs"] }]);
+  });
+
+  it("sets when a Waterfall's mark is", async () => {
+    design(["Waterfall", { items: ["Checkout"], marks: ["Paid"] }]);
+    await openDetails(1, "marks");
+    await say("Start", "710");
+    expect(propsNow()).toEqual([
+      { items: ["Checkout"], marks: [{ label: "Paid", start: 710 }] },
+    ]);
+  });
+
+  it("offers no details for the items of a RadioGroup, nor for a heading", () => {
+    design(["RadioGroup", { items: ["Free"] }]);
+    act(() => field("items 1").focus());
+    expect(details(1)).toBeNull();
+    design(["Command", { items: ["Pages:"] }]);
+    act(() => field("Heading, items 1").focus());
+    expect(
+      field("Heading, items 1")
+        .closest("[data-row]")
+        ?.querySelector('[aria-label="Details"]')
+    ).toBeNull();
+  });
+
+  it("takes the options a ToggleGroup has on from its items", async () => {
+    design([
+      "ToggleGroup",
+      { items: ["Bold", "Italic"], multiple: true, value: ["Bold"] },
+    ]);
+    await press(container.querySelector('[aria-label="value: Bold"]'));
+    const choices = [
+      ...document.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]"),
+    ];
+    expect(choices.map((choice) => choice.textContent)).toEqual([
+      "Bold",
+      "Italic",
+    ]);
+    await act(() => {
+      choices[1]?.click();
+      return settled();
+    });
+    expect(propsNow()[0]?.value).toEqual(["Bold", "Italic"]);
   });
 });
