@@ -11,6 +11,7 @@ import {
 
 export const MENUS: readonly SystemComponentMeta[] = [
   {
+    boardWidth: 544,
     category: "Navigation",
     description:
       "A search over actions. An item `Pages:` starts a group, `-` is a separator, an item's `shortcut` shows its keys. With `dialog` it opens over the page from its trigger slot.",

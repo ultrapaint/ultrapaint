@@ -32,7 +32,8 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import {
-  drawnWidths,
+  type DrawnSize,
+  drawnSizes,
   libraryBoards,
   OVERVIEW,
   type PageSize,
@@ -113,7 +114,7 @@ const useBoards = (open: BoardPlace): Boards => {
   const components = useComponents((s) => s.components);
   const guideDraft = useBoard((s) => s.guideDraft);
   const dials = useLookPage((s) => s.dials);
-  const drawn = useOverviewWidths(open, catalogue);
+  const drawn = useOverviewSizes(open, catalogue);
   const page = usePlacingPage(open);
   const patterns = usePatterns((s) => s.entries);
   const pattern =
@@ -212,30 +213,37 @@ const usePlacingPage = (open: BoardPlace): PageSize | undefined => {
 };
 
 /**
- * How wide the Overview draws each app component, measured as it draws: one that hugs what it
- * holds says its width only drawn, and the Overview scales it to its tile with it.
+ * How big the Overview draws each component, measured as it draws: one that hugs what it holds
+ * says its size only drawn, and the Overview scales it to its tile with it.
  */
-const useOverviewWidths = (
+const useOverviewSizes = (
   open: BoardPlace,
   catalogue: readonly ComponentMeta[]
-): Readonly<Record<string, number>> => {
-  const [drawn, setDrawn] = useState<Readonly<Record<string, number>>>({});
-  const apps = useMemo(
-    () => catalogue.flatMap((c) => (c.importFrom === APP_FROM ? [c.name] : [])),
-    [catalogue]
-  );
+): Readonly<Record<string, DrawnSize>> => {
+  const [drawn, setDrawn] = useState<Readonly<Record<string, DrawnSize>>>({});
   const overview = open.view === "library" && open.item === OVERVIEW;
   useEffect(() => {
     if (!overview) {
       return;
     }
     const frame = frameOf(boardFrameOf({ ...open, name: OVERVIEW }));
+    let asked = 0;
     const measure = () => {
-      const rects = frame.measure(apps.map((name) => `example:${name}`));
-      setDrawn((was) => drawnWidths(apps, rects, was));
+      const rects = frame.measure(catalogue.map((c) => `example:${c.name}`));
+      setDrawn((was) => drawnSizes(catalogue, rects, was));
     };
-    return frame.listen({ rendered: measure });
-  }, [overview, open, apps]);
+    // What a component opens is drawn just after the rest of its board (its frame is there first).
+    const off = frame.listen({
+      rendered: () => {
+        cancelAnimationFrame(asked);
+        asked = requestAnimationFrame(measure);
+      },
+    });
+    return () => {
+      cancelAnimationFrame(asked);
+      off();
+    };
+  }, [overview, open, catalogue]);
   return drawn;
 };
 
@@ -366,11 +374,12 @@ const BoardFrame = memo(
           ...(board.css && { css: board.css }),
           defaults,
           designSystem,
+          ...(board.frames && { frames: board.frames }),
           ...(isolated && { isolate: isolated }),
           mode: "fit" as const,
           root: board.root,
         }),
-        [board.css, defaults, designSystem, isolated, board.root]
+        [board.css, board.frames, defaults, designSystem, isolated, board.root]
       )
     );
     const listeners = useMemo(
