@@ -259,18 +259,20 @@ const POINTER_STATES: ReadonlySet<ComponentState> = new Set([
 interface Match {
   readonly host: string;
   readonly part?: string;
+  /** `target` says what the pointer does (hover, active). */
+  readonly pointer?: boolean;
   readonly target: string;
 }
 
 /**
  * The selectors of a slot under one match: the root, or a part inside it. A part is also found
  * in a portal of the component's (an overlay's popup), inside it or as the portalled
- * element itself.
+ * element itself; only as the element itself under a pointer, which is over one part of a popup.
  */
 const selectorsOf = (
   component: string,
   slot: string,
-  { host, part: onPart = "", target }: Match
+  { host, part: onPart = "", pointer = false, target }: Match
 ): string[] => {
   const marked = attribute(COMPONENT_ATTRIBUTE, "", component);
   if (slot === ROOT_SLOT) {
@@ -282,7 +284,7 @@ const selectorsOf = (
   const portal = attribute(PORTAL_ATTRIBUTE, "", component);
   return [
     `${marked}${host}${target} ${part}`,
-    `${portal}${host}${target} ${part}`,
+    ...(pointer ? [] : [`${portal}${host}${target} ${part}`]),
     `${portal}${host}${target}${part}`,
   ];
 };
@@ -358,9 +360,14 @@ const variantHosts = (
  * instance; a pointer's state only on a component that can be used.
  */
 const stateMatches = (state: ComponentState): Match[] => {
-  const usable = POINTER_STATES.has(state) ? USABLE : "";
+  const pointer = POINTER_STATES.has(state);
+  const usable = pointer ? USABLE : "";
   return [
-    ...STATE_SELECTORS[state].map((target) => ({ host: usable, target })),
+    ...STATE_SELECTORS[state].map((target) => ({
+      host: usable,
+      pointer,
+      target,
+    })),
     ...STATE_SELECTORS[state].map((part) => ({
       host: usable,
       part,
