@@ -63,6 +63,27 @@ they are first named, and a path that ends in `/` is a branch with nothing in it
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
 holds no `/`. Rejected: items within items, which the inspector's field could not show.
 
+## A date is drawn from the design, never from the clock
+
+A Calendar, a DateInput, a DatePicker and a TimeInput take all they draw from their props, so a
+design, its HTML and its picture are the same on any day, in any time zone and for any person:
+
+- dates are `YYYY-MM-DD`, months `YYYY-MM`, times `HH:MM` or `HH:MM:SS` of 24 hours, and one half
+  typed is no date;
+- a month is the one `month` names, else that of the first day picked, else January 2027;
+- no day is today unless `today` names it, with the interact tool too;
+- `locale` (`en-US` when not given) gives the names of the months and the days, the order a date is
+  written in and the first day of the week, all from `Intl`.
+
+In the application, where there is a real day and a reader, what is left out is theirs: the day is
+today's, the month today's, the language the page's. The cost: a design that names no `today` shows
+none where the application marks one. Rejected: the real day with the interact tool alone, which
+would have a design change as it is tried.
+
+Today is the day's `active` state, a day picked `checked`, one between the ends of a range
+`highlighted`. A DatePicker's popup is ui-sdk's Popover around a Calendar: ui-sdk's own date popup
+does not take `hears`.
+
 ## A component is one file in `components/`, of one of two origins
 
 Every component is `components/<Name>.component.json` in the designs directory, in one envelope:
@@ -101,7 +122,8 @@ the base; disabled wins over every other state, and hover and pressed show only 
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
-Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree) shows only the
+Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree, a Calendar, a
+DatePicker) shows only the
 part under the pointer. A variant or a state is drawn on every such part below the root, but for a
 component that goes inside another of its own (`partsWithin`: a Carousel, a ScrollArea, a
 Resizable), where it stops at the inner one: a row of panels inside a column of them is a row.
