@@ -12,10 +12,11 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
-import { pageChainAt } from "@ultrapaint/preview-core/dom";
+import { chainAt, pageChainAt } from "@ultrapaint/preview-core/dom";
 import type { Mounted } from "@ultrapaint/preview-core/preview";
 import { renderSetup } from "@ultrapaint/preview-core/render-setup";
 import { catalogueOf } from "@ultrapaint/system-components/catalogue";
+import { FRAME_HOST_ATTRIBUTE } from "@ultrapaint/system-components/frame";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToCanvas } from "./render.ts";
 
@@ -67,6 +68,9 @@ const draw = async (
     readonly at?: string;
     readonly components?: readonly ComponentFile[];
     readonly designSystem?: DesignSystem;
+    readonly frames?: readonly string[];
+    /** The frame runs, as in the interact mode. */
+    readonly interactive?: boolean;
     readonly isolate?: {
       readonly around?: Readonly<
         Record<string, Readonly<Record<string, string>>>
@@ -78,6 +82,7 @@ const draw = async (
   } = {}
 ) => {
   const canvas = document.createElement("div");
+  canvas.setAttribute(FRAME_HOST_ATTRIBUTE, "test");
   document.body.append(canvas);
   const navigated: string[] = [];
   const waiting = new Map<number, () => void>();
@@ -94,7 +99,7 @@ const draw = async (
         frame: {
           container: canvas,
           host: canvas,
-          interactive: () => false,
+          interactive: () => extra.interactive ?? false,
           onInteractive: () => () => undefined,
         },
         rendered: (id) => {
@@ -106,6 +111,7 @@ const draw = async (
     mounted = renderToCanvas(setup, canvas);
     mounted.render({
       ...(extra.at !== undefined && { at: extra.at }),
+      ...(extra.frames && { frames: extra.frames }),
       ...(extra.isolate && { isolate: extra.isolate }),
       components: extra.components ?? [],
       designSystem: extra.designSystem ?? null,
@@ -792,5 +798,73 @@ describe("a text in a text style (ADR 0013)", () => {
       lineHeight: "1.25",
     });
     expect(await sizeAt("lg")).toEqual({ fontSize: "28px", lineHeight: "1.1" });
+  });
+});
+
+describe("nodes that are each a frame of their own (ADR 0016)", () => {
+  const dialogIn = (id: string): DesignNode => ({
+    children: [
+      instance(`${id}-dialog`, "Dialog", {
+        props: { open: true, title: id },
+      }),
+    ],
+    id,
+    type: "column",
+  });
+  const dialogs = (canvas: HTMLElement) =>
+    [...canvas.querySelectorAll('[data-slot="dialog"]')].map((d) => [
+      d.querySelector('[data-slot="dialog-title"]')?.textContent,
+      d
+        .closest("[data-ed-node]:not([data-slot])")
+        ?.getAttribute("data-ed-node"),
+    ]);
+
+  it("holds what opens in it, where any other node leaves it to the page", async () => {
+    const { at, canvas } = await draw(
+      column([dialogIn("one"), dialogIn("two"), dialogIn("page")]),
+      { frames: ["one", "two"] }
+    );
+    expect(dialogs(canvas).sort()).toEqual([
+      ["one", "one"],
+      ["page", undefined],
+      ["two", "two"],
+    ]);
+    // A press on the dialog is on its instance, in its frame.
+    expect(
+      chainAt(at("one")?.querySelector('[data-slot="dialog-title"]') ?? null)
+    ).toEqual(["root", "one", "one-dialog"]);
+  });
+
+  it("is at rest in a frame that runs: it takes no focus and hears no key", async () => {
+    /** Presses Escape in the frame, where a press on what is open just was. */
+    const pressEscape = async (on: HTMLElement) => {
+      on.querySelector('[data-slot="dialog"]')?.dispatchEvent(
+        new Event("pointerdown", { bubbles: true, composed: true })
+      );
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
+      );
+      await frame();
+      await frame();
+    };
+    const running = { interactive: true } as const;
+    // One of the page's own does both there.
+    const page = await draw(column([dialogIn("page")]), running);
+    expect(page.canvas.contains(document.activeElement)).toBe(true);
+    await pressEscape(page.canvas);
+    expect(dialogs(page.canvas)).toEqual([]);
+    mounted?.unmount();
+    document.body.innerHTML = "";
+
+    const { canvas } = await draw(column([dialogIn("one")]), {
+      ...running,
+      frames: ["one"],
+    });
+    expect(canvas.contains(document.activeElement)).toBe(false);
+    await pressEscape(canvas);
+    expect(dialogs(canvas)).toEqual([["one", "one"]]);
+    // Its neighbours stay reachable: nothing of the page is made inert or its scroll locked.
+    expect(canvas.closest("[inert], [aria-hidden]")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
   });
 });
