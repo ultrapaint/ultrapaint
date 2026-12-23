@@ -131,6 +131,13 @@ export const documentShown = (
 };
 
 /**
+ * The width that says which breakpoint a node on the canvas is drawn at (ADR 0011): its own fixed
+ * one, whatever a breakpoint sets its width to; 0, the base, for one sized by what it holds.
+ */
+export const ownWidthOf = (node: DesignNode): number =>
+  typeof node.width === "number" ? node.width : 0;
+
+/**
  * The width a frame is drawn at, which says its breakpoint (ADR 0011): a page's frame and each
  * view at their box's width, a node on the canvas at its own fixed width (sized by what it holds,
  * at the base). A board is drawn at the base. Undefined when it is not known.

@@ -5,6 +5,7 @@ import type {
   VariationRound,
   VariationSets,
 } from "@ultrapaint/contracts/variations";
+import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import type {
   FrameRuntime,
   Preview,
@@ -18,6 +19,7 @@ import { isMac } from "../lib/keys.ts";
 import { Inspector } from "../panels/inspector.tsx";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
+import { nodeFrameOf } from "../state/frame-ref.ts";
 import { rightHasSubject } from "../state/panels.ts";
 import {
   DEFAULT_PREFERENCES,
@@ -313,6 +315,44 @@ describe("a thing's variations laid out beside its page", () => {
     expect(textOf(drawnFor("v2"))).toBe("Notes, now and then");
     // A 600 px heading of a 1440 px page is drawn as the page draws it: at `xl`.
     expect(drawnFor("v2")?.at).toBe("xl");
+  });
+
+  it("draws a node's of the canvas at the breakpoint its own width says, whatever a breakpoint makes it as wide as", async () => {
+    const note = {
+      at: { md: { width: 1100 } },
+      children: [heading("A note")],
+      height: 200,
+      id: "note",
+      type: "column",
+      width: 900,
+      x: 0,
+      y: 0,
+    } as unknown as DesignNode;
+    const canvasDoc = canvasDocOf("");
+    const frame = nodeFrameOf("note");
+    useEditor.setState({
+      frames: {},
+      rects: { [frame]: { title: { height: 40, width: 600, x: 32, y: 20 } } },
+    });
+    useDocuments.setState({
+      docs: {
+        [canvasDoc]: stateOf(canvasDoc, {
+          children: [note],
+          id: "canvas-root",
+          type: "group",
+        } as unknown as DesignNode),
+      },
+    });
+    fakeApi.respond("variations.list", () => ({
+      documents: [{ doc: canvasDoc, sets: SETS }],
+      rounds: [],
+    }));
+    await loadVariations("");
+    act(() => openVariations({ frame, nodeId: "title" }));
+    show();
+    const drawn = renders.findLast((r) => r.frame.endsWith("/title/v2"));
+    // At `md` as the note is, not at the `lg` its 1100 px would say.
+    expect(drawn?.request.at).toBe("md");
   });
 
   it("shows one in the preview on a click or ← →, outlined beside the page, the controls under it Reset and Use this", () => {
