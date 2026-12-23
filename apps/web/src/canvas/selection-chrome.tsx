@@ -372,7 +372,8 @@ const SpacingBand = ({
 /**
  * A selected stack's spacing bands (ADR 0024): its gaps and its padding's sides, worked out from
  * where it and its children are drawn and its spacing as its view draws it, held at what a drag
- * gives it. Nothing for a node without the stack's fields, nor while ⌥ measures.
+ * gives it. Nothing for a node without the stack's fields, while ⌥ measures, nor with another tool
+ * than Select, whose press is not the spacing's.
  */
 const SpacingBands = ({
   box,
@@ -396,6 +397,7 @@ const SpacingBands = ({
   );
   const zoom = useEditor((s) => s.view.zoom);
   const measuring = useMeasuring(frameId);
+  const selecting = useEditor((s) => s.mode === "select");
   const stack = stackOf(node);
   const children = useChildRects(
     frameId,
@@ -403,7 +405,7 @@ const SpacingBands = ({
   );
   const drawn = withHeldSize(node, held);
   const shown = stackOf(drawn);
-  if (!(stack && shown) || measuring) {
+  if (!(stack && shown) || measuring || !selecting) {
     return null;
   }
   const targets = spacingTargets(ds);
@@ -492,21 +494,29 @@ const ElementChrome = ({
   const { ask, shown } = useAskShown(inside);
   const held = useChatKeyOver(frameId) === node.id;
   const color = kindColor(selectionKindOf(node, inMain));
+  // In Interact mode a press is the page's, and the handles are over its controls.
+  const interacting = useEditor((s) => s.mode === "interact");
   return (
     <Box rect={rect}>
       <SpacingBands box={rect} color={color} frameId={frameId} node={node} />
-      {CORNERS.map((corner) => (
-        <CornerHandle
-          color={color}
-          corner={corner}
-          key={corner}
-          offset={4}
-          onPress={(e) => beginNodeResize(e, frameId, node.id, corner, rect)}
-          sized={{ frame: frameId, node: { id: node.id, rect } }}
-          tabStop
-        />
-      ))}
-      <LinkHandle color={color} frameId={frameId} node={node} />
+      {interacting ? null : (
+        <>
+          {CORNERS.map((corner) => (
+            <CornerHandle
+              color={color}
+              corner={corner}
+              key={corner}
+              offset={4}
+              onPress={(e) =>
+                beginNodeResize(e, frameId, node.id, corner, rect)
+              }
+              sized={{ frame: frameId, node: { id: node.id, rect } }}
+              tabStop
+            />
+          ))}
+          <LinkHandle color={color} frameId={frameId} node={node} />
+        </>
+      )}
       <SizeTag color={color} frameId={frameId} label={sizeLabel(rect, node)} />
       <AskSlot
         ask={ask}

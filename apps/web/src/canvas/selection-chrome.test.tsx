@@ -200,6 +200,27 @@ describe("a stack's spacing bands on the selection (ADR 0024)", () => {
     expect(bands()).toEqual([]);
   });
 
+  it.each(["interact", "comment", "text"] as const)(
+    "draws none with the %s tool, whose press beside an edge is not the spacing's, and draws them again after",
+    (mode) => {
+      select({ frame: HOME, nodeId: "home" });
+      show();
+      act(() => useEditor.getState().setMode(mode));
+      expect(bands()).toEqual([]);
+      act(() => useEditor.getState().setMode("select"));
+      expect(bands()).toContain("padding-left");
+    }
+  );
+
+  it("draws an element's handles but in Interact mode, where they would be over the page's controls", () => {
+    select({ frame: HOME, nodeId: "hero" });
+    show();
+    const handles = () => document.querySelectorAll("[data-selection-handle]");
+    expect(handles()).toHaveLength(4);
+    act(() => useEditor.getState().setMode("interact"));
+    expect(handles()).toHaveLength(0);
+  });
+
   it("draws none with several selected", () => {
     selectMany([
       { frame: HOME, nodeId: "hero" },
