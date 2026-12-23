@@ -267,7 +267,7 @@ export const isNamedInView = (field: Element, drawn: Drawn): boolean => {
 
 /**
  * What a control is called for screen readers alone; undefined where words that are shown name it, or
- * none do.
+ * none do. What a field holds is no name: it may be a secret.
  */
 export const hiddenNameOf = (
   field: Element,
@@ -276,7 +276,7 @@ export const hiddenNameOf = (
   const words = (elements: readonly Element[]) =>
     collapsed(
       elements
-        .map((label) => textIn(label, (inner) => inner !== field))
+        .map((label) => textIn(label, (inner) => !inner.matches(HELD)))
         .join(" ")
     );
   return isNamedInView(field, drawn)

@@ -134,7 +134,8 @@ it does where the option its select has chosen is not the one it shows. A menu, 
 section that opens stays its boxes where it holds such a checkbox, radio or switch, as with a field.
 
 A name written for screen readers alone (`aria-label`, a hidden label) names the control's layer:
-its component would show a `label` as words the page does not have. No label of a component keeps a
+its component would show a `label` as words the page does not have. What a field in it holds is no
+part of the name: it may be a secret. No label of a component keeps a
 link: around a checkbox or a switch, a label with one, or with a second line, is a row of the
 control and its words; around any other control its words are the label, and the link lost is
 warned.
