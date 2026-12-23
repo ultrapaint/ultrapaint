@@ -27,6 +27,7 @@ import { looksOf, SYSTEM_DEFAULTS } from "./defaults.ts";
 import { BASICS_LAYOUT } from "./families/basics/layout.ts";
 import { CHOICES_LAYOUT } from "./families/choices/layout.ts";
 import { FIELDS_LAYOUT } from "./families/fields/layout.ts";
+import { MENUS_LAYOUT } from "./families/menus/layout.ts";
 import { NAVIGATION_LAYOUT } from "./families/navigation/layout.ts";
 import { OVERLAYS_LAYOUT } from "./families/overlays/layout.ts";
 import { PICKERS_LAYOUT } from "./families/pickers/layout.ts";
@@ -142,7 +143,7 @@ ${DEFAULT_LOOK}
     outline: 0; transform-origin: var(--transform-origin); transition: opacity 0.14s, scale 0.14s;
   }
   [data-system-popup]:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.96; }
-  :is([data-slot="select-item"], [data-slot="menu-item"], [data-slot="listbox-item"], [data-slot="combobox-item"], [data-slot="autocomplete-item"]) {
+  :is([data-slot="select-item"], [data-slot="menu-item"], [data-slot="listbox-item"], [data-slot="combobox-item"], [data-slot="autocomplete-item"], [data-slot="menubar-item"], [data-slot="command-item"], [data-slot="trigger-menu-item"]) {
     display: flex; align-items: center; cursor: default; outline: 0; user-select: none; position: relative;
   }
 ${BASICS_LAYOUT}
@@ -151,6 +152,7 @@ ${CHOICES_LAYOUT}
 ${PICKERS_LAYOUT}
 ${NAVIGATION_LAYOUT}
 ${OVERLAYS_LAYOUT}
+${MENUS_LAYOUT}
 }
 `;
 

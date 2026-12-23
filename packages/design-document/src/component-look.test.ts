@@ -204,6 +204,18 @@ describe("lookCss", () => {
     expect(rules[3]).toContain('[data-ed-c="Button"][aria-disabled="true"]');
   });
 
+  it("draws a part hovered only under the pointer itself, in a component pointed at by its parts", () => {
+    const states = { hover: { trigger: { opacity: 0.8 } } };
+    const [whole] = selectorsOf(lookCss([button({ states })], ctx));
+    const [byPart] = selectorsOf(
+      lookCss([button({ pointedByPart: true, states })], ctx)
+    );
+    const underTheRoot = `${ROOT}${USABLE}:hover [data-slot="trigger"]`;
+    expect(whole).toContain(underTheRoot);
+    expect(byPart).not.toContain(underTheRoot);
+    expect(byPart).toContain(`${ROOT}${USABLE} [data-slot="trigger"]:hover`);
+  });
+
   it("draws a popup's part hovered when the pointer is on the part, not anywhere in the popup", () => {
     const css = lookCss(
       [button({ states: { hover: { label: { color: "red" } } } })],

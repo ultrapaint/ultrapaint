@@ -20,6 +20,7 @@ import { BASICS_LOOKS } from "./families/basics/looks.ts";
 import { CHOICES_LOOKS } from "./families/choices/looks.ts";
 import { FIELDS_LOOKS } from "./families/fields/looks.ts";
 import type { Look } from "./families/looks-kit.ts";
+import { MENUS_LOOKS } from "./families/menus/looks.ts";
 import { NAVIGATION_LOOKS } from "./families/navigation/looks.ts";
 import { OVERLAYS_LOOKS } from "./families/overlays/looks.ts";
 import { PICKERS_LOOKS } from "./families/pickers/looks.ts";
@@ -32,6 +33,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   ...PICKERS_LOOKS,
   ...NAVIGATION_LOOKS,
   ...OVERLAYS_LOOKS,
+  ...MENUS_LOOKS,
 };
 
 const fileOf = (meta: SystemComponentMeta): SystemComponentFile => {
@@ -129,6 +131,7 @@ export const lookOf = (
     ),
     hidden: file.hidden,
     parts: meta.slots.map((s) => s.name),
+    pointedByPart: meta.pointedByPart,
     states: file.states,
     variantStates: file.variantStates,
     variants: withLaterMembers(file),

@@ -28,6 +28,8 @@ export interface SystemComponentMeta {
   /** The props a new instance starts with. */
   readonly example: Readonly<Record<string, JsonValue>>;
   readonly name: string;
+  /** Its parts are pointed at one by one, as a bar's buttons are: the pointer over one, or over the bar, lights no other. */
+  readonly pointedByPart?: true;
   readonly props: readonly PropMeta[];
   /** Its parts, the root first. */
   readonly slots: readonly SystemComponentSlot[];

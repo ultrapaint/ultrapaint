@@ -7,6 +7,7 @@ const BOXES = [
   "password-input-control",
   "combobox-input",
   "autocomplete-input",
+  "trigger-menu-input",
 ];
 /** The buttons over the end of a field's box. */
 const END_BUTTONS = [

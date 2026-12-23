@@ -18,10 +18,15 @@ import {
 import { createPortal } from "react-dom";
 import { useComponentFrame } from "../frame.ts";
 
-/** An item of a list, as a Select or a Menu has one: its label, and the picture a template may show (ADR 0015). */
+/**
+ * An item of a list, as a Select or a Menu has one: its label, the picture a template may show
+ * (ADR 0015), where a NavigationMenu's link goes, and the keys a command or a menu says it has.
+ */
 export interface ListItem {
+  readonly href?: string | undefined;
   readonly image?: string | undefined;
   readonly label: string;
+  readonly shortcut?: string | undefined;
 }
 
 /** What the renderer gives a system component besides its instance's props. */
@@ -82,8 +87,10 @@ export const str = (value: unknown, fallback = ""): string => {
 export const bool = (value: unknown) => value === true;
 export const num = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
+/** What an item may say besides its label. */
+const DETAILS = ["href", "image", "shortcut"] as const;
 /**
- * A list prop: an array of labels or of `{ label, image }`, or a string of comma-separated items
+ * A list prop: an array of labels or of items (`ListItem`), or a string of comma-separated labels
  * as a person might type it.
  */
 export const items = (value: unknown): ListItem[] => {
@@ -91,10 +98,14 @@ export const items = (value: unknown): ListItem[] => {
     return value
       .map((item): ListItem => {
         if (typeof item === "object" && item !== null && "label" in item) {
-          const { image, label } = item as Record<string, unknown>;
+          const given = item as Record<string, unknown>;
           return {
-            label: str(label),
-            ...(typeof image === "string" && image !== "" && { image }),
+            ...Object.fromEntries(
+              DETAILS.flatMap((key) =>
+                str(given[key]) ? [[key, str(given[key])]] : []
+              )
+            ),
+            label: str(given.label),
           };
         }
         return { label: str(item) };
@@ -109,6 +120,34 @@ export const items = (value: unknown): ListItem[] => {
   }
   return [];
 };
+/** A part of a list under a heading: a menu of a Menubar, a group of a Command. */
+export interface ListSection {
+  readonly items: readonly ListItem[];
+  /** Its heading; empty for what comes before the first. */
+  readonly label: string;
+}
+/** A list prop by its sections: an item that ends in a colon (`File:`) is the heading of those after it. */
+export const sectionsOf = (value: unknown): ListSection[] => {
+  const sections: { items: ListItem[]; label: string }[] = [];
+  for (const item of items(value)) {
+    const heading = item.label.endsWith(":")
+      ? item.label.slice(0, -1).trim()
+      : "";
+    if (heading) {
+      sections.push({ items: [], label: heading });
+      continue;
+    }
+    const last = sections.at(-1);
+    if (last) {
+      last.items.push(item);
+    } else {
+      sections.push({ items: [item], label: "" });
+    }
+  }
+  return sections;
+};
+/** The item that draws a line between its neighbours. */
+export const isSeparator = (item: ListItem) => item.label === "-";
 /** The labels of a list prop, each once. */
 export const labelsOf = (value: unknown): string[] => [
   ...new Set(items(value).map((item) => item.label)),
@@ -124,23 +163,24 @@ export const optionsOf = (value: unknown): ListItem[] =>
  */
 export const named = (
   slot: string,
-  tag: "button" | "div" | "h2" | "p" | "span" = "div"
+  tag: "a" | "button" | "div" | "h2" | "p" | "span" = "div"
 ) => createElement(tag, { "data-slot": slot });
 /**
  * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
  * the markup at rest never does (ADR 0010).
  */
 export const pressable = { role: "button", tabIndex: 0 } as const;
+/** An address of another site: one with a scheme, or a host after two slashes. */
+const ELSEWHERE_RE = /^(?:[a-z][a-z\d+.-]*:|[/\\]{2})/i;
 /**
  * The same of one that is a link, to where it goes: a page of the design the editor follows, as it
- * does any link to one (`interceptLinks`), and anything else in a tab of its own, not over the editor.
+ * does any link to one (`interceptLinks`), and another site in a tab of its own, not over the editor.
  */
 export const linkTo = (href: string) => ({
   href: href || undefined,
-  rel: href && !href.startsWith("/") ? "noreferrer" : undefined,
   role: "link",
   tabIndex: 0,
-  target: href && !href.startsWith("/") ? "_blank" : undefined,
+  ...(ELSEWHERE_RE.test(href) && { rel: "noreferrer", target: "_blank" }),
 });
 export const tabStop = (disabled: boolean) => ({ tabIndex: disabled ? -1 : 0 });
 /** Whether a slot was given anything to draw. */
@@ -169,6 +209,35 @@ export const anchoredProps = (props: SystemComponentProps) => ({
   inline: true,
 });
 
+/** The trigger of what lies over the page. */
+export const overPageTrigger = (props: SystemComponentProps, open: boolean) => (
+  <span
+    // Closed, the trigger is the instance on the page; open, what it opens is.
+    {...(open ? {} : marksOf(props))}
+    {...pressable}
+    data-slot="trigger"
+    data-system="trigger"
+    onClickCapture={props.onClickCapture}
+  />
+);
+
+/** What the content of one takes, `at` its part's name. */
+export const overPageProps = (
+  props: SystemComponentProps,
+  at: string,
+  { interactive, open }: { interactive: boolean; open: boolean }
+) =>
+  ({
+    ...specMarksOf(props),
+    ...(open ? portalMarksOf(props) : {}),
+    "data-system-portal": "",
+    finalFocus: interactive ? undefined : "none",
+    initialFocus: interactive ? undefined : "none",
+    inline: true,
+    render: named(at),
+    style: props.style,
+  }) as const;
+
 /**
  * A glyph's stroke follows the look's icons (ADR 0007): `--icon-stroke` is Lucide's on its 24px
  * grid, these are drawn on 16, a little lighter.
@@ -192,6 +261,16 @@ export const Check = () => (
       fill="none"
       stroke="currentColor"
       style={{ strokeWidth: "calc(var(--icon-stroke, 2) * 0.875)" }}
+    />
+  </svg>
+);
+export const Search = () => (
+  <svg aria-hidden viewBox="0 0 16 16">
+    <path
+      d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM10.25 10.25l3.25 3.25"
+      fill="none"
+      stroke="currentColor"
+      style={GLYPH_STROKE}
     />
   </svg>
 );

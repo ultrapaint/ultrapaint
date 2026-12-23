@@ -23,6 +23,7 @@ import { BASICS } from "./families/basics/catalogue.ts";
 import { choice, type SystemComponentMeta } from "./families/catalogue-kit.ts";
 import { CHOICES } from "./families/choices/catalogue.ts";
 import { FIELDS } from "./families/fields/catalogue.ts";
+import { MENUS } from "./families/menus/catalogue.ts";
 import { NAVIGATION } from "./families/navigation/catalogue.ts";
 import { OVERLAYS } from "./families/overlays/catalogue.ts";
 import { PICKERS } from "./families/pickers/catalogue.ts";
@@ -37,6 +38,7 @@ export const SYSTEM_COMPONENTS: readonly SystemComponentMeta[] = [
   ...PICKERS,
   ...NAVIGATION,
   ...OVERLAYS,
+  ...MENUS,
 ];
 
 const byName = new Map(SYSTEM_COMPONENTS.map((p) => [p.name, p]));

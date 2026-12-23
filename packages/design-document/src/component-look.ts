@@ -38,6 +38,8 @@ export interface ComponentLook {
   readonly hidden?: readonly string[] | undefined;
   /** Its parts, the root first: the order their rules are written in. */
   readonly parts: readonly string[];
+  /** A pointer on the component is on none of its parts but the one it is over. */
+  readonly pointedByPart?: boolean | undefined;
   /** Style fields per state, per part. */
   readonly states: StateStyles;
   /** Style fields per variant axis, per member, per state, per part. */
@@ -270,7 +272,7 @@ interface Match {
  * element itself; only as the element itself under a pointer, which is over one part of a popup.
  */
 const selectorsOf = (
-  component: string,
+  { component, pointedByPart = false }: ComponentLook,
   slot: string,
   { host, part: onPart = "", pointer = false, target }: Match
 ): string[] => {
@@ -283,7 +285,7 @@ const selectorsOf = (
   const part = `${attribute("data-slot", "", slot)}${onPart}`;
   const portal = attribute(PORTAL_ATTRIBUTE, "", component);
   return [
-    `${marked}${host}${target} ${part}`,
+    ...(pointer && pointedByPart ? [] : [`${marked}${host}${target} ${part}`]),
     ...(pointer ? [] : [`${portal}${host}${target} ${part}`]),
     `${portal}${host}${target}${part}`,
   ];
@@ -324,11 +326,7 @@ const rulesOf = (
     const rule =
       style &&
       ruleOf(
-        [
-          ...new Set(
-            matches.flatMap((m) => selectorsOf(look.component, slot, m))
-          ),
-        ],
+        [...new Set(matches.flatMap((m) => selectorsOf(look, slot, m)))],
         partStyleCss(style, ctx)
       );
     return rule ? [rule] : [];
@@ -483,9 +481,7 @@ const hiddenRules = (look: ComponentLook): string[] => {
     return [];
   }
   const rule = ruleOf(
-    parts.flatMap((p) =>
-      selectorsOf(look.component, p, { host: "", target: "" })
-    ),
+    parts.flatMap((p) => selectorsOf(look, p, { host: "", target: "" })),
     { display: "none" }
   );
   return rule ? [rule] : [];

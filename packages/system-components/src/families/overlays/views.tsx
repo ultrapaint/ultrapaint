@@ -52,11 +52,13 @@ import {
   Cross,
   has,
   InFrame,
+  isSeparator,
   items,
   linkTo,
   marksOf,
   named,
-  portalMarksOf,
+  overPageProps,
+  overPageTrigger,
   pressable,
   type SystemComponentProps,
   type SystemComponentViews,
@@ -100,7 +102,7 @@ function SystemMenu(props: SystemComponentProps) {
           render={named("menu-popup")}
         >
           {entries.map((entry, i) =>
-            entry.label === "-" ? (
+            isSeparator(entry) ? (
               // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name
               <MenuSeparator data-slot="menu-separator" key={`-${i}`} />
             ) : (
@@ -251,35 +253,6 @@ function SystemHoverCard(props: SystemComponentProps) {
     </HoverCard>
   );
 }
-
-/** The trigger of what lies over the page. */
-const overPageTrigger = (props: SystemComponentProps, open: boolean) => (
-  <span
-    // Closed, the trigger is the instance on the page; open, what it opens is.
-    {...(open ? {} : marksOf(props))}
-    {...pressable}
-    data-slot="trigger"
-    data-system="trigger"
-    onClickCapture={props.onClickCapture}
-  />
-);
-
-/** What the content of one takes, `at` its part's name. */
-const overPageProps = (
-  props: SystemComponentProps,
-  at: string,
-  { interactive, open }: { interactive: boolean; open: boolean }
-) =>
-  ({
-    ...specMarksOf(props),
-    ...(open ? portalMarksOf(props) : {}),
-    "data-system-portal": "",
-    finalFocus: interactive ? undefined : "none",
-    initialFocus: interactive ? undefined : "none",
-    inline: true,
-    render: named(at),
-    style: props.style,
-  }) as const;
 
 interface TextPart {
   readonly children: ReactNode;

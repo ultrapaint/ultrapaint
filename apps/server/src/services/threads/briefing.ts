@@ -667,8 +667,8 @@ It holds a tree of nodes, each with an id:
 - instance: a component (listed below) — component (its name), from "${SYSTEM_FROM}" for
   Ultrapaint's system components or "${APP_FROM}" for the project's app components, props, and
   text or children. A child names the slot of its component it fills ("slot": "dialog-footer"); the rest fill the default slot. An overlay (Select, Menu,
-  Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer, Toast) is drawn open where its props
-  say "open": true; its trigger is a slot or its children.
+  Menubar, NavigationMenu, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer, Toast) is
+  drawn open where its props say "open": true; a trigger that is yours is a slot or its children.
 Every node may have width/height ("fill", "hug" or pixels), min/max sizes, padding, margin, fill
 (background), border, radius, shadow, opacity, rotate and scale about an origin, clip (what is
 inside is drawn only within its box), hidden, locked (only the editor reads it: the

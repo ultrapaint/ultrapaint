@@ -3404,7 +3404,13 @@ describe("a system component's look, read through the tools (UP-227)", () => {
     "says how an item shows the product's icon, of the components that list items alone",
     () =>
       Effect.gen(function* () {
-        for (const name of ["Select", "Menu", "Combobox", "Listbox"]) {
+        for (const name of [
+          "Select",
+          "Menu",
+          "Combobox",
+          "Listbox",
+          "Command",
+        ]) {
           const { items } = yield* tool("get_component", { name });
           assert.include(items, "{ label, image }", name);
           assert.include(items, "tint", name);
@@ -3491,6 +3497,50 @@ describe("the Radio group, through the tools (UP-250)", () => {
           { radio: { border: { color: "$color-brand" } } }
         );
       })
+  );
+});
+
+describe("the menus, through the tools", () => {
+  const MENUS = ["Command", "Menubar", "NavigationMenu", "TriggerMenu"];
+
+  inAProject("are listed, each with its props and slots", () =>
+    Effect.gen(function* () {
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "Command — props: items, placeholder, empty, dialog, open; slots: trigger",
+        "Menubar — props: items, value, open",
+        "NavigationMenu — props: items, current, value, open",
+        "TriggerMenu — props: label, placeholder, value, char, items, empty, rows, invalid, disabled, open",
+      ]) {
+        assert.include(listed, line);
+      }
+    })
+  );
+
+  inAProject("are placed as get_component's example has each", () =>
+    Effect.gen(function* () {
+      yield* pageAt("Menus", "/menus");
+      const examples = yield* Effect.forEach(MENUS, (name) =>
+        tool("get_component", { name }).pipe(
+          Effect.map(({ example }) => example as Record<string, unknown>)
+        )
+      );
+      yield* tool("apply_operations", {
+        ops: examples.map((example) => inserted(example)),
+        route: "/menus",
+      });
+      const { document } = yield* tool("read_page", { route: "/menus" });
+      const { children } = (
+        document as {
+          root: { children: { component: string; props: object }[] };
+        }
+      ).root;
+      assert.sameDeepMembers(
+        children.map(({ component, props }) => ({ component, props })),
+        examples.map(({ component, props }) => ({ component, props }))
+      );
+    })
   );
 });
 
