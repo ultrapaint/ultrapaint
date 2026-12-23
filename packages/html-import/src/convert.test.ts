@@ -1105,7 +1105,8 @@ One
 
 /** A track with its thumb, and a box with its tick, as a page draws them with utilities. */
 const TRACK = `<div class="h-6 w-11 rounded-full bg-primary"><div class="h-5 w-5 rounded-full bg-white"></div></div>`;
-const BOX = `<span class="h-4 w-4 border"><svg viewBox="0 0 1 1"><path d="M0 0h1"></path></svg></span>`;
+const ICON = `<svg viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>`;
+const BOX = `<span class="h-4 w-4 border">${ICON}</span>`;
 const hiddenBox = (rest = "") =>
   `<input type="checkbox" class="sr-only" ${rest}>`;
 
@@ -1176,6 +1177,11 @@ describe("a checkbox a page hides for the one it draws", () => {
       instance("Checkbox", { label: "I accept" }),
     ],
     [
+      "a box with its tick placed over it",
+      `<label class="flex relative">${hiddenBox("checked")}<span class="h-4 w-4 border"></span><svg class="absolute" viewBox="0 0 1 1"><path d="M0 0h1"></path></svg><span>I accept</span></label>`,
+      instance("Checkbox", { checked: true, label: "I accept" }),
+    ],
+    [
       "one in a box for screen readers alone",
       `<label><span style="position: absolute; width: 1px; height: 1px"><input type="checkbox"></span>${BOX} I accept</label>`,
       instance("Checkbox", { label: "I accept" }),
@@ -1188,19 +1194,17 @@ describe("a checkbox a page hides for the one it draws", () => {
     expect(warned(html)).toEqual({ controlLook: 1 });
   });
 
-  it("stands where its drawing stood, not as wide, and has the name it is given for screen readers", () => {
+  it("stands where its drawing stood, not as wide", () => {
     expect(
       paste(
-        `<div class="flex"><h2>News</h2><div class="relative ml-4">${hiddenBox('aria-label="Weekly news"')}${TRACK}</div></div>`
+        `<div class="flex"><h2>News</h2><div class="relative ml-4">${hiddenBox()}${TRACK}</div></div>`
       ).nodes
     ).toMatchObject([
       {
         children: [
           { text: "News" },
           {
-            children: [
-              { ...instance("Switch", {}), id: "i_2", name: "Weekly news" },
-            ],
+            children: [{ ...instance("Switch", {}), id: "i_2" }],
             margin: { left: "$spacing-4" },
           },
         ],
@@ -1209,6 +1213,31 @@ describe("a checkbox a page hides for the one it draws", () => {
     expect(layer(`<div>${hiddenBox()}${TRACK}</div>`)).not.toHaveProperty(
       "children.0.width"
     );
+  });
+
+  it("has the name it is given for screen readers", () => {
+    expect(
+      layer(`<div>${hiddenBox('aria-label="Weekly news"')}${TRACK}</div>`)
+    ).toMatchObject({
+      children: [{ component: "Switch", name: "Weekly news" }],
+    });
+  });
+
+  it("is as large as the box it fills, where its drawing is placed at that one's edges", () => {
+    const html = `<label style="position: relative; display: inline-block; width: 60px; height: 34px"><input type="checkbox" style="opacity: 0; width: 0; height: 0" checked><span style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #2b7fff"></span></label>`;
+    expect(JSON.stringify(paste(html).nodes)).toContain('"component":"Switch"');
+    expect(warned(html)).toEqual({ controlLook: 1 });
+  });
+
+  it("takes the tick placed over its box, beside the label for it", () => {
+    const html = `<div class="flex"><div class="relative">${hiddenBox('id="x" checked')}<span class="h-4 w-4 border"></span><svg class="absolute" viewBox="0 0 1 1"><path d="M0 0h1"></path></svg></div><label for="x">I accept</label></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        { children: [{ component: "Checkbox", props: { checked: true } }] },
+        { component: "Label" },
+      ],
+    });
+    expect(layer(html)).toHaveProperty("children.0.children.length", 1);
   });
 
   it("is each its own where several are drawn one after the other", () => {
@@ -1238,22 +1267,14 @@ describe("a checkbox a page hides for the one it draws", () => {
   });
 
   it("is not as wide as its drawing in the line of such words", () => {
-    expect(
-      layer(
-        `<label>${hiddenBox()}${TRACK} I accept the <a href="/terms">terms</a></label>`
-      )
-    ).toMatchObject({
-      children: [
-        { ...instance("Switch", {}), id: expect.any(String) },
-        { type: "text" },
-      ],
+    const row = layer(
+      `<label>${hiddenBox()}${TRACK} I accept the <a href="/terms">terms</a></label>`
+    );
+    expect(row).toMatchObject({
+      children: [{ component: "Switch" }, { type: "text" }],
       type: "row",
     });
-    expect(
-      layer(
-        `<label>${hiddenBox()}${TRACK} I accept the <a href="/terms">terms</a></label>`
-      )
-    ).not.toHaveProperty("children.0.width");
+    expect(row).not.toHaveProperty("children.0.width");
   });
 
   it("is not looked for in what is not shown, whose classes are not read", () => {
@@ -1320,6 +1341,18 @@ describe("a checkbox a page hides for the one it draws", () => {
       `<label>${hiddenBox()}<span class="h-4 w-4 border"><svg viewBox="0 0 1 1"></svg><svg viewBox="0 0 1 1"></svg></span> Weekly news</label>`,
     ],
     [
+      "a card's strip of colour",
+      `<label class="block border p-4">${hiddenBox()}<div class="h-24 w-48 bg-red-200"></div><p>Aurora</p><p>Soft reds</p></label>`,
+    ],
+    [
+      "a bar of how much is used beside it",
+      `<div>${hiddenBox()}<p>Storage</p><div class="h-2 w-64 bg-gray-200"><div class="h-2 w-24 bg-primary"></div></div></div>`,
+    ],
+    [
+      "two drawings for one that is see-through",
+      `<div><input type="checkbox" class="absolute opacity-0">${BOX}${TRACK}</div>`,
+    ],
+    [
       "a button for its drawing",
       `<label>${hiddenBox()}<button class="h-4 w-4 border"></button> Weekly news</label>`,
     ],
@@ -1346,7 +1379,6 @@ describe("a checkbox a page hides for the one it draws", () => {
 });
 
 const THUMB = `<span class="h-5 w-5 rounded-full bg-white"></span>`;
-const CHEVRON = `<svg viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>`;
 const PLANS = `<option value="a">Starter</option><option value="b">Pro</option>`;
 
 describe("a control a page draws and names by its role", () => {
@@ -1377,9 +1409,19 @@ describe("a control a page draws and names by its role", () => {
       { ...instance("Switch", {}), name: "Weekly news" },
     ],
     [
-      "one that is off with its group and has an error",
+      "one that is disabled and has an error",
       `<button role="switch" aria-disabled="true" aria-invalid="true" class="bg-primary"></button>`,
       instance("Switch", { disabled: true, invalid: true }),
+    ],
+    [
+      "one that is disabled with its fieldset",
+      `<fieldset disabled><button role="switch" class="bg-primary"></button></fieldset>`,
+      instance("Switch", { disabled: true }),
+    ],
+    [
+      "one whose words are a sign that is no tick",
+      `<button role="checkbox" class="border">★</button>`,
+      instance("Checkbox", { label: "★" }),
     ],
     [
       "one with the checkbox its form sends in it",
@@ -1419,10 +1461,73 @@ describe("a control a page draws and names by its role", () => {
     });
   });
 
+  it("has the checkbox in its place in turn, where all are sent after them", () => {
+    const html = `<div>${`<button role="switch" class="bg-primary"></button>`.repeat(2)}<input type="checkbox" aria-hidden="true" name="a"><input type="checkbox" aria-hidden="true" name="b"></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [{ props: { name: "a" } }, { props: { name: "b" } }],
+    });
+    expect(warned(html)).toEqual({ controlLook: 2 });
+  });
+
+  it("has the checkbox beside the box around it alone", () => {
+    const html = `<div><div><button role="switch" class="bg-primary"></button></div><input type="checkbox" aria-hidden="true" name="news"></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [{ children: [{ props: { name: "news" } }] }],
+    });
+    expect(warned(html)).toEqual({ controlLook: 1 });
+  });
+
+  it("leaves a checkbox beside it with a drawing of its own to that one", () => {
+    expect(
+      layer(
+        `<div><button role="switch" class="bg-primary"></button>${hiddenBox('name="news" checked')}${TRACK}</div>`
+      )
+    ).toMatchObject({
+      children: [
+        { component: "Switch", props: {} },
+        { component: "Switch", props: { checked: true, name: "news" } },
+      ],
+    });
+  });
+
+  it("says that its words lose their formatting", () => {
+    expect(
+      warned(`<div role="checkbox">I <b>accept</b> the terms</div>`)
+    ).toEqual({ inline: 1 });
+  });
+
   it.each([
+    [
+      "an alert dialog's words",
+      `<div role="alertdialog"><h2>Delete it?</h2><p>For good. <span role="checkbox">Do not ask</span></p><button>Cancel</button><button>Delete</button></div>`,
+      "Checkbox",
+    ],
+    [
+      "sections that open",
+      `<div><details><summary>One</summary><div role="checkbox">Do not ask</div></details><details><summary>Two</summary><p>Words</p></details></div>`,
+      "Checkbox",
+    ],
+    [
+      "what opens a section",
+      `<details><summary>Alerts <span role="switch" class="h-6 w-11 bg-primary"></span></summary><p>Words</p></details>`,
+      "Switch",
+    ],
+  ])("is not lost in %s", (_, html, component) => {
+    expect(JSON.stringify(paste(html).nodes)).toContain(
+      `"component":"${component}"`
+    );
+  });
+
+  it.each([
+    ["an icon before its words", `${ICON} Favourites`],
+    ["an icon after its words", `<span>Email</span>${ICON}`],
+    [
+      "a tick and a colour",
+      `${BOX}<span class="h-4 w-4 bg-primary"></span>Red`,
+    ],
     ["a second line", "<p>Weekly news</p><p>Every Monday</p>"],
     ["an image", `<img src="https://example.com/a.png"> Weekly news`],
-    ["two pictures", `${CHEVRON}${CHEVRON} Weekly news`],
+    ["two pictures", `${ICON}${ICON} Weekly news`],
     ["a link", `I accept the <a href="/terms">terms</a>`],
     ["a field", `Other <input type="week">`],
   ])("stays its boxes with %s", (_, inside) => {
@@ -1430,25 +1535,26 @@ describe("a control a page draws and names by its role", () => {
     expect(JSON.stringify(paste(html).nodes)).not.toMatch(CONTROL_RE);
   });
 
-  it("stays a button for one with another role, or none", () => {
-    for (const html of [
+  it.each([
+    [
+      "no role",
       `<button aria-checked="true" class="h-6 w-11 bg-primary">On</button>`,
-      `<button role="tab" class="border">Plans</button>`,
-    ]) {
-      expect(JSON.stringify(paste(html).nodes)).not.toMatch(CONTROL_RE);
-      expect(warned(html)).toEqual({ button: 1 });
-    }
+    ],
+    ["another role", `<button role="tab" class="border">Plans</button>`],
+  ])("stays a button with %s", (_, html) => {
+    expect(JSON.stringify(paste(html).nodes)).not.toMatch(CONTROL_RE);
+    expect(warned(html)).toEqual({ button: 1 });
   });
 
   it.each([
     [
       "the option it shows as the one chosen",
-      `<button role="combobox" class="w-40 border">Pro ${CHEVRON}</button><select aria-hidden="true" name="plan">${PLANS}</select>`,
+      `<button role="combobox" class="w-40 border">Pro ${ICON}</button><select aria-hidden="true" name="plan">${PLANS}</select>`,
       { items: ["Starter", "Pro"], name: "plan", value: "Pro" },
     ],
     [
       "the value its select has",
-      `<button role="combobox" class="w-40 border">${CHEVRON}</button><select class="sr-only"><option>Starter</option><option selected>Pro</option></select>`,
+      `<button role="combobox" class="w-40 border">${ICON}</button><select class="sr-only"><option>Starter</option><option selected>Pro</option></select>`,
       { items: ["Starter", "Pro"], value: "Pro" },
     ],
     [
@@ -1481,7 +1587,7 @@ describe("a control a page draws and names by its role", () => {
     ["no select", `<button role="combobox">Pro</button>`, undefined],
     [
       "a select that is shown",
-      `<button role="combobox">Pro</button><select multiple><option>Pro</option></select>`,
+      `<button role="combobox">Team</button><select><option>Starter</option></select>`,
       undefined,
     ],
     [
@@ -1491,13 +1597,18 @@ describe("a control a page draws and names by its role", () => {
     ],
     [
       "an icon before its words",
-      `<button role="combobox">${CHEVRON} Pro</button><select aria-hidden="true"><option>Pro</option></select>`,
+      `<button role="combobox">${ICON} Pro</button><select aria-hidden="true"><option>Pro</option></select>`,
       1,
     ],
   ])("is no Select with %s", (_, html, form) => {
-    expect(JSON.stringify(paste(`<div>${html}</div>`).nodes)).not.toContain(
-      '"Select"'
-    );
+    expect(paste(`<div>${html}</div>`).nodes).toMatchObject([
+      {
+        children: expect.arrayContaining([
+          expect.not.objectContaining({ type: "instance" }),
+        ]),
+      },
+    ]);
+    expect(warned(`<div>${html}</div>`)).toMatchObject({ button: 1 });
     expect(warned(`<div>${html}</div>`).form).toBe(form);
   });
 
@@ -1552,6 +1663,11 @@ describe("the radios of a question that a page draws", () => {
       },
     ],
     [
+      "with the chosen one's dot filled",
+      `<div>${dotted("Starter", "checked", "h-4 w-4 bg-primary")}${dotted("Pro")}</div>`,
+      { items: ["Starter", "Pro"], name: "plan", value: "Starter" },
+    ],
+    [
       "by their role",
       `<div role="radiogroup"><button role="radio" aria-checked="false">Starter</button><button role="radio" aria-checked="true">Pro</button></div>`,
       { items: ["Starter", "Pro"], value: "Pro" },
@@ -1601,13 +1717,28 @@ describe("the radios of a question that a page draws", () => {
     ],
     [
       "cards with a picture",
-      `<div>${dotted(`Starter ${CHEVRON}`)}${dotted(`Pro ${CHEVRON}`)}</div>`,
+      `<div>${dotted(`Starter ${ICON}`)}${dotted(`Pro ${ICON}`)}</div>`,
       2,
     ],
     [
       "colours to choose from",
       `<div>${dotted("Red", "checked", "h-8 w-8 bg-red-500")}${dotted("Blue", "", "h-8 w-8 bg-blue-500")}${dotted("Lime", "", "h-8 w-8 bg-lime-500")}</div>`,
       3,
+    ],
+    [
+      "one of two colours, the other chosen",
+      `<div>${dotted("Red", "checked", "h-6 w-6 bg-red-500")}${dotted("Blue", "", "h-6 w-6 bg-blue-500")}</div>`,
+      2,
+    ],
+    [
+      "colours by their role",
+      `<div role="radiogroup">${["red", "blue", "lime"].map((color) => `<div role="radio" class="flex border"><span class="h-8 w-8 bg-${color}-500"></span>${color}</div>`).join("")}</div>`,
+      undefined,
+    ],
+    [
+      "icons by their role",
+      `<div role="radiogroup"><button role="radio" class="border">${ICON} Light</button><button role="radio" class="border">${ICON} Dark</button></div>`,
+      undefined,
     ],
     [
       "two drawings for one",
