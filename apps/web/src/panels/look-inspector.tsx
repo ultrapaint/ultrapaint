@@ -12,7 +12,10 @@
  */
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
+import {
+  applicationFileOf,
+  type ComponentMeta,
+} from "@ultrapaint/contracts/catalogue";
 import {
   COMPONENT_STATES,
   type ComponentState,
@@ -711,13 +714,12 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
 };
 
 const COLOR_PREFIX = /^color-/;
-const CAPITAL = /(?<!^)([A-Z])/g;
 
 /** A colour variable's name as its row's label: `button-outline-fill-hover` is "Outline fill hover". */
 export const variableLabel = (variable: string, component: string) => {
-  const prefix = component.replace(CAPITAL, "-$1").toLowerCase();
-  const rest = variable.startsWith(`${prefix}-`)
-    ? variable.slice(prefix.length + 1)
+  const prefix = `${applicationFileOf(component)}-`;
+  const rest = variable.startsWith(prefix)
+    ? variable.slice(prefix.length)
     : variable;
   const words = rest.replaceAll("-", " ");
   return `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;

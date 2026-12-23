@@ -206,6 +206,7 @@ describe("a colour variable's label", () => {
     expect(variableLabel("radio-group-border-checked", "RadioGroup")).toBe(
       "Border checked"
     );
+    expect(variableLabel("otp-input-border", "OTPInput")).toBe("Border");
     expect(variableLabel("button-outline-fill-hover", "Button")).toBe(
       "Outline fill hover"
     );

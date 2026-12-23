@@ -91,16 +91,25 @@ export const metaOf = (
     (c) => c.name === instance.component && c.importFrom === instance.from
   );
 
+const UPPER_RE = /([a-z0-9])([A-Z])/g;
 /** Where a word of a component's name starts, after an acronym too: `OTPInput` is OTP and Input. */
 const WORD_START_RE = /([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/g;
 
 /**
- * The file the application keeps its own component for a component in (ADR 0015), by name in
- * its components directory: `order-summary` for OrderSummary, `otp-input` for OTPInput, a system component's under `ui/`
- * (`ui/dialog`). The starter application is written with it and the Code tab imports from it.
+ * The file the application keeps its own component for a system component in (ADR 0015), by name
+ * under its components directory's `ui/`: `radio-group` for RadioGroup, `otp-input` for OTPInput.
+ * The starter application is written with it and the Code tab imports from it.
  */
 export const applicationFileOf = (component: string) =>
   component.replace(WORD_START_RE, "$1$3-$2$4").toLowerCase();
+
+/**
+ * The file the application keeps an app component in, by name in its components directory:
+ * `order-summary` for OrderSummary. An acronym is not a word of its own here, `faqsection` for
+ * FAQSection, as in the applications that have one already.
+ */
+export const appComponentFileOf = (component: string) =>
+  component.replace(UPPER_RE, "$1-$2").toLowerCase();
 
 /**
  * The name the application gives a component, or one of its parts that holds nodes (ADR 0015):
