@@ -234,9 +234,25 @@ const withSaving = (canvas: string, layout: CanvasLayout): CanvasLayout =>
   savesOf(canvas).reduce((shown, save) => save.over(shown), layout);
 
 /**
+ * Reads `canvas` again once the server turned a save of it away. A failure of its own is not told:
+ * the save's was, and the canvas stays drawn from what is known of it until the next push.
+ */
+const readAfterRefusal = async (canvas: string) => {
+  if (useEditor.getState().canvas !== canvas) {
+    return;
+  }
+  try {
+    await layoutData.read();
+  } catch {
+    // Told once, as the save's.
+  }
+};
+
+/**
  * Sends a change of the canvas's layout, which the editor's shows at once and keeps over a layout
  * pushed before the server answers. One the server turns away is reported, and the canvas drawn
- * as it is saved.
+ * as it is saved: at once from what is known of it, then as the server reads it again, which may
+ * have what no push has told yet.
  */
 const sendLayout = (
   canvas: string,
@@ -261,9 +277,10 @@ const sendLayout = (
     canvas,
     done: request().then(
       () => settled(true),
-      (error: unknown) => {
+      async (error: unknown) => {
         settled(false);
         reportError(error);
+        await readAfterRefusal(canvas);
       }
     ),
     over,

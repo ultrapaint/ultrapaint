@@ -23,7 +23,7 @@ import {
 } from "./page-layout.ts";
 import { useProject } from "./project.ts";
 import { selectMany } from "./selection.ts";
-import { followServer } from "./server-data.ts";
+import { caughtUp, followServer } from "./server-data.ts";
 
 vi.mock(
   "./connection.ts",
@@ -475,8 +475,9 @@ describe("saving the layout", () => {
   let answers: (() => void)[] = [];
   let stop: () => void = () => undefined;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     answers = [];
+    fakeApi.respond("canvas.get", () => saved);
     fakeApi.respond(
       "canvas.set",
       () =>
@@ -485,6 +486,7 @@ describe("saving the layout", () => {
         })
     );
     stop = followServer({ report: () => undefined });
+    await caughtUp();
     applyLayout("main", saved);
   });
 
@@ -625,7 +627,10 @@ describe("saving the layout", () => {
     expect(frameOf(pricing.id)).toMatchObject({ x: 3000 });
   });
 
-  it("draws the pages where they are saved when their saves are refused, a push meanwhile kept", async () => {
+  it("draws the pages where they are saved when their saves are refused, a push meanwhile kept, though the file cannot be read again", async () => {
+    fakeApi.respond("canvas.get", () =>
+      Promise.reject(new RequestError("conflict", "The file is half merged"))
+    );
     const refusals: (() => void)[] = [];
     fakeApi.respond(
       "canvas.set",
