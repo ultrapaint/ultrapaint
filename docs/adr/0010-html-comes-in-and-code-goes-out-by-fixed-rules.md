@@ -25,7 +25,7 @@ JSX makes no layers (`isJsx`): its expressions and components would need rules o
 
 Where an element says which control it is, and so how it behaves, it becomes that system component
 (ADR 0015): a form control or a measure (`controls.ts`, `radios.ts`), one the page draws itself
-(`drawn-controls.ts`), a menu or a bar (`navigation.ts`), an alert
+(`drawn-controls.ts`, `drawn-pairs.ts`), a menu or a bar (`navigation.ts`), an alert
 dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 
 | Markup | System component |
@@ -92,7 +92,20 @@ element that holds both, that has a width, a height and a fill or a border, and 
 field, link or image; one `svg` in it, or placed over it and no larger, is its tick, but alone in a
 box as long as a track it is a picture. It is at most 48 pixels tall and four times as wide:
 anything larger is a picture or a bar. One placed at the four edges of the box around it is as large
-as that one. A drawing is of the control in the innermost element that holds both, and several in
+as that one.
+
+Two boxes next to each other are one drawing where one is placed over the other. The wider is the
+**base**; the narrower, placed (`absolute`) and at most 48 pixels tall, is its **mark**, as a thumb
+is over its track and a dot over its ring. It is over the base where its centre is: a thumb is often
+taller than its track, so the edges do not tell. Its place is read from the left and the top. Where
+no style says it so, or what is around the base leaves that one's own place unknown, the two are one
+drawing only where nothing else shows in the element with them. A mark is a plain box: with words, a
+field, a link or a picture in it, or with a third box, all of them stay boxes. The base alone gives
+the shape. The mark comes in with it, and where it is drawn says nothing of the state, which is the
+hidden control's. Two boxes only side by side are two drawings, since taking any two would make a
+control of a box and the swatch beside it.
+
+A drawing is of the control in the innermost element that holds both, and several in
 one element are each of the control next to it, where the two come in turn. A drawn control stands where its drawing does, its props
 read from the hidden one by the same rows as a shown one's, its label the words around it; the
 drawing's own look is left out and warned, as any control's is, and so is its width for a Checkbox

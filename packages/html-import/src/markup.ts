@@ -14,10 +14,20 @@ export interface Control {
   readonly props: Readonly<Record<string, JsonValue>>;
 }
 
+/** A place across and down, or a room on the left and the top, in pixels. */
+export interface Offsets<T = number> {
+  readonly x: T;
+  readonly y: T;
+}
+
 /** What an element's style says of it, as the import reads it. */
 export interface Drawn {
+  /** Whether what is placed in it is placed from its own edges. */
+  readonly anchors: (element: Element) => boolean;
   /** Whether it lays its children out as items, each apart from the words beside it. */
   readonly apart: (element: Element) => boolean;
+  /** Whether what it holds begins at its left and at its top, not centred or from the other side. */
+  readonly begins: (element: Element) => Offsets<boolean>;
   /** The way a flex container lays its children out; null for any other box. */
   readonly direction: (element: Element) => "row" | "column" | null;
   /** What it is filled with, as its style writes it. */
@@ -30,16 +40,21 @@ export interface Drawn {
   readonly formats: (element: Element) => boolean;
   /** Whether it has a line around it. */
   readonly lined: (element: Element) => boolean;
+  /** The room it leaves on its left and above it; null where that is no length. */
+  readonly margin: (element: Element) => Offsets<number | null>;
+  /** The room it leaves on the left and at the top of what it holds; null where that is no length. */
+  readonly padding: (element: Element) => Offsets<number | null>;
   /** Whether it has a line or a fill of its own. */
   readonly painted: (element: Element) => boolean;
   /** Whether a picture is behind what it holds. */
   readonly pictured: (element: Element) => boolean;
   /** Whether it is positioned out of the flow. */
   readonly placed: (element: Element) => boolean;
-  /** Where one out of the flow is drawn, in pixels; null where that is not from the left and the top. */
-  readonly placedAt: (
-    element: Element
-  ) => { readonly x: number; readonly y: number } | null;
+  /**
+   * Where one out of the flow is drawn, in pixels from the left and the top; undefined where no
+   * style says it, and null where it is said in another way.
+   */
+  readonly placedAt: (element: Element) => Offsets<number | null | undefined>;
   /** Whether it lays its children out from the last to the first. */
   readonly reversed: (element: Element) => boolean;
   /** Whether it shows anything, whatever is around it. */
@@ -74,8 +89,6 @@ const SAYS_RE = /[\p{L}\p{N}]/u;
 export const MARK_RE = /^[^\p{L}\p{N}\p{Emoji_Presentation}]\uFE0F?$/u;
 const SPACE_RE = /\s+/g;
 const SPACES_RE = /\s+/;
-/** What ends or escapes a string in a selector. */
-const QUOTED_RE = /["\\]/g;
 export const LETTER_RE = /\p{L}/u;
 /** What is pressed: a link or a button. */
 export const PRESSED = "a, button, [role=button]";
@@ -188,10 +201,9 @@ export const isIcon = (svg: Element, around: Element) => {
 
 /** What each id an attribute of another names is of, in the same markup. */
 const ofIdsIn = (element: Element, name: string): (Element | undefined)[] => {
-  const known = [...element.ownerDocument.querySelectorAll("[id]")];
-  return (attribute(element, name)?.split(SPACES_RE) ?? []).map((id) =>
-    known.find((other) => other.id === id)
-  );
+  const ids = attribute(element, name)?.split(SPACES_RE);
+  const known = ids && [...element.ownerDocument.querySelectorAll("[id]")];
+  return ids?.map((id) => known?.find((other) => other.id === id)) ?? [];
 };
 
 /** The element an attribute of another names first by its id. */
@@ -222,8 +234,8 @@ export const labelsOf = (field: Element): Element[] => {
   return [
     ...(field.id === ""
       ? []
-      : field.ownerDocument.querySelectorAll(
-          `label[for="${field.id.replace(QUOTED_RE, "\\$&")}"]`
+      : [...field.ownerDocument.getElementsByTagName("label")].filter(
+          (label) => label.getAttribute("for") === field.id
         )),
     ...(around ? [around] : []),
   ];

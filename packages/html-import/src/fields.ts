@@ -23,6 +23,7 @@ import { borderOfSides, CSS_SIDE } from "@ultrapaint/design-document/border";
 import { JUSTIFY } from "@ultrapaint/design-document/css";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 import { type ElementStyle, isUnset } from "./element-style.ts";
+import type { Offsets } from "./markup.ts";
 import type { Values } from "./values.ts";
 import type { Warn } from "./warnings.ts";
 
@@ -371,8 +372,13 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
-  /** Where a style places a box, in pixels from the left and the top; null for one placed from elsewhere. */
-  const placedAt = (style: ElementStyle): { x: number; y: number } | null => {
+  /**
+   * Where a style places a box, in pixels from the left and the top: undefined for a side no style
+   * says, and null for one said from the other side or in no length.
+   */
+  const placedAt = (
+    style: ElementStyle
+  ): Offsets<number | null | undefined> => {
     const from = (
       near: DeclaredValue | undefined,
       far: DeclaredValue | undefined
@@ -382,11 +388,28 @@ export const makeFields = (
       if (near !== undefined && isSaid(near)) {
         return pxOf(near);
       }
-      return isSaid(far) ? null : 0;
+      return isSaid(far) ? null : undefined;
     };
-    const x = from(style.left, style.right);
-    const y = from(style.top, style.bottom);
-    return x === null || y === null ? null : { x, y };
+    return {
+      x: from(style.left, style.right),
+      y: from(style.top, style.bottom),
+    };
+  };
+
+  /**
+   * The room a style leaves on the left and at the top, in pixels: around a box, or in it. Null
+   * for one that is no length, as `auto` is.
+   */
+  const roomOf = (
+    style: ElementStyle,
+    name: "margin" | "padding"
+  ): Offsets<number | null> => {
+    const lengthOf = (value: DeclaredValue | undefined) =>
+      value === undefined ? 0 : pxOf(value);
+    return {
+      x: lengthOf(style[`${name}Left`]),
+      y: lengthOf(style[`${name}Top`]),
+    };
   };
 
   /**
@@ -418,5 +441,5 @@ export const makeFields = (
     return width === null || height === null ? null : { height, width };
   };
 
-  return { box, drawnSize, placedAt, position, stack, text };
+  return { box, drawnSize, placedAt, position, roomOf, stack, text };
 };

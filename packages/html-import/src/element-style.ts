@@ -255,6 +255,51 @@ export const isBlock = (style: ElementStyle) =>
 export const isAbsolute = (style: ElementStyle) =>
   style.position === "absolute" || style.position === "fixed";
 
+/** Whether what is placed in it is placed from its edges, as its own position says. */
+export const isPositioned = (style: ElementStyle) =>
+  style.position !== undefined && style.position !== "static";
+
+/** Where a container puts its items when it puts them at its start, or spreads them from there. */
+const AT_START = new Set([
+  "baseline",
+  "flex-start",
+  "left",
+  "normal",
+  "space-between",
+  "start",
+  "stretch",
+]);
+
+/** Whether what a container holds begins at its left and at its top, as its own style says. */
+export const beginsAt = (
+  style: ElementStyle
+): { readonly x: boolean; readonly y: boolean } => {
+  const isAtStart = (...names: string[]) =>
+    names.every(
+      (name) => style[name] === undefined || AT_START.has(String(style[name]))
+    );
+  if (isGrid(style)) {
+    return {
+      x: isAtStart(
+        "justifyContent",
+        "justifyItems",
+        "placeContent",
+        "placeItems"
+      ),
+      y: isAtStart("alignContent", "alignItems", "placeContent", "placeItems"),
+    };
+  }
+  if (!isFlex(style)) {
+    return { x: isAtStart("textAlign"), y: true };
+  }
+  const direction = String(style.flexDirection ?? "row");
+  const along = isAtStart("justifyContent") && !direction.endsWith("-reverse");
+  const across = isAtStart("alignItems");
+  return direction.startsWith("column")
+    ? { x: across, y: along }
+    : { x: along, y: across };
+};
+
 /** Whether a value sets nothing: none, `0`, `auto`. */
 export const isUnset = (value: DeclaredValue | undefined) =>
   value === undefined ||
