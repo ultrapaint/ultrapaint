@@ -351,7 +351,7 @@ const PageChangeCode = ({
     const url = linkTargetOf(node.link);
     return write(change, {
       // A URL is gone to as written, its parameters with it; a page's file by the page's URL.
-      href: url?.kind === "url" ? url.route : (to.route ?? node.link),
+      href: url?.kind === "url" ? node.link : (to.route ?? node.link),
       page: from.name,
       pressed: nodeLabel(node),
       shared,

@@ -12,7 +12,7 @@
  * A page named by its file is the link the editor writes: it outlives a change of URL, and it
  * reaches a page that has none. A URL is still the way to pass parameters.
  */
-import { matchRoute, normaliseRoute } from "./route.ts";
+import { matchRoute, normaliseRoute, pathOfAddress } from "./route.ts";
 
 export const BACK_LINK = "back";
 
@@ -35,7 +35,9 @@ export const linkTargetOf = (link: string): LinkTarget | null => {
     return { kind: "external", url: trimmed };
   }
   if (trimmed.startsWith("/")) {
-    return { kind: "url", route: normaliseRoute(trimmed) };
+    // A query and a place are the page's to read: the page is found by the path before them.
+    const path = pathOfAddress(trimmed) ?? trimmed;
+    return { kind: "url", route: normaliseRoute(path) };
   }
   if (PAGE_FILE_RE.test(trimmed)) {
     return { kind: "page", path: trimmed };

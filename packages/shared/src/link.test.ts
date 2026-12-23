@@ -34,6 +34,14 @@ describe("links", () => {
     expect(pageOfLink(pages, "back")).toBeNull();
   });
 
+  it("lead to the page of their path, a query and a place aside", () => {
+    expect(pageOfLink(pages, "/#prices")?.path).toBe("index.page.json");
+    expect(linkTargetOf("/invoices/42?tab=paid#total")).toEqual({
+      kind: "url",
+      route: "/invoices/42",
+    });
+  });
+
   it("are broken when the page is not there", () => {
     expect(isBrokenLink(pages, "gone.page.json")).toBe(true);
     expect(isBrokenLink(pages, "/nowhere")).toBe(true);
