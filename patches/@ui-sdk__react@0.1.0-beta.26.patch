@@ -2,6 +2,7 @@
 # where it renders, and is placed beside its anchor when it has a `boundary`. `boundary`, which
 # `position()` takes too: what a popup stays inside instead of the viewport, an element or a function
 # that returns a rect.
+# Passes the navigation menu's `hears` on, which the other popups' roots do by themselves.
 # Where none is given, nothing changes. Remove this patch, and the one of `@ui-sdk/core`, once
 # ui-sdk ships them (ADR 0015).
 diff --git a/dist/autocomplete.js b/dist/autocomplete.js
@@ -146,10 +147,26 @@ index 5562be6367a5ec025f2be9ef3309417a84dc733f..aeb93c6a715e01666829b437fa68056e
    const nested = menu.state.nested;
    const viewport = useSheetViewport(menu, render);
 diff --git a/dist/navigation-menu.js b/dist/navigation-menu.js
-index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa352933f0dc 100644
+index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..9b936925aff3d7e37ca5c814d2f838a029f3aefe 100644
 --- a/dist/navigation-menu.js
 +++ b/dist/navigation-menu.js
-@@ -101,6 +101,8 @@ function NavigationMenuContent({
+@@ -51,6 +51,7 @@ function NavigationMenu({
+   controller,
+   debug,
+   container,
++  hears,
+   ...props
+ }) {
+   const parentMenu = useNearest(navigationMenu);
+@@ -67,6 +68,7 @@ function NavigationMenu({
+     orientation,
+     controller,
+     debug,
++    hears,
+     parent: parentMenu && parentItem !== null ? { api: parentMenu.api, item: parentItem } : void 0
+   };
+   const menu = usePrimitive(navigationMenu, options);
+@@ -101,6 +103,8 @@ function NavigationMenuContent({
    keepMounted,
    hiddenUntilFound,
    container,
@@ -158,7 +175,7 @@ index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa35
    render,
    ...props
  }) {
-@@ -116,7 +118,9 @@ function NavigationMenuContent({
+@@ -116,7 +120,9 @@ function NavigationMenuContent({
      arrowPadding,
      anchor,
      keepMounted,
@@ -169,7 +186,7 @@ index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa35
    };
    const element = usePart(menu, "content", content, { ...props, render });
    if (!element) {
-@@ -139,6 +143,8 @@ function NavigationMenuViewport({
+@@ -139,6 +145,8 @@ function NavigationMenuViewport({
    arrowPadding,
    anchor,
    container,
@@ -178,7 +195,7 @@ index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa35
    ...props
  }) {
    const target = usePopupContainer(useOwnContainer(container, ContainerContext));
-@@ -149,7 +155,9 @@ function NavigationMenuViewport({
+@@ -149,7 +157,9 @@ function NavigationMenuViewport({
      alignOffset,
      collisionPadding,
      arrowPadding,
@@ -190,7 +207,7 @@ index 55f7e432f59a29ff58606788ba2bf48d72c7d3a9..873ac7eb6db00d3f53e67c4fd22daa35
    const element = usePart(navigationMenu, "viewport", viewport, props);
    return element && renderPopup(element, target);
 diff --git a/dist/popover.js b/dist/popover.js
-index 8ead1001ffa1e83245ef455ba0cde20675ec3255..dd9d118625fb183cfbbd0cb1e1535a22307db513 100644
+index 8ead1001ffa1e83245ef455ba0cde20675ec3255..d341a6bc2a75def5b85a7c8df87a562ad00562a2 100644
 --- a/dist/popover.js
 +++ b/dist/popover.js
 @@ -85,6 +85,7 @@ function PopoverContent({
