@@ -18,6 +18,7 @@ import { frameRefOf } from "../state/frame-ref.ts";
 import { useHeldSizes } from "../state/node-sizing.ts";
 import { allFrames, onPageCanvas } from "../state/surface.ts";
 import { useVariations } from "../state/variations.ts";
+import { roundEdges } from "./boxes.ts";
 import type { Corner } from "./frame.tsx";
 import {
   type Carried,
@@ -261,7 +262,7 @@ const sizingOf = (sized: Sized): Sizing | null => {
     const box = allFrames()[frame];
     return box && !isFrameLocked(frame)
       ? {
-          box: roundBox(box),
+          box: roundEdges(box),
           carry: () => carryNode(frame, ref.node),
           least: NODE_LEAST,
           name,
@@ -274,7 +275,7 @@ const sizingOf = (sized: Sized): Sizing | null => {
   }
   const { height, width, x, y } = start;
   return {
-    box: roundBox({ height, width, x, y }),
+    box: roundEdges({ height, width, x, y }),
     carry: () => {
       const carried = carryFrame(frame, start);
       return {
