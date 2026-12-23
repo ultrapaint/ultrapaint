@@ -496,6 +496,14 @@ describe("a frame gesture", () => {
       expect(told.mock.calls).toEqual([["The file changed"]]);
     });
 
+    it("holds a node at its place alone, so it is drawn at the size and breakpoint it was", () => {
+      beginFrameGesture(press(0, 0), about.id, "move");
+      fire("pointermove", 50, 30);
+      expect(drawn().node).toEqual({ x: 150, y: 130 });
+      fire("pointerup", 50, 30);
+      expect(drawn().node).toEqual({ x: 150, y: 130 });
+    });
+
     it("sends nothing when the drag ends where it began", async () => {
       beginFrameGesture(press(0, 0), about.id, "move");
       fire("pointermove", 50, 30);
