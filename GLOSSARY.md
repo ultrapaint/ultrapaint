@@ -326,7 +326,7 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **HTML import**: pasted markup made layers by fixed rules (html-import's `convertHtml`, ADR
   0010). An element's **element style** is its inline style over its classes, as the class
   reader reads them, folded so each field has one property. The rules make rows, columns, groups, texts,
-  images and, for the form controls HTML names, system components of it, write each value with a token as that token, and count by kind what they cannot
+  images and, for the form controls, dialogs, menus and bars HTML names, system components of it, write each value with a token as that token, and count by kind what they cannot
   carry, its **warnings**. The editor's paste reads the clipboard for it in the web's
   `paste-markup`: its own nodes first, image files left to the canvas, then `text/plain` that is
   markup, then `text/html`. _Avoid_: HTML parser, converter.
@@ -864,7 +864,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
   is one of the two origins (`InstanceFrom`), and a page that names anything else does not read. Its
   entry in the catalogue's source (`SYSTEM_COMPONENTS`) says its props, variant axes, parts (`data-slot`, the optional ones a look
-  may leave out), slots and **interaction states** (hover, focus, disabled…; hover and press shown on every part, or, for a bar of menus, on the part under the pointer: `pointedByPart`), and its **family** (`fields`, `choices`, `pickers`…) the directory its catalogue entry, view, look and starter component are written in. Its **look** is its file: style fields per part at its
+  may leave out), slots and **interaction states** (hover, focus, disabled…; hover and press shown on every part, or, for a bar or a row of parts, on the part under the pointer: `pointedByPart`), and its **family** (`fields`, `choices`, `pickers`…) the directory its catalogue entry, view, look and starter component are written in. Its **look** is its file: style fields per part at its
   base, in each variant, in each state and in a **state in a variant** (`variantStates`, ADR
   0015: an outline button's hover), the more specific winning and disabled over the other
   states, layout per part, content for a slot given nothing, the

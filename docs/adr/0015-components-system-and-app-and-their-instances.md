@@ -8,7 +8,7 @@ design never needs the repository's code to be drawn.
 ## The canvas draws the editor's own system components, never the repository's
 
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
-Menu, Dialog, Toast and the rest) are built on ui-sdk and run by the editor's own React in every
+Menu, NavigationMenu, Command, Pagination, Toolbar, Dialog, Drawer, Toast and the rest) are built on ui-sdk and run by the editor's own React in every
 frame. Their catalogue (`catalogue.ts`, no React) gives each one's props, variant axes, parts by
 `data-slot`, slots and the states a look can be given for. An instance names one with
 `from: "@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other origin
@@ -52,9 +52,9 @@ looks are written against those names.
 Every list prop is typed, read and written the same way, a Menubar's menus as a Select's options: a
 label that ends in a colon (`File:`) is a heading, which starts a menu, a panel or a group, and `-`
 is a separator, a line between its neighbours; in a NavigationMenu, whose panels have no lines, it
-ends the panel, and what follows are the bar's own links. An item with a shortcut or a link is
-`{ label, shortcut }` or `{ label, href }`, which the inspector's field of labels keeps as its labels
-are typed. Rejected: items within items, which that field could not show.
+ends the panel, and what follows are the bar's own links. An item with a shortcut, a link or a line
+under it is `{ label, shortcut }`, `{ label, href }` or `{ label, description }`, which the
+inspector's field of labels keeps as its labels are typed. Rejected: items within items, which that field could not show.
 
 ## A component is one file in `components/`, of one of two origins
 
@@ -73,7 +73,7 @@ A system component's file styles its parts (`root` or a `data-slot`) at its base
 member and per state, with layout per part, `content` drawn in a slot an instance leaves empty,
 optional parts left out (`hidden`, only parts the catalogue marks optional), and an `item`
 template where it lists items (Select, Combobox, Autocomplete, Listbox, Menu, Menubar,
-NavigationMenu, Command, TriggerMenu), and the role each of its colour variables points at (`colors`,
+NavigationMenu, Command, TriggerMenu, Toolbar), and the role each of its colour variables points at (`colors`,
 ADR 0013). `lookCss` writes it unlayered over the default layer, so it wins over the defaults
 without `!important`; a portalled part is found through `data-ed-p`. What a
 look cannot say (positioning, animations, a focus outline) stays written by hand in its family's
@@ -93,7 +93,8 @@ more specific wins: a member's state over the state, the state over the member, 
 the base; disabled wins over every other state, and hover and pressed show only on a component
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: a
-Menubar, a NavigationMenu) shows only the part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts because a part
+Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar) shows only the part under the
+pointer. `variantStates` sits beside `states` rather than inside a member's parts because a part
 named `states` and a state's record would share one record that neither the schema nor its type
 can tell apart. A field's value may be any CSS over the tokens' variables (a `color-mix()`).
 
