@@ -7,9 +7,9 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
   ([ADR 0015](../adr/0015-components-system-and-app-and-their-instances.md)): Button, Badge, Spinner, Avatar, Card,
   Separator, Label, Field, Input, NumberInput, PasswordInput, OTPInput, FileInput, Textarea,
   Checkbox, Switch, RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select,
-  Combobox, Autocomplete, Listbox, ColorPicker, Calendar, DateInput, DatePicker, TimeInput, Menu,
-  Menubar, NavigationMenu, Pagination, Stepper, Toolbar, Command, TriggerMenu, Accordion, Collapsible, Progress, Meter, Carousel,
-  ScrollArea, Resizable, Timeline, Tree, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
+  Combobox, Autocomplete, Listbox, ColorPicker, Calendar, DateInput, DatePicker, TimeInput,
+  TokenInput, Menu, Menubar, NavigationMenu, Pagination, Stepper, Toolbar, Command, TriggerMenu,
+  Accordion, Collapsible, Progress, Meter, Carousel, ImageCropper, ScrollArea, Resizable, Timeline, Tree, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
   file, color, date, time or range input in HTML you paste on the canvas comes in as one of these, as a label, a
   list of suggestions and a select of several do, and as an alert dialog, a menu bar, a toolbar, a
   numbered pagination, a site menu whose lists open, a section that opens and closes (`<details>`),
@@ -49,7 +49,9 @@ header, content and footer — with what fills each and a **+** that adds a text
 or a button to it; Layers shows the slot each child fills. Each child of a Carousel is a slide, and
 a Resizable has a slot for each of its two panels. A Calendar and the date fields draw the dates
 their props give and never today's own: type one as `2027-01-14`, a month as `2027-01`, and a
-language as `de-DE`, which also sets the first day of the week; `today` marks a day. A row in a dialog's footer, aligned
+language as `de-DE`, which also sets the first day of the week; `today` marks a day. A TokenInput's
+value is its text, a token in it written `[@Ada Lovelace](person:ada)`: its label, its kind and what
+it stands for. An ImageCropper starts from the crop its `aspectRatio` gives (`1` is a square). A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
 
 Each frame is a page of its own: a select opens inside it, a dialog's backdrop covers it alone,

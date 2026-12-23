@@ -40,9 +40,10 @@ pointer, the editor with it. The application's is ui-sdk's own.
 
 `inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
 `patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. The first
-also has a Drawer and a Carousel dragged on a zoomed canvas follow the pointer, a NavigationMenu find
-the focus inside a frame, so the arrows go on into its panels, and a Resizable find its handle under
-the pointer there, which the page sees only on the frame. They go once ui-sdk does all of it. Rejected: a
+also has a Drawer, a Carousel and an ImageCropper dragged on a zoomed canvas follow the pointer, a
+NavigationMenu find the focus inside a frame, so the arrows go on into its panels, a Resizable find
+its handle under the pointer there, and a TokenInput its caret, all of which the page sees only on
+the frame. They go once ui-sdk does all of it. Rejected: a
 build of the popups of our own, which would lose ui-sdk's focus and keyboard behaviour, the reason
 for using it.
 
@@ -62,6 +63,16 @@ A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
 holds no `/`. Rejected: items within items, which the inspector's field could not show.
+
+A TokenInput's value is one text, its tokens written in it as ui-sdk writes them:
+`[@Ada Lovelace](person:ada)`, the label, the kind and what it stands for. So the inspector edits it
+in a field and an agent writes it in one prop. The list a typed `@` opens is the application's: what
+it offers is its data. Rejected: a list of parts, some text and some tokens, which no field of the
+inspector shows.
+
+An ImageCropper keeps no crop in the design: it starts from the one its `aspectRatio` gives, and what
+is cropped while it is tried is gone after. With no `src` it draws a grey picture of its own, so that
+there is something to crop, and its HTML names none.
 
 ## A date is drawn from the design, never from the clock
 
@@ -124,8 +135,7 @@ that can be used. Hovering or pressing a component anywhere shows every part so,
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
 Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree, a Calendar, a
-DatePicker) shows only the
-part under the pointer. A variant or a state is drawn on every such part below the root, but for a
+DatePicker, a TokenInput, an ImageCropper) shows only the part under the pointer. A variant or a state is drawn on every such part below the root, but for a
 component that goes inside another of its own (`partsWithin`: a Carousel, a ScrollArea, a
 Resizable), where it stops at the inner one: a row of panels inside a column of them is a row.
 `variantStates` sits beside `states` rather than inside a member's parts
