@@ -7,11 +7,12 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
   ([ADR 0015](../adr/0015-components-system-and-app-and-their-instances.md)): Button, Badge, Spinner, Avatar, Card,
   Separator, Label, Field, Input, NumberInput, PasswordInput, OTPInput, FileInput, Textarea,
   Checkbox, Switch, RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select,
-  Combobox, Autocomplete, Listbox, ColorPicker, Menu, Menubar, NavigationMenu, Command, TriggerMenu,
-  Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control
-  you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
+  Combobox, Autocomplete, Listbox, ColorPicker, Menu, Menubar, NavigationMenu, Pagination,
+  Stepper, Toolbar, Command, TriggerMenu, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer
+  and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
   file, color or range input in HTML you paste on the canvas comes in as one of these, as a label, a
-  list of suggestions and a select of several do.
+  list of suggestions and a select of several do, and as an alert dialog, a menu bar, a toolbar, a
+  numbered pagination and a site menu whose lists open do.
 - **App components** are yours, built from system components and other app components: a
   pricing card, a site header.
 
@@ -39,9 +40,9 @@ chat**): what is picked (a token, a text style, a guideline, a component at a va
 goes to the chat, and an agent is told what it is, what it is now and the file it is kept in.
 
 Select a component and the inspector lists its props (a list prop, such as a Select's items, is
-typed as labels between commas, and an item's link or shortcut stays as its label is typed; in a
+typed as labels between commas, and an item's link, shortcut or description stays as its label is typed; in a
 Menubar, a NavigationMenu and a Command, `File:` starts a menu, a panel or a group; `-` is a
-separator there and in a Menu, and in a NavigationMenu it ends the panel) and its **slots** — a Dialog's trigger,
+separator there, in a Menu and in a Toolbar, and in a NavigationMenu it ends the panel) and its **slots** — a Dialog's trigger,
 header, content and footer — with what fills each and a **+** that adds a text, a row, a column
 or a button to it; Layers shows the slot each child fills. A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
