@@ -845,7 +845,7 @@ export const convertHtml = (
    */
   const disclosureNode = (
     { holder, left, sections, taken: parts, ...named }: Disclosure,
-    settings: ElementStyle,
+    around: ElementStyle,
     parent: Layout,
     depth: number
   ): DesignNode => {
@@ -863,7 +863,7 @@ export const convertHtml = (
       warn("grid");
     }
     const children = holder
-      ? heldIn(holder, inherit(settings, style(holder)), depth)
+      ? heldIn(holder, inherit(around, style(holder)), depth)
       : [];
     return children.length > 0 ? { ...node, children } : node;
   };
@@ -872,7 +872,7 @@ export const convertHtml = (
   const namedNode = (
     element: Element,
     own: ElementStyle,
-    settings: ElementStyle,
+    around: ElementStyle,
     parent: Layout,
     depth: number
   ): DesignNode | null => {
@@ -884,7 +884,7 @@ export const convertHtml = (
       disclosureOf(element, parent === "column" && has("Accordion"), drawn)
     );
     if (disclosure) {
-      return disclosureNode(disclosure, settings, parent, depth);
+      return disclosureNode(disclosure, around, parent, depth);
     }
     if (tagOf(element) === "details") {
       warn("disclosure");
@@ -902,7 +902,7 @@ export const convertHtml = (
     warnOf(named.left);
     const styled = [own, ...parts.filter(shown).map(style)];
     return dialog
-      ? alertDialogNode(element, dialog, styled, settings, depth)
+      ? alertDialogNode(element, dialog, styled, inherit(around, own), depth)
       : controlNode(named, own, styled, parent);
   };
 
@@ -916,7 +916,7 @@ export const convertHtml = (
   ): DesignNode | null => {
     const tag = tagOf(element);
     const settings = inherit(around, own);
-    const named = namedNode(element, own, settings, parent, depth);
+    const named = namedNode(element, own, around, parent, depth);
     if (named) {
       return named;
     }

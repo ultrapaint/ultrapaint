@@ -179,17 +179,17 @@ const meterOf = (meter: Element) => {
   const low = within(numberIn(meter, "low") ?? min, min, max);
   const high = within(numberIn(meter, "high") ?? max, low, max);
   const best = within(numberIn(meter, "optimum") ?? (min + max) / 2, min, max);
-  /** Which range a value is in: under `low`, between, over `high`. */
-  const rangeAt = (at: number) => {
-    if (at < low) {
-      return 0;
+  /** How many ranges the value is from the best one, `low` and `high` themselves in the better of their two. */
+  const away = () => {
+    if (best < low) {
+      return [low, high].filter((edge) => value > edge).length;
     }
-    return at > high ? 2 : 1;
+    if (best > high) {
+      return [low, high].filter((edge) => value < edge).length;
+    }
+    return value < low || value > high ? 1 : 0;
   };
-  const variant =
-    low > min || high < max
-      ? JUDGED[Math.abs(rangeAt(value) - rangeAt(best))]
-      : undefined;
+  const variant = low > min || high < max ? JUDGED[away()] : undefined;
   return ["Meter", { max, min: min || undefined, value, variant }] as const;
 };
 

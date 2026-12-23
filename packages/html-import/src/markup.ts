@@ -68,12 +68,12 @@ const textShown = (
       if (node.nodeType === TEXT) {
         return node.textContent ?? "";
       }
-      if (isElement(node) && node.tagName.toLowerCase() === "br") {
-        return " ";
+      if (!isElement(node) || without.has(node) || !drawn.shown(node)) {
+        return "";
       }
-      return isElement(node) && !without.has(node) && drawn.shown(node)
-        ? textShown(node, drawn, without)
-        : "";
+      return node.tagName.toLowerCase() === "br"
+        ? " "
+        : textShown(node, drawn, without);
     })
     .join("");
 /** The words an element shows, those for screen readers alone and those in `without` left out. */
