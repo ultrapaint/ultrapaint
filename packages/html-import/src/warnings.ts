@@ -17,10 +17,14 @@ export const WARNINGS = {
     "a button's look kept without its behaviour",
     "buttons' looks kept without their behaviour",
   ],
-  controlLook: ["a form control's own look", "form controls' own looks"],
+  controlLook: ["a control's own look", "controls' own looks"],
   corners: [
     "corners of different radii left out",
     "boxes' corners of different radii left out",
+  ],
+  currentPage: [
+    "a list of pages that marks none put on its first",
+    "lists of pages that mark none put on their first",
   ],
   dataImage: [
     "an image held in the markup (data:) left out",
@@ -36,6 +40,10 @@ export const WARNINGS = {
   inline: [
     "inline formatting (bold, italic, a colour) flattened into its text",
     "texts' inline formatting (bold, italic, a colour) flattened",
+  ],
+  itemDetail: [
+    "a second line, a state or a link of a menu's or a bar's item left out",
+    "second lines, states or links of menus' and bars' items left out",
   ],
   media: [
     "a canvas, video or frame left out",

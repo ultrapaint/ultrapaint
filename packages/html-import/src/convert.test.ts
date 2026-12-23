@@ -742,7 +742,7 @@ describe("a form control HTML names for a system component", () => {
       "width",
     ]);
     expect(paste(html).warnings.map((w) => w.text)).toEqual([
-      "a form control's own look",
+      "a control's own look",
     ]);
   });
 
@@ -754,6 +754,427 @@ describe("a form control HTML names for a system component", () => {
     ).toMatchObject([
       { children: [{ component: "Slider", x: 8, y: 12 }], type: "group" },
     ]);
+  });
+});
+
+describe("a dialog, a menu or a bar HTML names for a system component", () => {
+  it.each<
+    [
+      name: string,
+      html: string,
+      expected: unknown,
+      left?: Record<string, number>,
+    ]
+  >([
+    [
+      "an alert dialog as an AlertDialog, open, its two answers what cancels and what goes on",
+      `<div role="alertdialog" aria-labelledby="t" aria-describedby="d">
+        <h2 id="t">Delete the project?</h2>
+        <p id="d">Its pages go with it.</p>
+        <div><button>Keep it</button><button>Delete</button></div>
+      </div>`,
+      instance("AlertDialog", {
+        action: "Delete",
+        cancel: "Keep it",
+        description: "Its pages go with it.",
+        open: true,
+        title: "Delete the project?",
+      }),
+    ],
+    [
+      "an alert dialog with one answer as one that has nothing to cancel, named by its label",
+      `<dialog role="alertdialog" aria-label="Signed out"><button>Sign in</button></dialog>`,
+      instance("AlertDialog", {
+        action: "Sign in",
+        cancel: "",
+        open: true,
+        title: "Signed out",
+      }),
+    ],
+    [
+      "a list of pages as a Pagination, on the page it marks",
+      `<nav aria-label="Pagination"><ul>
+        <li><a href="?p=1">Previous</a></li><li><a href="?p=1">1</a></li>
+        <li><a href="?p=2" aria-current="page">2</a></li><li><span>…</span></li>
+        <li><a href="?p=9">9</a></li><li><a href="?p=3">Next</a></li>
+      </ul></nav>`,
+      instance("Pagination", { page: 2, pageCount: 9 }),
+    ],
+    [
+      "a step beside the pages with its own words, or with none when it is an arrow",
+      `<nav aria-label="Blog pagination"><a><span class="sr-only">Previous</span><span>‹</span></a><a>1</a><span aria-current="page">2</span><a>Older posts</a></nav>`,
+      instance("Pagination", {
+        next: "Older posts",
+        page: 2,
+        pageCount: 2,
+        previous: "",
+      }),
+    ],
+    [
+      "a menubar as a Menubar, its closed menus with their keys and separators",
+      `<ul role="menubar">
+        <li role="none"><a role="menuitem" aria-haspopup="true">File</a>
+          <ul role="menu" hidden>
+            <li role="menuitem">New <kbd>⌘N</kbd></li>
+            <li role="menuitem">Open… <span>Ctrl+O</span></li>
+            <li role="separator"></li>
+            <li role="menuitem">Print</li>
+          </ul></li>
+        <li role="none"><a role="menuitem" aria-controls="edit">Edit</a></li>
+        <li role="none"><a role="menuitem">Help</a></li>
+      </ul>`,
+      instance("Menubar", {
+        items: [
+          "File:",
+          { label: "New", shortcut: "⌘N" },
+          { label: "Open…", shortcut: "Ctrl+O" },
+          "-",
+          "Print",
+          "Edit:",
+          "Help:",
+        ],
+      }),
+    ],
+    [
+      "a toolbar as a Toolbar of its buttons, links and lines",
+      `<div role="toolbar" aria-orientation="vertical">
+        <div role="group"><button>Undo</button><button aria-label="Redo">↷</button></div>
+        <div style="width: 1px; background: #111111"></div>
+        <a href="/help">Help</a><hr>
+      </div>`,
+      instance("Toolbar", {
+        items: ["Undo", "Redo", "-", { href: "/help", label: "Help" }],
+        orientation: "vertical",
+      }),
+      { controlLook: 1 },
+    ],
+    [
+      "a site's menu whose lists open as a NavigationMenu of links and panels",
+      `<nav><ul>
+        <li><button aria-haspopup="true">Products</button><ul>
+          <li><a href="/analytics"><strong>Analytics</strong><span>What people do</span></a></li>
+          <li><a href="/reports" aria-current="page">Reports</a></li></ul></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="#">Docs</a></li>
+      </ul></nav>`,
+      instance("NavigationMenu", {
+        current: "Reports",
+        items: [
+          "Products:",
+          { href: "/analytics", label: "Analytics" },
+          { href: "/reports", label: "Reports" },
+          "-",
+          { href: "/pricing", label: "Pricing" },
+          "Docs",
+        ],
+      }),
+      { itemDetail: 1 },
+    ],
+  ])("comes in: %s", (_, html, expected, left = {}) => {
+    expect(layer(html)).toEqual(expected);
+    expect(warned(html)).toEqual(left);
+  });
+
+  it.each([
+    [
+      "its answers the other way round",
+      "<button>Delete</button><button>Cancel</button>",
+      { action: "Delete", cancel: "Cancel" },
+    ],
+    [
+      "its answers in a reversed row",
+      `<div class="flex flex-row-reverse"><button>Elimina</button><button>Annulla</button></div>`,
+      { action: "Elimina", cancel: "Annulla" },
+    ],
+    [
+      "each answer in a box of its own",
+      "<div><span><button>Cancel</button></span><span><button>Delete</button></span></div>",
+      { action: "Delete", cancel: "Cancel" },
+    ],
+    [
+      "an input as an answer",
+      `<button>Cancel</button><input type="submit" value="Delete">`,
+      { action: "Delete", cancel: "Cancel" },
+    ],
+    [
+      "a cross beside its two answers",
+      `<button aria-label="Close"><span aria-hidden="true">×</span></button><p>Gone.</p><div><button>Cancel</button><button>Delete</button></div>`,
+      { action: "Delete", cancel: "Cancel" },
+    ],
+    [
+      "a button that answers nothing",
+      "<button>Show details</button><p>Your session ended.</p><button>Sign in</button>",
+      { action: "Sign in", cancel: "" },
+    ],
+    [
+      "a bar of tools",
+      `<div role="toolbar"><button>Bold</button></div><button>Sign in</button>`,
+      { action: "Sign in", cancel: "" },
+    ],
+  ])("reads an alert dialog's answers: %s", (_, inside, props) => {
+    expect(
+      layer(`<div role="alertdialog"><h2>Sure?</h2>${inside}</div>`)
+    ).toMatchObject({ component: "AlertDialog", props });
+  });
+
+  it("describes an alert dialog with its first line of words, and keeps what stands beside it", () => {
+    expect(
+      layer(`<div role="alertdialog" aria-describedby="d"><h2>Delete the project?</h2>
+        <div id="d"><p>Type its name.</p><input type="password"><ul><li>Pages</li></ul></div>
+        <button>Delete</button></div>`)
+    ).toMatchObject({
+      children: [
+        { children: [{ component: "PasswordInput" }, { type: "column" }] },
+      ],
+      props: { description: "Type its name." },
+    });
+  });
+
+  it.each([
+    [
+      "by a class, with words for screen readers",
+      `<li class="active"><span>2 <span class="sr-only">(current)</span></span></li>`,
+    ],
+    ["as true", `<li><a href="?p=2" aria-current="true">2</a></li>`],
+    ["as the one that is no link", "<li><span>2</span></li>"],
+    [
+      "as the one that is filled",
+      `<li><a href="?p=2" class="bg-primary">2</a></li>`,
+    ],
+  ])("finds the page a list of pages marks %s", (_, second) => {
+    const html = `<nav aria-label="pagination"><ul><li><a href="?p=1">1</a></li>${second}<li><a href="?p=3">3</a></li></ul></nav>`;
+    expect(layer(html)).toMatchObject({ props: { page: 2, pageCount: 3 } });
+    expect(warned(html)).not.toHaveProperty("currentPage");
+  });
+
+  it("numbers pages as they are written, and says when none is marked", () => {
+    const html = `<nav aria-label="pagination"><a>« Previous</a><a>1</a><a>2</a><span>…</span>
+      <a><span class="sr-only">Last page, </span>1,024</a><a>Next »</a></nav>`;
+    expect(layer(html)).toEqual(instance("Pagination", { pageCount: 1024 }));
+    expect(warned(html)).toEqual({ currentPage: 1 });
+  });
+
+  it("takes a list that is a menubar for one, in a nav of its own", () => {
+    expect(
+      paste(
+        `<nav><ul role="menubar" class="flex"><li role="none"><a role="menuitem">File</a><ul role="menu" class="hidden"><li role="menuitem">New</li></ul></li></ul></nav>`
+      ).nodes
+    ).toMatchObject([
+      {
+        children: [
+          { component: "Menubar", props: { items: ["File:", "New"] } },
+        ],
+      },
+    ]);
+  });
+
+  it("comes in: a menu bar's menu that stands elsewhere, by the id its item controls", () => {
+    const html = `<div role="menubar"><button role="menuitem" aria-controls="m">View</button></div>
+      <div role="menu" id="m" hidden><div role="menuitem">Zoom in</div></div>`;
+    expect(layer(html)).toEqual(
+      instance("Menubar", { items: ["View:", "Zoom in"] })
+    );
+  });
+
+  it.each([
+    ["its list placed over the page", "<ul>", `<ul class="absolute">`],
+    [
+      "its list hidden in a bar laid out in a row",
+      `<ul class="flex">`,
+      `<ul class="hidden">`,
+    ],
+  ])("takes a site's list for a menu by %s", (_, bar, list) => {
+    expect(
+      layer(
+        `<nav>${bar}<li>Products ▾${list}<li><a href="/a">Analytics</a></li></ul></li></ul></nav>`
+      )
+    ).toMatchObject({
+      component: "NavigationMenu",
+      props: { items: ["Products:", { href: "/a", label: "Analytics" }] },
+    });
+  });
+
+  it("puts the menu of a header that holds more in its place, the rest as they are", () => {
+    const [header] = paste(`<nav class="flex gap-4 bg-primary">
+      <a href="/">Acme</a>
+      <ul class="flex"><li><a href="#">Products</a><ul class="hidden"><li><a href="/a">Analytics</a></li></ul></li></ul>
+      <a href="/login">Sign in</a>
+    </nav>`).nodes;
+    expect(header).toMatchObject({
+      children: [
+        { text: "Acme" },
+        { component: "NavigationMenu" },
+        { text: "Sign in" },
+      ],
+      fill: "$color-primary",
+      type: "row",
+    });
+  });
+
+  it("holds what an alert dialog has besides its words and its answers", () => {
+    const [dialog] = paste(`<div role="alertdialog">
+      <header><h2>Delete the project?</h2></header>
+      <p>Its pages go with it.</p>
+      <label>Its name <input type="password"></label>
+      <footer class="flex p-4"><button>Cancel</button><button>Delete</button></footer>
+    </div>`).nodes;
+    expect(dialog).toMatchObject({
+      children: [{ component: "PasswordInput", props: { label: "Its name" } }],
+      component: "AlertDialog",
+    });
+    expect(dialog).toHaveProperty("children.length", 1);
+  });
+
+  it.each([
+    [
+      "a plain dialog",
+      "<dialog open><h2>Rename</h2><button>Save</button></dialog>",
+    ],
+    [
+      "an alert dialog of three answers",
+      `<div role="alertdialog"><h2>Save?</h2><button>Yes</button><button>No</button><button>Later</button></div>`,
+    ],
+    [
+      "an alert dialog without a title",
+      `<div role="alertdialog"><button>OK</button></div>`,
+    ],
+    [
+      "a header's links",
+      `<nav><ul class="flex gap-4"><li><a href="/a">A</a></li><li><a href="/b">B</a></li></ul></nav>`,
+    ],
+    [
+      "a sidebar's lists in lists",
+      `<nav><ul><li>Guides<ul><li><a href="/a">Install</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a sidebar's list that is folded away",
+      `<nav><ul class="flex flex-col"><li><button aria-expanded="false">Guides</button><ul class="hidden"><li><a href="/a">Install</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a sidebar whose items have a menu of their own beside the list",
+      `<nav><ul><li><a href="/g">Guides</a><button aria-haspopup="menu">…</button><ul><li><a href="/a">Install</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a footer's columns",
+      `<nav class="flex"><div><h3>Company</h3><ul><li><a href="/a">About</a></li></ul></div></nav>`,
+    ],
+    [
+      "pages that are not numbered",
+      `<nav aria-label="Pagination"><a>Newer</a><a>Older</a></nav>`,
+    ],
+    [
+      "a toolbar with a field in it",
+      `<div role="toolbar"><button>Undo</button><input type="number"></div>`,
+    ],
+    [
+      "a toolbar with words in it",
+      `<div role="toolbar"><button>Undo</button><p>Saved</p></div>`,
+    ],
+    [
+      "a toolbar with a picture on a button",
+      `<div role="toolbar"><button>Pen<img src="https://example.com/pen.png"></button></div>`,
+    ],
+    [
+      "a toolbar whose button is called as a separator is",
+      `<div role="toolbar"><button>-</button><button>+</button></div>`,
+    ],
+    [
+      "a toolbar's button no one named",
+      `<div role="toolbar"><button><svg viewBox="0 0 1 1"></svg></button></div>`,
+    ],
+    [
+      "a menubar with a field in it",
+      `<div role="menubar"><button role="menuitem">File</button><input type="search"></div>`,
+    ],
+    [
+      "a menubar with a button of its own",
+      `<div role="menubar"><button role="menuitem">File</button><button>Share</button></div>`,
+    ],
+    [
+      "a menubar with a menu in a menu",
+      `<ul role="menubar"><li><a role="menuitem">File</a><ul role="menu" hidden><li role="none"><a role="menuitem" aria-haspopup="true">Share</a><ul role="menu"><li role="menuitem">Email</li></ul></li></ul></li></ul>`,
+    ],
+    [
+      "a menubar whose menu says nothing of its items",
+      `<ul role="menubar"><li><a role="menuitem">File</a><ul hidden><li>New</li></ul></li></ul>`,
+    ],
+    [
+      "pages with a line about them",
+      `<nav aria-label="Pagination"><p>Showing 1 to 10 of 97</p><a>1</a><a>2</a></nav>`,
+    ],
+    [
+      "pages with links to the first and the last",
+      `<nav aria-label="Pagination"><a>First</a><a>Previous</a><a>1</a><a>2</a><a>Next</a><a>Last</a></nav>`,
+    ],
+    [
+      "pages with a choice of rows",
+      `<nav aria-label="Pagination"><a>1</a><a>2</a><a>Next</a><span>Rows:</span><button>10</button><button>50</button></nav>`,
+    ],
+    [
+      "pages whose last is not said",
+      `<nav aria-label="Pagination"><a>1</a><a>2</a><span>…</span></nav>`,
+    ],
+    [
+      "pages whose last is not said, by an icon",
+      `<nav aria-label="Pagination"><a>1</a><a>2</a><span><svg viewBox="0 0 1 1"></svg></span><a>Next</a></nav>`,
+    ],
+    [
+      "a sidebar's section with a menu of its own",
+      `<nav><ul><li><span>Projects</span><button aria-haspopup="menu" aria-label="Project options"><svg viewBox="0 0 1 1"></svg></button><ul><li><a href="/a">Alpha</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a sidebar's list that is unfolded",
+      `<nav><ul><li><button aria-haspopup="true" aria-expanded="true">Guides</button><ul><li><a href="/a">Install</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a footer whose lists a wider page shows",
+      `<nav><ul class="flex"><li><h3>Company</h3><ul class="hidden md:block"><li><a href="/a">About</a></li></ul></li></ul></nav>`,
+    ],
+    [
+      "a site's menu whose panel holds more than links",
+      `<nav><ul><li><a aria-haspopup="true">Products</a><div class="absolute"><h3>By team</h3><ul><li><a href="/a">Design</a></li></ul><button>Contact sales</button></div></li></ul></nav>`,
+    ],
+    [
+      "a site's menu with a logo in it",
+      `<nav><ul><li><a href="/"><img src="https://example.com/logo.png"></a></li><li><a aria-haspopup="true">Products</a><ul><li><a href="/a">Design</a></li></ul></li></ul></nav>`,
+    ],
+    ["an empty menubar", `<div role="menubar"><p>Soon</p></div>`],
+  ])("stays the boxes it is: %s", (_, html) => {
+    const named = [
+      "AlertDialog",
+      "Dialog",
+      "Menubar",
+      "NavigationMenu",
+      "Pagination",
+      "Toolbar",
+    ];
+    const text = JSON.stringify(paste(html).nodes);
+    expect(named.filter((name) => text.includes(`"${name}"`))).toEqual([]);
+  });
+
+  it.each([
+    [
+      "its own look, and its icons",
+      `<div role="toolbar"><button class="bg-primary" aria-label="Bold"><svg viewBox="0 0 1 1"></svg></button></div>`,
+      { controlLook: 1, svg: 1 },
+    ],
+    [
+      "which of its tools are pressed or off",
+      `<div role="toolbar"><button aria-pressed="true">Bold</button><button disabled>Undo</button><button aria-pressed="false">Italic</button></div>`,
+      { itemDetail: 2 },
+    ],
+    [
+      "a tick in a menu, and where its item goes",
+      `<div role="menubar"><button role="menuitem" aria-controls="m">View</button><div role="menu" id="m" hidden><div role="menuitemcheckbox" aria-checked="true">Grid</div><a role="menuitem" href="/zoom">Zoom</a></div></div>`,
+      { itemDetail: 2 },
+    ],
+    [
+      "where a site's menu's item goes itself, and a link's second line",
+      `<nav><ul><li><a href="/products" aria-haspopup="true">Products</a><ul><li><a href="/a"><span>Analytics</span><span>What people do</span></a></li></ul></li></ul></nav>`,
+      { itemDetail: 2 },
+    ],
+  ])("says what it does not carry: %s", (_, html, kinds) => {
+    expect(warned(html)).toEqual(kinds);
   });
 });
 

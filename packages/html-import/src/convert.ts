@@ -3,7 +3,7 @@
  * flex container becomes a row or a column, another block holding elements a column (a group
  * placing them at their left and top when they are all positioned absolutely, ADR 0009), an
  * element holding only words a text, an `img` an image, a control HTML names for a system component
- * that component (`controls`) and a `label` its label or a Label. Each element's fields come from its
+ * that component (`controls`, `navigation`, `alert-dialog`) and a `label` its label or a Label. Each element's fields come from its
  * element style, its inline style over its classes as the style system's class reader reads them
  * (`element-style`), every value the design system has a token for written as that token
  * (`fields`). What the rules cannot carry is counted in the warnings. Pure and synchronous over
@@ -14,6 +14,7 @@ import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type {
   DesignNode,
   ImageFit,
+  InstanceNode,
   TextRun,
 } from "@ultrapaint/contracts/document";
 import type { ClassReader } from "@ultrapaint/contracts/node-style";
@@ -23,6 +24,7 @@ import {
   type RunFields,
   settleRuns,
 } from "@ultrapaint/design-document/text-runs";
+import { alertDialogOf, type Holder } from "./alert-dialog.ts";
 import { type Control, controlOf } from "./controls.ts";
 import {
   type ElementStyle,
@@ -33,8 +35,10 @@ import {
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields } from "./fields.ts";
+import type { Drawn } from "./markup.ts";
+import { navigationOf } from "./navigation.ts";
 import { valuesOf } from "./values.ts";
-import { makeWarnings, type Warning } from "./warnings.ts";
+import { makeWarnings, type Warning, type WarningKind } from "./warnings.ts";
 
 export interface HtmlImportOptions {
   /** How the style system reads an element's classes, the design system's tokens made once. */
@@ -132,6 +136,9 @@ const DECORATION_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Shown to screen readers alone, as Tailwind's utility writes it. */
 const SCREEN_READER_ONLY = "sr-only";
+/** A class that shows on a wider page what is hidden on a narrow one. */
+const WIDER_RE =
+  /(?:^|\s)(?:sm|md|lg|\d?xl|min-\[[^\]\s]+\]):(?:block|contents|flex|grid|inline(?:-\w+)?)(?=\s|$)/;
 /** Elements that are more than the words they hold, or hold none. */
 const NO_WORDS = new Set([...Object.keys(LEFT_OUT), "button", "img", "svg"]);
 /** What an instance of a system component takes of a control's style: where it is and how see-through, not its look. */
@@ -142,6 +149,8 @@ const FULL_WIDTH = "100%";
 /** The style of a control its component does not take: that is its look file's to say. */
 const LOOK_RE =
   /^(?:background|border|boxShadow|color$|font|height|letterSpacing|lineHeight|(?:min|max)Height|padding|textAlign)/;
+/** The style that draws a box as a line or a fill. */
+const PAINT_RE = /^(?:background|border(?!Radius))/;
 const FITS: readonly ImageFit[] = ["cover", "contain", "fill"];
 const HEADING_RE = /^h([1-6])$/;
 const SPACE_RE = /[ \t\n\r\f]+/g;
@@ -246,9 +255,13 @@ export const convertHtml = (
     return read;
   };
 
+  /** What a component around it says for it, so that it is not drawn again among its children. */
+  const taken = new WeakSet<Element>();
+
   /** Whether an element shows anything: not hidden, nor shown to screen readers alone. */
   const shown = (element: Element): boolean => {
     if (
+      taken.has(element) ||
       UNSHOWN.has(tagOf(element)) ||
       element.hasAttribute("hidden") ||
       element.classList.contains(SCREEN_READER_ONLY)
@@ -257,6 +270,27 @@ export const convertHtml = (
     }
     const own = style(element);
     return own.display !== "none" && own.visibility !== "hidden";
+  };
+
+  /** What the menus, the bars and the dialogs are told of an element's style. */
+  const drawn: Drawn = {
+    direction: (element) => {
+      const own = style(element);
+      if (!isFlex(own)) {
+        return null;
+      }
+      return String(own.flexDirection ?? "row").startsWith("column")
+        ? "column"
+        : "row";
+    },
+    folded: (element) =>
+      !(shown(element) || WIDER_RE.test(element.getAttribute("class") ?? "")),
+    painted: (element) =>
+      Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
+    placed: (element) => isAbsolute(style(element)),
+    reversed: (element) =>
+      isFlex(style(element)) && style(element).flexDirection === "row-reverse",
+    shown,
   };
 
   /** Whether a node flows in a line of words: text, or an inline element holding only words. */
@@ -560,7 +594,7 @@ export const convertHtml = (
     styled: readonly ElementStyle[],
     parent: Layout,
     label?: string
-  ): DesignNode => {
+  ): InstanceNode => {
     if (styled.some((own) => Object.keys(own).some((n) => LOOK_RE.test(n)))) {
       warn("controlLook");
     }
@@ -735,6 +769,73 @@ export const convertHtml = (
       : labelledControl(element, own, inside, at, parent);
   };
 
+  /**
+   * An alert dialog, open over its frame wherever its markup stands: its title, its words and its
+   * answers are taken, with the boxes that held only them, and the rest are its children.
+   */
+  const alertDialogNode = (
+    element: Element,
+    { taken: parts, ...dialog }: Holder,
+    styled: readonly ElementStyle[],
+    settings: ElementStyle,
+    depth: number
+  ): DesignNode => {
+    for (const part of parts) {
+      taken.add(part);
+      for (
+        let box = part.parentElement;
+        box && box !== element && shownIn(box).length === 0;
+        box = box.parentElement
+      ) {
+        taken.add(box);
+      }
+    }
+    const own = style(element);
+    const children = childrenOf(
+      element,
+      settings,
+      "column",
+      !(isFlex(own) || isGrid(own)),
+      depth + 1
+    ).map((child) => child.node);
+    const node = controlNode(dialog, {}, styled, "column");
+    return children.length > 0 ? { ...node, children } : node;
+  };
+
+  /** An element HTML names for a system component, as that component; null for any other. */
+  const namedNode = (
+    element: Element,
+    own: ElementStyle,
+    settings: ElementStyle,
+    parent: Layout,
+    depth: number
+  ): DesignNode | null => {
+    const control = controlOf(element);
+    if (control) {
+      return controlNode(control, own, [own], parent);
+    }
+    const bar = navigationOf(element, drawn);
+    const dialog = bar ? null : alertDialogOf(element, drawn);
+    const named = bar ?? dialog;
+    if (!named) {
+      return null;
+    }
+    // What the component stands for: the whole of a bar, and of a dialog the parts it takes.
+    const parts = (dialog?.taken ?? [element]).flatMap((part) => [
+      part,
+      ...part.querySelectorAll("*"),
+    ]);
+    // An icon beside a word, or in its place, is one no item of these has.
+    warn("svg", parts.filter((part) => tagOf(part) === "svg").length);
+    for (const [kind, times] of Object.entries(named.left ?? {})) {
+      warn(kind as WarningKind, times);
+    }
+    const styled = [own, ...parts.filter(shown).map(style)];
+    return dialog
+      ? alertDialogNode(element, dialog, styled, settings, depth)
+      : controlNode(named, own, styled, parent);
+  };
+
   /** An element that is shown, as the node it is by the rules. */
   const nodeOf = (
     element: Element,
@@ -744,9 +845,10 @@ export const convertHtml = (
     depth: number
   ): DesignNode | null => {
     const tag = tagOf(element);
-    const control = controlOf(element);
-    if (control) {
-      return controlNode(control, own, [own], parent);
+    const settings = inherit(around, own);
+    const named = namedNode(element, own, settings, parent, depth);
+    if (named) {
+      return named;
     }
     if (tag === "button") {
       warn("button");
@@ -757,7 +859,6 @@ export const convertHtml = (
     if (tag === "svg") {
       return svgNode(element, own, parent);
     }
-    const settings = inherit(around, own);
     const label =
       tag === "label" ? labelNode(element, own, settings, parent) : null;
     if (label) {
