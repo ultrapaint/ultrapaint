@@ -557,3 +557,289 @@ describe("markup a review found the rules misread", () => {
     ]);
   });
 });
+
+/** The one layer some markup pastes as, its id left out. */
+const layer = (html: string) => {
+  const [first, ...rest] = paste(html).nodes;
+  if (!first || rest.length > 0) {
+    throw new Error(`not one layer: ${html}`);
+  }
+  const { id: _id, ...node } = first;
+  return node;
+};
+
+const instance = (component: string, props: object, rest: object = {}) => ({
+  component,
+  from: "@ultrapaint/system",
+  props,
+  type: "instance",
+  ...rest,
+});
+
+describe("a form control HTML names for a system component", () => {
+  it.each([
+    [
+      "a range as a Slider",
+      `<input type="range" min="10" max="50" step="5" value="20">`,
+      instance("Slider", { max: 50, min: 10, step: 5, value: 20 }),
+    ],
+    [
+      "a range without a value as one half way, on its step",
+      `<input type="range" min="0" max="5">`,
+      instance("Slider", { max: 5, min: 0, value: 3 }),
+    ],
+    [
+      "a range's value within its ends",
+      `<input type="range" max="5" value="9">`,
+      instance("Slider", { max: 5, value: 5 }),
+    ],
+    [
+      "a number as a NumberInput",
+      `<input type="number" min="0" max="9" step="any" value="2" placeholder="Guests">`,
+      instance("NumberInput", {
+        max: 9,
+        min: 0,
+        placeholder: "Guests",
+        value: 2,
+      }),
+    ],
+    [
+      "a file as a FileInput",
+      `<input type="file" accept="image/*" multiple>`,
+      instance("FileInput", { accept: "image/*", multiple: true }),
+    ],
+    [
+      "a color as a ColorPicker",
+      `<input type="color" value="#3b82f6">`,
+      instance("ColorPicker", { value: "#3b82f6" }),
+    ],
+    [
+      "a color without a value as black, as a browser shows it",
+      `<input type="color">`,
+      instance("ColorPicker", { value: "#000000" }),
+    ],
+    [
+      "a disabled control with an error as one",
+      `<input type="NUMBER" disabled aria-invalid="true">`,
+      instance("NumberInput", { disabled: true, invalid: true }),
+    ],
+    [
+      "a select of several as a Listbox of its options, the chosen ones its value",
+      `<select multiple disabled aria-invalid="true">
+        <optgroup label="Warm"><option selected>Red</option><option label="Amber">x</option></optgroup>
+        <option selected>  Deep
+          blue </option><option disabled>None</option><option></option>
+      </select>`,
+      instance("Listbox", {
+        disabled: true,
+        items: ["Red", "Amber", "Deep blue"],
+        multiple: true,
+        value: ["Red", "Deep blue"],
+      }),
+    ],
+  ])("comes in: %s", (_, html, expected) => {
+    expect(layer(html)).toEqual(expected);
+    expect(warned(html)).toEqual({});
+  });
+
+  it("comes in: a password as a PasswordInput, without its value or its pattern", () => {
+    const html = `<input type="password" value="hunter2" pattern=".{8,}" placeholder="Your password">`;
+    expect(layer(html)).toEqual(
+      instance("PasswordInput", { placeholder: "Your password" })
+    );
+    expect(JSON.stringify(paste(html))).not.toContain("hunter2");
+  });
+
+  it("comes in: an input with a datalist as an Autocomplete of what it suggests", () => {
+    const html = `<input list="cities" value="Be" placeholder="City">
+      <datalist id="cities"><option value="Bern">The capital</option><option>Basel</option><option value="Bern"></datalist>`;
+    expect(layer(html)).toEqual(
+      instance("Autocomplete", {
+        items: ["Bern", "Basel"],
+        placeholder: "City",
+        value: "Be",
+      })
+    );
+    expect(warned(html)).toEqual({});
+  });
+
+  it("offers a color's datalist as the ColorPicker's swatches", () => {
+    expect(
+      layer(
+        `<input type="color" value="#ff0000" list="brand"><datalist id="brand"><option value="#ff0000"><option value="#00ff00"></datalist>`
+      )
+    ).toEqual(
+      instance("ColorPicker", {
+        swatches: ["#ff0000", "#00ff00"],
+        value: "#ff0000",
+      })
+    );
+  });
+
+  it("is left out, and said, when no system component stands for it yet", () => {
+    const html = `<input><input type="checkbox"><input list="gone"><select><option>a</option></select><textarea></textarea><progress></progress>`;
+    expect(paste(html).nodes).toEqual([]);
+    expect(warned(html)).toEqual({ form: 6 });
+  });
+
+  it("keeps where it stands and how wide it is, and says its own look is not carried", () => {
+    const html = `<div class="flex flex-col"><input type="number" class="w-full mt-4 h-10 rounded-lg border px-3"></div>`;
+    expect(paste(html).nodes).toMatchObject([
+      {
+        children: [
+          {
+            component: "NumberInput",
+            margin: { top: "$spacing-4" },
+            width: "fill",
+          },
+        ],
+      },
+    ]);
+    const [column] = paste(html).nodes as unknown as {
+      children: readonly object[];
+    }[];
+    expect(Object.keys(column?.children[0] ?? {}).sort()).toEqual([
+      "component",
+      "from",
+      "id",
+      "margin",
+      "props",
+      "type",
+      "width",
+    ]);
+    expect(paste(html).warnings.map((w) => w.text)).toEqual([
+      "a form control's own look",
+    ]);
+  });
+
+  it("is placed in a group where it says", () => {
+    expect(
+      paste(
+        `<div class="relative"><input type="range" value="1" style="position: absolute; left: 8px; top: 12px"></div>`
+      ).nodes
+    ).toMatchObject([
+      { children: [{ component: "Slider", x: 8, y: 12 }], type: "group" },
+    ]);
+  });
+});
+
+describe("a label", () => {
+  it("comes in as a Label beside the control it is for", () => {
+    const html = `<div><label for="pw">Password</label><input id="pw" type="password"></div>`;
+    expect(paste(html).nodes).toMatchObject([
+      {
+        children: [
+          { component: "Label", from: "@ultrapaint/system", text: "Password" },
+          { component: "PasswordInput", props: {} },
+        ],
+      },
+    ]);
+    expect(warned(html)).toEqual({});
+  });
+
+  it("keeps the look and the links of its words in a text of its own", () => {
+    expect(
+      layer(
+        `<label style="color: #111111; font-weight: 600">I accept the <a href="/terms">terms</a></label>`
+      )
+    ).toMatchObject({
+      children: [
+        {
+          color: "$color-ink",
+          runs: [{ text: "I accept the " }, { link: "/terms", text: "terms" }],
+          text: "I accept the terms",
+          type: "text",
+          weight: 600,
+        },
+      ],
+      component: "Label",
+    });
+  });
+
+  it.each([
+    ["before it", `<label>Password <input type="password"></label>`],
+    ["after it", `<label><input type="password"> Password</label>`],
+    [
+      "in blocks of their own",
+      `<label class="flex flex-col"><div>Password</div><div class="relative"><input type="password"></div></label>`,
+    ],
+  ])(
+    "around a control and its words, %s, is that control with its label",
+    (_, html) => {
+      expect(layer(html)).toEqual(
+        instance("PasswordInput", { label: "Password" })
+      );
+    }
+  );
+
+  it("around a control stands where it stood, as wide as itself or else as the control", () => {
+    expect(
+      layer(
+        `<label class="mb-4">Guests <input type="number" class="w-full mt-1"></label>`
+      )
+    ).toEqual(
+      instance(
+        "NumberInput",
+        { label: "Guests" },
+        { margin: { bottom: "$spacing-4" }, width: "fill" }
+      )
+    );
+  });
+
+  it("says the look of what is between it and its control is not carried", () => {
+    expect(
+      warned(
+        `<label>Guests <div class="rounded-lg border"><input type="number"></div></label>`
+      )
+    ).toEqual({ controlLook: 1 });
+  });
+
+  it("takes no words of a select's options for the control's label", () => {
+    expect(
+      layer(
+        "<label>Colours <select multiple><option>Red</option></select></label>"
+      )
+    ).toEqual(
+      instance("Listbox", { items: ["Red"], label: "Colours", multiple: true })
+    );
+  });
+
+  it("around a control left out is a Label of its words", () => {
+    const html = `<label class="flex"><input type="checkbox"><span>Remember me</span></label>`;
+    expect(layer(html)).toEqual({
+      component: "Label",
+      from: "@ultrapaint/system",
+      text: "Remember me",
+      type: "instance",
+    });
+    expect(warned(html)).toEqual({ form: 1 });
+  });
+
+  it.each([
+    [
+      "words on both sides of its control",
+      `<label>Price <input type="number"> CHF</label>`,
+      ["text", "NumberInput", "text"],
+    ],
+    [
+      "two controls",
+      `<label>From <input type="number"><input type="number"></label>`,
+      ["text", "NumberInput", "NumberInput"],
+    ],
+    [
+      "an image",
+      `<label>Photo <img src="/a.png"><input type="file"></label>`,
+      ["text", "image", "FileInput"],
+    ],
+    [
+      "words apart",
+      `<label class="flex"><span>Password</span><a href="/reset">Forgot?</a></label>`,
+      ["text", "text"],
+    ],
+  ])("holding %s is a box of them", (_, html, held) => {
+    const { children } = layer(html) as unknown as {
+      children: readonly { component?: string; type: string }[];
+    };
+    expect(children.map((c) => c.component ?? c.type)).toEqual(held);
+  });
+});

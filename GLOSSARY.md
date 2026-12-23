@@ -325,8 +325,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   token, the usage inventory's kind.
 - **HTML import**: pasted markup made layers by fixed rules (html-import's `convertHtml`, ADR
   0010). An element's **element style** is its inline style over its classes, as the class
-  reader reads them, folded so each field has one property. The rules make rows, columns, groups, texts and
-  images of it, write each value with a token as that token, and count by kind what they cannot
+  reader reads them, folded so each field has one property. The rules make rows, columns, groups, texts,
+  images and, for the form controls HTML names, system components of it, write each value with a token as that token, and count by kind what they cannot
   carry, its **warnings**. The editor's paste reads the clipboard for it in the web's
   `paste-markup`: its own nodes first, image files left to the canvas, then `text/plain` that is
   markup, then `text/html`. _Avoid_: HTML parser, converter.
