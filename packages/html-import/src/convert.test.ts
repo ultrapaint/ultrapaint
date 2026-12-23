@@ -594,6 +594,39 @@ describe("a form control HTML names for a system component", () => {
       instance("Slider", { max: 5, value: 5 }),
     ],
     [
+      "a range's value on the step nearest to it",
+      `<input type="range" max="10" step="4" value="5">`,
+      instance("Slider", { max: 10, step: 4, value: 4 }),
+    ],
+    [
+      "a range's value on the last step it has room for",
+      `<input type="range" max="10" step="4" value="10">`,
+      instance("Slider", { max: 10, step: 4, value: 8 }),
+    ],
+    [
+      "a range's value on a step of a fraction",
+      `<input type="range" max="1" step="0.1" value="0.3">`,
+      instance("Slider", { max: 1, step: 0.1, value: 0.3 }),
+    ],
+    [
+      "a range of any value as one of a hundred steps, half way without a value",
+      `<input type="range" max="1" step="any">`,
+      instance("Slider", { max: 1, step: 0.01, value: 0.5 }),
+    ],
+    [
+      "a control in a disabled fieldset as a disabled one",
+      `<fieldset disabled><input type="password"></fieldset>`,
+      {
+        children: [
+          {
+            ...instance("PasswordInput", { disabled: true }),
+            id: expect.any(String),
+          },
+        ],
+        type: "column",
+      },
+    ],
+    [
       "a number as a NumberInput",
       `<input type="number" min="0" max="9" step="any" value="2" placeholder="Guests">`,
       instance("NumberInput", {
@@ -629,6 +662,7 @@ describe("a form control HTML names for a system component", () => {
         <optgroup label="Warm"><option selected>Red</option><option label="Amber">x</option></optgroup>
         <option selected>  Deep
           blue </option><option disabled>None</option><option></option>
+        <optgroup label="Gone" disabled><option>Grey</option></optgroup>
       </select>`,
       instance("Listbox", {
         disabled: true,
@@ -676,7 +710,7 @@ describe("a form control HTML names for a system component", () => {
     );
   });
 
-  it("is left out, and said, when no system component stands for it yet", () => {
+  it("is left out, and said, when no system component comes in for it", () => {
     const html = `<input><input type="checkbox"><input list="gone"><select><option>a</option></select><textarea></textarea><progress></progress>`;
     expect(paste(html).nodes).toEqual([]);
     expect(warned(html)).toEqual({ form: 6 });
@@ -784,6 +818,32 @@ describe("a label", () => {
         { margin: { bottom: "$spacing-4" }, width: "fill" }
       )
     );
+  });
+
+  it.each([
+    ["w-64", "w-full", 256],
+    ["w-full", "w-64", 256],
+    ["w-full", "", "fill"],
+  ])(
+    "around a control in a box, %s around %s, is as wide as the control is drawn",
+    (box, control, width) => {
+      expect(
+        layer(
+          `<label>Guests <div class="${box}"><input type="number" class="${control}"></div></label>`
+        )
+      ).toEqual(instance("NumberInput", { label: "Guests" }, { width }));
+    }
+  );
+
+  it("keeps the space between the elements its words are in", () => {
+    expect(
+      layer("<label><span>Card</span> <span>number</span></label>")
+    ).toMatchObject({ component: "Label", text: "Card number" });
+    expect(
+      layer(
+        `<label><span>Card</span> <span>number</span> <input type="number"></label>`
+      )
+    ).toEqual(instance("NumberInput", { label: "Card number" }));
   });
 
   it("says the look of what is between it and its control is not carried", () => {
