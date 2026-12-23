@@ -138,7 +138,7 @@ export const CONTENT: readonly SystemComponentMeta[] = [
   {
     category: "Display",
     description:
-      "Events in order: an activity feed, an order's history. An item is a label or `{ label, time, description }`. With `value`, the event it is at, those before it are done. For steps a person goes through, a Stepper.",
+      "Events in order: an activity feed, an order's history. An item is a label or `{ label, time, description }`. With `value`, the title of the event it is at (the first of that title), those before it are done. For steps a person goes through, a Stepper.",
     example: {
       items: [
         { label: "Ordered", time: "Mon 9:12" },

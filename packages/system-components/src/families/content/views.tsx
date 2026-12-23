@@ -251,7 +251,12 @@ function SystemTimeline(props: SystemComponentProps) {
               />
             )}
           </div>
-          <div data-slot="timeline-content">
+          <Marked
+            data-complete={at < current ? "" : undefined}
+            data-current={at === current ? "" : undefined}
+            slot="timeline-content"
+            tag="div"
+          >
             <TimelineTitle render={<Marked slot="timeline-title" tag="div" />}>
               {event.label}
             </TimelineTitle>
@@ -268,7 +273,7 @@ function SystemTimeline(props: SystemComponentProps) {
                 {event.description}
               </TimelineDescription>
             ) : null}
-          </div>
+          </Marked>
         </TimelineItem>
       ))}
     </Timeline>
@@ -289,6 +294,8 @@ const pathOf = (path: string) => namesOf(path).filter(Boolean).join("/");
 /**
  * The items of a tree by their paths (`src/lib/format.ts`), in the order they are first named: a
  * path makes the branches it goes through, and one that ends in `/` is a branch with nothing in it.
+ * ui-sdk's own `treeFromPaths` puts the branches first and has an item twice when it is named both by
+ * itself and by what is in it.
  */
 const treeOf = (paths: readonly string[]): TreeNode[] => {
   const top: TreeNode[] = [];

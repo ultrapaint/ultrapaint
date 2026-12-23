@@ -133,6 +133,13 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(set).toEqual([["items", ["You", address]]]);
   });
 
+  it("keeps when an event was as another is renamed", () => {
+    const sent = { label: "Sent", time: "Tue 14:30" };
+    show(placed("Timeline", { items: ["Ordered", sent] }));
+    typeAndLeave(field("items") as HTMLInputElement, "Placed, Sent");
+    expect(set).toEqual([["items", ["Placed", sent]]]);
+  });
+
   it("is shown as it is while an item has a picture, which a label cannot say", () => {
     show(
       placed("Select", {

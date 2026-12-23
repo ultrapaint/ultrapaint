@@ -42,7 +42,8 @@ export const CONTENT_LAYOUT = `
   [data-slot="timeline-item"][data-orientation="horizontal"] { flex: 1 1 0; flex-direction: column; }
   [data-system="timeline-rail"] { display: flex; flex: none; flex-direction: column; align-items: center; gap: 0.25rem; padding-top: 0.1875rem; }
   [data-orientation="horizontal"] > [data-system="timeline-rail"] { flex-direction: row; padding: 0; }
-  [data-slot="timeline-marker"] { box-sizing: border-box; flex: none; }
+  /* The pointer does nothing to a dot, and a pressed one would be drawn as the event the list is at. */
+  [data-slot="timeline-marker"] { box-sizing: border-box; flex: none; pointer-events: none; }
   [data-slot="timeline-connector"] { flex: 1; width: 1px; }
   [data-slot="timeline-connector"][data-orientation="horizontal"] { width: auto; height: 1px; margin-inline-end: 0.25rem; }
   [data-slot="timeline-content"] { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
@@ -56,9 +57,10 @@ export const CONTENT_LAYOUT = `
   [data-slot="tree-label"] { display: flex; align-items: center; line-height: 1.25rem; cursor: pointer; outline: 0; }
   [data-slot="tree-label"][data-disabled] { cursor: not-allowed; }
   [data-system="tree-name"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* An item with nothing under it keeps an arrow's room, so that names line up. */
   [data-slot="tree-indicator"] { display: flex; flex: none; width: 1rem; rotate: -90deg; transition: rotate 0.15s; }
   [data-slot="tree-indicator"][data-expanded] { rotate: none; }
+  /* An item with nothing under it keeps an arrow's room, so that names line up, and shows none of its look. */
+  [data-slot="tree-indicator"]:empty { visibility: hidden; }
   [data-slot="tree-indicator"] svg { width: 1rem; height: 1rem; }
 
   @media (prefers-reduced-motion: reduce) {

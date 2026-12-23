@@ -61,7 +61,7 @@ a line under it is `{ label, shortcut }`, `{ label, href }`, `{ label, time }` o
 A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src/lib`, in the order
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
-holds no `/`. Rejected: items within items, which that field could not show.
+holds no `/`. Rejected: items within items, which the inspector's field could not show.
 
 ## A component is one file in `components/`, of one of two origins
 
