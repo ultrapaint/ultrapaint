@@ -177,7 +177,10 @@ const EndBox = <div data-system="end-box" />;
 function SystemNumberInput(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const value = numberOf(props.value) ?? null;
-  const { id, nameProps, pointing } = useFieldLabel(props, "Number");
+  const { id, nameProps, pointing } = useFieldLabel(
+    props,
+    str(props.placeholder) || "Number"
+  );
   return (
     <div {...rootOf(props, "field")}>
       {pointing}
@@ -236,8 +239,8 @@ function SystemPasswordInput(props: SystemComponentProps) {
   );
 }
 
-/** The longest code drawn, whatever its `length` says. */
-const LONGEST_CODE = 12;
+/** The longest code drawn, past any a person is sent: a `length` typed wrong stops there. */
+const LONGEST_CODE = 32;
 const PATTERNS = ["digits", "letters", "alphanumeric"] as const;
 
 /** A character's box, drawn as the one with the focus while the next character goes there. */

@@ -384,7 +384,7 @@ const styledMetaOf = (
  * Everything wrong with a system component's look against its catalogue entry, in the file's
  * order: the members it adds or takes out mean something, it styles only the parts, variant
  * members (its own among them) and states it has, leaves out only optional parts, gives content
- * only to slots, and a template only to a Select's or a Menu's items.
+ * only to slots, and a template only to the items of one that lists them.
  */
 const systemProblemsOf = (
   component: SystemComponentFile,

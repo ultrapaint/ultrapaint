@@ -3400,10 +3400,10 @@ describe("a system component's look, read through the tools (UP-227)", () => {
   );
 
   inAProject(
-    "says how a Select's or a Menu's item shows the product's icon, and no other's",
+    "says how an item shows the product's icon, of the components that list items alone",
     () =>
       Effect.gen(function* () {
-        for (const name of ["Select", "Menu"]) {
+        for (const name of ["Select", "Menu", "Combobox", "Listbox"]) {
           const { items } = yield* tool("get_component", { name });
           assert.include(items, "{ label, image }", name);
           assert.include(items, "tint", name);

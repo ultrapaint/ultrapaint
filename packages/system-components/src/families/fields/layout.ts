@@ -8,8 +8,9 @@ const BOXES = [
   "combobox-input",
   "autocomplete-input",
 ];
-/** The buttons over the end of a field's box, the last one first. */
+/** The buttons over the end of a field's box. */
 const END_BUTTONS = [
+  "number-input-decrement",
   "number-input-increment",
   "password-input-toggle",
   "combobox-trigger",
@@ -50,14 +51,14 @@ export const FIELDS_LAYOUT = `
    * squares, centred on the box's height, the text ending before them as it starts after an icon.
    */
   [data-system="end-box"] { position: relative; display: flex; flex-direction: column; min-width: 0; }
-  ${slots(["number-input-decrement", ...END_BUTTONS])} {
+  ${slots(END_BUTTONS)} {
     position: absolute; inset-block: 0; margin-block: auto; inset-inline-end: 0.375rem;
     display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0;
     border: 0; background: none; cursor: pointer; outline-offset: -2px;
   }
   [data-slot="number-input-decrement"] { inset-inline-end: 1.875rem; }
-  ${slots(["number-input-decrement", ...END_BUTTONS])} svg { width: 1rem; height: 1rem; }
-  ${slots(["number-input-decrement", ...END_BUTTONS])}[data-disabled] { cursor: not-allowed; }
+  ${slots(END_BUTTONS)} svg { width: 1rem; height: 1rem; }
+  ${slots(END_BUTTONS)}[data-disabled] { cursor: not-allowed; }
   [data-slot="number-input-control"] { font-variant-numeric: tabular-nums; padding-inline-end: 3.75rem !important; }
   :is([data-slot="password-input-control"], [data-slot="combobox-input"]) { padding-inline-end: 2.25rem !important; }
   /* One input lies over the characters of a code, each drawn in its box. */

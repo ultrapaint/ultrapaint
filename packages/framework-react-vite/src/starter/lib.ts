@@ -46,14 +46,14 @@ export function itemsOf(items: readonly Item[] | string): { image?: string; labe
 }
 `;
 
-/** What a control that no `<label>` can point at takes from the Field it is in. */
+/** What a control that its label is not around takes from that label and from the Field it is in. */
 const FIELD = `import { useFieldControl } from "@ui-sdk/react/field";
 import { useId } from "react";
 
 /**
- * A control that no \`<label>\` can point at, a group or a slider: what names it, its own label
- * (drawn with \`labelId\`) or else that of the Field it is in, and what that Field says of it. One
- * that a \`<label>\` can point at takes its \`id\`.
+ * A control that its label is not around: what names it, its own label (drawn with \`labelId\`)
+ * or else that of the Field it is in, and what that Field says of it. One that a \`<label>\` can
+ * point at, not a group or a slider, takes its \`id\`.
  */
 export function useInField(label?: string) {
   const ownId = useId();

@@ -197,6 +197,12 @@ describe("restingMarkupOf", () => {
         .filter((e) => e.attributes["data-slot"] === "listbox-item")
         .map((e) => e.attributes["aria-selected"])
     ).toEqual(["false", "true"]);
+    const code = drawn("OTPInput", { grouped: true, length: 4, value: "12" });
+    expect(partIn(code, "otp-input-control")?.value).toBe("12");
+    expect(
+      code.filter((e) => e.attributes["data-slot"] === "otp-input-slot")
+    ).toHaveLength(4);
+    expect(partIn(code, "otp-input-separator")).toBeDefined();
   });
 
   it("knows no component that is not a system component", () => {

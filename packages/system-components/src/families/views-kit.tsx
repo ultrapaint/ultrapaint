@@ -122,10 +122,8 @@ export const optionsOf = (value: unknown): ListItem[] =>
  * The element a ui-sdk part renders, under the catalogue's name for it. The part marks its element
  * with ui-sdk's own name (`select-content`) over any it is given, but not over its `render`'s.
  */
-export const named = (
-  slot: string,
-  tag: "button" | "div" | "label" | "span" = "div"
-) => createElement(tag, { "data-slot": slot });
+export const named = (slot: string, tag: "button" | "div" | "span" = "div") =>
+  createElement(tag, { "data-slot": slot });
 /**
  * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
  * the markup at rest never does (ADR 0010).

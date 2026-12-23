@@ -403,6 +403,30 @@ describe("the starter's components", () => {
     }
   );
 
+  it.each([
+    { name: "NumberInput", slot: "number-input-control" },
+    { name: "PasswordInput", slot: "password-input-control" },
+    { name: "OTPInput", slot: "otp-input-control" },
+    { name: "Combobox", slot: "combobox-input" },
+    { name: "Autocomplete", slot: "autocomplete-input" },
+  ])(
+    "$name in a Field is named by its own label, or by the Field's",
+    async ({ name, slot }) => {
+      const View = (await partsOf(name))[name] ?? "i";
+      const names = () =>
+        part(slot)
+          ?.getAttribute("aria-labelledby")
+          ?.split(" ")
+          .map((id) => document.getElementById(id)?.textContent);
+      await draw("Field", { label: "Account" }, () => createElement(View, {}));
+      expect(names()).toEqual(["Account"]);
+      await draw("Field", { label: "Account" }, () =>
+        createElement(View, { label: "Own" })
+      );
+      expect(names()).toEqual(["Own"]);
+    }
+  );
+
   it("Rating that is shown is named by its label and its score", async () => {
     await draw("Rating", { label: "Quality", readOnly: true, value: 2.5 });
     const rating = part("rating");

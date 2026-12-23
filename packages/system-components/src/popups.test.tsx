@@ -76,9 +76,17 @@ const POPUPS = [
   { name: "Popover", popup: "popover", trigger: "trigger" },
   { name: "Tooltip", popup: "tooltip", trigger: "root" },
   { name: "Dialog", popup: "dialog", trigger: "trigger" },
+  { name: "Combobox", popup: "combobox-popup", trigger: "combobox-trigger" },
+  {
+    name: "Autocomplete",
+    popup: "autocomplete-popup",
+    trigger: "autocomplete-input",
+  },
 ] as const;
-/** The popups a click opens: all but the tooltip, which a pointer resting on it does. */
-const PRESSED = POPUPS.filter((p) => p.name !== "Tooltip");
+/** The popups a click opens: not the tooltip, for a pointer that rests on it, nor what typing opens. */
+const PRESSED = POPUPS.filter(
+  (p) => p.name !== "Tooltip" && p.name !== "Autocomplete"
+);
 
 const part = (at: TestFrame, slot: string) =>
   at.shadow.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
@@ -377,7 +385,9 @@ describe("what a popup stays inside", () => {
       );
     laidOut(at.host, () => boxOf(0, 0, 400, 800), [400, 800]);
     draw(at, false, drawn(name, { ...props, open: true }));
-    laidOut(part(at, trigger), () => boxOf(0, 200, 40, 20), [40, 20]);
+    // A Combobox's list is under its field, whose button is only what opens it.
+    const beside = name === "Combobox" ? "combobox-input" : trigger;
+    laidOut(part(at, beside), () => boxOf(0, 200, 40, 20), [40, 20]);
     const el = part(at, popup);
     const px = (side: "left" | "top") =>
       Number.parseFloat(el?.style[side] ?? "") || 0;

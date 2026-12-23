@@ -216,12 +216,12 @@ describe("a one-time code", () => {
     expect(marked()?.hasAttribute("data-invalid")).toBe(true);
   });
 
-  it("draws at least one box and at most twelve", () => {
+  it("draws at least one box and at most thirty-two", () => {
     const at = frame();
     draw(at, false, <OTPInput length={0} />);
     expect(boxes(at)).toHaveLength(1);
     draw(at, false, <OTPInput length={400} />);
-    expect(boxes(at)).toHaveLength(12);
+    expect(boxes(at)).toHaveLength(32);
   });
 });
 

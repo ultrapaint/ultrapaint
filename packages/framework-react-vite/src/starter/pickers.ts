@@ -163,7 +163,7 @@ function Combobox({
   placeholder?: string;
   value?: string;
 } & VariantProps<typeof comboboxVariants>) {
-  const { id, labelledBy } = useInField(label);
+  const { id, labelId, labelledBy } = useInField(label);
   return (
     <ComboboxPrimitive
       container={overlayContainer()}
@@ -179,6 +179,7 @@ function Combobox({
           <ComboboxInput
             aria-invalid={invalid || undefined}
             aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder || "Search")}
+            aria-labelledby={labelledBy}
             className={cn(comboboxVariants({ size }), "pe-9")}
             data-slot="combobox-input"
             id={id}
@@ -260,7 +261,7 @@ function Autocomplete({
   placeholder?: string;
   value?: string;
 } & VariantProps<typeof autocompleteVariants>) {
-  const { id, labelledBy } = useInField(label);
+  const { id, labelId, labelledBy } = useInField(label);
   return (
     <AutocompletePrimitive
       container={overlayContainer()}
@@ -275,6 +276,7 @@ function Autocomplete({
         <AutocompleteInput
           aria-invalid={invalid || undefined}
           aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder || "Search")}
+          aria-labelledby={labelledBy}
           className={autocompleteVariants({ size })}
           data-slot="autocomplete-input"
           id={id}
