@@ -11,14 +11,20 @@ import {
   HELD,
   isElement,
   isSvg,
+  linesOf,
   PRESSED,
   shownInside,
+  shownNodes,
   shownWords,
   tagOf,
 } from "./markup.ts";
 
 /** What a drawn box is at most, in pixels: a taller one is a picture. */
 export const MAX_HEIGHT = 48;
+/** What a line of words is at least as tall, in pixels. */
+const LINE = ROOT_PX;
+/** Of what is above a box, as much as is counted: with more there, how far down it is stays unsaid. */
+const COUNTED_ABOVE = 8;
 
 /** What a page draws for a control: one box, or one and the mark placed over it. */
 export interface Drawing {
@@ -31,7 +37,7 @@ export interface Drawing {
 export const partsOf = ({ base, mark }: Drawing): readonly Element[] =>
   mark ? [base, mark] : [base];
 
-/** The controls a page hides, and what hides each. */
+/** The controls a page hides, or those and what hides each. */
 export type Hidden = Pick<ReadonlySet<Element>, "has">;
 
 type Axis = "x" | "y";
@@ -64,6 +70,56 @@ const isBare = (element: Element, hidden: Hidden, drawn: Drawn): boolean =>
       !(isSvg(inner) || (inner !== element && drawn.painted(inner)))
   );
 
+/** The nodes on one side of an element that `counts`, the nearest first. */
+function* everyFrom(
+  element: Element,
+  way: Sibling,
+  counts: (node: ChildNode) => boolean
+): Generator<ChildNode> {
+  let node = firstFrom(element[way], way, counts);
+  while (node) {
+    yield node;
+    node = firstFrom(node[way], way, counts);
+  }
+}
+
+/** Whether there are as many of something as asked: it takes no more of them than that. */
+const hasAtLeast = (some: Iterable<unknown>, count: number): boolean => {
+  let left = count;
+  for (const _ of some) {
+    left -= 1;
+    if (left <= 0) {
+      return true;
+    }
+  }
+  return left <= 0;
+};
+
+/**
+ * Whether two boxes are all their element shows, with one hidden control at most: of two, one is
+ * drawn by another box. It looks no further than the first node that says no.
+ */
+const areAlone = (
+  one: Element,
+  other: Element,
+  hidden: Hidden,
+  drawn: Drawn
+): boolean => {
+  let controls = 0;
+  const isInTheWay = (node: ChildNode): boolean => {
+    if (node === one || node === other) {
+      return false;
+    }
+    if (isElement(node) && hidden.has(node)) {
+      controls += 1;
+      return controls > 1;
+    }
+    return !isNothing(node, hidden, drawn);
+  };
+  const first = one.parentElement?.firstChild ?? null;
+  return firstFrom(first, "nextSibling", isInTheWay) === null;
+};
+
 /**
  * Along which axis the place of a box in the flow is known however much is before it: down the
  * side of what stacks its items, or along the top of a row. Null where neither is.
@@ -71,7 +127,7 @@ const isBare = (element: Element, hidden: Hidden, drawn: Drawn): boolean =>
 const axisOf = (
   base: Element,
   around: Element,
-  isBefore: (node: ChildNode) => boolean,
+  before: ChildNode | null,
   drawn: Drawn
 ): Axis | null => {
   const direction = drawn.direction(around);
@@ -81,7 +137,6 @@ const axisOf = (
   if (drawn.apart(around)) {
     return null;
   }
-  const before = firstFrom(base.previousSibling, "previousSibling", isBefore);
   const isOnOwnLine =
     !drawn.flows(base) ||
     (before !== null &&
@@ -89,94 +144,39 @@ const axisOf = (
   return isOnOwnLine ? "x" : null;
 };
 
-/** Whether the centre of what is placed is over a box beside it; null where its place is not said. */
-const isCentredOver = (
-  placed: Element,
-  base: Element,
-  hidden: Hidden,
+/** Whether a node shows one line of words at most. */
+const isOneLine = (node: ChildNode, drawn: Drawn): boolean =>
+  !isElement(node) ||
+  linesOf(shownNodes(node, drawn), drawn.apart(node), drawn).length <= 1;
+
+/** Whether something is so along an axis; null where the style does not say enough to tell. */
+type Told = boolean | null;
+
+/**
+ * How far below the top of a row that centres its items a box in it is, in pixels: the row is as
+ * tall as it says, or as its tallest item. Null where neither is known.
+ */
+const topInMiddle = (
+  row: Element,
+  { height }: { readonly height: number },
+  others: readonly ChildNode[],
   drawn: Drawn
-): boolean | null => {
-  const around = base.parentElement;
-  const size = drawn.size(placed);
-  const room = drawn.size(base);
-  if (!(around && size && room)) {
+): number | null => {
+  const said = drawn.height(row);
+  const top = drawn.padding(row).y;
+  if (typeof said === "number") {
+    return (said - height) / 2;
+  }
+  if (said === null || top === null) {
     return null;
   }
-  const isInFlow = (node: ChildNode) =>
-    node !== placed &&
-    !isNothing(node, hidden, drawn) &&
-    !(isElement(node) && drawn.placed(node));
-  const isFirst =
-    firstFrom(around.firstChild, "nextSibling", isInFlow) === base;
-  const known = axisOf(base, around, isInFlow, drawn);
-  const begins = drawn.begins(around);
-  const [at, own, other, inset] = [
-    drawn.placedAt(placed),
-    drawn.margin(placed),
-    drawn.margin(base),
-    drawn.padding(around),
-  ];
-  /** Whether it is over the box along an axis, from where that one starts. */
-  const isOverFrom = (start: number, axis: Axis): boolean | null => {
-    const [before, moved] = [own[axis], other[axis]];
-    if (before === null || moved === null) {
-      return null;
-    }
-    const length = axis === "x" ? "width" : "height";
-    const centre = start + before - moved + size[length] / 2;
-    return centre > 0 && centre < room[length];
-  };
-  /** The same for one that stands where the flow would have it. */
-  const isOverInFlow = (axis: Axis): boolean | null => {
-    if (drawn.direction(around) && known === axis) {
-      // Both are in the middle, or both at the start.
-      return begins[axis] ? isOverFrom(0, axis) : true;
-    }
-    // Else at the first item of a flex, or at the box that comes next, where that one is the first
-    // too. A grid has it at its own edge.
-    const isAtBox =
-      drawn.direction(around) !== null ||
-      (!drawn.apart(around) &&
-        firstFrom(
-          placed.nextSibling,
-          "nextSibling",
-          (node) => !isNothing(node, hidden, drawn)
-        ) === base);
-    return isFirst && isAtBox && begins[axis] ? isOverFrom(0, axis) : null;
-  };
-  /** The same for one placed from the edges of what is around both. */
-  const isOverPlaced = (place: number, axis: Axis): boolean | null => {
-    const padding = inset[axis];
-    if (!drawn.anchors(around) || padding === null) {
-      return null;
-    }
-    // A row in the middle is as tall as its tallest item, which is most often the box.
-    const isInRow = axis === "y" && known === "y";
-    if (isInRow || (begins[axis] && (isFirst || known === axis))) {
-      return isOverFrom(place - padding, axis);
-    }
-    // What is above a box is a line tall at least; how much more, no style says.
-    const isBelow = axis === "y" && known === "x" && !isFirst;
-    return isBelow && place - padding >= ROOT_PX ? true : null;
-  };
-  const isOverAlong = (axis: Axis): boolean | null => {
-    const place = at[axis];
-    if (place === null) {
-      return null;
-    }
-    if (drawn.placed(base)) {
-      const start = drawn.placedAt(base)[axis];
-      return typeof place === "number" && typeof start === "number"
-        ? isOverFrom(place - start, axis)
-        : null;
-    }
-    return place === undefined ? isOverInFlow(axis) : isOverPlaced(place, axis);
-  };
-  const along = [isOverAlong("x"), isOverAlong("y")];
-  if (along.includes(false)) {
-    return false;
-  }
-  return along.includes(null) ? null : true;
+  const heights = others.map((node) => {
+    const size = isElement(node) ? drawn.size(node) : null;
+    return size?.height ?? (isOneLine(node, drawn) ? 0 : null);
+  });
+  return heights.includes(null)
+    ? null
+    : top + (Math.max(height, ...heights.map(Number)) - height) / 2;
 };
 
 /** Whether what is placed beside a box is over it: where it is placed, or as all there is with it. */
@@ -185,14 +185,123 @@ const isOver = (
   base: Element,
   hidden: Hidden,
   drawn: Drawn
-): boolean =>
-  isCentredOver(placed, base, hidden, drawn) ??
-  firstFrom(
-    base.parentElement?.firstChild ?? null,
-    "nextSibling",
-    (node) =>
-      node !== base && node !== placed && !isNothing(node, hidden, drawn)
-  ) === null;
+): boolean => {
+  const around = base.parentElement;
+  const size = drawn.size(placed);
+  const room = drawn.size(base);
+  if (!(around && size && room)) {
+    return false;
+  }
+  // Only what is near is looked at: a page may hold a thousand controls in one element.
+  const isAlone = areAlone(placed, base, hidden, drawn);
+  const isInFlow = (node: ChildNode) =>
+    node !== placed &&
+    !isNothing(node, hidden, drawn) &&
+    !(isElement(node) && drawn.placed(node));
+  const inFlow = (way: Sibling) => everyFrom(base, way, isInFlow);
+  const before = firstFrom(base.previousSibling, "previousSibling", isInFlow);
+  const known = axisOf(base, around, before, drawn);
+  const begins = drawn.begins(around);
+  const at = drawn.placedAt(placed);
+
+  /** Where the base starts, from the edge of what is around it; null where no style tells. */
+  const startOf = (axis: Axis): number | null => {
+    if (drawn.placed(base)) {
+      const place = drawn.placedAt(base)[axis];
+      return typeof place === "number" ? place : null;
+    }
+    if (!drawn.anchors(around)) {
+      return null;
+    }
+    if (axis === "y" && known === "y" && begins.y === "middle") {
+      const others = [...inFlow("previousSibling"), ...inFlow("nextSibling")];
+      return topInMiddle(around, room, others, drawn);
+    }
+    return begins[axis] === "start" && (before === null || known === axis)
+      ? drawn.padding(around)[axis]
+      : null;
+  };
+  /** Whether the centre is over the base, so far from where that one starts. */
+  const isOverFrom = (from: number, axis: Axis): Told => {
+    const own = drawn.margin(placed)[axis];
+    const moved = drawn.margin(base)[axis];
+    if (own === null || moved === null) {
+      return null;
+    }
+    const length = axis === "x" ? "width" : "height";
+    const centre = from + own - moved + size[length] / 2;
+    return centre > 0 && centre < room[length];
+  };
+  /** The same where no style says the place: it stands where the flow would have it. */
+  const isOverInFlow = (axis: Axis): Told => {
+    if (drawn.direction(around) && known === axis) {
+      return begins[axis] === "start" ? isOverFrom(0, axis) : true;
+    }
+    if (before !== null || begins[axis] !== "start") {
+      return null;
+    }
+    // At the first item of a flex, or at the first box where it comes right before that one. A
+    // grid has it at its own edge.
+    const isAtBase = drawn.apart(around)
+      ? drawn.direction(around) !== null
+      : firstFrom(
+          base.previousSibling,
+          "previousSibling",
+          (node) => node === placed
+        ) !== null;
+    return isAtBase ? isOverFrom(0, axis) : null;
+  };
+  /**
+   * The same down what stacks its items, with more above the base than a style tells the height
+   * of: each is a line tall at least, and no taller than a control at most.
+   */
+  const isOverBelow = (top: number): Told => {
+    const isStacked = known === "x" && begins.y === "start";
+    return isStacked &&
+      before !== null &&
+      drawn.anchors(around) &&
+      top >= LINE &&
+      hasAtLeast(
+        inFlow("previousSibling"),
+        Math.min(
+          COUNTED_ABOVE,
+          Math.floor((top - room.height) / MAX_HEIGHT) + 1
+        )
+      )
+      ? true
+      : null;
+  };
+  const isOverAlong = (axis: Axis): Told => {
+    const place = at[axis];
+    if (place === undefined) {
+      return drawn.placed(base) ? null : isOverInFlow(axis);
+    }
+    if (place === "middle") {
+      return known === axis && begins[axis] === "middle" ? true : null;
+    }
+    if (place === null) {
+      return null;
+    }
+    const start = startOf(axis);
+    if (start !== null) {
+      return isOverFrom(place - start, axis);
+    }
+    return axis === "y" && !drawn.placed(base) ? isOverBelow(place) : null;
+  };
+
+  if (at.x === undefined && at.y === undefined) {
+    return isAlone;
+  }
+  const across = isOverAlong("x");
+  // Down is told only where it decides: that may read all that is beside the two.
+  const down =
+    across === false || (across === null && !isAlone)
+      ? false
+      : isOverAlong("y");
+  return (
+    across !== false && down !== false && (isAlone || (across && down) === true)
+  );
+};
 
 /** Whether an element is a box out of the flow, narrower than another and no taller than a control. */
 const isNarrower = (placed: Element, base: Element, drawn: Drawn): boolean => {
@@ -284,25 +393,26 @@ const MORE_THAN_MARK = `${HELD}, ${PRESSED}`;
  * field, a link or an image, which no control would say.
  */
 export const isCovered = (
-  { base }: Drawing,
+  drawing: Drawing,
   hidden: Hidden,
   drawn: Drawn
-): boolean =>
-  (["previousSibling", "nextSibling"] as const).some((way) => {
-    const other = firstFrom(
-      base[way],
-      way,
-      (node) => !isNothing(node, hidden, drawn)
-    );
-    return (
-      other !== null &&
-      isElement(other) &&
-      drawn.painted(other) &&
-      isNarrower(other, base, drawn) &&
-      (shownWords(other, drawn) !== "" ||
-        other.matches(MORE_THAN_MARK) ||
-        other.querySelector(MORE_THAN_MARK) !== null ||
-        shownInside(other, drawn).some(drawn.pictured)) &&
-      isOver(other, base, hidden, drawn)
-    );
-  });
+): boolean => {
+  const { base } = drawing;
+  const isMore = (other: ChildNode | null) =>
+    other !== null &&
+    isElement(other) &&
+    drawn.painted(other) &&
+    isNarrower(other, base, drawn) &&
+    (shownWords(other, drawn) !== "" ||
+      other.matches(MORE_THAN_MARK) ||
+      other.querySelector(MORE_THAN_MARK) !== null ||
+      shownInside(other, drawn).some(drawn.pictured)) &&
+    isOver(other, base, hidden, drawn);
+  return partsOf(drawing).some((part) =>
+    (["previousSibling", "nextSibling"] as const).some((way) =>
+      isMore(
+        firstFrom(part[way], way, (node) => !isNothing(node, hidden, drawn))
+      )
+    )
+  );
+};

@@ -13,6 +13,7 @@ import type {
 } from "@ultrapaint/contracts/node-style";
 import { parseColor, parseLength } from "@ultrapaint/contracts/token-value";
 import { isToken } from "@ultrapaint/design-document/tokens";
+import type { PerAxis, Start } from "./markup.ts";
 import type { Warn } from "./warnings.ts";
 
 /** An element's style: what its classes and inline style set, one property per field. */
@@ -259,7 +260,7 @@ export const isAbsolute = (style: ElementStyle) =>
 export const isPositioned = (style: ElementStyle) =>
   style.position !== undefined && style.position !== "static";
 
-/** Where a container puts its items when it puts them at its start, or spreads them from there. */
+/** How a container puts its items at its start, or spreads them from there. */
 const AT_START = new Set([
   "baseline",
   "flex-start",
@@ -270,31 +271,30 @@ const AT_START = new Set([
   "stretch",
 ]);
 
-/** Whether what a container holds begins at its left and at its top, as its own style says. */
-export const beginsAt = (
-  style: ElementStyle
-): { readonly x: boolean; readonly y: boolean } => {
-  const isAtStart = (...names: string[]) =>
-    names.every(
-      (name) => style[name] === undefined || AT_START.has(String(style[name]))
-    );
+const startOf = (...values: (DeclaredValue | undefined)[]): Start => {
+  const said = values.filter((value) => value !== undefined).map(String);
+  if (said.every((value) => AT_START.has(value))) {
+    return "start";
+  }
+  return said.every((value) => value === "center") ? "middle" : null;
+};
+
+/** Where a container puts what it holds along each axis, as its own style says. */
+export const beginsAt = (style: ElementStyle): PerAxis<Start> => {
+  const { alignContent, alignItems, justifyContent, justifyItems } = style;
   if (isGrid(style)) {
+    const both = [style.placeContent, style.placeItems];
     return {
-      x: isAtStart(
-        "justifyContent",
-        "justifyItems",
-        "placeContent",
-        "placeItems"
-      ),
-      y: isAtStart("alignContent", "alignItems", "placeContent", "placeItems"),
+      x: startOf(justifyContent, justifyItems, ...both),
+      y: startOf(alignContent, alignItems, ...both),
     };
   }
   if (!isFlex(style)) {
-    return { x: isAtStart("textAlign"), y: true };
+    return { x: startOf(style.textAlign), y: "start" };
   }
   const direction = String(style.flexDirection ?? "row");
-  const along = isAtStart("justifyContent") && !direction.endsWith("-reverse");
-  const across = isAtStart("alignItems");
+  const along = direction.endsWith("-reverse") ? null : startOf(justifyContent);
+  const across = startOf(alignItems);
   return direction.startsWith("column")
     ? { x: across, y: along }
     : { x: along, y: across };

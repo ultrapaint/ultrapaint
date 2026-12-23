@@ -1537,8 +1537,10 @@ const placedBox = (classes: string, inside = "") =>
 const PAIR = `${drawnBox("h-6 w-11")}${placedBox("left-1 top-1 size-4")}`;
 
 describe("a control a page draws as two boxes, one placed over the other", () => {
-  const ringed = (words: string, rest = "") =>
-    `<label class="relative flex"><input type="radio" name="plan" class="sr-only" ${rest}>${drawnBox("size-4")}${placedBox("left-1 top-1 size-2")}<span>${words}</span></label>`;
+  const RING = drawnBox("size-4");
+  const DOT = placedBox("left-1 top-1 size-2");
+  const ringed = (words: string, rest = "", drawing = `${RING}${DOT}`) =>
+    `<label class="relative flex"><input type="radio" name="plan" class="sr-only" ${rest}>${drawing}<span>${words}</span></label>`;
 
   it.each([
     [
@@ -1564,6 +1566,36 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
     [
       "a thumb taller than its track",
       `<label class="relative flex">${hiddenBox()}${drawnBox("h-3 w-10")}${placedBox("left-0 -top-1 size-5")}<span>Weekly news</span></label>`,
+      instance("Switch", { label: "Weekly news" }),
+    ],
+    [
+      "a thumb taller than its track, before it",
+      `<label class="relative flex">${hiddenBox()}${placedBox("left-0 -top-1 size-5")}${drawnBox("h-3 w-10")}<span>Weekly news</span></label>`,
+      instance("Switch", { label: "Weekly news" }),
+    ],
+    [
+      "a mark before its box",
+      `<label class="relative flex">${hiddenBox("checked")}${DOT}${RING}<span>I accept</span></label>`,
+      instance("Checkbox", { checked: true, label: "I accept" }),
+    ],
+    [
+      "a mark as large as its sides leave it",
+      `<div>${hiddenBox("checked")}<div class="relative size-5">${drawnBox("size-5")}${placedBox("inset-1")}</div></div>`,
+      { children: [instance("Checkbox", { checked: true })] },
+    ],
+    [
+      "a pair with its words beside it, in a label for it",
+      `<div class="relative">${hiddenBox('id="a"')}${PAIR}<label class="block" for="a">Weekly news</label></div>`,
+      { component: "Switch" },
+    ],
+    [
+      "a thumb in the middle of a row that centres its items",
+      `<label class="relative flex items-center">${hiddenBox()}${drawnBox("h-6 w-11")}${placedBox("left-1 top-1/2 size-4")}<span>Weekly news</span></label>`,
+      instance("Switch", { label: "Weekly news" }),
+    ],
+    [
+      "a thumb over a track in the middle of a taller row",
+      `<label class="relative flex h-20 items-center">${hiddenBox()}${drawnBox("h-6 w-11")}${placedBox("left-1 top-8 size-4")}<span>Weekly news</span></label>`,
       instance("Switch", { label: "Weekly news" }),
     ],
     [
@@ -1606,44 +1638,76 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
     expect(warned(html)).toEqual({ controlLook: 1 });
   });
 
-  it("is an option of one group where it is a ring and its dot", () => {
-    const html = `<div>${ringed("Starter")}${ringed("Pro", "checked")}${ringed("Team")}</div>`;
-    expect(layer(html)).toMatchObject({
-      component: "RadioGroup",
-      props: { items: ["Starter", "Pro", "Team"], name: "plan", value: "Pro" },
-    });
-    expect(warned(html)).toEqual({ controlLook: 1 });
-  });
+  it.each([
+    ["after it", `${RING}${DOT}`],
+    ["before it", `${DOT}${RING}`],
+  ])(
+    "is an option of one group where it is a ring and its dot, %s",
+    (_, drawing) => {
+      const html = `<div>${ringed("Starter", "", drawing)}${ringed("Pro", "checked", drawing)}${ringed("Team", "", drawing)}</div>`;
+      expect(layer(html)).toMatchObject({
+        component: "RadioGroup",
+        props: {
+          items: ["Starter", "Pro", "Team"],
+          name: "plan",
+          value: "Pro",
+        },
+      });
+      expect(warned(html)).toEqual({ controlLook: 1 });
+    }
+  );
 
-  it("is a Switch by its role as it was", () => {
-    const html = `<button type="button" role="switch" aria-checked="true" class="relative">${PAIR}</button>`;
+  it.each([
+    ["after its track", PAIR],
+    [
+      "before its track",
+      `${placedBox("left-1 top-1 size-4")}${drawnBox("h-6 w-11")}`,
+    ],
+  ])("is a Switch by its role as it was, its thumb %s", (_, drawing) => {
+    const html = `<button type="button" role="switch" aria-checked="true" class="relative">${drawing}</button>`;
     expect(paste(html).nodes).toMatchObject([
       instance("Switch", { checked: true }),
     ]);
     expect(warned(html)).toEqual({ controlLook: 1 });
   });
 
-  it("is each its own where several are in one element", () => {
-    const row = (id: string, top: number, rest = "") =>
-      `${hiddenBox(`id="${id}" name="${id}" ${rest}`)}${drawnBox("h-6 w-11")}<span class="absolute left-1 size-4 bg-white" style="top: ${top}px"></span><label class="block h-6" for="${id}">Row ${id}</label>`;
-    const html = `<div class="relative">${row("a", 4)}${row("b", 52, "checked")}${row("c", 100)}</div>`;
+  it.each([
+    ["after its track", (thumb: string, track: string) => track + thumb],
+    ["before its track", (thumb: string, track: string) => thumb + track],
+  ])(
+    "is each its own where several are in one element, each thumb %s",
+    (_, draw) => {
+      const row = (id: string, top: number, rest = "") =>
+        `${hiddenBox(`id="${id}" name="${id}" ${rest}`)}${draw(`<span class="absolute left-1 size-4 bg-white" style="top: ${top}px"></span>`, drawnBox("h-6 w-11"))}<label class="block h-6" for="${id}">Row ${id}</label>`;
+      const html = `<div class="relative">${row("a", 4)}${row("b", 52, "checked")}${row("c", 100)}</div>`;
+      expect(layer(html)).toMatchObject({
+        children: [
+          { component: "Switch", props: { name: "a" } },
+          { text: "Row a" },
+          { component: "Switch", props: { checked: true, name: "b" } },
+          { text: "Row b" },
+          { component: "Switch", props: { name: "c" } },
+          { text: "Row c" },
+        ],
+      });
+      expect(layer(html)).toHaveProperty("children.length", 6);
+      expect(layer(html)).not.toHaveProperty("children.0.props.checked");
+      expect(warned(html)).toEqual({ controlLook: 3 });
+    }
+  );
+
+  it("is two controls where two are hidden, a box after each", () => {
+    const html = `<div class="relative">${hiddenBox('name="a"')}${drawnBox("h-6 w-11")}${hiddenBox('name="b"')}<span class="absolute size-4 border"></span></div>`;
     expect(layer(html)).toMatchObject({
       children: [
         { component: "Switch", props: { name: "a" } },
-        { text: "Row a" },
-        { component: "Switch", props: { checked: true, name: "b" } },
-        { text: "Row b" },
-        { component: "Switch", props: { name: "c" } },
-        { text: "Row c" },
+        { component: "Checkbox", props: { name: "b" } },
       ],
     });
-    expect(layer(html)).toHaveProperty("children.length", 6);
-    expect(layer(html)).not.toHaveProperty("children.0.props.checked");
-    expect(warned(html)).toEqual({ controlLook: 3 });
   });
 
-  const beside = (inside: string) =>
-    `<label class="relative flex">${hiddenBox()}${inside}<span>Weekly news</span></label>`;
+  const beside = (inside: string, classes = "") =>
+    `<label class="relative flex ${classes}">${hiddenBox()}${inside}<span>Weekly news</span></label>`;
 
   it.each([
     [
@@ -1666,6 +1730,32 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
     [
       "a place no style says, beside words",
       `<label class="relative block">${hiddenBox()}${drawnBox("h-6 w-11")}${placedBox("size-4")} Weekly news</label>`,
+    ],
+    [
+      "a place no style says, in a row with words",
+      beside(`${drawnBox("h-6 w-11")}${placedBox("size-4")}`),
+    ],
+    [
+      "one placed far below a line of words",
+      `<label class="relative block"><p>Every Monday</p>${hiddenBox()}${drawnBox("h-6 w-11")}${placedBox("left-1 top-40 size-4")} Weekly news</label>`,
+    ],
+    [
+      "a dot in the corner of a taller row that centres it",
+      beside(
+        `${drawnBox("h-6 w-11")}${placedBox("left-1 top-1 size-2")}`,
+        "h-20 items-center"
+      ),
+    ],
+    [
+      "a dot in the corner of a row as tall as what is beside it",
+      beside(
+        `${drawnBox("h-6 w-11")}${placedBox("left-1 top-1 size-2")}<span class="block h-20 w-20">Monday</span>`,
+        "items-center"
+      ),
+    ],
+    [
+      "a third box with words",
+      beside(`${PAIR}${placedBox("left-6 top-1 size-4", "On")}`),
     ],
     [
       "a dot in the corner of what centres it",

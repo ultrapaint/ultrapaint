@@ -97,9 +97,14 @@ as that one.
 Two boxes next to each other are one drawing where one is placed over the other. The wider is the
 **base**; the narrower, placed (`absolute`) and at most 48 pixels tall, is its **mark**, as a thumb
 is over its track and a dot over its ring. It is over the base where its centre is: a thumb is often
-taller than its track, so the edges do not tell. Its place is read from the left and the top. Where
-no style says it so, or what is around the base leaves that one's own place unknown, the two are one
-drawing only where nothing else shows in the element with them. A mark is a plain box: with words, a
+taller than its track, so the edges do not tell. Its place is read from the left and the top, and on
+an axis the page gives none, it is where the flow leaves it. Two things are taken as over the base
+though the page does not say how tall what is around them is: a mark halfway along what centres its
+items, and one placed at least a line down where the base stands under something else, no further
+than what is above it could reach. Where no style says where one of the two is, they are one drawing
+only where nothing else shows in the element with them, and at most one control is hidden there. So a
+mark placed from the right or the bottom beside words stays a box, and so do several pairs along one
+row, whose bases after the first are at no known place. A mark is a plain box: with words, a
 field, a link or a picture in it, or with a third box, all of them stay boxes. The base alone gives
 the shape. The mark comes in with it, and where it is drawn says nothing of the state, which is the
 hidden control's. Two boxes only side by side are two drawings, since taking any two would make a
