@@ -4,6 +4,7 @@
  * given.
  */
 import { isDisabled, isUnread } from "./controls.ts";
+import { drawnWords, isDrawnOff, isDrawnOn } from "./drawn-controls.ts";
 import {
   collapsed,
   control,
@@ -25,47 +26,116 @@ import {
 } from "./markup.ts";
 
 const FIELDSET = "fieldset";
+const GROUP = "[role=radiogroup]";
 /** What no option says, wherever it is in the group: a picture, or a line between two. */
 const DRAWN = "hr, svg";
 
 const isRadio = (element: Element) =>
   written(element, "type")?.toLowerCase() === "radio";
 
+/** What a page draws for its radios. */
+export interface DrawnRadios {
+  /** The drawing of each radio it hides. */
+  readonly drawings: ReadonlyMap<Element, Element>;
+  /** The radio it hides for each element whose role says it is one. */
+  readonly mirrors: ReadonlyMap<Element, Element>;
+}
+
 interface Option {
+  /** What the page draws for it; undefined for one a browser draws. */
+  readonly drawing: Element | undefined;
+  readonly isChosen: boolean;
+  readonly isOff: boolean;
   readonly label: Element;
+  /** The radio it hides for one that is drawn by its role. */
+  readonly mirror?: Element | undefined;
   readonly radio: Element;
   readonly words: string;
 }
 
-/** A radio with the one line of words its label is; null for one whose label is more, or is not in `holder`. */
-const optionOf = (
-  radio: Element,
-  holder: Element,
-  drawn: Drawn
-): Option | null => {
+/** The label of a radio, where `holder` holds and shows it. */
+const labelIn = (radio: Element, holder: Element, drawn: Drawn) => {
   const label =
     radio.closest("label") ??
     labelsOf(radio).find((other) => holder.contains(other));
-  if (
-    !(label && holder.contains(label) && showsIn(label, holder, drawn)) ||
-    isUnread(radio)
-  ) {
-    return null;
-  }
+  return label && holder.contains(label) && showsIn(label, holder, drawn)
+    ? label
+    : undefined;
+};
+
+/** The one line of words a radio's label is; null for one that is more. */
+const labelWords = (
+  label: Element,
+  radio: Element,
+  mirror: Element | undefined,
+  drawn: Drawn
+): string | null => {
   const lines = linesOf(shownNodes(label, drawn), drawn.apart(label), drawn);
   const holdsMore = [...label.querySelectorAll(`${HELD}, ${PRESSED}`)].some(
-    (inner) => inner !== radio
+    (inner) => inner !== radio && inner !== mirror
   );
-  const [words] = lines;
-  return words === undefined || lines.length > 1 || holdsMore
+  return lines.length > 1 || holdsMore ? null : (lines[0] ?? null);
+};
+
+/** A radio with its words; null for one whose label is more than a line, or is not in `holder`. */
+const optionOf = (
+  radio: Element,
+  holder: Element,
+  { drawings }: DrawnRadios,
+  drawn: Drawn
+): Option | null => {
+  const drawing = drawings.get(radio);
+  const label = labelIn(radio, holder, drawn);
+  const words = label && labelWords(label, radio, undefined, drawn);
+  return !(label && words) || (isUnread(radio) && !drawing)
     ? null
-    : { label, radio, words };
+    : {
+        drawing,
+        isChosen: radio.hasAttribute("checked"),
+        isOff: isDisabled(radio, FIELDSET),
+        label,
+        radio,
+        words,
+      };
+};
+
+/** An element whose role says it is a radio, with its words: its own, or its label's. */
+const optionByRole = (
+  radio: Element,
+  holder: Element,
+  { mirrors }: DrawnRadios,
+  drawn: Drawn
+): Option | null => {
+  const mirror = mirrors.get(radio);
+  const own = drawnWords(radio, mirror, drawn);
+  const label = own === "" ? labelIn(radio, holder, drawn) : radio;
+  const words = own || (label && labelWords(label, radio, mirror, drawn));
+  return own === null || !(label && words)
+    ? null
+    : {
+        drawing: radio,
+        isChosen: isDrawnOn(radio, mirror),
+        isOff: isDrawnOff(radio, mirror),
+        label,
+        mirror,
+        radio,
+        words,
+      };
 };
 
 /** The radios an element shows, when they are all those of one question; none for any other. */
-const questionIn = (element: Element, drawn: Drawn): readonly Element[] => {
-  const radios = [...element.querySelectorAll("input")].filter(
-    (input) => isRadio(input) && showsIn(input, element, drawn)
+const questionIn = (
+  element: Element,
+  { drawings, mirrors }: DrawnRadios,
+  drawn: Drawn
+): readonly Element[] => {
+  const mirrored = new Set(mirrors.values());
+  const isIn = (input: Element, root: Element) =>
+    isRadio(input) &&
+    !mirrored.has(input) &&
+    (drawings.has(input) || showsIn(input, root, drawn));
+  const radios = [...element.querySelectorAll("input")].filter((input) =>
+    isIn(input, element)
   );
   const [first] = radios;
   const name = first && written(first, "name");
@@ -77,12 +147,26 @@ const questionIn = (element: Element, drawn: Drawn): readonly Element[] => {
     ...(first.closest("form") ?? body).querySelectorAll("input"),
   ].some(
     (input) =>
-      isRadio(input) &&
       written(input, "name") === name &&
       !element.contains(input) &&
-      showsIn(input, body, drawn)
+      isIn(input, body)
   );
   return isElsewhere ? [] : radios;
+};
+
+/** The radios by their role of the group an element is or is in, when it shows all of them. */
+const byRoleIn = (element: Element, drawn: Drawn): readonly Element[] => {
+  const all = [
+    ...(element.closest(GROUP)?.querySelectorAll("[role=radio]") ?? []),
+  ].filter((radio) => !radio.matches(HELD));
+  return all.every(
+    (radio) =>
+      element !== radio &&
+      element.contains(radio) &&
+      showsIn(radio, element, drawn)
+  )
+    ? all
+    : [];
 };
 
 /** The innermost element around all of some. */
@@ -112,9 +196,15 @@ const isOnly = (
   legend: Element | undefined,
   drawn: Drawn
 ): boolean => {
-  const parts = options.flatMap(({ label, radio }) => [label, radio]);
+  const parts = options.flatMap(({ label, mirror, radio }) => [
+    label,
+    radio,
+    ...(mirror ? [mirror] : []),
+  ]);
   const isRadioIn = (box: Element) =>
     options.some(({ radio }) => box.contains(radio));
+  const isOfRadio = (inner: Element) =>
+    options.some(({ drawing }) => drawing?.contains(inner));
   /** Whether it is a picture, or a fill or a line with no words in it, as a colour's swatch is. */
   const isDrawing = (inner: Element) =>
     inner.matches(DRAWN) ||
@@ -125,65 +215,126 @@ const isOnly = (
   return (
     holdsOnly(element, new Set(legend ? [...parts, legend] : parts), drawn) &&
     !legend?.querySelector(`${HELD}, ${PRESSED}`) &&
-    !shownInside(element, drawn).some(isDrawing)
+    !shownInside(element, drawn).some(
+      (inner) => !isOfRadio(inner) && isDrawing(inner)
+    )
   );
+};
+
+/** Whether what is drawn for the options tells them apart, as a colour to choose does: more than whether each is chosen. */
+const areSwatches = (options: readonly Option[], drawn: Drawn) =>
+  new Set(
+    options.flatMap(({ drawing, isChosen, isOff }) =>
+      drawing && !(isChosen || isOff) ? [drawn.fill(drawing)] : []
+    )
+  ).size > 1;
+
+/** What a group, the boxes around its options and their radios say of its state. */
+const stateOf = (
+  boxes: readonly Element[],
+  options: readonly Option[],
+  isOff: boolean
+) => ({
+  disabled: isOff || undefined,
+  invalid:
+    [...boxes, ...options.map(({ radio }) => radio)].some(
+      (part) => part.getAttribute("aria-invalid") === "true"
+    ) || undefined,
+});
+
+/** The name of the radios of a question, which is one. */
+const nameIn = (radios: readonly Element[]): string | undefined => {
+  const [name, ...others] = new Set(
+    radios.map((radio) => written(radio, "name"))
+  );
+  return others.length === 0 ? name : undefined;
+};
+
+/** The options an element shows, each with its words, and what says of itself that it is their group. */
+const optionsIn = (
+  element: Element,
+  drawnRadios: DrawnRadios,
+  drawn: Drawn
+) => {
+  const inputs = questionIn(element, drawnRadios, drawn);
+  // What a group by its role says is its own, wherever its radios are in it.
+  const roles = inputs.length > 0 ? [] : byRoleIn(element, drawn);
+  const options = every([
+    ...inputs.map((radio) => optionOf(radio, element, drawnRadios, drawn)),
+    ...roles.map((radio) => optionByRole(radio, element, drawnRadios, drawn)),
+  ]);
+  const words = new Set(options?.map((option) => option.words));
+  return !options || options.length < 2 || words.size < options.length
+    ? null
+    : {
+        group: roles.length > 0 ? element.closest(GROUP) : null,
+        options,
+        words: [...words],
+      };
 };
 
 /**
  * An element as the RadioGroup it is: the innermost one around two radios or more of one name and
- * their labels, or a fieldset around that one and its legend. Null for one holding anything else,
- * so that no words, picture or field are lost.
+ * their labels, a fieldset around that one and its legend, or one that shows all the radios of a
+ * group by its role. Null for one holding anything else, so that no words, picture or field are
+ * lost.
  */
 export const radioGroupOf = (
   element: Element,
+  drawnRadios: DrawnRadios,
   drawn: Drawn
 ): RadioGroup | null => {
-  const radios = questionIn(element, drawn);
-  const options = every(radios.map((radio) => optionOf(radio, element, drawn)));
-  const words = new Set(options?.map((option) => option.words));
-  if (!options || options.length < 2 || words.size < options.length) {
-    return null;
-  }
+  const found = optionsIn(element, drawnRadios, drawn);
   const holder = innermostAround(
-    options.flatMap(({ label, radio }) => [label, radio])
+    found?.options.flatMap(({ label, radio }) => [label, radio]) ?? []
   );
   const legend = legendOf(element);
   if (
     !(
+      found &&
       holder &&
-      (holder === element || legend) &&
-      isOnly(element, options, legend, drawn)
+      (holder === element || legend || found.group) &&
+      !areSwatches(found.options, drawn) &&
+      isOnly(element, found.options, legend, drawn)
     )
   ) {
     return null;
   }
-  const parts = [element, holder, ...radios];
-  const disabled = radios.filter((radio) => isDisabled(radio, FIELDSET));
+  const { options, words } = found;
+  const group = found.group ?? element;
+  const off = options.filter((option) => option.isOff);
+  const isOff =
+    off.length === options.length ||
+    group.getAttribute("aria-disabled") === "true";
+  // The radios its form sends.
+  const sent = options.flatMap(({ mirror, radio }) =>
+    isRadio(radio) ? [radio] : (mirror ?? [])
+  );
   const question = legend && drawn.shown(legend) && shownWords(legend, drawn);
   const direction = drawn.direction(holder);
+  const isRow =
+    direction === "row" ||
+    group.getAttribute("aria-orientation") === "horizontal";
   return {
     ...control("RadioGroup", {
-      disabled: disabled.length === radios.length || undefined,
-      invalid:
-        parts.some((part) => part.getAttribute("aria-invalid") === "true") ||
-        undefined,
-      items: [...words],
+      ...stateOf([group, element, holder], options, isOff),
+      items: words,
       label: question || undefined,
-      name: radios[0] && written(radios[0], "name"),
-      orientation: direction === "row" ? "horizontal" : undefined,
-      value: options.findLast(({ radio }) => radio.hasAttribute("checked"))
-        ?.words,
+      name: nameIn(sent),
+      orientation: isRow ? "horizontal" : undefined,
+      value: options.findLast(({ isChosen }) => isChosen)?.words,
     }),
     layerName: question
       ? undefined
-      : (hiddenNameOf(element, drawn) ??
+      : (hiddenNameOf(group, drawn) ??
         hiddenNameOf(holder, drawn) ??
         (legend && collapsed(legend.textContent))),
     left: {
       grid: drawn.apart(holder) && direction === null ? 1 : 0,
       inline: shownInside(element, drawn).filter(drawn.formats).length,
-      itemDetail: disabled.length < radios.length ? disabled.length : 0,
+      itemDetail: isOff ? 0 : off.length,
       reversed: drawn.reversed(holder) ? 1 : 0,
     },
+    stoodInFor: sent,
   };
 };

@@ -24,7 +24,8 @@ JSX makes no layers (`isJsx`): its expressions and components would need rules o
 ## What HTML names comes in as its system component
 
 Where an element says which control it is, and so how it behaves, it becomes that system component
-(ADR 0015): a form control or a measure (`controls.ts`, `radios.ts`), a menu or a bar (`navigation.ts`), an alert
+(ADR 0015): a form control or a measure (`controls.ts`, `radios.ts`), one the page draws itself
+(`drawn-controls.ts`), a menu or a bar (`navigation.ts`), an alert
 dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 
 | Markup | System component |
@@ -43,6 +44,11 @@ dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 | the radios of one question, with their labels | one RadioGroup, with their `name` |
 | `<select>` | Select, with its `name`, a first option that only asks for a choice its placeholder |
 | `<select multiple>` | Listbox |
+| a hidden checkbox and its one drawing | Switch where the drawing is at least half again as wide as it is tall, or the checkbox's `role` is `switch`; else Checkbox |
+| the hidden radios of one question, each with its one drawing | one RadioGroup |
+| `role="switch"`, `role="checkbox"` | Switch, Checkbox, on or ticked where `aria-checked` says so |
+| `role="radiogroup"`, with the `role="radio"` in it | one RadioGroup |
+| `role="combobox"` with a hidden `<select>` in it or beside it | Select, with that select's options, value and `name` |
 | `<progress>` | Progress, indeterminate without a value |
 | `<meter>` | Meter, its variant what `low`, `high` and `optimum` make of its value |
 | `<label>` | Label, or the label of the one control it is around |
@@ -62,7 +68,7 @@ second line, where it goes when its component's items go nowhere, and that it is
 disabled; that one radio of a group is disabled; and, of a list of options, the names of its groups
 and the options that cannot be chosen. A list of pages that marks none is put on its first, and warned. A control with no row here is left out and warned. A
 `button` never becomes the system component Button: markup calls anything pressed a button, a card
-or an icon, so it stays the boxes it is drawn with. Where an app component of the project has the
+or an icon, so one with no `role` here stays the boxes it is drawn with. Where an app component of the project has the
 system component's name, the markup is handled as if it had no row here: the editor answers so
 from the project's catalogue (`has`).
 
@@ -79,9 +85,26 @@ A select's value is what a browser shows of it: the last option marked selected,
 can be chosen. Its first option is its placeholder when its value is empty, or when it is the one
 shown and is disabled or hidden.
 
-A control hidden for what the page draws in its place, and one kept from screen readers
-(`aria-hidden`), which mirrors a drawn one for the form to send, are left out and warned: the page
-shows its drawing, which stays the boxes it is.
+A page that draws its own control hides the browser's: it shows nothing, is see-through, is a pixel
+large, or is kept from screen readers (`aria-hidden`), as the one a form sends for a drawn one is.
+The **drawing** of a hidden checkbox or radio is the one element beside it, in its label or in the
+element that holds both, that has a width, a height and a fill or a border, and holds no words,
+field, link or image; one `svg` in it is its tick. Several in one element are each the drawing of
+the control next to it, where the two come in turn. A drawn control stands where its drawing does,
+its props read from the hidden one by the same rows as a shown one's, its label the words around
+it; the drawing's own look is left out and warned, as any control's is. With no drawing, or more
+than one, the hidden control is left out and warned, and the rest stays the boxes it is. The shape
+says which component it is, and never a class: a class that is called a switch is only a name.
+
+A drawn control comes in only if its component says all that is there. A label that is a card, with
+a second line, an icon or a picture, stays its boxes for a checkbox or a radio, while a drawn switch
+beside such lines comes in and the lines stay. Radios drawn each in its own colour are a colour to
+choose, and stay too. An element whose `role` says it is a control holds one line of words at most,
+which is its label. It says its own state, and the hidden control in it or beside it gives its
+`name` and what it does not say; `aria-checked="mixed"` is unticked, and warned as a look. The words
+a `combobox` shows are its Select's value where they are an option, else its placeholder; with no
+hidden select, its options are not known, and it stays its boxes, as it does where the option its
+select has chosen is not the one it shows.
 
 A name written for screen readers alone (`aria-label`, a hidden label) names the control's layer:
 its component would show a `label` as words the page does not have. No label of a component keeps a

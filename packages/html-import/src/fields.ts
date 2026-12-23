@@ -18,7 +18,7 @@ import {
 } from "@ultrapaint/contracts/document";
 import type { DeclaredValue } from "@ultrapaint/contracts/node-style";
 import { spacingStepOf, tokenOf } from "@ultrapaint/contracts/token-table";
-import { parseColor, toPx } from "@ultrapaint/contracts/token-value";
+import { parseColor, ROOT_PX, toPx } from "@ultrapaint/contracts/token-value";
 import { borderOfSides, CSS_SIDE } from "@ultrapaint/design-document/border";
 import { JUSTIFY } from "@ultrapaint/design-document/css";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
@@ -371,5 +371,20 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
-  return { box, position, stack, text };
+  /** How wide and how tall a style draws a box, in pixels; null where either is not said in a length. */
+  const drawnSize = (style: ElementStyle) => {
+    const lengthOf = (value: DeclaredValue | undefined) => {
+      if (value === undefined) {
+        return null;
+      }
+      // Any `em` is the same one for both, near enough the root's.
+      return typeof value === "string" && !isToken(value)
+        ? toPx(value, { em: ROOT_PX })
+        : pxOf(value);
+    };
+    const [width, height] = [lengthOf(style.width), lengthOf(style.height)];
+    return width === null || height === null ? null : { height, width };
+  };
+
+  return { box, drawnSize, position, stack, text };
 };

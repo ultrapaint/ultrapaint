@@ -392,8 +392,8 @@ const CONTROLS: Readonly<
   textarea: textareaOf,
 };
 
-/** The system component a control comes in as; null for one with no row here, or no control. */
-export const controlOf = (element: Element): Named | null => {
+/** What a control is, whoever it is kept from: a component and its props; null for one with no row here. */
+export const fieldOf = (element: Element): Named | null => {
   const tag = tagOf(element);
   const found = Object.hasOwn(CONTROLS, tag)
     ? CONTROLS[tag]?.(element)
@@ -402,9 +402,6 @@ export const controlOf = (element: Element): Named | null => {
     return null;
   }
   const [component, own, left] = found;
-  if (MIRRORED.has(component) && isUnread(element)) {
-    return null;
-  }
   return {
     ...control(component, {
       ...own,
@@ -418,4 +415,12 @@ export const controlOf = (element: Element): Named | null => {
     }),
     left,
   };
+};
+
+/** The system component a control comes in as; null for one with no row here, or no control. */
+export const controlOf = (element: Element): Named | null => {
+  const found = fieldOf(element);
+  return found && MIRRORED.has(found.component) && isUnread(element)
+    ? null
+    : found;
 };

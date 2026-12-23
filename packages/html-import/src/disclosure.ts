@@ -13,7 +13,9 @@ import {
   HELD,
   type Holder,
   isElement,
+  isIcon,
   linesOf,
+  MARK_RE,
   PRESSED,
   shownNodes,
 } from "./markup.ts";
@@ -23,28 +25,9 @@ const DETAILS = "details";
 const UNNAMED = "Details";
 /** What a line of words is not, wherever it is in what a section holds. */
 const NOT_WORDS = `blockquote, dl, h1, h2, h3, h4, h5, h6, hr, ol, pre, svg, table, ul, ${HELD}, ${PRESSED}, ${DETAILS}`;
-const SAYS_RE = /[\p{L}\p{N}]/u;
-/** What a summary draws for the arrow of its component: one sign alone (`+`, `▾`). */
-const MARK_RE = /^[^\p{L}\p{N}\p{Emoji_Presentation}]\uFE0F?$/u;
 
 const isDetails = (element: Element | null | undefined): element is Element =>
   element?.tagName.toLowerCase() === DETAILS;
-
-/** Whether a picture in a summary comes before its words: an icon, not the arrow at its end. */
-const isIcon = (svg: Element, summary: Element) => {
-  for (
-    let at: Element | null = svg;
-    at && at !== summary;
-    at = at.parentElement
-  ) {
-    for (let next = at.nextSibling; next; next = next.nextSibling) {
-      if (SAYS_RE.test(next.textContent ?? "")) {
-        return true;
-      }
-    }
-  }
-  return false;
-};
 
 interface Section {
   /** What it holds, when that is one line of words or nothing; null for what its children are. */
