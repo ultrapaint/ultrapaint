@@ -76,7 +76,12 @@ const sectionOf = (
     inside
       .filter(isElement)
       .flatMap((element) => [element, ...element.querySelectorAll("*")])
-      .some((element) => element.matches(NOT_WORDS) || drawn.pictured(element));
+      .some(
+        (element) =>
+          element.matches(NOT_WORDS) ||
+          drawn.pictured(element) ||
+          drawn.stands(element)
+      );
   const body = !says || held || words.length > 1 ? null : (words[0] ?? "");
   const formatted = (element: Element | undefined) =>
     element

@@ -1378,8 +1378,158 @@ describe("a checkbox a page hides for the one it draws", () => {
   );
 });
 
-const THUMB = `<span class="h-5 w-5 rounded-full bg-white"></span>`;
 const PLANS = `<option value="a">Starter</option><option value="b">Pro</option>`;
+
+describe("what is drawn for one hidden control and not for another", () => {
+  it("is of the innermost element that holds both", () => {
+    const html = `<div class="flex"><div>${hiddenBox('name="row" checked aria-label="Row 1"')}${BOX}</div><input type="checkbox" class="hidden" name="menu"><p>Ann</p></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        {
+          children: [{ name: "Row 1", props: { checked: true, name: "row" } }],
+        },
+        { text: "Ann" },
+      ],
+    });
+  });
+
+  it("is a tick only beside its own box", () => {
+    const tick = `<svg class="absolute h-3 w-3" viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>`;
+    const box = `<span class="h-4 w-4 border"></span>`;
+    const html = `<div class="flex">${hiddenBox('name="a"')}${box}${tick}${hiddenBox('name="b"')}${box}${tick}</div>`;
+    expect(layer(html)).toMatchObject({
+      children: [{ props: { name: "a" } }, { props: { name: "b" } }],
+    });
+    expect(layer(html)).toHaveProperty("children.length", 2);
+  });
+
+  it("is no twin where a label of its own names the hidden one", () => {
+    const html = `<div>${hiddenBox('name="terms" id="o" checked')}<label for="o">I accept</label><div role="checkbox">Weekly news</div></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        { text: "I accept" },
+        { component: "Checkbox", props: { label: "Weekly news" } },
+      ],
+    });
+    expect(layer(html)).not.toHaveProperty("children.1.props.checked");
+    expect(warned(html)).toMatchObject({ form: 1 });
+  });
+
+  it("is a twin where its label is the name of what is drawn", () => {
+    expect(
+      layer(
+        `<div>${hiddenBox('name="news" id="o"')}<span role="switch" class="h-5 w-9 border"></span><label for="o">Weekly news</label></div>`
+      )
+    ).toMatchObject({
+      children: [
+        { component: "Switch", props: { name: "news" } },
+        { text: "Weekly news" },
+      ],
+    });
+  });
+
+  it("comes in as the child of the section that opens", () => {
+    const html = `<div><details open><summary>One</summary>Weekly news ${hiddenBox("checked")}${TRACK}</details><details><summary>Two</summary><p>Words</p></details></div>`;
+    expect(JSON.stringify(paste(html).nodes)).toContain('"component":"Switch"');
+    expect(warned(html)).not.toHaveProperty("form");
+  });
+
+  it("is told apart from the others however many are in one element", () => {
+    const row = `${hiddenBox()}${BOX}`;
+    const html = `<div>${row.repeat(400)}</div>`;
+    expect(layer(html)).toHaveProperty("children.length", 400);
+  });
+});
+
+describe("what a control could not say, in one that is drawn", () => {
+  const placed = (rest: string) =>
+    `<svg class="absolute ${rest}" viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>`;
+  const plainBox = `<span class="h-4 w-4 border"></span>`;
+  const radio = (words: string, drawing: string, rest = "") =>
+    `<label><input type="radio" name="p" class="sr-only" ${rest}>${drawing} ${words}</label>`;
+  const sign = (d: string) =>
+    `<span class="h-4 w-4 border"><svg viewBox="0 0 1 1"><path d="${d}"></path></svg></span>`;
+
+  it.each([
+    [
+      "a picture placed in a card's corner",
+      `<label class="relative block border p-4">${hiddenBox()}${plainBox}${placed("right-2 top-2 h-4 w-4")} Weekly news</label>`,
+      1,
+    ],
+    [
+      "a picture larger than its box",
+      `<div class="relative">${hiddenBox()}${plainBox}${placed("left-0 top-0 h-40 w-40")}</div>`,
+      undefined,
+    ],
+    [
+      "a sign in a long box",
+      `<label>${hiddenBox()}<span class="h-8 w-24 border">${ICON}</span> Card</label>`,
+      1,
+    ],
+    [
+      "the colours of a card with no words",
+      `<div role="checkbox" aria-label="Ocean" class="flex border p-4"><div class="h-24 w-48 bg-primary"></div><div class="h-24 w-48 bg-ink"></div></div>`,
+      undefined,
+    ],
+    ["where it goes", `<a href="/red" role="checkbox">Red</a>`, undefined],
+    [
+      "where what is around it goes",
+      `<a href="/red">${hiddenBox()}${plainBox} Red</a>`,
+      1,
+    ],
+    [
+      "where its radios go",
+      `<div role="radiogroup"><a href="/a" role="radio">One</a><a href="/b" role="radio">Two</a></div>`,
+      undefined,
+    ],
+    [
+      "a picture for each option",
+      `<div>${radio("Light", sign("M0 0h1"))}${radio("Dark", sign("M0 0v1"))}${radio("Same", sign("M0 0h2"), "checked")}</div>`,
+      3,
+    ],
+    [
+      "an option with no drawing, in another box",
+      `<div><div>${radio("One", plainBox)}${radio("Two", plainBox)}</div>${radio("Three", "", "checked")}</div>`,
+      3,
+    ],
+    [
+      "a hidden checkbox in a card by its role",
+      `<div role="checkbox"><input type="checkbox" style="display: none"><p>One</p><p>Two</p></div>`,
+      1,
+    ],
+  ])("keeps its picture, link or words: %s", (kind, html, form) => {
+    const pasted = JSON.stringify(paste(html).nodes);
+    // A picture that is not its tick stays beside the control its box is.
+    if (kind === "a picture larger than its box") {
+      expect(pasted).toContain('"vector"');
+    } else {
+      expect(pasted).not.toMatch(CONTROL_RE);
+    }
+    expect(warned(html).form).toBe(form);
+  });
+
+  it.each([
+    [
+      "a tick for its words",
+      `<div><button role="checkbox" aria-checked="true" aria-label="Weekly news" class="h-4 w-4 border">\u2713</button></div>`,
+      "Weekly news",
+    ],
+    [
+      "a tick beside words for screen readers",
+      `<div><button role="checkbox" class="h-4 w-4 border">\u2713<span class="sr-only">Weekly news</span></button></div>`,
+      "Weekly news",
+    ],
+    [
+      "what is chosen in a list",
+      `<div><button role="combobox" aria-label="Plan">Pro</button><select aria-hidden="true">${PLANS}</select></div>`,
+      "Plan",
+    ],
+  ])("has the name it is given where it shows %s", (_, html, name) => {
+    expect(layer(html)).toMatchObject({ children: [{ name }] });
+  });
+});
+
+const THUMB = `<span class="h-5 w-5 rounded-full bg-white"></span>`;
 
 describe("a control a page draws and names by its role", () => {
   it.each([

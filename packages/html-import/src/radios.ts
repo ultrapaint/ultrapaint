@@ -18,6 +18,7 @@ import {
   HELD,
   hiddenNameOf,
   holdsOnly,
+  isSvg,
   labelsOf,
   linesOf,
   NATIVE,
@@ -138,19 +139,24 @@ const questionIn = (
   const radios = [...element.querySelectorAll("input")].filter((input) =>
     isIn(input, element)
   );
+  /** Whether one that is hidden, with no drawing, still has its words shown. */
+  const isLabelled = (input: Element) =>
+    isRadio(input) &&
+    !twinned.has(input) &&
+    labelsOf(input).some((label) => showsIn(label, body, drawn));
+  const { body } = element.ownerDocument;
   const [first] = radios;
   const name = first && written(first, "name");
   if (!name || radios.some((radio) => written(radio, "name") !== name)) {
     return [];
   }
-  const { body } = element.ownerDocument;
   const isElsewhere = [
     ...(first.closest("form") ?? body).querySelectorAll("input"),
   ].some(
     (input) =>
       written(input, "name") === name &&
       !element.contains(input) &&
-      isIn(input, body)
+      (isIn(input, body) || isLabelled(input))
   );
   return isElsewhere ? [] : radios;
 };
@@ -230,25 +236,36 @@ const areSwatches = (options: readonly Option[], drawn: Drawn) => {
       .filter((inner) => inner === drawing || shownWords(inner, drawn) === "")
       .map(drawn.fill)
       .join(" ");
+  /** The pictures drawn for an option. */
+  const signOf = (drawing: Element) =>
+    shownInside(drawing, drawn)
+      .filter(isSvg)
+      .map((svg) => svg.innerHTML)
+      .join(" ");
   const resting = options.flatMap(({ drawing, isChosen, isOff }) =>
     drawing && !(isChosen || isOff) ? [drawing] : []
   );
   const [only, ...others] = resting;
   if (!only || others.length > 0) {
-    return new Set(resting.map(fillsOf)).size > 1;
+    return (
+      new Set(resting.map(fillsOf)).size > 1 ||
+      new Set(resting.map(signOf)).size > 1
+    );
   }
   // Beside the chosen one alone, a box of one colour and no line is a colour, not a box to tick.
   const chosen = options.find(({ isChosen }) => isChosen)?.drawing;
-  return (
-    chosen !== undefined &&
+  if (!chosen) {
+    return false;
+  }
+  const isColoured =
     fillsOf(chosen) !== fillsOf(only) &&
     shownInside(only, drawn).some(
       (inner) =>
         shownWords(inner, drawn) === "" &&
         drawn.fill(inner) !== "" &&
         !drawn.lined(inner)
-    )
-  );
+    );
+  return isColoured || (signOf(only) !== "" && signOf(chosen) !== signOf(only));
 };
 
 /** What a group, the boxes around its options and their radios say of its state. */

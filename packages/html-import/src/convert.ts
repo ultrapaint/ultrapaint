@@ -284,6 +284,8 @@ export const convertHtml = (
   const drawnControls = new Map<Element, DrawnControl>();
   /** What the markup draws for the radios it hides, and hides for those it draws. */
   let drawnRadios: DrawnRadios = { drawings: new Map(), twins: new Map() };
+  /** What is drawn for a checkbox or a radio that is hidden. */
+  let drawings: ReadonlySet<Element> = new Set();
 
   const controlAt = (element: Element): Named | null =>
     had(controlOf(element)) ?? drawnControls.get(element) ?? null;
@@ -344,6 +346,7 @@ export const convertHtml = (
       Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
     pictured: (element) => URL_RE.test(String(style(element).background ?? "")),
     placed: (element) => isAbsolute(style(element)),
+    placedAt: (element) => fields.placedAt(style(element)),
     reversed: (element) =>
       isFlex(style(element)) && style(element).flexDirection === "row-reverse",
     shown,
@@ -356,6 +359,7 @@ export const convertHtml = (
       );
       return size && size.width > 0 && size.height > 0 ? size : null;
     },
+    stands: (element) => drawnControls.has(element) || drawings.has(element),
     unseen: (element) => {
       if (!shown(element)) {
         return true;
@@ -1127,13 +1131,14 @@ export const convertHtml = (
       drawnControls.set(element, { ...control, looks: control.looks || looks });
     }
     drawnRadios = found;
+    drawings = new Set(found.drawings.values());
     // Only once all are found, for what is hidden under one is read to find it.
     for (const { stoodInFor } of found.controls.values()) {
       for (const part of stoodInFor) {
         undrawn.add(part);
       }
     }
-    for (const field of found.leftOut) {
+    for (const field of found.hidden) {
       undrawn.add(field);
     }
   }

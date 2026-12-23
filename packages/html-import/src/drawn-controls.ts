@@ -7,6 +7,7 @@
  */
 import { fieldOf, isDisabled, isUnread } from "./controls.ts";
 import {
+  attribute,
   collapsed,
   control,
   type Drawn,
@@ -34,6 +35,9 @@ const ARROW_RE = /\s*[\u2193\u25BC\u25BE\u2304]\uFE0E?$/u;
 /** A sign drawn alone for a tick, a dot or an arrow; any other sign is words. */
 const SIGN_RE =
   /^[\u2022\u2193\u2212\u2304\u25BC\u25BE\u25CF\u2713-\u2718\u00D7]\uFE0E?$/u;
+/** The same signs, wherever they are in what is read for a name. */
+const SIGNS_RE =
+  /[\u2022\u2193\u2212\u2304\u25BC\u25BE\u25CF\u2713-\u2718\u00D7]\uFE0E?/gu;
 /** What a drawn box or track is at most: a taller one, or a longer one for its height, is a picture. */
 const MAX_HEIGHT = 48;
 const MAX_RATIO = 4;
@@ -67,8 +71,8 @@ export interface DrawnControls {
   readonly controls: ReadonlyMap<Element, DrawnControl>;
   /** The one drawing of each checkbox and radio that is hidden for it. */
   readonly drawings: ReadonlyMap<Element, Element>;
-  /** The hidden controls that have drawings and come in as none: all of them stay the boxes they are. */
-  readonly leftOut: readonly Element[];
+  /** The hidden controls that have drawings: each is left out where nothing comes in for it. */
+  readonly hidden: readonly Element[];
   /** The twin of each element whose role says it is a control: the hidden one its form sends. */
   readonly twins: ReadonlyMap<Element, Element>;
 }
@@ -116,40 +120,41 @@ const hiddenIn = (body: Element, drawn: Drawn): Map<Element, Element> => {
   return hidden;
 };
 
-/** Elements in the order of their markup. */
-const inOrder = (elements: readonly Element[]) =>
-  [...elements].sort((a, b) =>
-    // biome-ignore lint/suspicious/noBitwiseOperators: a set of flags, as the DOM gives it.
-    a.compareDocumentPosition(b) & a.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-  );
+/** Whether each of a list comes after the one before it in the markup. */
+const isInOrder = (elements: readonly Element[]): boolean =>
+  elements.every((element, at) => {
+    const before = elements[at - 1];
+    return (
+      !before ||
+      // biome-ignore lint/suspicious/noBitwiseOperators: a set of flags, as the DOM gives it.
+      (before.compareDocumentPosition(element) &
+        element.DOCUMENT_POSITION_FOLLOWING) !==
+        0
+    );
+  });
 
 /**
- * Which of `others` is of each of `ones`: the only one of an only one, or the next to each where
- * they come in turn. Null where it cannot be told.
+ * Which of `others` is of each of `ones`, both in the order of their markup: the only one of an
+ * only one, or the next to each where they come in turn. Null where it cannot be told.
  */
 const inTurn = (
   ones: readonly Element[],
   others: readonly Element[]
 ): Map<Element, Element> | null => {
-  const all = inOrder([...ones, ...others]);
-  const isOne = (at: number) => ones.includes(all[at] as Element);
+  const pairs = ones.flatMap((one, at) => {
+    const other = others[at];
+    return other ? [[one, other] as const] : [];
+  });
   const isInTurn =
     ones.length === others.length &&
-    all.every((_, at) => isOne(at) === isOne(at % 2));
-  if (!isInTurn) {
-    return null;
-  }
-  const [first, second] = [inOrder(ones), inOrder(others)];
-  return new Map(
-    first.flatMap((one, at) => {
-      const other = second[at];
-      return other ? [[one, other] as const] : [];
-    })
-  );
+    (isInOrder(pairs.flat()) ||
+      isInOrder(pairs.flatMap(([one, other]) => [other, one])));
+  return isInTurn ? new Map(pairs) : null;
 };
 
 /** The hidden fields a drawing may hold. */
 type Fields = Pick<ReadonlySet<Element>, "has">;
+const NONE: Fields = new Set<Element>();
 
 /** Whether an element is what a page draws for a control: a box with a fill or a line, a tick in it at most. */
 const isDrawing = (element: Element, hidden: Fields, drawn: Drawn): boolean => {
@@ -170,19 +175,36 @@ const isDrawing = (element: Element, hidden: Fields, drawn: Drawn): boolean => {
   );
 };
 
+/** Whether a link is around an element or is it: no control says where it goes. */
+const isInLink = (element: Element) => element.closest("a[href]") !== null;
+
 /** Whether a drawing is as large as a control is, and no picture or bar. */
 const isOfControl = (drawing: Element, drawn: Drawn): boolean => {
   const { height = 0, width = 0 } = drawn.size(drawing) ?? {};
   return height <= MAX_HEIGHT && width <= height * MAX_RATIO;
 };
 
+/** Whether an element is as small as a part of a control, where its size is said. */
+const isSmall = (drawn: Drawn) => (element: Element) => {
+  const size = drawn.size(element);
+  return (
+    !size || (size.height <= MAX_HEIGHT && size.width <= MAX_HEIGHT * MAX_RATIO)
+  );
+};
+
 /** The drawings in an element, itself one of them; what is in one is a part of it. */
 const drawingsIn = (
   element: Element,
   hidden: Fields,
-  drawn: Drawn
+  drawn: Drawn,
+  /** What holds the drawings of other fields. */
+  others: Fields = NONE
 ): Element[] => {
-  if (!drawn.shown(element) || element.matches(MORE_THAN_DRAWN)) {
+  if (
+    others.has(element) ||
+    !drawn.shown(element) ||
+    element.matches(MORE_THAN_DRAWN)
+  ) {
     return [];
   }
   if (isDrawing(element, hidden, drawn)) {
@@ -191,7 +213,7 @@ const drawingsIn = (
   return tagOf(element) === "svg"
     ? []
     : [...element.children].flatMap((child) =>
-        drawingsIn(child, hidden, drawn)
+        drawingsIn(child, hidden, drawn, others)
       );
 };
 
@@ -199,15 +221,20 @@ const drawingsIn = (
 const drawingsAround = (
   scope: Element,
   hidden: Fields,
-  drawn: Drawn
-): Element[] =>
-  tagOf(scope) === "label" || isDrawing(scope, hidden, drawn)
-    ? drawingsIn(scope, hidden, drawn)
-    : [...scope.children]
-        .filter(
-          (child) => tagOf(child) !== "label" && shownWords(child, drawn) === ""
-        )
-        .flatMap((child) => drawingsIn(child, hidden, drawn));
+  drawn: Drawn,
+  scopes: Fields
+): Element[] => {
+  if (isDrawing(scope, hidden, drawn)) {
+    return [scope];
+  }
+  const isLabel = tagOf(scope) === "label";
+  return [...scope.children]
+    .filter(
+      (child) =>
+        isLabel || (tagOf(child) !== "label" && shownWords(child, drawn) === "")
+    )
+    .flatMap((child) => drawingsIn(child, hidden, drawn, scopes));
+};
 
 /** Lists by what `keyOf` says each is of. */
 const grouped = <T>(
@@ -242,9 +269,9 @@ const drawingsOf = (
   const inLabelsOf = (field: Element, scope: Element) =>
     labelsOf(field)
       .filter((label) => label !== scope)
-      .flatMap((label) => drawingsIn(label, hidden, drawn));
+      .flatMap((label) => drawingsIn(label, hidden, drawn, scopes));
   for (const [scope, fields] of scopes) {
-    const found = drawingsAround(scope, hidden, drawn);
+    const found = drawingsAround(scope, hidden, drawn, scopes);
     const pairs = inTurn(fields, found);
     for (const field of fields) {
       const pair = pairs?.get(field);
@@ -256,7 +283,8 @@ const drawingsOf = (
         const isOne =
           (pair !== undefined || found.length === 0) &&
           others.length === 0 &&
-          isOfControl(only, drawn);
+          isOfControl(only, drawn) &&
+          !isInLink(only);
         drawings.set(field, isOne ? only : null);
       }
     }
@@ -264,23 +292,53 @@ const drawingsOf = (
   return drawings;
 };
 
-/** The tick of a box that is drawn over it, not in it: the one picture placed beside it. */
-const tickOver = (drawing: Element, drawn: Drawn): Element | undefined => {
-  const placed = [...(drawing.parentElement?.children ?? [])].filter(
-    (other) =>
-      other !== drawing &&
-      (isSvg(other) || other.querySelector("svg")) &&
-      drawn.shown(other) &&
-      drawn.placed(other)
+/** The element shown right before another, or right after it. */
+const shownBeside = (
+  element: Element,
+  way: "nextElementSibling" | "previousElementSibling",
+  drawn: Drawn
+): Element | null => {
+  let other = element[way];
+  while (other && !drawn.shown(other)) {
+    other = other[way];
+  }
+  return other;
+};
+
+/** Whether what is placed beside a box is drawn over it: no larger, and at its place. */
+const isOver = (placed: Element, box: Element, drawn: Drawn): boolean => {
+  const { height = 0, width = 0 } = drawn.size(box) ?? {};
+  const fits = shownInside(placed, drawn).every((inner) => {
+    const size = drawn.size(inner);
+    return !size || (size.height <= height && size.width <= width);
+  });
+  const around = placed.parentElement;
+  const at = drawn.placedAt(placed);
+  return (
+    fits &&
+    // Alone with its box it is of that box, wherever it is in it.
+    ((around !== null && shownWords(around, drawn) === "") ||
+      (at !== null && at.x < width && at.y < height))
   );
-  const [tick] = placed;
+};
+
+/** The tick of a box that is drawn over it, not in it: the one picture placed right beside it. */
+const tickOver = (drawing: Element, drawn: Drawn): Element | undefined => {
+  const before = shownBeside(drawing, "previousElementSibling", drawn);
+  const tick = [
+    shownBeside(drawing, "nextElementSibling", drawn),
+    // One after another box is that one's.
+    before && !shownBeside(before, "previousElementSibling", drawn)
+      ? before
+      : null,
+  ].find((other) => other && drawn.placed(other));
   return tick &&
-    placed.length === 1 &&
     !tick.matches(MORE_THAN_DRAWN) &&
     !tick.querySelector(MORE_THAN_DRAWN) &&
     shownWords(tick, drawn) === "" &&
     shownInside(tick, drawn).filter(isSvg).length === 1 &&
-    !shownInside(drawing, drawn).some(isSvg)
+    !shownInside(drawing, drawn).some(isSvg) &&
+    isOver(tick, drawing, drawn)
     ? tick
     : undefined;
 };
@@ -314,14 +372,20 @@ const checkboxOf = (
   const isTrack = width >= height * TRACK_RATIO;
   const tick = isTrack ? undefined : tickOver(drawing, drawn);
   const parts = tick ? [drawing, tick] : [drawing];
-  const isPlain = !shownInside(drawing, drawn).some(isSvg);
+  const inside = shownInside(drawing, drawn);
+  const isPlain = !inside.some(isSvg);
+  // A picture in a long box is a sign of its own, where no thumb is drawn in it.
+  const isSign =
+    isTrack &&
+    !isPlain &&
+    !inside.some((inner) => inner !== drawing && drawn.painted(inner));
   const isSwitch = named?.component === "Switch" || isTrack;
   // A row of settings has a switch beside its lines, which stay; a card is itself what is chosen.
   const isBeside = named?.component === "Switch" || (isTrack && isPlain);
   const isInCard = labelsOf(field).some(
     (label) => label.contains(drawing) && isCard(label, parts, drawn)
   );
-  return named && (isBeside || !isInCard)
+  return named && !isSign && (isBeside || !isInCard)
     ? {
         ...named,
         component: isSwitch ? "Switch" : "Checkbox",
@@ -342,10 +406,22 @@ const outermostOf = (element: Element, body: Element): Element => {
     : element;
 };
 
+/** Whether a hidden field is named by words that are shown and are not those of an element. */
+const isNamedApart = (field: Element, element: Element, drawn: Drawn) => {
+  const own = shownWords(element, drawn) || attribute(element, "aria-label");
+  return (
+    own !== undefined &&
+    labelsOf(field)
+      .filter((label) => !label.contains(element) && drawn.shown(label))
+      .map((label) => shownWords(label, drawn))
+      .some((words) => words !== "" && words !== own)
+  );
+};
+
 /**
  * The twin of each element whose role says it is a control: the only field of its kind in it, or
  * the one beside it, the first of several the first's. One that is not kept from screen readers
- * and has a drawing of its own is another control.
+ * and has a drawing or a label of its own is another control.
  */
 const twinsOf = (
   elements: readonly Element[],
@@ -390,7 +466,11 @@ const twinsOf = (
       );
       for (const [at, one] of drawnOnes.entries()) {
         const field = fields[at];
-        if (field && fields.length === drawnOnes.length) {
+        if (
+          field &&
+          fields.length === drawnOnes.length &&
+          (isUnread(field) || !isNamedApart(field, one, drawn))
+        ) {
           twins.set(one, field);
         }
       }
@@ -429,9 +509,11 @@ export const wordsByRole = (
   twin: Element | undefined,
   drawn: Drawn
 ): string | null => {
-  const words = drawnWords(element, twin, drawn);
+  const words = isInLink(element) ? null : drawnWords(element, twin, drawn);
   if (!words) {
-    return words;
+    return words === "" && shownInside(element, drawn).every(isSmall(drawn))
+      ? words
+      : null;
   }
   const hidden = new Set(twin ? [twin] : []);
   const drawings = [...element.children].flatMap((child) =>
@@ -504,7 +586,12 @@ const listByRole = (
 ): Named | null => {
   const words = drawnWords(element, twin, drawn);
   const svg = shownInside(element, drawn).find(isSvg);
-  if (!twin || words === null || (svg && isIcon(svg, element))) {
+  if (
+    !twin ||
+    words === null ||
+    isInLink(element) ||
+    (svg && isIcon(svg, element))
+  ) {
     return null;
   }
   const list = selectShowing(twin, words.replace(ARROW_RE, ""));
@@ -551,15 +638,18 @@ const nameByRole = (
   twin: Element | undefined,
   drawn: Drawn
 ): string | undefined => {
+  const isList = roleOf(element) === "combobox";
+  // The words a list shows are what is chosen in it, and a sign is no name.
   const isNamed =
-    shownWords(element, drawn) !== "" ||
+    (!isList && Boolean(drawnWords(element, twin, drawn))) ||
     [element, twin].some((one) => one && isNamedInView(one, drawn));
+  const unseenWords = isList
+    ? ""
+    : collapsed((element.textContent ?? "").replace(SIGNS_RE, " "));
   return isNamed
     ? undefined
     : (hiddenNameOf(element, drawn) ??
-        // The words in it for screen readers, which are those of its options in a list.
-        (collapsed(twin?.matches("select") ? "" : element.textContent) ||
-          (twin && hiddenNameOf(twin, drawn))));
+        (unseenWords || (twin && hiddenNameOf(twin, drawn))));
 };
 
 /** An element whose role says it is a control, as that one; null for one that holds more than it. */
@@ -603,6 +693,9 @@ export const drawnControlsOf = (
       drawn.shown(element)
   );
   const twins = twinsOf(byRole, hidden, body, drawn);
+  const drawings = new Map<Element, Element>();
+  // All that is hidden for a drawing: what comes in is not counted as left out.
+  const drawnFor: Element[] = [...twins.values()];
   for (const element of byRole) {
     if (roleOf(element) !== "radio") {
       add(element, controlByRole(element, twins.get(element), hidden, drawn));
@@ -613,22 +706,15 @@ export const drawnControlsOf = (
     new Map([...hidden].filter(([field]) => !twinned.has(field))),
     drawn
   );
-  const drawings = new Map<Element, Element>();
-  const leftOut: Element[] = [];
   for (const [field, drawing] of found) {
+    drawnFor.push(field);
     if (drawing) {
       drawings.set(field, drawing);
     }
     const hider = hidden.get(field);
-    if (hider && typeOf(field) === "checkbox") {
-      const checkbox = drawing && checkboxOf(field, hider, drawing, drawn);
-      if (drawing) {
-        add(drawing, checkbox);
-      }
-      if (!checkbox) {
-        leftOut.push(field);
-      }
+    if (drawing && hider && typeOf(field) === "checkbox") {
+      add(drawing, checkboxOf(field, hider, drawing, drawn));
     }
   }
-  return { controls, drawings, leftOut, twins };
+  return { controls, drawings, hidden: drawnFor, twins };
 };

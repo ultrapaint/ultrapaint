@@ -371,6 +371,24 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
+  /** Where a style places a box, in pixels from the left and the top; null for one placed from elsewhere. */
+  const placedAt = (style: ElementStyle): { x: number; y: number } | null => {
+    const from = (
+      near: DeclaredValue | undefined,
+      far: DeclaredValue | undefined
+    ) => {
+      const isSaid = (value: DeclaredValue | undefined) =>
+        value !== undefined && value !== "auto";
+      if (near !== undefined && isSaid(near)) {
+        return pxOf(near);
+      }
+      return isSaid(far) ? null : 0;
+    };
+    const x = from(style.left, style.right);
+    const y = from(style.top, style.bottom);
+    return x === null || y === null ? null : { x, y };
+  };
+
   /**
    * How wide and how tall a style draws a box, in pixels, one placed at both edges of the box
    * `around` it as that one; null where either is not said in a length.
@@ -400,5 +418,5 @@ export const makeFields = (
     return width === null || height === null ? null : { height, width };
   };
 
-  return { box, drawnSize, position, stack, text };
+  return { box, drawnSize, placedAt, position, stack, text };
 };
