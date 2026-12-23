@@ -10,6 +10,7 @@ import {
   type TokenGroup,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { STATE_ATTRIBUTE } from "@ultrapaint/design-document/component-look";
 import { isRamp } from "@ultrapaint/design-document/ramp";
 import {
   catalogueOf,
@@ -413,21 +414,35 @@ describe("the Library's boards", () => {
     }
   );
 
-  it.each(controls.map((c) => c.name))(
-    "draws %s closed in its states and open under Open, in a frame of its own",
-    (name) => {
+  const stateOf = ({ cell }: { cell: string | undefined }) =>
+    cell?.slice(cell.lastIndexOf(":") + 1);
+
+  // That an entry says which states are of what it opens is `board-drawing.test.tsx`'s.
+  it.each(controls)(
+    "draws $name open, in a frame of its own, under Open and in the states of what it opens, and closed in the others",
+    ({ name, openedStates = [] }) => {
       const [matrix] = libraryBoards(name, catalogue, defaultLookOf).boards;
       const cells = drawnOn(matrix, name);
-      const [open, closed] = [
-        cells.filter((c) => c.open),
-        cells.filter((c) => !c.open),
-      ];
-      expect(open.length).toBeGreaterThan(0);
-      expect(open.map((c) => c.cell?.endsWith(":open"))).not.toContain(false);
+      const open = cells.filter((c) => c.open);
+      const closed = cells.filter((c) => !c.open);
+      const states = new Set(["open", ...openedStates]);
+      expect(new Set(open.map(stateOf))).toEqual(states);
+      expect(closed.map(stateOf)).toContain("base");
+      expect(closed.filter((c) => states.has(stateOf(c) ?? ""))).toEqual([]);
       expect(open.map((c) => c.frame)).not.toContain(null);
-      expect(closed.map((c) => c.cell?.endsWith(":base"))).toContain(true);
-      expect(closed.map((c) => c.cell?.endsWith(":open"))).not.toContain(true);
+      expect(new Set(open.map((c) => c.frame)).size).toBe(open.length);
       expect(closed.filter((c) => c.frame !== null)).toEqual([]);
+    }
+  );
+
+  it.each(controls)(
+    "pins $name in its state where it is drawn open too",
+    ({ name }) => {
+      const [matrix] = libraryBoards(name, catalogue, defaultLookOf).boards;
+      const open = drawnOn(matrix, name).filter((c) => c.open);
+      expect(open.map((c) => c.node.props?.[STATE_ATTRIBUTE])).toEqual(
+        open.map(stateOf)
+      );
     }
   );
 

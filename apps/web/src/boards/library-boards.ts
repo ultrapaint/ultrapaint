@@ -111,7 +111,7 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
     "hover",
     "focus",
     ...PROP_STATES,
-    // What it opens is seen there alone: closed, its look says nothing of it.
+    // Closed, its look says nothing of what it opens.
     ...(opensOfNamed(component.name)?.always === false ? ["open"] : []),
   ];
   return COMPONENT_STATES.filter(
@@ -348,8 +348,17 @@ const exampleOf = (
   };
 };
 
-/** Whether a component is drawn open whatever its state: closed, it would be blank. */
-const opensAlways = (name: string) => opensOfNamed(name)?.always === true;
+/**
+ * Whether a component is drawn open in a state, null for its default: always where closed it would
+ * be blank, and in the states of what it opens.
+ */
+const isOpenIn = (name: string, state: ComponentState | null): boolean => {
+  const opens = opensOfNamed(name);
+  return (
+    opens !== null &&
+    (opens.always || (state !== null && opens.openStates.includes(state)))
+  );
+};
 
 /** The frame a component drawn open is alone in: what it opens is placed in it and cut to it. */
 const ownFrame = (
@@ -412,7 +421,7 @@ export const overviewBoard = (
       sizes.set(c.name, size);
     }
     const id = `example:${c.name}`;
-    const shown = exampleOf(c, fileOf(c.name), opensAlways(c.name), next);
+    const shown = exampleOf(c, fileOf(c.name), isOpenIn(c.name, null), next);
     if (shown.framed) {
       framed.set(id, shown.framed);
       return ownFrame(id, shown.framed, shown.node, STAGE_PAGE);
@@ -531,7 +540,7 @@ const FRAME = "frame:";
 
 /**
  * The component in one place of its look: its example, given the member and pinned in the state,
- * open where it is blank closed and in its open state.
+ * open where that place is seen only open.
  */
 const cellOf = (
   meta: ComponentMeta | undefined,
@@ -542,7 +551,7 @@ const cellOf = (
   const { name } = file;
   const { state, variant } = place;
   const { framed, node: shown }: Example = meta
-    ? exampleOf(meta, file, opensAlways(name) || state === "open", next)
+    ? exampleOf(meta, file, isOpenIn(name, state), next)
     : {
         framed: null,
         node: {

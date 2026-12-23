@@ -38,6 +38,11 @@ export interface SystemComponentMeta {
   /** The props a new instance starts with. */
   readonly example: Readonly<Record<string, JsonValue>>;
   readonly name: string;
+  /**
+   * Of its `states`, those of what it opens alone (an item of a list, a day of a month), never one
+   * its control has too: its board draws it open in them, as closed it would look as it does at rest.
+   */
+  readonly openedStates?: readonly string[];
   /** What it opens is part of the page, not a popup over it: at rest it is as open as its design says (ADR 0010). */
   readonly opensInPlace?: true;
   /**

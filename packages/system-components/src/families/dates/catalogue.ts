@@ -83,6 +83,7 @@ export const DATES: readonly SystemComponentMeta[] = [
       "A date typed, or picked in the month its button opens (YYYY-MM-DD).",
     example: { label: "Start date", value: "2027-01-14" },
     name: "DatePicker",
+    openedStates: ["active", "highlighted", "checked"],
     pointedByPart: true,
     props: [
       text("label"),

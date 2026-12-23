@@ -24,6 +24,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
       placeholder: "Choose…",
     },
     name: "Select",
+    openedStates: ["highlighted"],
     props: [
       text("label"),
       list("items"),
@@ -58,6 +59,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
       placeholder: "Search…",
     },
     name: "Combobox",
+    openedStates: ["highlighted"],
     props: [
       text("label"),
       list("items"),
@@ -93,6 +95,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
       placeholder: "Start typing…",
     },
     name: "Autocomplete",
+    openedStates: ["highlighted"],
     props: [
       text("label"),
       list("items"),
@@ -152,6 +155,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
       value: "#3b82f6",
     },
     name: "ColorPicker",
+    openedStates: ["checked"],
     props: [
       text("label"),
       text("value"),

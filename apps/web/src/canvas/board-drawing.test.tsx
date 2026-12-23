@@ -280,6 +280,25 @@ describe("the board of a component that opens", () => {
   const cellOf = (dialog: Element) =>
     dialog.closest('[data-ed-node^="cell:"]')?.getAttribute("data-ed-node");
 
+  /** Clicks a board on what it drew: happy-dom lays nothing out, so the frame is told what is there. */
+  const clickOn = (element: Element) => {
+    const frame = element.getRootNode() as ShadowRoot;
+    frame.elementsFromPoint = () => [element];
+    frame.host
+      .closest("[data-board-frame]")
+      ?.querySelector<HTMLElement>('button[aria-label^="Pick in"]')
+      ?.click();
+  };
+
+  /** The rules of a frame's looks that say a value, once there is one. */
+  const rulesWith = (frame: ShadowRoot, value: string) =>
+    vi.waitUntil(() => {
+      const rules = frame.adoptedStyleSheets.flatMap((sheet) =>
+        [...sheet.cssRules].filter((r) => r.cssText.includes(value))
+      ) as CSSStyleRule[];
+      return rules.length > 0 && rules;
+    });
+
   const dialogsIn = (drawn: readonly ShadowRoot[]) =>
     drawn.flatMap((r) => [...r.querySelectorAll('[data-slot="dialog"]')]);
 
@@ -302,14 +321,8 @@ describe("the board of a component that opens", () => {
   });
 
   it("picks the place of the look a click is on", async () => {
-    const { frame, small } = await dialogBoard();
-    // happy-dom lays nothing out: the click is on the title of the small one, hovered.
-    const title = small.querySelector('[data-slot="dialog-title"]') as Element;
-    frame.elementsFromPoint = () => [title];
-    frame.host
-      .closest("[data-board-frame]")
-      ?.querySelector<HTMLElement>('button[aria-label^="Pick in"]')
-      ?.click();
+    const { small } = await dialogBoard();
+    clickOn(small.querySelector('[data-slot="dialog-title"]') as Element);
     expect(pickOf(useBoard.getState())).toEqual({
       frame: "board:library/Dialog/matrix",
       nodeId: "cell:size=sm:hover",
@@ -351,11 +364,7 @@ describe("the board of a component that opens", () => {
     const look = defaultLookOf("Dialog") as SystemComponentFile;
     const base = { ...look.base, dialog: { fill: "rgb(1, 2, 3)" } };
     useComponents.setState({ components: [{ ...look, base }] });
-    await vi.waitUntil(() =>
-      frame.adoptedStyleSheets.some((sheet) =>
-        [...sheet.cssRules].some((r) => r.cssText.includes("rgb(1, 2, 3)"))
-      )
-    );
+    await rulesWith(frame, "rgb(1, 2, 3)");
     expect(small.isConnected).toBe(true);
   });
 
@@ -379,6 +388,100 @@ describe("the board of a component that opens", () => {
     expect(opened.filter((o) => !o.closest('[data-ed-node^="cell:"]'))).toEqual(
       []
     );
+  });
+
+  /** The states a control is in itself, its list or its month closed. */
+  const OWN_STATES = ["disabled", "focus", "hover", "invalid"];
+  const controls = SYSTEM_COMPONENTS.filter(
+    (c) => opening.includes(c.name) && c.states.includes("focus")
+  ).map((c) => c.name);
+  /** The parts the look draws otherwise in a state, whatever the member. */
+  const partsIn = (look: SystemComponentFile, state: string) => [
+    ...new Set(
+      [
+        look.states,
+        ...Object.values(look.variantStates ?? {}).flatMap((members) =>
+          Object.values(members)
+        ),
+      ].flatMap((states) =>
+        Object.keys(states[state as keyof typeof states] ?? {})
+      )
+    ),
+  ];
+
+  // Whatever the entry says: a component added later is held to it here.
+  it.each(controls)(
+    "draws %s open in the states of parts it has only open, and closed in the others",
+    async (name) => {
+      const look = defaultLookOf(name) as SystemComponentFile;
+      const drawn = await drawnFrames({ item: name, view: "library" });
+      const cells = drawn.flatMap((r) => [
+        ...r.querySelectorAll('[data-ed-node^="cell:"]'),
+      ]);
+      const has = (cell: Element | undefined, part: string) =>
+        part === "root" ||
+        Boolean(cell?.querySelector(`[data-slot="${part}"]`));
+      const base = cells.find((c) =>
+        c.getAttribute("data-ed-node")?.endsWith(":base")
+      );
+      expect(base?.querySelector(OPENED)).toBeNull();
+      for (const cell of cells) {
+        const state = cell.getAttribute("data-ed-node")?.split(":").at(-1);
+        if (!state || state === "base") {
+          continue;
+        }
+        const parts = partsIn(look, state);
+        const seenClosed =
+          OWN_STATES.includes(state) || parts.some((p) => has(base, p));
+        expect([state, cell.querySelector(OPENED) !== null]).toEqual([
+          state,
+          state === "open" || !seenClosed,
+        ]);
+        if (!(seenClosed || state === "open")) {
+          expect([state, parts.some((p) => has(cell, p))]).toEqual([
+            state,
+            true,
+          ]);
+        }
+      }
+    }
+  );
+
+  const SELECT: BoardPlace = { item: "Select", view: "library" };
+  /** An item of the list a Select's board draws open under Highlighted. */
+  const highlightedItem = async () => {
+    const items = (await drawnFrames(SELECT)).flatMap((r) => [
+      ...r.querySelectorAll('[data-slot="select-item"]'),
+    ]);
+    const item = items.find((i) => cellOf(i) === "cell:base:highlighted");
+    if (!item) {
+      throw new Error("No item is drawn under Highlighted");
+    }
+    return item;
+  };
+
+  it("draws the item under Highlighted with the fill the look gives it, as it is changed", async () => {
+    const item = await highlightedItem();
+    const look = defaultLookOf("Select") as SystemComponentFile;
+    const states = {
+      ...look.states,
+      highlighted: { "select-item": { fill: "rgb(1, 2, 3)" } },
+    };
+    useComponents.setState({ components: [{ ...look, states }] });
+    const rules = await rulesWith(
+      item.getRootNode() as ShadowRoot,
+      "rgb(1, 2, 3)"
+    );
+    expect(rules.some((r) => item.matches(r.selectorText))).toBe(true);
+    expect(item.isConnected).toBe(true);
+  });
+
+  it("picks the state a click on what is open for it is on", async () => {
+    clickOn(await highlightedItem());
+    expect(pickOf(useBoard.getState())).toEqual({
+      frame: "board:library/Select/matrix",
+      nodeId: "cell:base:highlighted",
+    });
   });
 
   it("leaves no tile of the Overview blank for a component that opens", async () => {
