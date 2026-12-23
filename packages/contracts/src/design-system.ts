@@ -526,6 +526,14 @@ export const drawnWithout = ({
   | FaceRule
 )[] => [...facesNotHad(faces), ...(faceRules ?? []).filter(({ had }) => !had)];
 
+/**
+ * The ids of rules, each once and in one order: what a picture's key or the picture itself says
+ * of the rules it was drawn in, since one written or taken away changes no other thing it counts.
+ */
+export const ruleIdsOf = (
+  rules: readonly FaceRule[] | undefined
+): readonly string[] => [...new Set((rules ?? []).map(({ id }) => id))].sort();
+
 /** What the editor reads: the design system, its document, and whether init has run. */
 export const DesignSystemState = Schema.Struct({
   designSystem: Schema.NullOr(DesignSystem),

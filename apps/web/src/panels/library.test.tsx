@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
-import type { FaceProblem } from "@ultrapaint/contracts/design-system";
+import type {
+  FaceProblem,
+  FaceRule,
+} from "@ultrapaint/contracts/design-system";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -165,34 +168,43 @@ describe("the Library's grid", () => {
     expect(keys[2]).toBe(keys[0]);
   });
 
-  it("keeps those drawn without a weight apart, and the key as it was with every weight had (ADR 0013)", async () => {
-    const keys: string[] = [];
-    fakeApi.respond("thumbnails.get", ({ key }) => {
-      keys.push(key);
-      return {};
-    });
-    act(() => mounted.render(<Library />));
-    await settled();
-    const weight = (id: string, had: boolean) => ({
+  describe("with rules told for a face (ADR 0013)", () => {
+    const weight = (id: string, had: boolean): FaceRule => ({
       face: "Brand",
       had,
       id,
       source: "src/fonts.css",
     });
-    await act(async () =>
-      useDesignSystem.setState({
-        faceRules: [weight("400", true), weight("700", true)],
-      })
-    );
-    // The same key: nothing is asked for again.
-    expect(keys).toHaveLength(1);
-    await act(async () =>
-      useDesignSystem.setState({
-        faceRules: [weight("400", true), weight("700", false)],
-      })
-    );
-    expect(keys).toHaveLength(2);
-    expect(keys[1]).not.toBe(keys[0]);
+
+    /** The key each set of thumbnails was asked for with, as `told` tells of rules in turn. */
+    const keysAsked = async (...told: FaceRule[][]) => {
+      const keys: string[] = [];
+      fakeApi.respond("thumbnails.get", ({ key }) => {
+        keys.push(key);
+        return {};
+      });
+      act(() => mounted.render(<Library />));
+      await settled();
+      for (const faceRules of told) {
+        act(() => useDesignSystem.setState({ faceRules }));
+      }
+      await settled();
+      return keys;
+    };
+
+    it("keeps the thumbnails drawn before a weight's rule or its file apart from those after", async () => {
+      const keys = await keysAsked(
+        [weight("400", true)],
+        [weight("400", true), weight("700", false)],
+        [weight("400", true), weight("700", true)]
+      );
+      expect(new Set(keys)).toHaveLength(4);
+    });
+
+    it("asks for the same thumbnails with no rule, and with the same rules in another order", async () => {
+      const both = [weight("400", true), weight("700", true)];
+      expect(await keysAsked([], both, both.toReversed())).toHaveLength(2);
+    });
   });
 
   it("opens a component's board from a click on its tile, by default (ADR 0016)", async () => {

@@ -11,7 +11,7 @@
  */
 
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
-import { drawnWithout } from "@ultrapaint/contracts/design-system";
+import { drawnWithout, ruleIdsOf } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -453,8 +453,10 @@ const useThumbnails = (
   const faces = useDesignSystem((s) => s.faces);
   const faceRules = useDesignSystem((s) => s.faceRules);
   const notHad = drawnWithout({ faceRules, faces });
+  // And again once a stylesheet of the repository gains a rule for a face, or loses one.
+  const rules = ruleIdsOf(faceRules);
   const key = hashOf(
-    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}`
+    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}${rules.length > 0 ? `:${rules.join()}` : ""}`
   );
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   // Made afresh by each read, so that the grid opened again draws again what failed.

@@ -3,6 +3,8 @@ import type { ComponentFile } from "@ultrapaint/contracts/components";
 import {
   type DesignSystemState,
   drawnWithout,
+  facesNotHad,
+  ruleIdsOf,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
@@ -44,6 +46,37 @@ import { pageShown, Screenshots } from "./screenshots.ts";
 const KEYWORD = "ultrapaint";
 /** Bumped when what goes into the key, or how a page is drawn, changes: every PNG is redrawn. */
 const DRAWING = "3";
+/**
+ * The text chunk a page's PNG says in which weights it was drawn in: the ids of the rules its
+ * faces had then from the repository's stylesheets (`FaceRule`), empty for none. A PNG of a
+ * version before it has no such chunk. It is no part of the key, since what to do when the two
+ * differ depends on which rules are there now.
+ */
+const RULES_CHUNK = "ultrapaint-rules";
+/** Between two ids in it. */
+const RULES_SEPARATOR = " ";
+
+/** What a PNG carries: its key, null for none, and the rules it was drawn in, null for not said. */
+interface Carried {
+  readonly key: string | null;
+  readonly rules: readonly string[] | null;
+}
+
+const sameRules = (a: readonly string[], b: readonly string[]) =>
+  a.join(RULES_SEPARATOR) === b.join(RULES_SEPARATOR);
+
+/**
+ * Whether a picture drawn in the rules `drawnIn` may lose one of its faces or weights drawn in
+ * what is had now. The rules of a face not had are not told, and one edited is another rule: any
+ * may be the one lost.
+ */
+const mayLose = (
+  drawnIn: readonly string[],
+  rulesHad: readonly string[],
+  faces: DesignSystemState["faces"]
+) =>
+  facesNotHad(faces).length > 0 || drawnIn.some((id) => !rulesHad.includes(id));
+
 /** What one pass did. */
 interface PngRefresh {
   readonly drawn: readonly string[];
@@ -97,10 +130,13 @@ const contextOf = ({
  * carries the key of what it was drawn from — the page's file, the components it draws, the design
  * system, the faces it could not have, the frame's size and the theme — and is drawn again only
  * when that changes: a page that did not change is never rewritten, so it never shows up as a
- * change. One drawn in every face stays when a face is lost, and one drawn in a fallback is drawn
- * again once the face is had. A page changed when nothing can draw it keeps its
- * old picture until an editor opens. A PNG this service wrote whose page is gone is removed; a PNG it
- * did not write is never touched.
+ * change. One drawn in every face stays when a face is lost, and one drawn in a fallback is
+ * drawn again once the face is had. Each also says which `@font-face` rules of the repository's
+ * stylesheets it was drawn in, and is drawn again when those had are others, unless something is
+ * missing now that it may have been drawn in. One that does not say, of a version before, is
+ * taken as drawn in the rules there when this service first looks at it, on each start. A page
+ * changed when nothing can draw it keeps its old picture until an editor opens. A PNG this
+ * service wrote whose page is gone is removed; a PNG it did not write is never touched.
  *
  * Each also carries its layer map (`layer-map.ts`), in a text chunk of its own, for
  * `ultrapaint inspect` to answer from the file alone. A PNG drawn by an editor that does not say
@@ -135,31 +171,38 @@ export class PagePngs extends Context.Service<
       const { settings } = paths;
 
       const stampOf = makeStamp(fs);
-      /** The key each PNG carries, null for none, as it was read when the file had this stamp. */
-      const keysRead = new Map<
+      /**
+       * What each PNG carries, as it was read when the file had this stamp. One that does not say
+       * its rules is given here those it is taken to be drawn in, once it is looked at.
+       */
+      const carriedRead = new Map<
         string,
-        { readonly key: string | null; readonly stamp: string }
+        Carried & { readonly stamp: string }
       >();
       const reads = yield* makePageReads(pageRead);
 
-      const keyOf = Effect.fnUntraced(function* (absPng: string) {
+      const carriedBy = Effect.fnUntraced(function* (absPng: string) {
         // Stamped before it is read: a write made meanwhile is seen by the next pass.
         const stamp = yield* stampOf([absPng]);
-        const known = keysRead.get(absPng);
+        const known = carriedRead.get(absPng);
         if (known?.stamp === stamp) {
-          return known.key;
+          return known;
         }
         const bytes = yield* Effect.option(fs.readFile(absPng));
-        const key = Option.isSome(bytes)
-          ? readPngText(bytes.value, KEYWORD)
-          : null;
-        keysRead.set(absPng, { key, stamp });
-        return key;
+        const textOf = (keyword: string) =>
+          Option.isSome(bytes) ? readPngText(bytes.value, keyword) : null;
+        const carried = {
+          key: textOf(KEYWORD),
+          rules: textOf(RULES_CHUNK)?.split(RULES_SEPARATOR) ?? null,
+          stamp,
+        };
+        carriedRead.set(absPng, carried);
+        return carried;
       });
 
       /** The PNGs this service wrote: those that carry a key. */
       const pngs = yield* makeCompanions(PNG_SUFFIX, (abs) =>
-        Effect.map(keyOf(abs), (key) => key !== null)
+        Effect.map(carriedBy(abs), ({ key }) => key !== null)
       );
 
       const refresh = Effect.fn("PagePngs.refresh")(function* () {
@@ -171,6 +214,7 @@ export class PagePngs extends Context.Service<
         const context = contextOf(system);
         /** The same with every face and weight had, as another machine may have them. */
         const allHad = contextOf({ designSystem: system.designSystem });
+        const rulesHad = ruleIdsOf(system.faceRules?.filter(({ had }) => had));
         const components = yield* componentFiles.components;
         /** Each component's file, hashed the first time a page of this pass draws it. */
         const hashes = new Map<string, string>();
@@ -213,11 +257,22 @@ export class PagePngs extends Context.Service<
             return null;
           }
           const drawing = yield* drawingOf(page);
-          const key = yield* keyOf(absPng);
+          const carried = yield* carriedBy(absPng);
+          const inWhatIsHad = carried.key === drawing.keyFor(read);
+          if (!inWhatIsHad && carried.key !== drawing.keyFor(read, allHad)) {
+            return drawing;
+          }
+          if (carried.rules === null) {
+            // Of a version that did not say the rules: only a change seen from here on tells.
+            if (inWhatIsHad) {
+              carriedRead.set(absPng, { ...carried, rules: rulesHad });
+            }
+            return null;
+          }
           // One drawn in every face and weight is kept when one is lost: the fallback says less of
           // the page, and a clone with nothing installed yet would write every PNG over.
-          return key === drawing.keyFor(read) ||
-            key === drawing.keyFor(read, allHad)
+          return sameRules(carried.rules, rulesHad) ||
+            (!inWhatIsHad && mayLose(carried.rules, rulesHad, system.faces))
             ? null
             : drawing;
         });
@@ -252,7 +307,11 @@ export class PagePngs extends Context.Service<
             return "stale" as const;
           }
           const { layers, png } = picture.value;
-          const keyed = withPngText(png, KEYWORD, keyFor(pageRead(now.value)));
+          const keyed = withPngText(
+            withPngText(png, RULES_CHUNK, rulesHad.join(RULES_SEPARATOR)),
+            KEYWORD,
+            keyFor(pageRead(now.value))
+          );
           yield* Effect.orDie(
             writeAtomic(
               absPng,
@@ -303,7 +362,7 @@ export class PagePngs extends Context.Service<
           }
         }
         const { removed, there } = yield* pngs.removeBut(wanted);
-        keepOnly(keysRead, new Set([...wanted, ...there]));
+        keepOnly(carriedRead, new Set([...wanted, ...there]));
         return { drawn, removed, stale } satisfies PngRefresh;
       });
 

@@ -62,10 +62,25 @@ the components it draws as they look, the design system, the faces and weights i
 the frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
 unchanged page never shows as a change in git. A PNG drawn without a face, or one of its weights, is
 drawn again once it is had (ADR 0013); one drawn in all of them is kept when one is lost, or a clone
-with nothing installed yet would write every PNG over in the fallback. A PNG carrying no key of
-Ultrapaint's is never written over or removed. The costs: a page changed when nothing can draw it,
-no editor open and no browser to be had, keeps its old picture until one can; PNGs are binary files
-in git history.
+with nothing installed yet would write every PNG over in the fallback.
+
+A PNG also says, in a `tEXt` chunk of its own, which `@font-face` rules of the repository's
+stylesheets it was drawn in, by their ids (ADR 0013), and is drawn again when the rules had are
+others: a face gained a weight, whichever of the rule and its file came first, or had one taken
+away. One drawn in all of them is kept while a face is missing, or a rule it was drawn in is, so a
+clone without all the font files writes none over; a weight gained meanwhile waits for what is
+missing. Ruled out: the rules in the key, which says only that something differs, where what to do
+turns on which rules are there; every PNG drawn in such a face would be drawn again on an upgrade
+too.
+
+The costs: a PNG of a version that did not say its rules is taken as drawn in those there when the
+server first looks at it, on each start, so a rule written while no server runs is not seen for it
+until something else of the page changes; and a rule that is not told (one naming no file of the
+repository, or in a stylesheet another imports) draws no PNG again.
+
+A PNG carrying no key of Ultrapaint's is never written over or removed. The costs: a page changed
+when nothing can draw it, no editor open and no browser to be had, keeps its old picture until one
+can; PNGs are binary files in git history.
 
 Each PNG also carries its picture's layer map (ADR 0008) in a `tEXt` chunk of its own, compressed.
 `ultrapaint inspect <png> <x,y | node id>` answers from it with the file alone: the layers at a
