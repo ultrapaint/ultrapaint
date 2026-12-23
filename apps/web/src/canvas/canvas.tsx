@@ -88,12 +88,14 @@ export const Canvas = () => {
   // Where the pointer last was over the canvas: a pasted image lands there.
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
 
-  // A pasted image goes on the canvas, unless something that takes text has the focus.
+  // A pasted image goes on the canvas, unless something that takes text has the focus, or a file
+  // field of a running page took it.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const images = imageFiles(e.clipboardData?.files ?? null);
       if (
         images.length === 0 ||
+        e.defaultPrevented ||
         isTyping(e) ||
         useProject.getState().settingsOpen ||
         useEditor.getState().workspace === "presentation"

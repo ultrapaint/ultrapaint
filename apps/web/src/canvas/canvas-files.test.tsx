@@ -76,3 +76,21 @@ it("takes the pictures dropped on it while a composer is open beside it", () => 
 it("takes pictures dragged from the desktop while a composer is open beside it", () => {
   expect(dragged("dragover").dropEffect).toBe("copy");
 });
+
+it("takes a pasted picture, unless something on the page took it first", () => {
+  const picture = new File(["x"], "shot.png", { type: "image/png" });
+  const paste = () => {
+    const e = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "clipboardData", { value: { files: [picture] } });
+    act(() => {
+      canvas()?.dispatchEvent(e);
+    });
+  };
+  const take = (e: Event) => e.preventDefault();
+  document.addEventListener("paste", take);
+  paste();
+  document.removeEventListener("paste", take);
+  expect(addImages).not.toHaveBeenCalled();
+  paste();
+  expect(addImages).toHaveBeenCalledOnce();
+});
