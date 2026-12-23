@@ -4,6 +4,7 @@
  * themes stay in the design system; the body says how they differ.
  */
 
+import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
 import { ROOT_SLOT } from "@ultrapaint/contracts/component-names";
 import type { PartStyle } from "@ultrapaint/contracts/components";
 import type {
@@ -341,10 +342,9 @@ const componentValue = (
 const COLOR_AXES = ["variant", "intent", "color", "tone", "appearance"];
 const SIZE_AXIS = "size";
 const SIZE_PROPS = new Set(["height", "padding", "size", "width"]);
-const UPPER_RE = /([a-z0-9])([A-Z])/g;
 
 /** `DropdownMenuItem` → `dropdown-menu-item`. */
-const kebab = (name: string) => tokenKeyOf(name.replace(UPPER_RE, "$1-$2"));
+const kebab = (name: string) => tokenKeyOf(applicationFileOf(name));
 
 /** A length as CSS: a number is pixels, as the design document has it. */
 const lengthCss = (value: string | number) =>
