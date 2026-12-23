@@ -28,6 +28,8 @@ export interface SystemComponentSlot {
 }
 
 export interface SystemComponentMeta {
+  /** How wide its board draws one that `takesWidth`, where the width of the others is too narrow for it. */
+  readonly boardWidth?: number;
   readonly category: string;
   readonly description: string;
   /** The props a new instance starts with. */
@@ -47,8 +49,8 @@ export interface SystemComponentMeta {
   readonly slots: readonly SystemComponentSlot[];
   /** The states its look can be given for (`COMPONENT_STATES`). */
   readonly states: readonly string[];
-  /** It takes the width it is given and has none of its own: its board gives it one, or this one. */
-  readonly takesWidth?: true | number;
+  /** It takes the width it is given and has none of its own: its board gives it one (`boardWidth`). */
+  readonly takesWidth?: true;
   /** Its items can be drawn by a template of design nodes (`item`): a Select's, a Menu's. */
   readonly templatedItems?: true;
   /** The text a new instance shows, for one that shows text. */

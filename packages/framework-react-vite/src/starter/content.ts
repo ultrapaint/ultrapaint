@@ -580,8 +580,8 @@ import { cn } from "@/lib/cn";
 import { everyItemOf, type Item, itemsOf } from "@/lib/items";
 
 /** A span of time, inside another or not, with those inside it. */
-interface Span {
-  children?: Span[];
+interface TimeSpan {
+  children?: TimeSpan[];
   detail: string;
   duration: number;
   /** What is left of its name inside the span it is in. */
@@ -601,13 +601,13 @@ const wholeName = (name: string) =>
     .join(INSIDE);
 
 /** The spans of a list, each in the nearest one its name goes through. */
-function spansOf(items: readonly Item[] | string): Span[] {
+function spansOf(items: readonly Item[] | string): TimeSpan[] {
   const listed = everyItemOf(items).flatMap((item) => {
     const name = wholeName(item.label);
     return name ? [{ ...item, name }] : [];
   });
   const names = new Set(listed.map((item) => item.name));
-  const known = new Map<string, Span>();
+  const known = new Map<string, TimeSpan>();
   const placed = listed.map(({ description = "", duration = 0, name, start = 0 }) => {
     const parts = name.split(INSIDE);
     let cut = parts.length - 1;
@@ -615,15 +615,16 @@ function spansOf(items: readonly Item[] | string): Span[] {
       cut -= 1;
     }
     let value = name;
-    for (let count = 2; known.has(value); count += 1) {
+    // Never the name another span is listed by.
+    for (let count = 2; known.has(value) || (value !== name && names.has(value)); count += 1) {
       value = \`\${name} (\${count})\`;
     }
     const label = parts.slice(cut).join(INSIDE);
-    const span: Span = { detail: description, duration: Math.max(0, duration), label, start, value };
+    const span: TimeSpan = { detail: description, duration: Math.max(0, duration), label, start, value };
     known.set(value, span);
     return { into: parts.slice(0, cut).join(INSIDE), span };
   });
-  const top: Span[] = [];
+  const top: TimeSpan[] = [];
   for (const { into, span } of placed) {
     const around = known.get(into);
     if (around) {
@@ -636,7 +637,8 @@ function spansOf(items: readonly Item[] | string): Span[] {
   return top;
 }
 /** Every span, each before those inside it. */
-const allOf = (spans: readonly Span[]): Span[] => spans.flatMap((span) => [span, ...allOf(span.children ?? [])]);
+const allOf = (spans: readonly TimeSpan[]): TimeSpan[] =>
+  spans.flatMap((span) => [span, ...allOf(span.children ?? [])]);
 
 const HEADER = "flex h-7 min-w-0 items-center whitespace-nowrap px-2 text-muted-foreground";
 const CELL = "min-w-0 whitespace-nowrap rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -685,7 +687,7 @@ function Waterfall({
     <WaterfallPrimitive
       aria-label={ariaLabel}
       className={cn(
-        "relative grid min-w-0 grid-cols-[fit-content(45%)_auto_minmax(0,1fr)] text-[0.8125rem] text-foreground leading-5",
+        "relative grid min-w-0 grid-cols-[fit-content(45%)_fit-content(25%)_minmax(0,1fr)] text-[0.8125rem] text-foreground leading-5",
         className
       )}
       defaultExpanded={itemsOf(expanded).map((item) => wholeName(item.label))}
@@ -697,7 +699,7 @@ function Waterfall({
           onValueChange?.(to);
         }
       }}
-      range={spans.length > 0 ? [Math.min(...times), Math.max(...times)] : undefined}
+      range={times.length > 0 ? [Math.min(...times), Math.max(...times)] : undefined}
       render={<div data-slot="root" />}
     >
       <WaterfallHeaderRow className={ROW} data-slot="waterfall-header-row">
@@ -724,7 +726,7 @@ function Waterfall({
               ))
             }
           </WaterfallAxis>
-          <div className="pointer-events-none absolute inset-x-0 top-7 bottom-0 col-start-3 mx-5">
+          <div className="pointer-events-none absolute inset-x-0 top-7 bottom-0 col-start-3 col-end-4 row-start-1 mx-5">
             {moments.map((mark, at) => (
               <WaterfallMark
                 className="absolute inset-y-0 start-(--waterfall-mark) flex w-0 flex-col whitespace-nowrap text-foreground after:flex-1 after:border-current after:border-s after:border-dashed after:opacity-50"

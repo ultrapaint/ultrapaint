@@ -336,8 +336,8 @@ const treeOf = (paths: readonly string[]): TreeNode[] => {
   }
   return top;
 };
-/** The element of an item's row, open as its branch is, for a look to find. */
-const TreeRow = ({
+/** The element of a part that ui-sdk says is expanded, marked as open for a look to find. */
+const OpenPart = ({
   slot,
   ...part
 }: ComponentProps<"div"> & {
@@ -361,9 +361,9 @@ const TreeNodeView = ({ node }: { readonly node: TreeNode }) => {
       render={<li />}
       value={node.value}
     >
-      <TreeItemLabel render={<TreeRow {...mark} slot="tree-label" />}>
+      <TreeItemLabel render={<OpenPart {...mark} slot="tree-label" />}>
         {node.children ? (
-          <TreeItemIndicator render={<TreeRow slot="tree-indicator" />}>
+          <TreeItemIndicator render={<OpenPart slot="tree-indicator" />}>
             <Chevron />
           </TreeItemIndicator>
         ) : (
@@ -426,8 +426,8 @@ const wholeName = (name: string) =>
  * The spans of a list, each in the nearest one its name goes through. A name makes no span by
  * itself, as a Tree's path makes a branch: each says its own times.
  */
-const spansOf = (value: unknown): TimeSpan[] => {
-  const listed = items(value).flatMap((item) => {
+const spansOf = (list: unknown): TimeSpan[] => {
+  const listed = items(list).flatMap((item) => {
     const name = wholeName(item.label);
     return name ? [{ ...item, name }] : [];
   });
@@ -439,18 +439,23 @@ const spansOf = (value: unknown): TimeSpan[] => {
     while (cut > 0 && !names.has(parts.slice(0, cut).join(INSIDE))) {
       cut -= 1;
     }
-    let key = name;
-    for (let count = 2; known.has(key); count += 1) {
-      key = `${name} (${count})`;
+    let value = name;
+    // Never the name another span is listed by.
+    for (
+      let count = 2;
+      known.has(value) || (value !== name && names.has(value));
+      count += 1
+    ) {
+      value = `${name} (${count})`;
     }
     const span: TimeSpan = {
       detail: description ?? "",
       duration: Math.max(0, duration ?? 0),
       label: parts.slice(cut).join(INSIDE),
       start: start ?? 0,
-      value: key,
+      value,
     };
-    known.set(key, span);
+    known.set(value, span);
     return { into: parts.slice(0, cut).join(INSIDE), span };
   });
   const top: TimeSpan[] = [];
@@ -473,32 +478,31 @@ const rangeOf = (
   spans: readonly TimeSpan[],
   marks: readonly ListItem[]
 ): [number, number] | undefined => {
-  if (spans.length === 0) {
-    return;
-  }
-  const moments = [
+  const times = [
     ...spans.flatMap(({ duration, start }) => [start, start + duration]),
     ...marks.map(({ start = 0 }) => start),
   ];
-  return [Math.min(...moments), Math.max(...moments)];
+  return times.length > 0
+    ? [Math.min(...times), Math.max(...times)]
+    : undefined;
 };
 
-/** What ui-sdk gives a row and its cells: the selected one, the open one. */
-interface RowMarks {
-  readonly "data-expanded"?: string;
-  readonly "data-selected"?: string;
-}
-/** A row, open as its span is, for a look to find. */
-const SpanRow = (part: ComponentProps<"div"> & RowMarks) => (
-  <div {...part} data-open={part["data-expanded"]} data-slot="waterfall-row" />
-);
 /** The cell on the axis: the keys go to it, and the bar in it is what a look colours. */
-const SpanTrack = (part: ComponentProps<"div"> & RowMarks) => (
-  <div {...part} data-slot="waterfall-track">
+const SpanTrack = (
+  part: ComponentProps<"div"> & {
+    readonly "data-expanded"?: string;
+    readonly "data-selected"?: string;
+  }
+) => (
+  <OpenPart {...part} slot="waterfall-track">
     <div data-system="waterfall-scale">
-      <div data-selected={part["data-selected"]} data-slot="waterfall-bar" />
+      <div
+        data-open={part["data-expanded"]}
+        data-selected={part["data-selected"]}
+        data-slot="waterfall-bar"
+      />
     </div>
-  </div>
+  </OpenPart>
 );
 
 function SystemWaterfall(props: SystemComponentProps) {
@@ -545,10 +549,12 @@ function SystemWaterfall(props: SystemComponentProps) {
         </WaterfallColumnHeader>
       </WaterfallHeaderRow>
       {spans.map(({ children, detail, label, value }) => (
-        <WaterfallRow key={value} render={<SpanRow />} value={value}>
-          <WaterfallRowHeader>
+        <WaterfallRow key={value} value={value}>
+          <WaterfallRowHeader render={<OpenPart slot="waterfall-row-header" />}>
             {nested && children ? (
-              <WaterfallIndicator>
+              <WaterfallIndicator
+                render={<OpenPart slot="waterfall-indicator" />}
+              >
                 <Chevron />
               </WaterfallIndicator>
             ) : null}
@@ -557,7 +563,11 @@ function SystemWaterfall(props: SystemComponentProps) {
             ) : null}
             <span data-system="waterfall-name">{label}</span>
           </WaterfallRowHeader>
-          {detailed ? <WaterfallCell>{detail}</WaterfallCell> : null}
+          {detailed ? (
+            <WaterfallCell render={<OpenPart slot="waterfall-cell" />}>
+              {detail}
+            </WaterfallCell>
+          ) : null}
           <WaterfallBar render={<SpanTrack />} />
         </WaterfallRow>
       ))}

@@ -568,14 +568,46 @@ describe("a waterfall", () => {
     expect(at.shadow.activeElement).toBe(row(at, "Read"));
   });
 
-  it("marks an open span's row as open, for a look's state to find", async () => {
+  it("numbers a name listed twice past the names the list has", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall
+        expanded={["a (2)"]}
+        items={["a", "a", "a (2)", "a (2) / b"]}
+        value="a (2)"
+      />
+    );
+    expect(rows(at)).toEqual(["a", "a", "a (2)", "  b"]);
+    expect(selected(at)).toEqual(["a (2)"]);
+  });
+
+  it("has marks alone where they are, from the first to the last", async () => {
+    const marks = [
+      { label: "Opened", start: 100 },
+      { label: "Loaded", start: 900 },
+    ];
+    const at = await drawn(false, <Waterfall marks={marks} />);
+    expect(
+      all(at, "waterfall-mark").map((el) =>
+        el.style.getPropertyValue("--waterfall-mark")
+      )
+    ).toEqual(["0%", "100%"]);
+  });
+
+  it("marks each part of an open span as open, for a look's state to find", async () => {
     const at = await drawn(
       false,
       <Waterfall expanded={["Checkout"]} items={items} />
     );
+    const slots = ["row-header", "indicator", "cell", "track", "bar"];
     expect(
-      all(at, "waterfall-row").map((el) => el.hasAttribute("data-open"))
-    ).toEqual([true, false, false, false]);
+      slots.filter(
+        (slot) =>
+          all(at, `waterfall-${slot}`).findIndex((el) =>
+            el.hasAttribute("data-open")
+          ) === 0
+      )
+    ).toEqual(slots);
   });
 
   it("marks the bar of the selected span alone, for a look to draw", async () => {
