@@ -57,14 +57,16 @@ documents (ADR 0001).
 **A component that opens is drawn open, in a frame of its own.** What its catalogue entry declares
 says which (`opensOf`), never a list of names: with an `open` prop and no `focus` state it has no
 control of its own, is blank closed, and is open in every cell and on the Overview; with both it is
-a control, closed in its states and open under **Open**. One that opens in the page's flow
-(`opensInPlace`) is open there with no frame. The board gives the props that open it, whatever the
-catalogue's example does, and plain words to a trigger, or to what opens beside it or in place, that
-has none. Each cell is the frame its popup is placed in and cut to (`Board.frames`), laid out by the
-board's stylesheet (`openedCss`): over a page as wide as the entry's `boardWidth`, or beside its
-trigger, each cell as big as what it holds. It is at rest there even while frames run: it takes no
-focus, hears no key or press outside, and leaves the rest of the board as it was. None of this is on
-a page, where a popup is over the page (ADR 0015).
+a control, open under **Open** and in the states its entry says are of what it opens alone
+(`openedStates`: a Select's highlighted item, a DatePicker's checked day), which closed would look
+like its default, and closed in every other, hover included where what it opens has one too. One
+that opens in the page's flow (`opensInPlace`) is open there with no frame. The board gives the
+props that open it, whatever the catalogue's example does, and plain words to a trigger, or to what
+opens beside it or in place, that has none. Each cell is the frame its popup is placed in and cut to
+(`Board.frames`), laid out by the board's stylesheet (`openedCss`): over a page as wide as the
+entry's `boardWidth`, or beside its trigger, each cell as big as what it holds. It is at rest there
+even while frames run: it takes no focus, hears no key or press outside, and leaves the rest of the
+board as it was. None of this is on a page, where a popup is over the page (ADR 0015).
 
 The **Overview** draws a system component at its own size and scales it to its tile, by the width
 and height it measured, so it is seen whole; an app component, which can be a page tall, is scaled

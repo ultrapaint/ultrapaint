@@ -79,6 +79,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
       ],
     },
     name: "Menubar",
+    openedStates: ["highlighted"],
     pointedByPart: true,
     props: [
       // What comes before the first menu is a word of the bar, which has no keys.
@@ -144,6 +145,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
       placeholder: "Type @ to mention someone",
     },
     name: "TriggerMenu",
+    openedStates: ["highlighted"],
     props: [
       text("label"),
       text("placeholder"),

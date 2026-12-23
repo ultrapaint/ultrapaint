@@ -30,6 +30,8 @@ export interface Opens {
   readonly always: boolean;
   /** Null for one that opens in the page's own flow, which needs no frame. */
   readonly layout: OpenedLayout | null;
+  /** The states a control, closed in its others, is drawn open in: its open one, and those of what it opens. */
+  readonly openStates: readonly string[];
   /** The props it is drawn open with. */
   readonly props: Readonly<Record<string, JsonValue>>;
 }
@@ -61,6 +63,7 @@ export const opensOf = (entry: SystemComponentMeta): Opens | null =>
     ? {
         always: !entry.states.includes("focus"),
         layout: layoutOf(entry),
+        openStates: ["open", ...(entry.openedStates ?? [])],
         props: {
           open: true,
           // A search in the page's flow opens over it only as a dialog.
