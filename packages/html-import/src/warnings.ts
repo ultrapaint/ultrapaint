@@ -31,6 +31,10 @@ export const WARNINGS = {
     "images held in the markup (data:) left out",
   ],
   depth: ["layers nested too deep cut off", "layers nested too deep cut off"],
+  disclosure: [
+    "a section that opens and closes kept as its layers, all shown",
+    "sections that open and close kept as their layers, all shown",
+  ],
   form: ["a form control left out", "form controls left out"],
   grid: ["a grid laid out as a column", "grids laid out as columns"],
   inFlow: [

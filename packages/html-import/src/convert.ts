@@ -3,7 +3,8 @@
  * flex container becomes a row or a column, another block holding elements a column (a group
  * placing them at their left and top when they are all positioned absolutely, ADR 0009), an
  * element holding only words a text, an `img` an image, a control HTML names for a system component
- * that component (`controls`, `navigation`, `alert-dialog`) and a `label` its label or a Label. Each element's fields come from its
+ * that component (`controls`, `navigation`, `alert-dialog`,
+ * `disclosure`) and a `label` its label or a Label. Each element's fields come from its
  * element style, its inline style over its classes as the style system's class reader reads them
  * (`element-style`), every value the design system has a token for written as that token
  * (`fields`). What the rules cannot carry is counted in the warnings. Pure and synchronous over
@@ -24,8 +25,9 @@ import {
   type RunFields,
   settleRuns,
 } from "@ultrapaint/design-document/text-runs";
-import { alertDialogOf, type Holder } from "./alert-dialog.ts";
+import { alertDialogOf } from "./alert-dialog.ts";
 import { type Control, controlOf } from "./controls.ts";
+import { type Disclosure, disclosureOf } from "./disclosure.ts";
 import {
   type ElementStyle,
   isAbsolute,
@@ -34,8 +36,8 @@ import {
   isGrid,
   styleOf,
 } from "./element-style.ts";
-import { type BoxFields, type Layout, makeFields } from "./fields.ts";
-import type { Drawn, Named } from "./markup.ts";
+import { type BoxFields, type Layout, makeFields, URL_RE } from "./fields.ts";
+import type { Drawn, Holder, Named } from "./markup.ts";
 import { navigationOf } from "./navigation.ts";
 import { valuesOf } from "./values.ts";
 import { makeWarnings, type Warning, type WarningKind } from "./warnings.ts";
@@ -281,8 +283,9 @@ export const convertHtml = (
     return own.display !== "none" && own.visibility !== "hidden";
   };
 
-  /** What the menus, the bars and the dialogs are told of an element's style. */
+  /** What the menus, the bars, the dialogs and the sections are told of an element's style. */
   const drawn: Drawn = {
+    apart: (element) => isFlex(style(element)) || isGrid(style(element)),
     direction: (element) => {
       const own = style(element);
       if (!isFlex(own)) {
@@ -292,10 +295,14 @@ export const convertHtml = (
         ? "column"
         : "row";
     },
+    flows: (node) => flows(node),
     folded: (element) =>
       !(shown(element) || WIDER_RE.test(element.getAttribute("class") ?? "")),
+    formats: (element) =>
+      INLINE.has(tagOf(element)) && !PLAIN_INLINE.has(tagOf(element)),
     painted: (element) =>
       Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
+    pictured: (element) => URL_RE.test(String(style(element).background ?? "")),
     placed: (element) => isAbsolute(style(element)),
     reversed: (element) =>
       isFlex(style(element)) && style(element).flexDirection === "row-reverse",
@@ -778,6 +785,34 @@ export const convertHtml = (
       : labelledControl(element, own, inside, at, parent);
   };
 
+  const withInside = (element: Element) => [
+    element,
+    ...element.querySelectorAll("*"),
+  ];
+
+  const warnOf = (left: Named["left"]) => {
+    for (const [kind, times] of Object.entries(left ?? {})) {
+      warn(kind as WarningKind, times);
+    }
+  };
+
+  /** What is left of what a component stands for, as its children, laid out as a column. */
+  const heldIn = (
+    element: Element,
+    settings: ElementStyle,
+    depth: number
+  ): DesignNode[] => {
+    const children = childrenOf(
+      element,
+      settings,
+      "column",
+      !drawn.apart(element),
+      depth + 1
+    );
+    warn("inFlow", children.filter((child) => child.absolute).length);
+    return children.map((child) => child.node);
+  };
+
   /**
    * An alert dialog, open over its frame wherever its markup stands: its title, its words and its
    * answers are taken, with the boxes that held only them, and the rest are its children.
@@ -799,15 +834,37 @@ export const convertHtml = (
         taken.add(box);
       }
     }
-    const own = style(element);
-    const children = childrenOf(
-      element,
-      settings,
-      "column",
-      !(isFlex(own) || isGrid(own)),
-      depth + 1
-    ).map((child) => child.node);
+    const children = heldIn(element, settings, depth);
     const node = controlNode(dialog, {}, styled, "column");
+    return children.length > 0 ? { ...node, children } : node;
+  };
+
+  /**
+   * What opens and closes in its page: the sections its props say are taken whole, and what the one
+   * it holds shows is its children.
+   */
+  const disclosureNode = (
+    { holder, left, sections, taken: parts, ...named }: Disclosure,
+    settings: ElementStyle,
+    parent: Layout,
+    depth: number
+  ): DesignNode => {
+    for (const part of [...parts, ...sections.slice(1)]) {
+      taken.add(part);
+    }
+    // Several are one component, which has the width of the first and not the space between them.
+    const [first] = sections;
+    const own = first ? style(first) : {};
+    const place = sections.length > 1 ? pick(own, WIDTH_RE) : own;
+    const said = [...sections, ...parts.flatMap(withInside)];
+    warnOf(left);
+    const node = controlNode(named, place, said.map(style), parent);
+    if (holder && isGrid(style(holder))) {
+      warn("grid");
+    }
+    const children = holder
+      ? heldIn(holder, inherit(settings, style(holder)), depth)
+      : [];
     return children.length > 0 ? { ...node, children } : node;
   };
 
@@ -823,6 +880,15 @@ export const convertHtml = (
     if (control) {
       return controlNode(control, own, [own], parent);
     }
+    const disclosure = had(
+      disclosureOf(element, parent === "column" && has("Accordion"), drawn)
+    );
+    if (disclosure) {
+      return disclosureNode(disclosure, settings, parent, depth);
+    }
+    if (tagOf(element) === "details") {
+      warn("disclosure");
+    }
     const bar = had(navigationOf(element, drawn));
     const dialog = bar ? null : had(alertDialogOf(element, drawn));
     const named = bar ?? dialog;
@@ -830,15 +896,10 @@ export const convertHtml = (
       return null;
     }
     // What the component stands for: the whole of a bar, and of a dialog the parts it takes.
-    const parts = (dialog?.taken ?? [element]).flatMap((part) => [
-      part,
-      ...part.querySelectorAll("*"),
-    ]);
+    const parts = (dialog?.taken ?? [element]).flatMap(withInside);
     // An icon beside a word, or in its place, is one no item of these has.
     warn("svg", parts.filter((part) => tagOf(part) === "svg").length);
-    for (const [kind, times] of Object.entries(named.left ?? {})) {
-      warn(kind as WarningKind, times);
-    }
+    warnOf(named.left);
     const styled = [own, ...parts.filter(shown).map(style)];
     return dialog
       ? alertDialogNode(element, dialog, styled, settings, depth)

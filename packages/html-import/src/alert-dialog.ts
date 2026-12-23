@@ -9,19 +9,14 @@ import {
   control,
   type Drawn,
   HELD,
+  type Holder,
   holdsOnly,
   LETTER_RE,
-  type Named,
   namedBy,
   PRESSED,
   shownWords,
   showsIn,
 } from "./markup.ts";
-
-/** A component that takes some of what an element holds as its props: the rest is its children. */
-export interface Holder extends Named {
-  readonly taken: readonly Element[];
-}
 
 const HEADINGS = "h1, h2, h3, h4, h5, h6, [role=heading]";
 /** What makes an element more than a line of words. */

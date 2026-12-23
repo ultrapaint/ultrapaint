@@ -24,8 +24,8 @@ JSX makes no layers (`isJsx`): its expressions and components would need rules o
 ## What HTML names comes in as its system component
 
 Where an element says which control it is, and so how it behaves, it becomes that system component
-(ADR 0015): a form control (`controls.ts`), a menu or a bar (`navigation.ts`), an alert dialog
-(`alert-dialog.ts`).
+(ADR 0015): a form control or a measure (`controls.ts`), a menu or a bar (`navigation.ts`), an alert
+dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 
 | Markup | System component |
 | --- | --- |
@@ -36,8 +36,12 @@ Where an element says which control it is, and so how it behaves, it becomes tha
 | `<input type="color">` | ColorPicker, a `<datalist>` its swatches |
 | an input for words with a `<datalist>` | Autocomplete |
 | `<select multiple>` | Listbox |
+| `<progress>` | Progress, indeterminate without a value |
+| `<meter>` | Meter, its variant what `low`, `high` and `optimum` make of its value |
 | `<label>` | Label, or the label of the one control it is around |
 | `role="alertdialog"`, with a title and one or two answers | AlertDialog, open, what else it holds inside it |
+| `<details>` | Collapsible, what it holds inside it, closed or open |
+| several `<details>` one under the other | one Accordion |
 | a `<nav>` whose `aria-label` says pagination, its pages numbered | Pagination |
 | `role="menubar"` | Menubar, its closed menus included |
 | `role="toolbar"`, holding only buttons, links and lines | Toolbar |
@@ -58,6 +62,12 @@ A menu or a bar holding more than its component's items can say stays its boxes 
 words, picture or field are lost: a menu in a menu, a panel with a heading, a line beside the pages,
 a last page that is not said. So do an alert dialog with no title or with more than two answers, and
 a plain `<dialog>`. An alert dialog's answers are its last button and those right beside it.
+
+A closed `<details>` hides what it holds without saying so, and none of it is lost. An Accordion says
+one line of words a section, and holds children in one alone, the section that is open or else the
+first; several that need more than that are a Collapsible each, as are two of one name. One whose
+summary holds more than a line of words (a field, a link, a second line) stays its boxes, all of it
+shown, and is warned. An arrow at a summary's end is the component's own.
 
 A list in a `<nav>` is a NavigationMenu only when its inner lists open: placed over the page, behind
 the `aria-haspopup` of what names the item, or hidden at every width in a bar laid out in a row. A
@@ -88,8 +98,9 @@ the application or its first component (ADR 0015).
 
 The costs: the server depends on `react` and `react-dom` and its bundle carries ui-sdk. At rest
 means what the canvas shows before anything happens, so an overlay is its trigger alone and hover,
-focus and open are left to the JSX component. Layout the default look's stylesheet gives the parts
-is CSS, not data, and is not written.
+focus and open are left to the JSX component. What opens in its page (`opensInPlace`, a Collapsible;
+the sections of an Accordion) is as open as the design has it, and what it hides is in the markup,
+hidden. Layout the default look's stylesheet gives the parts is CSS, not data, and is not written.
 
 Rejected: a hand-written HTML template per system component, which drifts from the views the canvas
 draws; and rendering in the editor, which would need the server's style system anyway.

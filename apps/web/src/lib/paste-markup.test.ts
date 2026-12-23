@@ -21,13 +21,19 @@ const CONTROLS = `
   <input type="text" list="cities" value="Be" placeholder="c" disabled aria-invalid="true">
   <datalist id="cities"><option>Bern</option></datalist>
   <select multiple disabled aria-invalid="true"><option selected>Red</option></select>
+  <progress value="4" max="8"></progress>
+  <progress></progress>
+  <meter value="4" min="1" max="8" low="2" high="6"></meter>
   <label>Guests <input type="number"></label>
   <label for="x">Name</label>
   <div role="alertdialog"><h2>Delete it?</h2><p>It goes.</p><button>Keep</button><button>Delete</button></div>
   <nav aria-label="Pagination"><a>Newer</a><a>1</a><a aria-current="page">2</a><a>Older</a></nav>
   <div role="menubar"><span role="menuitem">File<span role="menu"><span role="menuitem">New <kbd>⌘N</kbd></span></span></span></div>
   <div role="toolbar" aria-orientation="vertical"><button>Undo</button><a href="/help">Help</a></div>
-  <nav><ul><li><button aria-haspopup="true">Products</button><ul><li><a href="/a" aria-current="page">Analytics</a></li></ul></li></ul></nav>`;
+  <nav><ul><li><button aria-haspopup="true">Products</button><ul><li><a href="/a" aria-current="page">Analytics</a></li></ul></li></ul></nav>
+  <details open><summary>One</summary>Words</details>
+  <p>Between</p>
+  <details name="q" open><summary>One</summary>Words</details><details name="q"><summary>Two</summary></details>`;
 
 /** The instances some markup pastes as. */
 const instances = (html: string, apps: readonly AppComponentFile[] = []) => {
@@ -56,6 +62,9 @@ it("pastes what HTML names as a system component, with the props the catalogue g
     "ColorPicker",
     "Autocomplete",
     "Listbox",
+    "Progress",
+    "Progress",
+    "Meter",
     "NumberInput",
     "Label",
     "AlertDialog",
@@ -63,6 +72,8 @@ it("pastes what HTML names as a system component, with the props the catalogue g
     "Menubar",
     "Toolbar",
     "NavigationMenu",
+    "Collapsible",
+    "Accordion",
   ]);
   for (const { component, from, props } of pasted) {
     const meta = systemComponentOf(component);
