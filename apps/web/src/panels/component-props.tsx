@@ -234,10 +234,27 @@ const splitLabels = (typed: string): string[] =>
     .map((label) => label.trim())
     .filter((label) => label !== "");
 
+/** What an item may say besides its label that a field of labels leaves as it is: where it goes, its keys. */
+const KEPT = new Set(["href", "label", "shortcut"]);
+
+/** An item of a list prop's value: its label, or its label with what else it says. */
+const labelOf = (item: JsonValue): string | null => {
+  if (typeof item === "string") {
+    return item;
+  }
+  return typeof item === "object" &&
+    item !== null &&
+    "label" in item &&
+    typeof item.label === "string" &&
+    Object.keys(item).every((key) => KEPT.has(key))
+    ? item.label
+    : null;
+};
+
 /**
- * The labels of a list prop a field can show and write back as they are: its items' labels, or
- * null for a list it cannot say as labels between commas (an item with a picture, a label with a
- * comma in it, a value that is no list), which is shown as it is.
+ * The labels of a list prop a field can show: its items' labels, or null for a list it cannot say
+ * as labels between commas (an item with a picture, a label with a comma in it, a value that is no
+ * list), which is shown as it is.
  */
 const labelsOf = (value: JsonValue): string[] | null => {
   if (value === null) {
@@ -249,21 +266,33 @@ const labelsOf = (value: JsonValue): string[] | null => {
   if (!Array.isArray(value)) {
     return null;
   }
-  const labels = value.map((item) => {
-    if (typeof item === "string") {
-      return item;
-    }
-    const labelOnly =
-      typeof item === "object" &&
-      item !== null &&
-      !Array.isArray(item) &&
-      typeof item.label === "string" &&
-      Object.keys(item).every((key) => key === "label");
-    return labelOnly ? (item.label as string) : null;
-  });
+  const labels = value.map(labelOf);
   return labels.every((label) => label !== null && !label.includes(","))
     ? (labels as string[])
     : null;
+};
+
+/**
+ * The list the typed labels make: a label that was there keeps the link and the keys its item had,
+ * and so does one typed over another, the list as long as it was.
+ */
+const relabelled = (
+  typed: readonly string[],
+  value: JsonValue
+): JsonValue[] => {
+  const items = Array.isArray(value) ? value : [];
+  const left = items.filter((item) => !typed.includes(labelOf(item) ?? ""));
+  const kept = items.filter((item) => !left.includes(item));
+  return typed.map((label, at) => {
+    const same = kept.findIndex((item) => labelOf(item) === label);
+    if (same >= 0) {
+      return kept.splice(same, 1)[0] ?? label;
+    }
+    const over = typed.length === items.length ? items[at] : undefined;
+    return typeof over === "object" && over !== null && left.includes(over)
+      ? { ...over, label }
+      : label;
+  });
 };
 
 /** A list of labels, a Select's or a RadioGroup's items, typed between commas. */
@@ -272,11 +301,13 @@ const ListControl = ({
   labels,
   mixed,
   onSet,
+  value,
 }: {
   name: string;
   labels: readonly string[];
   mixed: boolean;
   onSet: SetProp;
+  value: JsonValue;
 }) => {
   const [draft, setDraft] = useDraft<string>();
   const onBlur = () => {
@@ -285,7 +316,7 @@ const ListControl = ({
     }
     setDraft(null);
     const typed = splitLabels(draft);
-    onSet(name, typed.length === 0 ? null : typed);
+    onSet(name, typed.length === 0 ? null : relabelled(typed, value));
   };
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setDraft(e.target.value);
@@ -354,6 +385,7 @@ const PropControl = ({
         mixed={mixed}
         name={name}
         onSet={onSet}
+        value={mixed ? null : value}
       />
     );
   }

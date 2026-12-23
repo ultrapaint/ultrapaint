@@ -39,8 +39,9 @@ chat**): what is picked (a token, a text style, a guideline, a component at a va
 goes to the chat, and an agent is told what it is, what it is now and the file it is kept in.
 
 Select a component and the inspector lists its props (a list prop, such as a Select's items, is
-typed as labels between commas; in a Menubar, a NavigationMenu and a Command, `File:` starts a menu,
-a panel or a group, and `-` is a separator, in a Menu too) and its **slots** — a Dialog's trigger,
+typed as labels between commas, and an item's link or shortcut stays as its label is typed; in a
+Menubar, a NavigationMenu and a Command, `File:` starts a menu, a panel or a group; `-` is a
+separator there and in a Menu, and in a NavigationMenu it ends the panel) and its **slots** — a Dialog's trigger,
 header, content and footer — with what fills each and a **+** that adds a text, a row, a column
 or a button to it; Layers shows the slot each child fills. A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
