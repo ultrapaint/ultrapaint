@@ -29,12 +29,15 @@ import { alertDialogOf } from "./alert-dialog.ts";
 import { controlOf } from "./controls.ts";
 import { type Disclosure, disclosureOf } from "./disclosure.ts";
 import { type DrawnControl, drawnControlsOf } from "./drawn-controls.ts";
+import { partsOf } from "./drawn-pairs.ts";
 import {
+  beginsAt,
   type ElementStyle,
   isAbsolute,
   isBlock,
   isFlex,
   isGrid,
+  isPositioned,
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields, URL_RE } from "./fields.ts";
@@ -324,7 +327,9 @@ export const convertHtml = (
 
   /** What the readers of the markup are told of an element's style. */
   const drawn: Drawn = {
+    anchors: (element) => isPositioned(style(element)),
     apart: (element) => isFlex(style(element)) || isGrid(style(element)),
+    begins: (element) => beginsAt(style(element)),
     direction: (element) => {
       const own = style(element);
       if (!isFlex(own)) {
@@ -342,6 +347,8 @@ export const convertHtml = (
       INLINE.has(tagOf(element)) && !PLAIN_INLINE.has(tagOf(element)),
     lined: (element) =>
       Object.keys(style(element)).some((name) => LINE_RE.test(name)),
+    margin: (element) => fields.roomOf(style(element), "margin"),
+    padding: (element) => fields.roomOf(style(element), "padding"),
     painted: (element) =>
       Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
     pictured: (element) => URL_RE.test(String(style(element).background ?? "")),
@@ -1131,7 +1138,7 @@ export const convertHtml = (
       drawnControls.set(element, { ...control, looks: control.looks || looks });
     }
     drawnRadios = found;
-    drawings = new Set(found.drawings.values());
+    drawings = new Set([...found.drawings.values()].flatMap(partsOf));
     // Only once all are found, for what is hidden under one is read to find it.
     for (const { stoodInFor } of found.controls.values()) {
       for (const part of stoodInFor) {

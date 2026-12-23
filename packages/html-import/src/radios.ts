@@ -10,6 +10,7 @@ import {
   isOffByRole,
   wordsByRole,
 } from "./drawn-controls.ts";
+import { partsOf } from "./drawn-pairs.ts";
 import {
   collapsed,
   control,
@@ -44,8 +45,8 @@ const isRadio = (element: Element) =>
 export type DrawnRadios = Pick<DrawnControls, "drawings" | "twins">;
 
 interface Option {
-  /** What the page draws for it; undefined for one a browser draws. */
-  readonly drawing: Element | undefined;
+  /** The boxes the page draws for it; none for one a browser draws. */
+  readonly boxes: readonly Element[];
   readonly isChosen: boolean;
   readonly isOff: boolean;
   readonly label: Element;
@@ -92,7 +93,7 @@ const optionOf = (
   return !(label && words) || (isUnread(radio) && !drawing)
     ? null
     : {
-        drawing,
+        boxes: drawing ? partsOf(drawing) : [],
         isChosen: radio.hasAttribute("checked"),
         isOff: isDisabled(radio, FIELDSET),
         label,
@@ -115,7 +116,7 @@ const optionByRole = (
   return own === null || !(label && words)
     ? null
     : {
-        drawing: radio,
+        boxes: [radio],
         isChosen: isChosenByRole(radio, twin),
         isOff: isOffByRole(radio, twin),
         label,
@@ -211,7 +212,7 @@ const isOnly = (
   const isRadioIn = (box: Element) =>
     options.some(({ radio }) => box.contains(radio));
   const isOfRadio = (inner: Element) =>
-    options.some(({ drawing }) => drawing?.contains(inner));
+    options.some(({ boxes }) => boxes.some((box) => box.contains(inner)));
   /** Whether it is a picture, or a fill or a line with no words in it, as a colour's swatch is. */
   const isPicture = (inner: Element) =>
     inner.matches(DRAWN) ||
@@ -230,20 +231,26 @@ const isOnly = (
 
 /** Whether what is drawn for the options tells them apart, as a colour to choose does: more than whether each is chosen. */
 const areSwatches = (options: readonly Option[], drawn: Drawn) => {
-  /** What an option is filled with: its drawing, and each box in that one with no words. */
-  const fillsOf = (drawing: Element) =>
-    shownInside(drawing, drawn)
-      .filter((inner) => inner === drawing || shownWords(inner, drawn) === "")
-      .map(drawn.fill)
-      .join(" ");
+  /** What the boxes of an option show that `counts`, each with all that is in it. */
+  const shownIn = (
+    boxes: readonly Element[],
+    counts: (inner: Element) => boolean
+  ) =>
+    boxes.flatMap((box) =>
+      shownInside(box, drawn).filter((inner) => inner === box || counts(inner))
+    );
+  const isWordless = (inner: Element) => shownWords(inner, drawn) === "";
+  /** What an option is filled with: its boxes, and each box in those with no words. */
+  const fillsOf = (boxes: readonly Element[]) =>
+    shownIn(boxes, isWordless).map(drawn.fill).join(" ");
   /** The pictures drawn for an option. */
-  const signOf = (drawing: Element) =>
-    shownInside(drawing, drawn)
+  const signOf = (boxes: readonly Element[]) =>
+    shownIn(boxes, isSvg)
       .filter(isSvg)
       .map((svg) => svg.innerHTML)
       .join(" ");
-  const resting = options.flatMap(({ drawing, isChosen, isOff }) =>
-    drawing && !(isChosen || isOff) ? [drawing] : []
+  const resting = options.flatMap(({ boxes, isChosen, isOff }) =>
+    boxes.length > 0 && !(isChosen || isOff) ? [boxes] : []
   );
   const [only, ...others] = resting;
   if (!only || others.length > 0) {
@@ -253,17 +260,15 @@ const areSwatches = (options: readonly Option[], drawn: Drawn) => {
     );
   }
   // Beside the chosen one alone, a box of one colour and no line is a colour, not a box to tick.
-  const chosen = options.find(({ isChosen }) => isChosen)?.drawing;
-  if (!chosen) {
+  const chosen = options.find(({ isChosen }) => isChosen)?.boxes ?? [];
+  if (chosen.length === 0) {
     return false;
   }
   const isColoured =
     fillsOf(chosen) !== fillsOf(only) &&
-    shownInside(only, drawn).some(
+    shownIn(only, isWordless).some(
       (inner) =>
-        shownWords(inner, drawn) === "" &&
-        drawn.fill(inner) !== "" &&
-        !drawn.lined(inner)
+        isWordless(inner) && drawn.fill(inner) !== "" && !drawn.lined(inner)
     );
   return isColoured || (signOf(only) !== "" && signOf(chosen) !== signOf(only));
 };
