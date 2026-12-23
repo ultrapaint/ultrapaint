@@ -22,12 +22,18 @@ import {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { STATE_ATTRIBUTE } from "@ultrapaint/design-document/component-look";
 import { newInstance } from "@ultrapaint/design-document/factories";
-import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import type { IdGenerator } from "@ultrapaint/design-document/ids";
 import { tokenRef } from "@ultrapaint/design-document/tokens";
+import { walk } from "@ultrapaint/design-document/tree";
 import {
   axesOf,
   systemComponentOf,
 } from "@ultrapaint/system-components/catalogue";
+import {
+  type OpenedLayout,
+  openedCss,
+  opensOf,
+} from "@ultrapaint/system-components/opened";
 import { label, nameText, nodeCss, RULE } from "./board-nodes.ts";
 import { cellId, pickId } from "./pick.ts";
 import type { Board, Boards } from "./system-boards.ts";
@@ -93,11 +99,17 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
     }
   }
   // Only the states its look can be given for: the server refuses any other (UP-227).
-  const own = systemComponentOf(component.name)?.states ?? [];
+  const entry = systemComponentOf(component.name);
+  const own = entry?.states ?? [];
+  const usual: readonly string[] = [
+    "hover",
+    "focus",
+    ...PROP_STATES,
+    // What it opens is seen there alone: closed, its look says nothing of it.
+    ...(entry && opensOf(entry)?.always === false ? ["open"] : []),
+  ];
   return COMPONENT_STATES.filter(
-    (s) =>
-      own.includes(s) &&
-      (set.has(s) || ["hover", "focus", ...PROP_STATES].includes(s))
+    (s) => own.includes(s) && (set.has(s) || usual.includes(s))
   );
 };
 
@@ -112,12 +124,29 @@ const TILE = 200;
 const TILE_PADDING = 12;
 const TILE_GAP = 16;
 
-/** What a tile shows a component in: its width but its padding. */
+/** What a tile shows a component in: its width but its padding, over its name. */
 const STAGE_WIDTH = TILE - 2 * TILE_PADDING;
+const STAGE_HEIGHT = 104;
 
-/** How much the Overview scales an app component drawn `width` wide to fit its tile. */
-const stageScale = (width: number) =>
-  width > STAGE_WIDTH ? STAGE_WIDTH / width : 1;
+/** The widest page the Overview opens a component over: twice its tile's, so its words still read. */
+const STAGE_PAGE = 2 * STAGE_WIDTH;
+
+/**
+ * How big the Overview drew a component: a system component's height too, for it is shown whole;
+ * an app component, which can be a page tall, is shown from its top.
+ */
+export interface DrawnSize {
+  readonly height?: number;
+  readonly width: number;
+}
+
+/** How much the Overview scales a component drawn that big to fit its tile. */
+const stageScale = ({ height = 0, width }: DrawnSize) =>
+  Math.min(
+    1,
+    STAGE_WIDTH / Math.max(width, 1),
+    STAGE_HEIGHT / Math.max(height, 1)
+  );
 
 /** How wide an app component's tree draws by itself; null when it hugs what it holds. */
 const drawnWidth = (tree: DesignNode): number | null => {
@@ -128,27 +157,37 @@ const drawnWidth = (tree: DesignNode): number | null => {
   return width === "fill" ? BOARD_PAGE_WIDTH : null;
 };
 
+/** Whether two sizes are the same to the pixel. */
+const sameSize = (a: DrawnSize, b: DrawnSize) =>
+  Math.abs(a.width - b.width) < 1 &&
+  Math.abs((a.height ?? 0) - (b.height ?? 0)) < 1;
+
 /**
- * How wide the Overview drew its app components, from what it measured of them (`example:<Name>`)
- * drawn at the scale the widths it knew gave them: the same record while none moved by a pixel or
+ * How big the Overview drew its components, from what it measured of them (`example:<Name>`)
+ * drawn at the scale the sizes it knew gave them: the same record while none moved by a pixel or
  * more, so that drawing them again at the scale they give measures them the same.
  */
-export const drawnWidths = (
-  apps: readonly string[],
-  rects: Readonly<Record<string, { readonly width: number }>>,
-  was: Readonly<Record<string, number>>
-): Readonly<Record<string, number>> => {
-  const next: Record<string, number> = {};
-  for (const name of apps) {
+export const drawnSizes = (
+  catalogue: readonly ComponentMeta[],
+  rects: Readonly<
+    Record<string, { readonly height: number; readonly width: number }>
+  >,
+  was: Readonly<Record<string, DrawnSize>>
+): Readonly<Record<string, DrawnSize>> => {
+  const next: Record<string, DrawnSize> = {};
+  for (const { importFrom, name } of catalogue) {
     const rect = rects[`example:${name}`];
     const known = was[name];
-    // Measured as scaled: its own width is the scale undone.
-    const width = rect
-      ? rect.width / (known === undefined ? 1 : stageScale(known))
+    // Measured as scaled: its own size is the scale undone.
+    const scale = known ? stageScale(known) : 1;
+    const size: DrawnSize | undefined = rect
+      ? {
+          width: rect.width / scale,
+          ...(importFrom !== APP_FROM && { height: rect.height / scale }),
+        }
       : known;
-    if (width !== undefined) {
-      next[name] =
-        known !== undefined && Math.abs(known - width) < 1 ? known : width;
+    if (size) {
+      next[name] = known && sameSize(known, size) ? known : size;
     }
   }
   const same =
@@ -158,19 +197,39 @@ export const drawnWidths = (
 };
 
 /**
- * The Overview's stylesheet: a tile shows what fits in it, and an app component wider than a tile
+ * The Overview's stylesheet: a tile shows what fits in it, and a component bigger than a tile
  * scaled down to it (a document cannot scale what it draws; B12's one exception, a board's own).
+ * An app component is laid out scaled, from its top. A system component is laid out at its own
+ * size and drawn scaled about its middle, so what is measured of it does not follow its scale.
  */
 const overviewCss = (
-  wide: readonly { readonly name: string; readonly width: number }[]
-) =>
-  [
-    `${nodeCss("stage:", "^=")} { overflow: hidden; justify-content: safe center; }`,
-    ...wide.map(
-      (w) =>
-        `${nodeCss(`example:${w.name}`)} { zoom: ${stageScale(w.width).toFixed(4)}; flex-shrink: 0; }`
-    ),
+  sizes: ReadonlyMap<string, DrawnSize>,
+  framed: ReadonlyMap<string, OpenedLayout>
+) => {
+  const stages = nodeCss("stage:", "^=");
+  const systems = `${nodeCss(`section:${SYSTEM_SECTION}`)} ${stages}`;
+  return [
+    `${stages} { overflow: hidden; justify-content: safe center; }`,
+    // Its edge and its shadow are drawn around the size it is fitted by.
+    `${systems} { overflow: clip; overflow-clip-margin: ${TILE_PADDING / 2}px; justify-content: center; }`,
+    `${systems} > * { flex-shrink: 0; transition: none; }`,
+    ...[...sizes].flatMap(([name, size]) => {
+      const scale = stageScale(size);
+      if (scale === 1) {
+        return [];
+      }
+      const drawn =
+        size.height === undefined
+          ? `zoom: ${scale.toFixed(4)}; flex-shrink: 0;`
+          : `transform: scale(${scale.toFixed(4)});`;
+      return [`${nodeCss(`example:${name}`)} { ${drawn} }`];
+    }),
+    ...[...framed].map(([id, layout]) => openedCss(nodeCss(id), layout)),
   ].join("\n");
+};
+
+/** The Overview's section of the components Ultrapaint has by itself. */
+const SYSTEM_SECTION = "System components";
 
 /** Four tiles a row, and their gaps and margins. */
 const OVERVIEW_WIDTH = 4 * TILE + 3 * TILE_GAP + 2 * 32;
@@ -204,19 +263,116 @@ const sheet = (
   width,
 });
 
+/** Ids by their order: the same each time a board is made, so what stayed on it is not mounted again. */
+const boardIds = (): IdGenerator => {
+  let made = 0;
+  return (prefix = "n") => {
+    made += 1;
+    return `${prefix}_${made}`;
+  };
+};
+
+/** A component drawn on a board: its node, and how the frame it is alone in is laid out, if in one. */
+interface Example {
+  readonly framed: OpenedLayout | null;
+  readonly node: DesignNode;
+}
+
+/** The plain words a slot is given on a board: its name, as the inspector has it. */
+const slotWords = (
+  c: ComponentMeta,
+  look: ComponentFile | undefined,
+  next: IdGenerator
+): DesignNode[] => {
+  const content = look?.origin === "system" ? look.content : undefined;
+  return (systemComponentOf(c.name)?.slots ?? []).flatMap((slot) =>
+    (slot.name === "trigger" || slot.holds === "default") &&
+    content?.[slot.name] === undefined
+      ? [
+          {
+            id: next("text"),
+            role: "paragraph",
+            ...(slot.holds !== "default" && { slot: slot.name }),
+            text: slot.label,
+            type: "text",
+          } as DesignNode,
+        ]
+      : []
+  );
+};
+
 /**
- * A component as its catalogue's example has it, closed when the example is open: a dialog drawn
- * open covers the whole board, and a toast goes to its corner.
+ * A component as its catalogue's example has it, open or closed as the board asks (ADR 0016):
+ * what it opens is drawn by the props its entry says open it, whatever its example does.
  */
 const exampleOf = (
   c: ComponentMeta,
-  next: ReturnType<typeof makeIdGenerator>
-): DesignNode => {
+  look: ComponentFile | undefined,
+  open: boolean,
+  next: IdGenerator
+): Example => {
   const instance = newInstance(c, next);
-  return instance.props?.open === true
-    ? { ...instance, props: { ...instance.props, open: false } }
-    : instance;
+  const entry =
+    c.importFrom === APP_FROM ? undefined : systemComponentOf(c.name);
+  const opens = entry ? opensOf(entry) : null;
+  if (!opens) {
+    return { framed: null, node: instance };
+  }
+  if (!open) {
+    return {
+      framed: null,
+      node:
+        instance.props?.open === true
+          ? { ...instance, props: { ...instance.props, open: false } }
+          : instance,
+    };
+  }
+  const { layout } = opens;
+  // One given no words for its trigger, or for what it opens, has nothing there to show.
+  const words =
+    layout?.kind !== "over" && instance.text === undefined
+      ? slotWords(c, look, next)
+      : [];
+  return {
+    framed: layout,
+    node: {
+      ...instance,
+      ...(words.length > 0 && { children: words }),
+      props: { ...instance.props, ...opens.props },
+    },
+  };
 };
+
+/** Whether a component is drawn open whatever its state: closed, it would be blank. */
+const opensAlways = (name: string) => {
+  const entry = systemComponentOf(name);
+  return entry ? opensOf(entry)?.always === true : false;
+};
+
+/** The frame a component drawn open is alone in: what it opens is placed in it and cut to it. */
+const ownFrame = (
+  id: string,
+  layout: OpenedLayout,
+  node: DesignNode,
+  /** The widest it can be. */
+  most = Number.POSITIVE_INFINITY
+): DesignNode => ({
+  children: [node],
+  id,
+  type: "column",
+  ...(layout.kind === "over"
+    ? {
+        radius: 8,
+        // Its edge, drawn around it: a border would take from the width it gives.
+        shadow: `0 0 0 1px ${RULE}`,
+        width: Math.min(layout.width, most),
+      }
+    : {
+        crossAlign: layout.centred ? "center" : "start",
+        gap: layout.gap,
+        padding: layout.padding,
+      }),
+});
 
 /**
  * Every component in its default look, App components then System components, each in a tile
@@ -225,29 +381,43 @@ const exampleOf = (
 export const overviewBoard = (
   catalogue: readonly ComponentMeta[],
   fileOf: (name: string) => ComponentFile | undefined = () => undefined,
-  /** How wide the app components that hug what they hold were drawn, by name. */
-  drawn: Readonly<Record<string, number>> = {}
+  /** How big the Overview drew its components, by name. */
+  drawn: Readonly<Record<string, DrawnSize>> = {}
 ): Board => {
-  const next = makeIdGenerator();
-  // An app component wider than a tile is drawn at its width and scaled down to the tile: the
-  // width its tree gives, else the one it was drawn at.
-  const widths = new Map(
-    catalogue.flatMap((c) => {
-      const file = c.importFrom === APP_FROM ? fileOf(c.name) : undefined;
-      const own = file?.origin === "app" ? drawnWidth(file.tree) : null;
-      const width = own ?? drawn[c.name];
-      return width === undefined ? [] : [[c.name, { own, width }] as const];
-    })
-  );
-  const wide = [...widths].flatMap(([name, { width }]) =>
-    width > STAGE_WIDTH ? [{ name, width }] : []
-  );
+  const next = boardIds();
+  // The width a component is drawn at when it has none by itself: the one its tree gives an app
+  // component, a page's or its board's for a system component that takes the width it is given.
+  const ownWidth = (c: ComponentMeta): number | null => {
+    if (c.importFrom !== APP_FROM) {
+      const entry = systemComponentOf(c.name);
+      return entry?.takesWidth ? (entry.boardWidth ?? STAGE_WIDTH) : null;
+    }
+    const file = fileOf(c.name);
+    return file?.origin === "app" ? drawnWidth(file.tree) : null;
+  };
+  // Drawn at that size and scaled down to the tile: the width it gives, else the one it was drawn at.
+  const sizes = new Map<string, DrawnSize>();
+  const framed = new Map<string, OpenedLayout>();
   const example = (c: ComponentMeta): DesignNode => {
-    const own = widths.get(c.name)?.own;
+    const own = ownWidth(c);
+    const size =
+      own === null ? drawn[c.name] : { ...drawn[c.name], width: own };
+    if (size) {
+      sizes.set(c.name, size);
+    }
+    const id = `example:${c.name}`;
+    const shown = exampleOf(c, fileOf(c.name), opensAlways(c.name), next);
+    if (shown.framed) {
+      framed.set(id, shown.framed);
+      return ownFrame(id, shown.framed, shown.node, STAGE_PAGE);
+    }
     return {
-      ...exampleOf(c, next),
-      id: `example:${c.name}`,
-      ...(typeof own === "number" && { width: own }),
+      ...shown.node,
+      id,
+      ...(own !== null && { width: own }),
+      // As wide as what it holds, to be scaled whole: a row's width would cut or wrap it.
+      ...(own === null &&
+        c.importFrom !== APP_FROM && { minWidth: "max-content" }),
     } as DesignNode;
   };
   const section = (
@@ -265,7 +435,7 @@ export const overviewBoard = (
                 align: "center",
                 children: [example(c)],
                 crossAlign: "center",
-                height: 104,
+                height: STAGE_HEIGHT,
                 id: `stage:${c.name}`,
                 type: "row",
                 width: "fill",
@@ -293,18 +463,20 @@ export const overviewBoard = (
   const byName = [...catalogue].sort((a, b) => a.name.localeCompare(b.name));
   const app = byName.filter((c) => c.importFrom === APP_FROM);
   const system = byName.filter((c) => c.importFrom !== APP_FROM);
+  const root = sheet(
+    "overview",
+    [
+      ...(app.length > 0 ? [section("App components", app)] : []),
+      section(SYSTEM_SECTION, system),
+    ],
+    OVERVIEW_WIDTH,
+    32
+  );
   return {
-    css: overviewCss(wide),
+    css: overviewCss(sizes, framed),
+    frames: [...framed.keys()],
     name: "overview",
-    root: sheet(
-      "overview",
-      [
-        ...(app.length > 0 ? [section("App components", app)] : []),
-        section("System components", system),
-      ],
-      OVERVIEW_WIDTH,
-      32
-    ),
+    root,
     title: "Every component",
   };
 };
@@ -327,10 +499,7 @@ const PLUS_ICON = `data:image/svg+xml;utf8,${encodeURIComponent(
 )}`;
 
 /** An example in an icon's size shows an icon in its label's place, as it would be used. */
-const withIcon = (
-  example: DesignNode,
-  next: ReturnType<typeof makeIdGenerator>
-): DesignNode => {
+const withIcon = (example: DesignNode, next: IdGenerator): DesignNode => {
   if (example.type !== "instance") {
     return example;
   }
@@ -351,22 +520,32 @@ const withIcon = (
   };
 };
 
-/** The component in one place of its look: its example, given the member and pinned in the state. */
+/** The frame a cell draws its component open in. */
+const FRAME = "frame:";
+
+/**
+ * The component in one place of its look: its example, given the member and pinned in the state,
+ * open where it is blank closed and in its open state.
+ */
 const cellOf = (
   meta: ComponentMeta | undefined,
-  name: string,
+  file: SystemComponentFile,
   place: LookPlace,
-  next: ReturnType<typeof makeIdGenerator>
+  next: IdGenerator
 ): DesignNode => {
+  const { name } = file;
   const { state, variant } = place;
-  const shown: DesignNode = meta
-    ? exampleOf(meta, next)
+  const { framed, node: shown }: Example = meta
+    ? exampleOf(meta, file, opensAlways(name) || state === "open", next)
     : {
-        component: name,
-        from: SYSTEM_FROM,
-        id: next("instance"),
-        text: name,
-        type: "instance",
+        framed: null,
+        node: {
+          component: name,
+          from: SYSTEM_FROM,
+          id: next("instance"),
+          text: name,
+          type: "instance",
+        },
       };
   const example =
     variant && ICON_MEMBER.test(variant.member) ? withIcon(shown, next) : shown;
@@ -378,18 +557,18 @@ const cellOf = (
     ...(state && PROP_STATES.includes(state) && { [state]: true }),
   };
   const entry = systemComponentOf(name);
+  const drawn = {
+    ...example,
+    ...(Object.keys(props).length > 0 && { props }),
+    ...(entry?.takesWidth && { width: entry.boardWidth ?? CELL_WIDTH }),
+  } as DesignNode;
+  // Named for what it stands for (B6): a click on it picks that place of the look.
+  const id = cellId(place);
   return {
     align: "center",
-    children: [
-      {
-        ...example,
-        ...(Object.keys(props).length > 0 && { props }),
-        ...(entry?.takesWidth && { width: entry.boardWidth ?? CELL_WIDTH }),
-      } as DesignNode,
-    ],
+    children: [framed ? ownFrame(`${FRAME}${id}`, framed, drawn) : drawn],
     crossAlign: "center",
-    // Named for what it stands for (B6): a click on it picks that place of the look.
-    id: cellId(place),
+    id,
     padding: 6,
     radius: 6,
     type: "row",
@@ -408,6 +587,28 @@ const gridCss = (id: string, columns: number) =>
     `${nodeCss(id)} > ${nodeCss("state:", "^=")} { padding-bottom: 4px; }`,
   ].join("\n");
 
+/** The frames of their own a board's cells hold, and what they add to its stylesheet. */
+const framesIn = (
+  file: SystemComponentFile,
+  root: DesignNode,
+  css = ""
+): Pick<Board, "css" | "frames"> => {
+  const frames = [...walk(root)].flatMap(({ id }) =>
+    id.startsWith(FRAME) ? [id] : []
+  );
+  const entry = systemComponentOf(file.name);
+  const layout = entry && frames.length > 0 && opensOf(entry)?.layout;
+  if (!layout) {
+    return css ? { css } : {};
+  }
+  return {
+    css: [css, openedCss(nodeCss(FRAME, "^="), layout)]
+      .filter(Boolean)
+      .join("\n"),
+    frames,
+  };
+};
+
 /**
  * A system component's boards: its matrix, a row a member of the axis its states are set in (or
  * its first), a column for its default and each state it is drawn in, the members and the states
@@ -418,7 +619,7 @@ const systemComponentBoards = (
   file: SystemComponentFile,
   meta: ComponentMeta | undefined
 ): Board[] => {
-  const next = makeIdGenerator();
+  const next = boardIds();
   const axes = boardAxesOf(file, meta);
   const axis = rowAxisOf(file, axes, undefined);
   const members = axis ? (axes[axis] ?? []) : [];
@@ -434,7 +635,7 @@ const systemComponentBoards = (
       ...states.map((state) =>
         cellOf(
           meta,
-          file.name,
+          file,
           {
             state,
             variant: axis && member ? { axis, member } : null,
@@ -444,54 +645,57 @@ const systemComponentBoards = (
       ),
     ]),
   ];
+  const matrixRoot = sheet(
+    "sheet",
+    [{ children: grid, id: "matrix", type: "column" }],
+    "hug"
+  );
   const matrix: Board = {
-    css: gridCss("matrix", states.length),
+    ...framesIn(file, matrixRoot, gridCss("matrix", states.length)),
     name: "matrix",
-    root: sheet(
-      "sheet",
-      [{ children: grid, id: "matrix", type: "column" }],
-      "hug"
-    ),
+    root: matrixRoot,
     title: axis ? `${axis} × state` : "state",
   };
   const others = Object.keys(axes).filter((a) => a !== axis);
   return [
     matrix,
-    ...others.map(
-      (other): Board => ({
+    ...others.map((other): Board => {
+      const root = sheet(
+        "sheet",
+        [
+          {
+            children: (axes[other] ?? []).map(
+              (member): DesignNode => ({
+                children: [
+                  cellOf(
+                    meta,
+                    file,
+                    { state: null, variant: { axis: other, member } },
+                    next
+                  ),
+                  label(`member:${other}=${member}`, member, 12),
+                ],
+                crossAlign: "center",
+                gap: 4,
+                id: `members:${other}=${member}`,
+                type: "column",
+              })
+            ),
+            crossAlign: "end",
+            gap: 32,
+            id: `axis:${other}`,
+            type: "row",
+          },
+        ],
+        "hug"
+      );
+      return {
+        ...framesIn(file, root),
         name: `axis-${other}`,
-        root: sheet(
-          "sheet",
-          [
-            {
-              children: (axes[other] ?? []).map(
-                (member): DesignNode => ({
-                  children: [
-                    cellOf(
-                      meta,
-                      file.name,
-                      { state: null, variant: { axis: other, member } },
-                      next
-                    ),
-                    label(`member:${other}=${member}`, member, 12),
-                  ],
-                  crossAlign: "center",
-                  gap: 4,
-                  id: `members:${other}=${member}`,
-                  type: "column",
-                })
-              ),
-              crossAlign: "end",
-              gap: 32,
-              id: `axis:${other}`,
-              type: "row",
-            },
-          ],
-          "hug"
-        ),
+        root,
         title: other,
-      })
-    ),
+      };
+    }),
   ];
 };
 
@@ -612,8 +816,8 @@ export const libraryBoards = (
   item: string,
   catalogue: readonly ComponentMeta[],
   fileOf: (name: string) => ComponentFile | undefined,
-  /** How wide the Overview drew the app components that hug what they hold. */
-  drawn: Readonly<Record<string, number>> = {},
+  /** How big the Overview drew its components. */
+  drawn: Readonly<Record<string, DrawnSize>> = {},
   /** The frame of the first page that places a component, by its name. */
   pageOf: (name: string) => PageSize | undefined = () => undefined
 ): Boards => {

@@ -11,14 +11,17 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { isRamp } from "@ultrapaint/design-document/ramp";
-import { catalogueOf } from "@ultrapaint/system-components/catalogue";
+import {
+  catalogueOf,
+  SYSTEM_COMPONENTS,
+} from "@ultrapaint/system-components/catalogue";
 import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
 import { defaultLookOf } from "@ultrapaint/system-components/defaults";
 import { describe, expect, it } from "vitest";
 import { contrastPairs, gradeOf } from "./color-boards.ts";
 import {
   appComponentBoards,
-  drawnWidths,
+  drawnSizes,
   libraryBoards,
   OVERVIEW,
   overviewBoard,
@@ -364,13 +367,164 @@ describe("Design system's boards", () => {
 describe("the Library's boards", () => {
   const catalogue: readonly ComponentMeta[] = catalogueOf([]);
 
-  it("draws every component on the Overview, each named for opening it, none drawn open", () => {
-    const { root } = overviewBoard(catalogue);
-    const drawn = ids(root);
-    expect(drawn).toContain("item:Button");
-    expect(drawn).toContain("item:Dialog");
-    const open = JSON.stringify(root).includes('"open":true');
-    expect(open).toBe(false);
+  /** A node and every one under it, each with the ids of those it is in, outermost first. */
+  const nodesIn = (
+    node: DesignNode,
+    inside: readonly string[] = []
+  ): { inside: readonly string[]; node: DesignNode }[] => [
+    { inside, node },
+    ...(("children" in node && node.children) || []).flatMap((child) =>
+      nodesIn(child, [...inside, node.id])
+    ),
+  ];
+  /** Each time a board draws the component: the cell or tile, whether open, the frame it is alone in. */
+  const drawnOn = (board: Board | undefined, name: string) =>
+    nodesIn(board?.root as DesignNode).flatMap(({ inside, node }) =>
+      node.type === "instance" && node.component === name
+        ? [
+            {
+              cell: inside.findLast((id) => id.startsWith("cell:")),
+              frame: board?.frames?.find((id) => inside.includes(id)) ?? null,
+              node,
+              open: node.props?.open === true,
+            },
+          ]
+        : []
+    );
+  const opening = SYSTEM_COMPONENTS.filter(
+    (c) => c.props.some((p) => p.name === "open") && !c.opensInPlace
+  );
+  // With no control of its own on the page, one that takes the focus, closed it is blank.
+  const always = opening.filter((c) => !c.states.includes("focus"));
+  const controls = opening.filter((c) => c.states.includes("focus"));
+
+  it.each(always.map((c) => c.name))(
+    "draws %s open in every place of its look, each in a frame of its own",
+    (name) => {
+      const drawn = libraryBoards(name, catalogue, defaultLookOf).boards.map(
+        (b) => drawnOn(b, name)
+      );
+      expect(drawn.flat().length).toBeGreaterThan(0);
+      for (const cells of drawn) {
+        expect(cells.filter((c) => !c.open)).toEqual([]);
+        expect(cells.filter((c) => c.frame === null)).toEqual([]);
+        expect(new Set(cells.map((c) => c.frame)).size).toBe(cells.length);
+      }
+    }
+  );
+
+  it.each(controls.map((c) => c.name))(
+    "draws %s closed in its states and open under Open, in a frame of its own",
+    (name) => {
+      const [matrix] = libraryBoards(name, catalogue, defaultLookOf).boards;
+      const cells = drawnOn(matrix, name);
+      const [open, closed] = [
+        cells.filter((c) => c.open),
+        cells.filter((c) => !c.open),
+      ];
+      expect(open.length).toBeGreaterThan(0);
+      expect(open.map((c) => c.cell?.endsWith(":open"))).not.toContain(false);
+      expect(open.map((c) => c.frame)).not.toContain(null);
+      expect(closed.map((c) => c.cell?.endsWith(":base"))).toContain(true);
+      expect(closed.map((c) => c.cell?.endsWith(":open"))).not.toContain(true);
+      expect(closed.filter((c) => c.frame !== null)).toEqual([]);
+    }
+  );
+
+  it("gives a board's nodes the same ids each time, so an edit does not mount what is open again", () => {
+    for (const name of [OVERVIEW, "Dialog"]) {
+      const made = () =>
+        libraryBoards(name, catalogue, defaultLookOf).boards.map((b) =>
+          ids(b.root)
+        );
+      expect(made()).toEqual(made());
+      for (const all of made()) {
+        expect(new Set(all).size).toBe(all.length);
+      }
+    }
+  });
+
+  it("draws every component on the Overview, each named for opening it, those that are blank closed open in a frame of their own", () => {
+    const overview = overviewBoard(catalogue);
+    const drawn = ids(overview.root);
+    for (const { name } of catalogue) {
+      expect(drawn).toContain(`item:${name}`);
+    }
+    const open = catalogue.flatMap(({ name }) =>
+      drawnOn(overview, name).flatMap((d) =>
+        d.open ? [{ frame: d.frame, name }] : []
+      )
+    );
+    expect(open.map((o) => o.name).sort()).toEqual(
+      always.map((c) => c.name).sort()
+    );
+    expect(open).toContainEqual({ frame: "example:Dialog", name: "Dialog" });
+    expect(open.map((o) => o.frame)).not.toContain(null);
+  });
+
+  it("opens what is part of the page under Open too, with no frame of its own", () => {
+    const [matrix] = libraryBoards(
+      "Collapsible",
+      catalogue,
+      defaultLookOf
+    ).boards;
+    const cells = drawnOn(matrix, "Collapsible");
+    expect(cells.filter((c) => c.open).map((c) => c.cell)).toEqual([
+      "cell:base:open",
+    ]);
+    expect(cells.length).toBeGreaterThan(1);
+    expect(matrix?.frames ?? []).toEqual([]);
+    // Open, it has something under its label.
+    expect(cells.find((c) => c.open)?.node).toMatchObject({
+      children: [{ text: "Panel", type: "text" }],
+    });
+  });
+
+  it("opens a Command over the page, as its dialog, under Open alone", () => {
+    const [matrix] = libraryBoards("Command", catalogue, defaultLookOf).boards;
+    const over = drawnOn(matrix, "Command").map((c) => [
+      c.open,
+      (c.node as { props?: Record<string, unknown> }).props?.dialog === true,
+    ]);
+    expect(over).toContainEqual([true, true]);
+    expect(over).toContainEqual([false, false]);
+    expect(over).not.toContainEqual([false, true]);
+  });
+
+  it.each(["HoverCard", "Popover"])(
+    "gives %s a trigger and a content of plain words, where its look gives none",
+    (name) => {
+      const wordsWith = (file: SystemComponentFile) => {
+        const [matrix] = libraryBoards(name, catalogue, () => file).boards;
+        const [cell] = drawnOn(matrix, name);
+        return nodesIn(cell?.node as DesignNode).flatMap(({ node }) =>
+          node.type === "text" ? [[node.slot, node.text]] : []
+        );
+      };
+      const look = defaultLookOf(name) as SystemComponentFile;
+      expect(wordsWith(look)).toEqual([
+        ["trigger", "Trigger"],
+        [undefined, "Content"],
+      ]);
+      const own = {
+        ...look,
+        content: {
+          trigger: [{ id: "t", role: "paragraph", text: "Who", type: "text" }],
+        },
+      } as SystemComponentFile;
+      expect(wordsWith(own)).toEqual([[undefined, "Content"]]);
+    }
+  );
+
+  it("draws one that opens over the page in a frame as wide as it needs: its entry's, no wider than a tile can show on the Overview", () => {
+    const widthOf = (board: Board | undefined) => {
+      const frame = drawnOn(board, "Dialog")[0]?.frame;
+      return nodesIn(board?.root as DesignNode).find((p) => p.node.id === frame)
+        ?.node.width;
+    };
+    const [matrix] = libraryBoards("Dialog", catalogue, defaultLookOf).boards;
+    expect(widthOf(matrix)).toBe(704);
+    expect(widthOf(overviewBoard(catalogue))).toBe(352);
   });
 
   it("draws a system component's matrix, members and states named, and a board an axis more", () => {
@@ -613,19 +767,41 @@ describe("the Library's boards", () => {
     expect(overviewBoard(withHeader, () => header).css).not.toContain(
       "example:Header"
     );
-    const drawn = drawnWidths(
-      ["Header"],
-      { "example:Header": { width: 704 } },
+    const drawn = drawnSizes(
+      withHeader,
+      { "example:Header": { height: 208, width: 704 } },
       {}
     );
-    expect(drawn).toEqual({ Header: 704 });
+    // A page's tall layout is shown from its top: its width alone scales it.
+    expect(drawn).toEqual({ Header: { width: 704 } });
     expect(overviewBoard(withHeader, () => header, drawn).css).toContain(
       '[data-ed-node="example:Header"] { zoom: 0.2500;'
     );
     // Drawn again at that scale, it measures the same: nothing moves.
     expect(
-      drawnWidths(["Header"], { "example:Header": { width: 176 } }, drawn)
+      drawnSizes(
+        withHeader,
+        { "example:Header": { height: 52, width: 176 } },
+        drawn
+      )
     ).toBe(drawn);
+  });
+
+  it("scales a system component wider or taller than a tile down to it, and leaves one that fits as it is", () => {
+    const rects = {
+      "example:Button": { height: 40, width: 90 },
+      "example:Listbox": { height: 208, width: 100 },
+      "example:Stepper": { height: 40, width: 704 },
+    };
+    const drawn = drawnSizes(catalogue, rects, {});
+    const { css } = overviewBoard(catalogue, defaultLookOf, drawn);
+    expect(css).toContain(
+      '[data-ed-node="example:Stepper"] { transform: scale(0.2500);'
+    );
+    expect(css).toContain(
+      '[data-ed-node="example:Listbox"] { transform: scale(0.5000);'
+    );
+    expect(css).not.toContain('"example:Button"');
   });
 
   it("draws the Overview first and nothing for a component it does not have", () => {

@@ -30,6 +30,8 @@ export interface Board {
   readonly css?: string;
   /** What a page it draws is drawn in, as its canvas draws it: a pattern's example (ADR 0014). */
   readonly defaults?: PageDefaults;
+  /** Its nodes that are each a frame of their own, by id: where a component is drawn open. */
+  readonly frames?: readonly string[];
   /**
    * An app component's instance it draws, whose tree a click edits in place there, the
    * edits landing on the member it is drawn with (its own fields for none).

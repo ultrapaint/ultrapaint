@@ -14,6 +14,7 @@ const EDGES = ["bottom", "right", "left", "top"] as const;
 
 export const OVERLAYS: readonly SystemComponentMeta[] = [
   {
+    boardWidth: 480,
     category: "Overlays",
     description:
       "A question the page waits on before something that cannot be undone: only Cancel, the action or Escape closes it. The children are its content.",
@@ -58,6 +59,7 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
     variants: { variant: ALERT_VARIANTS },
   },
   {
+    boardWidth: 480,
     category: "Overlays",
     description:
       "A panel that slides over the page from one side and is dragged back to close: a header with a title and a description, content (the children) and a footer.",
@@ -176,6 +178,7 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
     variants: {},
   },
   {
+    boardWidth: 704,
     category: "Overlays",
     description:
       "A dialog over the page, which blocks it: a header with a title and a description, content (the children) and a footer. Centred on a wide page, a sheet at the bottom of a narrow one.",
@@ -211,6 +214,7 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
     variants: { size: SIZES },
   },
   {
+    boardWidth: 384,
     category: "Overlays",
     description:
       "A notification in the page's corner: a title, a description and an action slot.",

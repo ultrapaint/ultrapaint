@@ -28,7 +28,10 @@ export interface SystemComponentSlot {
 }
 
 export interface SystemComponentMeta {
-  /** How wide its board draws one that `takesWidth`, where the width of the others is too narrow for it. */
+  /**
+   * How wide its board draws one that `takesWidth`, where the width of the others is too narrow for
+   * it; of one that does not, how wide a page its board opens it over (`opened.ts`).
+   */
   readonly boardWidth?: number;
   readonly category: string;
   readonly description: string;

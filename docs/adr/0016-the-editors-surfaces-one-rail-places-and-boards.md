@@ -54,6 +54,25 @@ picks it. The main area is a `Surface` with three adapters, the page canvas, a b
 animation's Stage (ADR 0012), which draws real page frames where a board draws generated
 documents (ADR 0001).
 
+**A component that opens is drawn open, in a frame of its own.** What its catalogue entry declares
+says which (`opensOf`), never a list of names: with an `open` prop and no `focus` state it has no
+control of its own, is blank closed, and is open in every cell and on the Overview; with both it is
+a control, closed in its states and open under **Open**. One that opens in the page's flow
+(`opensInPlace`) is open there with no frame. The board gives the props that open it, whatever the
+catalogue's example does, and plain words where a trigger or what it opens has none. Each cell is
+the frame its popup is placed in and cut to (`Board.frames`), laid out by the board's stylesheet
+(`openedCss`): over a page as wide as the entry's `boardWidth`, or beside its trigger, each cell as
+big as what it holds. It is at rest there even while frames run: it takes no focus, hears no key or
+press outside, and leaves the rest of the board as it was. None of this is on a page, where a popup
+is over the page (ADR 0015).
+
+The **Overview** draws a system component at its own size and scales it to its tile, by the width
+and height it measured, so it is seen whole; an app component, which can be a page tall, is scaled
+by its width and shown from its top. A system component is scaled with a transform and never
+`zoom`: `zoom` lays it out again, so what is measured would follow the scale it gives and not
+settle. A board's nodes have the same ids each time it is made, so an edit draws what is open
+again in place, without mounting it anew.
+
 **Back to canvas**, floating at the top left of the canvas while a board or a Stage is shown,
 takes the page canvas back as it was left, camera and selection (`showPageCanvas`,
 `toPageCanvas`); so do Escape on a board with nothing picked (on a Stage, nothing selected),
