@@ -458,6 +458,24 @@ describe("the starter's components", () => {
     }
   );
 
+  it("ColorPicker's button says its own name and its color, and what its Field says of it", async () => {
+    await draw("ColorPicker", { "aria-label": "Accent" }, () => null);
+    expect(part("color-picker-trigger")?.getAttribute("aria-label")).toBe(
+      "Accent #000000"
+    );
+    const View = (await partsOf("ColorPicker")).ColorPicker ?? "i";
+    await draw(
+      "Field",
+      { description: "Of your links.", label: "Accent" },
+      () => createElement(View, {})
+    );
+    expect(
+      document.getElementById(
+        part("color-picker-trigger")?.getAttribute("aria-describedby") ?? ""
+      )?.textContent
+    ).toBe("Of your links.");
+  });
+
   it("ColorPicker shows and says the swatch picked in it", async () => {
     const onValueChange = vi.fn<(value: string) => void>();
     await draw(

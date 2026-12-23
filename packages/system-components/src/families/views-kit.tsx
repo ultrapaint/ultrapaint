@@ -247,7 +247,8 @@ export const FieldLabel = ({
  * The label of a control that is not inside it: what draws it (`label`; `pointing`, a `<label>` for
  * a control that one can point at, not a group or a slider), what names the control (its own label,
  * else that of the Field it is in, else `fallback`), and the control's id, the one its Field gives
- * where it is in one.
+ * where it is in one. For a control inside the part its Field describes, `describedBy` is that
+ * description.
  */
 export const useFieldLabel = (
   props: SystemComponentProps,
@@ -262,6 +263,7 @@ export const useFieldLabel = (
   const labelledBy = text ? labelId : inField?.["aria-labelledby"];
   const id = inField?.id ?? ownId;
   return {
+    describedBy: inField?.["aria-describedby"],
     id,
     label: <FieldLabel id={labelId} text={text} />,
     labelledBy,

@@ -396,7 +396,10 @@ function SystemColorPicker(props: SystemComponentProps) {
   const { interactive, ...overlay } = useOverlay(props.open);
   const { content, popup, trigger } = usePlacement(COLOR_PLACE);
   const value = str(props.value) || "#000000";
-  const { id, label, labelledBy, nameProps } = useFieldLabel(props, "Color");
+  const { describedBy, id, label, labelledBy, nameProps } = useFieldLabel(
+    props,
+    "Color"
+  );
   const groupId = useId();
   const invalid = useInvalid(props);
   const disabled = useDisabled(props);
@@ -423,6 +426,8 @@ function SystemColorPicker(props: SystemComponentProps) {
             ref={trigger}
             render={
               <button
+                aria-describedby={describedBy}
+                aria-label={labelledBy ? undefined : `Color ${state.value}`}
                 aria-labelledby={labelledBy && `${labelledBy} ${id}`}
                 data-invalid={invalid ? "" : undefined}
                 data-slot="color-picker-trigger"

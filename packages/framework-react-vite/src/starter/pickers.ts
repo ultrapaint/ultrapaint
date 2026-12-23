@@ -380,7 +380,7 @@ function ColorPicker({
   swatches?: readonly Item[] | string;
   value?: string;
 } & VariantProps<typeof colorPickerVariants>) {
-  const { disabled: off, id, invalid: refused, labelId, labelledBy } = useInField(label);
+  const { describedBy, disabled: off, id, invalid: refused, labelId, labelledBy } = useInField(label);
   const groupId = useId();
   const named = {
     "aria-label": ariaLabel ?? (labelledBy ? undefined : "Color"),
@@ -405,6 +405,8 @@ function ColorPicker({
             disabled={disabled || off}
             render={
               <button
+                aria-describedby={describedBy}
+                aria-label={labelledBy ? undefined : \`\${ariaLabel ?? "Color"} \${state.value}\`}
                 aria-labelledby={labelledBy ? \`\${labelledBy} \${id}\` : undefined}
                 data-invalid={invalid || refused ? "" : undefined}
                 data-slot="color-picker-trigger"
