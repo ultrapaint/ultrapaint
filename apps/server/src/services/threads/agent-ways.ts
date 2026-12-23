@@ -310,12 +310,12 @@ drawn on every instance at once.`,
 shown on the canvas at once and undoable by the user, and ${ONLY_THROUGH_TOOLS}
 ${TOOLS.set_frame} sizes and moves frames, ${TOOLS.apply_operations} changes a page's tree or an app component's, and
 ${handoffCall("change")} a component's properties and a system component's look. A node's animation is
-how it moves when its page enters, when it is left or when an element of it is pressed, one or a list, set as any field (its shape in ${TOOLS.get_document_format}). Tools name a page by
+how it moves when its page enters, when it is left or when an element of it is pressed, one or a list, set as any field (its shape: ${TOOLS.get_document_format}, part "animation"). Tools name a page by
 its URL, or its file when it has none; a node reference the user pastes (/orders#c_8x2k1q,
 drafts.page.json#c_8x2k1q) is a page and a node id. Before changing
 nodes, pass their ids to ${TOOLS.focus} with a few words as action, so the user watches you work;
-after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page} reads a big page an outline
-first (depth) and a part at a time (node). A decision that is the user's goes to ${TOOLS.ask_user}: its
+after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page} gives a page's outline,
+then each node you need with every field (node). A decision that is the user's goes to ${TOOLS.ask_user}: its
 result is their answers, unless it says they were shown, when you end your turn. Start other chats
 with ${TOOLS.chats} only when the user's prompt asks for one.`,
   compareBuild: (pages) =>
@@ -366,8 +366,8 @@ ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component}
     () => `Save it with ${TOOLS.write_design_system}: \`designSystem\` is the whole design-system.json object,
    or \`edits\` the operations that change a few tokens, and \`designMd\` the whole of DESIGN.md, with
    either or alone. Send \`designSystem\` whole only with every part read: what it leaves out is
-   taken out. ${TOOLS.get_document_format} with kind "design-system" has the JSON Schema of both
-   shapes. The tool validates what it is given, puts the design system's values in DESIGN.md's front
+   taken out. ${TOOLS.get_document_format} with kind "design-system" lists its parts and gives
+   the JSON Schema of those you name, the operations' as part "edits". The tool validates what it is given, puts the design system's values in DESIGN.md's front
    matter and tells you what is wrong; fix it and call it again. Do not write the two files by hand.`,
   savePattern: () =>
     `with ${TOOLS.write_design_system}'s patterns, whole: ${PATTERN_SHAPE}`,

@@ -16,7 +16,7 @@ paths, ADR 0027) and `instance` (a component of the design system, named by `com
 `shadow`, `opacity`, `hidden`, `link`). A value is a number of pixels, plain CSS, or a token
 (`"$color-primary"`, ADR 0013).
 
-Every file carries `version`, and the schema is published to agents (`get_document_format`): the
+Every file carries `version`, and the schema is published to agents, a part at a time (`get_document_format`, ADR 0003): the
 format is Ultrapaint's to keep compatible.
 
 Rejected: pages as the application's TSX, edited in place by stamping source locations into

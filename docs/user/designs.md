@@ -14,7 +14,7 @@ A design is not code. It is a small tree of nodes, the way a design tool sees it
 Sizes are `fill`, `hug` or pixels, and every colour, radius, shadow, spacing and type setting can
 be a token of your design system (`"$color-primary"`, `"$text-lg"`, `"$spacing-4"`), so the
 design follows the theme when it changes. `get_document_format`, on the editor's MCP server,
-gives an agent the whole format as a JSON Schema.
+gives an agent the format's rules and the list of its parts, and the JSON Schema of each part it asks for.
 
 A page file is JSON written one node per line: a node's own fields on its line, its children
 indented below it. A change in the inspector is a change to one line, and a reviewer reads the tree

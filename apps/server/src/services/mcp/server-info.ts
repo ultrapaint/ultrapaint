@@ -29,10 +29,10 @@ ${canvasesIn("the designs directory")}
 ${PAGES}
 ${NODES}
 Change designs only through these tools: ${ONLY_THROUGH_TOOLS}
-${TOOLS.read_page} (a big page an outline first, then a part at a time with node), then
-${TOOLS.apply_operations}; ${TOOLS.set_frame} sizes and moves frames; ${TOOLS.get_document_format} has the whole
-format, ${TOOLS.get_component} an instance to start from. For a state, ${DRAW_STATE} (Orders, empty). Call ${TOOLS.focus} before changing nodes, so the user
-sees where you work, and ${TOOLS.get_screenshot} to look at the result. An app component's tree is read and
+${TOOLS.read_page} (its outline, then with node the nodes you need, every field given), then
+${TOOLS.apply_operations}; ${TOOLS.set_frame} sizes and moves frames; ${TOOLS.get_document_format} has the
+format by parts, ${TOOLS.get_component} an instance to start from. For a state, ${DRAW_STATE}
+(Orders, empty). Call ${TOOLS.focus} before changing nodes, so the user sees where you work, and ${TOOLS.get_screenshot} to look at the result. An app component's tree is read and
 changed the same way, route component:<Name>: every instance draws it, so change it only when the user
 asked for every instance, else that instance's layers; makeComponent makes one of a page's nodes. Its
 properties, members and slots change with ${handoffCall("change")}, which renames them in every instance

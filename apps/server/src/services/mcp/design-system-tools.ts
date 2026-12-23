@@ -113,7 +113,7 @@ const ReadDesignSystem = Tool.make("read_design_system", {
 
 const WriteDesignSystem = Tool.make("write_design_system", {
   description:
-    'Save designSystem whole or token edits (get_document_format "design-system"), designMd (DESIGN.md) and patterns, each whole. $color-primary references token color-primary.',
+    'Save designSystem whole or token edits (get_document_format "design-system", part edits), designMd (DESIGN.md) and patterns, each whole. $color-primary references token color-primary.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** The whole of DESIGN.md; the front-matter keys it leaves out are kept. */
@@ -369,7 +369,7 @@ export const DesignSystemToolsLive = DesignSystemTools.toLayer(
                   Effect.mapError(
                     (error) =>
                       new ToolFailure({
-                        message: `edits are the editor's operations, as ${TOOLS.get_document_format} "design-system" gives them: ${error.message}`,
+                        message: `edits are the editor's operations, as ${TOOLS.get_document_format} "design-system" gives them in part "edits": ${error.message}`,
                       })
                   )
                 );

@@ -334,10 +334,11 @@ describe("write_design_system, DESIGN.md or a few tokens alone", () => {
       Effect.gen(function* () {
         yield* imported;
         // The operations' shapes are the format's, not the tool's schema, which the budget counts.
-        const { edits } = yield* tool("get_document_format", {
+        const { schemas } = yield* tool("get_document_format", {
           kind: "design-system",
+          part: "edits",
         });
-        assert.include(JSON.stringify(edits), "setDescription");
+        assert.include(JSON.stringify(schemas), "setDescription");
         yield* tool("write_design_system", {
           edits: [
             {
@@ -377,10 +378,11 @@ describe("write_design_system, DESIGN.md or a few tokens alone", () => {
     () =>
       Effect.gen(function* () {
         yield* imported;
-        const { edits } = yield* tool("get_document_format", {
+        const { schemas } = yield* tool("get_document_format", {
           kind: "design-system",
+          part: "edits",
         });
-        assert.include(JSON.stringify(edits), "setColorSystem");
+        assert.include(JSON.stringify(schemas), "setColorSystem");
         const { system } = colorTemplate("custom");
         yield* tool("write_design_system", {
           edits: [{ op: "setColorSystem", system }],

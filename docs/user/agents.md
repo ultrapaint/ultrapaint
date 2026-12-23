@@ -29,7 +29,7 @@ keeps its login and sessions:
 An agent in a thread is told about the project when it starts — where the designs are, how pages
 route, what the system and app components are — and is given the editor's own MCP server to ask the
 rest: the pages and their routes, a component's props, variants and slots, the comments left on the
-canvas (a big page as an outline first, then a part at a time). It can add and rename pages through
+canvas (a page as its outline first, then the parts it needs). It can add and rename pages through
 it, answer a comment where it was left, say which page it is working on so you can watch it, and
 take a screenshot of a page or a node to check its own work. Screenshots are drawn by the editor's
 preview. With no editor open, a hidden window of the desktop app draws them, or, without the app, a

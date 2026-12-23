@@ -37,6 +37,7 @@ import { SetupTools, SetupToolsLive } from "./setup-tools.ts";
 import { SkillResources } from "./skill-resources.ts";
 import { TaskPrompts } from "./task-prompts.ts";
 import { leanSchema } from "./tool-helpers.ts";
+import { TOOL_TEXT } from "./tool-text.ts";
 
 const MCP_VERSION_HEADER = "mcp-protocol-version";
 const MCP_SESSION_HEADER = "mcp-session-id";
@@ -137,8 +138,10 @@ const Tools = Layer.effectDiscard(
     });
     yield* Effect.provideService(
       McpServer.registerToolkit(EditorTools, {
-        // A task and a check answer their text, then their pictures as images.
+        // A task and a check answer their text, then their pictures as images; what reads as words
+        // is sent as words, once.
         content: {
+          ...TOOL_TEXT,
           handoff: ({ pictures, text }) => [
             { text, type: "text" },
             ...(pictures ?? []).map((data) => ({

@@ -31,8 +31,9 @@ person's browser can reach loopback too; without a token any website could call 
 
 ## The tools' definitions are kept small, inside a tested budget
 
-What an agent carries is each tool's name, description and input schema; Codex carries all of
-them every turn. A test in `apps/server/src/mcp.test.ts` holds their total characters under a
+What an agent reads of a tool is its name, description and input schema. Claude Code and Codex both
+look a tool's definition up when they need it, and an agent that does not carries them all every
+turn. A test in `apps/server/src/mcp.test.ts` holds their total characters under a
 budget, and a tool earns a raise only by what it saves. So optional parameters are
 `Schema.optionalKey`, numbers `Schema.Finite`, JSON parameters `Schema.Unknown` decoded in the
 handler, and every array says what it holds (Codex reads an array without `items` as strings and
@@ -44,7 +45,33 @@ the last resort.
 
 Considered and rejected: a CLI in place of the server. It would carry no schemas, but costs JSON
 through shell quoting, pictures round-tripped through files, a permission prompt per call and a
-transcript that sees only "execute"; the schemas were ours to cut either way.
+transcript that sees only "execute"; the schemas were ours to cut either way. Measured for reading
+alone, a command cost more than a tool's brief answer on every question over many pages and took
+longer on every task, and an agent's sandbox can keep a command from the local server.
+
+## A read tool answers briefly, and gives more when asked
+
+An agent carries what a tool answered for the rest of its chat, so what it did not need costs it
+again every turn. Unasked for more, a read tool gives what the next step is chosen from:
+
+- `read_page` gives the page's outline, a line a node (id, type or component, name, the start of its
+  words), with the hash a change is made by, the theme and the views. `node` gives that node and all
+  inside it with every field, `full` the page so, `depth` its first levels so. Past `WHOLE_LIMIT` an
+  outline gives its upper levels, each node at the last counting what is inside it, and a tree with
+  every field its first `OUTLINE_DEPTH` levels; no node is left out without the answer saying so.
+- `list_pages` gives a line a page under its canvas: name, file, URL, variations. `canvas` keeps one
+  canvas's, and `frames` adds each page's frame and bounds.
+- `get_document_format` gives the rules and an index of the format's parts, a type of node or what
+  nodes share, with the fields of each; `part` gives a part's JSON Schema, read off the schema the
+  files decode with.
+
+The outline, the list and the index are plain text and are sent once: a tool with a text of its own
+(`TOOL_TEXT`) has no output schema and no structured copy, which some clients put before the model
+beside the text. Everything else is compact JSON. A task's prompt still carries its page with
+every field, up to `WHOLE_LIMIT` (ADR 0017): an agent needs them all of what it was asked to build.
+
+`apps/server/src/read-answers.test.ts` holds the length of an ordinary answer: an outline to 30% of
+its page's tree, the list of 80 pages to 5,000 characters, the format's index to 8,000.
 
 ## The server speaks MCP 2026-07-28 first
 
@@ -170,7 +197,8 @@ project's server can take longer to start. So with no server running for the pro
 answers `initialize`, `server/discover` and `ping` itself, as the project's server would
 (from its facts, above; tests hold the answers equal), and starts
 the server meanwhile. It gives the instructions and tool list a server last kept beside
-`mcp-tools.json`, then sends `notifications/tools/list_changed` when the started server's list
+`mcp-tools.json`, less the output schemas (a client refuses an answer its tool's schema does not
+describe, and a newer version may answer than the one that listed them), then sends `notifications/tools/list_changed` when the started server's list
 differs. With nothing kept, `tools/list` waits: an empty list would read as no tools. Calls that
 need the server wait for the one start; a failed start is reported on the first of them, with the
 end of its log.
@@ -217,7 +245,7 @@ with scripts past validation and undo:
 - **Frames**: `set_frame` takes `canvas` and `frames`, sizing and moving in one undo step through
   `arrangeFrames`. Positions go to the 8 px grid (`GRID`, `onGrid`). A call whose moved frame
   overlaps another, views included (`overlapsOf`), is refused whole, never shifted. `list_pages`
-  gives each page's `frame` and `bounds`. There is no arrange tool: choosing rows is the agent's
+  asked for `frames` gives each page's `frame` and `bounds`. There is no arrange tool: choosing rows is the agent's
   judgement.
 - **The design system**: `read_design_system` answers a summary without `part`, then one part
   (`colors:Brand`, `designMd:Colors`, `findings`); a part past `WHOLE_LIMIT` answers its groups,

@@ -27,7 +27,9 @@ use crate::facts::Facts;
 use crate::http::{Answer, Client, Unanswered};
 use crate::kept_tools::{KeptTools, KeptToolsFile};
 use crate::log;
-use crate::message::{INTERNAL_ERROR, Message, PARSE_ERROR, answer, error_answer, with_folder};
+use crate::message::{
+    INTERNAL_ERROR, Message, PARSE_ERROR, answer, error_answer, from_kept, with_folder,
+};
 use crate::project::{Destination, Routed, Routing};
 use crate::server::{Serve, Target, Way};
 
@@ -333,9 +335,7 @@ impl Relay {
         let Some(KeptTools { tools: given, .. }) = self.kept_tools.read() else {
             return false;
         };
-        let mut tools = given.clone();
-        with_folder(&mut tools);
-        let listed = json!({ "tools": tools });
+        let listed = json!({ "tools": from_kept(given.clone()) });
         let listed = self.facts.in_its_revision(message, listed);
         self.say(&answer(message.id.as_ref(), &listed));
         // Asked as the agent asked it, in its revision.

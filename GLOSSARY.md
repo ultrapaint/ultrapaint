@@ -422,8 +422,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   whole document when it cannot be said; a copy at another version reads the document again. The
   editor keeps the nodes that did not change as the objects it had (`shareUnchanged` for a whole
   document), so what is drawn of them is not drawn again. A tree's
-  **outline** is it shown some levels down, a node at the last counting its children
-  (`outlineOf`): how an agent reads a big page first. An agent's `apply_operations` is answered
+  **outline** is what an agent reads of it first: in `read_page` a line a node (**page outline**), in
+  a task and a brief its first levels with every field, a node at the last counting its children
+  (`outlineOf`). An agent's `apply_operations` is answered
   with its **copies**, each node a duplicate or an insert whose ids were taken gave a new id, by
   the id it had (`applyOps`' `copies`), and its **inert fields**, as `ignored`: each field it set
   that did nothing, with why (a field the node's type lacks, by contracts' `NODE_FIELDS`, a gap or
@@ -594,8 +595,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   format are paragraphs of `agent-docs` that the connect-time instructions, the briefing and the
   tasks compose; a component in one line (`componentLine`), a schema compacted (`compactSchema`),
   a tool's schema without JSON Schema's defaults (`leanSchema`), a tree too big to give whole as
-  its outline (`treeForAgent`, for `read_page` and `/implement` alike). The design skills go only
-  to threads that draw designs or make the design system (`toldTheDesignSkill`), and to any agent
+  its outline in fields (`treeForAgent`, for `/implement` and for `read_page` asked for every field).
+  The design skills go only to threads that draw designs or make the design system (`toldTheDesignSkill`), and to any agent
   as MCP resources (`skill://ultrapaint/SKILL.md`, `skill://ultrapaint/references/<path>`, a
   project's own `skill://ultrapaint/<name>`), the design skill listed to an agent outside the
   editor through MCP's **Skills extension**, in a folder with no project too (ADR 0003): the core
@@ -816,6 +817,14 @@ The file is longer than one read, so search it for a term's bold name or read it
   `textStyles`, `designMd` or one of its sections (`designMd:Colors`), or `findings`. Asked for
   nothing, the tool answers the **summary**, each part on a line as it is asked for; a part past
   `WHOLE_LIMIT` is answered with its groups.
+- **Page outline**: a page as `read_page` answers it unless asked for more: a line a node, indented
+  in its parent, with its id, what it is, its name and the start of its words (design-document's
+  `outlineText`). One too long gives its upper levels, each node at the last counting what is inside.
+  It is sent as plain text, once, as the list of pages is and the index of the document format
+  (`TOOL_TEXT`, ADR 0003).
+- **Format part**: a part of the document format as `get_document_format` lists and gives it: a type
+  of node, what every node may have (`box`), `animation`, `pageChange`, or a key of the design
+  system and the `edits` on it (`formatIndex`, `formatParts`).
 - **Tool kind**: whether an MCP tool reads, edits or takes something away, and whether doing it
   twice is doing it once (`doing`), which sets its hints; the editor is a closed world. A tool
   answered with a picture or a form is a **raw tool** (`rawTool`), decoded and failed the same

@@ -44,11 +44,11 @@ const CanvasBox = Schema.Struct({
 });
 
 const PageSummary = Schema.Struct({
-  /** The box its frame takes with its views; absent when its canvas cannot be read. */
+  /** The box its frame takes with its views; given with `frame`. */
   bounds: Schema.optional(CanvasBox),
   canvas: Schema.String,
   file: Schema.String,
-  /** Its frame where the editor draws it; absent when its canvas cannot be read. */
+  /** Its frame where the editor draws it, when asked for; absent when its canvas cannot be read. */
   frame: Schema.optional(CanvasBox),
   name: Schema.String,
   /** The URL the presentation serves it at; absent when it has none. */
@@ -83,11 +83,25 @@ export const GetContext = Tool.make("get_context", {
   }),
 }).annotateMerge(doing("read"));
 
-const ListPages = Tool.make("list_pages", {
+export const ListPages = Tool.make("list_pages", {
   description:
-    "Every page: canvas, name, file, URL, variations, frame, bounds.",
+    "Pages by canvas: name, file, URL, variations; frames: their frame and bounds too.",
   failure: ToolFailure,
-  success: Schema.Struct({ pages: Schema.Array(PageSummary) }),
+  parameters: Schema.Struct({
+    canvas: opt(Schema.String),
+    frames: opt(Schema.Boolean),
+  }),
+  success: Schema.Struct({
+    /** The canvases the pages are of, each with the folder its files are in. */
+    canvases: Schema.Array(
+      Schema.Struct({
+        folder: Schema.String,
+        id: Schema.String,
+        name: Schema.String,
+      })
+    ),
+    pages: Schema.Array(PageSummary),
+  }),
 }).annotateMerge(doing("read"));
 
 /** A view `set_frame` asks for: a width, or a width and a theme, `"390 dark"` (ADR 0011). */
@@ -374,10 +388,21 @@ export const PageToolsLive = PageTools.toLayer(
         };
       }),
 
-      list_pages: Effect.fn("EditorTools.list_pages")(function* () {
-        const pages = yield* reported(pagesOf);
+      list_pages: Effect.fn("EditorTools.list_pages")(function* ({
+        canvas,
+        frames = false,
+      }) {
+        const only = canvas === undefined ? undefined : yield* canvasOf(canvas);
+        const paths = yield* reported(project.use(ProjectPaths));
+        const found = yield* reported(pagesOf);
+        const canvases = found.canvases.filter(
+          (c) => only === undefined || c.id === only
+        );
+        const pages = found.pages.filter(
+          (p) => only === undefined || p.canvas === only
+        );
         // Each canvas's frames as the editor draws them, a page with none saved included.
-        const drawn = yield* Effect.forEach(pages.canvases, (c) =>
+        const drawn = yield* Effect.forEach(frames ? canvases : [], (c) =>
           project
             .use(
               Effect.flatMap(PagesService, (service) =>
@@ -387,9 +412,7 @@ export const PageToolsLive = PageTools.toLayer(
             .pipe(
               Effect.map((layout) =>
                 canvasFrames(
-                  pages.pages
-                    .filter((p) => p.canvas === c.id)
-                    .map((p) => p.path),
+                  pages.filter((p) => p.canvas === c.id).map((p) => p.path),
                   layout.frames
                 )
               ),
@@ -399,12 +422,12 @@ export const PageToolsLive = PageTools.toLayer(
                 NotFound: () => Effect.succeed(NO_FRAMES),
               }),
               reported,
-              Effect.map((frames) => [c.id, frames] as const)
+              Effect.map((boxes) => [c.id, boxes] as const)
             )
         );
         const framesOf = new Map(drawn);
         const listed = yield* Effect.forEach(
-          pages.pages,
+          pages,
           (page) =>
             Effect.map(variationsOfPage(page.id), (variations) => {
               const frame = framesOf.get(page.canvas)?.[page.path];
@@ -419,7 +442,16 @@ export const PageToolsLive = PageTools.toLayer(
             }),
           { concurrency: 8 }
         );
-        return { pages: listed };
+        return {
+          canvases: canvases.map(({ id, name }) => ({
+            folder: `${paths.relative(
+              id === "" ? paths.designsDir : `${paths.designsDir}/${id}`
+            )}/`,
+            id,
+            name,
+          })),
+          pages: listed,
+        };
       }),
 
       list_templates: () =>

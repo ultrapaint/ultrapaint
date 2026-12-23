@@ -10,9 +10,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use crate::kept_tools::KeptTools;
-use crate::message::{
-    INVALID_PARAMS, METHOD_NOT_FOUND, Message, answer, error_answer, with_folder,
-};
+use crate::message::{INVALID_PARAMS, METHOD_NOT_FOUND, Message, answer, error_answer, from_kept};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,8 +130,7 @@ impl Facts {
                 "supportedVersions": own.supported_versions,
             }),
             "tools/list" => {
-                let mut tools = kept.map_or_else(|| json!([]), |kept| kept.tools);
-                with_folder(&mut tools);
+                let tools = kept.map_or_else(|| json!([]), |kept| from_kept(kept.tools));
                 json!({ "tools": tools })
             }
             "prompts/list" => json!({ "prompts": [] }),

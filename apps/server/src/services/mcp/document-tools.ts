@@ -17,6 +17,7 @@ import { fillIds } from "@ultrapaint/design-document/ids";
 import { inertFields } from "@ultrapaint/design-document/inert-fields";
 import { drawnLayerOf } from "@ultrapaint/design-document/instance-layers";
 import { type Found, touchedBy } from "@ultrapaint/design-document/ops";
+import { outlineText } from "@ultrapaint/design-document/outline";
 import { wrapperWarning } from "@ultrapaint/design-document/page-root";
 import { fillWarnings } from "@ultrapaint/design-document/sizing";
 import { runsDropped } from "@ultrapaint/design-document/text-runs";
@@ -39,15 +40,14 @@ import { PagesService } from "../pages.ts";
 import { refusedAt } from "../refused-at.ts";
 import { ProjectStyleSystem } from "../style-system.ts";
 import {
-  designSystemEditsSchema,
-  designSystemSchema,
   OUTLINE_DEPTH,
-  pageSchema,
   treeForAgent,
+  WHOLE_LIMIT,
 } from "../threads/task-text.ts";
 import { VariationsService } from "../variations.ts";
 import { variationHash } from "../variations-file.ts";
 import { CallingThread } from "./access.ts";
+import { formatIndex, formatParts } from "./document-format.ts";
 import {
   makeLookup,
   nodeIdOf,
@@ -183,15 +183,17 @@ const Match = Schema.Struct({
   value: Schema.Union([Schema.String, Schema.Number]),
 });
 
-const ReadPage = Tool.make("read_page", {
+export const ReadPage = Tool.make("read_page", {
   description:
-    "A page's nodes with ids and a hash for apply_operations; a big one as an outline. node: its subtree only; depth: levels shown. /orders#c_8x2k1q names page and node. variation: an unused one. match ($token, CSS or px): the nodes holding it, every page's without route.",
+    "A page's outline, a line a node (id, type or component, name, words), and hash for apply_operations. With every field: node (it and all inside), full (the page), depth (levels). /orders#c_8x2k1q names page and node. variation: an unused one. match ($token, CSS or px): the nodes holding it, every page's without route.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
     canvas: opt(Schema.String),
     /** Levels below the node or the root shown; a node at the last keeps a count of its children. */
     depth: opt(within(0, 50)),
+    /** The whole tree with every field, rather than its outline. */
+    full: opt(Schema.Boolean),
     /** A value: the nodes holding it rather than a tree, on every page and beside them without `route`. */
     match: opt(Schema.String),
     /** Only this node and what is inside it: a big page costs less to read in parts. */
@@ -202,13 +204,15 @@ const ReadPage = Tool.make("read_page", {
     variation: opt(Schema.String),
   }),
   success: Schema.Struct({
+    /** What an outline leaves out, or a tree too big to give whole. */
+    cut: Schema.optional(Schema.String),
     document: Schema.optional(Json),
     file: Schema.optional(Schema.String),
     hash: Schema.optional(Schema.String),
     /** The nodes holding the value matched, page by page; past twelve, `more` counts the rest. */
     matches: Schema.optional(Schema.Array(Match)),
     more: Schema.optional(Schema.Number),
-    /** Said when a tree too big to give whole is given as its outline. */
+    /** The tree a line a node (`outlineText`), unless a node, `full` or `depth` was asked for. */
     outline: Schema.optional(Schema.String),
     /**
      * The files of the canvas's pages a match could not read, or may not (a Fresh round's
@@ -217,6 +221,8 @@ const ReadPage = Tool.make("read_page", {
     skipped: Schema.optional(Schema.Array(Schema.String)),
     /** The theme the page is drawn in (ADR 0011): its own, else its canvas's; absent for none. */
     theme: Schema.optional(Schema.String),
+    /** The name of the variation not in use the tree is of. */
+    variation: Schema.optional(Schema.String),
     /** The page's views, each with the theme it is drawn in when one is named. */
     views: Schema.optional(
       Schema.Array(
@@ -238,18 +244,21 @@ const ReadCanvas = Tool.make("read_canvas", {
   success: Schema.Struct({ hash: Schema.String, nodes: Json }),
 }).annotateMerge(doing("read"));
 
-const GetDocumentFormat = Tool.make("get_document_format", {
+export const GetDocumentFormat = Tool.make("get_document_format", {
   description:
-    'The JSON Schema of a page, or with kind "design-system" of design-system.json, and how it maps to code.',
+    'How a page, or with kind "design-system" design-system.json, is written and maps to code, by parts; part: their JSON Schema.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     kind: opt(Schema.Literals(["page", "design-system"])),
+    /** A part by the name the index gives it, or several with commas. */
+    part: opt(Schema.String),
   }),
   success: Schema.Struct({
-    /** With kind "design-system": the operations `write_design_system` takes in `edits`. */
-    edits: Schema.optional(Json),
-    rules: Schema.String,
-    schema: Json,
+    /** The parts and the fields of each, when none was asked for. */
+    index: Schema.optional(Schema.String),
+    rules: Schema.optional(Schema.String),
+    /** Each part asked for, by its name. */
+    schemas: Schema.optional(Schema.Record(Schema.String, Json)),
   }),
 }).annotateMerge(doing("read"));
 
@@ -370,6 +379,28 @@ const asWritten = (
 const breakpointsNamedIn = (ops: readonly DocOp[]): string[] => [
   ...new Set(ops.flatMap(breakpointsOf1)),
 ];
+
+/** The tree a tool works on, as a refusal names it. */
+const treeName = ({ file, variation }: Where) =>
+  variation === undefined ? file : `the variation ${variation.name}`;
+
+/** A tree as `read_page` gives it unasked for more: a line a node. */
+const pageOutline = (tree: DesignNode) => {
+  const { cut, text } = outlineText(tree, WHOLE_LIMIT);
+  return { outline: text, ...(cut !== undefined && { cut }) };
+};
+
+/** A tree with every field, or its first levels when it is too big or `depth` of them were asked. */
+const fieldsOf = (tree: DesignNode, depth: number | undefined) => {
+  const read = treeForAgent(tree, depth);
+  return {
+    document: asJson(read.tree),
+    ...(read.outlined &&
+      depth === undefined && {
+        cut: `too big to give whole: ${OUTLINE_DEPTH} levels down, a node there counting its children; read a part with node`,
+      }),
+  };
+};
 
 export const DocumentToolsLive = DocumentTools.toLayer(
   Effect.gen(function* () {
@@ -599,24 +630,14 @@ export const DocumentToolsLive = DocumentTools.toLayer(
     });
 
     /**
-     * `read_page`'s tree where it works: the page's, a node of it, or a variation's not in use,
-     * whole or as its outline when it is too big or the agent asked for `depth` levels.
+     * `read_page`'s tree where it works: the page's, a node of it, or a variation's not in use.
+     * A tree is its outline, a line a node; a node, `full` and `depth` give every field, whole or
+     * its first levels when it is too big or the agent asked for `depth` of them.
      */
     const treeRead = Effect.fnUntraced(function* (
       at: Where,
-      depth: number | undefined
+      { depth, full }: { readonly depth?: number; readonly full?: boolean }
     ) {
-      /** The tree, or its outline when it is too big or the agent asked for one. */
-      const shown = (tree: DesignNode) => {
-        const read = treeForAgent(tree, depth);
-        return {
-          document: asJson(read.tree),
-          ...(read.outlined &&
-            depth === undefined && {
-              outline: `too big to give whole: ${OUTLINE_DEPTH} levels down, a node there counting its children; read a part with node`,
-            }),
-        };
-      };
       const { file, nodeId } = at;
       const state = yield* stateOf(at);
       if (state.problem !== undefined) {
@@ -625,28 +646,31 @@ export const DocumentToolsLive = DocumentTools.toLayer(
       // A variation is its thing's tree, read as a node of the page is.
       const part =
         nodeId ?? (at.variation === undefined ? undefined : state.root?.id);
-      if (part !== undefined) {
-        const found = findNode(state.root, part);
-        if (found === null) {
-          return yield* missing(
-            `no node ${part} in ${at.variation === undefined ? file : `the variation ${at.variation.name}`}; read it without a node to see its ids`
-          );
-        }
-        return { file, hash: state.hash, ...shown(found) };
-      }
-      if (!state.root) {
-        return {
-          document: asJson({ root: null, version: 1 }),
-          file,
-          hash: state.hash,
-        };
-      }
-      const { document, ...outlined } = shown(state.root);
-      return {
-        document: asJson({ root: document, version: 1 }),
+      const found =
+        part === undefined ? state.root : findNode(state.root, part);
+      const read = {
         file,
         hash: state.hash,
-        ...outlined,
+        ...(at.variation !== undefined && { variation: at.variation.name }),
+      };
+      if (found === null) {
+        return part === undefined
+          ? { ...read, document: asJson({ root: null, version: 1 }) }
+          : yield* missing(
+              `no node ${part} in ${treeName(at)}; read it without a node to see its ids`
+            );
+      }
+      if (nodeId === undefined && depth === undefined && !full) {
+        return { ...read, ...pageOutline(found) };
+      }
+      const { document, ...cut } = fieldsOf(found, depth);
+      return {
+        ...read,
+        ...cut,
+        document:
+          part === undefined
+            ? asJson({ root: document, version: 1 })
+            : document,
       };
     });
 
@@ -882,18 +906,15 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         return { file };
       }),
 
-      get_document_format: ({ kind }) =>
-        Effect.map(codeRulesOf, (rules) => ({
-          ...(kind === "design-system" && {
-            edits: asJson(JSON.parse(designSystemEditsSchema())),
-          }),
-          rules,
-          schema: asJson(
-            JSON.parse(
-              kind === "design-system" ? designSystemSchema() : pageSchema()
-            )
-          ),
-        })),
+      get_document_format: Effect.fn("EditorTools.get_document_format")(
+        function* ({ kind = "page", part }) {
+          if (part === undefined) {
+            return { index: formatIndex(kind), rules: yield* codeRulesOf };
+          }
+          const parts = formatParts(kind, part);
+          return "refused" in parts ? yield* missing(parts.refused) : parts;
+        }
+      ),
 
       read_canvas: Effect.fn("EditorTools.read_canvas")(function* ({ canvas }) {
         const id = yield* canvasOf(canvas);
@@ -915,6 +936,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         route,
         canvas,
         depth,
+        full,
         match,
         node,
         variation,
@@ -922,10 +944,11 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         if (match !== undefined) {
           return node === undefined &&
             depth === undefined &&
+            full === undefined &&
             variation === undefined
             ? yield* matching(match, canvas, route)
             : yield* missing(
-                "match searches for the nodes holding a value and reads no tree, in the variations in use: leave out node, depth and variation"
+                "match searches for the nodes holding a value and reads no tree, in the variations in use: leave out node, depth, full and variation"
               );
         }
         if (route === undefined) {
@@ -937,7 +960,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
           yield* treeWhere({ canvas, node, route, variation })
         );
         yield* sources.worked(at);
-        const read = yield* treeRead(at, depth);
+        const read = yield* treeRead(at, { depth, full });
         return at.page === null
           ? read
           : { ...read, ...(yield* themesOfPage(at.page)) };
