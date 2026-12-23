@@ -37,6 +37,7 @@ import {
   isBlock,
   isFlex,
   isGrid,
+  isMoved,
   isPositioned,
   styleOf,
 } from "./element-style.ts";
@@ -329,7 +330,10 @@ export const convertHtml = (
   const drawn: Drawn = {
     anchors: (element) => isPositioned(style(element)),
     apart: (element) => isFlex(style(element)) || isGrid(style(element)),
-    begins: (element) => beginsAt(style(element)),
+    begins: (element) => {
+      const begins = beginsAt(style(element));
+      return element.closest("[dir=rtl]") ? { ...begins, x: null } : begins;
+    },
     direction: (element) => {
       const own = style(element);
       if (!isFlex(own)) {
@@ -349,12 +353,19 @@ export const convertHtml = (
     lined: (element) =>
       Object.keys(style(element)).some((name) => LINE_RE.test(name)),
     margin: (element) => fields.roomOf(style(element), "margin"),
+    moved: (element) => isMoved(style(element)),
     padding: (element) => fields.roomOf(style(element), "padding"),
     painted: (element) =>
       Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
     pictured: (element) => URL_RE.test(String(style(element).background ?? "")),
     placed: (element) => isAbsolute(style(element)),
-    placedAt: (element) => fields.placedAt(style(element)),
+    placedAt: (element) => {
+      const around = element.parentElement;
+      return fields.placedAt(
+        style(element),
+        around ? style(around) : undefined
+      );
+    },
     reversed: (element) =>
       isFlex(style(element)) && style(element).flexDirection === "row-reverse",
     shown,

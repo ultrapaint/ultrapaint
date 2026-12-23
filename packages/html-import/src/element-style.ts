@@ -300,6 +300,16 @@ export const beginsAt = (style: ElementStyle): PerAxis<Start> => {
     : { x: along, y: across };
 };
 
+const SIDE_NAMES = ["top", "right", "bottom", "left"];
+const OWN_PLACES = ["alignSelf", "justifySelf", "placeSelf", "order"];
+
+/** Whether an item's own style takes it from where its container puts it. */
+export const isMoved = (style: ElementStyle): boolean =>
+  OWN_PLACES.some((name) => !isUnset(style[name])) ||
+  (isPositioned(style) &&
+    !isAbsolute(style) &&
+    SIDE_NAMES.some((name) => !isUnset(style[name])));
+
 /** Whether a value sets nothing: none, `0`, `auto`. */
 export const isUnset = (value: DeclaredValue | undefined) =>
   value === undefined ||
