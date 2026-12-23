@@ -1,8 +1,8 @@
 /**
  * The form controls HTML names for a system component, each as that component and its props
  * (ADR 0010): what a control is and holds comes in, a password's value never does. A control with
- * no component here is left to the rules, which leave it out and say so. Pure, and reads the DOM
- * it is given.
+ * no row here is left to the rules, which leave it out and say so. Pure, and reads the DOM it is
+ * given.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 
@@ -19,7 +19,8 @@ const SPACE_RE = /\s+/g;
 const TYPED = new Set(["", "email", "search", "tel", "text", "url"]);
 /** What a browser shows of a colour input that says no colour. */
 const NO_COLOR = "#000000";
-/** Rids a stepped value of what floating point adds to it. */
+/** The steps a range of any value is given, so that a person can set about any. */
+const ANY_STEPS = 100;
 const PRECISION = 12;
 
 const attribute = (element: Element, name: string): string | undefined =>
@@ -28,12 +29,20 @@ const attribute = (element: Element, name: string): string | undefined =>
 const flag = (element: Element, name: string): true | undefined =>
   element.hasAttribute(name) || undefined;
 
+/** Rids a computed number of what floating point adds to it. */
+const exact = (value: number) => Number(value.toPrecision(PRECISION));
+
 /** A number an attribute holds; undefined for none, and for `step="any"`. */
 const numberIn = (element: Element, name: string): number | undefined => {
   const written = attribute(element, name);
   const value = Number(written);
   return written === undefined || !Number.isFinite(value) ? undefined : value;
 };
+
+/** Whether a control or an option is disabled: itself, or with the group it is in. */
+const isDisabled = (element: Element, group: "fieldset" | "optgroup") =>
+  element.hasAttribute("disabled") ||
+  element.closest(`${group}[disabled]`) !== null;
 
 const stepIn = (element: Element): number | undefined => {
   const step = numberIn(element, "step");
@@ -52,7 +61,7 @@ const wordsOf = (
 ): string[] => [
   ...new Set(
     [...options]
-      .filter((option) => !option.hasAttribute("disabled"))
+      .filter((option) => !isDisabled(option, "optgroup"))
       .map(read)
       .filter((words) => words !== "")
   ),
@@ -77,17 +86,29 @@ const suggestionsOf = (input: Element): string[] | undefined => {
   );
 };
 
-/** A range's value as a browser shows it: within its ends, and half way where it has none. */
-const rangeValue = (input: Element): number => {
+/**
+ * A range's step and its value as a browser shows it: within its ends, on a step, half way where
+ * it has none. One of any value keeps the value it says.
+ */
+const rangeOf = (input: Element) => {
   const min = numberIn(input, "min") ?? 0;
   const max = Math.max(min, numberIn(input, "max") ?? 100);
-  const value = numberIn(input, "value");
-  if (value !== undefined) {
-    return Math.min(max, Math.max(min, value));
+  const value = Math.min(
+    max,
+    Math.max(min, numberIn(input, "value") ?? (min + max) / 2)
+  );
+  if (attribute(input, "step")?.toLowerCase() === "any") {
+    const step = exact((max - min) / ANY_STEPS);
+    return { step: step || undefined, value: exact(value) };
   }
-  const step = stepIn(input) ?? 1;
-  const half = min + Math.round((max - min) / 2 / step) * step;
-  return Number(Math.min(max, half).toPrecision(PRECISION));
+  const step = stepIn(input);
+  const by = step ?? 1;
+  const steps = Math.min(
+    Math.round(exact((value - min) / by)),
+    // The last step the range has room for.
+    Math.floor(exact((max - min) / by))
+  );
+  return { step, value: exact(min + steps * by) };
 };
 
 const INPUTS: Readonly<
@@ -124,8 +145,7 @@ const INPUTS: Readonly<
     {
       max: numberIn(input, "max"),
       min: numberIn(input, "min"),
-      step: stepIn(input),
-      value: rangeValue(input),
+      ...rangeOf(input),
     },
   ],
 };
@@ -164,7 +184,7 @@ const listboxOf = (select: Element) => {
   ] as const;
 };
 
-/** The system component a control comes in as; null for one that has none, or is no control. */
+/** The system component a control comes in as; null for one with no row here, or no control. */
 export const controlOf = (element: Element): Control | null => {
   const tag = element.tagName.toLowerCase();
   let found: readonly [string, Props] | undefined;
@@ -179,7 +199,7 @@ export const controlOf = (element: Element): Control | null => {
   const [component, own] = found;
   const props: Props = {
     ...own,
-    disabled: flag(element, "disabled"),
+    disabled: isDisabled(element, "fieldset") || undefined,
     invalid:
       (element.getAttribute("aria-invalid") === "true" &&
         !NEVER_INVALID.has(component)) ||

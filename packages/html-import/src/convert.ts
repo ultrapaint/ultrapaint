@@ -134,10 +134,11 @@ const DECORATION_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
 const SCREEN_READER_ONLY = "sr-only";
 /** Elements that are more than the words they hold, or hold none. */
 const NO_WORDS = new Set([...Object.keys(LEFT_OUT), "button", "img", "svg"]);
-/** What an instance of a system component takes of a control's style: its place, not its look. */
+/** What an instance of a system component takes of a control's style: where it is and how see-through, not its look. */
 const PLACE_RE =
   /^(?:width|minWidth|maxWidth|margin(?:Top|Right|Bottom|Left)|alignSelf|flexGrow|opacity)$/;
 const WIDTH_RE = /[wW]idth$/;
+const FULL_WIDTH = "100%";
 /** The style of a control its component does not take: that is its look file's to say. */
 const LOOK_RE =
   /^(?:background|border|boxShadow|color$|font|height|letterSpacing|lineHeight|(?:min|max)Height|padding|textAlign)/;
@@ -616,8 +617,40 @@ export const convertHtml = (
             (!isElement(node) || holdsOnlyWords(node))
         );
 
+  /** The words an element shows, spaces and all, the nodes in `left` out of them. */
+  const wordsWithout = (
+    element: Element,
+    left: (node: ChildNode) => boolean,
+    around?: RunFields
+  ) =>
+    wordsOf(
+      [...element.childNodes].filter((node) => !left(node)),
+      around
+    );
+
+  /**
+   * How wide a control is drawn, by its elements from it out: the outermost width but a full one,
+   * which only fills what is around it.
+   */
+  const widthsOf = (elements: readonly Element[]): ElementStyle => {
+    const widths: ElementStyle = {};
+    for (const { width, ...limits } of elements.map((element) =>
+      pick(style(element), WIDTH_RE)
+    )) {
+      Object.assign(widths, limits);
+      if (
+        width !== undefined &&
+        (widths.width === undefined || width !== FULL_WIDTH)
+      ) {
+        widths.width = width;
+      }
+    }
+    return widths;
+  };
+
   /** A `label` around one control and its words: that control, the words its label. */
   const labelledControl = (
+    element: Element,
     own: ElementStyle,
     inside: readonly ChildNode[],
     at: number,
@@ -630,13 +663,13 @@ export const convertHtml = (
     if (!lone || around || !isLine(words, own)) {
       return null;
     }
-    const label = wordsOf(words);
+    const label = wordsWithout(element, (node) => node === inside[at]);
     if (label.flattened) {
       warn("inline");
     }
     return controlNode(
       lone.control,
-      { ...pick(style(lone.elements[0]), WIDTH_RE), ...own },
+      { ...widthsOf(lone.elements), ...own },
       [own, ...lone.elements.map(style)],
       parent,
       label.words || undefined
@@ -651,8 +684,14 @@ export const convertHtml = (
     settings: ElementStyle,
     parent: Layout
   ): DesignNode | null => {
-    const kept = inside.filter((node) => !(isElement(node) && leftOutAs(node)));
-    const text = wordsOf(kept, fieldsWithin(element, own, {}));
+    const isLeftOut = (node: ChildNode) =>
+      isElement(node) && Boolean(leftOutAs(node));
+    const kept = inside.filter((node) => !isLeftOut(node));
+    const text = wordsWithout(
+      element,
+      isLeftOut,
+      fieldsWithin(element, own, {})
+    );
     if (text.words === "" || !isLine(kept, own)) {
       return null;
     }
@@ -693,7 +732,7 @@ export const convertHtml = (
     const at = inside.findIndex((node) => loneControl(node) !== null);
     return at === -1
       ? labelOfWords(element, own, inside, settings, parent)
-      : labelledControl(own, inside, at, parent);
+      : labelledControl(element, own, inside, at, parent);
   };
 
   /** An element that is shown, as the node it is by the rules. */
