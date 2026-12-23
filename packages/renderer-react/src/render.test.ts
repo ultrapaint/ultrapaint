@@ -194,6 +194,20 @@ describe("a system component", () => {
     expect(turned.at("body")?.style.alignSelf).toBe("stretch");
   });
 
+  it("loads the picture its props name from the canvas's files", async () => {
+    const src = "assets/hills.jpg";
+    const { at } = await draw(
+      column([
+        { id: "plain", src, type: "image" } as DesignNode,
+        instance("crop", "ImageCropper", { props: { src } }),
+      ])
+    );
+    const drawnAt = (el: Element | null | undefined) =>
+      (el?.matches("img") ? el : el?.querySelector("img"))?.getAttribute("src");
+    expect(drawnAt(at("crop"))).toBe(drawnAt(at("plain")));
+    expect(drawnAt(at("crop"))).toContain("/api/asset");
+  });
+
   it("stands in for a name no system component has", async () => {
     const { at } = await draw(column([instance("typo", "Buton")]));
     expect(at("typo")?.textContent).toContain(

@@ -622,6 +622,12 @@ const IsolatedView = ({
   );
 };
 
+/** A system component's props, the picture `src` names among them where an image's is. */
+const systemPropsOf = (scope: Scope, { props = {} }: InstanceNode) =>
+  typeof props.src === "string" && props.src !== ""
+    ? { ...props, src: scope.assetUrl(props.src) }
+    : props;
+
 /**
  * One of the editor's own system components (ADR 0015). It takes its instance's props, and its children
  * by the slot each names: the ones that name none are its children, the others go in `slots`,
@@ -690,7 +696,7 @@ const SystemView = ({
     createElement(
       View,
       {
-        ...(node.props ?? {}),
+        ...systemPropsOf(scope, node),
         ...marks,
         ...(node.link && { onClickCapture: onLink(scope, node.link) }),
         slots,
