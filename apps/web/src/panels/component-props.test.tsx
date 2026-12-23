@@ -140,6 +140,13 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(set).toEqual([["items", ["Placed", sent]]]);
   });
 
+  it("keeps when a span starts and how long it lasts as it is renamed", () => {
+    const span = { duration: 480, label: "Charge", start: 230 };
+    show(placed("Waterfall", { items: [span] }));
+    typeAndLeave(field("items") as HTMLInputElement, "Charge the card");
+    expect(set).toEqual([["items", [{ ...span, label: "Charge the card" }]]]);
+  });
+
   it.each([
     {
       does: "one renamed as a later one",

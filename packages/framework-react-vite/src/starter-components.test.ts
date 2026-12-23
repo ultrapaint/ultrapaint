@@ -229,6 +229,13 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Toolbar: { items: ["One", "-", "Two"] },
   Tooltip: { content: "Content" },
   Tree: { expanded: ["One"], items: ["One/Two"] },
+  Waterfall: {
+    items: [
+      { description: "Description", duration: 90, label: "One" },
+      { duration: 40, label: "One / Two", start: 20 },
+    ],
+    marks: [{ label: "Mark", start: 60 }],
+  },
 };
 /** The children of what draws a part from them, and is opened by no press. */
 const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
@@ -389,6 +396,61 @@ describe("the starter's components", () => {
     );
     expect(rows()).toEqual(["src", "lib", "format.ts", "package.json"]);
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith("src/lib");
+  });
+
+  const SPANS = [
+    { description: "14 kB", duration: 900, label: "Checkout" },
+    { duration: 480, label: "Checkout / Charge", start: 230 },
+    { duration: 40, label: "api/pages", start: 900 },
+    { duration: 60, label: "api/pages", start: 940 },
+  ];
+  /** The names of the spans that show, in order. */
+  const spanNames = () =>
+    [...document.querySelectorAll('[data-slot="waterfall-row"]')]
+      .filter((row) => !row.hasAttribute("hidden"))
+      .map(
+        (row) =>
+          row.querySelector('[data-slot="waterfall-row-header"]')?.textContent
+      );
+
+  it("Waterfall has a span inside the one its name goes through, seen while that one is open", async () => {
+    await draw("Waterfall", { items: SPANS });
+    expect(spanNames()).toEqual(["Checkout", "api/pages", "api/pages"]);
+    await press(part("waterfall-indicator"));
+    expect(spanNames()).toEqual([
+      "Checkout",
+      "Charge",
+      "api/pages",
+      "api/pages",
+    ]);
+  });
+
+  it("Waterfall says the whole name of the span a press selects", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw("Waterfall", {
+      expanded: ["Checkout"],
+      items: SPANS,
+      onValueChange,
+    });
+    await press(
+      document.querySelectorAll('[data-slot="waterfall-row"]')[1] ?? null
+    );
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("Checkout / Charge");
+  });
+
+  it("Waterfall has each bar and mark where its time is, from the first moment to the last", async () => {
+    await draw("Waterfall", {
+      items: SPANS,
+      marks: [{ label: "Paid", start: 500 }],
+    });
+    const [, row] = document.querySelectorAll<HTMLElement>(
+      '[data-slot="waterfall-row"]'
+    );
+    expect([
+      row?.style.getPropertyValue("--waterfall-start"),
+      row?.style.getPropertyValue("--waterfall-size"),
+      part("waterfall-mark")?.style.getPropertyValue("--waterfall-mark"),
+    ]).toEqual(["23%", "48%", "50%"]);
   });
 
   it("Timeline has the events before the one it is at done", async () => {

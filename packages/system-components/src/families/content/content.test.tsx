@@ -29,6 +29,7 @@ const Meter = viewOf("Meter");
 const Progress = viewOf("Progress");
 const Timeline = viewOf("Timeline");
 const Tree = viewOf("Tree");
+const Waterfall = viewOf("Waterfall");
 
 const all = (at: TestFrame, slot: string) => [
   ...at.shadow.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`),
@@ -437,5 +438,150 @@ describe("a tree", () => {
     await press(saying(at, "tree-label", "Guides"));
     expect(rows(at)).toEqual(["Introduction", "Guides", "Drafts"]);
     expect(selected(at)).toEqual([]);
+  });
+});
+
+describe("a waterfall", () => {
+  const items = [
+    { description: "920 ms", duration: 920, label: "Checkout", start: 0 },
+    { duration: 180, label: "Checkout / Read", start: 40 },
+    { duration: 480, label: "Checkout / Charge", start: 230 },
+    { duration: 80, label: "Receipt", start: 920 },
+  ];
+  /** The rows seen, each under the ones it is inside. */
+  const rows = (at: TestFrame) =>
+    all(at, "waterfall-row")
+      .filter((el) => !el.hidden)
+      .map((el) => {
+        const level = Number(el.getAttribute("aria-level"));
+        const name = el.querySelector('[data-slot="waterfall-row-header"]');
+        return `${"  ".repeat(level - 1)}${name?.textContent}`;
+      });
+  /** The row of the span called `name` inside the one it is in. */
+  const row = (at: TestFrame, name: string) =>
+    saying(at, "waterfall-row-header", name)?.closest<HTMLElement>(
+      '[data-slot="waterfall-row"]'
+    ) ?? null;
+  const selected = (at: TestFrame) =>
+    all(at, "waterfall-row")
+      .filter((el) => el.hasAttribute("data-selected"))
+      .map((el) => el.querySelector('[role="rowheader"]')?.textContent);
+  /** Where a row's bar starts and how long it is, of the whole axis. */
+  const bar = (el: HTMLElement | null) => [
+    el?.style.getPropertyValue("--waterfall-start"),
+    el?.style.getPropertyValue("--waterfall-size"),
+  ];
+
+  it("draws a span inside the one its name goes through while that one is open", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall expanded={["Checkout"]} items={items} />
+    );
+    expect(rows(at)).toEqual(["Checkout", "  Read", "  Charge", "Receipt"]);
+  });
+
+  it("leaves out what is inside a span that is closed", async () => {
+    const at = await drawn(false, <Waterfall items={items} />);
+    expect(rows(at)).toEqual(["Checkout", "Receipt"]);
+  });
+
+  it("has a span whose parent is not listed in the nearest one that is, with the rest of its name", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall
+        expanded="Checkout"
+        items={["Checkout", "Checkout / Charge / Retry", "Mail / Send"]}
+      />
+    );
+    expect(rows(at)).toEqual(["Checkout", "  Charge / Retry", "Mail / Send"]);
+  });
+
+  it("keeps a slash with no spaces around it in the name", async () => {
+    const at = await drawn(false, <Waterfall items="api, api/pages" />);
+    expect(rows(at)).toEqual(["api", "api/pages"]);
+  });
+
+  it("draws every span of one name, and selects the first", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall items={["api/pages", "api/pages"]} value="api/pages" />
+    );
+    expect(
+      all(at, "waterfall-row").map((el) => el.hasAttribute("data-selected"))
+    ).toEqual([true, false]);
+  });
+
+  it("has each bar where its span is, from the first moment to the last", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall expanded={["Checkout"]} items={items} />
+    );
+    expect(bar(row(at, "Charge"))).toEqual(["23%", "48%"]);
+  });
+
+  it("draws its marks across the rows, and has room for one after the last span", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall
+        items={[{ duration: 500, label: "Page", start: 0 }]}
+        marks={[{ label: "Loaded", start: 1000 }]}
+      />
+    );
+    expect(words(at, "waterfall-mark")).toEqual(["Loaded"]);
+    expect(bar(row(at, "Page"))).toEqual(["0%", "50%"]);
+  });
+
+  it("has a column of details only where a span has one", async () => {
+    const at = await drawn(false, <Waterfall items={items} />);
+    expect(words(at, "waterfall-cell")).toEqual(["920 ms", "", "", ""]);
+    const plain = await drawn(false, <Waterfall items="One, Two" />);
+    expect(all(plain, "waterfall-cell")).toEqual([]);
+  });
+
+  it("writes its times in its language, not the page's", async () => {
+    const long = [{ duration: 3000, label: "Page", start: 0 }];
+    const at = await drawn(false, <Waterfall items={long} locale="de-DE" />);
+    expect(part(at, "waterfall-track")?.getAttribute("aria-label")).toContain(
+      "3 Sek."
+    );
+  });
+
+  it("selects a span by a press on its row", async () => {
+    const at = await drawn(true, <Waterfall items={items} />);
+    await press(row(at, "Receipt"));
+    expect(selected(at)).toEqual(["Receipt"]);
+  });
+
+  it("opens a span by a press on its arrow, and closes it by another", async () => {
+    const at = await drawn(true, <Waterfall items={items} />);
+    await press(part(at, "waterfall-indicator"));
+    expect(rows(at)).toEqual(["Checkout", "  Read", "  Charge", "Receipt"]);
+    await press(part(at, "waterfall-indicator"));
+    expect(rows(at)).toEqual(["Checkout", "Receipt"]);
+  });
+
+  it("opens a span and goes along its rows with the arrow keys", async () => {
+    const at = await drawn(true, <Waterfall items={items} />);
+    all(at, "waterfall-row")[0]?.focus();
+    await pressKey("ArrowRight", at.shadow);
+    await pressKey("ArrowDown", at.shadow);
+    expect(at.shadow.activeElement).toBe(row(at, "Read"));
+  });
+
+  it("marks an open span's row as open, for a look's state to find", async () => {
+    const at = await drawn(
+      false,
+      <Waterfall expanded={["Checkout"]} items={items} />
+    );
+    expect(
+      all(at, "waterfall-row").map((el) => el.hasAttribute("data-open"))
+    ).toEqual([true, false, false, false]);
+  });
+
+  it("marks the bar of the selected span alone, for a look to draw", async () => {
+    const at = await drawn(false, <Waterfall items={items} value="Receipt" />);
+    expect(
+      all(at, "waterfall-bar").map((el) => el.hasAttribute("data-selected"))
+    ).toEqual([false, false, false, true]);
   });
 });

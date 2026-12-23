@@ -35,8 +35,10 @@ import {
   bool,
   CalendarIcon,
   Chevron,
+  DEFAULT_LOCALE,
   InFrame,
   labelsOf,
+  localeOf,
   named,
   rootOf,
   type SystemComponentProps,
@@ -50,26 +52,12 @@ import {
   useInvalid,
 } from "../views-kit.tsx";
 
-/** The language of a date whose design names none: the canvas has no page to take one from. */
-const DEFAULT_LOCALE = "en-US";
 /** The month of a calendar that says neither one nor a day: any, so long as it is always the same. */
 const DEFAULT_MONTH = "2027-01";
 const MONTH_RE = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 const MODES: readonly CalendarMode[] = ["single", "multiple", "range"];
 
-/**
- * A language `Intl` has the words of. One half typed in the inspector would throw, and one it does
- * not have, as "english", would be drawn in the machine's own.
- */
-const localeOf = (props: SystemComponentProps) => {
-  try {
-    const [known] = Intl.DateTimeFormat.supportedLocalesOf(str(props.locale));
-    return known ?? DEFAULT_LOCALE;
-  } catch {
-    return DEFAULT_LOCALE;
-  }
-};
 const dateOf = (value: unknown) => {
   const date = str(value).trim();
   return isISODate(date) ? date : undefined;

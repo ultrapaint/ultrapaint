@@ -563,6 +563,245 @@ function Tree({
 export { Tree };
 `;
 
+const WATERFALL = `import {
+  WaterfallAxis,
+  WaterfallBar,
+  WaterfallCell,
+  WaterfallColumnHeader,
+  WaterfallHeaderRow,
+  WaterfallIndicator,
+  WaterfallMark,
+  Waterfall as WaterfallPrimitive,
+  WaterfallRow,
+  WaterfallRowHeader,
+  WaterfallTick,
+} from "@ui-sdk/react/waterfall";
+import { cn } from "@/lib/cn";
+import { everyItemOf, type Item, itemsOf } from "@/lib/items";
+
+/** A span of time, inside another or not, with those inside it. */
+interface Span {
+  children?: Span[];
+  detail: string;
+  duration: number;
+  /** What is left of its name inside the span it is in. */
+  label: string;
+  start: number;
+  /** Its whole name, with a number after it where another before it has the same. */
+  value: string;
+}
+
+/** What parts a span's name from that of the one it is in: spaced, for a request has slashes of its own. */
+const INSIDE = " / ";
+const wholeName = (name: string) =>
+  name
+    .trim()
+    .split(/\\s+\\/\\s+/)
+    .filter(Boolean)
+    .join(INSIDE);
+
+/** The spans of a list, each in the nearest one its name goes through. */
+function spansOf(items: readonly Item[] | string): Span[] {
+  const listed = everyItemOf(items).flatMap((item) => {
+    const name = wholeName(item.label);
+    return name ? [{ ...item, name }] : [];
+  });
+  const names = new Set(listed.map((item) => item.name));
+  const known = new Map<string, Span>();
+  const placed = listed.map(({ description = "", duration = 0, name, start = 0 }) => {
+    const parts = name.split(INSIDE);
+    let cut = parts.length - 1;
+    while (cut > 0 && !names.has(parts.slice(0, cut).join(INSIDE))) {
+      cut -= 1;
+    }
+    let value = name;
+    for (let count = 2; known.has(value); count += 1) {
+      value = \`\${name} (\${count})\`;
+    }
+    const label = parts.slice(cut).join(INSIDE);
+    const span: Span = { detail: description, duration: Math.max(0, duration), label, start, value };
+    known.set(value, span);
+    return { into: parts.slice(0, cut).join(INSIDE), span };
+  });
+  const top: Span[] = [];
+  for (const { into, span } of placed) {
+    const around = known.get(into);
+    if (around) {
+      around.children ??= [];
+      around.children.push(span);
+    } else {
+      top.push(span);
+    }
+  }
+  return top;
+}
+/** Every span, each before those inside it. */
+const allOf = (spans: readonly Span[]): Span[] => spans.flatMap((span) => [span, ...allOf(span.children ?? [])]);
+
+const HEADER = "flex h-7 min-w-0 items-center whitespace-nowrap px-2 text-muted-foreground";
+const CELL = "min-w-0 whitespace-nowrap rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ROW = "col-span-full grid grid-cols-subgrid";
+
+/**
+ * Spans of time on one axis, a row each: a trace, a page's requests. An item is
+ * \`{ label, start, duration }\` in milliseconds, with what a column beside its name says as
+ * \`description\`; one named under another (\`Checkout / Charge\`) is inside it. \`value\` is the one
+ * that starts selected and \`expanded\` those that start open, by whole name; \`marks\` are moments
+ * across the rows (\`{ label, start }\`).
+ */
+function Waterfall({
+  "aria-label": ariaLabel = "Waterfall",
+  className,
+  expanded = [],
+  items = [],
+  label = "Name",
+  locale,
+  marks = [],
+  onValueChange,
+  value = "",
+}: {
+  "aria-label"?: string;
+  className?: string;
+  expanded?: readonly Item[] | string;
+  items?: readonly Item[] | string;
+  /** The heading of the column of names. */
+  label?: string;
+  /** The language its times are written in, that of the page when not given. */
+  locale?: string;
+  marks?: readonly Item[] | string;
+  onValueChange?: (value: string) => void;
+  value?: string;
+}) {
+  const top = spansOf(items);
+  const spans = allOf(top);
+  const moments = everyItemOf(marks).map((mark) => ({ label: mark.label, start: mark.start ?? 0 }));
+  const times = [
+    ...spans.flatMap(({ duration, start }) => [start, start + duration]),
+    ...moments.map(({ start }) => start),
+  ];
+  const nested = spans.length > top.length;
+  const detailed = spans.some((span) => span.detail);
+  return (
+    <WaterfallPrimitive
+      aria-label={ariaLabel}
+      className={cn(
+        "relative grid min-w-0 grid-cols-[fit-content(45%)_auto_minmax(0,1fr)] text-[0.8125rem] text-foreground leading-5",
+        className
+      )}
+      defaultExpanded={itemsOf(expanded).map((item) => wholeName(item.label))}
+      defaultValue={wholeName(value) || null}
+      items={top}
+      locale={locale}
+      onValueChange={(to) => {
+        if (to !== null) {
+          onValueChange?.(to);
+        }
+      }}
+      range={spans.length > 0 ? [Math.min(...times), Math.max(...times)] : undefined}
+      render={<div data-slot="root" />}
+    >
+      <WaterfallHeaderRow className={ROW} data-slot="waterfall-header-row">
+        <WaterfallColumnHeader className={HEADER} data-slot="waterfall-column-header">
+          {label}
+        </WaterfallColumnHeader>
+        {detailed ? (
+          <WaterfallColumnHeader aria-label="Detail" className={HEADER} data-slot="waterfall-column-header" />
+        ) : null}
+        <WaterfallColumnHeader
+          aria-label={["Time", ...moments.map((mark) => mark.label)].join(", ")}
+          className={cn("col-start-3 min-w-0 text-muted-foreground", moments.length > 0 && "pb-5")}
+          data-slot="waterfall-column-header"
+        >
+          <WaterfallAxis className="@container relative mx-5 h-7 tabular-nums" maxTicks={4}>
+            {({ ticks }) =>
+              ticks.map(({ time }) => (
+                <WaterfallTick
+                  className="absolute inset-y-0 start-(--waterfall-tick) flex w-0 items-center justify-center whitespace-nowrap @max-[15rem]:even:hidden"
+                  data-slot="waterfall-tick"
+                  key={time}
+                  time={time}
+                />
+              ))
+            }
+          </WaterfallAxis>
+          <div className="pointer-events-none absolute inset-x-0 top-7 bottom-0 col-start-3 mx-5">
+            {moments.map((mark, at) => (
+              <WaterfallMark
+                className="absolute inset-y-0 start-(--waterfall-mark) flex w-0 flex-col whitespace-nowrap text-foreground after:flex-1 after:border-current after:border-s after:border-dashed after:opacity-50"
+                data-slot="waterfall-mark"
+                key={at}
+                time={mark.start}
+              >
+                <span className="w-max translate-x-[calc(var(--waterfall-mark)*-1)] rtl:translate-x-(--waterfall-mark)">
+                  {mark.label}
+                </span>
+              </WaterfallMark>
+            ))}
+          </div>
+        </WaterfallColumnHeader>
+      </WaterfallHeaderRow>
+      {spans.map((span) => (
+        <WaterfallRow
+          className={cn(
+            ROW,
+            "group h-8 cursor-pointer items-center rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-selected:bg-accent"
+          )}
+          data-slot="waterfall-row"
+          key={span.value}
+          value={span.value}
+        >
+          <WaterfallRowHeader
+            className={cn(
+              CELL,
+              "flex items-center gap-1 group-data-selected:font-medium group-data-selected:text-accent-foreground"
+            )}
+            data-slot="waterfall-row-header"
+          >
+            {nested && span.children ? (
+              <WaterfallIndicator
+                className="ms-[calc((var(--waterfall-level)-1)*1rem)] flex w-4 flex-none -rotate-90 text-muted-foreground transition-[rotate] data-expanded:rotate-0 motion-reduce:transition-none"
+                data-slot="waterfall-indicator"
+              >
+                ${CHEVRON_ICON}
+              </WaterfallIndicator>
+            ) : null}
+            {nested && !span.children ? (
+              <span
+                aria-hidden="true"
+                className="invisible ms-[calc((var(--waterfall-level)-1)*1rem)] w-4 flex-none"
+                data-slot="waterfall-indicator"
+              />
+            ) : null}
+            <span className="truncate">{span.label}</span>
+          </WaterfallRowHeader>
+          {detailed ? (
+            <WaterfallCell
+              className={cn(CELL, "truncate text-muted-foreground tabular-nums")}
+              data-slot="waterfall-cell"
+            >
+              {span.detail}
+            </WaterfallCell>
+          ) : null}
+          <WaterfallBar
+            className="col-start-3 flex h-full min-w-0 items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            render={<div data-slot="waterfall-track" />}
+          >
+            <div className="mx-5 min-w-0 flex-1">
+              <div
+                className="ms-(--waterfall-start) h-2 w-[max(2px,var(--waterfall-size))] rounded-[2px] bg-muted-foreground group-data-selected:bg-primary"
+                data-slot="waterfall-bar"
+              />
+            </div>
+          </WaterfallBar>
+        </WaterfallRow>
+      ))}
+    </WaterfallPrimitive>
+  );
+}
+
+export { Waterfall };
+`;
+
 /** The family's sources, by the component's name. */
 export const CONTENT_STARTERS: Readonly<Record<string, string>> = {
   Accordion: ACCORDION,
@@ -571,4 +810,5 @@ export const CONTENT_STARTERS: Readonly<Record<string, string>> = {
   Progress: PROGRESS,
   Timeline: TIMELINE,
   Tree: TREE,
+  Waterfall: WATERFALL,
 };

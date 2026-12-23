@@ -199,4 +199,61 @@ export const CONTENT_LOOKS: Readonly<Record<string, Look>> = {
       hover: { "tree-label": { fill: "$tree-fill-hover" } },
     },
   },
+  Waterfall: {
+    base: {
+      root: { fontSize: "0.8125rem" },
+      "waterfall-bar": {
+        fill: "$waterfall-bar-fill",
+        height: "0.5rem",
+        radius: "2px",
+      },
+      "waterfall-cell": {
+        color: "$waterfall-quiet-text",
+        padding: pad(0, "0.5rem"),
+        radius: "$radius-sm",
+      },
+      "waterfall-column-header": {
+        color: "$waterfall-quiet-text",
+        padding: pad(0, "0.5rem"),
+      },
+      "waterfall-indicator": { color: "$waterfall-quiet-text" },
+      "waterfall-mark": { color: "$waterfall-text" },
+      "waterfall-row": { height: "2rem", radius: "$radius-sm" },
+      "waterfall-row-header": {
+        color: "$waterfall-text",
+        gap: "0.25rem",
+        padding: pad(0, "0.5rem"),
+        radius: "$radius-sm",
+      },
+      "waterfall-tick": { color: "$waterfall-quiet-text" },
+      "waterfall-track": { radius: "$radius-sm" },
+    },
+    colors: {
+      "waterfall-bar-fill": "color-muted-foreground",
+      "waterfall-bar-fill-active": "color-primary",
+      "waterfall-fill-active": "color-accent",
+      "waterfall-fill-hover": "color-muted",
+      "waterfall-quiet-text": "color-muted-foreground",
+      "waterfall-ring": "color-ring",
+      "waterfall-text": "color-foreground",
+      "waterfall-text-active": "color-accent-foreground",
+    },
+    states: {
+      active: {
+        "waterfall-bar": { fill: "$waterfall-bar-fill-active" },
+        "waterfall-row": { fill: "$waterfall-fill-active" },
+        "waterfall-row-header": {
+          color: "$waterfall-text-active",
+          fontWeight: 500,
+        },
+      },
+      focus: {
+        "waterfall-cell": focused("waterfall"),
+        "waterfall-row": focused("waterfall"),
+        "waterfall-row-header": focused("waterfall"),
+        "waterfall-track": focused("waterfall"),
+      },
+      hover: { "waterfall-row": { fill: "$waterfall-fill-hover" } },
+    },
+  },
 };

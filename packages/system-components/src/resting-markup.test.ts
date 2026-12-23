@@ -285,6 +285,26 @@ describe("restingMarkupOf", () => {
     ]);
   });
 
+  it("keeps every span of a Waterfall, those of a closed one hidden, and its bars in their places", () => {
+    const parts = elementsOf(
+      restingMarkupOf(
+        "Waterfall",
+        {
+          items: [
+            { duration: 100, label: "Checkout", start: 0 },
+            { duration: 50, label: "Checkout / Charge", start: 25 },
+          ],
+        },
+        []
+      )
+    );
+    const rows = parts.filter(
+      (e) => e.attributes["data-slot"] === "waterfall-row"
+    );
+    expect(rows.map((e) => "hidden" in e.attributes)).toEqual([false, true]);
+    expect(rows[1]?.attributes.style).toContain("--waterfall-start:25%");
+  });
+
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
     for (const overlay of ["AlertDialog", "Dialog", "Drawer"]) {
       expect(

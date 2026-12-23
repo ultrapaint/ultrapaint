@@ -3,6 +3,7 @@ import {
   choice,
   DISABLED,
   flag,
+  LOCALE,
   list,
   OPEN,
   SIZES,
@@ -11,8 +12,6 @@ import {
   text,
 } from "../catalogue-kit.ts";
 
-/** The language dates are written in, and with it the first day of the week. */
-const LOCALE = text("locale", "en-US");
 /** What a form sends it as: the application's, for the canvas sends nothing. */
 const NAME = text("name");
 const LABELLED: readonly SystemComponentSlot[] = [

@@ -3578,6 +3578,7 @@ describe("the content components, through the tools", () => {
     "Progress",
     "Timeline",
     "Tree",
+    "Waterfall",
   ];
 
   inAProject("are listed, each with its variants, props and slots", () =>
@@ -3591,6 +3592,7 @@ describe("the content components, through the tools", () => {
         "Progress — size: md|sm|lg; props: label, value, max, showValue, indeterminate",
         "Timeline — orientation: vertical|horizontal; props: items, value",
         "Tree — props: items, value, expanded, disabled",
+        "Waterfall — props: items, value, expanded, marks, label, locale",
       ]) {
         assert.include(listed, line);
       }

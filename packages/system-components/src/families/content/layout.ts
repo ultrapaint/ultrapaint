@@ -63,7 +63,45 @@ export const CONTENT_LAYOUT = `
   [data-slot="tree-indicator"]:empty { visibility: hidden; }
   [data-slot="tree-indicator"] svg { width: 1rem; height: 1rem; }
 
+  /* ---- Waterfall: a column of names, one of details where an item has one, and one of time ---- */
+  [data-system="waterfall"] { position: relative; display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); min-width: 0; line-height: 1.25rem; }
+  :is([data-slot="waterfall-header-row"], [data-slot="waterfall-row"]) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; box-sizing: border-box; }
+  [data-slot="waterfall-row"] { align-items: center; outline: 0; cursor: pointer; }
+  [data-slot="waterfall-row"][hidden] { display: none !important; }
+  [data-slot="waterfall-column-header"] { display: flex; align-items: center; min-width: 0; height: 1.75rem; white-space: nowrap; }
+  :is([data-slot="waterfall-row-header"], [data-slot="waterfall-cell"]) { box-sizing: border-box; min-width: 0; outline: 0; white-space: nowrap; }
+  [data-slot="waterfall-row-header"] { display: flex; align-items: center; }
+  [data-slot="waterfall-cell"] { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  [data-system="waterfall-name"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  [data-slot="waterfall-indicator"] { display: flex; flex: none; width: 1rem; margin-inline-start: calc((var(--waterfall-level) - 1) * 1rem); }
+  [data-slot="waterfall-indicator"] svg { width: 1rem; height: 1rem; rotate: -90deg; transition: rotate 0.15s; }
+  [data-slot="waterfall-indicator"][data-expanded] svg { rotate: none; }
+  /* A span with nothing inside it keeps an arrow's room where another has one, and shows none of its look. */
+  [data-slot="waterfall-indicator"]:empty { visibility: hidden; }
+  /* The times, the marks and the bars are on one scale, clear of the table's edges. */
+  :is([data-system="waterfall-axis"], [data-system="waterfall-marks"], [data-system="waterfall-scale"]) { margin-inline: 1.25rem; }
+  :is([data-slot="waterfall-track"], [data-system="waterfall-time"]) { grid-column: 3; }
+  [data-slot="waterfall-track"] { display: flex; align-items: center; height: 100%; min-width: 0; outline: 0; }
+  [data-system="waterfall-scale"] { flex: 1; min-width: 0; }
+  /* The bar takes no press of its own: a pressed one would be drawn as the selected row's. */
+  [data-slot="waterfall-bar"] { width: max(2px, var(--waterfall-size)); margin-inline-start: var(--waterfall-start); pointer-events: none; }
+  [data-system="waterfall-axis"] { position: relative; height: 1.75rem; container-type: inline-size; font-variant-numeric: tabular-nums; }
+  /* A tick is as wide as nothing, its time centred on it. */
+  [data-slot="waterfall-tick"] { position: absolute; inset-block: 0; inset-inline-start: var(--waterfall-tick); display: flex; align-items: center; justify-content: center; width: 0; white-space: nowrap; }
+  /* Four times side by side need this much room: with less, every other one is left out. */
+  @container (max-width: 15rem) { [data-slot="waterfall-tick"]:nth-child(even) { display: none !important; } }
+  /* The marks lie over the whole height of the column of time, named under its times. */
+  [data-system="waterfall-time"] { display: block; height: auto; }
+  [data-system="waterfall-time"]:has([data-slot="waterfall-mark"]) { padding-bottom: 1.25rem; }
+  [data-system="waterfall-marks"] { position: absolute; inset: 1.75rem 0 0; grid-column: 3; pointer-events: none; }
+  [data-slot="waterfall-mark"] { position: absolute; inset-block: 0; inset-inline-start: var(--waterfall-mark); display: flex; flex-direction: column; width: 0; white-space: nowrap; }
+  [data-slot="waterfall-mark"]::after { flex: 1; border-inline-start: 1px dashed; content: ""; opacity: 0.5; }
+  /* A mark's name starts at the first moment and ends at the last, so that none is cut at an edge. */
+  [data-system="waterfall-mark-name"] { width: max-content; translate: calc(var(--waterfall-mark) * -1); }
+  [data-system="waterfall-mark-name"]:dir(rtl) { translate: var(--waterfall-mark); }
+
   @media (prefers-reduced-motion: reduce) {
+    [data-slot="waterfall-indicator"] svg { transition: none; }
     :is([data-slot="accordion-indicator"], [data-slot="collapsible-indicator"], [data-slot="tree-indicator"], [data-slot="accordion-body"], [data-slot="collapsible-body"]),
     :is([data-slot="progress-indicator"], [data-slot="meter-indicator"]) { transition: none; }
     [data-slot="progress-indicator"][data-indeterminate] { width: 100%; opacity: 0.5; animation: none; }
