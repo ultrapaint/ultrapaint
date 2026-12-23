@@ -2,7 +2,7 @@ import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import {
   type DesignSystemState,
-  facesNotHad,
+  drawnWithout,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
@@ -69,15 +69,15 @@ const pageRead = ({
 const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
 
 /**
- * What every page is drawn in, hashed: the design system, and the faces whose source is not had,
- * so that a page drawn in a fallback face is drawn again once it is (ADR 0013). With every face
- * had, the key says nothing of them.
+ * What every page is drawn in, hashed: the design system, and the faces and the weights whose
+ * source is not had, so that a page drawn without one is drawn again once it is (ADR 0013). With
+ * all of them had, the key says nothing of them.
  */
 const contextOf = ({
   designSystem,
-  faces,
-}: Pick<DesignSystemState, "designSystem" | "faces">): string => {
-  const notHad = facesNotHad(faces);
+  ...had
+}: Pick<DesignSystemState, "designSystem" | "faceRules" | "faces">): string => {
+  const notHad = drawnWithout(had);
   return hashContent(
     JSON.stringify([
       DRAWING,
@@ -169,7 +169,7 @@ export class PagePngs extends Context.Service<
         const { pages: all } = yield* pages.list;
         const system = yield* designSystem.get;
         const context = contextOf(system);
-        /** The same with every face had, as another machine may have them. */
+        /** The same with every face and weight had, as another machine may have them. */
         const allHad = contextOf({ designSystem: system.designSystem });
         const components = yield* componentFiles.components;
         /** Each component's file, hashed the first time a page of this pass draws it. */
@@ -214,8 +214,8 @@ export class PagePngs extends Context.Service<
           }
           const drawing = yield* drawingOf(page);
           const key = yield* keyOf(absPng);
-          // One drawn in every face is kept when a face is lost: the fallback says less of the
-          // page, and a clone with nothing installed yet would write every PNG over.
+          // One drawn in every face and weight is kept when one is lost: the fallback says less of
+          // the page, and a clone with nothing installed yet would write every PNG over.
           return key === drawing.keyFor(read) ||
             key === drawing.keyFor(read, allHad)
             ? null

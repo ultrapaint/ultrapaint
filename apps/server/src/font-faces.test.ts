@@ -2,10 +2,16 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import {
   type DesignSystem,
+  type DesignSystemState,
   emptyDesignSystem,
   type FontFamily,
 } from "@ultrapaint/contracts/design-system";
-import { fontAddress } from "@ultrapaint/contracts/font-source";
+import {
+  fontAddress,
+  ruleAddress,
+  ruleIdOf,
+  rulesDeclaring,
+} from "@ultrapaint/contracts/font-source";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Layer, Option, Path, type Scope } from "effect";
 import { HttpRouter } from "effect/http";
@@ -139,7 +145,7 @@ describe("a design system's faces, served to the editor (ADR 0013)", () => {
         assert.strictEqual(sheet.status, 200);
         assert.include(
           sheet.body,
-          `url("${fontAddress("fonts/Brand.woff2")}") format("woff2")`
+          `url("${ruleAddress("fonts/Brand.woff2", ruleIdOf(sheet.body) ?? "")}") format("woff2")`
         );
         assert.notInclude(sheet.body, "margin");
       }),
@@ -338,6 +344,22 @@ const NOT_INSTALLED = {
   source: "@fontsource-variable/figtree",
 } as const;
 
+/** The design system's font whose face is a stylesheet's of the repository. */
+const HOUSE_FONT: FontFamily = {
+  name: "font-house",
+  source: "styles/fonts.css",
+  value: "House, sans-serif",
+};
+const WEIGHT_RE = /font-weight: (\d+)/;
+/** That stylesheet with a rule for each weight; the regular one's file has no weight in its name. */
+const houseCss = (...weights: number[]) =>
+  weights
+    .map(
+      (weight) =>
+        `@font-face { font-family: House; font-weight: ${weight}; src: url("../fonts/House${weight === 400 ? "" : `-${weight}`}.woff2"); }\n`
+    )
+    .join("");
+
 /** A WOFF2 file of `size` bytes whose header says it has 256. */
 const woff2 = (size: number) =>
   `wOF2${"\0".repeat(6)}\u0001\0`.padEnd(size, "\0");
@@ -367,14 +389,18 @@ const facesNow = Effect.flatMap(TestEnv, ({ client }) =>
   Effect.map(client["designSystem.get"](), ({ faces }) => faces)
 );
 
-/** The problems the design system is next sent with after `change`: none, or the faces'. */
-const facesAfter = Effect.fnUntraced(function* <E, R>(
+/** The design system as it is next sent after `change`. */
+const stateAfter = Effect.fnUntraced(function* <E, R>(
   change: Effect.Effect<void, E, R>
 ) {
   const { client } = yield* TestEnv;
   const { event } = yield* nextEvent(client["events.designSystem"](), change);
-  return Option.getOrThrow(event).faces;
+  return Option.getOrThrow(event);
 });
+
+/** The problems the design system is next sent with after `change`: none, or the faces'. */
+const facesAfter = <E, R>(change: Effect.Effect<void, E, R>) =>
+  Effect.map(stateAfter(change), ({ faces }) => faces);
 
 /** The problems of a project opened with these files and one font. */
 const facesOf = (font: FontFamily, files: Readonly<Record<string, string>>) =>
@@ -578,6 +604,92 @@ describe("a face's problem follows its source (ADR 0013)", () => {
             yield* facesAfter(remove("assets/fonts/Brand.woff2")),
             [missing]
           );
+        })
+    );
+  });
+
+  eachTest(
+    ProjectRpc({
+      files: {
+        "designs/design-system.json": withFonts([HOUSE_FONT]),
+        "fonts/House.woff2": WOFF2,
+        "styles/fonts.css": houseCss(400, 700),
+      },
+    }),
+    { realClock }
+  )("of one weight of a stylesheet of the repository", (test) => {
+    /** The weights of a state by the ids the served stylesheet gives its rules, and no problem. */
+    const weightsOf = Effect.fnUntraced(function* (state: DesignSystemState) {
+      assert.isUndefined(state.faces);
+      const { body } = yield* (yield* served)(fontAddress("styles/fonts.css"));
+      const weights = new Map(
+        rulesDeclaring(body, "House").map((rule) => {
+          const weight: RegExpExecArray | null = WEIGHT_RE.exec(rule);
+          return [ruleIdOf(rule), weight?.[1]];
+        })
+      );
+      return (state.faceRules ?? []).map(({ face, had, id, source }) => {
+        assert.deepStrictEqual([face, source], ["House", "styles/fonts.css"]);
+        return [weights.get(id), had];
+      });
+    });
+
+    test.effect(
+      "is sent when its file is added, when a rule is written, and when a file goes",
+      () =>
+        Effect.gen(function* () {
+          const { client } = yield* TestEnv;
+          const first = yield* client["designSystem.get"]();
+          assert.deepStrictEqual(yield* weightsOf(first), [
+            ["400", true],
+            ["700", false],
+          ]);
+
+          const bold = yield* stateAfter(
+            write({ "fonts/House-700.woff2": WOFF2 })
+          );
+          assert.deepStrictEqual(yield* weightsOf(bold), [
+            ["400", true],
+            ["700", true],
+          ]);
+
+          // The file is there before the rule that names it: only the rule is new.
+          yield* write({ "fonts/House-900.woff2": WOFF2 });
+          const black = yield* stateAfter(
+            write({ "styles/fonts.css": houseCss(400, 700, 900) })
+          );
+          assert.deepStrictEqual(yield* weightsOf(black), [
+            ["400", true],
+            ["700", true],
+            ["900", true],
+          ]);
+          // The rules that were there are the same ones.
+          assert.deepStrictEqual(black.faceRules?.slice(0, 2), bold.faceRules);
+
+          // Laid out anew, as a formatter does, they still are: only the rule written is new.
+          yield* write({ "fonts/House-300.woff2": WOFF2 });
+          const laidOut = houseCss(400, 700, 900)
+            .replaceAll("{ ", "{\n  ")
+            .replaceAll("; ", ";\n  ")
+            .replaceAll('"', "'")
+            .replaceAll(";\n  }", "\n}");
+          const formatted = yield* stateAfter(
+            write({ "styles/fonts.css": `${laidOut}${houseCss(300)}` })
+          );
+          assert.deepStrictEqual(
+            formatted.faceRules?.slice(0, 3),
+            black.faceRules
+          );
+          yield* stateAfter(
+            write({ "styles/fonts.css": houseCss(400, 700, 900) })
+          );
+
+          const without = yield* stateAfter(remove("fonts/House-700.woff2"));
+          assert.deepStrictEqual(yield* weightsOf(without), [
+            ["400", true],
+            ["700", false],
+            ["900", true],
+          ]);
         })
     );
   });

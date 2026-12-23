@@ -489,19 +489,53 @@ const NOT_HAD: ReadonlySet<FaceProblem["reason"]> = new Set([
 
 /**
  * The faces drawn in a fallback because what their source has now does not have them, and may
- * yet. A face with another problem draws the same until the design system changes. Whatever keeps
- * a picture by what it was drawn in counts these in, since the design system does not say.
+ * yet. A face with another problem draws the same until the design system changes.
  */
 export const facesNotHad = (
   faces: readonly FaceProblem[] | undefined
 ): readonly FaceProblem[] =>
   (faces ?? []).filter(({ reason }) => NOT_HAD.has(reason));
 
+/**
+ * An `@font-face` rule a stylesheet of the repository has for a face the design system names, and
+ * whether a file it names is there (ADR 0013): one weight or style of the face, or a part of its
+ * characters. The face is had while one of its rules is; the text of a rule that is not is drawn
+ * in the others. A rule that names no file of the repository is not told: it is always had.
+ */
+export const FaceRule = Schema.Struct({
+  /** The face, as the font's value names it first. */
+  face: Schema.String,
+  had: Schema.Boolean,
+  /** The rule by what it says: one edited is another. The rule served carries it (`ruleIdOf`). */
+  id: Schema.String,
+  /** The stylesheet. */
+  source: Schema.String,
+});
+export type FaceRule = typeof FaceRule.Type;
+
+/**
+ * What a picture drawn now lacks and may have later: the faces not had, and the rules not had of
+ * those that are. Whatever keeps a picture by what it was drawn in counts these in, since the
+ * design system does not say.
+ */
+export const drawnWithout = ({
+  faceRules,
+  faces,
+}: Pick<DesignSystemState, "faceRules" | "faces">): readonly (
+  | FaceProblem
+  | FaceRule
+)[] => [...facesNotHad(faces), ...(faceRules ?? []).filter(({ had }) => !had)];
+
 /** What the editor reads: the design system, its document, and whether init has run. */
 export const DesignSystemState = Schema.Struct({
   designSystem: Schema.NullOr(DesignSystem),
   /** `DESIGN.md`, when there is one. */
   document: Schema.NullOr(DesignDocument),
+  /**
+   * The rules that stylesheets of the repository have for the faces had from them, when there are
+   * any.
+   */
+  faceRules: Schema.optional(Schema.Array(FaceRule)),
   /** The faces the design system names that cannot be loaded, when there are any. */
   faces: Schema.optional(Schema.Array(FaceProblem)),
   /**

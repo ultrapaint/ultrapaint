@@ -8,7 +8,6 @@ import {
   type DesignFinding,
   type DesignSystem,
   type DesignSystemState,
-  type FaceProblem,
 } from "@ultrapaint/contracts/design-system";
 import type { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import type {
@@ -65,7 +64,7 @@ import { type ApplyStep, DocumentService } from "./documents.ts";
 import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
 import { FigmaBaseline } from "./figma-baseline.ts";
-import { FontFaces } from "./font-faces.ts";
+import { type FacesFound, FontFaces } from "./font-faces.ts";
 import { PagesService } from "./pages.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { ProjectStyleSystem } from "./style-system.ts";
@@ -317,23 +316,26 @@ export class DesignSystemService extends Context.Service<
         Effect.map(filesRead, ({ designSystem }) => designSystem)
       );
 
-      /** The design system now, with the problems of its faces as `facesOf` gives them. */
+      /** The design system now, with what is had of its faces as `facesOf` gives it. */
       const stateWith = Effect.fnUntraced(function* (
         facesOf: (
           designSystem: DesignSystem | null
-        ) => Effect.Effect<readonly FaceProblem[]>
+        ) => Effect.Effect<FacesFound>
       ): Effect.fn.Return<DesignSystemState> {
         const { designSystem, problem, tokensNotes, tokensProblem } =
           yield* filesRead;
         const document = yield* designMd.document(designSystem);
         // A face it names that cannot be loaded is drawn in a fallback: the page says so.
-        const faces = yield* facesOf(problem === null ? designSystem : null);
+        const { problems: faces, rules: faceRules } = yield* facesOf(
+          problem === null ? designSystem : null
+        );
         if (problem !== null) {
           return { designSystem: null, document, problem };
         }
         return {
           designSystem,
           document,
+          ...(faceRules.length > 0 && { faceRules }),
           ...(faces.length > 0 && { faces }),
           ...(tokensProblem !== null && {
             problem: `${tokensProblem}: the values are design-system.json's and the code's until it reads`,
@@ -345,8 +347,8 @@ export class DesignSystemService extends Context.Service<
       });
       const get = stateWith((designSystem) =>
         designSystem === null
-          ? Effect.succeed([])
-          : fonts.problems(designSystem)
+          ? Effect.succeed({ problems: [], rules: [] })
+          : fonts.found(designSystem)
       ).pipe(Effect.withSpan("DesignSystemService.get"));
 
       /** What a step saves: the design system, DESIGN.md beside it, the baselines it moves. */

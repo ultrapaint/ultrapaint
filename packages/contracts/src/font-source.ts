@@ -89,6 +89,22 @@ export const fontAddress = (source: string, file?: string): string =>
     file === undefined ? "" : `&file=${encodeURIComponent(file)}`
   }`;
 
+/**
+ * The address of a file an `@font-face` rule of a stylesheet of the repository names, with the
+ * rule's id (`FaceRule`) as its fragment: the id is never sent, and the browser keeps it in the
+ * rule, so the editor finds there the rule the server speaks of.
+ */
+export const ruleAddress = (source: string, id: string): string =>
+  `${fontAddress(source)}#rule-${id}`;
+
+const RULE_ID_RE = /\/api\/font\?[^"')\s]*#rule-([0-9a-z]+)/;
+
+/** The id of an `@font-face` rule as served; null for one that names no file of the repository. */
+export const ruleIdOf = (rule: string): string | null => {
+  const named: RegExpExecArray | null = RULE_ID_RE.exec(rule);
+  return named?.[1] ?? null;
+};
+
 /** Whether a file of the repository is the face itself, which the editor declares on its own. */
 export const isFaceFileSource = (source: FontSource): boolean =>
   source.kind === "file" && isFaceFile(source.path);
