@@ -192,6 +192,9 @@ describe("the link field of an address, one a component opens itself (ADR 0015)"
   it.each([
     { broken: false, link: "#prices" },
     { broken: false, link: "https://example.com" },
+    { broken: false, link: "//example.com" },
+    { broken: false, link: "/pricing?plan=pro#teams" },
+    { broken: true, link: "/nowhere?plan=pro" },
     { broken: true, link: "/nowhere" },
     { broken: true, link: "Pricing.page.json" },
   ])("says whether $link leads anywhere", async ({ broken, link }) => {

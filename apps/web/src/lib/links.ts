@@ -9,6 +9,7 @@ import {
   linkTargetOf,
   pageOfLink,
 } from "@ultrapaint/shared/link";
+import { matchRoute, pathOfAddress } from "@ultrapaint/shared/route";
 import { toast } from "@/components/ui/toast";
 import { useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, type Selection, useEditor } from "../state/editor.ts";
@@ -125,10 +126,17 @@ export const describeAddress = (
   address: string
 ): { broken: boolean; draft: null; label: string } => {
   const kind = linkTargetOf(address)?.kind;
-  if (kind === "url") {
-    return { ...describeLink(pages, address), draft: null };
+  // The page is found by the path: what follows it, a query or a place, is the page's to read.
+  const path = pathOfAddress(address);
+  if (path !== null) {
+    const led = matchRoute(pages, path)?.entry;
+    return led
+      ? { broken: false, draft: null, label: `${led.name} · ${address}` }
+      : { broken: true, draft: null, label: `${address} (no page)` };
   }
-  const broken = kind !== "external" && !address.startsWith("#");
+  // A URL that is none of the canvas's (`//example.com`) is another site's.
+  const elsewhere = kind === "external" || kind === "url";
+  const broken = !(elsewhere || address.startsWith("#"));
   return { broken, draft: null, label: address };
 };
 
