@@ -142,7 +142,7 @@ ${DEFAULT_LOOK}
     outline: 0; transform-origin: var(--transform-origin); transition: opacity 0.14s, scale 0.14s;
   }
   [data-system-popup]:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.96; }
-  :is([data-slot="select-item"], [data-slot="menu-item"]) {
+  :is([data-slot="select-item"], [data-slot="menu-item"], [data-slot="listbox-item"], [data-slot="combobox-item"], [data-slot="autocomplete-item"]) {
     display: flex; align-items: center; cursor: default; outline: 0; user-select: none; position: relative;
   }
 ${BASICS_LAYOUT}

@@ -566,7 +566,7 @@ const firstOf = (
 
 /**
  * What a look says beyond its parts' style (ADR 0015): the optional parts it shows, what each slot
- * holds when an instance gives it nothing, and what a Select's or a Menu's item draws. Content and
+ * holds when an instance gives it nothing, and what an item of its list draws. Content and
  * templates are taken from the nodes selected on the page. Each is a change of its own, made on
  * the file as the server has it, so nothing else of the look goes back to what was read here.
  */

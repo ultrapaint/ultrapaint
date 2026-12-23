@@ -1,3 +1,4 @@
+import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
 import { COLOR_TEMPLATES } from "@ultrapaint/contracts/color-system";
 import { SystemComponentFile } from "@ultrapaint/contracts/components";
 import {
@@ -28,10 +29,6 @@ import {
 
 const STATUS_ROLE = /^color-(destructive|warning|success|info)(-|$)/;
 const DIALOG_FILL = /^[^}]*--dialog-fill: var\(--color-background\)/;
-
-/** `RadioGroup` → `radio-group`: the start of a component's colour variables. */
-const kebab = (name: string) =>
-  name.replace(/[a-z][A-Z]/g, (m) => `${m[0]}-${m[1]}`).toLowerCase();
 
 /** The role a part's colour reads: `$button-fill` → `$color-primary`, through the look's variables. */
 const roleOf = (component: string, value: string | undefined) =>
@@ -145,7 +142,9 @@ describe("the default look", () => {
       // A part reads no role itself: its colour is the component's to point.
       expect(read.match(/\$color-[a-z0-9-]+/g) ?? []).toEqual([]);
       for (const variable of Object.keys(file.colors ?? {})) {
-        expect(variable.startsWith(`${kebab(file.name)}-`)).toBe(true);
+        expect(variable.startsWith(`${applicationFileOf(file.name)}-`)).toBe(
+          true
+        );
         expect(read).toContain(variable);
       }
     }

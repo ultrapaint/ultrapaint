@@ -1,6 +1,7 @@
 import {
   field,
   fieldColors,
+  fieldLook,
   type Look,
   label,
   pad,
@@ -8,6 +9,12 @@ import {
   UNUSABLE,
   wrong,
 } from "../looks-kit.ts";
+
+/** A button at the end of a field's box: quiet, on the box's own ground. */
+const endButton = (at: string) => ({
+  color: `$${at}-button-text`,
+  radius: "$radius-sm",
+});
 
 export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
   Field: {
@@ -68,6 +75,54 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
       "label-text": "color-foreground",
     },
     states: { disabled: { root: UNUSABLE } },
+  },
+  NumberInput: {
+    ...fieldLook("number-input", "number-input-control", {
+      "number-input-decrement": endButton("number-input"),
+      "number-input-increment": endButton("number-input"),
+    }),
+    colors: {
+      ...fieldColors("number-input"),
+      "number-input-button-text": "color-muted-foreground",
+    },
+  },
+  OTPInput: {
+    base: {
+      "field-label": label("otp-input"),
+      "otp-input-group": { gap: "0.375rem" },
+      "otp-input-separator": { color: "$otp-input-separator" },
+      "otp-input-slot": {
+        ...field("otp-input"),
+        fontSize: "1rem",
+        height: "2.25rem",
+        width: "2.25rem",
+      },
+      root: { gap: "0.375rem" },
+    },
+    colors: {
+      ...fieldColors("otp-input"),
+      "otp-input-separator": "color-muted-foreground",
+    },
+    states: {
+      disabled: { "otp-input-slot": UNUSABLE },
+      focus: { "otp-input-slot": ring("otp-input") },
+      invalid: { "otp-input-slot": wrong("otp-input") },
+    },
+    variants: {
+      size: {
+        lg: { "otp-input-slot": { height: "2.75rem", width: "2.75rem" } },
+        sm: { "otp-input-slot": { height: "2rem", width: "2rem" } },
+      },
+    },
+  },
+  PasswordInput: {
+    ...fieldLook("password-input", "password-input-control", {
+      "password-input-toggle": endButton("password-input"),
+    }),
+    colors: {
+      ...fieldColors("password-input"),
+      "password-input-button-text": "color-muted-foreground",
+    },
   },
   Textarea: {
     base: {

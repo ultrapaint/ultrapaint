@@ -5,10 +5,11 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
 
 - **System components** are Ultrapaint's own, on ui-sdk
   ([ADR 0015](../adr/0015-components-system-and-app-and-their-instances.md)): Button, Badge, Spinner, Avatar, Card,
-  Separator, Label, Field, Input, Textarea, Checkbox, Switch, RadioGroup, Toggle, ToggleGroup,
-  SegmentedControl, Slider, Rating, Tabs, Select, Menu, Popover, Tooltip, Dialog and Toast. A Field
-  puts a label, a description and an error around the control you place in it. Their behaviour is
-  fixed; their look is your design system's.
+  Separator, Label, Field, Input, NumberInput, PasswordInput, OTPInput, Textarea, Checkbox, Switch,
+  RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select, Combobox,
+  Autocomplete, Listbox, Menu, Popover, Tooltip, Dialog and Toast. A Field puts a label, a
+  description and an error around the control you place in it. Their behaviour is fixed; their look
+  is your design system's.
 - **App components** are yours, built from system components and other app components: a
   pricing card, a site header.
 
@@ -61,10 +62,11 @@ committed is one step you can undo. The fields set: its fill, text, border, radi
 side), size, gap, shadow, and how it lays out what it holds (direction, alignment, order); a value
 can be any CSS over your tokens' variables, a hover's `color-mix()`. It can leave out an optional
 part (a dialog's close, a card's description), give a slot content for when an instance gives it
-none, and draw a Select's or a Menu's items from nodes of yours (**Use selection**). **Reset to
-default look**, in its **…**, removes the file. **Implement** has an agent give your application's
-own component that look, in whatever library it is written with. A component that adds behaviour, or
-takes away a trigger, a popup or an item, is an app component built on the system one.
+none, and draw the items of a Select, a Combobox, an Autocomplete, a Listbox or a Menu from nodes of
+yours (**Use selection**). **Reset to default look**, in its **…**, removes the file. **Implement**
+has an agent give your application's own component that look, in whatever library it is written
+with. A component that adds behaviour, or takes away a trigger, a popup or an item, is an app
+component built on the system one.
 
 **App components.** Select part of a page and choose **Make an app component…** in its menu: it
 becomes a component, and an instance of it takes its place. Double-click an instance (or **Edit

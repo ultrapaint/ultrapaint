@@ -418,7 +418,7 @@ const systemProblemsOf = (
   const { item } = component;
   if (item && !meta.templatedItems) {
     problems.push(
-      `${component.name} has no items to draw with a template: a Select's and a Menu's have`
+      `${component.name} has no items to draw with a template, as a Select, a Listbox or a Menu has`
     );
   }
   const ids = item ? idsOf(item.tree) : new Set<string>();

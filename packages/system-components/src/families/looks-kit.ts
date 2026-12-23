@@ -109,6 +109,36 @@ export const wrong = (at: string): PartStyle => ({
   border: { color: `$${at}-border-invalid` },
 });
 
+/**
+ * The look of a field of one line under its label, as tall as a control of its size: its box is
+ * `part`, its colours are `at`'s (`fieldColors`), with what else it draws.
+ */
+export const fieldLook = (
+  at: string,
+  part: string,
+  others: PartStyles = {}
+): Omit<Look, "colors"> => ({
+  base: {
+    "field-label": label(at),
+    [part]: { ...field(at), height: "2.25rem", padding: pad(0, "0.75rem") },
+    root: { gap: "0.375rem" },
+    ...others,
+  },
+  states: {
+    disabled: Object.fromEntries(
+      [part, ...Object.keys(others)].map((slot) => [slot, UNUSABLE])
+    ),
+    focus: { [part]: ring(at) },
+    invalid: { [part]: wrong(at) },
+  },
+  variants: {
+    size: {
+      lg: { [part]: { height: "2.75rem" } },
+      sm: { [part]: { height: "2rem" } },
+    },
+  },
+});
+
 /** A part filled with a variable and set in another, borderless as a badge's base is. */
 export const filledWith = (at: string): PartStyles => ({
   root: { color: `$${at}-text`, fill: `$${at}-fill` },
