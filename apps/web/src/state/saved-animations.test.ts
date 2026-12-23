@@ -98,4 +98,18 @@ describe("saving a canvas's saved animations (ADR 0012)", () => {
     await vi.waitFor(() => expect(names()).toEqual([]));
     vi.restoreAllMocks();
   });
+
+  it("shows the canvas's animations as the server has them once a save is refused, a change not told yet among them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    createSavedAnimation(home);
+    const [mine] = useEditor.getState().layout.animations ?? [];
+    fakeApi.respond("canvas.get", () => ({
+      ...empty,
+      animations: mine ? [{ ...mine, id: "theirs", name: "Theirs" }] : [],
+    }));
+    answers[0]?.reject(new RequestError("conflict", "The file changed"));
+    await layoutSaved();
+    expect(names()).toEqual(["Theirs"]);
+    vi.restoreAllMocks();
+  });
 });
