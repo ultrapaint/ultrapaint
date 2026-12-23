@@ -65,13 +65,48 @@ again every turn. Unasked for more, a read tool gives what the next step is chos
   nodes share, with the fields of each; `part` gives a part's JSON Schema, read off the schema the
   files decode with.
 
-The outline, the list and the index are plain text and are sent once: a tool with a text of its own
+The outline, a filter's answer, the list and the index are plain text and are sent once: a tool with a text of its own
 (`TOOL_TEXT`) has no output schema and no structured copy, which some clients put before the model
 beside the text. Everything else is compact JSON. A task's prompt still carries its page with
 every field, up to `WHOLE_LIMIT` (ADR 0017): an agent needs them all of what it was asked to build.
 
 `apps/server/src/read-answers.test.ts` holds the length of an ordinary answer: an outline to 30% of
-its page's tree, the list of 80 pages to 5,000 characters, the format's index to 8,000.
+its page's tree, the list of 80 pages to 5,000 characters, the format's index to 8,000, a filter's
+answer to 20,000.
+
+## A question over pages is a filter
+
+`read_page` takes `filter`, a jq program (`apps/server/src/services/mcp/design-filter.ts`), run on
+what the call names (a page, a component, a variation, a node) or, without `route`, on every page
+`match` searches and the nodes beside them. It runs once a page, on `{file, route, name, canvas,
+hash, root}`, and the answer is what it gives, each page's under its file and hash, a line of
+compact JSON a result. A page it gives nothing for is only counted, one that could not be read is
+named, and from the first result that goes past 20,000 characters on they are counted, never cut. A filter that
+is wrong is refused in jq's own words with what it is run on. The server's instructions and the
+briefing send every question over pages here (`ASK_PAGES`).
+
+One general filter, as the questions cannot be listed ahead: parameters for the ones foreseen (a
+component, a text, a size) answered those as cheaply, and left any other to reading every page, at
+ten times the cost. The language is jq because agents write it without being taught. A query
+language of ours would have to be taught in every chat; an agent's JavaScript would need a sandbox
+of its own.
+
+The filter is an agent's program in the person's editor, so it reaches the designs and nothing else:
+
+- jq is WebAssembly (`jq-wasm`, pinned to its exact release): its files are in memory and hold none
+  of the machine's, so `import` and `include` find nothing; there is no network; its environment is
+  made up. It runs in a worker thread that is given no environment (`design-filter-worker.ts`).
+- The worker is ended after five seconds, and with the call it belongs to; two run at a time.
+- What it can tell of the machine is its clock, with the time zone.
+- jq writes and grows its memory through two functions the worker replaces: what is written is kept
+  only while it fits the answer and counted past that, and no more memory is given past 128 MB. A build of jq
+  without those functions under their names runs no filter at all.
+
+The worker's file and jq's are read at each filter, not once and kept (ADR 0001): their names do not
+change with a release, so after an update under a running server they are there, and of one release.
+The build puts the worker, `jq.wasm` and the licences of what is in it beside the server's bundle
+(`apps/server/licenses/jq.txt` holds jq's own, which the package does not bring: raising jq raises
+it, and the build's test compares the two).
 
 ## The server speaks MCP 2026-07-28 first
 

@@ -164,6 +164,18 @@ test("the server's build copies the pinned design skill, its licence and the edi
   assert.ok(existsSync(path.join(outdir, "skills/editor/system/figma.md")));
 });
 
+test("the server's build has jq beside the bundle with the licences of the release it is", () => {
+  assert.ok(existsSync(path.join(outdir, "jq.wasm")));
+  const { dependencies } = JSON.parse(
+    readFileSync(path.join(ROOT, "apps/server/package.json"), "utf8")
+  ) as { dependencies: { "jq-wasm": string } };
+  const [, release] = dependencies["jq-wasm"].split("-jq-");
+  const licences = readFileSync(path.join(outdir, "jq.LICENSES.txt"), "utf8");
+  for (const said of ["Owen Ou", `jq ${release},`, "Oniguruma LICENSE"]) {
+    assert.ok(licences.includes(said), said);
+  }
+});
+
 test("the package's command answers --version, and refuses --dev, which needs a checkout's sources", () => {
   const run = (...args: readonly string[]) =>
     spawnSync(process.execPath, [command, ...args], {
@@ -283,6 +295,76 @@ test(
     const program = readlinkSync(`/proc/${child.pid}/exe`);
     assert.ok(program.startsWith(path.join(state, "ultrapaint", "relay")));
     assert.deepEqual(readFileSync(program), readFileSync(relay));
+  }
+);
+
+/** A program each that runs, and what it gives; the page's own id alone comes from the designs. */
+const FILTERS = [
+  [".root.id", '"root"'],
+  ["$ENV.HOME", '"/home/web_user"'],
+] as const;
+/**
+ * Those that are refused, and how: the machine's files, memory and time are not a filter's. The
+ * last takes the five seconds it is ended after.
+ */
+const REFUSED_FILTERS = [
+  // The page itself, a file that is there: jq adds the ".json" to a module's name.
+  [
+    `import "home.page" as $x {search: "${project}/designs"}; $x`,
+    "module not found",
+  ],
+  ["[range(1e12)]", "cannot allocate memory"],
+  ["range(1e15) | debug", "ran longer than 5 seconds"],
+] as const;
+
+test(
+  "an agent's filter runs from the package, on the designs and nothing else",
+  CAPPED,
+  async (t) => {
+    if (!existsSync(relay)) {
+      t.skip(NEEDS_RELAY);
+      return;
+    }
+    const config = path.join(project, "ultrapaint.config.json");
+    const designs = path.join(project, "designs");
+    t.after(() => {
+      rmSync(config);
+      rmSync(designs, { recursive: true });
+    });
+    writeFileSync(config, '{"designsDir":"designs"}');
+    mkdirSync(designs);
+    writeFileSync(
+      path.join(designs, "home.page.json"),
+      '{"root":{"children":[],"id":"root","type":"page"},"version":1}'
+    );
+    const shown = nextOpened(t.signal);
+    start(t);
+    await shown;
+    const filtered = async (filter: string) => {
+      const { result } = await askMcp(t, environment(), {
+        method: "tools/call",
+        params: {
+          _meta: {
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          },
+          arguments: { cwd: project, filter, route: "/home" },
+          name: "read_page",
+        },
+      });
+      const { content } = result as { content: { text: string }[] };
+      return content[0]?.text ?? "";
+    };
+    await Promise.all([
+      ...FILTERS.map(async ([filter, gives]) =>
+        assert.equal((await filtered(filter)).split("\n")[1], gives)
+      ),
+      ...REFUSED_FILTERS.map(async ([filter, why]) => {
+        const said = await filtered(filter);
+        assert.ok(said.includes(why), `${filter}: ${said}`);
+      }),
+    ]);
   }
 );
 

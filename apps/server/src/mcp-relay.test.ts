@@ -198,6 +198,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             [
               ["read_page", { route: "/home" }],
               ["read_page", { full: true, route: "/home" }],
+              ["read_page", { filter: ".root.id, $ENV.PATH" }],
               ["list_pages", { frames: true }],
               ["get_document_format", {}],
               ["get_document_format", { part: "text, box" }],

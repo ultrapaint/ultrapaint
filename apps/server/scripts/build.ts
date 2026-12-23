@@ -3,12 +3,22 @@
  * when it needs them (a dynamic `import` in the sources is a file of its own), Effect bundled in, the
  * DESIGN.md linter's configuration copied beside it, where the linter looks, and the design skill's
  * files, from the release the server pins (`@ultrapaint/skills`), which the server reads when it
- * starts (ADR 0022). Beside them goes the relay that `ultrapaint mcp` is (`relay/`, ADR 0003), for
- * this machine, or for each `--system <platform>-<arch>` as a program any such system runs
- * (`relay.ts`).
+ * starts (ADR 0022). An agent's filter runs in a worker (`design-filter-worker.mjs`) on `jq.wasm`,
+ * whose licences go with it (ADR 0003). Beside them goes the relay that `ultrapaint mcp` is
+ * (`relay/`, ADR 0003), for this machine, or for each `--system <platform>-<arch>` as a program any
+ * such system runs (`relay.ts`).
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -40,7 +50,14 @@ await build({
   // The libraries' production code: React's development half is as large again.
   define: { "process.env.NODE_ENV": '"production"' },
   entryNames: "[name]",
-  entryPoints: { bin: path.join(serverDir, "src/entry.ts") },
+  entryPoints: {
+    bin: path.join(serverDir, "src/entry.ts"),
+    // A thread of its own, which the server starts by its file.
+    "design-filter-worker": path.join(
+      serverDir,
+      "src/services/mcp/design-filter-worker.ts"
+    ),
+  },
   format: "esm",
   logLevel: "warning",
   // Not the names: an error's stack in someone's log still says where it came from.
@@ -58,6 +75,19 @@ const linter = fileURLToPath(import.meta.resolve("@google/design.md/linter"));
 cpSync(
   path.join(path.dirname(linter), "spec-config.yaml"),
   path.join(dist, "spec-config.yaml")
+);
+
+// jq, which the worker's filters run on: its program, and the licences of all that is in it.
+const { resolve } = createRequire(import.meta.url);
+cpSync(resolve("jq-wasm/jq.wasm"), path.join(dist, "jq.wasm"));
+writeFileSync(
+  path.join(dist, "jq.LICENSES.txt"),
+  [
+    path.join(path.dirname(resolve("jq-wasm/package.json")), "LICENSE"),
+    path.join(serverDir, "licenses/jq.txt"),
+  ]
+    .map((file) => readFileSync(file, "utf8").trim())
+    .join(`\n\n${"-".repeat(80)}\n\n`)
 );
 
 // The pinned design skill and the editor's own references, beside the bundle as

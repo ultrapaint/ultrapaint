@@ -47,8 +47,11 @@ import {
 import { VariationsService } from "../variations.ts";
 import { variationHash } from "../variations-file.ts";
 import { CallingThread } from "./access.ts";
+import { type FilterInput, makeDesignFilter } from "./design-filter.ts";
 import { formatIndex, formatParts } from "./document-format.ts";
 import {
+  componentRefOf,
+  type Given,
   makeLookup,
   nodeIdOf,
   type VariationAt,
@@ -65,6 +68,7 @@ import {
   ToolFailure,
   within,
 } from "./tool-helpers.ts";
+import { headingOf, headingRoom, roomForResults } from "./tool-text.ts";
 
 const decodeOps = Schema.decodeUnknownEffect(Schema.Array(DocOp));
 
@@ -185,20 +189,22 @@ const Match = Schema.Struct({
 
 export const ReadPage = Tool.make("read_page", {
   description:
-    "A page's outline, a line a node (id, type or component, name, words), and hash for apply_operations. With every field: node (it and all inside), full (the page), depth (levels). /orders#c_8x2k1q names page and node. variation: an unused one. match ($token, CSS or px): the nodes holding it, every page's without route.",
+    'A page\'s outline, a line a node (id, type or component, name, words), and hash for apply_operations. With every field: node (it and all inside), full (the page), depth (levels). /orders#c_8x2k1q names page and node. variation: an unused one. match ($token, CSS or px): the nodes holding it. filter: what a jq program gives of {file, route, name, root}: .root|..|objects|select(.component=="Button").id. Without route, both read every page.',
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */
     canvas: opt(Schema.String),
     /** Levels below the node or the root shown; a node at the last keeps a count of its children. */
     depth: opt(within(0, 50)),
+    /** A jq program run on the page, or on every page `match` searches without `route`. */
+    filter: opt(Schema.String),
     /** The whole tree with every field, rather than its outline. */
     full: opt(Schema.Boolean),
     /** A value: the nodes holding it rather than a tree, on every page and beside them without `route`. */
     match: opt(Schema.String),
     /** Only this node and what is inside it: a big page costs less to read in parts. */
     node: opt(Schema.String),
-    /** Needed without `match`. */
+    /** Needed without `match` and `filter`. */
     route: opt(Schema.String),
     /** A variation not in use, read instead of the page (ADR 0003): by name, `<node>/<name>` for one of two. */
     variation: opt(Schema.String),
@@ -208,15 +214,28 @@ export const ReadPage = Tool.make("read_page", {
     cut: Schema.optional(Schema.String),
     document: Schema.optional(Json),
     file: Schema.optional(Schema.String),
+    /** What `filter` gave of each page it found something on, as compact JSON; `more` did not fit. */
+    filtered: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          file: Schema.String,
+          hash: Schema.String,
+          outputs: Schema.Array(Schema.String),
+          variation: Schema.optional(Schema.String),
+        })
+      )
+    ),
     hash: Schema.optional(Schema.String),
     /** The nodes holding the value matched, page by page; past twelve, `more` counts the rest. */
     matches: Schema.optional(Schema.Array(Match)),
     more: Schema.optional(Schema.Number),
     /** The tree a line a node (`outlineText`), unless a node, `full` or `depth` was asked for. */
     outline: Schema.optional(Schema.String),
+    /** What `filter` ran on, in words. */
+    searched: Schema.optional(Schema.String),
     /**
-     * The files of the canvas's pages a match could not read, or may not (a Fresh round's
-     * original, in its chat), and so did not search.
+     * The files of the canvas's pages a match or a filter could not read, or may not (a Fresh
+     * round's original, in its chat), and so did not search.
      */
     skipped: Schema.optional(Schema.Array(Schema.String)),
     /** The theme the page is drawn in (ADR 0011): its own, else its canvas's; absent for none. */
@@ -402,6 +421,41 @@ const fieldsOf = (tree: DesignNode, depth: number | undefined) => {
   };
 };
 
+/** Why `read_page` takes no filter with what else it was asked: a part of no page, or a tree. */
+const filterWrongWith = ({
+  depth,
+  full,
+  match,
+  node,
+  route,
+  variation,
+}: Omit<Tool.Parameters<typeof ReadPage>, "canvas" | "filter">) => {
+  if ((match ?? depth ?? full) !== undefined) {
+    return "filter answers with what it outputs, not with a tree or a match: leave out match, depth and full";
+  }
+  return route === undefined && (node ?? variation) !== undefined
+    ? "say which page the node or the variation is on with `route`"
+    : undefined;
+};
+
+/** What a filter reads as the name of the nodes beside the pages. */
+const BESIDE_PAGES = "beside the pages";
+
+/** A tree a filter is run on: where it is from, as the answer heads it, and what the filter reads. */
+const filterPlaceOf = (
+  about: Pick<FilterInput, "canvas" | "name" | "route">,
+  from: { readonly file: string; readonly hash: string },
+  root: DesignNode
+) => ({
+  from,
+  input: {
+    ...about,
+    file: from.file,
+    hash: from.hash,
+    root,
+  } satisfies FilterInput,
+});
+
 export const DocumentToolsLive = DocumentTools.toLayer(
   Effect.gen(function* () {
     const events = yield* EventBus;
@@ -416,6 +470,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
       withheld,
     } = yield* makeLookup;
     const sources = yield* makeSourcePageLookup;
+    const runFilter = yield* makeDesignFilter;
 
     /** Shows the calling thread's work on the nodes it changed; a take's on its thing (ADR 0021). */
     const showEdited = Effect.fnUntraced(function* (
@@ -629,15 +684,8 @@ export const DocumentToolsLive = DocumentTools.toLayer(
       };
     });
 
-    /**
-     * `read_page`'s tree where it works: the page's, a node of it, or a variation's not in use.
-     * A tree is its outline, a line a node; a node, `full` and `depth` give every field, whole or
-     * its first levels when it is too big or the agent asked for `depth` of them.
-     */
-    const treeRead = Effect.fnUntraced(function* (
-      at: Where,
-      { depth, full }: { readonly depth?: number; readonly full?: boolean }
-    ) {
+    /** The tree `read_page` works on: the page's, a node of it (`part`), or a variation's not in use. */
+    const treeAt = Effect.fnUntraced(function* (at: Where) {
       const { file, nodeId } = at;
       const state = yield* stateOf(at);
       if (state.problem !== undefined) {
@@ -648,30 +696,93 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         nodeId ?? (at.variation === undefined ? undefined : state.root?.id);
       const found =
         part === undefined ? state.root : findNode(state.root, part);
-      const read = {
+      if (found === null && part !== undefined) {
+        return yield* missing(
+          `no node ${part} in ${treeName(at)}; read it without a node to see its ids`
+        );
+      }
+      const from = {
         file,
         hash: state.hash,
         ...(at.variation !== undefined && { variation: at.variation.name }),
       };
+      return { found, from, part };
+    });
+
+    /**
+     * `read_page`'s tree where it works (`treeAt`). A tree is its outline, a line a node; a node,
+     * `full` and `depth` give every field, whole or its first levels when it is too big or the
+     * agent asked for `depth` of them.
+     */
+    const treeRead = Effect.fnUntraced(function* (
+      at: Where,
+      { depth, full }: { readonly depth?: number; readonly full?: boolean }
+    ) {
+      const { found, from, part } = yield* treeAt(at);
       if (found === null) {
-        return part === undefined
-          ? { ...read, document: asJson({ root: null, version: 1 }) }
-          : yield* missing(
-              `no node ${part} in ${treeName(at)}; read it without a node to see its ids`
-            );
+        return { ...from, document: asJson({ root: null, version: 1 }) };
       }
-      if (nodeId === undefined && depth === undefined && !full) {
-        return { ...read, ...pageOutline(found) };
+      if (at.nodeId === undefined && depth === undefined && !full) {
+        return { ...from, ...pageOutline(found) };
       }
       const { document, ...cut } = fieldsOf(found, depth);
       return {
-        ...read,
+        ...from,
         ...cut,
         document:
           part === undefined
             ? asJson({ root: document, version: 1 })
             : document,
       };
+    });
+
+    /**
+     * What a search of a canvas reads: its pages as their variations in use draw them, and the
+     * nodes beside them. A page that cannot be read is skipped and named, and so is a Fresh
+     * round's original in its chat (ADR 0021).
+     */
+    const searchable = Effect.fnUntraced(function* (
+      canvas: string | undefined
+    ) {
+      const { pages } = yield* reported(pagesOf);
+      const id = yield* canvasOf(canvas);
+      const beside = yield* where({ canvas: id, loose: true });
+      const withheldDocs = yield* withheld;
+      const inCanvas = [
+        ...pages
+          .filter((page) => page.canvas === id)
+          .map((page) => ({ doc: page.id, file: page.file, page })),
+        { doc: beside.doc, file: beside.file, page: null },
+      ];
+      const skipped = inCanvas.flatMap(({ doc, file }) =>
+        withheldDocs.has(doc) ? [file] : []
+      );
+      const read: {
+        readonly file: string;
+        /** Null for the nodes beside the pages. */
+        readonly page: Page | null;
+        readonly state: Effect.Success<ReturnType<typeof stateOf>>;
+      }[] = [];
+      for (const { doc, file, page } of inCanvas) {
+        if (withheldDocs.has(doc)) {
+          continue;
+        }
+        // A page that is not valid, or whose file went since the pages were listed, is passed by
+        // and named, as list_pages passes one by; a failure to read the storage fails the call.
+        const state = yield* reported(
+          project.use(
+            Effect.flatMap(DocumentService, (d) => d.get(doc)).pipe(
+              Effect.catchTag("NotFound", () => Effect.succeed(null))
+            )
+          )
+        );
+        if (state === null || state.problem !== undefined) {
+          skipped.push(file);
+        } else {
+          read.push({ file, page, state });
+        }
+      }
+      return { id, read, skipped };
     });
 
     /**
@@ -690,7 +801,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
       );
       // A project with no design system matches its values as they are written.
       const find = valueMatcher(designSystem ?? emptyDesignSystem(), match);
-      const { canvases, pages } = yield* reported(pagesOf);
+      const { canvases } = yield* reported(pagesOf);
       const several = canvases.length > 1;
       /** The hits in a page's tree, or among the nodes beside the pages, by their references. */
       const hitsIn = (
@@ -738,40 +849,105 @@ export const DocumentToolsLive = DocumentTools.toLayer(
           ),
         };
       }
-      const id = yield* canvasOf(canvas);
-      const beside = yield* where({ canvas: id, loose: true });
-      const withheldDocs = yield* withheld;
-      const inCanvas = [
-        ...pages
-          .filter((p) => p.canvas === id)
-          .map((p) => ({ doc: p.id, file: p.file, page: pageName(p) })),
-        { doc: beside.doc, file: beside.file, page: null },
-      ];
-      // A Fresh round's original is not searched in its chat (ADR 0021), and named as passed by.
-      const searched = inCanvas.filter(({ doc }) => !withheldDocs.has(doc));
-      const skipped = inCanvas.flatMap(({ doc, file }) =>
-        withheldDocs.has(doc) ? [file] : []
+      const { id, read, skipped } = yield* searchable(canvas);
+      const found = read.flatMap(({ page, state }) =>
+        hitsIn(state.root, { canvas: id, page: pageName(page) })
       );
-      const found: ReturnType<typeof hitsIn> = [];
-      for (const { doc, file, page } of searched) {
-        // A page that is not valid, or whose file went since the pages were listed, is passed by
-        // and named, as list_pages passes one by; a failure to read the storage fails the call.
-        const state = yield* reported(
-          project.use(
-            Effect.flatMap(DocumentService, (d) => d.get(doc)).pipe(
-              Effect.catchTag("NotFound", () => Effect.succeed(null))
-            )
-          )
-        );
-        if (state === null || state.problem !== undefined) {
-          skipped.push(file);
-        } else {
-          found.push(...hitsIn(state.root, { canvas: id, page }));
-        }
-      }
       return {
         ...answer(found),
         ...(skipped.length > 0 && { skipped }),
+      };
+    });
+
+    /** What a filter is run on where a call says one place to read. */
+    const filterPlace = Effect.fnUntraced(function* (given: Given) {
+      const at = yield* readable(yield* treeWhere(given));
+      yield* sources.worked(at);
+      const { found, from } = yield* treeAt(at);
+      return {
+        places:
+          found === null
+            ? []
+            : [
+                filterPlaceOf(
+                  {
+                    canvas: at.canvas,
+                    name:
+                      at.page?.name ??
+                      componentRefOf(at.doc)?.name ??
+                      BESIDE_PAGES,
+                    route: at.page?.route ?? null,
+                  },
+                  from,
+                  found
+                ),
+              ],
+        searched: headingOf(from),
+        skipped: [],
+      };
+    });
+
+    /** What it is run on without one: all that a search of the canvas reads. */
+    const filterCanvas = Effect.fnUntraced(function* (
+      canvas: string | undefined
+    ) {
+      const { id, read, skipped } = yield* searchable(canvas);
+      const pages = read.filter(({ page }) => page !== null).length;
+      return {
+        places: read.flatMap(({ file, page, state }) =>
+          state.root === null
+            ? []
+            : [
+                filterPlaceOf(
+                  {
+                    canvas: id,
+                    name: page?.name ?? BESIDE_PAGES,
+                    route: page?.route ?? null,
+                  },
+                  { file, hash: state.hash },
+                  state.root
+                ),
+              ]
+        ),
+        searched: `${pages} ${pages === 1 ? "page" : "pages"} and the nodes beside them`,
+        skipped,
+      };
+    });
+
+    /**
+     * What a filter gives (`design-filter.ts`), run on the page, component, variation or node
+     * named as for a read, or without `route` on every page a match searches. The answer keeps to
+     * `FILTER_LIMIT` with everything it says.
+     */
+    const filtering = Effect.fnUntraced(function* (
+      filter: string,
+      given: Given
+    ) {
+      const { places, searched, skipped } =
+        given.route === undefined
+          ? yield* filterCanvas(given.canvas)
+          : yield* filterPlace(given);
+      const about = {
+        searched,
+        ...(skipped.length > 0 && { skipped: capped(skipped) }),
+      };
+      const { more, outputs } = yield* reported(
+        runFilter(
+          filter,
+          places.map(({ from, input }) => ({
+            heading: headingRoom(from),
+            input,
+          })),
+          roomForResults(about)
+        )
+      );
+      return {
+        ...about,
+        filtered: places.flatMap(({ from }, index) => {
+          const found = outputs[index] ?? [];
+          return found.length === 0 ? [] : [{ ...from, outputs: found }];
+        }),
+        ...(more > 0 && { more }),
       };
     });
 
@@ -936,11 +1112,25 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         route,
         canvas,
         depth,
+        filter,
         full,
         match,
         node,
         variation,
       }) {
+        if (filter !== undefined) {
+          const wrong = filterWrongWith({
+            depth,
+            full,
+            match,
+            node,
+            route,
+            variation,
+          });
+          return wrong === undefined
+            ? yield* filtering(filter, { canvas, node, route, variation })
+            : yield* missing(wrong);
+        }
         if (match !== undefined) {
           return node === undefined &&
             depth === undefined &&
@@ -953,7 +1143,7 @@ export const DocumentToolsLive = DocumentTools.toLayer(
         }
         if (route === undefined) {
           return yield* missing(
-            "say which page with `route`, or pass `match` to search the canvas for a value"
+            "say which page with `route`, or pass `filter` or `match` to search the canvas"
           );
         }
         const at = yield* readable(

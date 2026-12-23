@@ -112,6 +112,14 @@ by hand or with a script, not even to fix one; read one when a tool's answer is 
 tool can do what was asked, say so in your reply, naming what, and leave the files as they are.`;
 
 /**
+ * How an agent with the tools answers a question over pages (ADR 0003): in one call that gives
+ * what it asks, never by reading them. The briefing and the MCP server's instructions both say it,
+ * in these words.
+ */
+export const ASK_PAGES = `To count, list or find something on many pages, read none of them: pass
+${TOOLS.read_page} a filter and no route, as [.root|..|objects|select(.component=="Button").id]|length.`;
+
+/**
  * How an agent with the tools draws a state (UP-233): a page of its own beside its screen, as the
  * design skill's `references/states.md` says, never a state's file (`orders@empty.page.json`),
  * which only the editor's New state makes (ADR 0017) and the tools read as a variation of its
@@ -315,7 +323,7 @@ its URL, or its file when it has none; a node reference the user pastes (/orders
 drafts.page.json#c_8x2k1q) is a page and a node id. Before changing
 nodes, pass their ids to ${TOOLS.focus} with a few words as action, so the user watches you work;
 after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page} gives a page's outline,
-then each node you need with every field (node). A decision that is the user's goes to ${TOOLS.ask_user}: its
+then each node you need with every field (node). ${ASK_PAGES} A decision that is the user's goes to ${TOOLS.ask_user}: its
 result is their answers, unless it says they were shown, when you end your turn. Start other chats
 with ${TOOLS.chats} only when the user's prompt asks for one.`,
   compareBuild: (pages) =>
@@ -328,7 +336,7 @@ ${TOOLS.get_screenshot} to see a page, ${TOOLS.apply_operations} to change it, $
 ${TOOLS.read_design_system}, ${TOOLS.list_components} and ${TOOLS.get_component} for what the design system offers.`,
   exportTokens: (which) =>
     `call ${handoffCall("export", tokensArgument(which))}: it writes the design's values into the stylesheets through the style system and moves the agreement`,
-  findShared: `pass ${TOOLS.read_page} a match and no route for the nodes holding the value on every page of the canvas, and read the pages' outlines for the rest; ${TOOLS.list_pages} names each page's variations`,
+  findShared: `pass ${TOOLS.read_page} a match and no route for the nodes holding the value on every page of the canvas, or a filter for anything else a node says; ${TOOLS.list_pages} names each page's variations`,
   finishStep: (
     step
   ) => `End by calling ${TOOLS.finish_setup_step} with a summary of a few lines: what you wrote, and what you

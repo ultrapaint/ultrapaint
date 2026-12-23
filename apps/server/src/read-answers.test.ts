@@ -331,6 +331,16 @@ describe("the length of an ordinary answer", () => {
     })
   );
 
+  onProject({ files: { "designs/plans.page.json": PLANS } })(
+    "a filter's answer is at most 20,000, whatever it asks of the pages",
+    () =>
+      Effect.gen(function* () {
+        const read = yield* readPage({ filter: ".root, (.root | ..)" });
+        assert.isAtMost(read.length, 20_000);
+        assert.include(read, "more results past 20000 characters");
+      })
+  );
+
   onProject()("the document format without a part is at most 8,000", () =>
     Effect.gen(function* () {
       for (const kind of ["page", "design-system"] as const) {
