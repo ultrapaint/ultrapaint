@@ -59,7 +59,7 @@ const HOME = frameAt(0, 0);
 const ABOUT = frameAt(600, 0);
 const NODE = { height: 100, width: 200, x: 100, y: 900 };
 
-const place = (locked = false) =>
+const place = (locked = false, extra: Partial<DesignNode> = {}) =>
   useDocuments.setState({
     canvas: "main",
     docs: {
@@ -75,6 +75,7 @@ const place = (locked = false) =>
               name: "Note",
               type: "group",
               ...NODE,
+              ...extra,
             },
           ],
           id: "canvas-root",
@@ -316,10 +317,40 @@ describe("a corner of the box dragged (ADR 0024)", () => {
           [home.path]: custom(0, 0, 600, 1600),
         },
         label: "Resize",
-        nodes: { note: { height: 200, width: 300, x: 150, y: 1800 } },
+        nodes: [
+          {
+            id: "note",
+            op: "update",
+            set: { height: 200, width: 300, x: 150, y: 1800 },
+          },
+        ],
       },
     ]);
     expect(said()).toBe("3 frames resized to 1500 by 2000.");
+  });
+
+  it("sets a node's height at the breakpoint it is drawn from (ADR 0011)", async () => {
+    // As tall as its content but from `md` on, the width it is drawn at, where it has a height.
+    act(() => {
+      place(false, {
+        at: { md: { height: 300 } },
+        height: undefined,
+        width: 800,
+        y: 0,
+      });
+      useEditor.setState({ sizes: { [NOTE]: { height: 300, width: 800 } } });
+    });
+    pick(home.id, NOTE);
+    expect(boxRect()).toEqual([0, 0, 900, 800]);
+    drag("bottom right", 0, 800);
+    release();
+    await layoutSaved();
+    expect(places().map((p) => p.nodes)).toEqual([
+      [
+        { at: "md", id: "note", op: "update", set: { height: 600 } },
+        { id: "note", op: "update", set: { width: 800, x: 100, y: 0 } },
+      ],
+    ]);
   });
 
   it("keeps the opposite corner where it is, at any zoom", () => {
@@ -591,7 +622,7 @@ describe("a corner of the box by the arrow keys (ADR 0024)", () => {
       [about.path]: custom(612, 0, 408, 801),
       [home.path]: custom(0, 0, 408, 801),
     });
-    expect(Object.keys(placed?.nodes ?? {})).toEqual(["note"]);
+    expect(placed?.nodes.map(({ id }) => id)).toEqual(["note"]);
     expect(placed?.label).toBe("Resize");
     expect(await saved()).toEqual([]);
     expect(edits()).toEqual([]);

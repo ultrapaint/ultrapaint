@@ -7,7 +7,6 @@
  * frame as it goes and sets it once let go. The frames are written to `useEditor.frames`, which
  * the canvas, the camera and the selection read.
  */
-import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
   type Box,
   canvasFrames,
@@ -16,6 +15,7 @@ import {
   placeView,
   viewIdFor,
 } from "@ultrapaint/contracts/canvas-layout";
+import type { UpdateOp } from "@ultrapaint/contracts/document";
 import type {
   CanvasLayout,
   FrameLayout,
@@ -221,8 +221,8 @@ const savesOf = (canvas: string) =>
   [...saving].filter((save) => save.canvas === canvas);
 
 /**
- * Each canvas's layout as the server has it while saves of it are in flight: the one pushed last,
- * or the one there was before them, with those answered since.
+ * Each canvas's layout as the server has it: the one pushed or read last, with the saves answered
+ * since. What the canvas falls back to when a save is refused.
  */
 const asSaved = new Map<string, CanvasLayout>();
 
@@ -318,18 +318,18 @@ export const doneDrawingFrames = (): ReadonlyMap<string, FrameLayout> => {
 };
 
 /** Where a frame is and its size, on the device it is sized for. */
-const placeOf = ({ height, preset, width, x, y }: FrameLayout): FramePlace => ({
+const framePlaceOf = ({
   height,
   preset,
   width,
   x,
   y,
-});
+}: FrameLayout): FramePlace => ({ height, preset, width, x, y });
 
 /** `frame` at the place and the size `at` has, on the device it is sized for. */
 export const placedAs = (frame: FrameLayout, at: FrameLayout): FrameLayout => ({
   ...frame,
-  ...placeOf(at),
+  ...framePlaceOf(at),
 });
 
 /** `frames` computed from a layout, with those a gesture draws where `drawn` has them. */
@@ -457,34 +457,42 @@ export const setFrame = (pageId: string, frame: FrameLayout) => {
   saveFrames([pageId]);
 };
 
-/** Sets several pages' frames at once, saved as one step: frames moved together. */
-export const setFrames = (
-  frames: readonly (readonly [string, FrameLayout])[]
-) => {
+/** Pages' frames, by page id. */
+type PageFrames = readonly (readonly [string, FrameLayout])[];
+
+const showFrames = (frames: PageFrames) => {
   for (const [pageId, frame] of frames) {
     showFrame(pageId, frame);
   }
+};
+
+/** Sets several pages' frames at once, saved as one step: frames moved together. */
+export const setFrames = (frames: PageFrames) => {
+  showFrames(frames);
   saveFrames(frames.map(([pageId]) => pageId));
 };
 
 /**
- * Sets pages' frames and fields of nodes on the canvas, by their ids, at once: what a gesture
+ * Sets pages' frames and fields of nodes on the canvas (`updatesOfNodes`) at once: what a gesture
  * placed together, saved whole or not at all, one undo step named `label` (ADR 0024). Of each page
  * its place and size alone are sent, so its views and theme stay as they are saved. Resolves once
- * the server has answered, and the canvas is drawn as it is saved.
+ * the server has answered, and the canvas is drawn as it is saved. When nothing can be edited the
+ * pages are put back, as the nodes are.
  */
 export const placePicked = async (
-  frames: readonly (readonly [string, FrameLayout])[],
-  nodes: Readonly<Record<string, Readonly<Record<string, JsonValue>>>>,
+  frames: PageFrames,
+  nodes: readonly UpdateOp[],
   label: string
 ): Promise<void> => {
-  for (const [pageId, frame] of frames) {
-    showFrame(pageId, frame);
-  }
-  const { canvas } = useEditor.getState();
-  if (canvas === null || !ensureEditable()) {
+  const { canvas, layout: shown } = useEditor.getState();
+  if (canvas === null) {
     return;
   }
+  if (!ensureEditable()) {
+    applyLayout(canvas, asSaved.get(canvas) ?? shown);
+    return;
+  }
+  showFrames(frames);
   const places: Record<string, FramePlace> = {};
   for (const [path, frame] of Object.entries(
     framesToSave(
@@ -492,7 +500,7 @@ export const placePicked = async (
       frames.map(([pageId]) => pageId)
     )
   )) {
-    places[path] = placeOf(frame);
+    places[path] = framePlaceOf(frame);
   }
   await sendLayout(
     canvas,

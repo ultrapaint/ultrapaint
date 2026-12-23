@@ -301,7 +301,7 @@ describe("arrows move what is selected as a whole on the canvas (ADR 0024)", () 
       [home.path]: frameAt(dx, dy),
     },
     label: "Move",
-    nodes: { note: { x: 100 + dx, y: 100 + dy } },
+    nodes: [{ id: "note", op: "update", set: { x: 100 + dx, y: 100 + dy } }],
   });
 
   it("moves the frames picked together, pages and a node saved as one step", async () => {

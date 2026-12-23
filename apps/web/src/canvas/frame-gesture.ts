@@ -19,7 +19,12 @@ import type { DesignNode, Padding } from "@ultrapaint/contracts/document";
 import type { FrameLayout } from "@ultrapaint/contracts/pages";
 import { create } from "zustand";
 import { isMac } from "../lib/keys.ts";
-import { setField, updateNodes, updateNodesWith } from "../lib/node-actions.ts";
+import {
+  setField,
+  updateNodes,
+  updateNodesWith,
+  updatesOfNodes,
+} from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
 import { ACROSS, type Side, withSides } from "../lib/sides.ts";
 import { snapsToGrid } from "../state/canvas-grid.ts";
@@ -353,8 +358,9 @@ const CARRIED_AS = {
 
 /**
  * Pages and nodes on the canvas carried together, each drawn where `show` puts its box, and saved
- * as one step, whatever is among them; the nodes held where they go until their document has them. A locked node stays as it is; `ids` are those that are carried. A layout
- * pushed meanwhile moves none of the pages.
+ * as one step, whatever is among them; the nodes held where they go until their document has them.
+ * A locked node stays as it is; `ids` are those that are carried. A layout pushed meanwhile moves
+ * none of the pages.
  */
 const carryPicked = (
   picked: readonly string[],
@@ -411,14 +417,12 @@ const carryPicked = (
           as.nodeFields(roundBox(place(node.box))),
         ])
       );
+      const targets = nodes.map(({ id, nodeId }) => ({ frame: id, nodeId }));
+      const setOf = (node: DesignNode) => given.get(node.id) ?? {};
       const saving =
         pages.length > 0
-          ? placePicked(placed, Object.fromEntries(given), kind)
-          : updateNodesWith(
-              nodes.map(({ id, nodeId }) => ({ frame: id, nodeId })),
-              (node) => given.get(node.id) ?? {},
-              kind
-            );
+          ? placePicked(placed, updatesOfNodes(targets, setOf), kind)
+          : updateNodesWith(targets, setOf, kind);
       for (const { box, id, nodeId } of nodes) {
         holdUntil<unknown>(id, { ...box, ...given.get(nodeId) }, () => saving);
       }

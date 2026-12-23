@@ -4,6 +4,7 @@ import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { undoOrRedo } from "../lib/shortcuts.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { until } from "../testing/until.ts";
 import { useEditor } from "./editor.ts";
 import { viewFrameOf } from "./frame-ref.ts";
 import {
@@ -495,6 +496,7 @@ describe("saving the layout", () => {
       answer();
     }
     await layoutSaved();
+    useProject.setState({ error: null, settingsOpen: false });
   });
 
   it("saves a frame at once, sending only its page, as it was set", async () => {
@@ -582,7 +584,11 @@ describe("saving the layout", () => {
           answers.push(() => resolve({ changes: [] }));
         })
     );
-    return placePicked([[home.id, desktop(50)]], { n1: { x: 60 } }, "Move");
+    return placePicked(
+      [[home.id, desktop(50)]],
+      [{ id: "n1", op: "update", set: { x: 60 } }],
+      "Move"
+    );
   };
 
   it("undoes pages and nodes placed together once their save is answered (ADR 0024)", async () => {
@@ -607,6 +613,18 @@ describe("saving the layout", () => {
     expect(frameOf(home.id)).toEqual({ ...desktop(50), theme: "dark" });
   });
 
+  it("puts the pages of a pick back when the project cannot be edited, as its nodes are", async () => {
+    // A save on its way stays where it was sent, and is still the one to fall back from.
+    setFrame(pricing.id, desktop(3000));
+    useProject.setState((s) => ({ info: { ...s.info, configured: false } }));
+    // As the gesture that ends here drew it.
+    showFrame(home.id, desktop(50));
+    await placeTogether();
+    expect(fakeApi.calls.map((c) => c.method)).not.toContain("canvas.place");
+    expect(frameOf(home.id)).toEqual(desktop(0));
+    expect(frameOf(pricing.id)).toMatchObject({ x: 3000 });
+  });
+
   it("draws the pages where they are saved when their saves are refused, a push meanwhile kept", async () => {
     const refusals: (() => void)[] = [];
     fakeApi.respond(
@@ -623,14 +641,11 @@ describe("saving the layout", () => {
     pushed({ [pricing.path]: desktop(3000, 2000) });
     refusals[0]?.();
     // Asked for once the first is refused, the second still on its way: it stays where it put it.
-    await vi.waitFor(() =>
-      expect(useProject.getState().error).toBe("The file changed")
-    );
+    await until(useProject, (s) => s.error === "The file changed");
     expect(frameOf(home.id)).toMatchObject({ x: 70 });
     refusals[1]?.();
     await layoutSaved();
     expect(frameOf(home.id)).toEqual(desktop(0));
     expect(frameOf(pricing.id)).toMatchObject({ x: 3000 });
-    useProject.setState({ error: null });
   });
 });
