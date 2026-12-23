@@ -48,6 +48,7 @@ import {
   holdAgain,
   holdUntil,
   placedAs,
+  placePicked,
   setFrame,
   setFrames,
   showFrame,
@@ -351,9 +352,8 @@ const CARRIED_AS = {
 };
 
 /**
- * Pages and nodes on the canvas carried together, each drawn where `show` puts its box: the pages'
- * frames saved as one step, and the nodes as one step of the canvas's document, held where they go
- * until it has them. A locked node stays as it is; `ids` are those that are carried. A layout
+ * Pages and nodes on the canvas carried together, each drawn where `show` puts its box, and saved
+ * as one step, whatever is among them; the nodes held where they go until their document has them. A locked node stays as it is; `ids` are those that are carried. A layout
  * pushed meanwhile moves none of the pages.
  */
 const carryPicked = (
@@ -400,24 +400,27 @@ const carryPicked = (
         const f = frames[page.id];
         return f ? [[page.id, { ...f, ...roundBox(f) }] as const] : [];
       });
-      // Nodes alone leave the layout as it is: a save of it would be a step of its own.
-      if (placed.length > 0) {
+      if (nodes.length === 0) {
         setFrames(placed);
+        return;
       }
-      // One edit for them all, so undo takes them back together.
+      // One save for them all, so undo takes them back together.
       const given = new Map(
         nodes.map((node) => [
           node.nodeId,
           as.nodeFields(roundBox(place(node.box))),
         ])
       );
-      const saving = updateNodesWith(
-        nodes.map(({ id, nodeId }) => ({ frame: id, nodeId })),
-        (node) => given.get(node.id) ?? {},
-        kind
-      );
+      const saving =
+        pages.length > 0
+          ? placePicked(placed, Object.fromEntries(given), kind)
+          : updateNodesWith(
+              nodes.map(({ id, nodeId }) => ({ frame: id, nodeId })),
+              (node) => given.get(node.id) ?? {},
+              kind
+            );
       for (const { box, id, nodeId } of nodes) {
-        holdUntil(id, { ...box, ...given.get(nodeId) }, () => saving);
+        holdUntil<unknown>(id, { ...box, ...given.get(nodeId) }, () => saving);
       }
     },
     show: (place: (box: Box) => Box) => {
@@ -435,13 +438,17 @@ const carryPicked = (
 /** Pages and nodes on the canvas moved together; `ids` are those that move. */
 export const carryFrames = (picked: readonly string[]) => {
   const { cancel, ids, save, show } = carryPicked(picked, "Move");
+  let moved = false;
   return {
     cancel,
     ids,
-    save,
+    // Back where they began, there is nothing to save.
+    save: () => (moved ? save() : cancel()),
     /** Draws them this far from where they were. */
-    show: (dx: number, dy: number) =>
-      show((box) => ({ ...box, x: box.x + dx, y: box.y + dy })),
+    show: (dx: number, dy: number) => {
+      moved = dx !== 0 || dy !== 0;
+      show((box) => ({ ...box, x: box.x + dx, y: box.y + dy }));
+    },
   };
 };
 

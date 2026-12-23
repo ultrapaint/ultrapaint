@@ -21,6 +21,7 @@ import {
   type CanvasLayout,
   emptyCanvasLayout,
   type FrameLayout,
+  type FramePlace,
   type Page,
   type PageList,
   type SavedAnimation,
@@ -478,34 +479,59 @@ export const makeCanvasOperations = (
     return { ...opened, home } satisfies Canvas;
   });
 
+  /**
+   * Writes the frames `given`, by page path, inside an action, each made by `over` from the one
+   * saved: the one rule for a canvas's frames, whatever saves them.
+   */
+  const writeFramesIn = Effect.fnUntraced(function* <Given>(
+    tx: EditTransaction,
+    canvas: string,
+    given: Readonly<Record<string, Given>>,
+    over: (saved: FrameLayout | undefined, frame: Given) => FrameLayout
+  ) {
+    const all = yield* list;
+    // Frames are saved for a canvas there is; they do not make one.
+    if (!all.canvases.some((c) => c.id === canvas)) {
+      return yield* new NotFound({ message: `canvas not found: ${canvas}` });
+    }
+    // The editor's frames may be older than a page renamed, moved or deleted since: a
+    // frame of a page that is gone would be brought back under its old name.
+    const present = new Set(
+      all.pages.filter((p) => p.canvas === canvas).map((p) => p.path)
+    );
+    const left = Object.entries(given).filter(([key]) => present.has(key));
+    if (left.length === 0) {
+      return;
+    }
+    yield* updateCanvas(tx, canvas, (layout) => ({
+      ...layout,
+      frames: Object.fromEntries([
+        ...Object.entries(layout.frames).filter(([key]) => present.has(key)),
+        ...left.map(
+          ([key, frame]) => [key, over(layout.frames[key], frame)] as const
+        ),
+      ]),
+    }));
+  });
+
   const writeFrames = Effect.fn("PagesService.writeFrames")(function* (
     canvas: string,
     frames: Record<string, FrameLayout>
   ) {
     yield* edit.transaction("Arrange the canvas", (tx) =>
-      Effect.gen(function* () {
-        const all = yield* list;
-        // Frames are saved for a canvas there is; they do not make one.
-        if (!all.canvases.some((c) => c.id === canvas)) {
-          return yield* new NotFound({
-            message: `canvas not found: ${canvas}`,
-          });
-        }
-        // The editor's frames may be older than a page renamed, moved or deleted since: a
-        // frame of a page that is gone would be brought back under its old name.
-        const present = new Set(
-          all.pages.filter((p) => p.canvas === canvas).map((p) => p.path)
-        );
-        yield* updateCanvas(tx, canvas, (layout) => ({
-          ...layout,
-          frames: Object.fromEntries(
-            Object.entries({ ...layout.frames, ...frames }).filter(([key]) =>
-              present.has(key)
-            )
-          ),
-        }));
-      })
+      writeFramesIn(tx, canvas, frames, (_, frame) => frame)
     );
+  });
+
+  const placeFramesIn = Effect.fn("PagesService.placeFramesIn")(function* (
+    tx: EditTransaction,
+    canvas: string,
+    places: Readonly<Record<string, FramePlace>>
+  ) {
+    yield* writeFramesIn(tx, canvas, places, (saved, place) => ({
+      ...saved,
+      ...place,
+    }));
   });
 
   const writeAnimations = Effect.fn("PagesService.writeAnimations")(function* (
@@ -668,6 +694,7 @@ export const makeCanvasOperations = (
     createCanvas,
     deleteCanvas,
     duplicateCanvas,
+    placeFramesIn,
     renameCanvas,
     reorderCanvases,
     setHome,

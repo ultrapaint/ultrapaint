@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { ApplyInput, DesignNode } from "@ultrapaint/contracts/document";
-import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
+import type {
+  FrameLayout,
+  Page,
+  PlaceInput,
+} from "@ultrapaint/contracts/pages";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -103,6 +107,7 @@ const pick = (...ids: string[]) =>
 beforeEach(() => {
   vi.useFakeTimers();
   fakeApi.reset();
+  fakeApi.respond("canvas.place", () => ({ changes: [] }));
   fakeApi.respond("canvas.set", () => undefined);
   fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
   useCanvasGrid.setState({ visible: false });
@@ -239,6 +244,11 @@ const edits = () =>
   fakeApi.calls
     .filter((c) => c.method === "documents.apply")
     .map((c) => c.input as ApplyInput);
+/** Pages and nodes saved together, a request each time. */
+const places = () =>
+  fakeApi.calls
+    .filter((c) => c.method === "canvas.place")
+    .map((c) => c.input as PlaceInput);
 const said = () => {
   vi.advanceTimersByTime(100);
   return document.querySelector('[data-ui-sdk-announcer="assertive"]')
@@ -291,32 +301,22 @@ describe("the box around the frames picked together (ADR 0024)", () => {
 });
 
 describe("a corner of the box dragged (ADR 0024)", () => {
-  it("sizes and places everything in proportion, the pages saved as one step and the nodes as another", async () => {
+  it("sizes and places everything in proportion, pages and nodes saved as one step", async () => {
     drag("bottom right", 500, 1000);
     expect(boxRect()).toEqual([0, 0, 1500, 2000]);
-    expect(await saved()).toEqual([]);
+    expect(places()).toEqual([]);
     release();
-    expect(await saved()).toEqual([
+    expect(await saved()).toEqual([]);
+    expect(edits()).toEqual([]);
+    expect(places()).toEqual([
       {
-        [about.path]: custom(900, 0, 600, 1600),
-        [home.path]: custom(0, 0, 600, 1600),
-      },
-    ]);
-    expect(edits()).toEqual([
-      {
-        edits: [
-          {
-            doc: CANVAS,
-            ops: [
-              {
-                id: "note",
-                op: "update",
-                set: { height: 200, width: 300, x: 150, y: 1800 },
-              },
-            ],
-          },
-        ],
+        canvas: "main",
+        frames: {
+          [about.path]: custom(900, 0, 600, 1600),
+          [home.path]: custom(0, 0, 600, 1600),
+        },
         label: "Resize",
+        nodes: { note: { height: 200, width: 300, x: 150, y: 1800 } },
       },
     ]);
     expect(said()).toBe("3 frames resized to 1500 by 2000.");
@@ -402,6 +402,7 @@ describe("a corner of the box dragged (ADR 0024)", () => {
     expect(frameOfPage(about.id)).toEqual(ABOUT);
     expect(await saved()).toEqual([]);
     expect(edits()).toEqual([]);
+    expect(places()).toEqual([]);
   });
 
   it("puts everything back by Escape and saves nothing", async () => {
@@ -414,6 +415,7 @@ describe("a corner of the box dragged (ADR 0024)", () => {
     expect(boxRect()).toEqual([0, 0, 1000, 1000]);
     expect(await saved()).toEqual([]);
     expect(edits()).toEqual([]);
+    expect(places()).toEqual([]);
   });
 
   it("begins nothing with the right button", () => {
@@ -562,8 +564,10 @@ describe("a page's views and theme changed while the box is dragged (ADR 0024)",
     );
     move(500, 0);
     release();
-    const [frames] = await saved();
-    expect(frames?.[home.path]).toEqual({
+    await layoutSaved();
+    // The place alone is sent, over what is saved by then.
+    expect(places()[0]?.frames[home.path]).toEqual(custom(0, 0, 600, 800));
+    expect(frameOfPage(home.id)).toEqual({
       ...custom(0, 0, 600, 800),
       theme: "dark",
       views,
@@ -579,15 +583,18 @@ describe("a corner of the box by the arrow keys (ADR 0024)", () => {
     send("keydown", "ArrowDown");
     send("keyup", "ArrowDown");
     expect(boxRect()).toEqual([0, 0, 1020, 1001]);
-    expect(await saved()).toEqual([]);
+    expect(places()).toEqual([]);
     send("keyup", "ArrowRight");
-    const [frames, ...more] = await saved();
+    const [placed, ...more] = places();
     expect(more).toEqual([]);
-    expect(frames).toMatchObject({
+    expect(placed?.frames).toEqual({
       [about.path]: custom(612, 0, 408, 801),
       [home.path]: custom(0, 0, 408, 801),
     });
-    expect(edits().map((e) => e.label)).toEqual(["Resize"]);
+    expect(Object.keys(placed?.nodes ?? {})).toEqual(["note"]);
+    expect(placed?.label).toBe("Resize");
+    expect(await saved()).toEqual([]);
+    expect(edits()).toEqual([]);
     expect(said()).toBe("3 frames resized to 1020 by 1001.");
   });
 
@@ -600,6 +607,7 @@ describe("a corner of the box by the arrow keys (ADR 0024)", () => {
     expect(boxRect()).toEqual([0, 0, 1000, 1000]);
     expect(await saved()).toEqual([]);
     expect(edits()).toEqual([]);
+    expect(places()).toEqual([]);
     expect(useCanvasPicks.getState().ids).toHaveLength(3);
   });
 });

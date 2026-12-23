@@ -155,6 +155,10 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "agents.signedIn": ({ agentId }) => reviews.signedIn(agentId),
       "assets.upload": (input) => documents((d) => d.upload(input)),
       "canvas.get": ({ canvas }) => pages((s) => s.readCanvas(canvas)),
+      "canvas.place": (input) =>
+        documents((d) =>
+          Effect.map(d.place(input), ({ changes }) => ({ changes }))
+        ),
       "canvas.set": ({ canvas, frames }) =>
         pages((s) => s.writeFrames(canvas, frames)),
       "canvas.setAnimations": ({ animations, canvas, label }) =>

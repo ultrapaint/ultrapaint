@@ -7,6 +7,7 @@
  * frame as it goes and sets it once let go. The frames are written to `useEditor.frames`, which
  * the canvas, the camera and the selection read.
  */
+import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
   type Box,
   canvasFrames,
@@ -18,6 +19,7 @@ import {
 import type {
   CanvasLayout,
   FrameLayout,
+  FramePlace,
   FrameView,
   Page,
   PageDefaults,
@@ -34,6 +36,7 @@ import { frameRefOf, nodeFrameOf, viewFrameOf } from "./frame-ref.ts";
 import { reportError } from "./project.ts";
 import { pickedIn } from "./selection.ts";
 import { follow } from "./server-data.ts";
+import { ensureEditable } from "./setup.ts";
 import { viewedSnapshot } from "./snapshot-view.ts";
 
 /** Where a node placed on the canvas is drawn: its own position, its measured or fixed size. */
@@ -204,75 +207,88 @@ export const computeFrames = (
   return placeViews(frames);
 };
 
-/**
- * A save of a canvas's layout the server has not answered yet: the frames it sent, by path, or
- * the canvas's whole list of saved animations (ADR 0012).
- */
+/** A save of a canvas's layout the server has not answered yet. */
 interface Save {
-  readonly animations?: readonly SavedAnimation[];
   readonly canvas: string;
   readonly done: Promise<void>;
-  readonly frames: Readonly<Record<string, FrameLayout>>;
+  /** A layout with what was sent put over it. */
+  readonly over: (layout: CanvasLayout) => CanvasLayout;
 }
 
 const saving = new Set<Save>();
 
+const savesOf = (canvas: string) =>
+  [...saving].filter((save) => save.canvas === canvas);
+
 /**
- * `layout` with the frames and the saved animations whose saves are in flight as the editor sent
- * them, the latest sent winning: what the server will have once it answers. The same layout when
- * none are.
+ * Each canvas's layout as the server has it while saves of it are in flight: the one pushed last,
+ * or the one there was before them, with those answered since.
  */
-const withSaving = (canvas: string, layout: CanvasLayout): CanvasLayout => {
-  const sent = [...saving].filter((save) => save.canvas === canvas);
-  if (sent.length === 0) {
-    return layout;
+const asSaved = new Map<string, CanvasLayout>();
+
+/**
+ * `layout` with what the saves in flight sent put over it, the latest sent winning: what the
+ * server will have once it answers. The same layout when none are.
+ */
+const withSaving = (canvas: string, layout: CanvasLayout): CanvasLayout =>
+  savesOf(canvas).reduce((shown, save) => save.over(shown), layout);
+
+/**
+ * Sends a change of the canvas's layout, which the editor's shows at once and keeps over a layout
+ * pushed before the server answers. One the server turns away is reported, and the canvas drawn
+ * as it is saved.
+ */
+const sendLayout = (
+  canvas: string,
+  over: Save["over"],
+  request: () => Promise<unknown>
+): Promise<void> => {
+  const { layout } = useEditor.getState();
+  if (savesOf(canvas).length === 0) {
+    asSaved.set(canvas, layout);
   }
-  const animations = sent.findLast((s) => s.animations)?.animations;
-  return {
-    ...layout,
-    ...(animations && {
-      animations: animations.length > 0 ? animations : undefined,
-    }),
-    frames: Object.assign({}, layout.frames, ...sent.map((s) => s.frames)),
+  useEditor.setState({ layout: over(layout) });
+  const settled = (answered: boolean) => {
+    saving.delete(sent);
+    const before = asSaved.get(canvas) ?? layout;
+    const now = answered ? over(before) : before;
+    asSaved.set(canvas, now);
+    if (!answered) {
+      applyLayout(canvas, now);
+    }
   };
+  const sent: Save = {
+    canvas,
+    done: request().then(
+      () => settled(true),
+      (error: unknown) => {
+        settled(false);
+        reportError(error);
+      }
+    ),
+    over,
+  };
+  saving.add(sent);
+  return sent.done;
 };
 
 /**
- * Saves the canvas's saved animations as `animations`, one undo step named `label`, the editor's
- * layout already showing them. A layout pushed before the server answers keeps them; a save the
- * server turns away is reported, and the canvas's layout read again as saved.
+ * Saves the canvas's saved animations as `animations` (ADR 0012), its whole list, one undo step
+ * named `label`.
  */
 export const saveAnimations = (
   canvas: string,
   animations: readonly SavedAnimation[],
   label: string
 ) => {
-  const send = async () => {
-    try {
-      await api().request("canvas.setAnimations", {
-        animations,
-        canvas,
-        label,
-      });
-    } catch (error) {
-      saving.delete(save);
-      reportError(error);
-      await readAgain(canvas);
-    } finally {
-      saving.delete(save);
-    }
-  };
-  const save: Save = { animations, canvas, done: send(), frames: {} };
-  saving.add(save);
-};
-
-/** The canvas's layout read again as saved, what is still on its way to the server kept. */
-const readAgain = async (canvas: string) => {
-  try {
-    applyLayout(canvas, await api().request("canvas.get", { canvas }));
-  } catch (error) {
-    reportError(error);
-  }
+  sendLayout(
+    canvas,
+    (layout) => ({
+      ...layout,
+      animations: animations.length > 0 ? animations : undefined,
+    }),
+    () => api().request("canvas.setAnimations", { animations, canvas, label })
+  );
 };
 
 /**
@@ -301,11 +317,20 @@ export const doneDrawingFrames = (): ReadonlyMap<string, FrameLayout> => {
   return done?.pushed ?? new Map();
 };
 
+/** Where a frame is and its size, on the device it is sized for. */
+const placeOf = ({ height, preset, width, x, y }: FrameLayout): FramePlace => ({
+  height,
+  preset,
+  width,
+  x,
+  y,
+});
+
 /** `frame` at the place and the size `at` has, on the device it is sized for. */
-export const placedAs = (
-  frame: FrameLayout,
-  { height, preset, width, x, y }: FrameLayout
-): FrameLayout => ({ ...frame, height, preset, width, x, y });
+export const placedAs = (frame: FrameLayout, at: FrameLayout): FrameLayout => ({
+  ...frame,
+  ...placeOf(at),
+});
 
 /** `frames` computed from a layout, with those a gesture draws where `drawn` has them. */
 const withGesture = (
@@ -335,16 +360,15 @@ const savedFrame = ({ views, ...frame }: FrameLayout): FrameLayout =>
   views && views.length > 0 ? { ...frame, views } : frame;
 
 /**
- * Saves the pages of `changedFrames` as they are drawn now, one undo step on the server, with the
- * pages drawn where no frame of theirs is saved: drawn after the saved ones, they would move with
- * them.
+ * The frames to save, by path, once those of `changedFrames` changed: their pages' as they are
+ * drawn now, with the pages drawn where no frame of theirs is saved: drawn after the saved ones,
+ * they would move with them.
  */
-const saveFrames = (changedFrames: readonly string[]) => {
-  const { frames, layout, canvas } = useEditor.getState();
-  // A snapshot's frames move on screen and nowhere else.
-  if (canvas === null || viewedSnapshot()) {
-    return;
-  }
+const framesToSave = (
+  canvas: string,
+  changedFrames: readonly string[]
+): Record<string, FrameLayout> => {
+  const { frames, layout } = useEditor.getState();
   const changed = new Set(changedFrames.map((frame) => viewIn(frame).page));
   const sent: Record<string, FrameLayout> = {};
   for (const page of pagesOfCanvas(canvas)) {
@@ -353,23 +377,25 @@ const saveFrames = (changedFrames: readonly string[]) => {
       sent[page.path] = savedFrame(drawn);
     }
   }
-  if (Object.keys(sent).length === 0) {
+  return sent;
+};
+
+/** Saves the pages of `changedFrames` as they are drawn now, one undo step on the server. */
+const saveFrames = (changedFrames: readonly string[]) => {
+  const { canvas } = useEditor.getState();
+  // A snapshot's frames move on screen and nowhere else.
+  if (canvas === null || viewedSnapshot()) {
     return;
   }
-  useEditor.setState({
-    layout: { ...layout, frames: { ...layout.frames, ...sent } },
-  });
-  const save: Save = {
+  const frames = framesToSave(canvas, changedFrames);
+  if (Object.keys(frames).length === 0) {
+    return;
+  }
+  sendLayout(
     canvas,
-    done: api()
-      .request("canvas.set", { canvas, frames: sent })
-      .then(() => undefined, reportError)
-      .finally(() => {
-        saving.delete(save);
-      }),
-    frames: sent,
-  };
-  saving.add(save);
+    (layout) => ({ ...layout, frames: { ...layout.frames, ...frames } }),
+    () => api().request("canvas.set", { canvas, frames })
+  );
 };
 
 /**
@@ -409,6 +435,7 @@ export const openedCanvas = (
   layout: CanvasLayout
 ): Partial<EditorState> => {
   const { canvas: open, memory } = useEditor.getState();
+  asSaved.set(canvas, layout);
   const saved = withSaving(canvas, layout);
   return {
     frames: computeFrames(pagesOfCanvas(canvas), saved),
@@ -438,6 +465,61 @@ export const setFrames = (
     showFrame(pageId, frame);
   }
   saveFrames(frames.map(([pageId]) => pageId));
+};
+
+/**
+ * Sets pages' frames and fields of nodes on the canvas, by their ids, at once: what a gesture
+ * placed together, saved whole or not at all, one undo step named `label` (ADR 0024). Of each page
+ * its place and size alone are sent, so its views and theme stay as they are saved. Resolves once
+ * the server has answered, and the canvas is drawn as it is saved.
+ */
+export const placePicked = async (
+  frames: readonly (readonly [string, FrameLayout])[],
+  nodes: Readonly<Record<string, Readonly<Record<string, JsonValue>>>>,
+  label: string
+): Promise<void> => {
+  for (const [pageId, frame] of frames) {
+    showFrame(pageId, frame);
+  }
+  const { canvas } = useEditor.getState();
+  if (canvas === null || !ensureEditable()) {
+    return;
+  }
+  const places: Record<string, FramePlace> = {};
+  for (const [path, frame] of Object.entries(
+    framesToSave(
+      canvas,
+      frames.map(([pageId]) => pageId)
+    )
+  )) {
+    places[path] = placeOf(frame);
+  }
+  await sendLayout(
+    canvas,
+    (layout) => ({
+      ...layout,
+      frames: {
+        ...layout.frames,
+        ...Object.fromEntries(
+          Object.entries(places).map(([path, place]) => [
+            path,
+            { ...layout.frames[path], ...place },
+          ])
+        ),
+      },
+    }),
+    async () => {
+      const { changes } = await api().request("canvas.place", {
+        canvas,
+        frames: places,
+        label,
+        nodes,
+      });
+      for (const change of changes) {
+        useDocuments.getState().take(change);
+      }
+    }
+  );
 };
 
 /** Sizes a page's frame for a device, saved. */
@@ -636,6 +718,7 @@ export const applyLayout = (canvas: string, pushed: CanvasLayout) => {
   if (canvas !== editor.canvas) {
     return;
   }
+  asSaved.set(canvas, pushed);
   const layout = withSaving(canvas, pushed);
   useEditor.setState({
     frames: withGesture(

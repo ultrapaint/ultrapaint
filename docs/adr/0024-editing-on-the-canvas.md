@@ -200,10 +200,18 @@ page's, nor while variations are open, which moves the pages aside; each frame h
 then.
 
 What the keys do is what the pointer's gestures do: `carryFrame` and its siblings draw it as it goes
-and save it as a drag is saved: pages moved together are one step, and the nodes on the canvas
-picked with them another, since pages are placed in the layout and nodes in their document. A key
-held saves once and so does each tap; Escape while it is held puts it back and does nothing else. A
-move or a size is said when it rests, whichever way it was made ("Home moved to 120, 40.").
+and save it as a drag is saved. A key held saves once and so does each tap; Escape while it is held
+puts it back and does nothing else. A move or a size is said when it rests, whichever way it was made
+("Home moved to 120, 40.").
+
+**What is picked together is saved together.** Pages are placed in the layout and nodes in their
+document, yet a move or a size of both is one step of Undo and of Redo, sent as one request
+(`canvas.place`) that is saved whole or not at all. Two requests would be two steps, one of which
+could fail alone, and two steps joined afterwards would leave a moment in which half is saved. The
+request says each page's place and size and each node's changed fields, written over what is saved
+when it runs, so a node's text or a page's theme changed meanwhile is kept. A page or a node deleted
+meanwhile is left out and the rest is saved; any other edit of a node that is gone is refused. A
+save that is refused is told once, and pages and nodes are drawn where they are saved.
 
 ui-sdk works out what a key does to a box (`createResize`), which page an arrow goes to when a link
 is made (ADR 0012), and says the announcements. The rest is ours:

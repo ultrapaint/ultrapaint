@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
+import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { slashCommands } from "@ultrapaint/contracts/tasks";
@@ -92,6 +93,45 @@ const headingSays = (text: string) =>
       ],
     })
   );
+
+/** Where a gesture puts a page's frame. */
+const placeAt = (x: number, y: number) =>
+  ({ height: 640, preset: "custom", width: 480, x, y }) as const;
+
+const VIEW = { height: 844, id: "w390", width: 390, x: 880, y: 0 };
+
+/** Home, in a theme and with a view, and Draft in their frames, and two nodes on the canvas. */
+const placedTogether = Effect.gen(function* () {
+  const { client } = yield* TestEnv;
+  const draft = yield* client["pages.create"]({ canvas: "", name: "Draft" });
+  yield* client["canvas.set"]({
+    canvas: "",
+    frames: {
+      [draft.path]: frameAt(900),
+      [HOME]: { ...frameAt(0), theme: "dark", views: [VIEW] },
+    },
+  });
+  yield* client["documents.apply"]({
+    edits: [
+      {
+        doc: "canvas:",
+        ops: [
+          {
+            node: { ...paragraph("first", "First"), x: 100, y: 900 },
+            op: "insert",
+            parent: null,
+          },
+          {
+            node: { ...paragraph("second", "Second"), x: 300, y: 900 },
+            op: "insert",
+            parent: null,
+          },
+        ],
+      },
+    ],
+  });
+  return { draft, layout: yield* client["canvas.get"]({ canvas: "" }) };
+});
 
 /** Pricing with its frame and its empty state (ADR 0017), and a comment on each and on Home. */
 const pricingWithComments = Effect.gen(function* () {
@@ -658,6 +698,169 @@ describe("the editor's requests on a project", () => {
         []
       );
     })
+  );
+
+  inProject(
+    "places pages and nodes of the canvas together as one step, which one undo and one redo take whole (ADR 0024)",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        const { draft, layout: before } = yield* placedTogether;
+        const placed = yield* client["canvas.place"]({
+          canvas: "",
+          frames: {
+            [draft.path]: placeAt(1200, 40),
+            [HOME]: placeAt(30, 40),
+          },
+          label: "Resize",
+          nodes: {
+            first: { height: 20, width: 300, x: 130, y: 940 },
+            second: { x: 330, y: 940 },
+          },
+        });
+        assert.deepStrictEqual(
+          placed.changes.map((c) => c.doc),
+          ["canvas:"]
+        );
+        const after = yield* client["canvas.get"]({ canvas: "" });
+        assert.deepStrictEqual(after.frames, {
+          [draft.path]: placeAt(1200, 40),
+          // The place and the size alone are the gesture's.
+          [HOME]: { ...placeAt(30, 40), theme: "dark", views: [VIEW] },
+        });
+        assert.deepStrictEqual(after.nodes, [
+          {
+            ...paragraph("first", "First"),
+            height: 20,
+            width: 300,
+            x: 130,
+            y: 940,
+          },
+          { ...paragraph("second", "Second"), x: 330, y: 940 },
+        ]);
+        assert.strictEqual((yield* client["edit.state"]()).undoLabel, "Resize");
+
+        yield* client["edit.undo"]();
+        assert.deepStrictEqual(
+          yield* client["canvas.get"]({ canvas: "" }),
+          before
+        );
+        yield* client["edit.redo"]();
+        assert.deepStrictEqual(
+          yield* client["canvas.get"]({ canvas: "" }),
+          after
+        );
+      })
+  );
+
+  inProject(
+    "leaves out a page and a node deleted meanwhile, and keeps what else changed about the others (ADR 0024)",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        const { draft } = yield* placedTogether;
+        yield* client["pages.delete"]({ ids: [draft.id] });
+        yield* client["documents.apply"]({
+          edits: [
+            {
+              doc: "canvas:",
+              ops: [
+                { id: "first", op: "remove" },
+                { id: "second", op: "update", set: { text: "Reworded" } },
+              ],
+            },
+          ],
+        });
+        yield* client["canvas.place"]({
+          canvas: "",
+          frames: {
+            [draft.path]: placeAt(1200, 40),
+            [HOME]: placeAt(30, 40),
+          },
+          label: "Move",
+          nodes: { first: { x: 130, y: 940 }, second: { x: 330, y: 940 } },
+        });
+        const after = yield* client["canvas.get"]({ canvas: "" });
+        assert.deepStrictEqual(Object.keys(after.frames), [HOME]);
+        assert.deepInclude(after.frames[HOME], placeAt(30, 40));
+        assert.deepStrictEqual(after.nodes, [
+          { ...paragraph("second", "Reworded"), x: 330, y: 940 },
+        ]);
+      })
+  );
+
+  inProject(
+    "writes nothing and makes no step when every page and node placed is gone (ADR 0024)",
+    () =>
+      Effect.gen(function* () {
+        const { client, repo } = yield* TestEnv;
+        const fs = yield* FileSystem.FileSystem;
+        yield* placedTogether;
+        const file = path.join(repo, "designs/canvas.json");
+        // As a hand left it: a file written again would be put in the one format.
+        const byHand = JSON.stringify(
+          JSON.parse(yield* fs.readFileString(file))
+        );
+        yield* fs.writeFileString(file, byHand);
+        const { undoLabel } = yield* client["edit.state"]();
+        const placed = yield* client["canvas.place"]({
+          canvas: "",
+          frames: { "gone.page.json": placeAt(0, 0) },
+          label: "Move",
+          nodes: { gone: { x: 0, y: 0 } },
+        });
+        assert.deepStrictEqual(placed.changes, []);
+        assert.strictEqual(yield* fs.readFileString(file), byHand);
+        assert.strictEqual(
+          (yield* client["edit.state"]()).undoLabel,
+          undoLabel
+        );
+      })
+  );
+
+  inProject(
+    "saves neither the pages nor the nodes when either cannot be saved (ADR 0024)",
+    () =>
+      Effect.gen(function* () {
+        const { client, repo } = yield* TestEnv;
+        const fs = yield* FileSystem.FileSystem;
+        yield* placedTogether;
+        const file = path.join(repo, "designs/canvas.json");
+        const before = yield* fs.readFileString(file);
+        const { undoLabel } = yield* client["edit.state"]();
+        const place = (nodes: Record<string, Record<string, JsonValue>>) =>
+          client["canvas.place"]({
+            canvas: "",
+            frames: { [HOME]: placeAt(30, 40) },
+            label: "Move",
+            nodes,
+          });
+        // The nodes: one given a width that is none, once the frames are written.
+        const node = yield* Effect.flip(
+          place({ first: { x: 130 }, second: { width: "wide" } })
+        );
+        assert.strictEqual(node._tag, "BadRequest");
+        assert.strictEqual(yield* fs.readFileString(file), before);
+        // The frames: their file left half merged.
+        const merging = `<<<<<<< ours\n${before}`;
+        yield* fs.writeFileString(file, merging);
+        const frames = yield* Effect.flip(place({ first: { x: 130, y: 940 } }));
+        assert.strictEqual(frames._tag, "Conflict");
+        assert.strictEqual(yield* fs.readFileString(file), merging);
+        assert.strictEqual(
+          (yield* client["edit.state"]()).undoLabel,
+          undoLabel
+        );
+        const nowhere = yield* Effect.flip(
+          client["canvas.place"]({
+            canvas: "nowhere",
+            frames: {},
+            label: "Move",
+            nodes: {},
+          })
+        );
+        assert.strictEqual(nowhere._tag, "NotFound");
+      })
   );
 
   inProject("drops undo history when the file changed behind its back", () =>

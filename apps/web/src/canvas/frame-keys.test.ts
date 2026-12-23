@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import type { ApplyInput, DesignNode } from "@ultrapaint/contracts/document";
-import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
+import type {
+  FrameLayout,
+  Page,
+  PlaceInput,
+} from "@ultrapaint/contracts/pages";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressWindowKey } from "../lib/keymap.ts";
@@ -119,6 +123,12 @@ const edits = () =>
     .filter((c) => c.method === "documents.apply")
     .map((c) => c.input as ApplyInput);
 
+/** Pages and nodes saved together, a request each time. */
+const places = () =>
+  fakeApi.calls
+    .filter((c) => c.method === "canvas.place")
+    .map((c) => c.input as PlaceInput);
+
 const homeAt = () => {
   const { x, y } = useEditor.getState().frames[home.id] as FrameLayout;
   return { x, y };
@@ -138,6 +148,7 @@ const onKey = (e: KeyboardEvent) => {
 beforeEach(() => {
   vi.useFakeTimers();
   fakeApi.reset();
+  fakeApi.respond("canvas.place", () => ({ changes: [] }));
   fakeApi.respond("canvas.set", () => undefined);
   fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
   useProject.setState({
@@ -282,16 +293,40 @@ describe("arrows move what is selected as a whole on the canvas (ADR 0024)", () 
     expect(await layouts()).toEqual([]);
   });
 
-  it("moves the frames picked together, the pages saved as one step and a node as its own", async () => {
+  /** The place an arrow gives Home, About and the note, picked together. */
+  const placedAt = (dx: number, dy: number): PlaceInput => ({
+    canvas: "main",
+    frames: {
+      [about.path]: frameAt(2000 + dx, dy),
+      [home.path]: frameAt(dx, dy),
+    },
+    label: "Move",
+    nodes: { note: { x: 100 + dx, y: 100 + dy } },
+  });
+
+  it("moves the frames picked together, pages and a node saved as one step", async () => {
     useCanvasPicks.setState({ ids: [home.id, about.id, NOTE] });
     tap("ArrowDown", { shiftKey: true });
-    expect(await layouts()).toEqual([
-      { [about.path]: frameAt(2000, 10), [home.path]: frameAt(0, 10) },
-    ]);
-    expect(edits().map((e) => e.edits[0]?.ops)).toEqual([
-      [{ id: "note", op: "update", set: { x: 100, y: 110 } }],
-    ]);
+    expect(await layouts()).toEqual([]);
+    expect(edits()).toEqual([]);
+    expect(places()).toEqual([placedAt(0, 10)]);
     expect(said()).toBe("3 frames moved to 0, 10.");
+  });
+
+  it("saves frames picked together once for a key held, and once for each tap", async () => {
+    useCanvasPicks.setState({ ids: [home.id, about.id, NOTE] });
+    down("ArrowRight");
+    down("ArrowRight", { repeat: true });
+    down("ArrowRight", { repeat: true });
+    expect(places()).toEqual([]);
+    up("ArrowRight");
+    expect(places()).toEqual([placedAt(3, 0)]);
+    await layoutSaved();
+    useCanvasPicks.setState({ ids: [home.id, about.id] });
+    tap("ArrowRight");
+    tap("ArrowRight");
+    expect(await layouts()).toHaveLength(2);
+    expect(places()).toHaveLength(1);
   });
 
   it("leaves a locked node where it is", () => {

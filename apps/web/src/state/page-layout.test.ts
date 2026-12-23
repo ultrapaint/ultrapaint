@@ -1,4 +1,5 @@
 import "../testing/fake-browser.ts";
+import { RequestError } from "@ultrapaint/client-runtime/connection";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { undoOrRedo } from "../lib/shortcuts.ts";
@@ -11,6 +12,7 @@ import {
   computeFrames,
   frameThemeIn,
   layoutSaved,
+  placePicked,
   removeView,
   setFrame,
   setPageTheme,
@@ -61,6 +63,7 @@ beforeEach(() => {
       { home: "/", id: "main", name: "Main" },
       { home: "/about", id: "other", name: "Other" },
     ],
+    info: { configured: true, storage: { mode: "managed" } },
     pages: [home, pricing, draft, other],
   });
   useEditor.setState(initial, true);
@@ -568,5 +571,66 @@ describe("saving the layout", () => {
     answers[0]?.();
     await undone;
     expect(fakeApi.calls.map((c) => c.method).at(-1)).toBe("edit.undo");
+  });
+
+  /** A page and a node placed together, the answer held as a save's is. */
+  const placeTogether = () => {
+    fakeApi.respond(
+      "canvas.place",
+      () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve({ changes: [] }));
+        })
+    );
+    return placePicked([[home.id, desktop(50)]], { n1: { x: 60 } }, "Move");
+  };
+
+  it("undoes pages and nodes placed together once their save is answered (ADR 0024)", async () => {
+    vi.useFakeTimers();
+    fakeApi.respond("edit.undo", () => null);
+    placeTogether();
+    const undone = undoOrRedo(false);
+    // As above: the undo is still waiting for the save.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fakeApi.calls.map((c) => c.method)).not.toContain("edit.undo");
+    answers[0]?.();
+    await undone;
+    expect(fakeApi.calls.map((c) => c.method).at(-1)).toBe("edit.undo");
+  });
+
+  it("keeps the place of a page placed with nodes over a push, whose theme it takes", async () => {
+    const placing = placeTogether();
+    pushed({ [home.path]: { ...desktop(0), theme: "dark" } });
+    expect(frameOf(home.id)).toEqual({ ...desktop(50), theme: "dark" });
+    answers[0]?.();
+    await placing;
+    expect(frameOf(home.id)).toEqual({ ...desktop(50), theme: "dark" });
+  });
+
+  it("draws the pages where they are saved when their saves are refused, a push meanwhile kept", async () => {
+    const refusals: (() => void)[] = [];
+    fakeApi.respond(
+      "canvas.set",
+      () =>
+        new Promise<void>((_, reject) => {
+          refusals.push(() =>
+            reject(new RequestError("conflict", "The file changed"))
+          );
+        })
+    );
+    setFrame(home.id, desktop(50));
+    setFrame(home.id, desktop(70));
+    pushed({ [pricing.path]: desktop(3000, 2000) });
+    refusals[0]?.();
+    // Asked for once the first is refused, the second still on its way: it stays where it put it.
+    await vi.waitFor(() =>
+      expect(useProject.getState().error).toBe("The file changed")
+    );
+    expect(frameOf(home.id)).toMatchObject({ x: 70 });
+    refusals[1]?.();
+    await layoutSaved();
+    expect(frameOf(home.id)).toEqual(desktop(0));
+    expect(frameOf(pricing.id)).toMatchObject({ x: 3000 });
+    useProject.setState({ error: null });
   });
 });
