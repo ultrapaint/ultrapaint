@@ -71,8 +71,9 @@ design, its HTML and its picture are the same on any day, in any time zone and f
 - dates are `YYYY-MM-DD`, months `YYYY-MM`, times `HH:MM` or `HH:MM:SS` of 24 hours, and one half
   typed is no date;
 - a month is the one `month` names, else that of the first day picked, else January 2027;
-- no day is today unless `today` names it, with the interact tool too;
-- `locale` (`en-US` when not given) gives the names of the months and the days, the order a date is
+- no day is today unless `today` names it, with the interact tool too, where the real day only
+  completes what a person writes: a part stepped from empty, a date typed without its year;
+- `locale` (`en-US` when not given, or not a language `Intl` has) gives the names of the months and the days, the order a date is
   written in and the first day of the week, all from `Intl`.
 
 In the application, where there is a real day and a reader, what is left out is theirs: the day is

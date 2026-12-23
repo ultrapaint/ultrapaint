@@ -51,24 +51,32 @@ import {
 } from "../views-kit.tsx";
 
 /** The language of a date whose design names none: the canvas has no page to take one from. */
-const LOCALE = "en-US";
+const DEFAULT_LOCALE = "en-US";
 /** The month of a calendar that says neither one nor a day: any, so long as it is always the same. */
-const MONTH = "2027-01";
+const DEFAULT_MONTH = "2027-01";
 const MONTH_RE = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 const MODES: readonly CalendarMode[] = ["single", "multiple", "range"];
 
-/** A language `Intl` knows, for one half typed in the inspector is no language and would throw. */
+/**
+ * A language `Intl` has the words of. One half typed in the inspector would throw, and one it does
+ * not have, as "english", would be drawn in the machine's own.
+ */
 const localeOf = (props: SystemComponentProps) => {
-  const asked = str(props.locale);
   try {
-    return Intl.getCanonicalLocales(asked)[0] ?? LOCALE;
+    const [known] = Intl.DateTimeFormat.supportedLocalesOf(str(props.locale));
+    return known ?? DEFAULT_LOCALE;
   } catch {
-    return LOCALE;
+    return DEFAULT_LOCALE;
   }
 };
 const dateOf = (value: unknown) => {
   const date = str(value).trim();
   return isISODate(date) ? date : undefined;
+};
+const timeOf = (value: unknown) => {
+  const time = str(value).trim();
+  return TIME_RE.test(time) ? time : undefined;
 };
 
 /**
@@ -82,7 +90,9 @@ const monthOf = (
   interactive: boolean
 ) => {
   const asked = str(props.month).trim();
-  const month = MONTH_RE.test(asked) ? asked : (first ?? MONTH).slice(0, 7);
+  const month = MONTH_RE.test(asked)
+    ? asked
+    : (first ?? DEFAULT_MONTH).slice(0, 7);
   return {
     ...(interactive ? { defaultMonth: month } : { month }),
     locale: localeOf(props),
@@ -140,12 +150,13 @@ const Month = () => (
 /** The day the keyboard starts from: the one picked, else the first that can be. */
 const DAY_STOP = '[data-slot="calendar-day"][tabindex="0"]';
 
-/** The days picked, as ui-sdk takes them in each mode. */
+/** The days picked, in their order, as ui-sdk takes them in each mode: a range is its ends. */
 const pickedIn = (
   mode: CalendarMode,
   days: readonly string[]
 ): CalendarValue => {
-  const [first, last = first] = days;
+  const [first] = days;
+  const last = days.at(-1);
   if (mode === "multiple") {
     return [...days];
   }
@@ -202,13 +213,18 @@ function DateField(props: SystemComponentProps) {
   const designed = dateOf(props.value) ?? null;
   const [picked, setPicked] = useState(designed);
   const value = interactive ? picked : designed;
-  const month = monthOf(props, value ?? undefined, interactive);
+  // The month the design names is where it starts; from then on it opens on the date picked or typed.
+  const month = monthOf(
+    value && value !== designed ? { ...props, month: undefined } : props,
+    value ?? undefined,
+    interactive
+  );
   const pick = useCallback(
     (next: CalendarValue) => setPicked(typeof next === "string" ? next : null),
     []
   );
-  // What the field's keys ask to open is the popover, on the month of what was typed: left, the
-  // field reads it as a date.
+  // The field's keys open the popover. The field takes what was typed as its date only when it is
+  // left, so it is left first, for the popover to open on that date's month.
   const openFromKeys = useCallback<typeof onOpenChange>(
     (next, details) => {
       input?.blur();
@@ -220,7 +236,10 @@ function DateField(props: SystemComponentProps) {
     NonNullable<ComponentProps<typeof Calendar>["onValueChange"]>
   >(
     (next, details) => {
-      pick(next);
+      // None is the day already picked, pressed again.
+      if (next !== null) {
+        pick(next);
+      }
       onOpenChange(false, details);
     },
     [onOpenChange, pick]
@@ -286,7 +305,14 @@ function DateField(props: SystemComponentProps) {
             ref={popup}
             render={named("date-picker-popup")}
           >
-            <Calendar {...month} onValueChange={pickAndClose} value={value}>
+            <Calendar
+              {...month}
+              deselectable
+              disabled={disabled}
+              key={startKey(interactive, JSON.stringify(month))}
+              onValueChange={pickAndClose}
+              value={value}
+            >
               <Month />
             </Calendar>
           </PopoverContent>
@@ -306,7 +332,6 @@ const useSegmented = (props: SystemComponentProps, fallback: string) => {
     box: {
       ...nameProps,
       ...mark,
-      "data-invalid": invalid ? "" : undefined,
       disabled: useDisabled(props),
       render: <div data-invalid={invalid ? "" : undefined} />,
     },
@@ -360,12 +385,6 @@ function SystemDateInput(props: SystemComponentProps) {
   );
 }
 
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
-const timeOf = (value: unknown) => {
-  const time = str(value).trim();
-  return TIME_RE.test(time) ? time : undefined;
-};
-
 function SystemTimeInput(props: SystemComponentProps) {
   const { box, interactive, invalid, label } = useSegmented(props, "Time");
   const value = timeOf(props.value) ?? null;
@@ -381,7 +400,7 @@ function SystemTimeInput(props: SystemComponentProps) {
         granularity={granularity}
         hourCycle={hourCycle}
         key={startKey(interactive, `${value}:${granularity}:${hourCycle}`)}
-        locale={LOCALE}
+        locale={DEFAULT_LOCALE}
         max={timeOf(props.max)}
         min={timeOf(props.min)}
       >
