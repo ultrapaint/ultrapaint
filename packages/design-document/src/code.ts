@@ -18,6 +18,7 @@
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
+  appComponentFileOf,
   applicationFileOf,
   applicationNameOf,
   type Catalogue,
@@ -312,7 +313,7 @@ const asAppComponentCode = (
   w: Written
 ): DesignNode => {
   const parent = w.base.endsWith("/ui") ? w.base.slice(0, -3) : w.base;
-  w.modules.set(node.id, `${parent}/${applicationFileOf(node.component)}`);
+  w.modules.set(node.id, `${parent}/${appComponentFileOf(node.component)}`);
   // What a breakpoint sets of a property is laid over the base's by name: both under the prop's.
   // The instance's overrides are props too, named for their layer and field (ADR 0015).
   const over = overrideProps(node, w.fileOf);
