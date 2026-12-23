@@ -13,6 +13,8 @@ import {
   ruleIdOf,
 } from "./font-source.ts";
 
+const CSS_MARK_RE = /['"()\s]/;
+
 describe("a font's source, told apart (ADR 0013)", () => {
   it("is a Google Fonts stylesheet, linked as it is", () => {
     const url =
@@ -137,10 +139,19 @@ describe("what a source has", () => {
     expect([...facesDeclaredIn(css)]).toEqual(["figtree variable", "brand"]);
   });
 
-  it("finds a rule's id in its file's address", () => {
+  it("is asked for at an address nothing in it ends a url() of", () => {
+    const address = fontAddress("app/(site)/it's here/fonts.css", "a(1).woff2");
+    expect(address).not.toMatch(CSS_MARK_RE);
+    expect(decodeURIComponent(address)).toBe(
+      `${FONT_ROUTE}?source=app/(site)/it's here/fonts.css&file=a(1).woff2`
+    );
+  });
+
+  it("finds a rule's id in its file's address, whatever the folder is called", () => {
     const ruleOf = (path: string) =>
       `@font-face { font-family: Brand; src: url("${ruleAddress(path, "a1b2")}") format("woff2"); }`;
     expect(ruleIdOf(ruleOf("fonts/Brand.woff2"))).toBe("a1b2");
+    expect(ruleIdOf(ruleOf("app/(site)/it's here/Brand.woff2"))).toBe("a1b2");
     expect(
       ruleIdOf(
         '@font-face { src: url("https://example.com/a.woff2#rule-a1"); }'
