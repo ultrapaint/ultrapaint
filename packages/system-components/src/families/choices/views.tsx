@@ -27,6 +27,7 @@ import {
   marksOf,
   named,
   num,
+  orientationOf,
   rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
@@ -191,9 +192,7 @@ function SystemToggleGroup(props: SystemComponentProps) {
         disabled={useDisabled(props)}
         key={startKey(interactive, value.join())}
         multiple={multiple}
-        orientation={
-          str(props.orientation) === "vertical" ? "vertical" : "horizontal"
-        }
+        orientation={orientationOf(props)}
       >
         {options.map((option) => (
           <Toggle

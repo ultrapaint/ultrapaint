@@ -120,6 +120,36 @@ describe("restingMarkupOf", () => {
     );
   });
 
+  it.each<[string, string, Record<string, JsonValue>, string, string]>([
+    [
+      "a Pagination on its page",
+      "Pagination",
+      { page: 2, pageCount: 3 },
+      "aria-current",
+      "pagination-link",
+    ],
+    [
+      "a Stepper on its step",
+      "Stepper",
+      { items: ["One", "Two"] },
+      "aria-current",
+      "stepper-trigger",
+    ],
+    [
+      "a Toolbar the way it lies",
+      "Toolbar",
+      { items: ["Undo", "Redo"], orientation: "vertical" },
+      "aria-orientation",
+      "root",
+    ],
+  ])("draws %s", (_, component, props, mark, slot) => {
+    expect(
+      elementsOf(restingMarkupOf(component, props, []))
+        .filter((e) => mark in e.attributes)
+        .map((e) => e.attributes["data-slot"])
+    ).toEqual([slot]);
+  });
+
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
     for (const overlay of ["AlertDialog", "Dialog", "Drawer"]) {
       expect(

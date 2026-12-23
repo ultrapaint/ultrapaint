@@ -20,9 +20,11 @@ import { useComponentFrame } from "../frame.ts";
 
 /**
  * An item of a list, as a Select or a Menu has one: its label, the picture a template may show
- * (ADR 0015), where a NavigationMenu's link goes, and the keys a command or a menu says it has.
+ * (ADR 0015), where a NavigationMenu's or a Toolbar's link goes, the keys a command or a menu says it has, and
+ * what a step is about.
  */
 export interface ListItem {
+  readonly description?: string | undefined;
   readonly href?: string | undefined;
   readonly image?: string | undefined;
   readonly label: string;
@@ -84,11 +86,14 @@ export const str = (value: unknown, fallback = ""): string => {
   }
   return typeof value === "number" ? String(value) : fallback;
 };
+/** The way a component that lies in a row unless it is told otherwise is laid out. */
+export const orientationOf = (props: SystemComponentProps) =>
+  str(props.orientation) === "vertical" ? "vertical" : "horizontal";
 export const bool = (value: unknown) => value === true;
 export const num = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 /** What an item may say besides its label. */
-const DETAILS = ["href", "image", "shortcut"] as const;
+const DETAILS = ["description", "href", "image", "shortcut"] as const;
 /**
  * A list prop: an array of labels or of items (`ListItem`), or a string of comma-separated labels
  * as a person might type it.

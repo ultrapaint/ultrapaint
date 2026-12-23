@@ -126,6 +126,13 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(set).toEqual([["items", items]]);
   });
 
+  it("keeps what a step is about as another is renamed", () => {
+    const address = { description: "Where it goes", label: "Address" };
+    show(placed("Stepper", { items: ["Account", address] }));
+    typeAndLeave(field("items") as HTMLInputElement, "You, Address");
+    expect(set).toEqual([["items", ["You", address]]]);
+  });
+
   it("is shown as it is while an item has a picture, which a label cannot say", () => {
     show(
       placed("Select", {

@@ -198,9 +198,12 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   },
   Label: { required: true },
   OTPInput: { grouped: true },
+  Pagination: { page: 5, pageCount: 10 },
   Rating: { value: 3 },
   Slider: { showValue: true, value: 40 },
+  Stepper: { items: [{ description: "Description", label: "One" }, "Two"] },
   Switch: { checked: true },
+  Toolbar: { items: ["One", "-", "Two"] },
   Tooltip: { content: "Content" },
 };
 /** The children of what draws a part from them, and is opened by no press. */
@@ -222,12 +225,14 @@ const UNSTYLED = new Set([
   "number-input-hidden-input",
   "otp-input",
   "otp-input-control",
+  "pagination-item",
   "password-input",
   "rating-radio",
   "select-item-text",
   "select-list",
   "slider-input",
   "slider-thumb-input",
+  "stepper-item",
 ]);
 /**
  * The parts a component draws only for props the test below does not give it. `Command/trigger` is
@@ -743,6 +748,80 @@ describe("the starter's components", () => {
       ["Products", null],
       ["Reports", "page"],
     ]);
+  });
+
+  /** What the elements of a part that carry `mark` say. */
+  const marked = (slot: string, mark: string) =>
+    [...document.querySelectorAll(`[data-slot="${slot}"][${mark}]`)].map(
+      (el) => el.textContent
+    );
+  /** The one that says `text` of the elements of a part. */
+  const saying = (slot: string, text: string) =>
+    [...document.querySelectorAll(`[data-slot="${slot}"]`)].find(
+      (el) => el.textContent === text
+    ) ?? null;
+
+  it("Pagination goes to a page, and a page on or back, and says which", async () => {
+    const onPageChange = vi.fn<(page: number) => void>();
+    await draw("Pagination", { onPageChange, page: 2, pageCount: 5 });
+    expect(marked("pagination-link", "data-current")).toEqual(["2"]);
+    await press(saying("pagination-link", "4"));
+    await press(part("pagination-next"));
+    expect(marked("pagination-link", "aria-current")).toEqual(["5"]);
+    expect(part("pagination-next")?.hasAttribute("data-disabled")).toBe(true);
+    await press(part("pagination-previous"));
+    expect(onPageChange.mock.calls).toEqual([[4], [5], [4]]);
+  });
+
+  it("Stepper goes on and back, shows its children in each step's panel, and says which it is", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw("Stepper", {
+      items: ["Account", "Address", "Payment"],
+      onValueChange,
+      value: "Address",
+    });
+    expect(marked("stepper-title", "data-complete")).toEqual(["Account"]);
+    expect(marked("stepper-title", "data-current")).toEqual(["Address"]);
+    await press(part("stepper-next"));
+    expect(marked("stepper-title", "data-current")).toEqual(["Payment"]);
+    expect(part("stepper-panel")?.textContent).toBe("Content");
+    await press(saying("stepper-title", "Account"));
+    expect(part("stepper-previous")?.hasAttribute("data-disabled")).toBe(true);
+    expect(onValueChange.mock.calls).toEqual([["Payment"], ["Account"]]);
+  });
+
+  it("Stepper goes on only to the step after its own when linear", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw("Stepper", {
+      items: ["Account", "Address", "Payment"],
+      linear: true,
+      onValueChange,
+    });
+    await press(saying("stepper-title", "Payment"));
+    await press(saying("stepper-title", "Address"));
+    expect(onValueChange.mock.calls).toEqual([["Address"]]);
+  });
+
+  it("Toolbar is buttons and links with the arrow keys between them, and says what was pressed", async () => {
+    const onSelect = vi.fn<(item: string) => void>();
+    await draw(
+      "Toolbar",
+      {
+        items: ["Undo", { href: "/help", label: "Help" }, "-", "Share"],
+        onSelect,
+      },
+      () => null
+    );
+    expect(part("root")?.getAttribute("role")).toBe("toolbar");
+    expect(saying("toolbar-button", "Help")?.getAttribute("href")).toBe(
+      "/help"
+    );
+    act(() => part("toolbar-button")?.focus());
+    await pressKey("ArrowRight");
+    await pressKey("ArrowRight");
+    expect(document.activeElement?.textContent).toBe("Share");
+    await press(document.activeElement);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("Share");
   });
 
   it("Command finds a command as one types, runs it, and says when there is none", async () => {

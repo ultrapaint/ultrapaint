@@ -3500,6 +3500,31 @@ describe("the Radio group, through the tools (UP-250)", () => {
   );
 });
 
+/** Puts the example of each of these components on a page of its own, and reads them back as they were given. */
+const placedAsExampled = (names: readonly string[], route: string) =>
+  Effect.gen(function* () {
+    yield* pageAt("Examples", route);
+    const examples = yield* Effect.forEach(names, (name) =>
+      tool("get_component", { name }).pipe(
+        Effect.map(({ example }) => example as Record<string, unknown>)
+      )
+    );
+    yield* tool("apply_operations", {
+      ops: examples.map((example) => inserted(example)),
+      route,
+    });
+    const { document } = yield* tool("read_page", { route });
+    const { children } = (
+      document as {
+        root: { children: { component: string; props: object }[] };
+      }
+    ).root;
+    assert.sameDeepMembers(
+      children.map(({ component, props }) => ({ component, props })),
+      examples.map(({ component, props }) => ({ component, props }))
+    );
+  });
+
 describe("the menus, through the tools", () => {
   const MENUS = ["Command", "Menubar", "NavigationMenu", "TriggerMenu"];
 
@@ -3519,28 +3544,29 @@ describe("the menus, through the tools", () => {
   );
 
   inAProject("are placed as get_component's example has each", () =>
+    placedAsExampled(MENUS, "/menus")
+  );
+});
+
+describe("the pages, the steps and the tools, through the tools", () => {
+  const NAVIGATION = ["Pagination", "Stepper", "Toolbar"];
+
+  inAProject("are listed, each with its variants, props and slots", () =>
     Effect.gen(function* () {
-      yield* pageAt("Menus", "/menus");
-      const examples = yield* Effect.forEach(MENUS, (name) =>
-        tool("get_component", { name }).pipe(
-          Effect.map(({ example }) => example as Record<string, unknown>)
-        )
-      );
-      yield* tool("apply_operations", {
-        ops: examples.map((example) => inserted(example)),
-        route: "/menus",
-      });
-      const { document } = yield* tool("read_page", { route: "/menus" });
-      const { children } = (
-        document as {
-          root: { children: { component: string; props: object }[] };
-        }
-      ).root;
-      assert.sameDeepMembers(
-        children.map(({ component, props }) => ({ component, props })),
-        examples.map(({ component, props }) => ({ component, props }))
-      );
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "Pagination — props: page, pageCount, siblings, previous, next, disabled",
+        "Stepper — orientation: horizontal|vertical; props: items, value, previous, next, linear; slots: stepper-panel*",
+        "Toolbar — orientation: horizontal|vertical; props: items, disabled; slots: root*",
+      ]) {
+        assert.include(listed, line);
+      }
     })
+  );
+
+  inAProject("are placed as get_component's example has each", () =>
+    placedAsExampled(NAVIGATION, "/order")
   );
 });
 
