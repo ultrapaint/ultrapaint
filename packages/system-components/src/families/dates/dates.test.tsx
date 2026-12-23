@@ -50,6 +50,7 @@ afterEach(async () => {
   clearFrames();
   await settled();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("a month", () => {
@@ -84,6 +85,19 @@ describe("a month", () => {
     expect(words(at, "calendar-day")[0]).toBe("28");
   });
 
+  it.each(["english", "xx"])(
+    "is in English when Intl has no words of its language (%s)",
+    async (locale) => {
+      const at = frame();
+      // Asked for one it does not have, `Intl` answers in the machine's own, which may be English.
+      const asked = vi.spyOn(Intl, "DateTimeFormat");
+      draw(at, false, <Calendar locale={locale} month="2027-01" />);
+      await settled();
+      expect(asked.mock.calls.map(([of]) => of)).not.toContain(locale);
+      expect(part(at, "calendar-heading")?.textContent).toBe("January 2027");
+    }
+  );
+
   it("stays drawn while its month, its language and its days are half typed", async () => {
     const at = frame();
     draw(at, false, <Calendar locale="d" month="2027-1" value={["2027-"]} />);
@@ -97,23 +111,29 @@ describe("a month", () => {
     draw(
       at,
       false,
-      <Calendar mode="range" value={["2027-01-15", "2027-01-12"]} />
+      <Calendar
+        mode="range"
+        value={["2027-01-15", "2027-01-13", "2027-01-12"]}
+      />
     );
     await settled();
     expect(daysIn(at, "checked")).toEqual(["12", "15"]);
     expect(daysIn(at, "highlighted")).toEqual(["13", "14"]);
   });
 
-  it("picks a day, more of them or a range by its mode in a running frame", async () => {
+  it.each([
+    { mode: "single", picked: ["20"] },
+    { mode: "multiple", picked: ["14", "20"] },
+  ])("picks a day by its mode in a running frame ($mode)", async (of) => {
     const at = frame();
-    draw(at, true, <Calendar value={["2027-01-14"]} />);
+    draw(at, true, <Calendar mode={of.mode} value={["2027-01-14"]} />);
     await settled();
     await press(day(at, "20"));
-    expect(daysIn(at, "checked")).toEqual(["20"]);
-    draw(at, true, <Calendar mode="multiple" value={["2027-01-14"]} />);
-    await settled();
-    await press(day(at, "20"));
-    expect(daysIn(at, "checked")).toEqual(["14", "20"]);
+    expect(daysIn(at, "checked")).toEqual(of.picked);
+  });
+
+  it("picks a range by its two ends in a running frame", async () => {
+    const at = frame();
     draw(at, true, <Calendar mode="range" />);
     await settled();
     await press(day(at, "5"));
@@ -122,7 +142,7 @@ describe("a month", () => {
     expect(daysIn(at, "highlighted")).toEqual(["6", "7"]);
   });
 
-  it("turns with its buttons and is walked with the arrow keys", async () => {
+  it("is walked with the arrow keys, and Enter picks", async () => {
     const at = frame();
     draw(at, true, <Calendar value={["2027-01-14"]} />);
     await settled();
@@ -130,6 +150,12 @@ describe("a month", () => {
     await pressKey("ArrowRight", at.shadow);
     await pressKey("Enter", at.shadow);
     expect(daysIn(at, "checked")).toEqual(["15"]);
+  });
+
+  it("turns with its buttons and as the arrow keys leave it", async () => {
+    const at = frame();
+    draw(at, true, <Calendar value={["2027-01-31"]} />);
+    await settled();
     act(() => day(at, "31")?.focus());
     await pressKey("ArrowRight", at.shadow);
     expect(part(at, "calendar-heading")?.textContent).toBe("February 2027");
@@ -137,21 +163,23 @@ describe("a month", () => {
     expect(part(at, "calendar-heading")?.textContent).toBe("January 2027");
   });
 
-  it("takes no day outside its ends, and none while it is designed", async () => {
+  it("takes no day outside its ends", async () => {
     const at = frame();
-    const drawn = (running: boolean) => {
-      draw(
-        at,
-        running,
-        <Calendar max="2027-01-20" min="2027-01-10" value={["2027-01-14"]} />
-      );
-      return settled();
-    };
-    await drawn(true);
+    draw(
+      at,
+      true,
+      <Calendar max="2027-01-20" min="2027-01-10" value={["2027-01-14"]} />
+    );
+    await settled();
     expect(day(at, "9")?.hasAttribute("data-disabled")).toBe(true);
     await press(day(at, "21"));
     expect(daysIn(at, "checked")).toEqual(["14"]);
-    await drawn(false);
+  });
+
+  it("takes no day while it is designed", async () => {
+    const at = frame();
+    draw(at, false, <Calendar value={["2027-01-14"]} />);
+    await settled();
     await press(day(at, "15"));
     expect(daysIn(at, "checked")).toEqual(["14"]);
   });
@@ -170,6 +198,16 @@ describe("a date typed in parts", () => {
     await settled();
     expect(typed(at)).toEqual(["23", "04", "1990"]);
     expect(words(at, "date-input-separator")).toEqual([".", "."]);
+  });
+
+  it("is wrong while its date is outside its ends", async () => {
+    const at = frame();
+    draw(at, false, <DateInput max="1990-04-01" value="1990-04-23" />);
+    await settled();
+    expect(part(at, "date-input")?.hasAttribute("data-invalid")).toBe(true);
+    draw(at, false, <DateInput max="1990-04-30" value="1990-04-23" />);
+    await settled();
+    expect(part(at, "date-input")?.hasAttribute("data-invalid")).toBe(false);
   });
 
   it("steps the part that is focused in a running frame", async () => {
@@ -220,7 +258,49 @@ describe("a date picker", () => {
     expect(part(at, "date-picker-popup")).toBeNull();
   });
 
-  it("opens the month of the date typed, from the button or from the field", async () => {
+  it("closes on the day already picked, and keeps it", async () => {
+    const at = frame();
+    draw(at, true, <DatePicker label="Start date" value="2027-01-14" />);
+    await settled();
+    await press(part(at, "date-picker-trigger"));
+    await press(day(at, "14"));
+    expect(typed(at)).toBe("01/14/2027");
+    expect(part(at, "date-picker-popup")).toBeNull();
+  });
+
+  it("starts on the month the design names, then opens on the date picked", async () => {
+    const at = frame();
+    draw(at, true, <DatePicker label="Start date" month="2026-05" />);
+    await settled();
+    await press(part(at, "date-picker-trigger"));
+    expect(part(at, "calendar-heading")?.textContent).toBe("May 2026");
+    // A browser's press takes the focus with it, from a day that goes with its month.
+    act(() => part(at, "calendar-next")?.focus());
+    await press(part(at, "calendar-next"));
+    await press(day(at, "20"));
+    await press(part(at, "date-picker-trigger"));
+    expect(part(at, "calendar-heading")?.textContent).toBe("June 2026");
+  });
+
+  it("follows the month the design names while it is open in a running frame", async () => {
+    const at = frame();
+    draw(at, true, <DatePicker month="2026-05" open />);
+    await settled();
+    draw(at, true, <DatePicker month="2026-09" open />);
+    await settled();
+    expect(part(at, "calendar-heading")?.textContent).toBe("September 2026");
+  });
+
+  it("has every day of its month disabled when it is", async () => {
+    const at = frame();
+    draw(at, true, <DatePicker disabled open value="2027-01-14" />);
+    await settled();
+    expect(day(at, "20")?.hasAttribute("data-disabled")).toBe(true);
+    await press(day(at, "20"));
+    expect(typed(at)).toBe("01/14/2027");
+  });
+
+  it("opens on the month of the date typed, from the button", async () => {
     const at = frame();
     draw(at, true, <DatePicker label="Start date" />);
     await settled();
@@ -232,6 +312,10 @@ describe("a date picker", () => {
     await press(part(at, "date-picker-trigger"));
     expect(part(at, "calendar-heading")?.textContent).toBe("March 2026");
     expect(daysIn(at, "checked")).toEqual(["9"]);
+  });
+
+  it("opens on the month of the date typed, from the field's keys", async () => {
+    const at = frame();
     draw(at, true, <DatePicker label="Start date" value="2027-01-14" />);
     await settled();
     const input = part(at, "date-picker-input") as HTMLInputElement;
@@ -255,7 +339,7 @@ describe("a date picker", () => {
     expect(part(at, "calendar-heading")?.textContent).toBe("May 2026");
   });
 
-  it("follows the design's date while it is designed, and says how one is written without it", async () => {
+  it("follows the design's date while it is designed", async () => {
     const at = frame();
     draw(at, false, <DatePicker open value="2027-01-14" />);
     await settled();
@@ -263,12 +347,33 @@ describe("a date picker", () => {
     await settled();
     expect(typed(at)).toBe("03/09/2026");
     expect(part(at, "calendar-heading")?.textContent).toBe("March 2026");
+  });
+
+  it("says how a date is written while it has none", async () => {
+    const at = frame();
     draw(at, false, <DatePicker value="2026-0" />);
     await settled();
     expect(typed(at)).toBe("");
     expect(part(at, "date-picker-input")?.getAttribute("placeholder")).toBe(
       "MM/DD/YYYY"
     );
+  });
+});
+
+describe("a Calendar in a Field", () => {
+  it("is disabled as its Field is", async () => {
+    const at = frame();
+    draw(
+      at,
+      true,
+      <Field disabled label="Due">
+        <Calendar value={["2027-01-14"]} />
+      </Field>
+    );
+    await settled();
+    expect(part(at, "calendar")?.hasAttribute("data-disabled")).toBe(true);
+    await press(day(at, "20"));
+    expect(daysIn(at, "checked")).toEqual(["14"]);
   });
 });
 

@@ -9,7 +9,7 @@ import {
   SLOT_PLACEHOLDER,
   toHtml,
 } from "@ultrapaint/design-document/code";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogueOf } from "./catalogue.ts";
 import { defaultLookOf } from "./defaults.ts";
 import { restingMarkupOf, systemDrawingOf } from "./resting-markup.tsx";
@@ -41,6 +41,59 @@ const writer: ClassWriter = {
 
 /** What a bar, a field or a search is drawn with, and what opens from it. */
 const OPENERS_RE = /-(?:dialog|input|popup|trigger)$|^command-item$/;
+
+describe("a date at rest", () => {
+  // fake clock: a day far from any the design names
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2031-08-20T12:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const drawn = (
+    component: string,
+    props: Record<string, JsonValue>,
+    slot: string
+  ) =>
+    elementsOf(restingMarkupOf(component, props, [])).filter(
+      (e) => e.attributes["data-slot"] === slot
+    );
+
+  it("is in the month of the day picked, with no day marked as today", () => {
+    const days = drawn("Calendar", { value: ["2027-02-14"] }, "calendar-day");
+    expect(days[0]?.attributes["data-value"]).toBe("2027-01-31");
+    expect(
+      days
+        .filter((e) => "data-checked" in e.attributes)
+        .map((e) => e.attributes["data-value"])
+    ).toEqual(["2027-02-14"]);
+    expect(days.some((e) => "data-active" in e.attributes)).toBe(false);
+  });
+
+  it("is written in its picker's field in its language, its month left closed", () => {
+    const picker = { locale: "de-DE", open: true, value: "2027-02-14" };
+    const [input] = drawn("DatePicker", picker, "date-picker-input");
+    expect(input?.attributes.value).toBe("14.02.2027");
+    expect(drawn("DatePicker", picker, "calendar-day")).toEqual([]);
+  });
+
+  it("is named by its label", () => {
+    const picker = { label: "Due", value: "2027-02-14" };
+    const [input] = drawn("DatePicker", picker, "date-picker-input");
+    const [label] = drawn("DatePicker", picker, "field-label");
+    expect(label?.attributes.for).toBe(input?.attributes.id);
+  });
+
+  it("has each part of its time in its segment", () => {
+    expect(
+      drawn(
+        "TimeInput",
+        { hourCycle: "24", value: "21:30" },
+        "time-input-segment"
+      ).map((e) => e.attributes.value)
+    ).toEqual(["21", "30"]);
+  });
+});
 
 describe("restingMarkupOf", () => {
   it("renders a view at rest in the instance's variant, its element marked and its slots held", () => {
@@ -368,50 +421,6 @@ describe("restingMarkupOf", () => {
       code.filter((e) => e.attributes["data-slot"] === "otp-input-slot")
     ).toHaveLength(4);
     expect(partIn(code, "otp-input-separator")).toBeDefined();
-  });
-
-  it("draws a date as its design says it, whatever the day: a calendar's month, a field's value", () => {
-    // fake clock: a day far from any the design names
-    vi.useFakeTimers({ now: new Date("2031-08-20T12:00:00Z") });
-    try {
-      const drawn = (component: string, props: Record<string, JsonValue>) =>
-        elementsOf(restingMarkupOf(component, props, []));
-      const slotOf = (e: ReturnType<typeof drawn>[number]) =>
-        e.attributes["data-slot"];
-      const days = drawn("Calendar", { value: ["2027-02-14"] }).filter(
-        (e) => slotOf(e) === "calendar-day"
-      );
-      expect(days.map((e) => e.attributes["data-value"]).at(0)).toBe(
-        "2027-01-31"
-      );
-      expect(
-        days
-          .filter((e) => "data-checked" in e.attributes)
-          .map((e) => e.attributes["data-value"])
-      ).toEqual(["2027-02-14"]);
-      expect(days.some((e) => "data-active" in e.attributes)).toBe(false);
-
-      const picker = drawn("DatePicker", {
-        label: "Due",
-        locale: "de-DE",
-        open: true,
-        value: "2027-02-14",
-      });
-      const input = picker.find((e) => slotOf(e) === "date-picker-input");
-      expect(input?.attributes.value).toBe("14.02.2027");
-      expect(
-        picker.find((e) => slotOf(e) === "field-label")?.attributes.for
-      ).toBe(input?.attributes.id);
-      expect(picker.some((e) => slotOf(e) === "calendar-day")).toBe(false);
-
-      expect(
-        drawn("TimeInput", { hourCycle: "24", value: "21:30" })
-          .filter((e) => slotOf(e) === "time-input-segment")
-          .map((e) => e.attributes.value)
-      ).toEqual(["21", "30"]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("knows no component that is not a system component", () => {

@@ -36,6 +36,9 @@ export const NEXT_ICON = icon('<path d="m9 6 6 6-6 6" />').replace(
   "size-4",
   "size-4 rtl:-scale-x-100"
 );
+export const CALENDAR_ICON = icon(
+  '<path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18" />'
+);
 export const MINUS_ICON = icon('<path d="M5 12h14" />');
 export const PLUS_ICON = icon('<path d="M5 12h14M12 5v14" />');
 export const EYE_ICON = icon(

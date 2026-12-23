@@ -1,18 +1,14 @@
 import {
+  CALENDAR_ICON,
   END_BUTTON,
   FIELD_BOX,
   fieldVariants,
   GROUP_LABEL,
-  icon,
   NEXT_ICON,
   POINTING_LABEL,
   POPUP,
   PREVIOUS_ICON,
 } from "./kit.ts";
-
-const CALENDAR_ICON = icon(
-  '<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4" />'
-);
 
 /** The width of a month: seven days, the padding around them and its edge. */
 const MONTH_BOX = "w-69.5 max-w-full p-3";
@@ -52,13 +48,15 @@ const MONTH = `<div className="mb-1 flex items-center justify-between gap-2">
             {({ date }) => <CalendarDay className="${DAY}" render={<td data-slot="calendar-day" />} value={date} />}
           </CalendarWeeks>
         </CalendarGrid>`;
-/** What a month takes, in the words of the design. */
-const MONTH_PROPS = `/** The language it is written in, and with it the first day of its week; the page's when not given. */
+/** What a month takes, in the words of the design, and when it opens on the `month` it is given. */
+const monthProps = (opensOn: string) =>
+  `/** The language it is written in, and with it the first day of its week; the page's when not given. */
   locale?: string;
-  /** The last day that can be picked, YYYY-MM-DD, and the first. */
+  /** The last day that can be picked, YYYY-MM-DD. */
   max?: string;
+  /** The first day that can be picked, YYYY-MM-DD. */
   min?: string;
-  /** The month it opens on, YYYY-MM: that of its date when not given, or this one. */
+  /** The month it opens on, YYYY-MM${opensOn} */
   month?: string;`;
 
 const CALENDAR = `import {
@@ -66,15 +64,17 @@ const CALENDAR = `import {
   Calendar as CalendarPrimitive,
   type CalendarValue,
 } from "@ui-sdk/react/calendar";
+import { isISODate } from "@ui-sdk/react/date";
 import { cn } from "@/lib/cn";
 import { useInField } from "@/lib/field";
 import { type Item, itemsOf } from "@/lib/items";
 
 type Mode = "multiple" | "range" | "single";
 
-/** The days picked, as each mode takes them. */
+/** The days picked, in their order, as each mode takes them: a range is its ends. */
 const pickedIn = (mode: Mode, days: readonly string[]): CalendarValue => {
-  const [first, last = first] = days;
+  const [first] = days;
+  const last = days.at(-1);
   if (mode === "multiple") {
     return [...days];
   }
@@ -105,7 +105,7 @@ function Calendar({
   className?: string;
   disabled?: boolean;
   label?: string;
-  ${MONTH_PROPS}
+  ${monthProps("; when not given, that of the first day picked, else today's.")}
   mode?: Mode;
   onValueChange?: (value: string[]) => void;
   /** The day marked as today, the real one when not given. */
@@ -115,6 +115,7 @@ function Calendar({
   const { disabled: off, labelId, labelledBy } = useInField(label);
   const days = itemsOf(value)
     .map((day) => day.label)
+    .filter(isISODate)
     .sort();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
@@ -188,7 +189,7 @@ function DatePicker({
   disabled?: boolean;
   invalid?: boolean;
   label?: string;
-  ${MONTH_PROPS}
+  ${monthProps(" while it has no date; today's when not given.")}
   name?: string;
   onValueChange?: (value: string) => void;
   open?: boolean;

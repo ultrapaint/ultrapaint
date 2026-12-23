@@ -237,7 +237,7 @@ describe("its components", () => {
     AlertDialog: ["alert-dialog"],
     Autocomplete: ["autocomplete"],
     Avatar: ["avatar"],
-    Calendar: ["calendar"],
+    Calendar: ["calendar", "date"],
     Carousel: ["carousel"],
     Checkbox: ["checkbox"],
     Collapsible: ["collapsible"],
