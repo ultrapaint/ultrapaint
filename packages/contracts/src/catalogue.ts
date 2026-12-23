@@ -91,15 +91,16 @@ export const metaOf = (
     (c) => c.name === instance.component && c.importFrom === instance.from
   );
 
-const UPPER_RE = /([a-z0-9])([A-Z])/g;
+/** Where a word of a component's name starts, after an acronym too: `OTPInput` is OTP and Input. */
+const WORD_START_RE = /([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/g;
 
 /**
  * The file the application keeps its own component for a component in (ADR 0015), by name in
- * its components directory: `order-summary` for OrderSummary, a system component's under `ui/`
+ * its components directory: `order-summary` for OrderSummary, `otp-input` for OTPInput, a system component's under `ui/`
  * (`ui/dialog`). The starter application is written with it and the Code tab imports from it.
  */
 export const applicationFileOf = (component: string) =>
-  component.replace(UPPER_RE, "$1-$2").toLowerCase();
+  component.replace(WORD_START_RE, "$1$3-$2$4").toLowerCase();
 
 /**
  * The name the application gives a component, or one of its parts that holds nodes (ADR 0015):
@@ -109,11 +110,14 @@ export const applicationNameOf = (component: string, slot?: string) => {
   if (slot === undefined) {
     return component;
   }
-  const own = applicationFileOf(component);
-  return (slot.startsWith(`${own}-`) ? slot : `${own}-${slot}`)
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join("");
+  const own = `${applicationFileOf(component)}-`;
+  const part = slot.startsWith(own) ? slot.slice(own.length) : slot;
+  return [
+    component,
+    ...part
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
+  ].join("");
 };
 
 /** Enough of the components to choose from, as an agent is told them; it reads the rest when it needs to. */
