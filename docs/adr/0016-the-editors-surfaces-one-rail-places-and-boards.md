@@ -59,12 +59,12 @@ says which (`opensOf`), never a list of names: with an `open` prop and no `focus
 control of its own, is blank closed, and is open in every cell and on the Overview; with both it is
 a control, closed in its states and open under **Open**. One that opens in the page's flow
 (`opensInPlace`) is open there with no frame. The board gives the props that open it, whatever the
-catalogue's example does, and plain words where a trigger or what it opens has none. Each cell is
-the frame its popup is placed in and cut to (`Board.frames`), laid out by the board's stylesheet
-(`openedCss`): over a page as wide as the entry's `boardWidth`, or beside its trigger, each cell as
-big as what it holds. It is at rest there even while frames run: it takes no focus, hears no key or
-press outside, and leaves the rest of the board as it was. None of this is on a page, where a popup
-is over the page (ADR 0015).
+catalogue's example does, and plain words to a trigger, or to what opens beside it or in place, that
+has none. Each cell is the frame its popup is placed in and cut to (`Board.frames`), laid out by the
+board's stylesheet (`openedCss`): over a page as wide as the entry's `boardWidth`, or beside its
+trigger, each cell as big as what it holds. It is at rest there even while frames run: it takes no
+focus, hears no key or press outside, and leaves the rest of the board as it was. None of this is on
+a page, where a popup is over the page (ADR 0015).
 
 The **Overview** draws a system component at its own size and scales it to its tile, by the width
 and height it measured, so it is seen whole; an app component, which can be a page tall, is scaled

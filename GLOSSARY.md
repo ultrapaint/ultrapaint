@@ -1005,7 +1005,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Editor frame**: a frame as the editor opens it, with the holder its host goes in and the pool
   that parks it (`editor-frame`).
 - **A frame's request**: what a view tells a frame to draw (`RenderRequest`): the tree, the mode,
-  the design system, the canvas's defaults, a board's `css` when it has one, and what is said
+  the design system, the canvas's defaults, a board's `css` when it has one, the nodes of a board
+  that are each a frame of their own (`frames`), and what is said
   in place of a page; the renderer is told it as a **drawing**, with the look's components. `useFrameDrawing` draws it once the frame is open, whenever it changes and in a frame
   opened anew; a page's, for the canvas and the presentation, is `pageRequest`'s: the page at the
   frame's width, a node on the canvas at the size it is held at.
@@ -1276,8 +1277,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   **Insert** menu offers them.
 - **Board**: a generated document drawn as a frame, by the renderer that draws pages, to show one
   item of the design system or the Library (ADR 0016): a palette's ramps in a theme, a type
-  scale, a system component in every variant and state (open, in a frame of its own, where it
-  opens), an app component in one variant. Its
+  scale, a system component in every variant and state (open, in a frame of its own, where
+  its catalogue entry says it opens: `opensOf`), an app component in one variant. Its
   nodes are named for what they stand for, by one grammar (`boards/pick`), so a click on one
   **picks** it (a token, a group, a text style, a cell, a variant), and the right panel is the
   inspector of what is picked. A pick sent to the chat is a

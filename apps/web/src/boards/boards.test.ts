@@ -804,6 +804,28 @@ describe("the Library's boards", () => {
     expect(css).not.toContain('"example:Button"');
   });
 
+  it("lays a system component that takes its width out at its board's, and scales it once measured", () => {
+    const ruleOf = (css: string | undefined) =>
+      css?.split("\n").find((rule) => rule.includes('"example:Waterfall"'));
+    expect(ruleOf(overviewBoard(catalogue, defaultLookOf).css)).toBe(undefined);
+    const drawn = drawnSizes(
+      catalogue,
+      { "example:Waterfall": { height: 416, width: 440 } },
+      {}
+    );
+    expect(ruleOf(overviewBoard(catalogue, defaultLookOf, drawn).css)).toBe(
+      '[data-ed-node="example:Waterfall"] { transform: scale(0.2500); }'
+    );
+    // Measured at that scale, it is the size it was: it is not drawn again.
+    expect(
+      drawnSizes(
+        catalogue,
+        { "example:Waterfall": { height: 104, width: 110 } },
+        drawn
+      )
+    ).toBe(drawn);
+  });
+
   it("draws the Overview first and nothing for a component it does not have", () => {
     expect(
       libraryBoards(OVERVIEW, catalogue, defaultLookOf).boards

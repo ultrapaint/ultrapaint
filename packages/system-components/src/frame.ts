@@ -27,9 +27,9 @@ import {
 } from "./placement.ts";
 
 export interface ComponentFrame {
-  /** Where popups are portalled: the frame's body. */
+  /** Where popups are portalled: the frame's body, or the node of a board that is a frame of its own. */
   readonly container: HTMLElement | null;
-  /** The frame's host: an event from inside the frame has it on its path. */
+  /** What an event from inside the frame has on its path: the frame's host, or that same node. */
   readonly host: HTMLElement | null;
   /** The frame runs: the presentation, interact mode. */
   readonly interactive: boolean;
