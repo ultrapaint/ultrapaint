@@ -55,8 +55,11 @@ A node's `link` is one string (`@ultrapaint/shared/link`): a page file of the ca
 (`pricing.page.json`, what the editor writes, reaching the page at whatever route it serves), a URL
 (`/invoices/42`, the way to pass parameters), `back`, or another site. Renaming a page rewrites the
 links naming its file, and changing or removing its route rewrites links naming the old URL to name
-the file, in the same undo step. A link picked to a draft asks for a route first, filled in from its
-name. Deleting a page says how many links lead to it. Code written from a design turns a page-file
+the file, in the same undo step; a link that gives the route more than a page does, its parameters
+(`/invoices/42`), a query or a place, names the new route, as the addresses components hold do (ADR
+0015). Links are rewritten wherever a node has one, the layers an instance overrides and what a
+system component's look puts in it included. A link picked to a draft asks for a route first, filled
+in from its name. Deleting a page says how many links lead to it. Code written from a design turns a page-file
 link into the route the page serves.
 
 ## A node reference lasts as long as the node

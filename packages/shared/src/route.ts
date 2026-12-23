@@ -231,6 +231,54 @@ export const matchRoute = <T extends { readonly route?: string | undefined }>(
   return best ? { entry: best.entry, params: best.params } : null;
 };
 
+/** The path an address that is a URL of the canvas starts with; two slashes start another site's. */
+const ADDRESS_RE = /^\/(?![/\\])[^?#]*/;
+
+/** The path of an address, its query and its place left out; null for one that is no URL of the canvas. */
+export const pathOfAddress = (address: string): string | null => {
+  const match: RegExpExecArray | null = ADDRESS_RE.exec(address.trim());
+  return match?.[0] ?? null;
+};
+
+/**
+ * An address (`/invoices/42?tab=paid#total`) of a page at `from`, as it is once the page is at
+ * `to`: each parameter carried by its name, a catch-all's rest as the rest, all as it was written,
+ * the query and the place kept. Undefined for one that is no URL of the canvas, and when `to` takes
+ * a parameter `from` does not give.
+ */
+export const addressAt = (
+  address: string,
+  from: string,
+  to: string
+): string | undefined => {
+  const path = pathOfAddress(address);
+  if (path === null) {
+    return undefined;
+  }
+  const given = routeSegments(path);
+  const { catchAll, segments } = patternOf(from);
+  const parameters = new Map(
+    segments.flatMap((segment, at) =>
+      segment.startsWith(":") ? [[segment, given[at]] as const] : []
+    )
+  );
+  if (catchAll !== null) {
+    parameters.set("*", given.slice(segments.length).join("/"));
+  }
+  const filled: string[] = [];
+  for (const segment of routeSegments(to)) {
+    const value =
+      segment === "*" || segment.startsWith(":")
+        ? parameters.get(segment)
+        : segment;
+    if (value === undefined) {
+      return undefined;
+    }
+    filled.push(value);
+  }
+  return normaliseRoute(filled.join("/")) + address.trim().slice(path.length);
+};
+
 /** Whether a name can follow a page's `@`: lowercase letters, digits and dashes. */
 export const isSuffixName = (name: string): boolean =>
   SUFFIX_NAME_RE.test(name);

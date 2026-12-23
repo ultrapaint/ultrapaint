@@ -880,8 +880,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`componentTakesChildren`): a node inserted or dropped into an instance fills that slot. The
   application's file and part names for a component are `applicationFileOf` and
   `applicationNameOf`, which the Code tab and the starter application share.
-- **Address** (of an item): where the link of a list's item goes, its `href` (ADR 0015): a URL of the
-  canvas with its parameters, a place in the page (`#prices`) or another site, as a browser follows it.
+- **Address** (of an item, or of a component that is a link): where it leads, its `href` (ADR 0015): a
+  URL of the canvas with its parameters, a place in the page (`#prices`) or another site, as a browser
+  follows it.
+  One that leads to a page follows it when the page's URL changes (`addressAt`, `withAddresses`).
   A node's link is another thing: it names a page's file, and may go back (`describeAddress`,
   `describeLink`).
 - **Starter component**: a component of the starter application (`ultrapaint new --template

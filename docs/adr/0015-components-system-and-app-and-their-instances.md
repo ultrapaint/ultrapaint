@@ -80,9 +80,17 @@ component does not draw is kept and not shown.
 
 The link's field is the one a node's link has, but what it sets is an **address**, for the component
 draws a link of its own that a browser follows: `/pricing`, never the file a node's link names. A
-page whose route takes parameters is given them as it is picked, for `/invoices/:id` is no URL. The
-cost: a page given another URL leaves the items that led to it behind, and the field says that their
-page is not there. Rejected: a page's file in `href`, which would lead nowhere in the application.
+page whose route takes parameters is given them as it is picked, for `/invoices/:id` is no URL. A
+page given another URL takes the addresses that led to it along, in the same undo step: each becomes
+the new URL, its parameters carried by name, its query and its place kept (`addressAt`). They are
+found where the catalogue says a component has one, a prop of its own or its items', at every place
+an instance is given props, and in the project's components, an app component's tree and what a system
+component's look puts in it, which belong to every canvas, when no page of another canvas could be
+what they name. The cost: an address the new URL cannot be made of, for it
+asks for a parameter the old one did not give, stays as it is, as every one does when the page's URL
+is taken off, and the field says that its page is not there. Rejected: a page's file in `href`, which
+would lead nowhere in the application; the file kept beside the address, a second value to keep true
+that nothing drawn reads.
 
 A list prop that names items (a ToggleGroup's `value`, a Tree's `expanded`) is picked from their
 labels, one at a time where the component has `multiple` and it is off. Those that hold others are

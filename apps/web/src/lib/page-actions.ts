@@ -114,7 +114,7 @@ export const editPageUrl = async (page: Page): Promise<string | null> => {
     description:
       page.route === undefined
         ? "Its route in the presentation, and where a link leads to reach it. A page without one is a draft, which the presentation does not show."
-        : "Links to the page keep leading to it: those that named the old URL name the page itself afterwards. Leave it empty for no URL.",
+        : "Links to the page keep leading to it, a navigation menu's items too, unless the new URL asks for a parameter they do not have. Leave it empty for no URL: links still reach the page, a menu's items do not.",
     placeholder: "/settings/billing",
     title:
       page.route === undefined
