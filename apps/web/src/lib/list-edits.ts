@@ -10,17 +10,18 @@ import type {
   PropMeta,
 } from "@ultrapaint/contracts/catalogue";
 import {
+  type ItemKind,
+  isDetailed,
   itemNames,
+  kindOf,
+  labelOf,
   nameOf,
-  SEPARATOR,
   titleOf,
 } from "@ultrapaint/system-components/list-items";
 
 export type Props = Readonly<Record<string, JsonValue>>;
 /** The props an edit sets, worked out from those the instance has; none for an edit that changes nothing. */
 export type PropsChange = (props: Props) => Record<string, JsonValue>;
-
-export type ItemKind = "item" | "heading" | "separator";
 
 const LINE_RE = /\r?\n/;
 
@@ -47,38 +48,12 @@ export const listOf = (value: JsonValue): readonly JsonValue[] | null => {
   return Array.isArray(value) ? value : null;
 };
 
-export const labelOf = (item: JsonValue): string => {
-  const label =
-    typeof item === "object" && item !== null && "label" in item
-      ? item.label
-      : item;
-  return typeof label === "string" || typeof label === "number"
-    ? String(label)
-    : "";
-};
-
-export const kindOf = (item: JsonValue, form?: ListForm): ItemKind => {
-  const label = labelOf(item);
-  if (label === SEPARATOR && form?.parts?.includes("separator")) {
-    return "separator";
-  }
-  return titleOf(label) && form?.parts?.includes("heading")
-    ? "heading"
-    : "item";
-};
-
 /** A heading's label: the text and its colon, which may have been typed with it. */
 export const headingOf = (text: string) => `${titleOf(text) || text}:`;
 
 /** What an item's field shows: its label, a heading without the colon that makes it one. */
 export const shownLabel = (item: JsonValue, form?: ListForm) =>
   kindOf(item, form) === "heading" ? titleOf(labelOf(item)) : labelOf(item);
-
-/** An item that says more than its label. */
-const isDetailed = (
-  item: JsonValue
-): item is { readonly [key: string]: JsonValue } =>
-  typeof item === "object" && item !== null && !Array.isArray(item);
 
 const withLabel = (item: JsonValue, label: string): JsonValue =>
   isDetailed(item) ? { ...item, label } : label;
@@ -166,20 +141,6 @@ export const renamed =
 /** What an item says of a detail, or null where it says nothing. */
 export const detailOf = (item: JsonValue, detail: ItemDetail) =>
   isDetailed(item) ? (item[detail] ?? null) : null;
-
-/** What an item may say besides its label: nothing for a heading, a separator or one no section holds where only those do. */
-export const detailsOf = (
-  list: readonly JsonValue[],
-  at: number,
-  form: ListForm | undefined
-): readonly ItemDetail[] => {
-  const isIn = () =>
-    form?.detailsIn !== "sections" ||
-    list.slice(0, at).some((item) => kindOf(item, form) === "heading");
-  return kindOf(list[at] ?? "", form) === "item" && isIn()
-    ? (form?.details ?? [])
-    : [];
-};
 
 /**
  * An item that says something else of a detail, or nothing: with only its label left, it is that.
