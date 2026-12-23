@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { CanvasId, Json, RepoRelativePath } from "./base.ts";
-import { DesignNode } from "./document.ts";
+import { CanvasId, RepoRelativePath } from "./base.ts";
+import { DesignNode, UpdateOp } from "./document.ts";
 
 /**
  * A canvas owns one router, one surface and its own pages; a page of one canvas never navigates
@@ -127,14 +127,14 @@ export type FramePlace = typeof FramePlace.Type;
 
 /**
  * Pages and nodes of a canvas a gesture moved or sized together (ADR 0024): where it put each page's
- * frame, by the page's path, and the fields it set of each node, by its id.
+ * frame, by the page's path, and the fields it set of each node, at the breakpoint each lands at.
  */
 export const PlaceInput = Schema.Struct({
   canvas: CanvasId,
   frames: Schema.Record(Schema.String, FramePlace),
   /** What the undo menu calls it. */
   label: Schema.String,
-  nodes: Schema.Record(Schema.String, Schema.Record(Schema.String, Json)),
+  nodes: Schema.Array(UpdateOp),
 });
 export type PlaceInput = typeof PlaceInput.Type;
 

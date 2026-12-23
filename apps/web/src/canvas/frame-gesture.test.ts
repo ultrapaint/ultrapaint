@@ -410,6 +410,8 @@ describe("a frame gesture", () => {
       route: "/about",
     };
     const aboutAt = frameAt(2000, 0);
+    const { layout } = useEditor.getState();
+    const { setError } = useProject.getState();
 
     beforeEach(() => {
       useProject.setState({ pages: [home, about] });
@@ -418,6 +420,11 @@ describe("a frame gesture", () => {
         version: 1,
       });
       useCanvasPicks.setState({ ids: [home.id, about.id, NODE] });
+    });
+
+    afterEach(() => {
+      useEditor.setState({ layout });
+      useProject.setState({ setError });
     });
 
     /** Drags them by About's name, 50 to the right and 30 down. */
@@ -445,7 +452,7 @@ describe("a frame gesture", () => {
             [home.path]: { ...start, x: 50, y: 30 },
           },
           label: "Move",
-          nodes: { n1: { x: 150, y: 130 } },
+          nodes: [{ id: "n1", op: "update", set: { x: 150, y: 130 } }],
         },
       ]);
       // The node is held where it was put until its document has it.
@@ -477,7 +484,6 @@ describe("a frame gesture", () => {
     });
 
     it("draws them all where they are saved when the save is refused, told once", async () => {
-      const { setError } = useProject.getState();
       const told = vi.fn<(message: string | null) => void>();
       useProject.setState({ setError: told });
       fakeApi.respond("canvas.place", () =>
@@ -488,7 +494,6 @@ describe("a frame gesture", () => {
       await until(useEditor, (s) => s.held[NODE] === undefined);
       expect(drawn()).toEqual({ about: aboutAt, home: start, node: null });
       expect(told.mock.calls).toEqual([["The file changed"]]);
-      useProject.setState({ setError });
     });
 
     it("sends nothing when the drag ends where it began", async () => {

@@ -18,6 +18,8 @@ import type {
   CombineOperation,
   DesignNode,
   DocOp,
+  DocumentEdit,
+  UpdateOp,
 } from "@ultrapaint/contracts/document";
 import { detachedOf } from "@ultrapaint/design-document/app-components";
 import { isBorderSides } from "@ultrapaint/design-document/border";
@@ -904,21 +906,20 @@ const withDefaults = (
   );
 
 /**
- * The same operations for each node, one undo step for all of them. A field lands at the
+ * The same operations for each node, as edits of their documents. A field lands at the
  * breakpoint of the view it is edited in (ADR 0011), and what an edit works out from the node
  * (the rest of its border) is the node as drawn there; `asStored` is for the edits that name
  * their breakpoints themselves, which are worked out from the node as it is stored and sent as
  * they are.
  */
-const applyToEach = (
+const editsOfEach = (
   targets: readonly Selection[],
   /** The node as its frame draws it (as it is stored, with `asStored`), then as it is stored. */
   opsOf: (node: DesignNode, stored: DesignNode) => DocOp[],
-  label: string,
   asStored = false,
   /** What was selected when the edit was made, whose frame says the breakpoint. */
   selection = useEditor.getState().selection
-) => {
+): DocumentEdit[] => {
   const byDoc = new Map<string, DocOp[]>();
   const { canvas } = useEditor.getState();
   const { docs } = useDocuments.getState();
@@ -948,9 +949,20 @@ const applyToEach = (
     });
     byDoc.set(doc, [...(byDoc.get(doc) ?? []), ...landed(ops)]);
   }
-  const edits = [...byDoc].flatMap(([doc, ops]) =>
+  return [...byDoc].flatMap(([doc, ops]) =>
     ops.length > 0 ? [{ doc, ops }] : []
   );
+};
+
+/** The same operations for each node (`editsOfEach`), one undo step for all of them. */
+const applyToEach = (
+  targets: readonly Selection[],
+  opsOf: (node: DesignNode, stored: DesignNode) => DocOp[],
+  label: string,
+  asStored = false,
+  selection = useEditor.getState().selection
+) => {
+  const edits = editsOfEach(targets, opsOf, asStored, selection);
   return edits.length > 0 ? applyEdits(edits, label) : Promise.resolve(null);
 };
 
@@ -986,24 +998,35 @@ export const setField = <Write>(
   targets: readonly Selection[] = actedOn()
 ) => updateNodes(targets, field.write(value), field.label(value));
 
+/** Fields to set of a node, worked out from the node itself; none leaves it alone. */
+type SetOf = (node: DesignNode) => Record<string, JsonValue>;
+
+const updateWith =
+  (setOf: SetOf) =>
+  (node: DesignNode): DocOp[] => {
+    const set = setOf(node);
+    return Object.keys(set).length > 0
+      ? [{ id: node.id, op: "update", set }]
+      : [];
+  };
+
 /**
  * Sets fields of each of these nodes, worked out from the node itself. A node given nothing to
  * set is left alone.
  */
 export const updateNodesWith = (
   targets: readonly Selection[],
-  setOf: (node: DesignNode) => Record<string, JsonValue>,
+  setOf: SetOf,
   label = "Change"
-) =>
-  applyToEach(
-    targets,
-    (node) => {
-      const set = setOf(node);
-      return Object.keys(set).length > 0
-        ? [{ id: node.id, op: "update", set }]
-        : [];
-    },
-    label
+) => applyToEach(targets, updateWith(setOf), label);
+
+/** What `updateNodesWith` sends of nodes on the canvas, to be saved with its pages. */
+export const updatesOfNodes = (
+  targets: readonly Selection[],
+  setOf: SetOf
+): UpdateOp[] =>
+  editsOfEach(targets, updateWith(setOf)).flatMap(({ ops }) =>
+    ops.filter((op) => op.op === "update")
   );
 
 /**

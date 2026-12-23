@@ -901,15 +901,14 @@ export class DocumentService extends Context.Service<
         input: PlaceInput
       ) {
         const doc = canvasDocOf(input.canvas);
-        return yield* apply({ edits: [], label: input.label }, (step) =>
-          Effect.gen(function* () {
+        return yield* apply(
+          { edits: [], label: input.label },
+          Effect.fnUntraced(function* (step) {
             yield* pages.placeFramesIn(step.tx, input.canvas, input.frames);
             const { root: tree } = yield* step.get(doc);
-            const ops = Object.entries(input.nodes).flatMap(([id, set]) =>
-              // A canvas that cannot be read has its nodes refused, not left out.
-              tree === null || findNode(tree, id) !== null
-                ? [{ id, op: "update" as const, set }]
-                : []
+            // A canvas that cannot be read has its nodes refused, not left out.
+            const ops = input.nodes.filter(
+              ({ id }) => tree === null || findNode(tree, id) !== null
             );
             return ops.length > 0 ? [{ doc, ops }] : undefined;
           })

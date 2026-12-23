@@ -1,7 +1,7 @@
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { DesignNode, UpdateOp } from "@ultrapaint/contracts/document";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { slashCommands } from "@ultrapaint/contracts/tasks";
 import {
@@ -97,6 +97,13 @@ const headingSays = (text: string) =>
 /** Where a gesture puts a page's frame. */
 const placeAt = (x: number, y: number) =>
   ({ height: 640, preset: "custom", width: 480, x, y }) as const;
+
+/** What a gesture sets of a node on the canvas. */
+const setOf = (id: string, set: Record<string, JsonValue>): UpdateOp => ({
+  id,
+  op: "update",
+  set,
+});
 
 const VIEW = { height: 844, id: "w390", width: 390, x: 880, y: 0 };
 
@@ -713,10 +720,12 @@ describe("the editor's requests on a project", () => {
             [HOME]: placeAt(30, 40),
           },
           label: "Resize",
-          nodes: {
-            first: { height: 20, width: 300, x: 130, y: 940 },
-            second: { x: 330, y: 940 },
-          },
+          nodes: [
+            setOf("first", { height: 20, width: 300, x: 130, y: 940 }),
+            // Its width where a breakpoint sets it (ADR 0011).
+            { ...setOf("second", { width: 90 }), at: "md" },
+            setOf("second", { x: 330, y: 940 }),
+          ],
         });
         assert.deepStrictEqual(
           placed.changes.map((c) => c.doc),
@@ -736,7 +745,12 @@ describe("the editor's requests on a project", () => {
             x: 130,
             y: 940,
           },
-          { ...paragraph("second", "Second"), x: 330, y: 940 },
+          {
+            ...paragraph("second", "Second"),
+            at: { md: { width: 90 } },
+            x: 330,
+            y: 940,
+          },
         ]);
         assert.strictEqual((yield* client["edit.state"]()).undoLabel, "Resize");
 
@@ -778,7 +792,10 @@ describe("the editor's requests on a project", () => {
             [HOME]: placeAt(30, 40),
           },
           label: "Move",
-          nodes: { first: { x: 130, y: 940 }, second: { x: 330, y: 940 } },
+          nodes: [
+            setOf("first", { x: 130, y: 940 }),
+            setOf("second", { x: 330, y: 940 }),
+          ],
         });
         const after = yield* client["canvas.get"]({ canvas: "" });
         assert.deepStrictEqual(Object.keys(after.frames), [HOME]);
@@ -807,7 +824,7 @@ describe("the editor's requests on a project", () => {
           canvas: "",
           frames: { "gone.page.json": placeAt(0, 0) },
           label: "Move",
-          nodes: { gone: { x: 0, y: 0 } },
+          nodes: [setOf("gone", { x: 0, y: 0 })],
         });
         assert.deepStrictEqual(placed.changes, []);
         assert.strictEqual(yield* fs.readFileString(file), byHand);
@@ -828,7 +845,7 @@ describe("the editor's requests on a project", () => {
         const file = path.join(repo, "designs/canvas.json");
         const before = yield* fs.readFileString(file);
         const { undoLabel } = yield* client["edit.state"]();
-        const place = (nodes: Record<string, Record<string, JsonValue>>) =>
+        const place = (...nodes: readonly UpdateOp[]) =>
           client["canvas.place"]({
             canvas: "",
             frames: { [HOME]: placeAt(30, 40) },
@@ -837,30 +854,38 @@ describe("the editor's requests on a project", () => {
           });
         // The nodes: one given a width that is none, once the frames are written.
         const node = yield* Effect.flip(
-          place({ first: { x: 130 }, second: { width: "wide" } })
+          place(setOf("first", { x: 130 }), setOf("second", { width: "wide" }))
         );
         assert.strictEqual(node._tag, "BadRequest");
         assert.strictEqual(yield* fs.readFileString(file), before);
         // The frames: their file left half merged.
         const merging = `<<<<<<< ours\n${before}`;
         yield* fs.writeFileString(file, merging);
-        const frames = yield* Effect.flip(place({ first: { x: 130, y: 940 } }));
+        const frames = yield* Effect.flip(
+          place(setOf("first", { x: 130, y: 940 }))
+        );
         assert.strictEqual(frames._tag, "Conflict");
         assert.strictEqual(yield* fs.readFileString(file), merging);
         assert.strictEqual(
           (yield* client["edit.state"]()).undoLabel,
           undoLabel
         );
-        const nowhere = yield* Effect.flip(
-          client["canvas.place"]({
-            canvas: "nowhere",
-            frames: {},
-            label: "Move",
-            nodes: {},
-          })
-        );
-        assert.strictEqual(nowhere._tag, "NotFound");
       })
+  );
+
+  inProject("places nothing on a canvas that is not there", () =>
+    Effect.gen(function* () {
+      const { client } = yield* TestEnv;
+      const nowhere = yield* Effect.flip(
+        client["canvas.place"]({
+          canvas: "nowhere",
+          frames: {},
+          label: "Move",
+          nodes: [],
+        })
+      );
+      assert.strictEqual(nowhere._tag, "NotFound");
+    })
   );
 
   inProject("drops undo history when the file changed behind its back", () =>

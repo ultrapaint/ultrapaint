@@ -208,10 +208,11 @@ puts it back and does nothing else. A move or a size is said when it rests, whic
 document, yet a move or a size of both is one step of Undo and of Redo, sent as one request
 (`canvas.place`) that is saved whole or not at all. Two requests would be two steps, one of which
 could fail alone, and two steps joined afterwards would leave a moment in which half is saved. The
-request says each page's place and size and each node's changed fields, written over what is saved
-when it runs, so a node's text or a page's theme changed meanwhile is kept. A page or a node deleted
-meanwhile is left out and the rest is saved; any other edit of a node that is gone is refused. A
-save that is refused is told once, and pages and nodes are drawn where they are saved.
+request says each page's place and size and each node's changed fields, at the breakpoint each lands
+at (ADR 0011), written over what is saved when it runs, so a node's text or a page's theme changed
+meanwhile is kept. A page or a node deleted meanwhile is left out and the rest is saved; any other
+edit of a node that is gone is refused. A save that is refused is told once, and pages and nodes are
+drawn where they are saved. A gesture that ends where it began saves nothing.
 
 ui-sdk works out what a key does to a box (`createResize`), which page an arrow goes to when a link
 is made (ADR 0012), and says the announcements. The rest is ours:

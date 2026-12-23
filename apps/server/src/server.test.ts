@@ -764,7 +764,7 @@ describe("ids that would name a path somewhere else", () => {
         ["canvas.set", { canvas: "..", frames: {} }],
         [
           "canvas.place",
-          { canvas: "..", frames: {}, label: "Move", nodes: {} },
+          { canvas: "..", frames: {}, label: "Move", nodes: [] },
         ],
         ["comments.create", { ...commentOn("../x", HOME, "Out") }],
       ] as const) {

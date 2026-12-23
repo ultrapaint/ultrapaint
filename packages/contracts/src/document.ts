@@ -897,6 +897,19 @@ const BreakpointName = Schema.String.check(Schema.isMinLength(1));
 const DocRef = Schema.String;
 
 /**
+ * Sets fields of the node; `null` removes one. `id` and `children` are not fields, and `type`
+ * only turns a group, a row or a column into another of the three. With `at`, they are set from
+ * that breakpoint on (ADR 0011), in the node's `at`.
+ */
+export const UpdateOp = Schema.Struct({
+  at: Schema.optional(BreakpointName),
+  id: Schema.String,
+  op: Schema.Literal("update"),
+  set: Schema.Record(Schema.String, Json),
+});
+export type UpdateOp = typeof UpdateOp.Type;
+
+/**
  * One change to a document. `parent: null` is the top level of the canvas; in a page the
  * top level is the page node, named by its id. Indices count the parent's children as they are
  * before the operation, with the moved node itself left out. A node put into an instance that
@@ -918,17 +931,7 @@ export const DocOp = Schema.Union([
     op: Schema.Literal("move"),
     parent: Schema.NullOr(Schema.String),
   }),
-  /**
-   * Sets fields of the node; `null` removes one. `id` and `children` are not fields, and `type`
-   * only turns a group, a row or a column into another of the three. With `at`, they are set from
-   * that breakpoint on (ADR 0011), in the node's `at`.
-   */
-  Schema.Struct({
-    at: Schema.optional(BreakpointName),
-    id: Schema.String,
-    op: Schema.Literal("update"),
-    set: Schema.Record(Schema.String, Json),
-  }),
+  UpdateOp,
   /** Sets props of an instance; `null` removes one. With `at`, from that breakpoint on. */
   Schema.Struct({
     at: Schema.optional(BreakpointName),
