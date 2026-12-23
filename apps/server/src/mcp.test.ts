@@ -3512,13 +3512,15 @@ describe("the form components, through the tools", () => {
         "Combobox — size: md|sm|lg; props: label, items, value, placeholder, empty, open, disabled, invalid",
         "Autocomplete — size: md|sm|lg; props: label, items, value, placeholder, open, disabled, invalid",
         "Listbox — props: label, items, value, multiple, disabled",
+        "FileInput — variant: dropzone|button; props: label, prompt, button, value, accept, multiple, disabled, invalid",
+        "ColorPicker — size: md|sm|lg; props: label, value, alpha, swatches, open, disabled, invalid",
       ]) {
         assert.include(listed, line);
       }
     })
   );
 
-  inAProject("place a control to type or pick a value in", () =>
+  inAProject("place a control to type, pick or choose a value in", () =>
     Effect.gen(function* () {
       yield* pageAt("Booking", "/booking");
       const placed = [
@@ -3533,6 +3535,14 @@ describe("the form components, through the tools", () => {
         {
           component: "Listbox",
           props: { items: ["A", "B"], multiple: true, value: ["A", "B"] },
+        },
+        {
+          component: "FileInput",
+          props: { accept: "image/*", value: ["a.png"], variant: "button" },
+        },
+        {
+          component: "ColorPicker",
+          props: { open: true, swatches: ["#ff0000"], value: "#3b82f6" },
         },
       ];
       yield* tool("apply_operations", {
