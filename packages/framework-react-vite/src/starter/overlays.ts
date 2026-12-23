@@ -1,4 +1,4 @@
-import { CROSS_ICON, POPUP } from "./kit.ts";
+import { CROSS_ICON, POPUP, SEPARATOR } from "./kit.ts";
 
 /** A dialog's surface: centred on a wide screen, a sheet at the bottom of a narrow one. */
 const CENTRED =
@@ -306,7 +306,7 @@ const MENU = `import {
   MenuTrigger,
 } from "@ui-sdk/react/menu";
 import type * as React from "react";
-import { type Item, itemsOf } from "@/lib/items";
+import { everyItemOf, type Item, isSeparator } from "@/lib/items";
 import { overlayContainer } from "@/lib/overlay";
 
 /** A menu of actions, opened by its trigger: the children. An item \`-\` is a separator. */
@@ -334,20 +334,21 @@ function Menu({
         render={<div data-slot="menu-popup" />}
         sideOffset={6}
       >
-        {itemsOf(items).map(({ label }, at) =>
-          label === "-" ? (
+        {everyItemOf(items).map((item, at) =>
+          isSeparator(item) ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: separators have no other name.
-            <MenuSeparator className="-mx-1 my-1 h-px bg-border" data-slot="menu-separator" key={\`-\${at}\`} />
+            <MenuSeparator className="${SEPARATOR}" data-slot="menu-separator" key={at} />
           ) : (
             <MenuItem
               className="flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
               data-slot="menu-item"
-              key={label}
+              // biome-ignore lint/suspicious/noArrayIndexKey: two items may have the same label.
+              key={at}
               onSelect={() => {
-                onSelect?.(label);
+                onSelect?.(item.label);
               }}
             >
-              {label}
+              {item.label}
             </MenuItem>
           )
         )}

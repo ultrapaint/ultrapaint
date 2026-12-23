@@ -398,9 +398,12 @@ describe("its components", () => {
 
   it("read a list's items as the system components do: labels, labels with a picture, or one string", async () => {
     const root = written({ "items.ts": String(app["src/lib/items.ts"]) });
-    const { itemsOf, sectionsOf } = (await import(
+    const { everyItemOf, itemsOf, sectionsOf } = (await import(
       path.join(root, "items.ts")
-    )) as Record<"itemsOf" | "sectionsOf", (items: unknown) => unknown>;
+    )) as Record<
+      "everyItemOf" | "itemsOf" | "sectionsOf",
+      (items: unknown) => unknown
+    >;
     expect(
       itemsOf(["Profile", { image: "ada.png", label: "Ada" }, "", "-"])
     ).toEqual([
@@ -412,12 +415,17 @@ describe("its components", () => {
       { label: "Active" },
       { label: "Paused" },
     ]);
-    // A label counts once; the line between items as often as it is drawn.
-    expect(itemsOf("Edit, -, Copy, -, Edit")).toEqual([
+    // To pick from, a label counts once; a menu draws each, its separators too.
+    expect(itemsOf("Edit, Copy, Edit")).toEqual([
+      { label: "Edit" },
+      { label: "Copy" },
+    ]);
+    expect(everyItemOf("Edit, -, Copy, -, Edit")).toEqual([
       { label: "Edit" },
       { label: "-" },
       { label: "Copy" },
       { label: "-" },
+      { label: "Edit" },
     ]);
     expect(
       sectionsOf(["Home", "File:", { label: "New", shortcut: "⌘N" }, "Edit:"])
@@ -426,7 +434,8 @@ describe("its components", () => {
       { items: [{ label: "New", shortcut: "⌘N" }], label: "File" },
       { items: [], label: "Edit" },
     ]);
-    for (const name of ["menu", "radio-group", "select", "tabs"]) {
+    expect(ui("menu")).toContain("everyItemOf(items)");
+    for (const name of ["radio-group", "select", "tabs"]) {
       expect(ui(name)).toContain("itemsOf(items)");
       expect(ui(name)).toContain("items?: readonly Item[] | string;");
     }

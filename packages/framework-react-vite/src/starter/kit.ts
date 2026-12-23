@@ -52,6 +52,9 @@ export const LIST_POPUP = `${POPUP} max-h-(--available-height) w-max min-w-(--an
 export const LIST_ITEM =
   "relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pr-2 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
+/** A line between a list's items, from edge to edge of it. */
+export const SEPARATOR = "-mx-1 my-1 h-px bg-border";
+
 /** A field's label and the box a value is typed in, as the Input and the Textarea share them. */
 export const FIELD_LABEL =
   '<span className="font-medium text-foreground text-sm leading-tight" data-slot="field-label">';
