@@ -232,7 +232,9 @@ where the alignment spreads the children. A drag (`beginSpacingDrag`) snaps to t
 steps and the design system's named spacings (`spacing-gutter`), ⌘/Ctrl to the pixel, Shift for
 both sides of an axis. It draws live and saves one edit through the inspector's node actions, at
 the view's breakpoint, a step written as pixels and a named spacing as its token. The cost: a
-press on a padding band drags the spacing rather than the selection.
+press on a padding band drags the spacing rather than the selection. The bands are drawn with the
+Select tool alone: another tool's press beside an edge is its own, the page's in Interact mode.
+There an element has no corner and link handles either, which would be over the controls next to it.
 
 ## A colour field draws its palettes as swatches
 
