@@ -15,6 +15,7 @@ import { placementAt, placeOfDrop } from "../canvas/drag.ts";
 import { pastePoint } from "../canvas/items.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
+import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { nodeIn, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
@@ -170,7 +171,11 @@ const landMarkup = async ({ nodes, warnings }: HtmlConversion) => {
 /** Markup on the clipboard pasted as layers (ADR 0010). True when the paste was markup. */
 const pasteMarkup = (e: ClipboardEvent) => {
   const markup = e.clipboardData
-    ? markupOn(e.clipboardData, useDesignSystem.getState().designSystem)
+    ? markupOn(
+        e.clipboardData,
+        useDesignSystem.getState().designSystem,
+        useComponents.getState().catalogue
+      )
     : null;
   if (!markup) {
     return false;

@@ -295,7 +295,7 @@ const runsDrawn = (node: TextNode, scope: Scope): ReactNode[] =>
       : run.text;
   });
 
-/** What an app component's instance gives the root of its tree: its id, its marks, its box. */
+/** What an app component's instance gives the root of its tree: its id, its link, its box. */
 interface RootOverride {
   readonly attributes: Readonly<Record<string, unknown>>;
   readonly style: Style;
@@ -480,8 +480,8 @@ const lookPropsOf = (scope: Scope, node: InstanceNode) => {
     : node.props;
 };
 
-/** The marks every instance's element carries: its id, and what a look finds it by. */
-const marksOf = (scope: Scope, node: InstanceNode) => ({
+/** The marks a system component's element carries: its instance's id, and what a look finds it by. */
+const systemMarksOf = (scope: Scope, node: InstanceNode) => ({
   [scope.nodeAttribute]: node.id,
   [COMPONENT_ATTRIBUTE]: node.component,
   [VARIANT_ATTRIBUTE]: variantAttributeOf(lookPropsOf(scope, node)),
@@ -490,7 +490,7 @@ const marksOf = (scope: Scope, node: InstanceNode) => ({
 /**
  * An app component's instance (ADR 0015): its tree drawn in its place, with the instance's
  * property values, its choices' overrides and its children in their slots (`expandAppInstance`).
- * The root carries the instance's id, marks and box, so the instance is what is selected; the
+ * The root carries the instance's id and box, so the instance is what is selected; the
  * tree's layers are selected as the page's are, by the way to them (`shell/side`, ADR 0015), and
  * an app component drawn inside itself is refused.
  */
@@ -503,7 +503,8 @@ const AppView = ({
 }): ReactNode => {
   const scope = useContext(ScopeContext) as Scope;
   const file = scope.apps.get(node.component);
-  const marks = marksOf(scope, node);
+  // Not what a look finds a system component by: the name may be one's this replaced (ADR 0015).
+  const marks = { [scope.nodeAttribute]: node.id };
   if (!file) {
     return createElement(Missing, {
       ...marks,
@@ -546,7 +547,7 @@ const AppView = ({
   const { filled } = expanded;
   const tree = resolveAtBreakpoint(expanded.tree, scope.breakpoints, scope.at);
   if (editing) {
-    return createElement(IsolatedView, { file, filled, node, style, tree });
+    return createElement(IsolatedView, { file, filled, style, tree });
   }
   return createElement(
     ScopeContext.Provider,
@@ -581,13 +582,11 @@ const AppView = ({
 const IsolatedView = ({
   file,
   filled,
-  node,
   style,
   tree,
 }: {
   file: AppComponentFile;
   filled: ReadonlySet<string>;
-  node: InstanceNode;
   style: Style;
   tree: DesignNode;
 }): ReactNode => {
@@ -610,8 +609,6 @@ const IsolatedView = ({
       own: {
         attributes: {
           [NODE_ATTRIBUTE]: tree.id,
-          [COMPONENT_ATTRIBUTE]: node.component,
-          [VARIANT_ATTRIBUTE]: variantAttributeOf(node.props),
         },
         style: {
           ...own,
@@ -641,7 +638,7 @@ const SystemView = ({
   const scope = useContext(ScopeContext) as Scope;
   const View = SYSTEM_COMPONENT_VIEWS[node.component];
   const meta = systemComponentOf(node.component);
-  const marks = marksOf(scope, node);
+  const marks = systemMarksOf(scope, node);
   const entry = metaOf(scope.catalogue, node);
   if (!(View && meta && entry)) {
     return createElement(Missing, {

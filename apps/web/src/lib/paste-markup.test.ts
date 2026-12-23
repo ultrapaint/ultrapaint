@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
+import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import type { InstanceNode } from "@ultrapaint/contracts/document";
-import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
+import {
+  catalogueOf,
+  systemComponentOf,
+} from "@ultrapaint/system-components/catalogue";
 import { expect, it } from "vitest";
 import { markupOn } from "./paste-markup.ts";
 
@@ -26,13 +30,14 @@ const CONTROLS = `
   <nav><ul><li><button aria-haspopup="true">Products</button><ul><li><a href="/a" aria-current="page">Analytics</a></li></ul></li></ul></nav>`;
 
 /** The instances some markup pastes as. */
-const instances = (html: string) => {
+const instances = (html: string, apps: readonly AppComponentFile[] = []) => {
   const pasted = markupOn(
     {
       files: [],
       getData: (type: string) => (type === "text/plain" ? html.trim() : ""),
     } as unknown as DataTransfer,
-    null
+    null,
+    catalogueOf(apps)
   );
   return pasted?.kind === "layers"
     ? pasted.conversion.nodes.filter(
@@ -66,4 +71,19 @@ it("pastes what HTML names as a system component, with the props the catalogue g
       expect.arrayContaining(Object.keys(props ?? {}))
     );
   }
+});
+
+it("pastes no system component the project has one of its own in the place of", () => {
+  const slider: AppComponentFile = {
+    name: "Slider",
+    origin: "app",
+    properties: [],
+    slots: [],
+    tree: { children: [], id: "root", type: "row" },
+    version: 1,
+  };
+  const pasted = instances(`<input type="range"><input type="number">`, [
+    slider,
+  ]);
+  expect(pasted.map((node) => node.component)).toEqual(["NumberInput"]);
 });

@@ -441,7 +441,7 @@ describe("an app component (ADR 0015)", () => {
       { components: [promo] }
     );
     const drawn = at("promo");
-    expect(drawn?.getAttribute("data-ed-c")).toBe("Promo");
+    expect(drawn).not.toBeNull();
     expect(at("d-title")).toBeNull();
     expect(canvas.querySelector("[data-ed-app-node]")).toBeNull();
     const node = (id: string) => at(`promo/${id}`) as HTMLElement | null;
@@ -450,6 +450,24 @@ describe("an app component (ADR 0015)", () => {
     expect(node("d-go")?.textContent).toBe("Order");
     expect(node("d-none")?.textContent).toBe("Nothing");
   });
+
+  it.each([
+    ["placed", undefined],
+    ["edited in place", { instance: "mine" }],
+  ])(
+    "%s, has no look of the system component whose name it has",
+    async (_, isolate) => {
+      const { canvas } = await draw(
+        column([instance("mine", "Card", { from: APP_FROM })]),
+        {
+          components: [{ ...promo, name: "Card" }],
+          ...(isolate && { isolate }),
+        }
+      );
+      expect(canvas.textContent).toContain("Title");
+      expect(canvas.querySelector('[data-ed-c="Card"]')).toBeNull();
+    }
+  );
 
   it("lays a choice's overrides over its nodes, and puts the instance's children in its slots", async () => {
     const { at, canvas } = await draw(
