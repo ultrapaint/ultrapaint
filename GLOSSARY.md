@@ -1028,8 +1028,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   that are each a frame of their own (`frames`), and what is said
   in place of a page; the renderer is told it as a **drawing**, with the look's components. `useFrameDrawing` draws it once the frame is open, whenever it changes and in a frame
   opened anew; a page's, for the canvas and the presentation, is `pageRequest`'s: the page at the
-  frame's width, a node on the canvas at its own fixed width's breakpoint, at the size it is held at
-  while it is held.
+  frame's width, a node on the canvas at its own fixed width's breakpoint (`ownWidthOf`), or while
+  it is held at the size it is held at and that width's, its own's still where a breakpoint sets its width.
 - **A frame's host**: the element a frame's shadow root is on, the page's `<html>`; the editor
   places it, the core writes it (`frame-host`), its one writer. The editor says how the frame is
   **shown** (class, style, title, input, away, still). An event is **from a frame** when a host the core drew is on its

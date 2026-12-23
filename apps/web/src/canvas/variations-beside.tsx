@@ -40,9 +40,9 @@ import { tryAgain } from "../lib/ask-variations.ts";
 import { zoomToBoxes } from "../state/camera.ts";
 import { useComponents } from "../state/components.ts";
 import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
-import { canvasNodes, useDocuments } from "../state/documents.ts";
+import { canvasNodes, drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
-import { frameRefOf } from "../state/frame-ref.ts";
+import { frameRefOf, ownWidthOf } from "../state/frame-ref.ts";
 import {
   framesOnCanvas,
   nodeFrameLayout,
@@ -159,7 +159,7 @@ const VariationFrame = memo(
     onHeight: (frame: string, height: number) => void;
     /** It is a whole page, drawn at the page's width. */
     page: boolean;
-    /** The width of the page it is from, whose breakpoint it is drawn at. */
+    /** The width whose breakpoint it is drawn at: its page's, or the own one of a canvas's node. */
     pageWidth: number;
     shown: boolean;
     /** It is a part of its page, drawn at the thing's width there. */
@@ -621,10 +621,16 @@ export const VariationsBeside = ({
     open && !board ? s.rects[open.frame]?.[open.node] : undefined
   );
   const docs = useDocuments((s) => s.docs);
+  const canvas = useEditor((s) => s.canvas);
   const besidePage = board || !open ? null : open.frame;
   const at = useFrameBreakpoint(besidePage);
   const defaults = useFrameDefaults(besidePage);
   const components = useComponents((s) => s.components);
+  // Its frame is as wide as a breakpoint makes it; its own width says which breakpoint (ADR 0011).
+  const onCanvas =
+    besidePage !== null && frameRefOf(besidePage).kind === "node"
+      ? drawnRootOf(docs, canvas, besidePage)
+      : null;
   const docRoot = open ? rootOfDocument(docs, components, open.doc) : null;
   // By each variation's frame, which names its thing: two things' variations share ids.
   const [drawnHeights, setHeights] = useState<Record<string, number>>({});
@@ -707,7 +713,7 @@ export const VariationsBeside = ({
               key={variation.id}
               onHeight={onHeight}
               page={isPage}
-              pageWidth={page.width}
+              pageWidth={onCanvas ? ownWidthOf(onCanvas) : page.width}
               shown={variation.id === open.preview}
               sized={!whole}
               tree={

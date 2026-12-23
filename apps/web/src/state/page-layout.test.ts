@@ -125,7 +125,10 @@ describe("the frame of a node on the canvas (ADR 0011)", () => {
     expect(
       frameOfNode({ at: { md: { height: "hug" } }, height: 100, width: 900 })
     ).toMatchObject({ height: 64, width: 900 });
-    // As one with no size of its own is, an instance of a component too.
+  });
+
+  it("is measured where it has no size of its own, an instance of a component", () => {
+    useEditor.setState({ sizes: { [NOTE]: { height: 64, width: 900 } } });
     expect(frameOfNode({ component: "Card", type: "instance" })).toMatchObject({
       height: 64,
       width: 900,

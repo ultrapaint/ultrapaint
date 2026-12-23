@@ -1,12 +1,18 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
+import { addTokens } from "@ultrapaint/contracts/token-table";
+import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groundIsAt } from "../state/camera.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
+import { nodeFrameOf } from "../state/frame-ref.ts";
 import { useProject } from "../state/project.ts";
 import { useFramesInView } from "./camera.ts";
 
@@ -44,6 +50,8 @@ const Probe = () => {
   return <span>{[...shown].sort().join(",")}</span>;
 };
 
+const designSystem = useDesignSystem.getState();
+
 const container = document.createElement("div");
 const root = createRoot(container);
 
@@ -76,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.render(null));
   groundIsAt(null);
+  useDesignSystem.setState(designSystem, true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -111,6 +120,40 @@ describe("the frames in view", () => {
       expect(inViewNow().includes(FAR.id)).toBe(near);
     }
   );
+
+  it("follow the breakpoints: a node counts by the size it is drawn at", () => {
+    const doc = canvasDocOf("main");
+    // Above the screen and out of reach at its own 100 px, in it at the 3000 px `md` gives it.
+    const list = {
+      at: { md: { height: 3000 } },
+      children: [],
+      height: 100,
+      id: "list",
+      type: "column",
+      width: 900,
+      x: 0,
+      y: -2500,
+    };
+    const tree = { children: [list], id: "canvas-root", type: "group" };
+    act(() =>
+      useDocuments.setState({
+        docs: {
+          [doc]: { doc, hash: "c@0", root: tree as unknown as DesignNode },
+        },
+      })
+    );
+    frameGoesBy();
+    expect(inViewNow()).toContain(nodeFrameOf("list"));
+    act(() =>
+      useDesignSystem.setState({
+        designSystem: addTokens(emptyDesignSystem(), [
+          { name: "breakpoint-md", value: "1000px" },
+        ]),
+      })
+    );
+    frameGoesBy();
+    expect(inViewNow()).not.toContain(nodeFrameOf("list"));
+  });
 
   it("follow a pan at once", () => {
     act(() => useEditor.setState({ view: { x: -4800, y: 0, zoom: 1 } }));

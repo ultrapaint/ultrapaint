@@ -37,7 +37,12 @@ import { api } from "./connection.ts";
 import { currentBreakpoints, useThemes } from "./design-system.ts";
 import { canvasNodes, useDocuments } from "./documents.ts";
 import { type EditorState, pagesOfCanvas, useEditor } from "./editor.ts";
-import { frameRefOf, nodeFrameOf, viewFrameOf } from "./frame-ref.ts";
+import {
+  frameRefOf,
+  nodeFrameOf,
+  ownWidthOf,
+  viewFrameOf,
+} from "./frame-ref.ts";
 import { reportError } from "./project.ts";
 import { pickedIn } from "./selection.ts";
 import { follow } from "./server-data.ts";
@@ -55,13 +60,14 @@ export const nodeFrameLayout = (
   size: { height: number; width: number } | undefined,
   breakpoints: readonly Breakpoint[]
 ): Box => {
-  const at =
-    node.at !== undefined && typeof node.width === "number"
-      ? breakpointAt(breakpoints, node.width)
-      : null;
-  const { height, width } = at
-    ? resolveAtBreakpoint(node, breakpoints, at.name)
-    : node;
+  const { height, width } =
+    node.at === undefined
+      ? node
+      : resolveAtBreakpoint(
+          node,
+          breakpoints,
+          breakpointAt(breakpoints, ownWidthOf(node))?.name ?? null
+        );
   return {
     height: typeof height === "number" ? height : (size?.height ?? 40),
     width: typeof width === "number" ? width : (size?.width ?? 120),

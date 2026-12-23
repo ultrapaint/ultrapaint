@@ -15,6 +15,7 @@ import {
   sourceOf,
 } from "@ultrapaint/design-document/breakpoints";
 import { breakpointsFor } from "../state/design-system.ts";
+import { ownWidthOf } from "../state/frame-ref.ts";
 import { type HeldSize, withHeldSize } from "../state/node-sizing.ts";
 import type { RenderRequest } from "./editor-frame.ts";
 
@@ -39,8 +40,8 @@ interface PageDrawing {
   /** The page's tree, or the node on the canvas; null while there is none. */
   readonly root: DesignNode | null;
   /**
-   * The width it is drawn at: a page's frame's, the presentation's device's. A node on the canvas
-   * is as wide as it is held, or as its own fixed width; otherwise the smallest screen's.
+   * The width whose breakpoint it is drawn at: a page's frame's, the presentation's device's.
+   * None for a node on the canvas, whose own says it, or the one it is held at.
    */
   readonly width?: number | undefined;
 }
@@ -70,18 +71,18 @@ const sizedAt = (root: DesignNode, held: Partial<Box> | undefined) => {
 };
 
 /**
- * The width whose breakpoint a node on the canvas is drawn at: the one it is held at, or its own
- * fixed width. Where a breakpoint sets its width, sizing changes that one, so it stays at the
- * breakpoint its own width says.
+ * The width that says which breakpoint a node on the canvas is drawn at while it is held: the one
+ * it is held at. Where a breakpoint sets its width, sizing changes that one and not its own, so
+ * its own goes on saying it.
  */
-const nodeWidth = (
+const breakpointWidth = (
   root: DesignNode | null,
   held: Partial<Box> | undefined,
   breakpoints: readonly Breakpoint[]
 ): number => {
-  const own = typeof root?.width === "number" ? root.width : 0;
+  const own = root ? ownWidthOf(root) : 0;
   if (root === null || held?.width === undefined) {
-    return held?.width ?? own;
+    return own;
   }
   const name = breakpointAt(breakpoints, own)?.name ?? null;
   return sourceOf(root, "width", breakpoints, name) === null ? held.width : own;
@@ -91,7 +92,7 @@ const nodeWidth = (
 export const pageRequest = (page: PageDrawing): RenderRequest => {
   const { designSystem, root } = page;
   const breakpoints = breakpointsFor(designSystem);
-  const at = page.width ?? nodeWidth(root, page.held, breakpoints);
+  const at = page.width ?? breakpointWidth(root, page.held, breakpoints);
   const breakpoint = breakpointAt(breakpoints, at)?.name;
   let message = page.absent;
   if (message === undefined && page.problem !== undefined) {

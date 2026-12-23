@@ -23,7 +23,11 @@ import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useHeldSizes } from "../state/node-sizing.ts";
-import { applyLayout, layoutSaved } from "../state/page-layout.ts";
+import {
+  applyLayout,
+  layoutSaved,
+  pageCanvasFrames,
+} from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { select, selectedPageNow } from "../state/selection.ts";
 import { followServer } from "../state/server-data.ts";
@@ -496,7 +500,7 @@ describe("a frame gesture", () => {
       expect(told.mock.calls).toEqual([["The file changed"]]);
     });
 
-    it("holds a node at its place alone, so it is drawn at the size and breakpoint it was", () => {
+    it("holds a node at its place alone, its size left to its document", () => {
       beginFrameGesture(press(0, 0), about.id, "move");
       fire("pointermove", 50, 30);
       expect(drawn().node).toEqual({ x: 150, y: 130 });
@@ -789,6 +793,39 @@ describe("a frame gesture", () => {
       { at: "md", id: "n1", op: "update", set: { height: 280 } },
       { id: "n1", op: "update", set: { width: 910, x: 100, y: 100 } },
     ]);
+  });
+
+  it("frames a node sized across a breakpoint, once let go, as tall as it is drawn there", async () => {
+    const root = canvasDoc.root as unknown as { children: DesignNode[] };
+    const [text] = root.children;
+    const narrow = { ...text, at: { md: { height: 260 } }, width: 700 };
+    useDocuments.setState({
+      docs: {
+        [CANVAS]: {
+          ...canvasDoc,
+          root: { ...root, children: [narrow] } as unknown as DesignNode,
+        },
+      },
+    });
+    fakeApi.respond("documents.apply", (input) => {
+      const doc = useDocuments.getState().docs[CANVAS] as DocumentState;
+      const ops = (input as ApplyInput).edits[0]?.ops ?? [];
+      const { root: next } = applyOps(doc.root as DesignNode, ops, {
+        canvas: true,
+        next: () => "n",
+      });
+      return {
+        changes: [{ doc: CANVAS, hash: `${CANVAS}@1`, root: next }],
+        created: [],
+      };
+    });
+    beginFrameGesture(press(0, 0), NODE, "resize", "se");
+    fire("pointermove", 200, 0);
+    // The size the pointer gives it, while it is held.
+    expect(pageCanvasFrames()[NODE]).toMatchObject({ height: 40, width: 900 });
+    fire("pointerup", 200, 0);
+    await until(useEditor, (s) => s.held[NODE] === undefined);
+    expect(pageCanvasFrames()[NODE]).toMatchObject({ height: 260, width: 900 });
   });
 
   it("a node's resize cancelled sends no edit and draws it as its document has it", async () => {
