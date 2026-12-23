@@ -756,6 +756,33 @@ describe("a frame gesture", () => {
     ]);
   });
 
+  it("sizes a node from the size it is drawn at, to the size it is let go at", async () => {
+    // 40 tall of its own, 300 from `md` on, the width it is drawn at.
+    const root = canvasDoc.root as unknown as { children: DesignNode[] };
+    const [text] = root.children;
+    const tall = { ...text, at: { md: { height: 300 } }, width: 900 };
+    useDocuments.setState({
+      docs: {
+        [CANVAS]: {
+          ...canvasDoc,
+          root: { ...root, children: [tall] } as unknown as DesignNode,
+        },
+      },
+    });
+    beginFrameGesture(press(0, 0), NODE, "resize", "se");
+    fire("pointermove", 10, -20);
+    expect(useEditor.getState().held[NODE]).toMatchObject({
+      height: 280,
+      width: 910,
+    });
+    fire("pointerup", 10, -20);
+    await fakeApi.requested("documents.apply");
+    expect(edits()[0]?.edits[0]?.ops).toEqual([
+      { at: "md", id: "n1", op: "update", set: { height: 280 } },
+      { id: "n1", op: "update", set: { width: 910, x: 100, y: 100 } },
+    ]);
+  });
+
   it("a node's resize cancelled sends no edit and draws it as its document has it", async () => {
     beginFrameGesture(press(0, 0), NODE, "resize", "se");
     fire("pointermove", 30, 30);

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { ApplyInput, DesignNode } from "@ultrapaint/contracts/document";
 import type {
   FrameLayout,
   Page,
   PlaceInput,
 } from "@ultrapaint/contracts/pages";
+import { addTokens } from "@ultrapaint/contracts/token-table";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -13,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressWindowKey } from "../lib/keymap.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { layoutSaved } from "../state/page-layout.ts";
@@ -87,6 +90,7 @@ const place = (locked = false, extra: Partial<DesignNode> = {}) =>
   });
 
 const initial = {
+  designSystem: useDesignSystem.getState(),
   documents: useDocuments.getState(),
   editor: useEditor.getState(),
   grid: useCanvasGrid.getState(),
@@ -163,6 +167,7 @@ afterEach(async () => {
   await layoutSaved();
   useCanvasGrid.setState(initial.grid, true);
   useCanvasPicks.setState(initial.picks, true);
+  useDesignSystem.setState(initial.designSystem, true);
   useDocuments.setState(initial.documents, true);
   useEditor.setState(initial.editor, true);
   useProject.setState(initial.project, true);
@@ -351,6 +356,41 @@ describe("a corner of the box dragged (ADR 0024)", () => {
         { id: "note", op: "update", set: { width: 800, x: 100, y: 0 } },
       ],
     ]);
+  });
+
+  it("is around a node as it is drawn at its breakpoint, which keeps its share of it", async () => {
+    // 100 tall of its own, 300 from `md` on, the width it is drawn at.
+    act(() =>
+      place(false, { at: { md: { height: 300 } }, height: 100, width: 900 })
+    );
+    pick(home.id, NOTE);
+    expect(boxRect()).toEqual([0, 0, 1000, 1200]);
+    drag("bottom right", 0, -200);
+    expect(boxRect()).toEqual([0, 0, 1000, 1000]);
+    release();
+    await layoutSaved();
+    expect(places().map((p) => p.nodes)).toEqual([
+      [
+        { at: "md", id: "note", op: "update", set: { height: 250 } },
+        { id: "note", op: "update", set: { width: 900, x: 100, y: 750 } },
+      ],
+    ]);
+  });
+
+  it("follows the design system's breakpoints as they change", () => {
+    act(() =>
+      place(false, { at: { md: { height: 300 } }, height: 100, width: 900 })
+    );
+    pick(home.id, NOTE);
+    expect(boxRect()).toEqual([0, 0, 1000, 1200]);
+    act(() =>
+      useDesignSystem.setState({
+        designSystem: addTokens(emptyDesignSystem(), [
+          { name: "breakpoint-md", value: "1000px" },
+        ]),
+      })
+    );
+    expect(boxRect()).toEqual([0, 0, 1000, 1000]);
   });
 
   it("keeps the opposite corner where it is, at any zoom", () => {

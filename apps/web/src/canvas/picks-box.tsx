@@ -10,6 +10,7 @@ import { useShallow } from "zustand/react/shallow";
 import { kindColor } from "../lib/selection-kind.ts";
 import { sizeLabel } from "../lib/size-label.ts";
 import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
+import { useBreakpoints } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { framesOnCanvas } from "../state/page-layout.ts";
@@ -40,11 +41,12 @@ const Around = ({ picks }: { picks: readonly string[] }) => {
   const ref = useRef<HTMLDivElement>(null);
   useExactInv(ref);
   const docs = useDocuments((s) => s.docs);
+  const breakpoints = useBreakpoints();
   // While they are sized, those the gesture took: one locked meanwhile is sized with them.
   const sizing = useCanvasPicks((s) => s.sizing);
   const box = useEditor(
     useShallow((s) => {
-      const frames = framesOnCanvas(s, docs);
+      const frames = framesOnCanvas(s, docs, breakpoints);
       return unionOf(
         (sizing ?? unlockedPicks(picks)).flatMap((id) => frames[id] ?? [])
       );

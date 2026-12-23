@@ -96,7 +96,12 @@ option. Agents may name only the design system's breakpoints.
 A **view** is the same page drawn again beside its frame (`frames.<page>.views`), never a copy. A
 frame resolves the tree at its width (`resolveAtBreakpoint`) and the renderer draws inline styles,
 so the inspector and layers show the values the frame shows; container rules per document were
-rejected as more machinery for the same result. Once a page is drawn at more than one width
+rejected as more machinery for the same result. A node on the canvas is drawn at the breakpoint its
+own fixed width falls in, and its frame is as large as it is drawn there (`nodeFrameLayout`), a
+height or a width set at that breakpoint included: the outline, the corners, the box round what is
+picked, the snap lines and the marquee all read that frame. A width set at a breakpoint does not
+choose another one, or the width would choose the breakpoint that chooses the width. While a corner
+is dragged the size it is held at wins over the document's. Once a page is drawn at more than one width
 (`drawnAtWidths`), an edit lands at the breakpoint of the view it is made in; otherwise at the base,
 except a field the frame shows from an `at`, edited where it comes from. The code generator writes
 the breakpoints as Tailwind prefixes (`md:gap-6`, `max-md:flex-col`). A second page drawn for a

@@ -1,18 +1,22 @@
 import "../testing/fake-browser.ts";
 import { RequestError } from "@ultrapaint/client-runtime/connection";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
+import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { undoOrRedo } from "../lib/shortcuts.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { until } from "../testing/until.ts";
+import { useDocuments } from "./documents.ts";
 import { useEditor } from "./editor.ts";
-import { viewFrameOf } from "./frame-ref.ts";
+import { nodeFrameOf, viewFrameOf } from "./frame-ref.ts";
 import {
   addView,
   applyLayout,
   computeFrames,
   frameThemeIn,
   layoutSaved,
+  pageCanvasFrames,
   placePicked,
   removeView,
   setFrame,
@@ -74,6 +78,66 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("the frame of a node on the canvas (ADR 0011)", () => {
+  const documents = useDocuments.getState();
+  const CANVAS = canvasDocOf("main");
+  const NOTE = nodeFrameOf("note");
+
+  afterEach(() => {
+    useDocuments.setState(documents, true);
+  });
+
+  const frameOfNode = (node: object) => {
+    const root = {
+      children: [
+        { children: [], id: "note", type: "column", x: 10, y: 20, ...node },
+      ],
+      id: "canvas-root",
+      type: "group",
+    } as unknown as DesignNode;
+    useDocuments.setState({
+      docs: { [CANVAS]: { doc: CANVAS, hash: "c@0", root } },
+    });
+    return pageCanvasFrames()[NOTE];
+  };
+
+  // Tailwind's breakpoints: `md` from 768, `lg` from 1024.
+  it.each([
+    ["the height its breakpoint gives it", 900, { height: 300 }, 900, 300],
+    ["what holds from a smaller one", 1100, { height: 300 }, 1100, 300],
+    ["its own height below it", 700, { height: 300 }, 700, 100],
+    // Which breakpoint it is at, its own width says.
+    ["the width its breakpoint gives it", 900, { width: 1100 }, 1100, 100],
+  ] as const)("is as large as it is drawn: %s", (_what, width, md, w, h) => {
+    expect(
+      frameOfNode({
+        at: { lg: { gap: 4, height: undefined }, md },
+        height: 100,
+        width,
+      })
+    ).toEqual({ height: h, width: w, x: 10, y: 20 });
+  });
+
+  it("is measured where its breakpoint sizes it by its content", () => {
+    useEditor.setState({ sizes: { [NOTE]: { height: 64, width: 900 } } });
+    expect(
+      frameOfNode({ at: { md: { height: "hug" } }, height: 100, width: 900 })
+    ).toMatchObject({ height: 64, width: 900 });
+    // As one with no size of its own is, an instance of a component too.
+    expect(frameOfNode({ component: "Card", type: "instance" })).toMatchObject({
+      height: 64,
+      width: 900,
+    });
+  });
+
+  it("is the size a gesture holds it at", () => {
+    useEditor.setState({ held: { [NOTE]: { height: 250, width: 800 } } });
+    expect(
+      frameOfNode({ at: { md: { height: 300 } }, height: 100, width: 900 })
+    ).toEqual({ height: 250, width: 800, x: 10, y: 20 });
+  });
 });
 
 describe("computeFrames", () => {

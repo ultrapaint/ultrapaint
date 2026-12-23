@@ -362,7 +362,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   checked at counts the frame among its views (the server's `viewsOf`, ADR 0017). A page's **theme** is its own
   (`FrameLayout.theme`), else its canvas's (`defaults.theme`), and a view's its own else its
   page's (contracts' `frameThemeOf`), a page's or view's one the design system lacks drawn in its
-  default. The breakpoint a frame is at is the one its width falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`). A page's **family** is its base page with its
+  default. The breakpoint a frame is at is the one its width falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`),
+  whose frame is as large as the node is drawn there (`nodeFrameLayout`). A page's **family** is its base page with its
   **page states** (`orders@empty.page.json`), which are named after it and move and go with it
   (`familyOf`), and which only the editor's New state makes: an agent draws a state as a page of its
   own beside the page, named for the state ("Orders, empty", UP-233); the name after a page file's `@` is its **suffix** (shared's `suffixOf`). Another way to draw a page is one of its **variations**: a **page variant**
@@ -1027,7 +1028,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   that are each a frame of their own (`frames`), and what is said
   in place of a page; the renderer is told it as a **drawing**, with the look's components. `useFrameDrawing` draws it once the frame is open, whenever it changes and in a frame
   opened anew; a page's, for the canvas and the presentation, is `pageRequest`'s: the page at the
-  frame's width, a node on the canvas at the size it is held at.
+  frame's width, a node on the canvas at its own fixed width's breakpoint, at the size it is held at
+  while it is held.
 - **A frame's host**: the element a frame's shadow root is on, the page's `<html>`; the editor
   places it, the core writes it (`frame-host`), its one writer. The editor says how the frame is
   **shown** (class, style, title, input, away, still). An event is **from a frame** when a host the core drew is on its

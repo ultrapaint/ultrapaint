@@ -31,6 +31,7 @@ import {
   zoomAt,
   zoomNotches,
 } from "../state/camera.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePreferences } from "../state/preferences.ts";
@@ -558,6 +559,12 @@ export const useFramesInView = (screen: {
       }),
       useDocuments.subscribe((s, prev) => {
         if (s.docs !== prev.docs) {
+          soon();
+        }
+      }),
+      // Its breakpoints say how large a node on the canvas is drawn.
+      useDesignSystem.subscribe((s, prev) => {
+        if (s.designSystem !== prev.designSystem) {
           soon();
         }
       }),

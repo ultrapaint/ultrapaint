@@ -9,8 +9,10 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { RenderMode } from "@ultrapaint/contracts/preview";
 import {
+  type Breakpoint,
   breakpointAt,
   resolveAtBreakpoint,
+  sourceOf,
 } from "@ultrapaint/design-document/breakpoints";
 import { breakpointsFor } from "../state/design-system.ts";
 import { type HeldSize, withHeldSize } from "../state/node-sizing.ts";
@@ -67,15 +69,29 @@ const sizedAt = (root: DesignNode, held: Partial<Box> | undefined) => {
   return node;
 };
 
+/**
+ * The width whose breakpoint a node on the canvas is drawn at: the one it is held at, or its own
+ * fixed width. Where a breakpoint sets its width, sizing changes that one, so it stays at the
+ * breakpoint its own width says.
+ */
+const nodeWidth = (
+  root: DesignNode | null,
+  held: Partial<Box> | undefined,
+  breakpoints: readonly Breakpoint[]
+): number => {
+  const own = typeof root?.width === "number" ? root.width : 0;
+  if (root === null || held?.width === undefined) {
+    return held?.width ?? own;
+  }
+  const name = breakpointAt(breakpoints, own)?.name ?? null;
+  return sourceOf(root, "width", breakpoints, name) === null ? held.width : own;
+};
+
 /** What a page's frame is told to draw. */
 export const pageRequest = (page: PageDrawing): RenderRequest => {
   const { designSystem, root } = page;
-  const sized = root && sizedAt(root, page.held);
-  const at =
-    page.width ??
-    page.held?.width ??
-    (typeof root?.width === "number" ? root.width : 0);
   const breakpoints = breakpointsFor(designSystem);
+  const at = page.width ?? nodeWidth(root, page.held, breakpoints);
   const breakpoint = breakpointAt(breakpoints, at)?.name;
   let message = page.absent;
   if (message === undefined && page.problem !== undefined) {
@@ -89,9 +105,13 @@ export const pageRequest = (page: PageDrawing): RenderRequest => {
     ...(page.isolate && { isolate: page.isolate }),
     mode: page.mode,
     root:
-      sized &&
+      root &&
       withHeldSize(
-        resolveAtBreakpoint(sized, breakpoints, breakpoint ?? null),
+        // The size it is held at wins over the one a breakpoint sets.
+        sizedAt(
+          resolveAtBreakpoint(root, breakpoints, breakpoint ?? null),
+          page.held
+        ),
         page.heldSize
       ),
     ...(message !== undefined && { message }),

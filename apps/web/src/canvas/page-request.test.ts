@@ -119,6 +119,31 @@ describe("pageRequest", () => {
     ).toBe(request.root);
   });
 
+  it("draws a node at the size it is held at over the one a breakpoint gives it", () => {
+    const tall = {
+      ...node,
+      at: { sm: { gap: 8, height: 300 } },
+      width: 700,
+    } as unknown as DesignNode;
+    const held = { height: 200, width: 660, x: 5, y: 6 };
+    expect(
+      drawn({ held, mode: "fit", root: tall, width: undefined }).root
+    ).toMatchObject({ gap: 8, height: 200, width: 660 });
+  });
+
+  it("keeps a node whose width a breakpoint gives it at that breakpoint while it is held", () => {
+    // Sized, it is the width at `sm` that changes; its own, which says the breakpoint, stays.
+    const wide = {
+      ...node,
+      at: { md: { gap: 16 }, sm: { gap: 8, width: 760 } },
+      width: 700,
+    } as unknown as DesignNode;
+    const held = { height: 100, width: 900, x: 5, y: 6 };
+    expect(
+      drawn({ held, mode: "fit", root: wide, width: undefined }).root
+    ).toMatchObject({ gap: 8, width: 900 });
+  });
+
   it("draws a node held only where it was let go as its document has it", () => {
     const request = drawn({
       held: { x: 5, y: 6 },
