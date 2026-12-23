@@ -6,19 +6,29 @@ import {
   typeText,
 } from "@ultrapaint/contracts/catalogue";
 import type { InstanceNode } from "@ultrapaint/contracts/document";
+import { ChevronDown } from "lucide-react";
 import type * as React from "react";
 import { useContext, useRef } from "react";
 import { Input } from "@/components/ui/input";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
+import { CutText } from "../components/cut-text.tsx";
 import { NumberField } from "../components/number-field.tsx";
-import { OptionSelect } from "../components/ui/select.tsx";
+import { OptionSelect, selectTriggerClass } from "../components/ui/select.tsx";
 import {
-  type ListEdit,
+  chosenChange,
+  chosenOf,
   listChange,
   listOf,
   type Props,
@@ -109,17 +119,37 @@ export const ComponentProps = ({
         const propMeta = meta?.props.find((p) => p.name === name);
         const value: JsonValue = props[name] ?? null;
         const list = propMeta?.type.kind === "list" ? listOf(value) : null;
-        if (propMeta && list) {
+        const metas = meta?.props ?? [];
+        // Lists several instances have differently are not to be edited over.
+        if (list && mixed.has(name)) {
           return (
-            <ListControl
+            <Row fields={[`props.${name}`]} key={name} label={name}>
+              <span className="font-body-small text-muted-foreground">
+                {MIXED}
+              </span>
+            </Row>
+          );
+        }
+        if (list && propMeta?.names) {
+          return (
+            <Row fields={[`props.${name}`]} key={name} label={name}>
+              <ChosenControl
+                {...chosenOf(metas, name, props)}
+                name={name}
+                onPick={(choice) => change(chosenChange(metas, name, choice))}
+              />
+            </Row>
+          );
+        }
+        if (list) {
+          return (
+            <ListRows
+              fields={[`props.${name}`]}
+              form={propMeta?.form}
+              items={list}
               key={name}
-              list={list}
-              meta={propMeta}
-              mixed={mixed.has(name)}
-              name={name}
-              onEdit={(edit) =>
-                change(listChange(meta?.props ?? [], name, edit))
-              }
+              label={name}
+              onEdit={(edit) => change(listChange(metas, name, edit))}
             />
           );
         }
@@ -287,33 +317,44 @@ const TextControl = ({
   );
 };
 
-/** A list prop's items, a row each; those several instances have differently are not to be edited over. */
-const ListControl = ({
-  list,
-  meta,
-  mixed,
+/** The items a list prop names, picked from those the component has. */
+const ChosenControl = ({
+  alone,
+  choices,
+  chosen,
+  isChosen,
   name,
-  onEdit,
-}: {
-  list: readonly JsonValue[];
-  meta: PropMeta;
-  mixed: boolean;
+  onPick,
+}: ReturnType<typeof chosenOf> & {
   name: string;
-  onEdit: (edit: ListEdit) => void;
+  onPick: (choice: string) => void;
 }) => {
-  const fields = [`props.${name}`];
-  return mixed ? (
-    <Row fields={fields} label={name}>
-      <span className="font-body-small text-muted-foreground">{MIXED}</span>
-    </Row>
-  ) : (
-    <ListRows
-      fields={fields}
-      form={meta.form}
-      items={list}
-      label={name}
-      onEdit={onEdit}
-    />
+  const shown = chosen.join(", ") || "None";
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={`${name}: ${shown}`}
+        className={cn(selectTriggerClass, "w-full min-w-0")}
+        data-placeholder={chosen.length === 0 ? "" : undefined}
+        data-size="default"
+        disabled={choices.length === 0}
+      >
+        <CutText className="truncate">{shown}</CutText>
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+      </MenuTrigger>
+      <MenuContent align="start">
+        {choices.map((choice) => (
+          <MenuCheckboxItem
+            checked={isChosen(choice)}
+            closeOnSelect={alone}
+            key={choice}
+            onCheckedChange={() => onPick(choice)}
+          >
+            <CutText className="truncate">{choice}</CutText>
+          </MenuCheckboxItem>
+        ))}
+      </MenuContent>
+    </Menu>
   );
 };
 

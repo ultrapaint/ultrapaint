@@ -3,13 +3,14 @@ import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
 import { describe, expect, it } from "vitest";
 import {
   added,
-  choicesOf,
+  chosenChange,
+  chosenOf,
   detailed,
+  detailsOf,
   labelsIn,
   listChange,
   moved,
   type Props,
-  picked,
   removed,
   renamed,
   stepFrom,
@@ -287,46 +288,98 @@ describe("what an item says besides its label", () => {
   });
 });
 
-describe("what a value may name", () => {
-  it("is each item once, no heading or separator", () => {
+describe("a detail given to an item the list has moved since", () => {
+  it("is that item's, where it is now", () => {
     expect(
-      choicesOf(
-        ["File:", "Open", "-", "Close", "Open"],
-        metaOf("Command"),
-        "items"
-      )
-    ).toEqual(["Open", "Close"]);
+      edited("NavigationMenu", detailed(0, "href", "/docs", "Docs"), {
+        items: ["Home", "Docs"],
+      })
+    ).toEqual({ items: ["Home", { href: "/docs", label: "Docs" }] });
   });
 
-  it("is what holds others, a branch no item names too, for what is open", () => {
+  it("is no item's when it is gone", () => {
     expect(
-      choicesOf(
-        ["src/lib/format.ts", "src/index.ts", "package.json"],
-        metaOf("Tree"),
-        "branches"
-      )
-    ).toEqual(["src", "src/lib"]);
+      edited("NavigationMenu", detailed(0, "href", "/docs", "Docs"), {
+        items: ["Home"],
+      })
+    ).toEqual({});
   });
 });
 
-describe("a name picked for a value", () => {
-  it("is added to the others, or taken out when it was there", () => {
-    expect(picked(["Bold"], "Italic", { alone: false })).toEqual([
-      "Bold",
-      "Italic",
-    ]);
-    expect(picked(["Bold", "Italic"], "Bold", { alone: false })).toEqual([
-      "Italic",
-    ]);
+describe("what an item may say", () => {
+  const items = ["Help", "File:", "Open", "-"];
+  it.each([
+    { at: 0, component: "Menubar", says: [], what: "a word of the bar" },
+    { at: 2, component: "Menubar", says: ["shortcut"], what: "a menu's item" },
+    { at: 0, component: "Command", says: ["shortcut"], what: "any item" },
+    { at: 1, component: "Command", says: [], what: "a heading" },
+    { at: 3, component: "Command", says: [], what: "a separator" },
+  ])("is $says for $what of a $component", ({ at, component, says }) => {
+    expect(detailsOf(items, at, metaOf(component))).toEqual(says);
+  });
+});
+
+const propsOf = (component: string) =>
+  systemComponentOf(component)?.props ?? [];
+
+describe("what a value may name", () => {
+  it("is each item once, and one that is gone while it is named", () => {
+    const { choices } = chosenOf(propsOf("ToggleGroup"), "value", {
+      items: ["Bold", "Italic", "Bold"],
+      value: ["Underline"],
+    });
+    expect(choices).toEqual(["Bold", "Italic", "Underline"]);
   });
 
-  it("takes the place of the other where one is chosen at a time", () => {
-    expect(picked(["Bold"], "Italic", { alone: true })).toEqual(["Italic"]);
+  it("is what holds others, a branch no item names too, for what is open", () => {
+    const { choices } = chosenOf(propsOf("Tree"), "expanded", {
+      items: ["src/lib/format.ts", "src/index.ts", "package.json"],
+    });
+    expect(choices).toEqual(["src", "src/lib"]);
   });
+});
 
-  it("is a branch however its path is written", () => {
-    expect(
-      picked(["src/lib/"], "src/lib", { alone: false, inside: "/" })
-    ).toEqual([]);
-  });
+describe("an item picked for a value", () => {
+  it.each<{
+    component?: string;
+    does: string;
+    gives: string[];
+    name?: string;
+    pick: string;
+    props: Props;
+  }>([
+    {
+      does: "is added to the others",
+      gives: ["Bold", "Italic"],
+      pick: "Italic",
+      props: { multiple: true, value: ["Bold"] },
+    },
+    {
+      does: "is taken out when it was there",
+      gives: ["Italic"],
+      pick: "Bold",
+      props: { multiple: true, value: ["Bold", "Italic"] },
+    },
+    {
+      does: "takes the place of the other where one is chosen at a time",
+      gives: ["Italic"],
+      pick: "Italic",
+      props: { value: ["Bold"] },
+    },
+    {
+      component: "Tree",
+      does: "is a branch however its path is written",
+      gives: [],
+      name: "expanded",
+      pick: "src/lib",
+      props: { expanded: ["src/lib/"] },
+    },
+  ])(
+    "$does",
+    ({ component = "ToggleGroup", gives, name = "value", pick, props }) => {
+      expect(chosenChange(propsOf(component), name, pick)(props)).toEqual({
+        [name]: gives,
+      });
+    }
+  );
 });

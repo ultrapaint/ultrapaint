@@ -50,7 +50,16 @@ a Resizable has a slot for each of its two panels.
 A list prop, such as a Select's items, is a row for each item. Type in a row to rename it, press
 Enter for a new one below it, drag its grip or press ⌥↑ and ⌥↓ to move it, and remove it with the
 button at its end. Labels pasted from elsewhere, one a line or between commas, become an item each.
-What names an item, such as the selected option, follows it when it is renamed. In a Menubar, a
+What names an item, such as the selected option, follows it when it is renamed; the ones a ToggleGroup,
+a Listbox or an Accordion has on or open are picked from its items.
+
+**Details**, beside it, opens what else an item says, where the component shows any: where a
+NavigationMenu's or a Toolbar's link goes (a page, or an address you type), the keys of a command or a
+menu's item, the description of a step, of an event or of a section in an Accordion, when an event was, and when
+a Waterfall's span starts and how long it lasts. The button stays on the rows that say something. A link
+holds the page's URL: change that URL and the link needs picking again.
+
+In a Menubar, a
 NavigationMenu and a Command, **+** also adds a **heading**, which starts a menu, a panel or a group,
 and a **separator**, which a Menu and a Toolbar have too; in a NavigationMenu it ends the panel. In a
 Tree an item is its path: `src/lib/format.ts` makes the branches it goes through, and `drafts/` is an
@@ -61,8 +70,8 @@ their props give and never today's own: type one as `2027-01-14`, a month as `20
 language as `de-DE`, which also sets the first day of the week; `today` marks a day. A TokenInput's
 value is its text, an input token in it written `[@Ada Lovelace](person:ada)`: its label, its kind and what
 it stands for. An ImageCropper starts from the crop its `aspectRatio` gives (`1` is a square). A Waterfall's items are spans
-of time, `Checkout / Charge the card` inside `Checkout`; when each starts and how long it lasts, in
-milliseconds, is written by an agent (`{ label, start, duration }`), and `marks` are moments across the rows. A row in a dialog's footer, aligned
+of time, `Checkout / Charge the card` inside `Checkout`, each with its start and duration in
+milliseconds under **Details**, and `marks` are moments across the rows, each with its start. A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
 
 Each frame is a page of its own: a select opens inside it, a dialog's backdrop covers it alone,

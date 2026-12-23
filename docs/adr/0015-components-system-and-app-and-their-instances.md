@@ -69,6 +69,26 @@ a prop taken away there is the level below's again. Lists that differ between th
 together. Rejected: one field of labels between commas, which could not hold a label with a comma
 nor show what else an item says.
 
+What an item says besides its label is edited in a popover its row opens, a field for each thing its
+component draws and for no other: the catalogue lists them beside the prop (`details`), and a test
+draws every component with and without each. A NavigationMenu's and a Toolbar's items have a link, a
+Command's, a Menu's and a Menubar's their keys, a Stepper's a description, as the sections of an
+Accordion have, a Timeline's a time too, a Waterfall's their times. A Menubar's items have them in
+its menus alone (`detailsIn`): what comes before the first is a word of the bar. Emptied, a detail is
+taken away, and an item left with its label alone is that label again. What an agent wrote that the
+component does not draw is kept and not shown.
+
+The link's field is the one a node's link has, but what it sets is an **address**, for the component
+draws a link of its own that a browser follows: `/pricing`, never the file a node's link names. A
+page whose route takes parameters is given them as it is picked, for `/invoices/:id` is no URL. The
+cost: a page given another URL leaves the items that led to it behind, and the field says that their
+page is not there. Rejected: a page's file in `href`, which would lead nowhere in the application.
+
+A list prop that names items (a ToggleGroup's `value`, a Tree's `expanded`) is picked from their
+labels, one at a time where the component has `multiple` and it is off. Those that hold others are
+what a Tree or a Waterfall can have open (`names: "branches"`). A name no item has any more stays listed
+until it is taken out.
+
 A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src/lib`, in the order
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree

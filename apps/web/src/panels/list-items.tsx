@@ -5,9 +5,9 @@
  */
 import { announce } from "@ui-sdk/core";
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { ListForm } from "@ultrapaint/contracts/catalogue";
+import type { ItemDetail, ListForm } from "@ultrapaint/contracts/catalogue";
 import { SEPARATOR } from "@ultrapaint/system-components/list-items";
-import { GripVertical, Minus, Plus } from "lucide-react";
+import { GripVertical, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type FocusEvent,
@@ -20,6 +20,14 @@ import {
 } from "react";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   type LandingStore,
   landingClass,
@@ -37,9 +45,15 @@ import {
   VirtualRows,
 } from "@/components/ui/virtual-rows";
 import { cn } from "@/lib/cn";
+import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import { LinkField } from "../components/link-field.tsx";
+import { NumberField } from "../components/number-field.tsx";
 import {
   added,
+  detailed,
+  detailOf,
+  detailsOf,
   headingOf,
   type ItemKind,
   kindOf,
@@ -54,7 +68,12 @@ import {
   stepFrom,
 } from "../lib/list-edits.ts";
 import { isComposing } from "../state/send-key.ts";
-import { ReadOnlyFieldsContext, Row, useDraft } from "./inspector-fields.tsx";
+import {
+  ReadOnlyFieldsContext,
+  Row,
+  TextInput,
+  useDraft,
+} from "./inspector-fields.tsx";
 
 /** A field and the gap under it, the same between any two rows of the inspector. */
 const ROW = 30;
@@ -146,6 +165,8 @@ export const ListRows = ({
   if (keys !== made) {
     setMade(keys);
   }
+  /** The item whose details are open. */
+  const [opened, setOpened] = useDraft<string>();
   /** The row Tab reaches; the arrows go from it to the others. */
   const [current, setCurrent] = useState<string | null>(null);
   /** The item, or the new one's field, the focus is to go to. */
@@ -164,7 +185,7 @@ export const ListRows = ({
   const askedKey =
     asked?.at === NEW ? NEW : (keys.list[asked?.at ?? -1] ?? null);
   const list = useVirtualRows({
-    keep: () => [tabStop, askedKey],
+    keep: () => [tabStop, askedKey, opened],
     padding: PAD,
     rows,
   });
@@ -289,6 +310,8 @@ export const ListRows = ({
     const item = items[at] ?? "";
     const kind = kindOf(item, form);
     const name = `${label} ${at + 1}`;
+    const details = detailsOf(items, at, form);
+    const shown = shownLabel(item, form);
     return (
       <ItemRow
         actions={
@@ -302,10 +325,24 @@ export const ListRows = ({
             <Minus />
           </IconButton>
         }
+        details={
+          details.length > 0 ? (
+            <ItemDetails
+              details={details}
+              item={item}
+              onOpenChange={(open) => setOpened(open ? key : null)}
+              onSay={(detail, said) => edit(detailed(at, detail, said, shown))}
+              open={opened === key}
+              tab={tab}
+            />
+          ) : null
+        }
+        holdsDetails={details.some((detail) => detailOf(item, detail) !== null)}
         landings={landings}
         movable={!readOnly}
         onFocus={() => setCurrent(key)}
         onKeyDown={onKeyDown}
+        open={opened === key}
         rowKey={key}
       >
         {kind === "separator" ? (
@@ -322,7 +359,7 @@ export const ListRows = ({
             onAddAfter={() => startAt(at + 1)}
             onPaste={(labels) => edit(replaced(at, labels))}
             onRename={(text, was) => edit(renamed(at, text, was))}
-            shown={shownLabel(item, form)}
+            shown={shown}
             tab={tab}
           />
         )}
@@ -408,32 +445,176 @@ const AddItem = ({
   );
 };
 
-/** A row of the list: its field, what moves it in the gutter, and its actions, there once it is reached. */
+const DETAIL: Readonly<Record<ItemDetail, string>> = {
+  description: "Description",
+  duration: "Duration",
+  href: "Goes to",
+  shortcut: "Keys",
+  start: "Start",
+  time: "Time",
+};
+
+/** What one item says besides its label, each thing in the field the inspector has for its kind. */
+const DetailField = ({
+  detail,
+  onSay,
+  said,
+}: {
+  detail: ItemDetail;
+  onSay: (said: string | number | null) => void;
+  said: JsonValue;
+}) => {
+  const label = DETAIL[detail];
+  if (detail === "href") {
+    return (
+      <LinkField
+        address
+        link={typeof said === "string" ? said : undefined}
+        onChange={onSay}
+      />
+    );
+  }
+  if (detail === "start" || detail === "duration") {
+    return (
+      <NumberField
+        min={detail === "duration" ? 0 : undefined}
+        onCommit={(next) => onSay(next ?? null)}
+        optional
+        precision={0.000_001}
+        step={10}
+        suffix="ms"
+        title={label}
+        value={typeof said === "number" ? said : undefined}
+      />
+    );
+  }
+  return (
+    <TextInput
+      label={label}
+      multiline={detail === "description"}
+      onChange={(text) => onSay(text.trim() || null)}
+      value={
+        typeof said === "string" || typeof said === "number"
+          ? String(said)
+          : undefined
+      }
+    />
+  );
+};
+
+/** An item's details, in a popover beside the list drawn as the inspector's own rows. */
+const ItemDetails = ({
+  details,
+  item,
+  onOpenChange,
+  onSay,
+  open,
+  tab,
+}: {
+  details: readonly ItemDetail[];
+  item: JsonValue;
+  onOpenChange: (open: boolean) => void;
+  onSay: (detail: ItemDetail, said: string | number | null) => void;
+  open: boolean;
+  tab: boolean;
+}) => {
+  const [button, setButton] = useState<HTMLElement | null>(null);
+  return (
+    <Popover onOpenChange={onOpenChange} open={open}>
+      <PopoverTrigger
+        render={
+          <IconButton
+            className="text-muted-foreground"
+            ref={setButton}
+            size="icon-xs"
+            tabIndex={tab ? 0 : -1}
+            tooltip="Details"
+          />
+        }
+      >
+        <SlidersHorizontal />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        anchor={button?.closest<HTMLElement>("[data-row]") ?? undefined}
+        className="gap-2"
+        initialFocus="input, textarea"
+        side="left"
+      >
+        <PopoverHeader className="flex-row items-center justify-between gap-2">
+          <PopoverTitle className="min-w-0 font-heading-xsmall">
+            <CutText className="truncate">{shownLabel(item)}</CutText>
+          </PopoverTitle>
+          <PopoverClose
+            render={
+              <IconButton
+                className="-my-1 -mr-1 text-muted-foreground"
+                size="icon-sm"
+                tooltip="Close"
+              />
+            }
+          >
+            <X />
+          </PopoverClose>
+        </PopoverHeader>
+        <div className="flex min-w-0 flex-col gap-1">
+          {details.map((detail) => (
+            <Row
+              key={detail}
+              label={DETAIL[detail]}
+              top={detail === "description" || detail === "href"}
+            >
+              <DetailField
+                detail={detail}
+                onSay={(said) => onSay(detail, said)}
+                said={detailOf(item, detail)}
+              />
+            </Row>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+/**
+ * A row of the list: its field, what moves it in the gutter, and its actions, there once it is
+ * reached. What opens its details stays where it says any.
+ */
 const ItemRow = ({
   actions,
   children,
+  details,
+  holdsDetails = false,
   landings,
   movable = false,
   onFocus,
   onKeyDown,
+  open = false,
   rowKey,
 }: {
   actions?: ReactNode;
   children: ReactNode;
+  details?: ReactNode;
+  holdsDetails?: boolean;
   landings: LandingStore;
   movable?: boolean;
   onFocus: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>, key: string) => void;
+  /** Its details are open: it is reached while the pointer and the focus are in them. */
+  open?: boolean;
   rowKey: string;
 }) => {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const landing = useLandingOn(landings, rowKey);
-  const reached = pointed || focused;
+  const reached = pointed || focused || open;
+  const drawsDetails = Boolean(details) && (reached || holdsDetails);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: its field and buttons are the controls, whose keys come up here
     <div
       className="group/item relative -ml-3 flex h-7 items-center pl-3"
+      data-details={drawsDetails || undefined}
       data-reached={(reached && actions !== undefined) || undefined}
       data-row={rowKey}
       onBlur={(e: FocusEvent) =>
@@ -443,7 +624,12 @@ const ItemRow = ({
         setFocused(true);
         onFocus();
       }}
-      onKeyDown={(e) => onKeyDown(e, rowKey)}
+      onKeyDown={(e) => {
+        // A key pressed in the item's details, which are drawn elsewhere, comes up here too.
+        if (e.currentTarget.contains(e.target as Node)) {
+          onKeyDown(e, rowKey);
+        }
+      }}
       onPointerEnter={() => setPointed(true)}
       onPointerLeave={() => setPointed(false)}
       role="presentation"
@@ -461,11 +647,10 @@ const ItemRow = ({
         </Tooltip>
       ) : null}
       {children}
-      {reached && actions ? (
-        <div className="absolute inset-y-0 right-1 flex items-center">
-          {actions}
-        </div>
-      ) : null}
+      <div className="absolute inset-y-0 right-1 flex items-center">
+        {reached ? actions : null}
+        {drawsDetails ? details : null}
+      </div>
       {landing ? (
         <span
           className={cn(
@@ -477,6 +662,10 @@ const ItemRow = ({
     </div>
   );
 };
+
+/** What a field leaves at its end for the buttons drawn over it. */
+const actionsRoom =
+  "group-data-details/item:pr-7 group-data-reached/item:pr-7 group-data-details/item:group-data-reached/item:pr-13";
 
 const ItemField = ({
   kind,
@@ -507,10 +696,7 @@ const ItemField = ({
   return (
     <Input
       aria-label={label}
-      className={cn(
-        "group-data-reached/item:pr-7",
-        kind === "heading" && "font-control"
-      )}
+      className={cn(actionsRoom, kind === "heading" && "font-control")}
       data-item-field
       onBlur={keep}
       onChange={(e) =>

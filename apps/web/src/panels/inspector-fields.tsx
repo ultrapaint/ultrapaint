@@ -339,11 +339,14 @@ export const oneComponent = (
 };
 
 export const TextInput = ({
+  label,
   value,
   onChange,
   placeholder,
   multiline = false,
 }: {
+  /** What a screen reader calls it. */
+  label?: string;
   value: string | undefined;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -357,6 +360,7 @@ export const TextInput = ({
     setDraft(null);
   };
   const common = {
+    "aria-label": label,
     onBlur: commit,
     placeholder,
     value: draft ?? value ?? "",

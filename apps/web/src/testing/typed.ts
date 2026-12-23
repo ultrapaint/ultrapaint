@@ -2,9 +2,14 @@
  * Writes `text` in a field as the browser does when it is typed: past the setter React watches,
  * then the event that says so. The caller wraps it in `act`.
  */
-export const typed = (field: HTMLInputElement, text: string) => {
+export const typed = (
+  field: HTMLInputElement | HTMLTextAreaElement,
+  text: string
+) => {
   Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
+    field instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype,
     "value"
   )?.set?.call(field, text);
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));
