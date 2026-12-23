@@ -1221,6 +1221,29 @@ describe("the tools for pages", () => {
       })
   );
 
+  inAProject("takes a page's items along when it gives it another URL", () =>
+    Effect.gen(function* () {
+      yield* pageAt("Pricing", "/pricing");
+      yield* tool("apply_operations", {
+        ops: [
+          inserted({
+            component: "NavigationMenu",
+            from: "@ultrapaint/system",
+            props: { items: [{ href: "/pricing#teams", label: "Pricing" }] },
+            type: "instance",
+          }),
+        ],
+        route: "/home",
+      });
+      yield* tool("set_page_url", { route: "/pricing", url: "/plans" });
+      const read = JSON.stringify(
+        yield* tool("read_page", { full: true, route: "/home" })
+      );
+      assert.include(read, "/plans#teams");
+      assert.notInclude(read, "/pricing");
+    })
+  );
+
   inAProject(
     "starts pages from the templates it lists, and refuses one it does not",
     () =>

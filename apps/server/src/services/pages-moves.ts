@@ -5,9 +5,11 @@
  * - its file, which goes where it goes or away;
  * - its comments, renamed with it, carried to its new canvas, or taken away (ADR 0011);
  * - its frame and the URL it serves, likewise; the URL a canvas opens on follows its page;
- * - the links that name it by its file, in its canvas's pages, loose nodes and app components,
- *   renamed with it. A link never leaves its canvas: a page moved to another or gone leaves the
- *   links to it leading nowhere, as a link to a missing page always did;
+ * - the links that name it by its file, in its canvas's pages and loose nodes and in what the
+ *   project's components hold, renamed with it. A link never leaves its canvas: a page moved to another or gone leaves the
+ *   links to it leading nowhere, as a link to a missing page always did. An address a component
+ *   holds names a URL, which none of these moves changes: it follows the page when its URL does
+ *   (`rewriteLinks` as `setRoute` calls it);
  * - its link to the code and the design as it was implemented (ADR 0017), kept under its new id
  *   or taken away.
  *
@@ -25,6 +27,10 @@ import {
   COMPONENT_EXTENSION,
   COMPONENTS_DIR,
 } from "@ultrapaint/contracts/component-names";
+import type {
+  ComponentFile,
+  SystemComponentFile,
+} from "@ultrapaint/contracts/components";
 import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
 import {
   IMPLEMENTATION_FILE,
@@ -38,6 +44,10 @@ import type {
 } from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import {
+  isInstanceLayer,
+  layerIdOf,
+} from "@ultrapaint/design-document/instance-layers";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { asSet, hasRuns } from "@ultrapaint/design-document/text-runs";
 import {
@@ -45,7 +55,15 @@ import {
   childrenOf,
   idsOf,
 } from "@ultrapaint/design-document/tree";
-import { normaliseRoute } from "@ultrapaint/shared/route";
+import {
+  matchRoute,
+  normaliseRoute,
+  pathOfAddress,
+} from "@ultrapaint/shared/route";
+import {
+  withAddresses,
+  withStartAddresses,
+} from "@ultrapaint/system-components/addresses";
 import { Effect } from "effect";
 import type { CommentsService } from "./comments.ts";
 import {
@@ -75,20 +93,36 @@ interface Arrival {
   readonly path: string;
 }
 
-/** What a link becomes, or undefined to leave it. */
+/** What a link, or an address a component holds, becomes; undefined to leave it. */
 type LinkMap = (link: string) => string | undefined;
+
+/** What leads to a page and changes with it. */
+export interface Leads {
+  /** What a URL becomes: an address a component holds, or a link `links` leaves. */
+  readonly addresses?: LinkMap | undefined;
+  /** What a link that names the page becomes. */
+  readonly links: LinkMap;
+}
 
 /**
  * The operations that rewrite the links of a tree's nodes as `map` says, a text's runs' links
- * among them (ADR 0009).
+ * among them (ADR 0009), and those an instance gives the layers it draws (ADR 0015).
  */
 const linkOps = (root: DesignNode, map: LinkMap): DocOp[] => {
   const ops: DocOp[] = [];
-  const visit = (node: DesignNode) => {
-    const { link } = node as { readonly link?: unknown };
+  const relink = (id: string, link: unknown) => {
     const next = typeof link === "string" ? map(link) : undefined;
     if (next !== undefined && next !== link) {
-      ops.push({ id: node.id, op: "update", set: { link: next } });
+      ops.push({ id, op: "update", set: { link: next } });
+    }
+  };
+  const visit = (node: DesignNode) => {
+    relink(node.id, node.link);
+    // No operation reaches a layer of an instance whose own id reads as the way to one.
+    if (node.type === "instance" && !isInstanceLayer(node.id)) {
+      for (const [layer, over] of Object.entries(node.overrides ?? {})) {
+        relink(layerIdOf(node.id, layer), over.link);
+      }
     }
     if (hasRuns(node)) {
       const runs = node.runs.map((run) => {
@@ -111,16 +145,69 @@ const linkOps = (root: DesignNode, map: LinkMap): DocOp[] => {
   return ops;
 };
 
-/** The tree with its links rewritten as `map` says; null when none changed. */
+/**
+ * The tree with its links and its components' addresses rewritten as `leads` says, over the
+ * project's component files; the same tree when none changed.
+ */
 const relinked = (
   root: DesignNode,
-  map: LinkMap,
-  canvas: boolean
-): DesignNode | null => {
-  const ops = linkOps(root, map);
-  return ops.length === 0
-    ? null
-    : applyOps(root, ops, { canvas, next: makeIdGenerator(idsOf(root)) }).root;
+  { addresses, links }: Leads,
+  components: readonly ComponentFile[],
+  canvas = false
+): DesignNode => {
+  const ops = linkOps(root, (link) => links(link) ?? addresses?.(link));
+  const linked =
+    ops.length === 0
+      ? root
+      : applyOps(root, ops, { canvas, next: makeIdGenerator(idsOf(root)) })
+          .root;
+  return addresses ? withAddresses(linked, components, addresses) : linked;
+};
+
+/** A system component's look with the nodes it holds relinked; the same look when none changed. */
+const relinkedLook = (
+  look: SystemComponentFile,
+  leads: Leads,
+  components: readonly ComponentFile[]
+): SystemComponentFile => {
+  const { content, item } = look;
+  const slots = Object.entries(content ?? {}).map(([slot, nodes]) => {
+    const held = canvasRoot(nodes);
+    const next = relinked(held, leads, components, true);
+    return [slot, next === held ? nodes : childrenOf(next)] as const;
+  });
+  const tree = item && relinked(item.tree, leads, components);
+  if (
+    tree === item?.tree &&
+    slots.every(([slot, nodes]) => nodes === content?.[slot])
+  ) {
+    return look;
+  }
+  return {
+    ...look,
+    ...(content && { content: Object.fromEntries(slots) }),
+    ...(item && tree && { item: { ...item, tree } }),
+  };
+};
+
+/**
+ * A component's file with its trees relinked: an app component's, with the addresses its
+ * properties start as, or what a system component's look puts in its slots and its items.
+ */
+const relinkedComponent = (
+  component: ComponentFile,
+  leads: Leads,
+  components: readonly ComponentFile[]
+): ComponentFile => {
+  if (component.origin === "system") {
+    return relinkedLook(component, leads, components);
+  }
+  const tree = relinked(component.tree, leads, components);
+  const linked =
+    tree === component.tree ? component : withTree(component, tree);
+  return leads.addresses
+    ? withStartAddresses(linked, components, leads.addresses)
+    : linked;
 };
 
 export const makePageMoves = (
@@ -146,17 +233,18 @@ export const makePageMoves = (
     tx: EditTransaction,
     pages: readonly Page[],
     canvas: string,
-    map: LinkMap
+    leads: Leads,
+    components: readonly ComponentFile[]
   ) {
     for (const page of pages) {
       const text = yield* tx.read(page.file);
       const parsed = text === null ? null : yield* parseDocument(text);
       // A page that does not read keeps its links; the editor reports it when it is opened.
-      const next =
-        parsed !== null && "root" in parsed
-          ? relinked(parsed.root, map, false)
-          : null;
-      if (next) {
+      if (parsed === null || !("root" in parsed)) {
+        continue;
+      }
+      const next = relinked(parsed.root, leads, components);
+      if (next !== parsed.root) {
         yield* tx.write(page.file, pageText(next));
       }
     }
@@ -164,76 +252,88 @@ export const makePageMoves = (
       canvasIn(tx, canvas),
       (): CanvasLayout | null => null
     );
-    const loose = layout && relinked(canvasRoot(layout.nodes ?? []), map, true);
-    if (loose) {
+    const nodes = canvasRoot(layout?.nodes ?? []);
+    const loose = relinked(nodes, leads, components, true);
+    if (loose !== nodes) {
       yield* updateCanvas(tx, canvas, (current) => ({
         ...current,
         nodes: childrenOf(loose),
       }));
     }
     // A saved animation names its start page as a link does.
-    if (layout?.animations?.some((a) => map(a.start) !== undefined)) {
+    const { links } = leads;
+    if (layout?.animations?.some((a) => links(a.start) !== undefined)) {
       yield* updateCanvas(tx, canvas, (current) => ({
         ...current,
         animations: (current.animations ?? []).map((a) => ({
           ...a,
-          start: map(a.start) ?? a.start,
+          start: links(a.start) ?? a.start,
         })),
       }));
     }
   });
 
-  /** The links of the app components' trees rewritten, inside an action. */
-  const relinkComponents = Effect.fnUntraced(function* (
-    tx: EditTransaction,
-    map: LinkMap
-  ) {
+  /** The project's component files that read, inside an action. */
+  const componentsIn = Effect.fnUntraced(function* (tx: EditTransaction) {
     const dir = path.join(root, COMPONENTS_DIR);
     const names = yield* fs
       .readDirectory(dir)
       .pipe(Effect.orElseSucceed((): string[] => []));
+    const files: { component: ComponentFile; file: string }[] = [];
     for (const name of names.filter((n) => n.endsWith(COMPONENT_EXTENSION))) {
       const file = paths.relative(path.join(dir, name));
       const text = yield* tx.read(file);
       const read = text === null ? null : readComponentFile(text);
-      const app =
-        read && "component" in read && read.component.origin === "app"
-          ? read.component
-          : null;
-      const tree = app && relinked(app.tree, map, false);
-      if (app && tree) {
-        yield* tx.write(file, componentText(withTree(app, tree)));
+      if (read && "component" in read) {
+        files.push({ component: read.component, file });
       }
     }
+    return files;
   });
 
   /**
-   * Rewrites the links of a canvas, in its pages and its loose nodes, inside an action, and in
-   * the app components when no page of another canvas could be what a link names: a component is
-   * every canvas's. Read as the action has them: a rename has already moved its files.
+   * Rewrites the links of a canvas and the addresses its components hold, in its pages and its
+   * loose nodes, inside an action, and in the project's components, an app component's tree and
+   * what a system component's look puts in it, when no page of another canvas could be what one
+   * names: a component is every canvas's. Read as the action has them: a rename has
+   * already moved its files.
    */
   const rewriteLinks = Effect.fnUntraced(function* (
     tx: EditTransaction,
     canvas: string,
-    map: LinkMap
+    leads: Leads
   ) {
     const all = yield* list;
+    const files = yield* componentsIn(tx);
+    const components = files.map((f) => f.component);
     yield* relinkCanvas(
       tx,
       all.pages.filter((p) => p.canvas === canvas),
       canvas,
-      map
+      leads,
+      components
     );
     const elsewhere = all.pages.filter((p) => p.canvas !== canvas);
-    yield* relinkComponents(tx, (link) =>
-      elsewhere.some((p) =>
-        link.startsWith("/")
-          ? p.route === normaliseRoute(link)
-          : p.path === link
-      )
-        ? undefined
-        : map(link)
-    );
+    const shared: Leads = {
+      addresses: (address) => {
+        const at = pathOfAddress(address);
+        return at === null || matchRoute(elsewhere, at)
+          ? undefined
+          : leads.addresses?.(address);
+      },
+      links: (link) =>
+        elsewhere.some(
+          (p) => p.path === link || p.route === normaliseRoute(link)
+        )
+          ? undefined
+          : leads.links(link),
+    };
+    for (const { component, file } of files) {
+      const next = relinkedComponent(component, shared, components);
+      if (next !== component) {
+        yield* tx.write(file, componentText(next));
+      }
+    }
   });
 
   /**
@@ -372,7 +472,7 @@ export const makePageMoves = (
     }
     // Links name a page by its file: they follow it to its new one.
     if (renamed.size > 0) {
-      yield* rewriteLinks(tx, canvas, (link) => renamed.get(link));
+      yield* rewriteLinks(tx, canvas, { links: (link) => renamed.get(link) });
     }
     return before;
   });

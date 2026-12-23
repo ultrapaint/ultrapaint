@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressAt,
   basePathOf,
   isSuffixName,
   matchRoute,
   normaliseRoute,
   pageNameOf,
   pageRouteOf,
+  pathOfAddress,
   routeOf,
   routesOf,
   suffixedPathOf,
@@ -159,5 +161,64 @@ describe("matching a route", () => {
 
   it("answers with nothing when no page serves the route", () => {
     expect(matchRoute(entries, "/nowhere")).toBeNull();
+  });
+});
+
+describe("an address of a page whose URL changes", () => {
+  it("is the new URL, its query and place kept", () => {
+    expect(addressAt("/pricing", "/pricing", "/plans")).toBe("/plans");
+    expect(addressAt("/pricing#teams", "/pricing", "/plans")).toBe(
+      "/plans#teams"
+    );
+    expect(addressAt("/pricing?plan=pro#a?b", "/pricing", "/plans")).toBe(
+      "/plans?plan=pro#a?b"
+    );
+    expect(addressAt("/#prices", "/", "/home")).toBe("/home#prices");
+    expect(addressAt("/pricing/?plan=pro", "/pricing", "/")).toBe("/?plan=pro");
+  });
+
+  it("carries each parameter by its name, as it was written", () => {
+    expect(addressAt("/invoices/42", "/invoices/:id", "/bills/:id")).toBe(
+      "/bills/42"
+    );
+    expect(
+      addressAt(
+        "/acme/invoices/a%2Fb%20c",
+        "/:team/invoices/:id",
+        "/bills/:id/of/:team"
+      )
+    ).toBe("/bills/a%2Fb%20c/of/acme");
+    expect(addressAt("/invoices/42", "/invoices/:id", "/bills")).toBe("/bills");
+  });
+
+  it("carries what a catch-all took as the rest", () => {
+    expect(addressAt("/docs/start/install#npm", "/docs/*", "/help/*")).toBe(
+      "/help/start/install#npm"
+    );
+    expect(addressAt("/docs", "/docs/*", "/help/*")).toBe("/help");
+  });
+
+  it("is none when the new URL takes a parameter the old one did not give", () => {
+    expect(
+      addressAt("/invoices/42", "/invoices/:id", "/bills/:number")
+    ).toBeUndefined();
+    expect(addressAt("/pricing", "/pricing", "/plans/:plan")).toBeUndefined();
+    expect(addressAt("/docs/start", "/docs/:rest", "/help/*")).toBeUndefined();
+  });
+
+  it("is a URL of the canvas, not another site or a place in its own page", () => {
+    expect(pathOfAddress("/pricing?plan=pro#teams")).toBe("/pricing");
+    expect(pathOfAddress(" /pricing ")).toBe("/pricing");
+    for (const address of [
+      "https://example.com/pricing",
+      "//example.com/pricing",
+      "/\\example.com/pricing",
+      "#teams",
+      "?plan=pro",
+      "pricing.page.json",
+      "",
+    ]) {
+      expect(pathOfAddress(address)).toBeNull();
+    }
   });
 });

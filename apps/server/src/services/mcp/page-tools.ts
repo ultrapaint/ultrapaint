@@ -192,7 +192,7 @@ const RenamePage = Tool.make("rename_page", {
 
 const SetPageUrl = Tool.make("set_page_url", {
   description:
-    "Set the URL a page serves at, null for none; links to the old one break.",
+    "Set the URL a page serves at, null for none; links to it follow a new one.",
   failure: ToolFailure,
   parameters: Schema.Struct({
     /** Needed only when the URL is a page in more than one canvas. */

@@ -150,7 +150,7 @@ export class PagesService extends Context.Service<
       id: string,
       route: string
     ) => Effect.Effect<Canvas, PagesFailure>;
-    /** The URL the page serves from now on, or none. */
+    /** The URL the page serves from now on, or none; what led to it at the old one follows. */
     readonly setRoute: (
       id: string,
       route: string | null

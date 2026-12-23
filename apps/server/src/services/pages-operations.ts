@@ -23,16 +23,19 @@ import { serialiseDocument } from "@ultrapaint/design-document/format";
 import { PAGE_EXTENSION } from "@ultrapaint/design-document/tree";
 import { dirname, slugOf } from "@ultrapaint/shared/path";
 import {
+  addressAt,
   basePathOf,
   isSuffixName,
+  matchRoute,
   normaliseRoute,
   pageNameOf,
+  pathOfAddress,
   suffixedPathOf,
 } from "@ultrapaint/shared/route";
 import { Effect } from "effect";
 import type { CommentsService } from "./comments.ts";
 import type { Beside, NewPage } from "./pages.ts";
-import { makePageMoves } from "./pages-moves.ts";
+import { type Leads, makePageMoves } from "./pages-moves.ts";
 import { type PagesReading, pathsIn } from "./pages-reading.ts";
 import { copyVariationsFile } from "./variations-file.ts";
 
@@ -53,6 +56,53 @@ const goingWith = (pages: readonly Page[], asked: readonly Page[]) => {
   }
   return [...going.values()];
 };
+
+/**
+ * What an address becomes when `page`, of the canvas's pages as they are, goes from the URL `from`
+ * to `to`: the new URL's, for one that led to the page. Undefined for any other, and for one the
+ * new URL cannot be made of or that would lead to another page there.
+ */
+const addressesOf = (
+  pages: readonly Page[],
+  { canvas, path: pagePath }: Page,
+  from: string,
+  to: string
+) => {
+  const before = pages.filter((p) => p.canvas === canvas);
+  const after = before.map((p) =>
+    p.path === pagePath ? { ...p, route: to } : p
+  );
+  const leadsHere = (among: readonly Page[], address: string) => {
+    const at = pathOfAddress(address);
+    const led = at === null ? null : matchRoute(among, at);
+    return led?.entry.path === pagePath;
+  };
+  return (address: string) => {
+    const moved = leadsHere(before, address)
+      ? addressAt(address, from, to)
+      : undefined;
+    return moved !== undefined && leadsHere(after, moved) ? moved : undefined;
+  };
+};
+
+/**
+ * What leads to `page` once its URL goes from `from` to `to`, none for undefined. Links that named
+ * the old URL would lead nowhere: they name the page itself now, which no change of URL can break.
+ * What gives the URL more than a page does, its parameters, a query or a place, and the addresses
+ * components hold name the new one.
+ */
+const leadsTo = (
+  pages: readonly Page[],
+  page: Page,
+  from: string,
+  to: string | undefined
+): Leads => ({
+  addresses: to === undefined ? undefined : addressesOf(pages, page, from, to),
+  links: (link) =>
+    link.startsWith("/") && normaliseRoute(link) === from
+      ? page.path
+      : undefined,
+});
 
 /** The undo step's name: the page, or how many, and the drawings that went with them. */
 const deleteLabel = (asked: readonly Page[], gone: readonly Page[]) => {
@@ -265,10 +315,13 @@ export const makePageOperations = (
           route === null || route.trim() === ""
             ? undefined
             : yield* checkRoute(all, page.canvas, route, basePath);
-        const label =
-          all.pages.find((p) => p.canvas === page.canvas && p.path === basePath)
-            ?.name ?? page.name;
-        if (next === page.route) {
+        // A state is given its page's URL: the page is what serves one.
+        const served =
+          all.pages.find(
+            (p) => p.canvas === page.canvas && p.path === basePath
+          ) ?? page;
+        const label = served.name;
+        if (next === served.route) {
           return { abs, changed: false, page };
         }
         yield* tx.name(
@@ -280,14 +333,11 @@ export const makePageOperations = (
           const { [basePath]: _, ...rest } = routes;
           return next === undefined ? rest : { ...rest, [basePath]: next };
         });
-        // Links that named the old URL would lead nowhere: they name the page itself now,
-        // which no change of URL can break.
-        const old = page.route;
-        if (old !== undefined) {
-          yield* rewriteLinks(tx, page.canvas, (link) =>
-            link.startsWith("/") && normaliseRoute(link) === old
-              ? basePath
-              : undefined
+        if (served.route !== undefined) {
+          yield* rewriteLinks(
+            tx,
+            page.canvas,
+            leadsTo(all.pages, served, served.route, next)
           );
         }
         return { abs, changed: true, page };

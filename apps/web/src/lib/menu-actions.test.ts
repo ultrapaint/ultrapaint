@@ -66,6 +66,8 @@ vi.mock("@/components/ui/toast", async (original) => {
 
 /** What the dialogs answer: a name typed, a deletion confirmed. */
 const answers = vi.hoisted(() => ({
+  /** What the last one asked under its title. */
+  asked: undefined as string | undefined,
   confirm: true,
   prompt: "Typed" as string | null,
 }));
@@ -84,7 +86,10 @@ vi.mock("../components/component-picker.tsx", async (original) => ({
 vi.mock("../components/dialogs.tsx", async (original) => ({
   ...(await original<typeof import("../components/dialogs.tsx")>()),
   confirmDialog: () => Promise.resolve(answers.confirm),
-  promptDialog: () => Promise.resolve(answers.prompt),
+  promptDialog: ({ description }: { description?: string }) => {
+    answers.asked = description;
+    return Promise.resolve(answers.prompt);
+  },
 }));
 
 const HOME = "home.page.json";
@@ -689,6 +694,13 @@ describe("a page's menu", () => {
       { input: { id: HOME, route: "/start" }, method: "pages.setRoute" },
       { input: { ids: [HOME] }, method: "pages.delete" },
     ]);
+  });
+
+  it("says what follows a page whose URL changes, before it does", async () => {
+    answers.prompt = null;
+    await choose(homePage, { kind: "setUrl" });
+    expect(answers.asked).toContain("a navigation menu's items too");
+    expect(answers.asked).toContain("a menu's items do not");
   });
 
   it("deletes the page without asking: undo brings it back", async () => {
