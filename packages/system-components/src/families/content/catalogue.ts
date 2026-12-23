@@ -200,7 +200,8 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     variants: {},
   },
   {
-    category: "Data display",
+    boardWidth: 440,
+    category: "Display",
     description:
       "Spans of time on one axis, a row each: a trace, a page's requests. An item is `{ label, start, duration }` in milliseconds, with what a column beside its name says as `description`; one named under another (`Checkout / Charge`) is inside it. `value` is the selected one and `expanded` the open ones, by whole name; `marks` are moments across the rows (`{ label, start }`).",
     example: {
@@ -253,7 +254,7 @@ export const CONTENT: readonly SystemComponentMeta[] = [
       { label: "Bar", name: "waterfall-bar" },
     ],
     states: ["hover", "focus", "active", "open"],
-    takesWidth: 440,
+    takesWidth: true,
     variants: {},
   },
 ];

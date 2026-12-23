@@ -1,5 +1,5 @@
 /** What a look cannot say of sections that open, of a collapsible, of a progress bar, of a meter, of a
- * list of events and of a tree. */
+ * list of events, of a tree and of spans of time. */
 export const CONTENT_LAYOUT = `
   /* ---- Accordion, Collapsible: what opens grows from nothing to the height ui-sdk measures ---- */
   [data-system="accordion"], [data-system="collapsible"] { display: flex; flex-direction: column; min-width: 0; }
@@ -64,7 +64,7 @@ export const CONTENT_LAYOUT = `
   [data-slot="tree-indicator"] svg { width: 1rem; height: 1rem; }
 
   /* ---- Waterfall: a column of names, one of details where an item has one, and one of time ---- */
-  [data-system="waterfall"] { position: relative; display: grid; grid-template-columns: fit-content(45%) auto minmax(0, 1fr); min-width: 0; line-height: 1.25rem; }
+  [data-system="waterfall"] { position: relative; display: grid; grid-template-columns: fit-content(45%) fit-content(25%) minmax(0, 1fr); min-width: 0; line-height: 1.25rem; }
   :is([data-slot="waterfall-header-row"], [data-slot="waterfall-row"]) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; box-sizing: border-box; }
   [data-slot="waterfall-row"] { align-items: center; outline: 0; cursor: pointer; }
   [data-slot="waterfall-row"][hidden] { display: none !important; }
@@ -90,10 +90,11 @@ export const CONTENT_LAYOUT = `
   [data-slot="waterfall-tick"] { position: absolute; inset-block: 0; inset-inline-start: var(--waterfall-tick); display: flex; align-items: center; justify-content: center; width: 0; white-space: nowrap; }
   /* Four times side by side need this much room: with less, every other one is left out. */
   @container (max-width: 15rem) { [data-slot="waterfall-tick"]:nth-child(even) { display: none !important; } }
-  /* The marks lie over the whole height of the column of time, named under its times. */
-  [data-system="waterfall-time"] { display: block; height: auto; }
-  [data-system="waterfall-time"]:has([data-slot="waterfall-mark"]) { padding-bottom: 1.25rem; }
-  [data-system="waterfall-marks"] { position: absolute; inset: 1.75rem 0 0; grid-column: 3; pointer-events: none; }
+  /* The marks lie over the whole height of the column of time, named under its times. The heading takes
+     none of the other headings' padding, which would put its times beside the bars' own. */
+  [data-system="waterfall-time"] { display: block; height: auto; padding: 0 !important; }
+  [data-system="waterfall-time"]:has([data-slot="waterfall-mark"]) { padding-bottom: 1.25rem !important; }
+  [data-system="waterfall-marks"] { position: absolute; inset: 1.75rem 0 0; grid-area: 1 / 3 / auto / 4; pointer-events: none; }
   [data-slot="waterfall-mark"] { position: absolute; inset-block: 0; inset-inline-start: var(--waterfall-mark); display: flex; flex-direction: column; width: 0; white-space: nowrap; }
   [data-slot="waterfall-mark"]::after { flex: 1; border-inline-start: 1px dashed; content: ""; opacity: 0.5; }
   /* A mark's name starts at the first moment and ends at the last, so that none is cut at an edge. */
