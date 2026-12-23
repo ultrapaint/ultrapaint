@@ -4,17 +4,14 @@
  * no row here is left to the rules, which leave it out and say so. Pure, and reads the DOM it is
  * given.
  */
-import type { JsonValue } from "@ultrapaint/contracts/base";
+import {
+  type Control,
+  collapsed,
+  control,
+  type Props,
+  written,
+} from "./markup.ts";
 
-type Props = Readonly<Record<string, JsonValue | undefined>>;
-
-/** A system component that stands for a control, and what the control sets of it. */
-export interface Control {
-  readonly component: string;
-  readonly props: Readonly<Record<string, JsonValue>>;
-}
-
-const SPACE_RE = /\s+/g;
 /** The inputs a list of suggestions belongs to: those that take words. */
 const TYPED = new Set(["", "email", "search", "tel", "text", "url"]);
 /** What a browser shows of a colour input that says no colour. */
@@ -28,9 +25,6 @@ const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const TIME_RE = /^((?:[01]\d|2[0-3]):[0-5]\d)(:[0-5]\d)?(?:\.\d{1,3})?$/;
 const SECONDS_OF_A_MINUTE = 60;
 
-const attribute = (element: Element, name: string): string | undefined =>
-  element.getAttribute(name)?.trim() || undefined;
-
 const flag = (element: Element, name: string): true | undefined =>
   element.hasAttribute(name) || undefined;
 
@@ -39,9 +33,9 @@ const exact = (value: number) => Number(value.toPrecision(PRECISION));
 
 /** A number an attribute holds; undefined for none, and for `step="any"`. */
 const numberIn = (element: Element, name: string): number | undefined => {
-  const written = attribute(element, name);
-  const value = Number(written);
-  return written === undefined || !Number.isFinite(value) ? undefined : value;
+  const text = written(element, name);
+  const value = Number(text);
+  return text === undefined || !Number.isFinite(value) ? undefined : value;
 };
 
 /** Whether a control or an option is disabled: itself, or with the group it is in. */
@@ -56,8 +50,7 @@ const stepIn = (element: Element): number | undefined => {
 
 /** What an option shows: its label, else its words. */
 const shownBy = (option: Element) =>
-  attribute(option, "label") ??
-  (option.textContent ?? "").replace(SPACE_RE, " ").trim();
+  written(option, "label") ?? collapsed(option.textContent);
 
 /** The words of a list's options, each once, the disabled and the empty left out. */
 const wordsOf = (
@@ -74,7 +67,7 @@ const wordsOf = (
 
 /** What an input's datalist suggests; undefined when it names none the markup has. */
 const suggestionsOf = (input: Element): string[] | undefined => {
-  const id = attribute(input, "list");
+  const id = written(input, "list");
   const list =
     id === undefined
       ? undefined
@@ -86,7 +79,7 @@ const suggestionsOf = (input: Element): string[] | undefined => {
     wordsOf(
       list.querySelectorAll("option"),
       // What a suggestion fills in is its value, which its words only explain.
-      (option) => attribute(option, "value") ?? shownBy(option)
+      (option) => written(option, "value") ?? shownBy(option)
     )
   );
 };
@@ -102,7 +95,7 @@ const rangeOf = (input: Element) => {
     max,
     Math.max(min, numberIn(input, "value") ?? (min + max) / 2)
   );
-  if (attribute(input, "step")?.toLowerCase() === "any") {
+  if (written(input, "step")?.toLowerCase() === "any") {
     const step = exact((max - min) / ANY_STEPS);
     return { step: step || undefined, value: exact(value) };
   }
@@ -117,7 +110,7 @@ const rangeOf = (input: Element) => {
 };
 
 const dateIn = (input: Element, name: string): string | undefined => {
-  const [date, year, month, day] = attribute(input, name)?.match(DATE_RE) ?? [];
+  const [date, year, month, day] = written(input, name)?.match(DATE_RE) ?? [];
   // The last day of its month: the one before the first of the next.
   const last = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
   return Number(day) <= last ? date : undefined;
@@ -125,7 +118,7 @@ const dateIn = (input: Element, name: string): string | undefined => {
 
 /** A time in its minutes and its seconds, without the parts of one, which no field shows. */
 const timePartsIn = (input: Element, name: string) => {
-  const [, minutes, seconds] = attribute(input, name)?.match(TIME_RE) ?? [];
+  const [, minutes, seconds] = written(input, name)?.match(TIME_RE) ?? [];
   return { minutes, seconds };
 };
 
@@ -149,7 +142,7 @@ const INPUTS: Readonly<
     "ColorPicker",
     {
       swatches: suggestionsOf(input),
-      value: attribute(input, "value") ?? NO_COLOR,
+      value: written(input, "value") ?? NO_COLOR,
     },
   ],
   date: (input) => [
@@ -157,20 +150,20 @@ const INPUTS: Readonly<
     {
       max: dateIn(input, "max"),
       min: dateIn(input, "min"),
-      name: attribute(input, "name"),
+      name: written(input, "name"),
       value: dateIn(input, "value"),
     },
   ],
   file: (input) => [
     "FileInput",
-    { accept: attribute(input, "accept"), multiple: flag(input, "multiple") },
+    { accept: written(input, "accept"), multiple: flag(input, "multiple") },
   ],
   number: (input) => [
     "NumberInput",
     {
       max: numberIn(input, "max"),
       min: numberIn(input, "min"),
-      placeholder: attribute(input, "placeholder"),
+      placeholder: written(input, "placeholder"),
       step: stepIn(input),
       value: numberIn(input, "value"),
     },
@@ -178,7 +171,7 @@ const INPUTS: Readonly<
   // Its value is a secret, and stays out of the design.
   password: (input) => [
     "PasswordInput",
-    { placeholder: attribute(input, "placeholder") },
+    { placeholder: written(input, "placeholder") },
   ],
   range: (input) => [
     "Slider",
@@ -193,7 +186,7 @@ const INPUTS: Readonly<
     {
       max: timeIn(input, "max"),
       min: timeIn(input, "min"),
-      name: attribute(input, "name"),
+      name: written(input, "name"),
       seconds: showsSeconds(input),
       value: timeIn(input, "value"),
     },
@@ -244,7 +237,7 @@ const meterOf = (meter: Element) => {
 };
 
 const inputOf = (input: Element) => {
-  const type = attribute(input, "type")?.toLowerCase() ?? "";
+  const type = written(input, "type")?.toLowerCase() ?? "";
   if (Object.hasOwn(INPUTS, type)) {
     return INPUTS[type]?.(input);
   }
@@ -255,8 +248,8 @@ const inputOf = (input: Element) => {
       "Autocomplete",
       {
         items,
-        placeholder: attribute(input, "placeholder"),
-        value: attribute(input, "value"),
+        placeholder: written(input, "placeholder"),
+        value: written(input, "value"),
       },
     ] as const)
   );
@@ -291,7 +284,7 @@ export const controlOf = (element: Element): Control | null => {
     return null;
   }
   const [component, own] = found;
-  const props: Props = {
+  return control(component, {
     ...own,
     disabled:
       (isDisabled(element, "fieldset") && !MEASURES.has(component)) ||
@@ -300,13 +293,5 @@ export const controlOf = (element: Element): Control | null => {
       (element.getAttribute("aria-invalid") === "true" &&
         !NEVER_INVALID.has(component)) ||
       undefined,
-  };
-  return {
-    component,
-    props: Object.fromEntries(
-      Object.entries(props).filter(
-        (entry): entry is [string, JsonValue] => entry[1] !== undefined
-      )
-    ),
-  };
+  });
 };

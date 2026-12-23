@@ -26,7 +26,7 @@ import {
   settleRuns,
 } from "@ultrapaint/design-document/text-runs";
 import { alertDialogOf } from "./alert-dialog.ts";
-import { type Control, controlOf } from "./controls.ts";
+import { controlOf } from "./controls.ts";
 import { type Disclosure, disclosureOf } from "./disclosure.ts";
 import {
   type ElementStyle,
@@ -37,7 +37,7 @@ import {
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields, URL_RE } from "./fields.ts";
-import type { Drawn, Holder, Named } from "./markup.ts";
+import type { Control, Drawn, Holder, Named } from "./markup.ts";
 import { navigationOf } from "./navigation.ts";
 import { valuesOf } from "./values.ts";
 import { makeWarnings, type Warning, type WarningKind } from "./warnings.ts";
