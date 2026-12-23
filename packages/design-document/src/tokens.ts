@@ -23,6 +23,7 @@ import {
 } from "@ultrapaint/contracts/token-presets";
 import {
   allTokens,
+  DEFAULT_SPACING_BASE,
   lineHeightName,
   SPACING_BASE,
   spacingStepOf,
@@ -82,6 +83,10 @@ export const makeTokenResolver = (
     if (!values.has(blur.name)) {
       values.set(blur.name, blur.value);
     }
+  }
+  // So is a step of the spacing scale where a project has no design system yet.
+  if (!values.has(SPACING_BASE)) {
+    values.set(SPACING_BASE, DEFAULT_SPACING_BASE);
   }
   const variable = (name: string) => {
     const fallback = values.get(name);
