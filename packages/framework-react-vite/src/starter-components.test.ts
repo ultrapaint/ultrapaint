@@ -9,6 +9,7 @@ import {
   press,
   pressKey,
   settled,
+  typeIn,
 } from "@ultrapaint/system-components/testing/controls";
 import {
   act,
@@ -80,6 +81,28 @@ const withTrigger = (name: string) => (parts: Parts) => [
   "Content",
 ];
 
+/** The items of a command list and of a bar of menus, and of a site's navigation. */
+const COMMANDS = [
+  "File:",
+  { label: "New", shortcut: "⌘N" },
+  "-",
+  "Print",
+  "Edit:",
+  "Undo",
+  "-",
+  "Cut",
+  "-",
+  "Print",
+];
+const PAGES = [
+  "Products:",
+  { href: "/analytics", label: "Analytics" },
+  "Reports",
+  "-",
+  { href: "/pricing", label: "Pricing" },
+  "Docs",
+];
+
 /** What a press opens: where it is pressed, what opens, and what it is drawn with. */
 const PRESSED: readonly {
   readonly children: (parts: Parts) => ReactNode;
@@ -147,11 +170,26 @@ const PRESSED: readonly {
     pressed: "trigger",
     props: { description: "Description", title: "Title" },
   },
+  {
+    children: () => null,
+    name: "Menubar",
+    popup: "menubar-popup",
+    pressed: "menubar-trigger",
+    props: { items: COMMANDS },
+  },
+  {
+    children: () => null,
+    name: "NavigationMenu",
+    popup: "navigation-menu-popup",
+    pressed: "navigation-menu-trigger",
+    props: { items: PAGES },
+  },
 ] as const;
 
 /** What a component is drawn with where a label, two items and one of them picked draw too little. */
 const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Checkbox: { checked: true },
+  Command: { items: COMMANDS },
   Field: {
     description: "Description",
     error: "Error",
@@ -168,6 +206,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 /** The children of what draws a part from them, and is opened by no press. */
 const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
   HoverCard: withTrigger("HoverCardTrigger"),
+  TriggerMenu: () => null,
 };
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
@@ -176,7 +215,9 @@ const UNSTYLED = new Set([
   "color-picker-hidden-input",
   "combobox-item-text",
   "combobox-list",
+  "command-group",
   "drawer-viewport",
+  "navigation-menu-item",
   "number-input",
   "number-input-hidden-input",
   "otp-input",
@@ -188,18 +229,27 @@ const UNSTYLED = new Set([
   "slider-input",
   "slider-thumb-input",
 ]);
-/** The parts a component draws only for what the test below does not give it. */
+/**
+ * The parts a component draws only for what the test below does not give it: `Command/trigger` one
+ * of a component others always draw.
+ */
 const OPTIONAL = new Set([
+  "Command/trigger",
   "avatar-image",
   "button-spinner",
   "card-description",
   "card-footer",
   "card-header",
   "card-title",
+  "command-backdrop",
+  "command-dialog",
   "dialog-footer",
   "drawer-footer",
   "input-icon",
   "toast-description",
+  "trigger-menu-empty",
+  "trigger-menu-item",
+  "trigger-menu-popup",
 ]);
 
 describe("the starter's components", () => {
@@ -224,7 +274,14 @@ describe("the starter's components", () => {
       const drawn = [...document.querySelectorAll("[data-slot]")];
       const named = drawn.map((el) => el.getAttribute("data-slot") ?? "");
       expect(
-        slots.filter((slot) => !(named.includes(slot) || OPTIONAL.has(slot)))
+        slots.filter(
+          (slot) =>
+            !(
+              named.includes(slot) ||
+              OPTIONAL.has(slot) ||
+              OPTIONAL.has(`${name}/${slot}`)
+            )
+        )
       ).toEqual([]);
       // ui-sdk adds the form's own fields, hidden, under names of its own.
       const seen = drawn
@@ -472,6 +529,7 @@ describe("the starter's components", () => {
     { name: "OTPInput", slot: "otp-input-control" },
     { name: "Combobox", slot: "combobox-input" },
     { name: "Autocomplete", slot: "autocomplete-input" },
+    { name: "TriggerMenu", slot: "trigger-menu-input" },
   ])(
     "$name in a Field is named by its own label, or by the Field's",
     async ({ name, slot }) => {
@@ -614,5 +672,119 @@ describe("the starter's components", () => {
     );
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("Delete");
     expect(isOpen("menu-popup")).toBe(false);
+  });
+
+  /** What each element of a part says, in the order drawn. */
+  const words = (slot: string) =>
+    [...document.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)]
+      .filter((el) => !el.hidden)
+      .map((el) => el.textContent);
+
+  it("Menubar has a menu for each heading, and says what was picked in which", async () => {
+    const onSelect = vi.fn<(item: string, menu: string) => void>();
+    await draw("Menubar", { items: COMMANDS, onSelect }, () => null);
+    expect(words("menubar-trigger")).toEqual(["File", "Edit"]);
+    await press(
+      document.querySelectorAll('[data-slot="menubar-trigger"]')[1] ?? null
+    );
+    expect(words("menubar-item")).toEqual(["Undo", "Cut", "Print"]);
+    expect(words("menubar-separator")).toHaveLength(2);
+    await press(
+      document.querySelectorAll('[data-slot="menubar-item"]')[2] ?? null
+    );
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("Print", "Edit");
+    expect(isOpen("menubar-popup")).toBe(false);
+  });
+
+  it("Menubar starts with the menu its value names open", async () => {
+    await draw("Menubar", { items: COMMANDS, open: true, value: "Edit" });
+    expect(words("menubar-item")).toEqual(["Undo", "Cut", "Print"]);
+  });
+
+  it("NavigationMenu is links to pages and panels of them, the one it is on marked", async () => {
+    await draw("NavigationMenu", {
+      current: "Reports",
+      items: PAGES,
+      open: true,
+    });
+    expect(words("navigation-menu-trigger")).toEqual([
+      "Products",
+      "Pricing",
+      "Docs",
+    ]);
+    expect(words("navigation-menu-link")).toEqual(["Analytics", "Reports"]);
+    expect(
+      [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"))
+    ).toEqual(expect.arrayContaining(["/analytics", "/pricing"]));
+    expect(
+      [...document.querySelectorAll("[data-active]")].map((el) => [
+        el.textContent,
+        el.getAttribute("aria-current"),
+      ])
+    ).toEqual([
+      ["Products", null],
+      ["Reports", "page"],
+    ]);
+  });
+
+  it("Command finds a command as one types, runs it, and says when there is none", async () => {
+    const onSelect = vi.fn<(item: string) => void>();
+    await draw("Command", { items: COMMANDS, onSelect });
+    const input = part("command-input") as HTMLInputElement;
+    await typeIn(input, "und");
+    expect(words("command-item")).toEqual(["Undo"]);
+    await pressKey("Enter");
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("Undo");
+    await typeIn(input, "zz");
+    expect(words("command-item")).toEqual([]);
+    expect(words("command-empty")).toEqual(["No results"]);
+  });
+
+  it("Command in a dialog opens by a press on its trigger, and a command closes it as it runs", async () => {
+    const onSelect = vi.fn<(item: string) => void>();
+    await draw(
+      "Command",
+      { dialog: true, items: COMMANDS, onSelect },
+      withTrigger("CommandTrigger")
+    );
+    expect(isOpen("command-dialog")).toBe(false);
+    await press(part("trigger"));
+    expect(isOpen("command-dialog")).toBe(true);
+    expect(part("command-backdrop")).not.toBeNull();
+    expect(document.activeElement).toBe(part("command-input"));
+    await press(document.querySelector('[data-slot="command-item"]'));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("New");
+    expect(isOpen("command-dialog")).toBe(false);
+    expect(document.activeElement).toBe(part("trigger"));
+  });
+
+  // Its list opens only for what a person types: a browser's own input event, which no test makes.
+  it("TriggerMenu is a text field that says what it holds", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw(
+      "TriggerMenu",
+      { items: ["Ada", "Grace"], onValueChange, open: true, value: "Hi" },
+      () => null
+    );
+    const input = part("trigger-menu-input") as HTMLTextAreaElement;
+    expect(input.value).toBe("Hi");
+    await typeIn(input, "!");
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("Hi!");
+    expect(part("trigger-menu-popup")).toBeNull();
+  });
+
+  it("TriggerMenu in a Field is described and disabled by it", async () => {
+    const View = (await partsOf("TriggerMenu")).TriggerMenu ?? "i";
+    await draw(
+      "Field",
+      { description: "Seen by all.", disabled: true, label: "Comment" },
+      () => createElement(View, {})
+    );
+    const input = part("trigger-menu-input") as HTMLTextAreaElement;
+    expect(
+      document.getElementById(input.getAttribute("aria-describedby") ?? "")
+        ?.textContent
+    ).toBe("Seen by all.");
+    expect(input.disabled).toBe(true);
   });
 });

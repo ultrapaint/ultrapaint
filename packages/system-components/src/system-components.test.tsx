@@ -42,6 +42,11 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 /** The parts only a browser draws: a picture once it is loaded. */
 const LOADED = new Set(["avatar-image"]);
 
+/** The props its other half of the parts are drawn with: a Command's dialog. */
+const DRAWN_ALSO_WITH: Readonly<Record<string, Record<string, unknown>>> = {
+  Command: { dialog: true },
+};
+
 describe("every system component", () => {
   it.each(SYSTEM_COMPONENTS)("draws each of $name's parts", (meta) => {
     const View = SYSTEM_COMPONENT_VIEWS[meta.name] as (
@@ -58,6 +63,7 @@ describe("every system component", () => {
         <View
           {...meta.example}
           {...DRAWN_WITH[meta.name]}
+          {...(filled && DRAWN_ALSO_WITH[meta.name])}
           open
           slots={Object.fromEntries(slots.map((s) => [s.name, s.label]))}
         >

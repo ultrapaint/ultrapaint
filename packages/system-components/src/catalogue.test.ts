@@ -112,6 +112,14 @@ describe("the catalogue", () => {
     },
     { file: "drawer", name: "Drawer", props: { side: "right" } },
     { file: "hover-card", name: "HoverCard", props: { side: "top" } },
+    { file: "command", name: "Command", props: { dialog: true } },
+    { file: "menubar", name: "Menubar", props: { value: "File" } },
+    {
+      file: "navigation-menu",
+      name: "NavigationMenu",
+      props: { current: "Docs" },
+    },
+    { file: "trigger-menu", name: "TriggerMenu", props: { char: "/" } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

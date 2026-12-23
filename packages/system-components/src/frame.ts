@@ -9,6 +9,7 @@
  * a system component starts from what the design says and its behaviour is ui-sdk's, kept to its own
  * frame: a press, a focus or an Escape from another frame or from the editor closes nothing.
  */
+import { textFieldAdapter } from "@ui-sdk/react/trigger-menu";
 import {
   createContext,
   createElement,
@@ -131,13 +132,47 @@ const boundaryOf = (host: HTMLElement | null) => {
   return { boundary, zoom };
 };
 
-/** Where a popup beside its trigger goes in its frame, and the refs of the two it is worked out from. */
+/** What a popup is placed beside: an element, or a place that only says where it is. */
+export type Anchor = Pick<Element, "getBoundingClientRect">;
+
+/**
+ * Where a character of a text field is on the screen. ui-sdk measures it in the field's own pixels
+ * where the browser cannot say, and the camera scales those with the frame.
+ */
+export const characterIn = (
+  field: HTMLTextAreaElement | null,
+  offset: number
+): DOMRect => {
+  if (!field) {
+    return new DOMRect();
+  }
+  const at = textFieldAdapter(field).rectAt(offset);
+  const box = field.getBoundingClientRect();
+  if (!at?.height) {
+    // Nothing to measure: beside the field itself.
+    return box;
+  }
+  const zoom =
+    "createValueRange" in field ? 1 : box.width / (field.offsetWidth || 1) || 1;
+  return new DOMRect(
+    box.x + (at.x - box.x) * zoom,
+    box.y + (at.y - box.y) * zoom,
+    0,
+    at.height * zoom
+  );
+};
+
+/**
+ * Where a popup beside its trigger goes in its frame, and the refs of the two it is worked out
+ * from; `anchor` is what it is beside when that is not the trigger itself.
+ */
 export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
   align,
+  anchor,
   anyAxis = false,
   offset,
   side,
-}: AskedPlacement) => {
+}: AskedPlacement & { readonly anchor?: Anchor | undefined }) => {
   const { host } = useComponentFrame();
   const popup = useRef<HTMLDivElement>(null);
   // ui-sdk types a trigger a button, and ours are the spans it renders as well; a list's is its field.
@@ -153,7 +188,8 @@ export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
   // when its trigger, its content or the frame changes. The side and the edge are settled then.
   const boundary = useCallback(() => {
     const { boundary: box, zoom } = boundaryOf(host);
-    if (popup.current && trigger.current) {
+    const beside = anchor ?? trigger.current;
+    if (popup.current && beside) {
       // The size it is laid out at: its box on the screen is smaller while it opens.
       const { offsetHeight, offsetWidth } = popup.current;
       const next = placementIn(
@@ -161,7 +197,7 @@ export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
         {
           boundary: box,
           popup: { height: offsetHeight * zoom, width: offsetWidth * zoom },
-          trigger: trigger.current.getBoundingClientRect(),
+          trigger: beside.getBoundingClientRect(),
         }
       );
       setSettled((was) =>
@@ -173,7 +209,7 @@ export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
       );
     }
     return box;
-  }, [align, anyAxis, asked, host, offset, side]);
+  }, [align, anchor, anyAxis, asked, host, offset, side]);
   return {
     /** What the popup's content takes. */
     content: {
@@ -188,27 +224,26 @@ export const usePlacement = <Trigger extends HTMLElement = HTMLButtonElement>({
 };
 
 /**
- * An overlay's open state, as ui-sdk takes it. Designed, it is the design's `open`. Running, it
- * starts from it, the system component's own from then on, and only what happens in its frame
- * closes it.
+ * What is open of a system component. Designed, it is what the design says. Running, it starts from
+ * that, the component's own from then on, and only what happens in its frame closes it.
  */
-export const useOverlay = (designed: unknown) => {
+const useOpened = <T>(wanted: T) => {
   const { host, interactive } = useComponentFrame();
-  const wanted = designed === true;
-  const [open, setOpen] = useState(wanted);
+  const [opened, setOpened] = useState(wanted);
   useEffect(() => {
     track();
   }, []);
   // Starting to run, or the design changing, starts again from what the design says.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a frame that starts or stops running starts again from the design
-  useEffect(() => setOpen(wanted), [interactive, wanted]);
-  const onOpenChange = useCallback(
-    (next: boolean, details: ChangeDetails) => {
-      if (!interactive || (!next && host && focusLeaves(host, details))) {
+  useEffect(() => setOpened(wanted), [interactive, wanted]);
+  /** Whether a change is the component's to make; one that is not is cancelled. */
+  const takes = useCallback(
+    (closing: boolean, details: ChangeDetails) => {
+      if (!interactive || (closing && host && focusLeaves(host, details))) {
         details.cancel();
-        return;
+        return false;
       }
-      setOpen(next);
+      return true;
     },
     [host, interactive]
   );
@@ -225,7 +260,47 @@ export const useOverlay = (designed: unknown) => {
   return {
     hears,
     interactive,
-    onOpenChange,
-    open: interactive ? open : wanted,
+    opened: interactive ? opened : wanted,
+    setOpened,
+    takes,
   };
+};
+
+/** An overlay's open state, as ui-sdk takes it: the design's `open`. */
+export const useOverlay = (designed: unknown) => {
+  const { opened, setOpened, takes, ...frame } = useOpened(designed === true);
+  const onOpenChange = useCallback(
+    (next: boolean, details: ChangeDetails) => {
+      if (takes(!next, details)) {
+        setOpened(next);
+      }
+    },
+    [setOpened, takes]
+  );
+  return { ...frame, onOpenChange, open: opened };
+};
+
+/** The same of a bar of menus, one open at a time: which, by its key, or null. */
+export const useBarOfMenus = (designed: string | null) => {
+  const { opened, setOpened, takes, ...frame } = useOpened(designed);
+  /** The change of one menu, for a bar whose menus each say they open or close. */
+  const onOpenChangeOf =
+    (key: string) => (next: boolean, details: ChangeDetails) => {
+      if (takes(!next, details)) {
+        // The one that opens speaks before the one it closes.
+        setOpened((was) => {
+          if (next) {
+            return key;
+          }
+          return was === key ? null : was;
+        });
+      }
+    };
+  /** The change of which is open, for a bar that says it itself. */
+  const onValueChange = (next: string | null, details: ChangeDetails) => {
+    if (takes(next === null, details)) {
+      setOpened(next);
+    }
+  };
+  return { ...frame, onOpenChangeOf, onValueChange, opened };
 };

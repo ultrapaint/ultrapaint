@@ -15,6 +15,7 @@
 import { BASICS_VIEWS } from "./families/basics/views.tsx";
 import { CHOICES_VIEWS } from "./families/choices/views.tsx";
 import { FIELDS_VIEWS } from "./families/fields/views.tsx";
+import { MENUS_VIEWS } from "./families/menus/views.tsx";
 import { NAVIGATION_VIEWS } from "./families/navigation/views.tsx";
 import { OVERLAYS_VIEWS } from "./families/overlays/views.tsx";
 import { PICKERS_VIEWS } from "./families/pickers/views.tsx";
@@ -28,4 +29,5 @@ export const SYSTEM_COMPONENT_VIEWS: SystemComponentViews = {
   ...PICKERS_VIEWS,
   ...NAVIGATION_VIEWS,
   ...OVERLAYS_VIEWS,
+  ...MENUS_VIEWS,
 };

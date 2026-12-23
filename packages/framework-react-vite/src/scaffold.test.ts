@@ -239,6 +239,7 @@ describe("its components", () => {
     Checkbox: ["checkbox"],
     ColorPicker: ["color-picker", "popover"],
     Combobox: ["combobox"],
+    Command: ["command", "dialog"],
     Dialog: ["dialog"],
     Drawer: ["drawer"],
     Field: ["field"],
@@ -247,6 +248,8 @@ describe("its components", () => {
     Label: ["label"],
     Listbox: ["listbox"],
     Menu: ["menu"],
+    Menubar: ["menu", "menubar"],
+    NavigationMenu: ["navigation-menu"],
     NumberInput: ["number-input"],
     OTPInput: ["otp-input"],
     PasswordInput: ["password-input"],
@@ -262,6 +265,7 @@ describe("its components", () => {
     Toggle: ["field", "toggle"],
     ToggleGroup: ["toggle"],
     Tooltip: ["tooltip"],
+    TriggerMenu: ["trigger-menu"],
   };
   const kebab = applicationFileOf;
   /** The modules of ui-sdk's parts a source imports, once each. */
@@ -394,9 +398,9 @@ describe("its components", () => {
 
   it("read a list's items as the system components do: labels, labels with a picture, or one string", async () => {
     const root = written({ "items.ts": String(app["src/lib/items.ts"]) });
-    const { itemsOf } = (await import(path.join(root, "items.ts"))) as {
-      itemsOf: (items: unknown) => unknown;
-    };
+    const { itemsOf, sectionsOf } = (await import(
+      path.join(root, "items.ts")
+    )) as Record<"itemsOf" | "sectionsOf", (items: unknown) => unknown>;
     expect(
       itemsOf(["Profile", { image: "ada.png", label: "Ada" }, "", "-"])
     ).toEqual([
@@ -407,6 +411,20 @@ describe("its components", () => {
     expect(itemsOf("Active, Paused")).toEqual([
       { label: "Active" },
       { label: "Paused" },
+    ]);
+    // A label counts once; the line between items as often as it is drawn.
+    expect(itemsOf("Edit, -, Copy, -, Edit")).toEqual([
+      { label: "Edit" },
+      { label: "-" },
+      { label: "Copy" },
+      { label: "-" },
+    ]);
+    expect(
+      sectionsOf(["Home", "File:", { label: "New", shortcut: "⌘N" }, "Edit:"])
+    ).toEqual([
+      { items: [{ label: "Home" }], label: "" },
+      { items: [{ label: "New", shortcut: "⌘N" }], label: "File" },
+      { items: [], label: "Edit" },
     ]);
     for (const name of ["menu", "radio-group", "select", "tabs"]) {
       expect(ui(name)).toContain("itemsOf(items)");

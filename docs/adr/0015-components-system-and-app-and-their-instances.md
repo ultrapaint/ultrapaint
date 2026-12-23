@@ -38,9 +38,13 @@ and deaf to an outside press: ui-sdk's own is always modal, which closes the who
 pointer, the editor with it. The application's is ui-sdk's own.
 
 `inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
-`patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. They go
-once ui-sdk has the three. Rejected: a build of the popups of our own, which would lose ui-sdk's
+`patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. The first
+also has a Drawer dragged on a zoomed canvas follow the pointer. They go once ui-sdk does all of it. Rejected: a build of the popups of our own, which would lose ui-sdk's
 focus and keyboard behaviour, the reason for using it.
+
+A list with sections stays one flat `items`, so every list is typed, read and written the same way:
+a label that ends in a colon (`File:`) starts a menu, a panel or a group, and `-` is a separator.
+Rejected: items within items, which the inspector's field of labels could not show.
 
 A part keeps the name the catalogue gives it (`data-slot`), whatever ui-sdk calls its own: a design's
 looks are written against those names.
@@ -61,7 +65,8 @@ it. A layout, text or image node is an element, not a component.
 A system component's file styles its parts (`root` or a `data-slot`) at its base, per variant
 member and per state, with layout per part, `content` drawn in a slot an instance leaves empty,
 optional parts left out (`hidden`, only parts the catalogue marks optional), and an `item`
-template where it lists items (Select, Combobox, Autocomplete, Listbox, Menu), and the role each of its colour variables points at (`colors`,
+template where it lists items (Select, Combobox, Autocomplete, Listbox, Menu, Menubar,
+NavigationMenu, Command, TriggerMenu), and the role each of its colour variables points at (`colors`,
 ADR 0013). `lookCss` writes it unlayered over the default layer, so it wins over the defaults
 without `!important`; a portalled part is found through `data-ed-p`. What a
 look cannot say (positioning, animations, a focus outline) stays written by hand in its family's
@@ -79,7 +84,9 @@ a wrapper component where a product's component really does behave differently.
 sits beside the look's `states`, so a filled button's hover can differ from a ghost one's. The
 more specific wins: a member's state over the state, the state over the member, the member over
 the base; disabled wins over every other state, and hover and pressed show only on a component
-that can be used. It sits beside `states` rather than inside a member's parts because a part
+that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
+box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: a
+Menubar, a NavigationMenu) shows only the part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts because a part
 named `states` and a state's record would share one record that neither the schema nor its type
 can tell apart. A field's value may be any CSS over the tokens' variables (a `color-mix()`).
 

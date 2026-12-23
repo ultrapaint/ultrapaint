@@ -18,6 +18,7 @@ import { BASICS_STARTERS } from "./starter/basics.ts";
 import { CHOICES_STARTERS } from "./starter/choices.ts";
 import { FIELDS_STARTERS } from "./starter/fields.ts";
 import { STARTER_LIB } from "./starter/lib.ts";
+import { MENUS_STARTERS } from "./starter/menus.ts";
 import { NAVIGATION_STARTERS } from "./starter/navigation.ts";
 import { OVERLAYS_STARTERS } from "./starter/overlays.ts";
 import { PICKERS_STARTERS } from "./starter/pickers.ts";
@@ -31,6 +32,7 @@ export const STARTER_COMPONENTS: Readonly<Record<string, string>> = {
       ...CHOICES_STARTERS,
       ...PICKERS_STARTERS,
       ...NAVIGATION_STARTERS,
+      ...MENUS_STARTERS,
       ...OVERLAYS_STARTERS,
     }).map(([name, text]) => [
       `components/ui/${applicationFileOf(name)}.tsx`,

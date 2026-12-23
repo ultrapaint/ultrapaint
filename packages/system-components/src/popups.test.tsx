@@ -27,6 +27,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+/** What some need to have a popup at all: a menu with something in it, a Command that is a dialog. */
+const NEEDS: Readonly<Record<string, Record<string, unknown>>> = {
+  Command: { dialog: true },
+  Menubar: { items: ["File:", "New", "Open"] },
+  NavigationMenu: { items: ["Products:", "Analytics", "Reports"] },
+};
 /** A component with what it needs to be drawn, and `props` over that. */
 const drawn = (name: string, props: Record<string, unknown> = {}) => {
   const View = SYSTEM_COMPONENT_VIEWS[name];
@@ -47,6 +53,7 @@ const drawn = (name: string, props: Record<string, unknown> = {}) => {
       label="Label"
       slots={{ trigger: "Open" }}
       title="Title"
+      {...NEEDS[name]}
       {...props}
     >
       Content
@@ -59,7 +66,9 @@ const UNSTYLED = new Set([
   "autocomplete-list",
   "color-picker-hidden-input",
   "combobox-list",
+  "command-group",
   "drawer-viewport",
+  "navigation-menu-item",
   "number-input",
   "number-input-hidden-input",
   "otp-input",
@@ -69,6 +78,7 @@ const UNSTYLED = new Set([
   "select-list",
   "slider-input",
   "slider-thumb-input",
+  "trigger-menu-list",
 ]);
 
 /** What each popup opens from and is, by the names of its parts in the catalogue. */
@@ -92,14 +102,28 @@ const POPUPS = [
   { name: "AlertDialog", popup: "alert-dialog", trigger: "trigger" },
   { name: "Drawer", popup: "drawer", trigger: "trigger" },
   { name: "HoverCard", popup: "hover-card", trigger: "trigger" },
+  { name: "Command", popup: "command-dialog", trigger: "trigger" },
+  { name: "Menubar", popup: "menubar-popup", trigger: "menubar-trigger" },
+  {
+    name: "NavigationMenu",
+    popup: "navigation-menu-popup",
+    trigger: "navigation-menu-trigger",
+  },
+  {
+    name: "TriggerMenu",
+    popup: "trigger-menu-popup",
+    trigger: "trigger-menu-input",
+  },
 ] as const;
 /** What a pointer that rests on its trigger opens. */
 const HOVERED = ["Tooltip", "HoverCard"];
 /** What lies over its frame, not beside its trigger. */
-const OVER_FRAME = ["AlertDialog", "Dialog", "Drawer"];
+const OVER_FRAME = ["AlertDialog", "Command", "Dialog", "Drawer"];
+/** What typing opens. */
+const TYPED = ["Autocomplete", "TriggerMenu"];
 /** The popups a click opens: not one for a pointer that rests on it, nor what typing opens. */
 const PRESSED = POPUPS.filter(
-  (p) => !HOVERED.includes(p.name) && p.name !== "Autocomplete"
+  (p) => !(HOVERED.includes(p.name) || TYPED.includes(p.name))
 );
 
 const part = (at: TestFrame, slot: string) =>

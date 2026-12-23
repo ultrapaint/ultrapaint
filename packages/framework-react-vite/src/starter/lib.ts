@@ -30,19 +30,51 @@ export function part(name: string) {
 }
 `;
 
-/** How a Select, a Menu, Tabs and a Radio group read their items, as the system components do. */
-const ITEMS = `/** An item of a list: its label, or its label with a picture for an item drawn with one. */
-export type Item = string | { image?: string; label: string };
-
-/**
- * A list's items, each with its label: given as labels, as \`{ label, image }\`, or as one string
- * of labels with commas between them. An item with no label is left out, as is a label's second.
+/** How the components that list items read them, as the system components do. */
+const ITEMS = `/**
+ * An item of a list: its label, or its label with what its component draws or does with it: a
+ * picture, the page it goes to, the keys that do the same.
  */
-export function itemsOf(items: readonly Item[] | string): { image?: string; label: string }[] {
+export type Item = string | { href?: string; image?: string; label: string; shortcut?: string };
+/** An item read. */
+type Read = Exclude<Item, string>;
+
+/** Whether an item is the line drawn between its neighbours. */
+export const isSeparator = (item: Read) => item.label === "-";
+
+/** The items as given: labels, objects with one, or one string of labels with commas between them. */
+const read = (items: readonly Item[] | string): Read[] => {
   const list: readonly Item[] = typeof items === "string" ? items.split(",").map((item) => item.trim()) : items;
   return list
     .map((item) => (typeof item === "string" ? { label: item } : item))
-    .filter((item, at, all) => item.label !== "" && all.findIndex((other) => other.label === item.label) === at);
+    .filter((item) => item.label !== "");
+};
+
+/** A list's items, each with its label: one with no label is left out, as is a label's second. */
+export function itemsOf(items: readonly Item[] | string): Read[] {
+  return read(items).filter(
+    (item, at, all) => isSeparator(item) || all.findIndex((other) => other.label === item.label) === at
+  );
+}
+
+/**
+ * A list's items by their headings: a label that ends in a colon (\`File:\`) is the heading of
+ * those after it. What comes before the first has none.
+ */
+export function sectionsOf(items: readonly Item[] | string): { items: Read[]; label: string }[] {
+  const sections: { items: Read[]; label: string }[] = [];
+  for (const item of read(items)) {
+    const heading = item.label.endsWith(":") ? item.label.slice(0, -1).trim() : "";
+    const last = sections.at(-1);
+    if (heading) {
+      sections.push({ items: [], label: heading });
+    } else if (last) {
+      last.items.push(item);
+    } else {
+      sections.push({ items: [item], label: "" });
+    }
+  }
+  return sections;
 }
 `;
 
