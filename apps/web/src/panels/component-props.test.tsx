@@ -90,6 +90,42 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(container.textContent).toContain("Pro, monthly");
   });
 
+  const COMMANDS: JsonValue = [
+    "File:",
+    { label: "New", shortcut: "⌘N" },
+    "-",
+    { href: "/print", label: "Print" },
+  ];
+
+  it.each([
+    {
+      does: "a label added among them",
+      items: ["File:", { label: "New", shortcut: "⌘N" }, "Open", "-"],
+      typing: "File:, New, Open, -",
+    },
+    {
+      does: "another order",
+      items: [{ href: "/print", label: "Print" }, "-", "File:"],
+      typing: "Print, -, File:",
+    },
+    {
+      does: "an item renamed in its place",
+      items: [
+        "File:",
+        { label: "New file", shortcut: "⌘N" },
+        "-",
+        { href: "/print", label: "Print" },
+      ],
+      typing: "File:, New file, -, Print",
+    },
+  ])("keeps an item's link and its keys through $does", ({ items, typing }) => {
+    show(placed("Menubar", { items: COMMANDS }));
+    const list = field("items") as HTMLInputElement;
+    expect(list.value).toBe("File:, New, -, Print");
+    typeAndLeave(list, typing);
+    expect(set).toEqual([["items", items]]);
+  });
+
   it("is shown as it is while an item has a picture, which a label cannot say", () => {
     show(
       placed("Select", {
