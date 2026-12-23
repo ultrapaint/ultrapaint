@@ -46,12 +46,20 @@ export const WARNINGS = {
     "texts' inline formatting (bold, italic, a colour) flattened",
   ],
   itemDetail: [
-    "a second line, a state or a link of a menu's or a bar's item left out",
-    "second lines, states or links of menus' and bars' items left out",
+    "a second line, a state or a link of a menu's, a bar's or a radio group's item left out",
+    "second lines, states or links of menus', bars' and radio groups' items left out",
+  ],
+  link: [
+    "a link in a control's label kept as its words alone",
+    "links in controls' labels kept as their words alone",
   ],
   media: [
     "a canvas, video or frame left out",
     "canvases, videos or frames left out",
+  ],
+  option: [
+    "an option that cannot be chosen, or an option group's name, left out of its list",
+    "options that cannot be chosen, or option groups' names, left out of their lists",
   ],
   position: [
     "a position not in px, or from the right or the bottom, put at its group's top left",

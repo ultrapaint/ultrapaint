@@ -23,6 +23,14 @@ const CONTROLS = `
   <input type="text" list="cities" value="Be" placeholder="c" disabled aria-invalid="true">
   <datalist id="cities"><option>Bern</option></datalist>
   <select multiple disabled aria-invalid="true"><option selected>Red</option></select>
+  <input type="email" name="e" value="ada@example.com" placeholder="e" disabled aria-invalid="true">
+  <textarea name="n" rows="5" placeholder="n" disabled aria-invalid="true">Words</textarea>
+  <input type="checkbox" name="c" checked disabled aria-invalid="true">
+  <input type="checkbox" role="switch" name="s" checked disabled aria-invalid="true">
+  <fieldset disabled aria-invalid="true"><legend>Plan</legend><div class="flex">
+    <label><input type="radio" name="plan" checked> Free</label><label><input type="radio" name="plan"> Team</label>
+  </div></fieldset>
+  <select name="r" disabled aria-invalid="true"><option value="">Choose</option><option selected>Bern</option></select>
   <progress value="4" max="8"></progress>
   <progress></progress>
   <meter value="4" min="1" max="8" low="2" high="6"></meter>
@@ -67,6 +75,12 @@ it("pastes what HTML names as a system component, with the props the catalogue g
     "TimeInput",
     "Autocomplete",
     "Listbox",
+    "Input",
+    "Textarea",
+    "Checkbox",
+    "Switch",
+    "RadioGroup",
+    "Select",
     "Progress",
     "Progress",
     "Meter",
