@@ -17,6 +17,7 @@ export const WARNINGS = {
     "a button's look kept without its behaviour",
     "buttons' looks kept without their behaviour",
   ],
+  controlLook: ["a form control's own look", "form controls' own looks"],
   corners: [
     "corners of different radii left out",
     "boxes' corners of different radii left out",

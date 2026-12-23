@@ -2,12 +2,14 @@
  * Pasted HTML as design nodes, by fixed rules, as a Figma frame is imported (ADRs 0025 and 0010): a
  * flex container becomes a row or a column, another block holding elements a column (a group
  * placing them at their left and top when they are all positioned absolutely, ADR 0009), an
- * element holding only words a text, an `img` an image. Each element's fields come from its
+ * element holding only words a text, an `img` an image, a control HTML names for a system component
+ * that component (`controls`) and a `label` its label or a Label. Each element's fields come from its
  * element style, its inline style over its classes as the style system's class reader reads them
  * (`element-style`), every value the design system has a token for written as that token
  * (`fields`). What the rules cannot carry is counted in the warnings. Pure and synchronous over
  * the `Document` it is given, the browser's `DOMParser`'s or happy-dom's.
  */
+import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type {
   DesignNode,
@@ -21,6 +23,7 @@ import {
   type RunFields,
   settleRuns,
 } from "@ultrapaint/design-document/text-runs";
+import { type Control, controlOf } from "./controls.ts";
 import {
   type ElementStyle,
   isAbsolute,
@@ -53,6 +56,7 @@ const MAX_DEPTH = 48;
 /** Elements that show nothing, dropped without a word. */
 const UNSHOWN = new Set([
   "base",
+  "datalist",
   "head",
   "link",
   "meta",
@@ -65,7 +69,6 @@ const UNSHOWN = new Set([
 const LEFT_OUT: Readonly<Record<string, "form" | "media" | "svg">> = {
   audio: "media",
   canvas: "media",
-  datalist: "form",
   embed: "media",
   iframe: "media",
   input: "form",
@@ -75,6 +78,13 @@ const LEFT_OUT: Readonly<Record<string, "form" | "media" | "svg">> = {
   select: "form",
   textarea: "form",
   video: "media",
+};
+/** What leaving an element out is counted as; undefined for one the rules carry. */
+const leftOutAs = (element: Element) => {
+  const tag = element.tagName.toLowerCase();
+  return Object.hasOwn(LEFT_OUT, tag) && !controlOf(element)
+    ? LEFT_OUT[tag]
+    : undefined;
 };
 /** Elements that sit in a line of words, which a text keeps the words of. */
 const INLINE = new Set([
@@ -93,7 +103,6 @@ const INLINE = new Set([
   "i",
   "ins",
   "kbd",
-  "label",
   "mark",
   "q",
   "s",
@@ -123,6 +132,15 @@ const DECORATION_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Shown to screen readers alone, as Tailwind's utility writes it. */
 const SCREEN_READER_ONLY = "sr-only";
+/** Elements that are more than the words they hold, or hold none. */
+const NO_WORDS = new Set([...Object.keys(LEFT_OUT), "button", "img", "svg"]);
+/** What an instance of a system component takes of a control's style: its place, not its look. */
+const PLACE_RE =
+  /^(?:width|minWidth|maxWidth|margin(?:Top|Right|Bottom|Left)|alignSelf|flexGrow|opacity)$/;
+const WIDTH_RE = /[wW]idth$/;
+/** The style of a control its component does not take: that is its look file's to say. */
+const LOOK_RE =
+  /^(?:background|border|boxShadow|color$|font|height|letterSpacing|lineHeight|(?:min|max)Height|padding|textAlign)/;
 const FITS: readonly ImageFit[] = ["cover", "contain", "fill"];
 const HEADING_RE = /^h([1-6])$/;
 const SPACE_RE = /[ \t\n\r\f]+/g;
@@ -197,6 +215,10 @@ const compact = <T extends object>(value: T): T =>
   Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== undefined)
   ) as T;
+
+/** The declarations of a style whose property `names` matches. */
+const pick = (own: ElementStyle, names: RegExp): ElementStyle =>
+  Object.fromEntries(Object.entries(own).filter(([name]) => names.test(name)));
 
 const tagOf = (element: Element) => element.tagName.toLowerCase();
 
@@ -513,13 +535,6 @@ export const convertHtml = (
     };
   };
 
-  /** A node with its element's style, which says whether it is positioned absolutely. */
-  const withStyle = (
-    own: ElementStyle,
-    node: DesignNode | null
-  ): Converted | null =>
-    node === null ? null : { absolute: isAbsolute(own), node, own };
-
   /** Inline SVG drawn as vectors (ADR 0027); one that cannot be is left out, and said. */
   function svgNode(
     element: Element,
@@ -534,52 +549,212 @@ export const convertHtml = (
     return { ...fields.box(own, parent), ...imported.node };
   }
 
-  /** An element as the node it is by the rules; null for one shown as nothing, or left out. */
+  /**
+   * A control as the system component it is, where the control stands and `label` its label. Its
+   * own look is counted: the component is drawn in the design system's.
+   */
+  const controlNode = (
+    { component, props }: Control,
+    place: ElementStyle,
+    styled: readonly ElementStyle[],
+    parent: Layout,
+    label?: string
+  ): DesignNode => {
+    if (styled.some((own) => Object.keys(own).some((n) => LOOK_RE.test(n)))) {
+      warn("controlLook");
+    }
+    return {
+      ...fields.box(pick(place, PLACE_RE), parent),
+      component,
+      from: SYSTEM_FROM,
+      id: next(idPrefix("instance")),
+      props: label === undefined ? props : { label, ...props },
+      type: "instance",
+    };
+  };
+
+  /** What an element shows of its own: its elements, and its text that is not only space. */
+  const shownIn = (element: Element): ChildNode[] =>
+    [...element.childNodes].filter((child) =>
+      isElement(child)
+        ? shown(child)
+        : child.nodeType === TEXT && (child.textContent ?? "").trim() !== ""
+    );
+
+  /**
+   * The control an element is, or holds and shows nothing else, with the elements from it out to
+   * that one; null for any other.
+   */
+  const loneControl = (
+    node: ChildNode
+  ): {
+    readonly control: Control;
+    readonly elements: readonly [Element, ...Element[]];
+  } | null => {
+    if (!isElement(node)) {
+      return null;
+    }
+    const control = controlOf(node);
+    if (control) {
+      return { control, elements: [node] };
+    }
+    const [first, ...rest] = shownIn(node);
+    const inner = first && rest.length === 0 ? loneControl(first) : null;
+    return inner && { ...inner, elements: [...inner.elements, node] };
+  };
+
+  /**
+   * Whether nodes are one line of words: words in a line, or a block of them alone. The items of a
+   * flex or a grid stand apart, each a text of its own.
+   */
+  const isLine = (nodes: readonly ChildNode[], parent: ElementStyle) =>
+    nodes.length > 1
+      ? !(isFlex(parent) || isGrid(parent)) && nodes.every(flows)
+      : nodes.every(
+          (node) =>
+            !(isElement(node) && NO_WORDS.has(tagOf(node))) &&
+            (!isElement(node) || holdsOnlyWords(node))
+        );
+
+  /** A `label` around one control and its words: that control, the words its label. */
+  const labelledControl = (
+    own: ElementStyle,
+    inside: readonly ChildNode[],
+    at: number,
+    parent: Layout
+  ): DesignNode | null => {
+    const lone = inside[at] && loneControl(inside[at]);
+    const words = inside.filter((_, i) => i !== at);
+    // On both sides of the control, the words are more than its label.
+    const around = at > 0 && at < words.length;
+    if (!lone || around || !isLine(words, own)) {
+      return null;
+    }
+    const label = wordsOf(words);
+    if (label.flattened) {
+      warn("inline");
+    }
+    return controlNode(
+      lone.control,
+      { ...pick(style(lone.elements[0]), WIDTH_RE), ...own },
+      [own, ...lone.elements.map(style)],
+      parent,
+      label.words || undefined
+    );
+  };
+
+  /** A `label` holding words, beside controls left out or none: a Label. */
+  const labelOfWords = (
+    element: Element,
+    own: ElementStyle,
+    inside: readonly ChildNode[],
+    settings: ElementStyle,
+    parent: Layout
+  ): DesignNode | null => {
+    const kept = inside.filter((node) => !(isElement(node) && leftOutAs(node)));
+    const text = wordsOf(kept, fieldsWithin(element, own, {}));
+    if (text.words === "" || !isLine(kept, own)) {
+      return null;
+    }
+    for (const node of inside) {
+      const left = isElement(node) && leftOutAs(node);
+      if (left) {
+        warn(left);
+      }
+    }
+    // Words with a look of their own are a text in it; plain ones take the look of the Label.
+    const plain = !text.runs && Object.keys(fields.text(settings)).length === 0;
+    if (plain && text.flattened) {
+      warn("inline");
+    }
+    return {
+      ...fields.box(own, parent),
+      component: "Label",
+      from: SYSTEM_FROM,
+      id: next(idPrefix("instance")),
+      ...(plain
+        ? { text: text.words }
+        : { children: [textNode(text, settings, {}, "p")] }),
+      type: "instance",
+    };
+  };
+
+  /**
+   * A `label` as a component: the control it is around, with its label, or a Label. Null for one
+   * holding anything else, which is a box like any other.
+   */
+  const labelNode = (
+    element: Element,
+    own: ElementStyle,
+    settings: ElementStyle,
+    parent: Layout
+  ): DesignNode | null => {
+    const inside = shownIn(element);
+    const at = inside.findIndex((node) => loneControl(node) !== null);
+    return at === -1
+      ? labelOfWords(element, own, inside, settings, parent)
+      : labelledControl(own, inside, at, parent);
+  };
+
+  /** An element that is shown, as the node it is by the rules. */
+  const nodeOf = (
+    element: Element,
+    own: ElementStyle,
+    around: ElementStyle,
+    parent: Layout,
+    depth: number
+  ): DesignNode | null => {
+    const tag = tagOf(element);
+    const control = controlOf(element);
+    if (control) {
+      return controlNode(control, own, [own], parent);
+    }
+    if (tag === "button") {
+      warn("button");
+    }
+    if (tag === "img") {
+      return imageNode(element, own, parent);
+    }
+    if (tag === "svg") {
+      return svgNode(element, own, parent);
+    }
+    const settings = inherit(around, own);
+    const label =
+      tag === "label" ? labelNode(element, own, settings, parent) : null;
+    if (label) {
+      return label;
+    }
+    const words =
+      isFlex(own) || isGrid(own) || !holdsOnlyWords(element)
+        ? null
+        : wordsOf([...element.childNodes], fieldsWithin(element, own, {}));
+    return words === null || words.words === ""
+      ? containerNode(element, own, settings, parent, depth)
+      : textNode(words, settings, fields.box(own, parent), tag);
+  };
+
+  /**
+   * An element as the node it is by the rules, with its style, which says whether it is positioned
+   * absolutely; null for one shown as nothing, or left out.
+   */
   function elementNode(
     element: Element,
     around: ElementStyle,
     parent: Layout,
     depth: number
   ): Converted | null {
-    const tag = tagOf(element);
     // What is not shown is dropped without a word, a hidden control as anything else.
     if (!shown(element)) {
       return null;
     }
-    const left = Object.hasOwn(LEFT_OUT, tag) ? LEFT_OUT[tag] : undefined;
-    if (left !== undefined) {
+    const left = depth > MAX_DEPTH ? "depth" : leftOutAs(element);
+    if (left) {
       warn(left);
       return null;
     }
-    if (depth > MAX_DEPTH) {
-      warn("depth");
-      return null;
-    }
     const own = style(element);
-    if (tag === "button") {
-      warn("button");
-    }
-    if (tag === "img") {
-      return withStyle(own, imageNode(element, own, parent));
-    }
-    if (tag === "svg") {
-      return withStyle(own, svgNode(element, own, parent));
-    }
-    const settings = inherit(around, own);
-    const words =
-      isFlex(own) || isGrid(own) || !holdsOnlyWords(element)
-        ? null
-        : wordsOf([...element.childNodes], fieldsWithin(element, own, {}));
-    if (words === null || words.words === "") {
-      return withStyle(
-        own,
-        containerNode(element, own, settings, parent, depth)
-      );
-    }
-    return withStyle(
-      own,
-      textNode(words, settings, fields.box(own, parent), tag)
-    );
+    const node = nodeOf(element, own, around, parent, depth);
+    return node && { absolute: isAbsolute(own), node, own };
   }
 
   // The body is an element as any other: hidden, it shows nothing; its text settings are its

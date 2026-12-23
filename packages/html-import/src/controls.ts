@@ -1,0 +1,196 @@
+/**
+ * The form controls HTML names for a system component, each as that component and its props
+ * (ADR 0010): what a control is and holds comes in, a password's value never does. A control with
+ * no component here is left to the rules, which leave it out and say so. Pure, and reads the DOM
+ * it is given.
+ */
+import type { JsonValue } from "@ultrapaint/contracts/base";
+
+type Props = Readonly<Record<string, JsonValue | undefined>>;
+
+/** A system component that stands for a control, and what the control sets of it. */
+export interface Control {
+  readonly component: string;
+  readonly props: Readonly<Record<string, JsonValue>>;
+}
+
+const SPACE_RE = /\s+/g;
+/** The inputs a list of suggestions belongs to: those that take words. */
+const TYPED = new Set(["", "email", "search", "tel", "text", "url"]);
+/** What a browser shows of a colour input that says no colour. */
+const NO_COLOR = "#000000";
+/** Rids a stepped value of what floating point adds to it. */
+const PRECISION = 12;
+
+const attribute = (element: Element, name: string): string | undefined =>
+  element.getAttribute(name)?.trim() || undefined;
+
+const flag = (element: Element, name: string): true | undefined =>
+  element.hasAttribute(name) || undefined;
+
+/** A number an attribute holds; undefined for none, and for `step="any"`. */
+const numberIn = (element: Element, name: string): number | undefined => {
+  const written = attribute(element, name);
+  const value = Number(written);
+  return written === undefined || !Number.isFinite(value) ? undefined : value;
+};
+
+const stepIn = (element: Element): number | undefined => {
+  const step = numberIn(element, "step");
+  return step !== undefined && step > 0 ? step : undefined;
+};
+
+/** What an option shows: its label, else its words. */
+const shownBy = (option: Element) =>
+  attribute(option, "label") ??
+  (option.textContent ?? "").replace(SPACE_RE, " ").trim();
+
+/** The words of a list's options, each once, the disabled and the empty left out. */
+const wordsOf = (
+  options: Iterable<Element>,
+  read: (option: Element) => string
+): string[] => [
+  ...new Set(
+    [...options]
+      .filter((option) => !option.hasAttribute("disabled"))
+      .map(read)
+      .filter((words) => words !== "")
+  ),
+];
+
+/** What an input's datalist suggests; undefined when it names none the markup has. */
+const suggestionsOf = (input: Element): string[] | undefined => {
+  const id = attribute(input, "list");
+  const list =
+    id === undefined
+      ? undefined
+      : [...input.ownerDocument.querySelectorAll("datalist")].find(
+          (datalist) => datalist.id === id
+        );
+  return (
+    list &&
+    wordsOf(
+      list.querySelectorAll("option"),
+      // What a suggestion fills in is its value, which its words only explain.
+      (option) => attribute(option, "value") ?? shownBy(option)
+    )
+  );
+};
+
+/** A range's value as a browser shows it: within its ends, and half way where it has none. */
+const rangeValue = (input: Element): number => {
+  const min = numberIn(input, "min") ?? 0;
+  const max = Math.max(min, numberIn(input, "max") ?? 100);
+  const value = numberIn(input, "value");
+  if (value !== undefined) {
+    return Math.min(max, Math.max(min, value));
+  }
+  const step = stepIn(input) ?? 1;
+  const half = min + Math.round((max - min) / 2 / step) * step;
+  return Number(Math.min(max, half).toPrecision(PRECISION));
+};
+
+const INPUTS: Readonly<
+  Record<string, (input: Element) => readonly [component: string, props: Props]>
+> = {
+  color: (input) => [
+    "ColorPicker",
+    {
+      swatches: suggestionsOf(input),
+      value: attribute(input, "value") ?? NO_COLOR,
+    },
+  ],
+  file: (input) => [
+    "FileInput",
+    { accept: attribute(input, "accept"), multiple: flag(input, "multiple") },
+  ],
+  number: (input) => [
+    "NumberInput",
+    {
+      max: numberIn(input, "max"),
+      min: numberIn(input, "min"),
+      placeholder: attribute(input, "placeholder"),
+      step: stepIn(input),
+      value: numberIn(input, "value"),
+    },
+  ],
+  // Its value is a secret, and stays out of the design.
+  password: (input) => [
+    "PasswordInput",
+    { placeholder: attribute(input, "placeholder") },
+  ],
+  range: (input) => [
+    "Slider",
+    {
+      max: numberIn(input, "max"),
+      min: numberIn(input, "min"),
+      step: stepIn(input),
+      value: rangeValue(input),
+    },
+  ],
+};
+
+/** The components without an invalid state. */
+const NEVER_INVALID = new Set(["Listbox", "Slider"]);
+
+const inputOf = (input: Element) => {
+  const type = attribute(input, "type")?.toLowerCase() ?? "";
+  if (Object.hasOwn(INPUTS, type)) {
+    return INPUTS[type]?.(input);
+  }
+  const items = TYPED.has(type) ? suggestionsOf(input) : undefined;
+  return (
+    items &&
+    ([
+      "Autocomplete",
+      {
+        items,
+        placeholder: attribute(input, "placeholder"),
+        value: attribute(input, "value"),
+      },
+    ] as const)
+  );
+};
+
+const listboxOf = (select: Element) => {
+  const chosen = wordsOf(select.querySelectorAll("option[selected]"), shownBy);
+  return [
+    "Listbox",
+    {
+      items: wordsOf(select.querySelectorAll("option"), shownBy),
+      multiple: true,
+      value: chosen.length > 0 ? chosen : undefined,
+    },
+  ] as const;
+};
+
+/** The system component a control comes in as; null for one that has none, or is no control. */
+export const controlOf = (element: Element): Control | null => {
+  const tag = element.tagName.toLowerCase();
+  let found: readonly [string, Props] | undefined;
+  if (tag === "input") {
+    found = inputOf(element);
+  } else if (tag === "select" && element.hasAttribute("multiple")) {
+    found = listboxOf(element);
+  }
+  if (!found) {
+    return null;
+  }
+  const [component, own] = found;
+  const props: Props = {
+    ...own,
+    disabled: flag(element, "disabled"),
+    invalid:
+      (element.getAttribute("aria-invalid") === "true" &&
+        !NEVER_INVALID.has(component)) ||
+      undefined,
+  };
+  return {
+    component,
+    props: Object.fromEntries(
+      Object.entries(props).filter(
+        (entry): entry is [string, JsonValue] => entry[1] !== undefined
+      )
+    ),
+  };
+};

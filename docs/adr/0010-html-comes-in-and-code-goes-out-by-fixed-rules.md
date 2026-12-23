@@ -14,14 +14,34 @@ or a linked stylesheet is not read: that needs a cascade the rules do not run.
 
 A flex becomes a row or a column, a grid a column (warned), other blocks a column, and a box whose
 children are all positioned absolutely a group placing each at its `left` and `top` in pixels. Words
-become a text, links and underlines its runs; other inline styles are flattened and warned. Media,
-form controls and `data:` images are left out and warned. A
-value is written as the design system's token where one holds it (`tokensByValue`, a spacing as its
-step first), else as it is, and shows as off the system. Classes with a variant (`md:`, `hover:`) are
-warned, not carried.
+become a text, links and underlines its runs; other inline styles are flattened and warned. Media
+and `data:` images are left out and warned. A value is written as the design system's token where one
+holds it (`tokensByValue`, a spacing as its step first), else as it is, and shows as off the system.
+Classes with a variant (`md:`, `hover:`) are warned, not carried.
 
-JSX makes no layers (`isJsx`): its expressions and components would need rules of their own. A
-`button` never becomes the system component Button: pasted markup has no component mapping.
+JSX makes no layers (`isJsx`): its expressions and components would need rules of their own.
+
+## A form control that HTML names comes in as its system component
+
+Where an element says which control it is, and so how it behaves, it becomes that system component
+(ADR 0015, `controls.ts`):
+
+| Markup | System component |
+| --- | --- |
+| `<input type="range">` | Slider |
+| `<input type="number">` | NumberInput |
+| `<input type="password">` | PasswordInput, never with its value |
+| `<input type="file">` | FileInput |
+| `<input type="color">` | ColorPicker, a `<datalist>` its swatches |
+| an input for words with a `<datalist>` | Autocomplete |
+| `<select multiple>` | Listbox |
+| `<label>` | Label, or the label of the one control it is around |
+
+Its attributes become the component's props, and it keeps its place: width, margins, position. Its
+own look (border, padding, height, type) is left out and warned, since a control is drawn by its
+component's file, as every other of its kind. A control with no row here is left out and warned. A
+`button` never becomes the system component Button: markup calls anything pressed a button, a card
+or an icon, so it stays the boxes it is drawn with.
 
 ## The paste reads the clipboard in a fixed order
 
