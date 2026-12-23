@@ -51,6 +51,7 @@ import {
 } from "../state/page-layout.ts";
 import { select, selectedPageNow, selectPage } from "../state/selection.ts";
 import { allFrames } from "../state/surface.ts";
+import { roundEdges } from "./boxes.ts";
 import { cancelCreate, useCreate } from "./create-tool.ts";
 import { beginDrag, cancelDrag, endDrag, moveDrag, useDrag } from "./drag.ts";
 import type { Corner } from "./frame.tsx";
@@ -204,7 +205,7 @@ export const carryFrame = (pageId: string, start: FrameLayout) => {
       const pushed = doneDrawingFrame();
       const f = useEditor.getState().frames[pageId];
       if (moved && f) {
-        setFrame(pageId, { ...f, ...roundBox(f) });
+        setFrame(pageId, { ...f, ...roundEdges(f) });
       } else if (pushed) {
         showFrame(pushed.page, pushed.frame);
       }
@@ -461,9 +462,11 @@ const followNodeResize = (
     from,
     sizeGesture(frame, carryNode(frame, nodeId), from, (dx, dy, e) => {
       const resized = resizeFrom(start, corner, dx, dy, NODE_LEAST, e.shiftKey);
-      return snapsToGrid(holdsFree(e))
-        ? snapBox(resized, start, corner, NODE_LEAST, e.shiftKey)
-        : resized;
+      return roundEdges(
+        snapsToGrid(holdsFree(e))
+          ? snapBox(resized, start, corner, NODE_LEAST, e.shiftKey)
+          : resized
+      );
     })
   );
 

@@ -25,3 +25,30 @@ export const intersectionOf = (a: Rect, b: Rect): Rect | null => {
     ? { height: bottom - top, width: right - left, x: left, y: top }
     : null;
 };
+
+/**
+ * `box`, which lies in `from`, where it lies in `to`: each of its edges keeps its share of the way
+ * across, rounded to the pixel, so two boxes that meet still do, and what `to` equal to `from`
+ * gives is `box` on whole pixels.
+ */
+export const scaledInto = (box: Rect, from: Rect, to: Rect): Rect => {
+  const across = (at: number) =>
+    Math.round(to.x + shareOf(at - from.x, to.width, from.width));
+  const down = (at: number) =>
+    Math.round(to.y + shareOf(at - from.y, to.height, from.height));
+  const x = across(box.x);
+  const y = down(box.y);
+  return {
+    height: down(box.y + box.height) - y,
+    width: across(box.x + box.width) - x,
+    x,
+    y,
+  };
+};
+
+/** Multiplied first, so whole numbers that divide evenly stay whole. */
+const shareOf = (length: number, to: number, from: number) =>
+  from === 0 ? length : (length * to) / from;
+
+/** `box` with each edge on the nearest pixel, so an edge already on one stays. */
+export const roundEdges = (box: Rect): Rect => scaledInto(box, box, box);
