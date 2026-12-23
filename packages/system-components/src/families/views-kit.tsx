@@ -21,14 +21,17 @@ import { useComponentFrame } from "../frame.ts";
 /**
  * An item of a list, as a Select or a Menu has one: its label, the picture a template may show
  * (ADR 0015), where a NavigationMenu's or a Toolbar's link goes, the keys a command or a menu says it has,
- * what a step is about, and when an event was.
+ * what a step is about, when an event was, and when a span of time starts and how long it lasts, in
+ * milliseconds.
  */
 export interface ListItem {
   readonly description?: string | undefined;
+  readonly duration?: number | undefined;
   readonly href?: string | undefined;
   readonly image?: string | undefined;
   readonly label: string;
   readonly shortcut?: string | undefined;
+  readonly start?: number | undefined;
   readonly time?: string | undefined;
 }
 
@@ -87,14 +90,29 @@ export const str = (value: unknown, fallback = ""): string => {
   }
   return typeof value === "number" ? String(value) : fallback;
 };
+/** The language of a date or a time whose design names none: the canvas has no page to take one from. */
+export const DEFAULT_LOCALE = "en-US";
 /** The way a component that lies in a row unless it is told otherwise is laid out. */
 export const orientationOf = (props: SystemComponentProps) =>
   str(props.orientation) === "vertical" ? "vertical" : "horizontal";
 export const bool = (value: unknown) => value === true;
 export const num = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
-/** What an item may say besides its label. */
+/**
+ * A language `Intl` has the words of. One half typed in the inspector would throw, and one it does
+ * not have, as "english", would be drawn in the machine's own.
+ */
+export const localeOf = (props: SystemComponentProps) => {
+  try {
+    const [known] = Intl.DateTimeFormat.supportedLocalesOf(str(props.locale));
+    return known ?? DEFAULT_LOCALE;
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+};
+/** What an item may say besides its label: in words, and as numbers. */
 const DETAILS = ["description", "href", "image", "shortcut", "time"] as const;
+const NUMBERS = ["duration", "start"] as const;
 /**
  * A list prop: an array of labels or of items (`ListItem`), or a string of comma-separated labels
  * as a person might type it.
@@ -109,6 +127,11 @@ export const items = (value: unknown): ListItem[] => {
             ...Object.fromEntries(
               DETAILS.flatMap((key) =>
                 str(given[key]) ? [[key, str(given[key])]] : []
+              )
+            ),
+            ...Object.fromEntries(
+              NUMBERS.flatMap((key) =>
+                Number.isFinite(given[key]) ? [[key, given[key]]] : []
               )
             ),
             label: str(given.label),

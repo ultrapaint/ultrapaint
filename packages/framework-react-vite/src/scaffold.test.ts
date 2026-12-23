@@ -284,6 +284,7 @@ describe("its components", () => {
     Tooltip: ["tooltip"],
     Tree: ["tree"],
     TriggerMenu: ["trigger-menu"],
+    Waterfall: ["waterfall"],
   };
   const kebab = applicationFileOf;
   /** The modules of ui-sdk's parts a source imports, once each. */

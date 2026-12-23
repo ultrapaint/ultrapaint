@@ -47,8 +47,8 @@ export interface SystemComponentMeta {
   readonly slots: readonly SystemComponentSlot[];
   /** The states its look can be given for (`COMPONENT_STATES`). */
   readonly states: readonly string[];
-  /** It takes the width it is given and has none of its own: its board gives it one. */
-  readonly takesWidth?: true;
+  /** It takes the width it is given and has none of its own: its board gives it one, or this one. */
+  readonly takesWidth?: true | number;
   /** Its items can be drawn by a template of design nodes (`item`): a Select's, a Menu's. */
   readonly templatedItems?: true;
   /** The text a new instance shows, for one that shows text. */
@@ -88,6 +88,8 @@ export const number = (name: string, defaultValue?: number) =>
   });
 export const list = (name: string) => prop(name, "list");
 
+/** The language dates and times are written in, and with it the first day of the week. */
+export const LOCALE = text("locale", "en-US");
 export const OPEN = flag("open");
 export const DISABLED = flag("disabled");
 

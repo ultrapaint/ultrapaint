@@ -142,6 +142,11 @@ describe("the catalogue", () => {
     { file: "resizable", name: "Resizable", props: { split: 30 } },
     { file: "timeline", name: "Timeline", props: { value: "Sent" } },
     { file: "tree", name: "Tree", props: { value: "src/index.ts" } },
+    {
+      file: "waterfall",
+      name: "Waterfall",
+      props: { marks: [{ label: "Paid", start: 710 }] },
+    },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

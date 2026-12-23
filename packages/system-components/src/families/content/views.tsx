@@ -43,13 +43,27 @@ import {
   TreeItemIndicator,
   TreeItemLabel,
 } from "@ui-sdk/react/tree";
+import {
+  Waterfall,
+  WaterfallAxis,
+  WaterfallBar,
+  WaterfallCell,
+  WaterfallColumnHeader,
+  WaterfallHeaderRow,
+  WaterfallIndicator,
+  WaterfallMark,
+  WaterfallRow,
+  WaterfallRowHeader,
+} from "@ui-sdk/react/waterfall";
 import type { ComponentProps, FocusEvent, ReactNode } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
   Chevron,
   items,
+  type ListItem,
   labelsOf,
+  localeOf,
   Marked,
   named,
   num,
@@ -392,6 +406,165 @@ function SystemTree(props: SystemComponentProps) {
   );
 }
 
+/** A span of time in its place, inside another or not: ui-sdk's own item, with what its detail says. */
+interface TimeSpan {
+  children?: TimeSpan[];
+  readonly detail: string;
+  readonly duration: number;
+  /** What is left of its name inside the span it is in. */
+  readonly label: string;
+  readonly start: number;
+  /** Its whole name, with a number after it where another before it has the same. */
+  readonly value: string;
+}
+/** What parts a span's name from that of the one it is in: spaced, for a request has slashes of its own. */
+const INSIDE = " / ";
+const INSIDE_RE = /\s+\/\s+/;
+const wholeName = (name: string) =>
+  name.trim().split(INSIDE_RE).filter(Boolean).join(INSIDE);
+/**
+ * The spans of a list, each in the nearest one its name goes through. A name makes no span by
+ * itself, as a Tree's path makes a branch: each says its own times.
+ */
+const spansOf = (value: unknown): TimeSpan[] => {
+  const listed = items(value).flatMap((item) => {
+    const name = wholeName(item.label);
+    return name ? [{ ...item, name }] : [];
+  });
+  const names = new Set(listed.map(({ name }) => name));
+  const known = new Map<string, TimeSpan>();
+  const placed = listed.map(({ description, duration, name, start }) => {
+    const parts = name.split(INSIDE);
+    let cut = parts.length - 1;
+    while (cut > 0 && !names.has(parts.slice(0, cut).join(INSIDE))) {
+      cut -= 1;
+    }
+    let key = name;
+    for (let count = 2; known.has(key); count += 1) {
+      key = `${name} (${count})`;
+    }
+    const span: TimeSpan = {
+      detail: description ?? "",
+      duration: Math.max(0, duration ?? 0),
+      label: parts.slice(cut).join(INSIDE),
+      start: start ?? 0,
+      value: key,
+    };
+    known.set(key, span);
+    return { into: parts.slice(0, cut).join(INSIDE), span };
+  });
+  const top: TimeSpan[] = [];
+  for (const { into, span } of placed) {
+    const around = known.get(into);
+    if (around) {
+      around.children ??= [];
+      around.children.push(span);
+    } else {
+      top.push(span);
+    }
+  }
+  return top;
+};
+/** Every span, each before those inside it. */
+const allOf = (spans: readonly TimeSpan[]): TimeSpan[] =>
+  spans.flatMap((span) => [span, ...allOf(span.children ?? [])]);
+/** From the first moment a span or a mark has to the last. */
+const rangeOf = (
+  spans: readonly TimeSpan[],
+  marks: readonly ListItem[]
+): [number, number] | undefined => {
+  if (spans.length === 0) {
+    return;
+  }
+  const moments = [
+    ...spans.flatMap(({ duration, start }) => [start, start + duration]),
+    ...marks.map(({ start = 0 }) => start),
+  ];
+  return [Math.min(...moments), Math.max(...moments)];
+};
+
+/** What ui-sdk gives a row and its cells: the selected one, the open one. */
+interface RowMarks {
+  readonly "data-expanded"?: string;
+  readonly "data-selected"?: string;
+}
+/** A row, open as its span is, for a look to find. */
+const SpanRow = (part: ComponentProps<"div"> & RowMarks) => (
+  <div {...part} data-open={part["data-expanded"]} data-slot="waterfall-row" />
+);
+/** The cell on the axis: the keys go to it, and the bar in it is what a look colours. */
+const SpanTrack = (part: ComponentProps<"div"> & RowMarks) => (
+  <div {...part} data-slot="waterfall-track">
+    <div data-system="waterfall-scale">
+      <div data-selected={part["data-selected"]} data-slot="waterfall-bar" />
+    </div>
+  </div>
+);
+
+function SystemWaterfall(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const top = spansOf(props.items);
+  const spans = allOf(top);
+  const marks = items(props.marks);
+  const selected = wholeName(str(props.value)) || null;
+  const expanded = labelsOf(props.expanded).map(wholeName);
+  const nested = spans.length > top.length;
+  const detailed = spans.some(({ detail }) => detail);
+  return (
+    <Waterfall
+      {...startsAt(interactive, selected)}
+      {...(interactive ? { defaultExpanded: expanded } : { expanded })}
+      aria-label="Waterfall"
+      items={top}
+      key={startKey(interactive, [selected, ...expanded].join("\n"))}
+      locale={localeOf(props)}
+      range={rangeOf(spans, marks)}
+      render={<div {...rootOf(props, "waterfall")} />}
+    >
+      <WaterfallHeaderRow>
+        <WaterfallColumnHeader>
+          {str(props.label) || "Name"}
+        </WaterfallColumnHeader>
+        {detailed ? <WaterfallColumnHeader aria-label="Detail" /> : null}
+        <WaterfallColumnHeader
+          aria-label={["Time", ...marks.map(({ label }) => label)].join(", ")}
+          render={<div data-system="waterfall-time" />}
+        >
+          <WaterfallAxis
+            maxTicks={4}
+            render={<div data-system="waterfall-axis" />}
+          />
+          <div data-system="waterfall-marks">
+            {marks.map(({ label, start = 0 }, at) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two marks may have the same name
+              <WaterfallMark key={at} time={start}>
+                <span data-system="waterfall-mark-name">{label}</span>
+              </WaterfallMark>
+            ))}
+          </div>
+        </WaterfallColumnHeader>
+      </WaterfallHeaderRow>
+      {spans.map(({ children, detail, label, value }) => (
+        <WaterfallRow key={value} render={<SpanRow />} value={value}>
+          <WaterfallRowHeader>
+            {nested && children ? (
+              <WaterfallIndicator>
+                <Chevron />
+              </WaterfallIndicator>
+            ) : null}
+            {nested && !children ? (
+              <div aria-hidden data-slot="waterfall-indicator" />
+            ) : null}
+            <span data-system="waterfall-name">{label}</span>
+          </WaterfallRowHeader>
+          {detailed ? <WaterfallCell>{detail}</WaterfallCell> : null}
+          <WaterfallBar render={<SpanTrack />} />
+        </WaterfallRow>
+      ))}
+    </Waterfall>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const CONTENT_VIEWS: SystemComponentViews = {
   Accordion: SystemAccordion,
@@ -400,4 +573,5 @@ export const CONTENT_VIEWS: SystemComponentViews = {
   Progress: SystemProgress,
   Timeline: SystemTimeline,
   Tree: SystemTree,
+  Waterfall: SystemWaterfall,
 };

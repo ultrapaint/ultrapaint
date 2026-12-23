@@ -432,6 +432,14 @@ describe("the Library's boards", () => {
     expect(matrix.match(/"width":240/g)).toHaveLength(drawn.length);
   });
 
+  it("gives a component whose entry says how wide its board draws it that width", () => {
+    const { boards } = libraryBoards("Waterfall", catalogue, defaultLookOf);
+    const matrix = JSON.stringify(boards[0]?.root);
+    const drawn = matrix.match(/"component":"Waterfall"/g) ?? [];
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(matrix.match(/"width":440/g)).toHaveLength(drawn.length);
+  });
+
   it("draws a Radio group on the Overview and its board, both orientations in each of its states (UP-250)", () => {
     expect(ids(overviewBoard(catalogue).root)).toContain("item:RadioGroup");
     const { boards } = libraryBoards("RadioGroup", catalogue, defaultLookOf);
