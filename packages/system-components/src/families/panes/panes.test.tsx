@@ -242,6 +242,18 @@ describe("an image cropper", () => {
     }
   );
 
+  it("is cropped to a square for a circle that is given no ratio", async () => {
+    const circle = await drawn(
+      false,
+      <ImageCropper shape="circle" src={PICTURE} />
+    );
+    const square = await drawn(
+      false,
+      <ImageCropper aspectRatio={1} src={PICTURE} />
+    );
+    expect(crop(circle)).toBe(crop(square));
+  });
+
   it("has the design's crop again once it no longer runs", async () => {
     const view = <ImageCropper aspectRatio={1} src={PICTURE} />;
     const at = await drawn(false, view);

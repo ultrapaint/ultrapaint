@@ -171,19 +171,23 @@ function SystemImageCropper(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();
   const atRest = useAtRest();
   const mode = CROPS.find((known) => known === props.mode) ?? "box";
+  const shape = CROP_SHAPES.find((known) => known === props.shape);
+  // A circle is one only in a square.
+  const aspectRatio =
+    num(props.aspectRatio, 0) || (shape === "circle" ? 1 : undefined);
   const alt = str(props.alt);
   // Pictures are the frame's to load: at rest there is the one the design names, or none.
   const src = str(props.src) || (atRest ? undefined : NO_PICTURE);
   return (
     <ImageCropper
       aria-label={alt || "Image"}
-      aspectRatio={num(props.aspectRatio, 0) || undefined}
+      aspectRatio={aspectRatio}
       disabled={bool(props.disabled)}
       // It keeps its crop as its props change: it starts again, from what the design says.
-      key={[interactive, mode, props.aspectRatio].join(":")}
+      key={[interactive, mode, aspectRatio].join(":")}
       mode={mode}
       render={<div {...rootOf(props, "image-cropper")} />}
-      shape={CROP_SHAPES.find((known) => known === props.shape)}
+      shape={shape}
       src={src}
     >
       <ImageCropperViewport ref={leavesPinches}>
