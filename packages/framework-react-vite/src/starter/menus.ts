@@ -5,12 +5,11 @@ import {
   POINTING_LABEL,
   POPUP,
   SEARCH_ICON,
+  SEPARATOR,
 } from "./kit.ts";
 
 /** The keys at the end of a command or of a menu's item. */
 const SHORTCUT = "ms-auto ps-6 font-sans text-muted-foreground text-xs";
-/** A line between a list's items, from edge to edge of it. */
-const SEPARATOR = "-mx-1 my-1 h-px bg-border";
 /** What a list says when nothing in it matches; ui-sdk draws it, empty, while something does. */
 const NOTHING = "text-muted-foreground text-sm empty:hidden";
 /** A button or a link of a site's bar. */
@@ -35,6 +34,7 @@ import {
 } from "@ui-sdk/react/dialog";
 import type * as React from "react";
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { type Item, isSeparator, sectionsOf } from "@/lib/items";
 import { overlayContainer } from "@/lib/overlay";
 import { part, split } from "@/lib/parts";
@@ -180,7 +180,10 @@ function Command({
       />
       <DialogContent
         aria-label={placeholder || "Search"}
-        className="fixed inset-auto top-[12%] left-1/2 flex max-h-[calc(88%-1rem)] w-[min(32rem,100%-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+        className={cn(
+          "fixed inset-auto top-[12%] left-1/2 flex max-h-[calc(88%-1rem)] w-[min(32rem,100%-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          className
+        )}
         render={<div data-slot="command-dialog" />}
       >
         {panel}
@@ -221,7 +224,7 @@ function Menubar({
       ? [section]
       : section.items.filter((item) => !isSeparator(item)).map(({ label }) => ({ items: [], label }))
   );
-  const named = menus.findIndex((menu) => menu.label === value);
+  const named = menus.findIndex((menu) => menu.label === value && menu.items.length > 0);
   const first = named >= 0 ? named : menus.findIndex((menu) => menu.items.length > 0);
   return (
     <MenubarPrimitive
@@ -333,7 +336,7 @@ function NavigationMenu({
   value?: string;
 }) {
   const entries = entriesOf(items);
-  const named = entries.findIndex((entry) => entry.item.label === value);
+  const named = entries.findIndex((entry) => entry.item.label === value && entry.links.length > 0);
   const first = named >= 0 ? named : entries.findIndex((entry) => entry.links.length > 0);
   const active = (label: string) => (label === current ? "" : undefined);
   return (

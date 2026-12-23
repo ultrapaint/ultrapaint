@@ -230,8 +230,8 @@ const UNSTYLED = new Set([
   "slider-thumb-input",
 ]);
 /**
- * The parts a component draws only for what the test below does not give it: `Command/trigger` one
- * of a component others always draw.
+ * The parts a component draws only for props the test below does not give it. `Command/trigger` is
+ * Command's `trigger` alone: every other component's is always drawn.
  */
 const OPTIONAL = new Set([
   "Command/trigger",
@@ -663,10 +663,13 @@ describe("the starter's components", () => {
     const onSelect = vi.fn<(item: string) => void>();
     await draw(
       "Menu",
-      { items: ["Edit", "-", "Delete"], onSelect },
+      { items: ["Edit", "-", "Delete", "-", "Share"], onSelect },
       () => "Open"
     );
     await press(part("root"));
+    expect(
+      document.querySelectorAll('[data-slot="menu-separator"]')
+    ).toHaveLength(2);
     await press(
       document.querySelectorAll('[data-slot="menu-item"]')[1] ?? null
     );
@@ -700,6 +703,21 @@ describe("the starter's components", () => {
     await draw("Menubar", { items: COMMANDS, open: true, value: "Edit" });
     expect(words("menubar-item")).toEqual(["Undo", "Cut", "Print"]);
   });
+
+  it.each([
+    { items: COMMANDS, name: "Menubar", popup: "menubar-popup" },
+    { items: PAGES, name: "NavigationMenu", popup: "navigation-menu-popup" },
+  ])(
+    "$name starts with its first menu where the one its value names has nothing in it",
+    async ({ items, name, popup }) => {
+      await draw(name, {
+        items: ["Help:", ...items],
+        open: true,
+        value: "Help",
+      });
+      expect(isOpen(popup)).toBe(true);
+    }
+  );
 
   it("NavigationMenu is links to pages and panels of them, the one it is on marked", async () => {
     await draw("NavigationMenu", {
@@ -758,7 +776,7 @@ describe("the starter's components", () => {
     expect(document.activeElement).toBe(part("trigger"));
   });
 
-  // Its list opens only for what a person types: a browser's own input event, which no test makes.
+  // Its list opens only for an input event the browser itself makes, not for a test's.
   it("TriggerMenu is a text field that says what it holds", async () => {
     const onValueChange = vi.fn<(value: string) => void>();
     await draw(

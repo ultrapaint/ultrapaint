@@ -39,22 +39,23 @@ export type Item = string | { href?: string; image?: string; label: string; shor
 /** An item read. */
 type Read = Exclude<Item, string>;
 
-/** Whether an item is the line drawn between its neighbours. */
+/** Whether an item is one that parts its neighbours. */
 export const isSeparator = (item: Read) => item.label === "-";
 
-/** The items as given: labels, objects with one, or one string of labels with commas between them. */
-const read = (items: readonly Item[] | string): Read[] => {
+/**
+ * Every item of a list, separators and all: given as labels, as objects with one, or as one string
+ * of labels with commas between them. One with no label is left out.
+ */
+export const everyItemOf = (items: readonly Item[] | string): Read[] => {
   const list: readonly Item[] = typeof items === "string" ? items.split(",").map((item) => item.trim()) : items;
   return list
     .map((item) => (typeof item === "string" ? { label: item } : item))
     .filter((item) => item.label !== "");
 };
 
-/** A list's items, each with its label: one with no label is left out, as is a label's second. */
+/** A list's items to pick from: the first of each label. */
 export function itemsOf(items: readonly Item[] | string): Read[] {
-  return read(items).filter(
-    (item, at, all) => isSeparator(item) || all.findIndex((other) => other.label === item.label) === at
-  );
+  return everyItemOf(items).filter((item, at, all) => all.findIndex((other) => other.label === item.label) === at);
 }
 
 /**
@@ -63,7 +64,7 @@ export function itemsOf(items: readonly Item[] | string): Read[] {
  */
 export function sectionsOf(items: readonly Item[] | string): { items: Read[]; label: string }[] {
   const sections: { items: Read[]; label: string }[] = [];
-  for (const item of read(items)) {
+  for (const item of everyItemOf(items)) {
     const heading = item.label.endsWith(":") ? item.label.slice(0, -1).trim() : "";
     const last = sections.at(-1);
     if (heading) {
