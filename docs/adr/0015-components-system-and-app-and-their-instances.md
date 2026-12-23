@@ -92,11 +92,12 @@ sits beside the look's `states`, so a filled button's hover can differ from a gh
 more specific wins: a member's state over the state, the state over the member, the member over
 the base; disabled wins over every other state, and hover and pressed show only on a component
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
-box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: a
-Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar) shows only the part under the
-pointer. `variantStates` sits beside `states` rather than inside a member's parts because a part
-named `states` and a state's record would share one record that neither the schema nor its type
-can tell apart. A field's value may be any CSS over the tokens' variables (a `color-mix()`).
+box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
+a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar) shows only the
+part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts
+because a part named `states` and a state's record would share one record that neither the schema
+nor its type can tell apart. A field's value may be any CSS over the tokens' variables (a
+`color-mix()`).
 
 ## A look adds and takes out the product's own variant members
 

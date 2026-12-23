@@ -100,6 +100,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
       value: ["Bold"],
     },
     name: "ToggleGroup",
+    pointedByPart: true,
     props: [
       text("label"),
       list("items"),

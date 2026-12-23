@@ -85,6 +85,7 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
       "Tabs: one panel at a time. The children are the selected tab's panel.",
     example: { items: ["Overview", "Activity", "Settings"], value: "Overview" },
     name: "Tabs",
+    pointedByPart: true,
     props: [list("items"), text("value")],
     slots: [
       { label: "Tabs", name: ROOT_SLOT },

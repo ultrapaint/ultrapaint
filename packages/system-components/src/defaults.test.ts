@@ -104,6 +104,22 @@ describe("the default look", () => {
     ).toThrow();
   });
 
+  it.each([
+    ["Tabs", "tab"],
+    ["ToggleGroup", "toggle-group-item"],
+  ])("lights the %s item under the pointer, no other", (name, part) => {
+    const lit = SYSTEM_COMPONENTS_CSS.split("\n").filter(
+      (line) =>
+        line.startsWith(`[data-ed-c="${name}"]`) &&
+        line.includes(":hover") &&
+        line.includes(`[data-slot="${part}"]`)
+    );
+    expect(lit).not.toEqual([]);
+    expect(
+      lit.filter((line) => !line.includes(`[data-slot="${part}"]:hover`))
+    ).toEqual([]);
+  });
+
   it("draws each button variant's hover of its own, after the general states, disabled after it", () => {
     const outlineHover = SYSTEM_COMPONENTS_CSS.indexOf(
       '[data-ed-c="Button"]:where([data-ed-v~="variant:outline"])'
