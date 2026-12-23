@@ -89,10 +89,11 @@ A page that draws its own control hides the browser's: it shows nothing, is see-
 large, or is kept from screen readers (`aria-hidden`), as the one a form sends for a drawn one is.
 The **drawing** of a hidden checkbox or radio is the one element beside it, in its label or in the
 element that holds both, that has a width, a height and a fill or a border, and holds no words,
-field, link or image; one `svg` in it, or placed over it, is its tick. It is at most 48 pixels tall
-and four times as wide: anything larger is a picture or a bar. One placed at the four edges of the
-box around it is as large as that one. Several in one element are each the drawing of the control
-next to it, where the two come in turn. A drawn control stands where its drawing does, its props
+field, link or image; one `svg` in it, or placed over it and no larger, is its tick, but alone in a
+box as long as a track it is a picture. It is at most 48 pixels tall and four times as wide:
+anything larger is a picture or a bar. One placed at the four edges of the box around it is as large
+as that one. A drawing is of the control in the innermost element that holds both, and several in
+one element are each of the control next to it, where the two come in turn. A drawn control stands where its drawing does, its props
 read from the hidden one by the same rows as a shown one's, its label the words around it; the
 drawing's own look is left out and warned, as any control's is, and so is its width for a Checkbox
 or a Switch, which each have one of their own. With no drawing, or more than one, the hidden control
@@ -101,12 +102,13 @@ and never a class: a class that is called a switch is only a name.
 
 A drawn control comes in only if its component says all that is there. A label that is a card, with
 a second line, an icon or a picture, stays its boxes for a checkbox or a radio, while a drawn switch
-beside such lines comes in and the lines stay. Radios drawn each in its own colour are a colour to
-choose, and stay too. An element whose `role` says it is a control holds one line of words at most,
+beside such lines comes in and the lines stay. Radios drawn each in its own colour or with its own
+picture are that to choose, and stay too, as does a question with an option that has no drawing, and
+any control drawn in a link, which no control could follow. An element whose `role` says it is a control holds one line of words at most,
 which is its label, and one drawing beside them. It says its own state, and its **twin**, the hidden
 control its form sends, gives its `name` and what it does not say: the one in it, or beside it or
 the box around it alone, the first of several the first's. A hidden control beside it that is read by
-screen readers and has a drawing of its own is another control. `aria-checked="mixed"` is unticked,
+screen readers and has a drawing, or a label with other words, of its own is another control. `aria-checked="mixed"` is unticked,
 and warned as a look. The words a `combobox` shows are its Select's value where they are an option,
 else its placeholder; with no hidden select, its options are not known, and it stays its boxes, as
 it does where the option its select has chosen is not the one it shows. A menu, a bar, a dialog or a

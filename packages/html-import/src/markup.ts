@@ -36,6 +36,10 @@ export interface Drawn {
   readonly pictured: (element: Element) => boolean;
   /** Whether it is positioned out of the flow. */
   readonly placed: (element: Element) => boolean;
+  /** Where one out of the flow is drawn, in pixels; null where that is not from the left and the top. */
+  readonly placedAt: (
+    element: Element
+  ) => { readonly x: number; readonly y: number } | null;
   /** Whether it lays its children out from the last to the first. */
   readonly reversed: (element: Element) => boolean;
   /** Whether it shows anything, whatever is around it. */
@@ -44,6 +48,8 @@ export interface Drawn {
   readonly size: (
     element: Element
   ) => { readonly height: number; readonly width: number } | null;
+  /** Whether the page draws it for a control. */
+  readonly stands: (element: Element) => boolean;
   /** Whether nobody sees it: it shows nothing, is see-through, or is a pixel large at most. */
   readonly unseen: (element: Element) => boolean;
 }
@@ -68,6 +74,8 @@ const SAYS_RE = /[\p{L}\p{N}]/u;
 export const MARK_RE = /^[^\p{L}\p{N}\p{Emoji_Presentation}]\uFE0F?$/u;
 const SPACE_RE = /\s+/g;
 const SPACES_RE = /\s+/;
+/** What ends or escapes a string in a selector. */
+const QUOTED_RE = /["\\]/g;
 export const LETTER_RE = /\p{L}/u;
 /** What is pressed: a link or a button. */
 export const PRESSED = "a, button, [role=button]";
@@ -212,9 +220,11 @@ export const showsIn = (
 export const labelsOf = (field: Element): Element[] => {
   const around = field.closest("label");
   return [
-    ...[...field.ownerDocument.querySelectorAll("label[for]")].filter(
-      (label) => field.id !== "" && label.getAttribute("for") === field.id
-    ),
+    ...(field.id === ""
+      ? []
+      : field.ownerDocument.querySelectorAll(
+          `label[for="${field.id.replace(QUOTED_RE, "\\$&")}"]`
+        )),
     ...(around ? [around] : []),
   ];
 };
