@@ -1157,7 +1157,10 @@ export type Markup =
     }
   | { readonly kind: "text"; readonly text: string };
 
-/** The element a view's markup holds a slot's nodes in, by the slot's `name`. */
+/**
+ * The element a view's markup holds a slot's nodes in, by the slot's `name`; one whose view wraps
+ * each of its nodes has one of these for each, saying which it is (`at`, from 0).
+ */
 export const SLOT_PLACEHOLDER = "ed-slot";
 /** The attribute on the element of a view's markup that is the instance itself. */
 export const INSTANCE_MARK = "data-ed-node";
@@ -1172,12 +1175,14 @@ export interface SystemDrawing {
   readonly looks: readonly ComponentLook[];
   /**
    * The elements its view renders at rest for an instance, the instance's element carrying
-   * `INSTANCE_MARK`, each of the slots named in `slots` held in a `SLOT_PLACEHOLDER`, and every
-   * id it makes up taken from the instance's, so two instances in one snippet keep theirs apart.
+   * `INSTANCE_MARK`, each of the slots named in `slots` held in a `SLOT_PLACEHOLDER`, the
+   * default one's nodes being as many as `held`, and every id it makes up taken from the
+   * instance's, so two instances in one snippet keep theirs apart.
    */
   readonly markup: (
     instance: Pick<InstanceNode, "id" | "props">,
-    slots: readonly string[]
+    slots: readonly string[],
+    held: number
   ) => readonly Markup[];
 }
 
@@ -1253,8 +1258,19 @@ const attributeOf = (m: MarkupElement, name: string) =>
 const instanceAt = (d: Drawn, level: number) =>
   nodeAt(d.node, d.w, level) as InstanceNode;
 
-/** A slot's placeholder: the nodes that fill it, against its layout at each level, or the text. */
-const slotMarkup = (d: Drawn, slot: string): Child[] => {
+/** The nodes of a slot that are drawn at some level. */
+const shownIn = (fill: { readonly nodes: readonly DesignNode[] }, w: Writing) =>
+  fill.nodes.filter((n) => !hiddenEverywhere(n, w));
+
+/**
+ * A slot's placeholder: the nodes that fill it, or the one of them drawn that it is `at`, against
+ * its layout at each level, or the text. The first says which are hidden.
+ */
+const slotMarkup = (
+  d: Drawn,
+  slot: string,
+  at: number | undefined
+): Child[] => {
   const fill = d.fills.get(slot);
   if (!fill) {
     return slot === d.textSlot && d.node.text !== undefined
@@ -1270,7 +1286,14 @@ const slotMarkup = (d: Drawn, slot: string): Child[] => {
         upTo(d.breakpoints, name)
       ) ?? "block"
   );
-  return fill.nodes.flatMap((child) => childFor(child, d.w, parents));
+  const one = at === undefined ? undefined : shownIn(fill, d.w)[at];
+  const nodes =
+    at === undefined
+      ? fill.nodes
+      : fill.nodes.filter(
+          (n) => n === one || (at === 0 && hiddenEverywhere(n, d.w))
+        );
+  return nodes.flatMap((child) => childFor(child, d.w, parents));
 };
 
 /**
@@ -1318,9 +1341,15 @@ const fromView = (d: Drawn, m: Markup): Child[] => {
   if (m.kind === "text") {
     return [{ kind: "text", text: m.text }];
   }
-  return m.tag === SLOT_PLACEHOLDER
-    ? slotMarkup(d, attributeOf(m, "name") ?? "")
-    : viewElement(d, m);
+  if (m.tag !== SLOT_PLACEHOLDER) {
+    return viewElement(d, m);
+  }
+  const at = attributeOf(m, "at");
+  return slotMarkup(
+    d,
+    attributeOf(m, "name") ?? "",
+    at === undefined ? undefined : Number(at)
+  );
 };
 
 /**
@@ -1368,7 +1397,12 @@ const htmlInstance =
       ...fills.keys(),
       ...(textSlot === undefined || fills.has(textSlot) ? [] : [textSlot]),
     ];
-    const written = drawing.markup(node, slots).flatMap((m) => fromView(d, m));
+    const inDefault = fills.get(
+      entry.slots.find((s) => s.holds === "default")?.name ?? ""
+    );
+    const written = drawing
+      .markup(node, slots, inDefault ? shownIn(inDefault, w).length : 1)
+      .flatMap((m) => fromView(d, m));
     return written.length > 0
       ? written
       : [

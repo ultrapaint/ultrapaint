@@ -8,8 +8,8 @@ design never needs the repository's code to be drawn.
 ## The canvas draws the editor's own system components, never the repository's
 
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
-Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Dialog, Drawer, Toast and
-the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
+Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Carousel, Dialog, Drawer,
+Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
 (`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`, slots and the
 states a look can be given for. An instance names one with `from: "@ultrapaint/system"`; an app
 component with `from: "#app"`. An instance naming any other origin does not read. "Primitive" means
@@ -40,8 +40,9 @@ pointer, the editor with it. The application's is ui-sdk's own.
 
 `inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
 `patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. The first
-also has a Drawer dragged on a zoomed canvas follow the pointer, and a NavigationMenu find the focus
-inside a frame, so the arrows go on into its panels. They go once ui-sdk does all of it. Rejected: a
+also has a Drawer and a Carousel dragged on a zoomed canvas follow the pointer, a NavigationMenu find
+the focus inside a frame, so the arrows go on into its panels, and a Resizable find its handle under
+the pointer there, which the page sees only on the frame. They go once ui-sdk does all of it. Rejected: a
 build of the popups of our own, which would lose ui-sdk's focus and keyboard behaviour, the reason
 for using it.
 
@@ -95,7 +96,7 @@ the base; disabled wins over every other state, and hover and pressed show only 
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
-Accordion, a Collapsible) shows only the
+Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable) shows only the
 part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts
 because a part named `states` and a state's record would share one record that neither the schema
 nor its type can tell apart. A field's value may be any CSS over the tokens' variables (a
@@ -139,6 +140,11 @@ as a Dialog's footer is. The Input's icon is its slot `input-icon`: the `input` 
 `<input>` so every look's border, height and states stay on the element with focus, and the icon
 sits over its start in a box of the editor's (`data-system="input-box"`, not a part), written as
 `InputIcon` in code. The cost: the icon's offset and the text's start are fixed, not the look's.
+
+A slot's part goes once around all it holds, but for a Carousel's `carousel-item`, which goes around
+each child (`wrapsEach` in the catalogue): a slide is a node placed in the Carousel, with nothing to
+wrap it in first, on the canvas, in the HTML and in the application alike. Rejected: a slide as a
+component of its own, which could be placed where there is no Carousel.
 
 ## An app component is a tree with properties, variants and slots
 

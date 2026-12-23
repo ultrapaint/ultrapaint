@@ -424,6 +424,14 @@ describe("the Library's boards", () => {
     });
   });
 
+  it("gives a component that takes the width it is given one on its board", () => {
+    const { boards } = libraryBoards("ScrollArea", catalogue, defaultLookOf);
+    const matrix = JSON.stringify(boards[0]?.root);
+    const drawn = matrix.match(/"component":"ScrollArea"/g) ?? [];
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(matrix.match(/"width":240/g)).toHaveLength(drawn.length);
+  });
+
   it("draws a Radio group on the Overview and its board, both orientations in each of its states (UP-250)", () => {
     expect(ids(overviewBoard(catalogue).root)).toContain("item:RadioGroup");
     const { boards } = libraryBoards("RadioGroup", catalogue, defaultLookOf);

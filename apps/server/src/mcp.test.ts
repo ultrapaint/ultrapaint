@@ -3593,6 +3593,28 @@ describe("the content components, through the tools", () => {
   );
 });
 
+describe("the components that show a part of what they hold, through the tools", () => {
+  const PANES = ["Carousel", "Resizable", "ScrollArea"];
+
+  inAProject("are listed, each with its variants, props and slots", () =>
+    Effect.gen(function* () {
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "Carousel — orientation: horizontal|vertical; props: page, slidesPerPage, loop; slots: carousel-item*",
+        "Resizable — orientation: horizontal|vertical; props: split, minSize, disabled; slots: resizable-start*, resizable-end",
+        "ScrollArea — orientation: vertical|horizontal|both; props: type; slots: scroll-area-content*",
+      ]) {
+        assert.include(listed, line);
+      }
+    })
+  );
+
+  inAProject("are placed as get_component's example has each", () =>
+    placedAsExampled(PANES, "/gallery")
+  );
+});
+
 describe("the overlays, through the tools", () => {
   inAProject("are listed, each with its variants, props and slots", () =>
     Effect.gen(function* () {

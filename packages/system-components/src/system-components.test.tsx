@@ -67,7 +67,7 @@ describe("every system component", () => {
           open
           slots={Object.fromEntries(slots.map((s) => [s.name, s.label]))}
         >
-          Content
+          {["Content", "More"]}
         </View>
       );
       for (const part of at.shadow.querySelectorAll("[data-slot]")) {

@@ -24,6 +24,7 @@ import type { Look } from "./families/looks-kit.ts";
 import { MENUS_LOOKS } from "./families/menus/looks.ts";
 import { NAVIGATION_LOOKS } from "./families/navigation/looks.ts";
 import { OVERLAYS_LOOKS } from "./families/overlays/looks.ts";
+import { PANES_LOOKS } from "./families/panes/looks.ts";
 import { PICKERS_LOOKS } from "./families/pickers/looks.ts";
 
 /** Every default look, by its system component's name, family by family (`families/`). */
@@ -34,6 +35,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   ...PICKERS_LOOKS,
   ...NAVIGATION_LOOKS,
   ...CONTENT_LOOKS,
+  ...PANES_LOOKS,
   ...OVERLAYS_LOOKS,
   ...MENUS_LOOKS,
 };

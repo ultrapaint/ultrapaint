@@ -329,6 +329,34 @@ describe("a system component's look beyond its style (ADR 0015)", () => {
     expect(footers[1]?.querySelector('[data-ed-node="ok"]')).not.toBeNull();
   });
 
+  it("puts each node of a Carousel in a slide of its own, the look's as the page's, and none for a hidden one", async () => {
+    const look = {
+      ...emptySystemComponent("Carousel"),
+      content: {
+        "carousel-item": [
+          text("c-one", { text: "First" }),
+          text("c-two", { text: "Second" }),
+        ],
+      },
+    };
+    const { canvas } = await draw(
+      column([
+        instance("plain", "Carousel"),
+        instance("own", "Carousel", {
+          children: [
+            text("a", { text: "Mine" }),
+            text("b", { hidden: true, text: "Later" }),
+          ],
+        }),
+      ]),
+      { components: [look] }
+    );
+    const slides = [
+      ...canvas.querySelectorAll('[data-slot="carousel-item"]'),
+    ].map((el) => el.textContent);
+    expect(slides).toEqual(["First", "Second", "Mine"]);
+  });
+
   it("draws a menu's items from the look's template, each with its label and picture", async () => {
     const look = {
       ...emptySystemComponent("Menu"),

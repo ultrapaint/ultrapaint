@@ -10,8 +10,30 @@
 # A sheet in a scaled surface is dragged by as much as the pointer moves on the screen.
 # A NavigationMenu in a shadow root finds the focus in it: ArrowDown goes on into the panel it opens,
 # and a panel with the focus in it stays open as the pointer leaves.
+# A Carousel in a scaled surface is dragged by as much as the pointer moves on the screen.
+# A Resizable's handles in a shadow root are found under the pointer, which the document sees on its host.
 # Remove this patch, and the one of `@ui-sdk/react`, once
 # ui-sdk ships them (ADR 0015).
+diff --git a/dist/components/carousel/carousel-motion.js b/dist/components/carousel/carousel-motion.js
+index 00897c6..13cdc19 100644
+--- a/dist/components/carousel/carousel-motion.js
++++ b/dist/components/carousel/carousel-motion.js
+@@ -283,8 +283,13 @@ function createCarouselMotion(options) {
+   }
+   function axisPoint(clientX, clientY) {
+     const { vertical, rtl } = options.axis();
+-    point.y = vertical ? clientY : rtl ? -clientX : clientX;
+-    point.x = vertical ? clientX : clientY;
++    const whole = viewport.offsetWidth;
++    const drawn = viewport.getBoundingClientRect().width;
++    const scale = whole > 0 && Math.abs(drawn - whole) >= 1 ? drawn / whole : 1;
++    const x = clientX / scale;
++    const y = clientY / scale;
++    point.y = vertical ? y : rtl ? -x : x;
++    point.x = vertical ? x : y;
+     return point;
+   }
+   function onPointerDown(event) {
 diff --git a/dist/components/date-picker/date-picker-parts.js b/dist/components/date-picker/date-picker-parts.js
 index f5e876ce73e652edd0942ee7adeed47441ec3bb9..92d1d8d6e491ded847cfbbbcfd424086b1ce7023 100644
 --- a/dist/components/date-picker/date-picker-parts.js
@@ -98,6 +120,40 @@ index b2e1df67aa7c278184e3b772364fad32282e48e7..0b0aac5dbbecd7fe160852dfe15876d6
        queueMicrotask(() => tabbables(el)[0]?.focus());
      }
    }
+diff --git a/dist/components/resizable/resizable-handles.js b/dist/components/resizable/resizable-handles.js
+index da3b0f5..133246e 100644
+--- a/dist/components/resizable/resizable-handles.js
++++ b/dist/components/resizable/resizable-handles.js
+@@ -72,6 +72,11 @@ function someOwns(top) {
+   }
+   return false;
+ }
++function deepestAt(root, x, y) {
++  const top = root.elementFromPoint(x, y);
++  const inner = top?.shadowRoot;
++  return inner ? deepestAt(inner, x, y) ?? top : top;
++}
+ function listen(doc) {
+   if (listening.has(doc)) {
+     return;
+@@ -84,7 +89,7 @@ function listen(doc) {
+     if (event.button !== 0 || !event.isPrimary || event.defaultPrevented || !targets.size) {
+       return;
+     }
+-    const top = event.target;
++    const top = event.composedPath()[0] ?? event.target;
+     const mouse = event.pointerType === "mouse";
+     const hits = hitTest(event.clientX, event.clientY, !mouse, top);
+     if (!hits.length || top && !hits.some((hit) => hit.el.contains(top)) && pressedScrollbar(event, top)) {
+@@ -130,7 +135,7 @@ function listen(doc) {
+             point.x,
+             point.y,
+             point.coarse,
+-            doc.elementFromPoint(point.x, point.y)
++            deepestAt(doc, point.x, point.y)
+           )
+         );
+         updateCursor(doc);
 diff --git a/dist/components/trigger-menu/trigger-menu-parts.js b/dist/components/trigger-menu/trigger-menu-parts.js
 index 1f3863a3c86147fdd88d06cbbc9dee4d137dfbd6..4cf16d97bb435bfea458df0fa6d9da08dc706406 100644
 --- a/dist/components/trigger-menu/trigger-menu-parts.js

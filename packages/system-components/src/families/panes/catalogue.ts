@@ -1,0 +1,109 @@
+import { ROOT_SLOT } from "@ultrapaint/contracts/component-names";
+import {
+  choice,
+  DISABLED,
+  flag,
+  number,
+  ORIENTATIONS,
+  type SystemComponentMeta,
+} from "../catalogue-kit.ts";
+
+/** The ways a ScrollArea scrolls; the first is the default. */
+const SCROLLS = ["vertical", "horizontal", "both"] as const;
+/** When its bars show: while there is more to see, under the pointer, while it scrolls, always. */
+const BARS = ["auto", "hover", "scroll", "always"] as const;
+
+export const PANES: readonly SystemComponentMeta[] = [
+  {
+    category: "Display",
+    description:
+      "Slides shown a page at a time, moved by its arrows, its dots, a swipe or the keys. Each child is a slide; `slidesPerPage` shows several at once, `page` is the one shown, and `loop` goes round.",
+    example: {},
+    fills: true,
+    name: "Carousel",
+    pointedByPart: true,
+    props: [
+      number("page", 1),
+      number("slidesPerPage", 1),
+      flag("loop"),
+      choice("orientation", ORIENTATIONS),
+    ],
+    slots: [
+      { label: "Carousel", name: ROOT_SLOT },
+      { label: "Slides", name: "carousel-content" },
+      {
+        holds: "default",
+        label: "Slide",
+        layout: "column",
+        name: "carousel-item",
+        wrapsEach: true,
+      },
+      { label: "Controls", name: "carousel-controls", optional: true },
+      { label: "Previous", name: "carousel-previous", optional: true },
+      { label: "Next", name: "carousel-next", optional: true },
+      { label: "Dots", name: "carousel-indicators", optional: true },
+      { label: "Dot", name: "carousel-indicator" },
+    ],
+    states: ["hover", "focus", "active", "disabled"],
+    variants: { orientation: ORIENTATIONS },
+  },
+  {
+    category: "Layout",
+    description:
+      "A box whose children scroll inside it, with bars of its own. Give it a height, or a width where it scrolls sideways; `type` says when its bars show.",
+    example: {},
+    fills: true,
+    name: "ScrollArea",
+    pointedByPart: true,
+    props: [choice("orientation", SCROLLS), choice("type", BARS)],
+    slots: [
+      { label: "Scroll area", name: ROOT_SLOT },
+      { label: "Viewport", name: "scroll-area-viewport" },
+      {
+        holds: "default",
+        label: "Content",
+        layout: "column",
+        name: "scroll-area-content",
+      },
+      { label: "Scrollbar", name: "scroll-area-scrollbar", optional: true },
+      { label: "Thumb", name: "scroll-area-thumb" },
+    ],
+    states: ["hover", "focus", "active"],
+    text: "Everything you add stays in this list until you take it out. The newest comes first, and what you have already seen is dimmed. Scroll to go back in time: older entries load as you reach them, and the list keeps its place when you come back to it. To find one faster, search by its name or by the day you added it. An entry you take out can be put back within thirty days, after which it is gone for good. Entries you share stay yours: the people you share them with can read them and add a note, and nobody else sees them. You choose what you hear about, from every change to none at all, and you can change your mind whenever you like.",
+    variants: { orientation: SCROLLS },
+  },
+  {
+    category: "Layout",
+    description:
+      "Two panels with a handle between them that shares the space out. The children go in the first, those marked `resizable-end` in the second; `split` is the first one's share in percent, and neither goes under `minSize`. Another goes inside a panel for a third.",
+    example: { split: 40 },
+    fills: true,
+    name: "Resizable",
+    pointedByPart: true,
+    props: [
+      number("split", 50),
+      number("minSize", 10),
+      choice("orientation", ORIENTATIONS),
+      DISABLED,
+    ],
+    slots: [
+      { label: "Resizable", name: ROOT_SLOT },
+      {
+        holds: "default",
+        label: "First panel",
+        layout: "column",
+        name: "resizable-start",
+      },
+      { label: "Handle", name: "resizable-handle" },
+      { label: "Grip", name: "resizable-grip", optional: true },
+      {
+        holds: "nodes",
+        label: "Second panel",
+        layout: "column",
+        name: "resizable-end",
+      },
+    ],
+    states: ["hover", "focus", "active", "disabled"],
+    variants: { orientation: ORIENTATIONS },
+  },
+];

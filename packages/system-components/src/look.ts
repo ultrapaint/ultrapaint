@@ -31,6 +31,7 @@ import { FIELDS_LAYOUT } from "./families/fields/layout.ts";
 import { MENUS_LAYOUT } from "./families/menus/layout.ts";
 import { NAVIGATION_LAYOUT } from "./families/navigation/layout.ts";
 import { OVERLAYS_LAYOUT } from "./families/overlays/layout.ts";
+import { PANES_LAYOUT } from "./families/panes/layout.ts";
 import { PICKERS_LAYOUT } from "./families/pickers/layout.ts";
 
 /**
@@ -153,6 +154,7 @@ ${CHOICES_LAYOUT}
 ${PICKERS_LAYOUT}
 ${NAVIGATION_LAYOUT}
 ${CONTENT_LAYOUT}
+${PANES_LAYOUT}
 ${OVERLAYS_LAYOUT}
 ${MENUS_LAYOUT}
 }
