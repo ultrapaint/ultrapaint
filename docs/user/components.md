@@ -50,7 +50,7 @@ or a button to it; Layers shows the slot each child fills. Each child of a Carou
 a Resizable has a slot for each of its two panels. A Calendar and the date fields draw the dates
 their props give and never today's own: type one as `2027-01-14`, a month as `2027-01`, and a
 language as `de-DE`, which also sets the first day of the week; `today` marks a day. A TokenInput's
-value is its text, a token in it written `[@Ada Lovelace](person:ada)`: its label, its kind and what
+value is its text, an input token in it written `[@Ada Lovelace](person:ada)`: its label, its kind and what
 it stands for. An ImageCropper starts from the crop its `aspectRatio` gives (`1` is a square). A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
 

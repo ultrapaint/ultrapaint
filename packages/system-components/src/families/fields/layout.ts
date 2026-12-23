@@ -101,7 +101,7 @@ export const FIELDS_LAYOUT = `
 
   /* ---- TokenInput: as tall as what is written in it, then it scrolls ---- */
   /* As wide as a Textarea where nothing stretches it, whatever is written in it. */
-  :has(> [data-slot="token-input-editor"]) { min-width: min(12rem, 100%); }
+  [data-system="field"]:has(> [data-slot="token-input-editor"]) { min-width: min(12rem, 100%); }
   [data-slot="token-input-editor"] {
     box-sizing: border-box; width: 100%; min-width: 0; min-height: 4rem; max-height: 15rem; overflow-y: auto;
     line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; outline: none;
@@ -119,11 +119,10 @@ export const FIELDS_LAYOUT = `
   }
   [data-system="token-input-name"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   [data-slot="token-input-token-remove"] {
-    position: relative; display: inline-grid; place-items: center; flex: none; margin-inline-end: -0.25rem; cursor: pointer; transition: color 0.15s;
+    position: relative; display: inline-grid; place-items: center; flex: none; margin-inline-end: -0.25rem; cursor: pointer; transition: opacity 0.15s;
   }
   [data-slot="token-input-token-remove"]::after { content: ""; position: absolute; inset: -0.25rem -0.125rem; }
   [data-slot="token-input-token-remove"] svg { width: 0.75rem; height: 0.75rem; }
-  /* A selected token is in one colour, and one that cannot be changed is not taken out. */
-  [data-slot="token-input-token"][data-selected] > [data-slot="token-input-token-remove"] { color: inherit !important; }
+  /* A token that cannot be changed is not taken out. */
   [data-slot="token-input-token-remove"][data-disabled] { display: none !important; }
 `;

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SYSTEM_COMPONENT_VIEWS } from "../../components.tsx";
 import { press, pressKey, settled } from "../../testing/controls.ts";
@@ -211,17 +212,114 @@ describe("an image cropper", () => {
     expect(crop(at)).not.toBe(before);
   });
 
-  it("turns its picture by a button in a running frame, and not while it is disabled", async () => {
-    const turned = async (disabled: boolean) => {
+  it.each([
+    { disabled: false, name: "turns its picture by a button", turns: true },
+    { disabled: true, name: "keeps its picture as it is", turns: false },
+  ])(
+    "$name in a running frame, disabled being $disabled",
+    async ({ disabled, turns }) => {
       const at = await drawn(
         true,
         <ImageCropper aspectRatio={1} disabled={disabled} src={PICTURE} />
       );
       const before = picture(at)?.getAttribute("style");
       await press(part(at, "image-cropper-rotate"));
-      return picture(at)?.getAttribute("style") !== before;
-    };
-    expect(await turned(false)).toBe(true);
-    expect(await turned(true)).toBe(false);
+      expect(picture(at)?.getAttribute("style") !== before).toBe(turns);
+    }
+  );
+
+  it.each([
+    { from: { mode: "frame" }, to: {} },
+    { from: { aspectRatio: 1 }, to: { aspectRatio: 1.5 } },
+  ])(
+    "draws the crop its props give, whatever they were: $from to $to",
+    async ({ from, to }) => {
+      const at = await drawn(false, <ImageCropper {...from} src={PICTURE} />);
+      draw(at, false, <ImageCropper {...to} src={PICTURE} />);
+      await settled();
+      const anew = await drawn(false, <ImageCropper {...to} src={PICTURE} />);
+      expect(crop(at)).toBe(crop(anew));
+    }
+  );
+
+  it("has the design's crop again once it no longer runs", async () => {
+    const view = <ImageCropper aspectRatio={1} src={PICTURE} />;
+    const at = await drawn(false, view);
+    const designed = crop(at);
+    draw(at, true, view);
+    await settled();
+    part(at, "image-cropper-selection")?.focus();
+    await pressKey("ArrowRight", at.shadow);
+    draw(at, false, view);
+    await settled();
+    expect(crop(at)).toBe(designed);
+  });
+
+  it.each([{ zoom: 0.25 }, { zoom: 1 }, { zoom: 2 }])(
+    "moves the crop as far as the pointer goes on the screen, at $zoom",
+    async ({ zoom }) => {
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(
+        300
+      );
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, 0, 300 * zoom, 200 * zoom)
+      );
+      const at = await drawn(
+        true,
+        <ImageCropper aspectRatio={1} src={PICTURE} />
+      );
+      const left = () =>
+        Number.parseFloat(
+          part(at, "image-cropper-selection")?.style.left ?? ""
+        );
+      const before = left();
+      const send = (type: string, clientX: number) =>
+        act(() => {
+          part(at, "image-cropper-selection")?.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              button: 0,
+              buttons: 1,
+              cancelable: true,
+              clientX,
+              clientY: 0,
+              composed: true,
+              pointerId: 1,
+              pointerType: "mouse",
+            })
+          );
+        });
+      send("pointerdown", 0);
+      send("pointermove", 10 * zoom);
+      send("pointermove", 20 * zoom);
+      await settled();
+      expect(left() - before).toBeCloseTo(20);
+      send("pointerup", 20 * zoom);
+    }
+  );
+
+  it.each([
+    { ctrlKey: false, name: "a wheel zooms", zooms: true },
+    {
+      ctrlKey: true,
+      name: "a pinch, the canvas's, does not zoom",
+      zooms: false,
+    },
+  ])("$name the picture under a frame", async ({ ctrlKey, zooms }) => {
+    const at = await drawn(true, <ImageCropper mode="frame" src={PICTURE} />);
+    const before = picture(at)?.getAttribute("style");
+    const wheel = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      deltaY: -40,
+    });
+    // happy-dom's has no place and no keys.
+    Object.assign(wheel, { clientX: 150, clientY: 100, ctrlKey });
+    act(() => {
+      part(at, "image-cropper-viewport")?.dispatchEvent(wheel);
+    });
+    await settled();
+    expect(picture(at)?.getAttribute("style") !== before).toBe(zooms);
   });
 });

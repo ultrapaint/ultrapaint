@@ -756,6 +756,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   the prompt's attachments for as long as it is named, or the command the prompt starts with. The
   draft holds it as text (`@Home`, `/implement`).
   _Avoid_: token (alone), which is the design system's.
+- **Input token**: a name in the text of a TokenInput, the system component, that is moved, copied
+  and deleted as one piece (ADR 0015). The component's `value` holds it as text,
+  `[@Ada Lovelace](person:ada)`: its label, its kind and what it stands for.
+  _Avoid_: token (alone), which is the design system's; a prompt token, which is the composer's.
 - **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and
   its Review chip. A chat's **skills** are the design skills its briefing tells (`Thread.skills`,
   the project's defaults when absent, none for **No design skill**); `toldSkills` is what was told.

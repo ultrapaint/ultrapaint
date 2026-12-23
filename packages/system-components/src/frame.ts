@@ -112,6 +112,10 @@ const focusLeaves = (host: HTMLElement, { event, reason }: ChangeDetails) => {
   );
 };
 
+/** How many of the screen's pixels one of an element's own is drawn in: the camera scales its frame. */
+export const zoomOf = (el: HTMLElement | null) =>
+  (el?.getBoundingClientRect().width ?? 0) / (el?.offsetWidth || 1) || 1;
+
 /** The space kept between a popup and its frame's edges, in the frame's pixels. */
 const FRAME_EDGE = 6;
 
@@ -121,7 +125,7 @@ const FRAME_EDGE = 6;
  */
 const boundaryOf = (host: HTMLElement | null) => {
   const box = host?.getBoundingClientRect() ?? new DOMRect();
-  const zoom = box.width / (host?.offsetWidth || 1) || 1;
+  const zoom = zoomOf(host);
   const inset = FRAME_EDGE * zoom;
   const boundary = new DOMRect(
     box.x + inset,
@@ -152,8 +156,7 @@ export const characterIn = (
     // Nothing to measure: beside the field itself.
     return box;
   }
-  const zoom =
-    "createValueRange" in field ? 1 : box.width / (field.offsetWidth || 1) || 1;
+  const zoom = "createValueRange" in field ? 1 : zoomOf(field);
   return new DOMRect(
     box.x + (at.x - box.x) * zoom,
     box.y + (at.y - box.y) * zoom,

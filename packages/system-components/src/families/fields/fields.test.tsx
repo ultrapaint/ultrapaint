@@ -407,14 +407,70 @@ describe("a token input", () => {
     expect(texts(inField, editor(inField), "aria-labelledby")).toEqual(["Cc"]);
   });
 
-  it("says its placeholder while it is empty, and that it is invalid", async () => {
+  it("says its placeholder while it is empty", async () => {
     const at = frame();
-    draw(at, false, <TokenInput invalid placeholder="Add people" />);
+    draw(at, false, <TokenInput placeholder="Add people" />);
     await settled();
     expect(editor(at)?.getAttribute("aria-placeholder")).toBe("Add people");
     expect(editor(at)?.hasAttribute("data-empty")).toBe(true);
+  });
+
+  it("is named by its placeholder when no label names it", async () => {
+    const at = frame();
+    draw(at, false, <TokenInput placeholder="Add people" />);
+    await settled();
+    expect(editor(at)?.getAttribute("aria-label")).toBe("Add people");
+  });
+
+  it("says that it is invalid", async () => {
+    const at = frame();
+    draw(at, false, <TokenInput invalid />);
+    await settled();
     expect(editor(at)?.getAttribute("aria-invalid")).toBe("true");
   });
+
+  it.each([{ zoom: 0.25 }, { zoom: 1 }, { zoom: 2 }])(
+    "scrolls to its caret after it starts again from another text, at $zoom",
+    async ({ zoom }) => {
+      const at = frame();
+      draw(at, true, <TokenInput value="One" />);
+      await settled();
+      draw(at, true, <TokenInput value="Two" />);
+      await settled();
+      const field = editor(at) as HTMLElement;
+      // happy-dom lays nothing out: a text of 400 in a field of 200 by 100, its caret 50 below it.
+      const laidOut = {
+        clientHeight: 100,
+        offsetWidth: 200,
+        scrollHeight: 400,
+      };
+      for (const [key, value] of Object.entries(laidOut)) {
+        Object.defineProperty(field, key, { value });
+      }
+      field.getBoundingClientRect = () =>
+        new DOMRect(0, 0, 200 * zoom, 100 * zoom);
+      vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([
+        new DOMRect(0, 130 * zoom, 0, 20 * zoom),
+      ] as unknown as DOMRectList);
+      const selection = document.getSelection() as Selection;
+      const own = selection.getComposedRanges;
+      selection.getComposedRanges = () => [
+        {
+          collapsed: true,
+          endContainer: field,
+          endOffset: 0,
+          startContainer: field,
+          startOffset: 0,
+        },
+      ];
+      act(() => {
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+      selection.getComposedRanges = own;
+      vi.restoreAllMocks();
+      expect(field.scrollTop).toBeCloseTo(50);
+    }
+  );
 
   it("loses a token by its button in a running frame, and has it again when designed", async () => {
     const at = frame();

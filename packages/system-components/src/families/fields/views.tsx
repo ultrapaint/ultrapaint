@@ -38,6 +38,7 @@ import {
 } from "@ui-sdk/react/password-input";
 import {
   fromText,
+  type Token,
   TokenInput,
   TokenInputEditor,
   TokenInputToken,
@@ -51,7 +52,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { useComponentFrame } from "../../frame.ts";
+import { useComponentFrame, zoomOf } from "../../frame.ts";
 import {
   bool,
   Cross,
@@ -406,9 +407,7 @@ function SystemFileInput(props: SystemComponentProps) {
   );
 }
 
-type EditedToken = Exclude<ReturnType<typeof fromText>[number], string>;
-
-const drawToken = (token: EditedToken) => (
+const drawToken = (token: Token) => (
   <TokenInputToken>
     <span data-system="token-input-name">{token.label}</span>
     <TokenInputTokenRemove>
@@ -424,7 +423,7 @@ const caretOf = (field: HTMLElement): Range | undefined => {
     root instanceof ShadowRoot
       ? (field.ownerDocument
           .getSelection()
-          ?.getComposedRanges({ shadowRoots: [root] }) ?? [])
+          ?.getComposedRanges?.({ shadowRoots: [root] }) ?? [])
       : [];
   if (!(place?.collapsed && field.contains(place.startContainer))) {
     return;
@@ -459,25 +458,26 @@ const useCaretInView = (
   runs: boolean
 ) => {
   useEffect(() => {
-    const field = editor.current;
-    if (!(runs && field)) {
+    const page = editor.current?.ownerDocument;
+    if (!(runs && page)) {
       return;
     }
     const follow = () => {
-      const range = caretOf(field);
+      // The one there is now: the editor starts again when its text is designed anew.
+      const field = editor.current;
+      const range = field && caretOf(field);
       const caret = range && caretRect(range);
       if (!caret || field.scrollHeight <= field.clientHeight) {
         return;
       }
       const box = field.getBoundingClientRect();
-      const zoom = box.width / (field.offsetWidth || 1) || 1;
+      const zoom = zoomOf(field);
       if (caret.top < box.top) {
         field.scrollTop -= (box.top - caret.top) / zoom;
       } else if (caret.bottom > box.bottom) {
         field.scrollTop += (caret.bottom - box.bottom) / zoom;
       }
     };
-    const page = field.ownerDocument;
     page.addEventListener("selectionchange", follow);
     return () => page.removeEventListener("selectionchange", follow);
   }, [editor, runs]);
@@ -500,7 +500,10 @@ function SystemTokenInput(props: SystemComponentProps) {
   const text = str(props.value);
   const value = useMemo(() => fromText(text), [text]);
   const placeholder = str(props.placeholder) || undefined;
-  const { describedBy, id, label, nameProps } = useFieldLabel(props, "Text");
+  const { describedBy, id, label, nameProps } = useFieldLabel(
+    props,
+    str(props.placeholder) || "Text"
+  );
   const disabled = useDisabled(props);
   const invalid = useInvalid(props);
   useCaretInView(editor, interactive);
