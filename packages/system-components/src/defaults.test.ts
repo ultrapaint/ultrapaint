@@ -434,3 +434,24 @@ describe("the Radio group's default look (UP-250)", () => {
     ).toBe("row");
   });
 });
+
+describe("the default look of a choice that is wrong", () => {
+  it.each([
+    ["Checkbox", '[data-slot="checkbox"]'],
+    ["RadioGroup", '[data-slot="radio"]'],
+    ["Select", '[data-slot="select-trigger"]'],
+    ["Switch", '[data-slot="switch"]'],
+  ])("draws %s in the destructive role", (name, part) => {
+    const variable = Object.entries(defaultLookOf(name)?.colors ?? {}).find(
+      ([, role]) => role === "color-destructive"
+    )?.[0];
+    expect(variable?.endsWith("-border-invalid")).toBe(true);
+    const rules = SYSTEM_COMPONENTS_CSS.split("}").filter(
+      (rule) =>
+        rule.includes(`[data-ed-c="${name}"]`) &&
+        rule.includes(part) &&
+        rule.includes("[data-invalid]")
+    );
+    expect(rules.join()).toContain(`var(--${variable}`);
+  });
+});

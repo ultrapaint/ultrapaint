@@ -87,6 +87,10 @@ square for a circle that is given none, and what is cropped while it is tried is
 does; its HTML names none. A pinch over it zooms the canvas and not its picture, as over any frame
 that runs.
 
+A Checkbox, a Switch, a RadioGroup and a Select are drawn wrong by their own `invalid`, never by
+that of the Field they are in: they had no such look when designs were first made with them in a
+Field that is wrong, and those are drawn as they were.
+
 ## A date is drawn from the design, never from the clock
 
 A Calendar, a DateInput, a DatePicker and a TimeInput take all they draw from their props, so a

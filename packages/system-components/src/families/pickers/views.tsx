@@ -73,6 +73,7 @@ import {
   useDisabled,
   useFieldLabel,
   useInvalid,
+  wrongByItself,
 } from "../views-kit.tsx";
 
 const SELECT_PLACE = { align: "center", offset: 6, side: "bottom" } as const;
@@ -104,7 +105,11 @@ function SystemSelect(props: SystemComponentProps) {
             {str(props.label)}
           </SelectLabel>
         )}
-        <SelectTrigger data-slot="select-trigger" ref={trigger}>
+        <SelectTrigger
+          data-slot="select-trigger"
+          ref={trigger}
+          render={wrongByItself(props, <button type="button" />)}
+        >
           <SelectValue
             data-slot="select-value"
             placeholder={str(props.placeholder, "Choose…")}

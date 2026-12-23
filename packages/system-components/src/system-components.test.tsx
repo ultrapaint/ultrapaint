@@ -269,3 +269,54 @@ describe("a radio group (UP-250)", () => {
     expect(checked(at)).toBeUndefined();
   });
 });
+
+const Field = SYSTEM_COMPONENT_VIEWS.Field as (
+  props: Record<string, unknown>
+) => React.ReactNode;
+
+describe("a control that is wrong", () => {
+  /** Each with the part its look draws wrong, and what that part's rules look for the mark on. */
+  const WRONG = [
+    ["Checkbox", '[data-slot="checkbox"]'],
+    ["Switch", '[data-slot="switch"]'],
+    ["Select", '[data-slot="select-trigger"]'],
+    ["RadioGroup", '[data-slot="root"]'],
+  ] as const;
+  const MARKED = "[data-invalid], [aria-invalid]";
+
+  it.each(WRONG)("marks %s by its own prop", (name, marked) => {
+    const View = SYSTEM_COMPONENT_VIEWS[name] as typeof Input;
+    const at = frame();
+    draw(at, false, <View invalid items={["One", "Two"]} label="Terms" />);
+    expect(at.shadow.querySelector(marked)?.hasAttribute("data-invalid")).toBe(
+      true
+    );
+    expect(at.shadow.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    draw(at, false, <View items={["One", "Two"]} label="Terms" />);
+    expect(at.shadow.querySelector("[data-invalid]")).toBeNull();
+    expect(at.shadow.querySelector("[aria-invalid]")).toBeNull();
+  });
+
+  it.each(WRONG)(
+    "draws %s in a Field that is wrong as it always was",
+    (name, marked) => {
+      const View = SYSTEM_COMPONENT_VIEWS[name] as typeof Input;
+      const at = frame();
+      draw(
+        at,
+        false,
+        <Field error="Choose one" invalid label="Terms">
+          <View data-ed-c={name} items={["One", "Two"]} />
+        </Field>
+      );
+      const part = at.shadow.querySelector(
+        `[data-ed-c="${name}"] ${marked}, [data-ed-c="${name}"]${marked}`
+      );
+      expect(part).not.toBeNull();
+      expect(part?.matches(MARKED)).toBe(false);
+      expect(
+        at.shadow.querySelector(`[data-slot="radio"]:is(${MARKED})`)
+      ).toBeNull();
+    }
+  );
+});

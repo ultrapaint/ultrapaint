@@ -3,8 +3,10 @@ import {
   choice,
   DISABLED,
   flag,
+  INVALID,
   LOCALE,
   list,
+  NAME,
   OPEN,
   SIZES,
   type SystemComponentMeta,
@@ -12,8 +14,6 @@ import {
   text,
 } from "../catalogue-kit.ts";
 
-/** What a form sends it as: the application's, for the canvas sends nothing. */
-const NAME = text("name");
 const LABELLED: readonly SystemComponentSlot[] = [
   { label: "Field", name: ROOT_SLOT },
   { label: "Label", name: "field-label", optional: true },
@@ -71,7 +71,7 @@ export const DATES: readonly SystemComponentMeta[] = [
       NAME,
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: segmented("date-input"),
     states: ["hover", "focus", "disabled", "invalid"],
@@ -97,7 +97,7 @@ export const DATES: readonly SystemComponentMeta[] = [
       choice("size", SIZES),
       OPEN,
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: [
       ...LABELLED,
@@ -133,7 +133,7 @@ export const DATES: readonly SystemComponentMeta[] = [
       NAME,
       choice("size", SIZES),
       DISABLED,
-      flag("invalid"),
+      INVALID,
     ],
     slots: segmented("time-input"),
     states: ["hover", "focus", "disabled", "invalid"],

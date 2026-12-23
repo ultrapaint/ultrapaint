@@ -38,6 +38,7 @@ import {
   useDisabled,
   useFieldLabel,
   useFocusMark,
+  wrongByItself,
 } from "../views-kit.tsx";
 
 function SystemCheckbox(props: SystemComponentProps) {
@@ -56,7 +57,10 @@ function SystemCheckbox(props: SystemComponentProps) {
         defaultChecked={checked}
         disabled={bool(props.disabled)}
         key={String(checked)}
-        render={<span {...tabStop(bool(props.disabled))} />}
+        render={wrongByItself(
+          props,
+          <span {...tabStop(bool(props.disabled))} />
+        )}
       >
         <CheckboxIndicator data-slot="checkbox-indicator">
           <svg aria-hidden viewBox="0 0 16 16">
@@ -92,7 +96,10 @@ function SystemSwitch(props: SystemComponentProps) {
         defaultChecked={checked}
         disabled={bool(props.disabled)}
         key={String(checked)}
-        render={<span {...tabStop(bool(props.disabled))} />}
+        render={wrongByItself(
+          props,
+          <span {...tabStop(bool(props.disabled))} />
+        )}
       >
         <SwitchThumb data-slot="switch-thumb" />
       </Switch>
@@ -112,6 +119,7 @@ function SystemRadioGroup(props: SystemComponentProps) {
   const designed = str(props.value);
   const { interactive } = useComponentFrame();
   const disabled = bool(props.disabled);
+  const invalid = bool(props.invalid);
   const orientation =
     str(props.orientation, "vertical") === "horizontal"
       ? "horizontal"
@@ -122,6 +130,7 @@ function SystemRadioGroup(props: SystemComponentProps) {
     <div
       {...marksOf(props)}
       data-disabled={disabled || undefined}
+      data-invalid={invalid ? "" : undefined}
       data-orientation={orientation}
       data-slot="root"
       data-system="field"
@@ -134,6 +143,7 @@ function SystemRadioGroup(props: SystemComponentProps) {
         </span>
       )}
       <RadioGroup
+        aria-invalid={invalid || undefined}
         aria-labelledby={label ? labelId : undefined}
         data-orientation={orientation}
         data-slot="radio-group"

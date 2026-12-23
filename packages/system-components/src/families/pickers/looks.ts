@@ -193,6 +193,7 @@ export const PICKERS_LOOKS: Readonly<Record<string, Look>> = {
     },
     colors: {
       "select-border": "color-input",
+      "select-border-invalid": "color-destructive",
       ...accentColors("select-item"),
       "select-label-text": "color-foreground",
       ...popupColors("select-popup"),
@@ -203,6 +204,7 @@ export const PICKERS_LOOKS: Readonly<Record<string, Look>> = {
       disabled: { "select-trigger": UNUSABLE },
       focus: { "select-trigger": ring("select") },
       highlighted: { "select-item": accented("select-item") },
+      invalid: { "select-trigger": wrong("select") },
       open: { "select-trigger": ring("select") },
     },
   },

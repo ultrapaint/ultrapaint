@@ -94,6 +94,9 @@ export const list = (name: string) => prop(name, "list");
 export const LOCALE = text("locale", "en-US");
 export const OPEN = flag("open");
 export const DISABLED = flag("disabled");
+export const INVALID = flag("invalid");
+/** What a form sends a control as: the application's, for the canvas sends nothing. */
+export const NAME = text("name");
 
 export const ORIENTATIONS = ["horizontal", "vertical"] as const;
 export const SIZES = ["md", "sm", "lg"] as const;

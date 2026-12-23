@@ -33,8 +33,10 @@ function Select({
   "aria-label": ariaLabel,
   className,
   disabled,
+  invalid,
   items = [],
   label,
+  name,
   onValueChange,
   open,
   placeholder = "Choose…",
@@ -44,8 +46,11 @@ function Select({
   "aria-label"?: string;
   className?: string;
   disabled?: boolean;
+  invalid?: boolean;
   items?: readonly Item[] | string;
   label?: string;
+  /** What the form sends it as. */
+  name?: string;
   onValueChange?: (value: string | null) => void;
   open?: boolean;
   placeholder?: string;
@@ -60,6 +65,7 @@ function Select({
       defaultValue={value ?? null}
       disabled={disabled}
       items={options.map((option) => ({ label: option.label, value: option.label }))}
+      name={name}
       onValueChange={(next) => onValueChange?.(next)}
     >
       <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
@@ -72,8 +78,12 @@ function Select({
           </SelectLabel>
         ) : null}
         <SelectTrigger
+          aria-invalid={invalid || undefined}
           aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder)}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-open:border-ring data-disabled:opacity-50"
+          className={cn(
+            "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-open:border-ring data-disabled:opacity-50",
+            invalid && "border-destructive"
+          )}
           data-slot="select-trigger"
         >
           <SelectValue

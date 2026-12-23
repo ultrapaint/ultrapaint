@@ -407,7 +407,7 @@ describe("the Radio group (UP-250)", () => {
     from: SYSTEM_FROM,
   });
 
-  it("is a Forms entry of its options, the selected one, a layout and a disabled flag, its label optional", () => {
+  it("is a Forms entry of its options, the selected one, a layout, its flags and its name, its label optional", () => {
     expect(radios?.category).toBe("Forms");
     expect(radios?.props.map((p) => [p.name, p.type.kind])).toEqual([
       ["label", "string"],
@@ -415,6 +415,8 @@ describe("the Radio group (UP-250)", () => {
       ["value", "string"],
       ["orientation", "enum"],
       ["disabled", "boolean"],
+      ["invalid", "boolean"],
+      ["name", "string"],
     ]);
     expect(radios?.variants).toEqual({
       orientation: ["vertical", "horizontal"],
@@ -431,7 +433,13 @@ describe("the Radio group (UP-250)", () => {
     // Its options come from its items: no slot holds children.
     expect(radios?.slots.filter((s) => s.holds !== undefined)).toEqual([]);
     const meta = systemComponentOf("RadioGroup");
-    expect(meta?.states).toEqual(["hover", "focus", "checked", "disabled"]);
+    expect(meta?.states).toEqual([
+      "hover",
+      "focus",
+      "checked",
+      "disabled",
+      "invalid",
+    ]);
     expect(meta?.slots.filter((s) => s.optional).map((s) => s.name)).toEqual([
       "field-label",
     ]);

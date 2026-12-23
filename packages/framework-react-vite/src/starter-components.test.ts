@@ -939,6 +939,50 @@ describe("the starter's components", () => {
     ).toBe("true");
   });
 
+  it.each([
+    { name: "Checkbox", props: { checked: true }, sent: "on" },
+    { name: "Switch", props: { checked: true }, sent: "on" },
+    { name: "RadioGroup", props: { value: "Two" }, sent: "Two" },
+    { name: "Select", props: { value: "Two" }, sent: "Two" },
+    { name: "Input", props: { defaultValue: "Two" }, sent: "Two" },
+    { name: "Textarea", props: { defaultValue: "Two" }, sent: "Two" },
+  ])(
+    "$name is sent in its form under its name",
+    async ({ name, props, sent }) => {
+      const View = (await partsOf(name))[name] ?? "i";
+      const items =
+        name === "RadioGroup" || name === "Select" ? ["One", "Two"] : undefined;
+      await draw("Field", {}, () =>
+        createElement(
+          "form",
+          null,
+          createElement(View, { ...props, ...(items && { items }), name: "f" })
+        )
+      );
+      const form = document.querySelector("form");
+      expect(form && new FormData(form).getAll("f")).toEqual([sent]);
+    }
+  );
+
+  it.each([
+    { name: "Checkbox", slot: "checkbox" },
+    { name: "Switch", slot: "switch" },
+    { name: "RadioGroup", slot: "radio" },
+    { name: "Select", slot: "select-trigger" },
+  ])(
+    "$name is drawn wrong when it is invalid, and says so",
+    async ({ name, slot }) => {
+      const items = ["One", "Two"];
+      const isRed = () => part(slot)?.className.includes("destructive");
+      await draw(name, { items, label: "Terms" }, () => null);
+      expect(isRed()).toBe(false);
+      expect(document.querySelector("[aria-invalid]")).toBeNull();
+      await draw(name, { invalid: true, items, label: "Terms" }, () => null);
+      expect(isRed()).toBe(true);
+      expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    }
+  );
+
   it("Select is named by its placeholder where it has no label", async () => {
     await draw("Select", { items: ["One", "Two"] }, () => null);
     expect(part("select-trigger")?.getAttribute("aria-label")).toBe("Choose…");

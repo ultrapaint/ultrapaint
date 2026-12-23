@@ -3496,7 +3496,7 @@ describe("the Radio group, through the tools (UP-250)", () => {
           match: "radio",
         });
         assert.deepStrictEqual(components, [
-          "RadioGroup — orientation: vertical|horizontal; props: label, items, value, disabled",
+          "RadioGroup — orientation: vertical|horizontal; props: label, items, value, disabled, invalid, name",
         ]);
         const radios = yield* tool("get_component", { name: "RadioGroup" });
         assert.deepStrictEqual(radios.parts, [
