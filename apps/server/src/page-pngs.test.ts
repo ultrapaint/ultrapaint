@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
-import { Effect, FileSystem, Path, Ref, Stream } from "effect";
+import { Context, Effect, FileSystem, Layer, Path, Ref, Stream } from "effect";
 import { inspectPng } from "./inspect-command.ts";
-import { readPngText } from "./png-text.ts";
+import { readPngText, withPngText } from "./png-text.ts";
 import { OpenProject, type ProjectServices } from "./project.ts";
 import { ComponentService } from "./services/components.ts";
 import { DocumentService } from "./services/documents.ts";
@@ -52,6 +52,14 @@ const anEditor = Effect.gen(function* () {
   yield* Stream.runHead(Stream.filter(screenshots.editors, (n) => n > 0));
   return asked;
 });
+
+/** `anEditor` open on the test's project from its start, and what it was asked. */
+class PngsAsked extends Context.Service<
+  PngsAsked,
+  Effect.Success<typeof anEditor>
+>()("ultrapaint/server/PngsAsked") {
+  static readonly layer = Layer.effect(PngsAsked, anEditor);
+}
 
 /** A component of the application's, with a title. */
 const PLAN_CARD = {
@@ -417,6 +425,24 @@ describe("page PNGs", () => {
   );
 });
 
+/** A design system whose one font is the face Brand, from the repository's `fonts.css`. */
+const IN_BRAND = JSON.stringify({
+  ...emptyDesignSystem(),
+  typography: {
+    ...emptyDesignSystem().typography,
+    fonts: [
+      { name: "font-brand", source: "fonts.css", value: "Brand, sans-serif" },
+    ],
+  },
+});
+
+/** One rule of a stylesheet's for the face Brand, from a file beside it. */
+const weightOf = (weight: number, file: string) =>
+  `@font-face { font-family: Brand; font-weight: ${weight}; src: url("${file}"); }\n`;
+
+const REGULAR = weightOf(400, "Brand.woff2");
+const BOLD = weightOf(700, "Brand-Bold.woff2");
+
 describe("page PNGs of a design whose face comes and goes (ADR 0013)", () => {
   eachTest(
     ProjectRpc({
@@ -465,22 +491,8 @@ describe("page PNGs of a design whose face comes and goes (ADR 0013)", () => {
     ProjectRpc({
       files: {
         "Brand.woff2": "wOF2-face",
-        "designs/design-system.json": JSON.stringify({
-          ...emptyDesignSystem(),
-          typography: {
-            ...emptyDesignSystem().typography,
-            fonts: [
-              {
-                name: "font-brand",
-                source: "fonts.css",
-                value: "Brand, sans-serif",
-              },
-            ],
-          },
-        }),
-        "fonts.css": `@font-face { font-family: Brand; font-weight: 400; src: url("Brand.woff2"); }
-@font-face { font-family: Brand; font-weight: 700; src: url("Brand-Bold.woff2"); }
-`,
+        "designs/design-system.json": IN_BRAND,
+        "fonts.css": REGULAR + BOLD,
       },
       settings: { pagePngs: true },
     }),
@@ -503,6 +515,172 @@ describe("page PNGs of a design whose face comes and goes (ADR 0013)", () => {
           yield* nextEvent(client["events.designSystem"](), fs.remove(file));
           assert.deepStrictEqual((yield* refresh).drawn, []);
           assert.lengthOf(yield* Ref.get(asked), 2);
+        })
+    );
+  });
+});
+
+describe("page PNGs of a design whose stylesheet gains a weight (ADR 0013)", () => {
+  /** Whether the pages' PNGs are drawn again once `change` reaches the design system. */
+  const drawnAfter = <E, R>(change: Effect.Effect<void, E, R>) =>
+    Effect.gen(function* () {
+      const { client } = yield* TestEnv;
+      const asked = yield* PngsAsked;
+      const before = (yield* Ref.get(asked)).length;
+      yield* nextEvent(client["events.designSystem"](), change);
+      // Whichever pass draws it, this one or the one that follows the change, the editor is asked.
+      yield* refresh;
+      return (yield* Ref.get(asked)).length > before;
+    });
+
+  const inTheRepository = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const { repo } = yield* ProjectFixture;
+    const page = `${repo}/designs/home.page.png`;
+    return {
+      add: (file: string) => fs.writeFileString(`${repo}/${file}`, "wOF2-face"),
+      css: (text: string) => fs.writeFileString(`${repo}/fonts.css`, text),
+      page: fs.readFile(page),
+      putPage: (bytes: Uint8Array) => fs.writeFile(page, bytes),
+      remove: (file: string) => fs.remove(`${repo}/${file}`),
+    };
+  });
+
+  eachTest(
+    PngsAsked.layer.pipe(
+      Layer.provideMerge(
+        ProjectRpc({
+          files: {
+            "Brand.woff2": "wOF2-face",
+            "designs/design-system.json": IN_BRAND,
+            "fonts.css": REGULAR,
+          },
+          settings: { pagePngs: true },
+        })
+      )
+    ),
+    { realClock: "the folder the weights come from is watched for real" }
+  )((test) => {
+    test.effect("are drawn again after a rule whose file is there", () =>
+      Effect.gen(function* () {
+        const { add, css } = yield* inTheRepository;
+        yield* refresh;
+        yield* add("Brand-Bold.woff2");
+        assert.isTrue(yield* drawnAfter(css(REGULAR + BOLD)));
+        assert.deepStrictEqual((yield* refresh).drawn, []);
+      })
+    );
+
+    test.effect("are drawn again after a rule is taken away", () =>
+      Effect.gen(function* () {
+        const { add, css } = yield* inTheRepository;
+        yield* add("Brand-Bold.woff2");
+        yield* drawnAfter(css(REGULAR + BOLD));
+        assert.isTrue(yield* drawnAfter(css(REGULAR)));
+      })
+    );
+
+    test.effect(
+      "are kept after a rule whose file is not there yet, and drawn again once it is",
+      () =>
+        Effect.gen(function* () {
+          const { add, css } = yield* inTheRepository;
+          yield* refresh;
+          assert.isFalse(yield* drawnAfter(css(REGULAR + BOLD)));
+          assert.isTrue(yield* drawnAfter(add("Brand-Bold.woff2")));
+          assert.deepStrictEqual((yield* refresh).drawn, []);
+        })
+    );
+
+    test.effect(
+      "are drawn again for a weight had while another's file is still missing",
+      () =>
+        Effect.gen(function* () {
+          const { add, css } = yield* inTheRepository;
+          yield* refresh;
+          const light = weightOf(300, "Brand-Light.woff2");
+          assert.isFalse(yield* drawnAfter(css(REGULAR + BOLD + light)));
+          assert.isTrue(yield* drawnAfter(add("Brand-Bold.woff2")));
+          assert.isTrue(yield* drawnAfter(add("Brand-Light.woff2")));
+        })
+    );
+
+    test.effect("are kept when a formatter lays the stylesheet out anew", () =>
+      Effect.gen(function* () {
+        const { css } = yield* inTheRepository;
+        yield* refresh;
+        const laidOut = REGULAR.replaceAll("; ", ";\n  ").replace(
+          "{ ",
+          "{\n  "
+        );
+        assert.notStrictEqual(laidOut, REGULAR);
+        // A rule with no file yet, which keeps them too, says when the stylesheet was read.
+        assert.isFalse(yield* drawnAfter(css(laidOut + BOLD)));
+      })
+    );
+
+    test.effect(
+      "are kept in a clone without the font files, whatever its stylesheet has",
+      () =>
+        Effect.gen(function* () {
+          const { css, page, remove } = yield* inTheRepository;
+          yield* refresh;
+          const drawn = yield* page;
+          assert.isFalse(yield* drawnAfter(remove("Brand.woff2")));
+          assert.isFalse(yield* drawnAfter(css(BOLD + REGULAR)));
+          assert.isFalse(yield* drawnAfter(remove("fonts.css")));
+          assert.deepStrictEqual(yield* page, drawn);
+        })
+    );
+
+    test.effect(
+      "are kept in a clone without one weight's file, whose rule was edited",
+      () =>
+        Effect.gen(function* () {
+          const { add, css, remove } = yield* inTheRepository;
+          yield* add("Brand-Bold.woff2");
+          yield* drawnAfter(css(REGULAR + BOLD));
+          assert.isFalse(yield* drawnAfter(remove("Brand-Bold.woff2")));
+          const edited = BOLD.replace(" }", " font-display: swap; }");
+          assert.isFalse(yield* drawnAfter(css(REGULAR + edited)));
+        })
+    );
+
+    test.effect(
+      "say themselves which weights they were drawn in: one put back is drawn again",
+      () =>
+        Effect.gen(function* () {
+          const { add, css, page, putPage } = yield* inTheRepository;
+          yield* refresh;
+          const inOneWeight = yield* page;
+          yield* add("Brand-Bold.woff2");
+          assert.isTrue(yield* drawnAfter(css(REGULAR + BOLD)));
+          const asked = yield* PngsAsked;
+          const before = (yield* Ref.get(asked)).length;
+          yield* putPage(inOneWeight);
+          yield* refresh;
+          assert.isAbove((yield* Ref.get(asked)).length, before);
+        })
+    );
+
+    test.effect(
+      "of a version that did not say the weights are kept, and drawn again after a rule",
+      () =>
+        Effect.gen(function* () {
+          const { add, css, page, putPage } = yield* inTheRepository;
+          yield* refresh;
+          const key = readPngText(yield* page, "ultrapaint");
+          assert.isNotNull(key);
+          const before = withPngText(
+            Buffer.from(PNG, "base64"),
+            "ultrapaint",
+            key ?? ""
+          );
+          yield* putPage(before);
+          assert.deepStrictEqual((yield* refresh).drawn, []);
+          assert.deepStrictEqual(yield* page, new Uint8Array(before));
+          yield* add("Brand-Bold.woff2");
+          assert.isTrue(yield* drawnAfter(css(REGULAR + BOLD)));
         })
     );
   });

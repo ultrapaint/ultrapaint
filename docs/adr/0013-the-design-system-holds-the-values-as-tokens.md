@@ -177,10 +177,10 @@ never asks for a loaded face or weight again: when a stylesheet several faces co
 that face's rules alone are declared anew, and when a face of the repository's stylesheet gains a
 weight, that weight's rule alone. A weight whose file is not there is kept out of the page, so the
 others draw its text. A page's PNG and a component's thumbnail drawn without a face or a weight are
-drawn again once it is had (ADR 0009). The cost: a picture's key counts what is missing and not the
-rules there are, so one drawn before a weight's rule was written, with every weight of then, is kept
-until something else of it changes; the frames draw the weight at once. Ruled out: looking again on
-a timer, or when the window takes focus.
+drawn again once it is had, and so are those drawn before a weight's rule was written, whichever of
+the rule and its file came first (ADR 0009). The cost: a PNG drawn by a version that did not say its
+rules does not tell of a rule written while no server runs, and is kept until something else of its
+page changes. Ruled out: looking again on a timer, or when the window takes focus.
 
 The scan records the source where it finds the face in the project: an `@font-face` in a stylesheet
 the code reads (a package's as its name, the repository's by its path), then a Google Fonts
