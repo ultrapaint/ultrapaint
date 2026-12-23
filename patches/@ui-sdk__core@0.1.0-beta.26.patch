@@ -11,7 +11,10 @@
 # A NavigationMenu in a shadow root finds the focus in it: ArrowDown goes on into the panel it opens,
 # and a panel with the focus in it stays open as the pointer leaves.
 # A Carousel in a scaled surface is dragged by as much as the pointer moves on the screen.
+# An ImageCropper in a scaled surface is dragged, panned and zoomed at the pointer by as much as it moves on
+# the screen.
 # A Resizable's handles in a shadow root are found under the pointer, which the document sees on its host.
+# A TokenInput in a shadow root knows where its caret is, which the document says is on its host.
 # Remove this patch, and the one of `@ui-sdk/react`, once
 # ui-sdk ships them (ADR 0015).
 diff --git a/dist/components/carousel/carousel-motion.js b/dist/components/carousel/carousel-motion.js
@@ -58,6 +61,84 @@ index a0c2aec568d06737907858db4026e451dab95016..2a6626c191691e088d1397a1467efe01
                initialFocus: api.internal.initialFocus,
                chosenFocus: api.internal.chosenFocus,
                backdrop: api.internal.backdropElement,
+diff --git a/dist/components/image-cropper/image-cropper-api.js b/dist/components/image-cropper/image-cropper-api.js
+index 055e7c0..f5c961f 100644
+--- a/dist/components/image-cropper/image-cropper-api.js
++++ b/dist/components/image-cropper/image-cropper-api.js
+@@ -86,6 +86,11 @@ var keySteps = {
+   ArrowRight: [1, 0]
+ };
+ var wheelUnit = (event, el) => event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
++function surfaceScale(el) {
++  const whole = el.offsetWidth;
++  const drawn = el.getBoundingClientRect().width;
++  return whole > 0 && Math.abs(drawn - whole) >= 1 ? drawn / whole : 1;
++}
+ function imageCropperApiBody(context) {
+   const { store, element } = context;
+   const change = createChange(context);
+@@ -137,9 +142,10 @@ function imageCropperApiBody(context) {
+       return void 0;
+     }
+     const rect = viewport.getBoundingClientRect();
++    const k = surfaceScale(viewport);
+     return {
+-      x: (clientX - rect.left - viewport.clientLeft - at.image.left) / at.scale,
+-      y: (clientY - rect.top - viewport.clientTop - at.image.top) / at.scale
++      x: ((clientX - rect.left) / k - viewport.clientLeft - at.image.left) / at.scale,
++      y: ((clientY - rect.top) / k - viewport.clientTop - at.image.top) / at.scale
+     };
+   }
+   const api = {
+@@ -254,6 +260,8 @@ function imageCropperApiBody(context) {
+         const natural = state.natural;
+         const startX = event.clientX;
+         const startY = event.clientY;
++        const viewport = element("viewport");
++        const scale = at.scale * (viewport ? surfaceScale(viewport) : 1);
+         drags.start(el, event, {
+           threshold: dragThreshold,
+           cancelOnEscape: true,
+@@ -262,8 +270,8 @@ function imageCropperApiBody(context) {
+             store.set({ dragging: handle });
+           },
+           onMove: ({ x, y, event: move }) => {
+-            const dx = (x - startX) / at.scale;
+-            const dy = (y - startY) / at.scale;
++            const dx = (x - startX) / scale;
++            const dy = (y - startY) / scale;
+             const next = resizeCrop(
+               from,
+               natural,
+@@ -543,20 +551,22 @@ function imageCropperApiBody(context) {
+       return;
+     }
+     const rect = viewport.getBoundingClientRect();
++    const k = surfaceScale(viewport);
+     const offset = {
+-      x: rect.left + viewport.clientLeft,
+-      y: rect.top + viewport.clientTop
++      x: rect.left + viewport.clientLeft * k,
++      y: rect.top + viewport.clientTop * k
+     };
+     const points = [...pointers.values()];
+     gesture = {
+       crop: state.crop,
+       center: centerOf(points),
+       distance: points.length > 1 ? spread(points) : 0,
+-      scale: at.scale,
++      scale: at.scale * k,
+       selection: {
+-        ...at.selection,
+-        left: at.selection.left + offset.x,
+-        top: at.selection.top + offset.y
++        left: at.selection.left * k + offset.x,
++        top: at.selection.top * k + offset.y,
++        width: at.selection.width * k,
++        height: at.selection.height * k
+       }
+     };
+   }
 diff --git a/dist/components/menu/menu-parts.js b/dist/components/menu/menu-parts.js
 index 7ebe774e1259c2af9820ed4b85814f454d02aae7..7b19322a5d1eb8cf8de0b1fcff71942af0b658ff 100644
 --- a/dist/components/menu/menu-parts.js
@@ -154,6 +235,115 @@ index da3b0f5..133246e 100644
            )
          );
          updateCursor(doc);
+diff --git a/dist/components/token-input/token-input-editing.js b/dist/components/token-input/token-input-editing.js
+index 5db875f..79c3966 100644
+--- a/dist/components/token-input/token-input-editing.js
++++ b/dist/components/token-input/token-input-editing.js
+@@ -14,6 +14,7 @@ import {
+   valueLength,
+   wordBoundary
+ } from "./token-input-model.js";
++import { selectedRange } from "./token-input-view.js";
+ var escapeHtml = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+ var unescapeHtml = (text) => text.replace(
+   /&(#\d+|quot|amp|lt|gt);/g,
+@@ -132,7 +133,7 @@ function bindTokenEditing(el, view, api) {
+     if (!range) {
+       return;
+     }
+-    const anchor = doc.getSelection()?.anchorNode ?? null;
++    const anchor = selectedRange(el)?.startContainer ?? null;
+     if (type === "insertText" || type === "insertReplacementText") {
+       const text = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+       const target = targetRange(event) ?? range;
+@@ -364,7 +365,12 @@ function bindTokenEditing(el, view, api) {
+     );
+   }
+   function pointFrom(event) {
+-    const position = doc.caretPositionFromPoint?.(event.clientX, event.clientY);
++    const root = el.getRootNode();
++    const position = doc.caretPositionFromPoint?.(
++      event.clientX,
++      event.clientY,
++      { shadowRoots: root === doc ? [] : [root] }
++    );
+     if (position) {
+       return [position.offsetNode, position.offset];
+     }
+@@ -381,15 +387,15 @@ function bindTokenEditing(el, view, api) {
+     internal.seal();
+   }
+   function onSelectionChange() {
+-    const selected = doc.getSelection();
+-    if (!selected?.rangeCount || !el.contains(selected.anchorNode)) {
++    const selected = selectedRange(el);
++    if (!selected) {
+       return;
+     }
+     const range = view.selection();
+     if (!range) {
+       return;
+     }
+-    if (view.inHost(selected.anchorNode) || view.inHost(selected.focusNode)) {
++    if (view.inHost(selected.startContainer) || view.inHost(selected.endContainer)) {
+       view.select(range);
+     }
+     if (armed && !(range.end - range.start === 1 && tokenAt(value(), range.start)?.id === armed)) {
+diff --git a/dist/components/token-input/token-input-view.js b/dist/components/token-input/token-input-view.js
+index 8d11a0b..d8d66fe 100644
+--- a/dist/components/token-input/token-input-view.js
++++ b/dist/components/token-input/token-input-view.js
+@@ -35,6 +35,19 @@ function layout(value) {
+ var isHost = (node) => node?.nodeType === Node.ELEMENT_NODE && node.hasAttribute(HOST);
+ var isSentinel = (node) => node?.nodeType === Node.ELEMENT_NODE && node.hasAttribute(SENTINEL_ATTRIBUTE);
+ var realLength = (text) => text.replaceAll(ANCHOR, "").length;
++function selectedRange(el) {
++  const doc = el.ownerDocument;
++  const root = el.getRootNode();
++  const selected = doc.getSelection();
++  if (!selected || !selected.rangeCount) {
++    return null;
++  }
++  if (root === doc || !selected.getComposedRanges) {
++    return el.contains(selected.anchorNode) ? selected.getRangeAt(0) : null;
++  }
++  const [range] = selected.getComposedRanges({ shadowRoots: [root] });
++  return range && el.contains(range.startContainer) && el.contains(range.endContainer) ? range : null;
++}
+ function createTokenView(el, {
+   describe,
+   customContent,
+@@ -250,11 +263,10 @@ function createTokenView(el, {
+     return [el, el.childNodes.length - (isSentinel(el.lastChild) ? 1 : 0)];
+   }
+   function selection() {
+-    const selected = doc.getSelection();
+-    if (!selected || !selected.rangeCount || !el.contains(selected.anchorNode)) {
++    const range = selectedRange(el);
++    if (!range) {
+       return null;
+     }
+-    const range = selected.getRangeAt(0);
+     const start = offsetOf(range.startContainer, range.startOffset);
+     const end = offsetOf(range.endContainer, range.endOffset, !range.collapsed);
+     return { start: Math.min(start, end), end: Math.max(start, end) };
+@@ -266,7 +278,7 @@ function createTokenView(el, {
+     }
+     const [startNode, startOffset] = pointAt(start);
+     const [endNode, endOffset] = start === end ? [startNode, startOffset] : pointAt(end);
+-    const current = selected.rangeCount ? selected.getRangeAt(0) : null;
++    const current = selectedRange(el);
+     if (current && current.startContainer === startNode && current.startOffset === startOffset && current.endContainer === endNode && current.endOffset === endOffset) {
+       return;
+     }
+@@ -367,5 +379,6 @@ function renderStaticHtml(value) {
+ }
+ export {
+   createTokenView,
+-  renderStaticHtml
++  renderStaticHtml,
++  selectedRange
+ };
 diff --git a/dist/components/trigger-menu/trigger-menu-parts.js b/dist/components/trigger-menu/trigger-menu-parts.js
 index 1f3863a3c86147fdd88d06cbbc9dee4d137dfbd6..4cf16d97bb435bfea458df0fa6d9da08dc706406 100644
 --- a/dist/components/trigger-menu/trigger-menu-parts.js

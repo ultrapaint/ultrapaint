@@ -218,4 +218,46 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
       invalid: { textarea: wrong("textarea") },
     },
   },
+  TokenInput: {
+    base: {
+      "field-label": label("token-input"),
+      root: { gap: "0.375rem" },
+      "token-input-editor": {
+        ...field("token-input"),
+        padding: pad("0.5rem", "0.75rem"),
+      },
+      "token-input-token": {
+        color: "$token-input-token-text",
+        fill: "$token-input-token-fill",
+        gap: "0.125rem",
+        padding: pad(0, "0.375rem"),
+        radius: "$radius-sm",
+      },
+      "token-input-token-remove": {
+        ...endButton("token-input"),
+        height: "1rem",
+        width: "1rem",
+      },
+    },
+    colors: {
+      ...fieldColors("token-input"),
+      "token-input-button-text": "color-muted-foreground",
+      "token-input-button-text-hover": "color-foreground",
+      "token-input-token-fill": "color-secondary",
+      "token-input-token-fill-active": "color-primary",
+      "token-input-token-text": "color-secondary-foreground",
+      "token-input-token-text-active": "color-primary-foreground",
+    },
+    states: {
+      active: {
+        "token-input-token": accented("token-input-token", "active"),
+      },
+      disabled: { "token-input-editor": UNUSABLE },
+      focus: { "token-input-editor": ring("token-input") },
+      hover: {
+        "token-input-token-remove": { color: "$token-input-button-text-hover" },
+      },
+      invalid: { "token-input-editor": wrong("token-input") },
+    },
+  },
 };

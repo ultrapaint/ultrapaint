@@ -39,6 +39,13 @@ export const NEXT_ICON = icon('<path d="m9 6 6 6-6 6" />').replace(
 export const CALENDAR_ICON = icon(
   '<path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18" />'
 );
+export const ROTATE_ICON = icon(
+  '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" />'
+);
+/** Mirrored over an upright line; turned, over a level one. */
+export const MIRROR_ICON = icon(
+  '<path d="m3 7 5 5-5 5zM21 7l-5 5 5 5zM12 20v2M12 14v2M12 8v2M12 2v2" />'
+);
 export const MINUS_ICON = icon('<path d="M5 12h14" />');
 export const PLUS_ICON = icon('<path d="M5 12h14M12 5v14" />');
 export const EYE_ICON = icon(

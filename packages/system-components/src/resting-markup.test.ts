@@ -423,6 +423,26 @@ describe("restingMarkupOf", () => {
     expect(partIn(code, "otp-input-separator")).toBeDefined();
   });
 
+  it("writes the tokens of a TokenInput among its text, and a cropper's picture where the design names one", () => {
+    const drawn = (component: string, props: Record<string, JsonValue>) =>
+      elementsOf(restingMarkupOf(component, props, []));
+    const partIn = (elements: ReturnType<typeof drawn>, slot: string) =>
+      elements.find((e) => e.attributes["data-slot"] === slot)?.attributes;
+    const to = drawn("TokenInput", {
+      label: "To",
+      value: "[@Ada](person:ada), and Grace",
+    });
+    expect(partIn(to, "token-input-token")).toBeDefined();
+    expect(partIn(to, "token-input-editor")?.role).toBe("textbox");
+    expect(
+      partIn(drawn("ImageCropper", { src: "me.jpg" }), "image-cropper-image")
+        ?.src
+    ).toBe("me.jpg");
+    expect(
+      partIn(drawn("ImageCropper", {}), "image-cropper-image")
+    ).toBeUndefined();
+  });
+
   it("knows no component that is not a system component", () => {
     expect(restingMarkupOf("Nope", {}, [])).toEqual([]);
   });

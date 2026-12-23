@@ -6,12 +6,17 @@ import {
   number,
   ORIENTATIONS,
   type SystemComponentMeta,
+  text,
 } from "../catalogue-kit.ts";
 
 /** The ways a ScrollArea scrolls; the first is the default. */
 const SCROLLS = ["vertical", "horizontal", "both"] as const;
 /** When its bars show: while there is more to see, under the pointer, while it scrolls, always. */
 export const BARS = ["auto", "hover", "scroll", "always"] as const;
+
+/** What moves in a cropper: the crop, over the whole picture, or the picture, under a frame that stays. */
+export const CROPS = ["box", "frame"] as const;
+export const CROP_SHAPES = ["rectangle", "circle"] as const;
 
 export const PANES: readonly SystemComponentMeta[] = [
   {
@@ -48,6 +53,37 @@ export const PANES: readonly SystemComponentMeta[] = [
     states: ["hover", "focus", "active", "disabled"],
     takesWidth: true,
     variants: { orientation: ORIENTATIONS },
+  },
+  {
+    category: "Forms",
+    description:
+      "The part of a picture to keep. In a `box`, the crop is moved and sized over the whole picture; in a `frame`, the picture is moved and zoomed under a crop that stays. `aspectRatio` holds the crop to a width over its height, and `alt` says what the picture is.",
+    example: { aspectRatio: 1 },
+    name: "ImageCropper",
+    pointedByPart: true,
+    props: [
+      text("src"),
+      text("alt"),
+      number("aspectRatio"),
+      choice("mode", CROPS),
+      choice("shape", CROP_SHAPES),
+      DISABLED,
+    ],
+    slots: [
+      { label: "Cropper", name: ROOT_SLOT },
+      { label: "Area", name: "image-cropper-viewport" },
+      { label: "Picture", name: "image-cropper-image" },
+      { label: "Crop", name: "image-cropper-selection" },
+      { label: "Grid", name: "image-cropper-grid", optional: true },
+      { label: "Handle", name: "image-cropper-handle" },
+      { label: "Tools", name: "image-cropper-tools", optional: true },
+      { label: "Zoom", name: "image-cropper-zoom", optional: true },
+      { label: "Rotate", name: "image-cropper-rotate", optional: true },
+      { label: "Flip", name: "image-cropper-flip", optional: true },
+    ],
+    states: ["hover", "focus", "active", "disabled"],
+    takesWidth: true,
+    variants: { mode: CROPS, shape: CROP_SHAPES },
   },
   {
     category: "Layout",

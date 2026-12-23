@@ -354,6 +354,14 @@ export const CalendarIcon = () => (
   <Lined lines="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18" />
 );
 
+export const Rotate = () => (
+  <Lined lines="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" />
+);
+/** Mirrored over an upright line; turned, over a level one. */
+export const Mirror = () => (
+  <Lined lines="m3 7 5 5-5 5zM21 7l-5 5 5 5zM12 20v2M12 14v2M12 8v2M12 2v2" />
+);
+
 export const Pipette = () => (
   <Lined lines="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z" />
 );

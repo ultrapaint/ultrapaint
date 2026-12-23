@@ -3603,7 +3603,7 @@ describe("the content components, through the tools", () => {
 });
 
 describe("the components that show a part of what they hold, through the tools", () => {
-  const PANES = ["Carousel", "Resizable", "ScrollArea"];
+  const PANES = ["Carousel", "ImageCropper", "Resizable", "ScrollArea"];
 
   inAProject("are listed, each with its variants, props and slots", () =>
     Effect.gen(function* () {
@@ -3611,6 +3611,7 @@ describe("the components that show a part of what they hold, through the tools",
       const listed = String(components);
       for (const line of [
         "Carousel — orientation: horizontal|vertical; props: page, slidesPerPage, loop; slots: carousel-item*",
+        "ImageCropper — mode: box|frame; shape: rectangle|circle; props: src, alt, aspectRatio, disabled",
         "Resizable — orientation: horizontal|vertical; props: split, minSize, disabled; slots: resizable-start*, resizable-end",
         "ScrollArea — orientation: vertical|horizontal|both; props: type; slots: scroll-area-content*",
       ]) {
@@ -3715,6 +3716,7 @@ describe("the form components, through the tools", () => {
         "DateInput — size: md|sm|lg; props: label, value, min, max, locale, name, disabled, invalid",
         "DatePicker — size: md|sm|lg; props: label, value, placeholder, month, today, min, max, locale, name, open, disabled, invalid",
         "TimeInput — size: md|sm|lg; props: label, value, hourCycle, seconds, min, max, name, disabled, invalid",
+        "TokenInput — props: label, placeholder, value, disabled, invalid",
       ]) {
         assert.include(listed, line);
       }
@@ -3755,6 +3757,7 @@ describe("the form components, through the tools", () => {
           props: { name: "from", open: true, value: "2027-01-14" },
         },
         { component: "TimeInput", props: { hourCycle: "24", value: "09:30" } },
+        { component: "TokenInput", props: { value: "[@Ada](person:ada) " } },
       ];
       yield* tool("apply_operations", {
         ops: placed.map((instance) =>

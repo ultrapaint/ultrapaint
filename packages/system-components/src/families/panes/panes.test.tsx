@@ -9,11 +9,15 @@ import {
   type TestFrame,
 } from "../../testing/frame.tsx";
 
+/** A picture written in the page, which loads nothing. */
+const DRAWN_PICTURE_RE = /^data:image\/svg\+xml,/;
+
 const viewOf = (name: string) =>
   SYSTEM_COMPONENT_VIEWS[name] as (
     props: Record<string, unknown>
   ) => React.ReactNode;
 const Carousel = viewOf("Carousel");
+const ImageCropper = viewOf("ImageCropper");
 const Resizable = viewOf("Resizable");
 const ScrollArea = viewOf("ScrollArea");
 
@@ -152,5 +156,72 @@ describe("resizable panels", () => {
     part(at, "resizable-handle")?.focus();
     await pressKey("ArrowRight", at.shadow);
     expect(share(at)).toBe("30");
+  });
+});
+
+describe("an image cropper", () => {
+  const PICTURE = "https://example.com/hills.jpg";
+  const SIZE = { height: 400, width: 600 };
+  /** happy-dom loads no pictures: this one is, at a size of its own, in an area of 300 by 200. */
+  beforeEach(() => {
+    const picture = HTMLImageElement.prototype;
+    vi.spyOn(picture, "complete", "get").mockReturnValue(true);
+    vi.spyOn(picture, "naturalWidth", "get").mockReturnValue(SIZE.width);
+    vi.spyOn(picture, "naturalHeight", "get").mockReturnValue(SIZE.height);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const picture = (at: TestFrame) => part(at, "image-cropper-image");
+  /** Where the crop is, as it is drawn. */
+  const crop = (at: TestFrame) =>
+    part(at, "image-cropper-selection")?.getAttribute("style");
+
+  it("is sized from its edges and corners in a box, and has no handles in a frame", async () => {
+    const box = await drawn(false, <ImageCropper src={PICTURE} />);
+    expect(all(box, "image-cropper-handle")).toHaveLength(8);
+    const framed = await drawn(
+      false,
+      <ImageCropper mode="frame" src={PICTURE} />
+    );
+    expect(all(framed, "image-cropper-handle")).toHaveLength(0);
+  });
+
+  it("is named by what its picture is", async () => {
+    const at = await drawn(false, <ImageCropper alt="Hills" src={PICTURE} />);
+    expect(part(at, "root")?.getAttribute("aria-label")).toBe("Hills");
+    expect(picture(at)?.getAttribute("alt")).toBe("Hills");
+  });
+
+  it("draws a picture of its own while it is given none", async () => {
+    const at = await drawn(false, <ImageCropper />);
+    expect(picture(at)?.getAttribute("src")).toMatch(DRAWN_PICTURE_RE);
+  });
+
+  it("moves the crop by the arrow keys in a running frame", async () => {
+    const at = await drawn(
+      true,
+      <ImageCropper aspectRatio={1} src={PICTURE} />
+    );
+    const before = crop(at);
+    part(at, "image-cropper-selection")?.focus();
+    await pressKey("ArrowRight", at.shadow);
+    expect(crop(at)).not.toBe(before);
+  });
+
+  it("turns its picture by a button in a running frame, and not while it is disabled", async () => {
+    const turned = async (disabled: boolean) => {
+      const at = await drawn(
+        true,
+        <ImageCropper aspectRatio={1} disabled={disabled} src={PICTURE} />
+      );
+      const before = picture(at)?.getAttribute("style");
+      await press(part(at, "image-cropper-rotate"));
+      return picture(at)?.getAttribute("style") !== before;
+    };
+    expect(await turned(false)).toBe(true);
+    expect(await turned(true)).toBe(false);
   });
 });
