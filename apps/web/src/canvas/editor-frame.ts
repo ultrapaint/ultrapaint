@@ -85,6 +85,8 @@ export interface RenderRequest {
   /** What the canvas draws every page in (`CanvasLayout.defaults`). */
   readonly defaults?: PageDefaults | undefined;
   readonly designSystem: DesignSystem | null;
+  /** The nodes that are each a frame of their own: a board's (ADR 0016). */
+  readonly frames?: FrameRequest["frames"];
   /** An app component's instance edited in place (ADR 0015). */
   readonly isolate?: FrameRequest["isolate"];
   readonly message?: string;
@@ -140,6 +142,7 @@ interface Shown {
   readonly css: string | undefined;
   readonly defaults: PageDefaults | undefined;
   readonly designSystem: DesignSystem | null;
+  readonly frames: RenderRequest["frames"];
   readonly isolate: RenderRequest["isolate"];
   readonly message: string | undefined;
   readonly mode: RenderMode;
@@ -566,6 +569,7 @@ export class EditorFrame {
       shown.css === request.css &&
       shown.defaults === request.defaults &&
       shown.designSystem === request.designSystem &&
+      shown.frames === request.frames &&
       shown.isolate === request.isolate &&
       shown.root === request.root &&
       shown.mode === request.mode &&
@@ -583,6 +587,7 @@ export class EditorFrame {
       css: request.css,
       defaults: request.defaults,
       designSystem: request.designSystem,
+      frames: request.frames,
       isolate: request.isolate,
       message: request.message,
       mode: request.mode,
@@ -595,6 +600,7 @@ export class EditorFrame {
       ...(request.css !== undefined && { css: request.css }),
       defaults: request.defaults,
       designSystem: request.designSystem,
+      ...(request.frames && { frames: request.frames }),
       ...(request.isolate && { isolate: request.isolate }),
       mode: request.mode,
       renderId: renders,

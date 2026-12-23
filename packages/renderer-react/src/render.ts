@@ -83,6 +83,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -144,6 +145,8 @@ interface Scope {
   readonly drawing: readonly string[];
   /** The page's nodes among an app component's tree: an instance's children in its slots. */
   readonly filled?: ReadonlySet<string> | undefined;
+  /** The page's nodes that are each a frame of their own, as the request lists them (ADR 0016). */
+  readonly frames: RenderRequest["frames"];
   /** The breakpoints that hold at `at`, smallest first: what a slot's layout turns at. */
   readonly holding: readonly string[];
   /** The instance edited in place, with the props it is drawn with, when one is (ADR 0015). */
@@ -316,6 +319,29 @@ const withFiles = (style: Style, assetUrl: (src: string) => string): Style => {
 };
 
 /**
+ * A node that is a frame of its own (ADR 0016): what is drawn inside it opens inside it, at rest
+ * whether or not the page's frame runs. Its children wait for its element, as a component drawn
+ * without a frame to open in is one drawn alone.
+ */
+const OwnFrame = ({
+  children,
+  ...common
+}: {
+  readonly children?: ReactNode;
+}): ReactNode => {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const frame = useMemo<ComponentFrame>(
+    () => ({ container: element, host: element, interactive: false }),
+    [element]
+  );
+  return createElement(
+    "div",
+    { ...common, ref: setElement },
+    element && createElement(ComponentFrameProvider, { frame }, children)
+  );
+};
+
+/**
  * A node drawn, and everything under it. Memoised by its props: a node the document keeps as it
  * was (`shareUnchanged`) under a scope that stayed the same is not drawn again, so an edit draws
  * again only the way down to what changed.
@@ -398,7 +424,7 @@ const NodeView = memo(function NodeDrawn({
   }
   const layout = layoutOf(node);
   return createElement(
-    "div",
+    scope.frames?.includes(node.id) ? OwnFrame : "div",
     common,
     childrenOf(node).map((child) =>
       createElement(NodeView, { key: child.id, node: child, parent: layout })
@@ -913,6 +939,7 @@ export const renderToCanvas: RenderToCanvas = (setup: RenderSetup, canvas) => {
       was.at === at &&
       was.breakpoints === breakpoints &&
       was.catalogue === catalogue &&
+      was.frames === request.frames &&
       was.isolating === request.isolate &&
       was.styles === drawnStyles &&
       was.systems === systems
@@ -928,6 +955,7 @@ export const renderToCanvas: RenderToCanvas = (setup: RenderSetup, canvas) => {
       breakpoints,
       catalogue,
       drawing: [],
+      frames: request.frames,
       holding: upTo(breakpoints, at),
       isolating: request.isolate,
       navigate: setup.navigate,

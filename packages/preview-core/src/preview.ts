@@ -100,6 +100,11 @@ export interface RenderRequest {
   readonly defaults?: PageDefaults | undefined;
   readonly designSystem: DesignSystem | null;
   /**
+   * The nodes that are each a frame of their own, by id (ADR 0016): what is drawn inside one opens
+   * inside it, always as it is designed. A board's, to draw one open component beside another.
+   */
+  readonly frames?: readonly string[] | undefined;
+  /**
    * An app component's instance edited in place (ADR 0015): its tree is drawn as the nodes the
    * editor selects, with `props` over the instance's (the variant being edited), and the rest of
    * the page dimmed and not selectable.
