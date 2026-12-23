@@ -856,6 +856,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   starter`; framework-react-vite's `starter-components.ts`): the application's own counterpart of
   one system component, with its name, props, parts and variant axes, on ui-sdk where that is (ADR
   0015).
+- **Section** (of a list): the items of a list prop after a **heading**, a label that ends in a colon
+  (`File:`): a Menubar's menu, a NavigationMenu's panel, a Command's group. A **separator** is the
+  item `-` (`sectionsOf`, `isSeparator`, ADR 0015).
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
   0015): Button, Field, Input, Slider, Select, Menu, Dialog, Toast and the rest, on
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
