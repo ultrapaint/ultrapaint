@@ -9,6 +9,8 @@ import {
   googleFamiliesOf,
   isFaceFileSource,
   needsSource,
+  ruleAddress,
+  ruleIdOf,
 } from "./font-source.ts";
 
 describe("a font's source, told apart (ADR 0013)", () => {
@@ -133,6 +135,17 @@ describe("what a source has", () => {
       @font-face { font-family: Brand, serif; src: url(b.woff2); }
       body { font-family: Ignored; }`;
     expect([...facesDeclaredIn(css)]).toEqual(["figtree variable", "brand"]);
+  });
+
+  it("finds a rule's id in its file's address", () => {
+    const ruleOf = (path: string) =>
+      `@font-face { font-family: Brand; src: url("${ruleAddress(path, "a1b2")}") format("woff2"); }`;
+    expect(ruleIdOf(ruleOf("fonts/Brand.woff2"))).toBe("a1b2");
+    expect(
+      ruleIdOf(
+        '@font-face { src: url("https://example.com/a.woff2#rule-a1"); }'
+      )
+    ).toBeNull();
   });
 
   it("loads the families a Google Fonts address names", () => {

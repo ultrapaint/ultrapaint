@@ -460,4 +460,50 @@ describe("page PNGs of a design whose face comes and goes (ADR 0013)", () => {
         })
     );
   });
+
+  eachTest(
+    ProjectRpc({
+      files: {
+        "Brand.woff2": "wOF2-face",
+        "designs/design-system.json": JSON.stringify({
+          ...emptyDesignSystem(),
+          typography: {
+            ...emptyDesignSystem().typography,
+            fonts: [
+              {
+                name: "font-brand",
+                source: "fonts.css",
+                value: "Brand, sans-serif",
+              },
+            ],
+          },
+        }),
+        "fonts.css": `@font-face { font-family: Brand; font-weight: 400; src: url("Brand.woff2"); }
+@font-face { font-family: Brand; font-weight: 700; src: url("Brand-Bold.woff2"); }
+`,
+      },
+      settings: { pagePngs: true },
+    }),
+    { realClock: "the folder the weight comes from is watched for real" }
+  )("one weight's file", (test) => {
+    test.effect(
+      "drawn without it are drawn again once it is had, and kept once it is gone",
+      () =>
+        Effect.gen(function* () {
+          const asked = yield* anEditor;
+          const drawings = (n: number) =>
+            waitFor(Ref.get(asked), (scales) => scales.length === n);
+          const { client } = yield* TestEnv;
+          const fs = yield* FileSystem.FileSystem;
+          const { repo } = yield* ProjectFixture;
+          const file = `${repo}/Brand-Bold.woff2`;
+          yield* drawings(1);
+          yield* fs.writeFileString(file, "wOF2-face");
+          yield* drawings(2);
+          yield* nextEvent(client["events.designSystem"](), fs.remove(file));
+          assert.deepStrictEqual((yield* refresh).drawn, []);
+          assert.lengthOf(yield* Ref.get(asked), 2);
+        })
+    );
+  });
 });

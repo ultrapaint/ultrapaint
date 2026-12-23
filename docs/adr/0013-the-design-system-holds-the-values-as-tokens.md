@@ -157,24 +157,30 @@ for the faces it draws (ADR 0008).
 
 A face's problem follows its source as it changes: once the package is installed or the file added,
 the design system is sent again without the problem, and once it is removed, with it
-(`followPaths`). Only what the sources name is watched, never the project: each folder that is
-there on the way to a file, for the next name on it alone, so a package not installed is heard of
-from its nearest folder that exists, and one the installer links into its store through both ends
-of the link, the store's too while it is not there. The folders are watched anew after each change,
-since an install may replace them whole. A source is had once it is whole: a WOFF or WOFF2 file is
-as long as its header says, and each `@font-face` rule a package's stylesheet has for the face has
-one of its files; a stylesheet of the repository needs one rule that loads. What changed is looked
-at once nothing on the way to it has changed for a moment, and until then whoever asks is told what
-the open editors were: an editor opened halfway through an install, and a picture's key, say of the
+(`followPaths`). Only what the sources name is watched, never the project: each folder that is there
+on the way to a file, for the next name on it alone, so a package not installed is heard of from its
+nearest folder that exists, and one the installer links into its store through both ends of the
+link, the store's too while it is not there. The folders are watched anew after each change, since
+an install may replace them whole. A source is had once it is whole: a WOFF or WOFF2 file is as long
+as its header says, and each `@font-face` rule a package's stylesheet has for the face has one of
+its files; a stylesheet of the repository needs one rule that loads. Such a face has its rules that
+name a file told one by one, each with whether the file is there (`DesignSystemState.faceRules`), so
+a weight that comes or goes sends the design system again; it is no problem of the face, whose text
+is drawn in the weights left. A rule is known by an id made of what it says, however it is laid out,
+which the editor finds in the address of the rule's file, after the `#`. What changed is looked at
+once nothing on the way to it has changed for a moment, and until then whoever asks is told what the
+open editors were: an editor opened halfway through an install, and a picture's key, say of the
 faces what is drawn.
 
-The editor declares a face while its source is had, since one declared too early fails for good,
-and never asks for a loaded face again: when a stylesheet several faces come from gains one, that
-face's rules alone are declared anew. A page's PNG and a component's thumbnail drawn in a fallback
-are drawn again once the face is had (ADR 0009). The cost: a weight added to a repository's
-stylesheet, or its file, is no change of the face's problem while another weight loads, so it is
-drawn once the editor's page is opened again. Ruled out: looking again on a timer, or when the
-window takes focus.
+The editor declares a face while its source is had, since one declared too early fails for good, and
+never asks for a loaded face or weight again: when a stylesheet several faces come from gains one,
+that face's rules alone are declared anew, and when a face of the repository's stylesheet gains a
+weight, that weight's rule alone. A weight whose file is not there is kept out of the page, so the
+others draw its text. A page's PNG and a component's thumbnail drawn without a face or a weight are
+drawn again once it is had (ADR 0009). The cost: a picture's key counts what is missing and not the
+rules there are, so one drawn before a weight's rule was written, with every weight of then, is kept
+until something else of it changes; the frames draw the weight at once. Ruled out: looking again on
+a timer, or when the window takes focus.
 
 The scan records the source where it finds the face in the project: an `@font-face` in a stylesheet
 the code reads (a package's as its name, the repository's by its path), then a Google Fonts

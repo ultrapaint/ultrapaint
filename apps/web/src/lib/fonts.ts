@@ -8,12 +8,15 @@
  *
  * A face is declared while its source is had, as the server says (`FaceProblem`): a declaration
  * that failed fails for good, so one whose source is not had yet waits for it, and is declared
- * once it is. A face that loaded is left as it is, and never asked for again: when a stylesheet
- * several faces come from gains one, that one's rules alone are taken from it anew.
+ * once it is. What loaded is left as it is, and never asked for again: when a stylesheet several
+ * faces come from gains one, that one's rules alone are taken from it anew, and when a face of a
+ * stylesheet of the repository gains a weight, that weight's rule alone (`FaceRule`). A rule whose
+ * file is not there is kept out of the page, so the face's other rules draw its text.
  */
 import {
   type DesignSystem,
   type FaceProblem,
+  type FaceRule,
   facesNotHad,
 } from "@ultrapaint/contracts/design-system";
 import {
@@ -21,6 +24,7 @@ import {
   fontAddress,
   fontSourceOf,
   isFaceFileSource,
+  ruleIdOf,
   rulesDeclaring,
 } from "@ultrapaint/contracts/font-source";
 import { serverAddress } from "../platform.ts";
@@ -37,11 +41,20 @@ const elementOf = (key: string): HTMLElement | undefined =>
 /** The stylesheets being read, each until its rules are the page's or it failed. */
 const reading = new Map<HTMLElement, Promise<void>>();
 
+/** The rules a stylesheet has for a face, by id, each with whether its file was had. */
+type Rules = ReadonlyMap<string, boolean>;
+
+/** A face looked for in a stylesheet: whether it was had the last time, and which of its rules. */
+interface Looked {
+  readonly had: boolean;
+  readonly rules: Rules;
+}
+
 /**
- * The faces looked for in each stylesheet linked, and whether it had them the last time. One
- * never looked for is not in it: the design system did not name it yet.
+ * The faces looked for in each stylesheet linked, as they were the last time. One never looked
+ * for is not in it: the design system did not name it yet.
  */
-const looked = new WeakMap<HTMLElement, Map<string, boolean>>();
+const looked = new WeakMap<HTMLElement, Map<string, Looked>>();
 
 /** Holds `read` as what the stylesheet's faces wait for, until it is done or another follows. */
 const hold = (link: HTMLElement, read: Promise<void>) => {
@@ -72,6 +85,35 @@ export const facesDeclared = async (): Promise<void> => {
   clearTimeout(timer);
 };
 
+/** Tells one `@font-face` rule of the page from another. */
+type IsRule = (rule: CSSRule | undefined) => boolean;
+
+const declares =
+  (face: string): IsRule =>
+  (rule) =>
+    rulesDeclaring(rule?.cssText ?? "", face).length > 0;
+
+const isOneOf =
+  (ids: ReadonlySet<string>): IsRule =>
+  (rule) =>
+    ids.has(ruleIdOf(rule?.cssText ?? "") ?? "");
+
+const hasRule = (link: HTMLLinkElement, isRule: IsRule) =>
+  [...(link.sheet?.cssRules ?? [])].some(isRule);
+
+/** Takes the rules `isOut` says out of a stylesheet, once it is read: the others are not touched. */
+const takeRules = ({ sheet }: HTMLLinkElement, isOut: IsRule) => {
+  for (let i = (sheet?.cssRules.length ?? 0) - 1; i >= 0; i -= 1) {
+    if (isOut(sheet?.cssRules[i])) {
+      sheet?.deleteRule(i);
+    }
+  }
+};
+
+/** The rules, of those told `now` and `before`, that are not had now. */
+const rulesNotHad = (now: Rules, before: Rules = new Map()) =>
+  new Set([...now.keys(), ...before.keys()].filter((id) => !now.get(id)));
+
 const linkStylesheet = (href: string): HTMLLinkElement => {
   const link = document.createElement("link");
   link.rel = "stylesheet";
@@ -82,7 +124,16 @@ const linkStylesheet = (href: string): HTMLLinkElement => {
   hold(
     link,
     new Promise((resolve) => {
-      link.addEventListener("load", () => resolve(), { once: true });
+      link.addEventListener(
+        "load",
+        () => {
+          for (const { rules } of looked.get(link)?.values() ?? []) {
+            takeRules(link, isOneOf(rulesNotHad(rules)));
+          }
+          resolve();
+        },
+        { once: true }
+      );
       link.addEventListener("error", () => resolve(), { once: true });
     })
   );
@@ -108,18 +159,6 @@ const declareFace = (key: string, face: string, src: string) => {
   document.head.append(style);
 };
 
-const declares = (rule: CSSRule | undefined, face: string) =>
-  rulesDeclaring(rule?.cssText ?? "", face).length > 0;
-
-/** Takes a face's rules out of a stylesheet: the others are not touched. */
-const takeRules = (sheet: CSSStyleSheet, face: string) => {
-  for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
-    if (declares(sheet.cssRules[i], face)) {
-      sheet.deleteRule(i);
-    }
-  }
-};
-
 /** The stylesheet as the server has it now; null when it could not be read. */
 const readAnew = async (href: string): Promise<string | null> => {
   try {
@@ -131,56 +170,104 @@ const readAnew = async (href: string): Promise<string | null> => {
   }
 };
 
+/** What a stylesheet gained of a face: one of its rules, by id, or with null all of them. */
+interface Gain {
+  readonly face: string;
+  readonly rule: string | null;
+}
+
+const isOf = ({ face, rule }: Gain): IsRule =>
+  rule === null ? declares(face) : isOneOf(new Set([rule]));
+
+/** Whether what was gained is still had, as last told. */
+const isStillHad = (faces: Map<string, Looked>, { face, rule }: Gain) => {
+  const now = faces.get(face);
+  return now?.had === true && (rule === null || now.rules.get(rule) === true);
+};
+
+/** Has what could not be read taken as not had, so that it is gained the next time. */
+const forget = (faces: Map<string, Looked>, { face, rule }: Gain) => {
+  const now = faces.get(face);
+  if (now) {
+    faces.set(
+      face,
+      rule === null
+        ? { ...now, had: false }
+        : { ...now, rules: new Map(now.rules).set(rule, false) }
+    );
+  }
+};
+
 /**
- * Declares the faces a linked stylesheet `gained` anew from it as the server has it now, in place
- * of their rules in the one linked. The other rules are not touched, so their faces are not asked
- * for again, as they would be with the stylesheet linked again. Nor is a face it had all along,
- * which the design system only names now: `gained` says which it did not have before.
+ * Declares what a linked stylesheet `gained`, where the page does not have it, from the stylesheet
+ * as the server has it now. The rules the page has are not touched, so their files are not asked
+ * for again, as they would be with the stylesheet linked again.
  */
 const declareAnew = async (
   link: HTMLLinkElement,
-  faces: Map<string, boolean>,
-  gained: ReadonlyMap<string, "again" | "first">,
+  faces: Map<string, Looked>,
+  gained: readonly Gain[],
   before: Promise<void> | undefined
 ) => {
   await before;
-  const lacked = [...gained].flatMap(([face, time]) =>
-    time === "again" ||
-    ![...(link.sheet?.cssRules ?? [])].some((rule) => declares(rule, face))
-      ? [face]
-      : []
-  );
+  const lacked = gained.filter((gain) => !hasRule(link, isOf(gain)));
   if (lacked.length === 0) {
     return;
   }
   const css = await readAnew(link.href);
   const { sheet } = link;
-  // One lost again while the stylesheet was read stays in the fallback.
-  for (const face of lacked.filter((one) => faces.get(one))) {
+  // What was lost again while the stylesheet was read stays out.
+  for (const gain of lacked.filter((one) => isStillHad(faces, one))) {
     if (css === null) {
-      faces.set(face, false);
+      forget(faces, gain);
       continue;
     }
-    const rules = rulesDeclaring(css, face);
-    if (sheet === null || rules.length === 0) {
-      continue;
-    }
-    takeRules(sheet, face);
+    const rules = rulesDeclaring(css, gain.face).filter((rule) => {
+      const id = ruleIdOf(rule);
+      return gain.rule === null
+        ? // A weight whose file is not there yet is declared once it is.
+          id === null || faces.get(gain.face)?.rules.get(id) !== false
+        : id === gain.rule;
+    });
     for (const rule of rules) {
-      sheet.insertRule(rule, sheet.cssRules.length);
+      sheet?.insertRule(rule, sheet.cssRules.length);
     }
   }
 };
 
-/** A font's face, and why its source does not have it, null when it does. */
+/** A font's face, why its source does not have it, null when it does, and its rules if told. */
 interface Wanted {
   readonly face: string;
   readonly reason: FaceProblem["reason"] | null;
+  readonly rules: Rules;
 }
 
 /**
+ * Takes out of the stylesheet linked what it does not have of a face, now `looked` for again, and
+ * answers what it gained of it. What was not had before failed for good, if the page has it.
+ */
+const lookAgain = (
+  link: HTMLLinkElement,
+  face: string,
+  { had, rules }: Looked,
+  before: Looked | undefined
+): Gain[] => {
+  if (!had || before?.had === false) {
+    takeRules(link, declares(face));
+    return had ? [{ face, rule: null }] : [];
+  }
+  if (rules.size === 0) {
+    return before ? [] : [{ face, rule: null }];
+  }
+  takeRules(link, isOneOf(rulesNotHad(rules, before?.rules)));
+  return [...rules].flatMap(([rule, isHad]) =>
+    isHad && before?.rules.get(rule) !== true ? [{ face, rule }] : []
+  );
+};
+
+/**
  * A stylesheet's faces: linked while it is had, those it gains declared from it anew, and those
- * it loses taken away.
+ * it loses taken away; and so with the rules of a face it keeps.
  */
 const loadStylesheet = (href: string, wanted: readonly Wanted[]) => {
   // One that is there and lacks the face is linked all the same: the font may name another of it.
@@ -191,39 +278,50 @@ const loadStylesheet = (href: string, wanted: readonly Wanted[]) => {
     return;
   }
   const now = new Map(
-    wanted.map(({ face, reason }) => [face, reason === null] as const)
+    wanted.map(
+      ({ face, reason, rules }) =>
+        [face, { had: reason === null, rules }] as const
+    )
   );
   const link = elementOf(href) as HTMLLinkElement | undefined;
   if (!link) {
     looked.set(linkStylesheet(href), now);
     return;
   }
-  const faces = looked.get(link) ?? new Map<string, boolean>();
+  const faces = looked.get(link) ?? new Map<string, Looked>();
   looked.set(link, faces);
-  const gained = new Map<string, "again" | "first">();
-  for (const [face, had] of now) {
+  const gained: Gain[] = [];
+  for (const [face, { had, rules: told }] of now) {
     const before = faces.get(face);
-    faces.set(face, had);
-    if (had && before !== true) {
-      gained.set(face, before === false ? "again" : "first");
-    } else if (!had && before !== false && link.sheet !== null) {
-      takeRules(link.sheet, face);
-    }
+    // A face the server has not been asked about yet says nothing of its rules.
+    const rules = told.size === 0 ? (before?.rules ?? told) : told;
+    faces.set(face, { had, rules });
+    gained.push(...lookAgain(link, face, { had, rules }, before));
   }
-  if (gained.size > 0) {
+  if (gained.length > 0) {
     hold(link, declareAnew(link, faces, gained, reading.get(link)));
   }
 };
 
-/** Loads the faces `ds` names, but those `faces` says are not had. */
+/**
+ * Loads the faces `ds` names, but those `faces` says are not had, and of a face from a stylesheet
+ * of the repository the rules `faceRules` says are had.
+ */
 export const loadFonts = (
   ds: DesignSystem | null,
-  faces?: readonly FaceProblem[]
+  faces?: readonly FaceProblem[],
+  faceRules: readonly FaceRule[] = []
 ) => {
   const notHad = facesNotHad(faces);
   /** Why a font's source does not have its face; a source the server was not asked about has it. */
   const reasonOf = (face: string, source: string) =>
     notHad.find((p) => p.face === face && p.source === source)?.reason ?? null;
+  const rulesOf = (face: string, source: string): Rules =>
+    new Map(
+      faceRules
+        .filter((r) => r.face === face && r.source === source)
+        .map(({ had, id }) => [id, had])
+    );
   const stylesheets = new Map<string, Wanted[]>();
   for (const { source: written, value } of ds?.typography.fonts ?? []) {
     const source = written?.trim() ?? "";
@@ -243,7 +341,7 @@ export const loadFonts = (
     if (!isFaceFileSource(kind)) {
       stylesheets.set(address, [
         ...(stylesheets.get(address) ?? []),
-        { face, reason },
+        { face, reason, rules: rulesOf(face, source) },
       ]);
       continue;
     }

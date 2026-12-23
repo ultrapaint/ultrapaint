@@ -11,7 +11,7 @@
  */
 
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
-import { facesNotHad } from "@ultrapaint/contracts/design-system";
+import { drawnWithout } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -449,8 +449,10 @@ const useThumbnails = (
   const designSystem = useDesignSystem((s) => s.designSystem);
   // The project's looks draw them too (ADRs 0013 and 0015).
   const { components: files, css } = useDesignLook();
-  // One drawn in a fallback face is drawn again once the face's source is had (ADR 0013).
-  const notHad = facesNotHad(useDesignSystem((s) => s.faces));
+  // One drawn without a face or a weight is drawn again once its source is had (ADR 0013).
+  const faces = useDesignSystem((s) => s.faces);
+  const faceRules = useDesignSystem((s) => s.faceRules);
+  const notHad = drawnWithout({ faceRules, faces });
   const key = hashOf(
     `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}`
   );

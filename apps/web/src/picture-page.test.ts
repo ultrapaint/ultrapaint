@@ -33,7 +33,11 @@ const asked = (requestId: string, width = 1440): ScreenshotRequest => ({
  * keeps the answers. The design system is whatever `look.system` is when it is read.
  */
 const aServer = () => {
-  const look = { faces: undefined as unknown, system: null as unknown };
+  const look = {
+    faceRules: undefined as unknown,
+    faces: undefined as unknown,
+    system: null as unknown,
+  };
   const answers: unknown[] = [];
   let serve: (request: ScreenshotRequest) => void = () => undefined;
   let delivered: () => void = () => undefined;
@@ -46,6 +50,7 @@ const aServer = () => {
       if (name === "designSystem.get") {
         return Promise.resolve({
           designSystem: look.system,
+          faceRules: look.faceRules,
           faces: look.faces,
         });
       }
@@ -111,11 +116,15 @@ describe("the server's picture page", () => {
     server.look.faces = missing;
     servePictures(server.connection as never, { setLook });
     await server.send(asked("a"));
-    expect(loadFonts).toHaveBeenLastCalledWith(system, missing);
+    expect(loadFonts).toHaveBeenLastCalledWith(system, missing, undefined);
     // The file is added: the page kept open draws the next picture in it, its look the same.
     server.look.faces = undefined;
+    const rules = [
+      { face: "Brand", had: true, id: "a1", source: "src/fonts.css" },
+    ];
+    server.look.faceRules = rules;
     await server.send(asked("b"));
-    expect(loadFonts).toHaveBeenLastCalledWith(system, undefined);
+    expect(loadFonts).toHaveBeenLastCalledWith(system, undefined, rules);
     expect(setLook).toHaveBeenCalledTimes(1);
   });
 });

@@ -77,8 +77,8 @@ const drawn = (): DesignSystem | null => {
   return "problem" in edited ? saved : edited;
 };
 
-// `problem`, `notes` and `faces` are set even when absent: a design system that reads again
-// clears the last one's.
+// `problem`, `notes`, `faces` and `faceRules` are set even when absent: a design system that reads
+// again clears the last one's.
 const take = (state: DesignSystemState) => {
   saved = state.designSystem;
   if (settling) {
@@ -90,6 +90,7 @@ const take = (state: DesignSystemState) => {
   useDesignSystem.setState({
     ...state,
     designSystem: drawn(),
+    faceRules: state.faceRules,
     faces: state.faces,
     loaded: true,
     notes: state.notes,

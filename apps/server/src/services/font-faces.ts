@@ -2,12 +2,14 @@
  * The faces a design system names, where the project has them (ADR 0013): a package installed in
  * the project or a file of the repository, served to the editor at `GET /api/font?source=&file=`
  * (`FontRoute`) since nothing of the repository is loaded into the editor's page otherwise
- * (ADR 0008); and the faces it names that cannot be loaded, which the Design system page lists.
+ * (ADR 0008); the faces it names that cannot be loaded, which the Design system page lists; and
+ * which rules of the others have their file (`FaceRule`).
  */
 
 import type {
   DesignSystem,
   FaceProblem,
+  FaceRule,
 } from "@ultrapaint/contracts/design-system";
 import {
   type FontSource,
@@ -20,6 +22,7 @@ import {
   isFaceFileSource,
   isStylesheet,
   needsSource,
+  ruleAddress,
   rulesDeclaring,
 } from "@ultrapaint/contracts/font-source";
 import {
@@ -36,7 +39,7 @@ import {
 } from "effect";
 import { type FollowedPath, followPaths } from "../follow-paths.ts";
 import { makeExists } from "../fs-exists.ts";
-import { toPosix } from "../hash.ts";
+import { hashContent, toPosix } from "../hash.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { readFileWithin, withinProject } from "./read-within.ts";
 
@@ -84,21 +87,38 @@ const isWhole = (header: Uint8Array, size: bigint): boolean => {
   );
 };
 
+type AddressOf = (rel: string, rule: string | null) => string;
+
+const QUOTE_RE = /["']/g;
+const SPACES_RE = /\s+/g;
+const SPACED_MARK_RE = / ?([{}:;,()]) ?/g;
+
+/**
+ * An `@font-face` rule's id, made of what it says: one edited is another, and one only laid out
+ * anew, as a formatter does, is the same, whose file is not asked for again.
+ */
+const ruleIdFrom = (rule: string): string =>
+  hashContent(
+    rule
+      .replace(QUOTE_RE, "")
+      .replace(SPACES_RE, " ")
+      .replace(SPACED_MARK_RE, "$1")
+      .replace(";}", "}")
+  );
+
 /**
  * A stylesheet's `@font-face` rules, and the stylesheets it imports, with every file they name
- * asked of the route (`addressOf`, from the file's path beside the stylesheet's): the rest of it
- * is the code's look, which the editor's page never takes.
+ * asked of the route (`addressOf`, from the file's path beside the stylesheet's and the rule that
+ * names it, null for an import): the rest of it is the code's look, which the editor's page never
+ * takes.
  */
-const facesOfStylesheet = (
-  css: string,
-  addressOf: (rel: string) => string
-): string => {
+const facesOfStylesheet = (css: string, addressOf: AddressOf): string => {
   const imports = importsOf(css).map(
-    (url) => `@import url("${addressOf(url)}");`
+    (url) => `@import url("${addressOf(url, null)}");`
   );
   const faces = faceRulesOf(css).map((rule) =>
     rule.replace(URL_RE, (whole, _quote: string, url: string) =>
-      isLocal(url) ? `url("${addressOf(fileOf(url))}")` : whole
+      isLocal(url) ? `url("${addressOf(fileOf(url), rule)}")` : whole
     )
   );
   return [...imports, ...faces].join("\n");
@@ -128,25 +148,33 @@ interface Sheet {
   readonly folder: string;
 }
 
-/** The design system followed, by its fonts, and what is known of its problems. */
-interface Followed {
-  readonly fonts: string;
-  /** Its problems as they are, the last time its sources were quiet. */
-  now: readonly FaceProblem[];
-  /** Its problems as the editors were told them. */
-  told: readonly FaceProblem[];
+/** What the sources of a design system's faces have of them. */
+export interface FacesFound {
+  /** The faces that cannot be loaded, in the design system's order. */
+  readonly problems: readonly FaceProblem[];
+  /** The rules of the faces had from a stylesheet of the repository, each with its file or not. */
+  readonly rules: readonly FaceRule[];
 }
 
-const sameProblems = (
-  a: readonly FaceProblem[],
-  b: readonly FaceProblem[]
-): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The design system followed, by its fonts, and what is known of its faces. */
+interface Followed {
+  readonly fonts: string;
+  /** Its faces as they are, the last time their sources were quiet. */
+  now: FacesFound;
+  /** Its faces as the editors were told of them. */
+  told: FacesFound;
+}
 
-/** Why a face cannot be loaded, if it cannot, and the paths that would change that. */
+const sameFound = (a: FacesFound, b: FacesFound): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** Why a face cannot be loaded, if it cannot, and the paths that would change what is had of it. */
 interface Look {
   readonly file?: string;
   readonly paths: readonly FollowedPath[];
   readonly reason: FaceProblem["reason"] | null;
+  /** The rules a stylesheet of the repository has for it, when it is had from one. */
+  readonly rules?: readonly Pick<FaceRule, "had" | "id">[];
 }
 
 /** The faces of the open project's design system, served, checked and followed. */
@@ -154,18 +182,25 @@ export class FontFaces extends Context.Service<
   FontFaces,
   {
     /**
-     * Tells that the problems of the design system followed are no longer the ones told: a
-     * package was installed or removed, a face's file or its stylesheet came or went.
+     * Tells that what is had of the faces of the design system followed is no longer what was
+     * told: a package was installed or removed, a face's file or its stylesheet came or went, or
+     * one weight's file or rule.
      */
     readonly changes: Stream.Stream<void>;
     /**
-     * Follows the sources of this design system in place of the last one's, and answers with its
-     * problems as they are now, for whoever tells the editors of them: they are the ones told
-     * from here on.
+     * Follows the sources of this design system in place of the last one's, and answers with what
+     * they have of its faces now, for whoever tells the editors of it: it is what is told from
+     * here on.
      */
     readonly follow: (
       designSystem: DesignSystem | null
-    ) => Effect.Effect<readonly FaceProblem[]>;
+    ) => Effect.Effect<FacesFound>;
+    /**
+     * What the sources have of the design system's faces. Of the one followed, what was told
+     * last: an editor opened halfway through an install, or a picture's key, says of the faces
+     * what every open editor draws, and changes with them.
+     */
+    readonly found: (designSystem: DesignSystem) => Effect.Effect<FacesFound>;
     /**
      * What the editor is answered for a source (`FONT_ROUTE`): a package's stylesheet (its main
      * one, or the one the source names) or a file inside the package (`file`), a face's file of
@@ -178,14 +213,6 @@ export class FontFaces extends Context.Service<
       source: string,
       file: string | null
     ) => Effect.Effect<ServedFont | null>;
-    /**
-     * The faces the design system names that cannot be loaded, in its order. Of the one followed,
-     * those told last: an editor opened halfway through an install, or a picture's key, says of
-     * the faces what every open editor draws, and changes with them.
-     */
-    readonly problems: (
-      designSystem: DesignSystem
-    ) => Effect.Effect<readonly FaceProblem[]>;
   }
 >()("ultrapaint/server/FontFaces") {
   static readonly layer = Layer.effect(
@@ -267,7 +294,7 @@ export class FontFaces extends Context.Service<
       const servedFile = (
         rel: string,
         bytes: Uint8Array,
-        addressOf: (url: string) => string
+        addressOf: AddressOf
       ): ServedFont | null => {
         const type = fontFileType(rel);
         if (type === undefined) {
@@ -336,11 +363,14 @@ export class FontFaces extends Context.Service<
           return null;
         }
         const from = path.dirname(abs.value);
-        return servedFile(abs.value, bytes, (url) =>
-          fontAddress(
-            toPosix(path.relative(paths.root, path.resolve(from, url)))
-          )
-        );
+        return servedFile(abs.value, bytes, (url, rule) => {
+          const file = toPosix(
+            path.relative(paths.root, path.resolve(from, url))
+          );
+          return rule === null
+            ? fontAddress(file)
+            : ruleAddress(file, ruleIdFrom(rule));
+        });
       });
 
       const served = Effect.fn("FontFaces.served")(function* (
@@ -385,18 +415,25 @@ export class FontFaces extends Context.Service<
         Effect.orElseSucceed(() => false)
       );
 
-      /** The files a stylesheet needs for a face: of each group, one. Null when it has no such face. */
+      /**
+       * The files a stylesheet needs for a face: of each group, one, with the rule that names them,
+       * null for an import's. Null when it has no such face.
+       */
       const filesNeeded = (css: string, face: string, inAPackage: boolean) => {
         const rules = rulesDeclaring(css, face);
         if (rules.length > 0) {
-          return rules.map((rule) =>
-            [...rule.matchAll(URL_RE)].map(([, , url = ""]) => url)
-          );
+          return rules.map((rule) => ({
+            rule,
+            urls: [...rule.matchAll(URL_RE)].map(([, , url = ""]) => url),
+          }));
         }
         // One of the stylesheets it imports may declare the face, which is not looked into: it is
         // taken to. A package's own come with it, so they are waited for.
         return css.includes("@import")
-          ? (inAPackage ? importsOf(css) : []).map((url) => [url])
+          ? (inAPackage ? importsOf(css) : []).map((url) => ({
+              rule: null,
+              urls: [url],
+            }))
           : null;
       };
 
@@ -404,7 +441,7 @@ export class FontFaces extends Context.Service<
        * What a stylesheet there gives of a face. A package is published whole, so every rule for
        * the face needs its file: one missing is an install halfway through, and a face declared
        * then would fail for good. The repository's needs one that loads: a weight whose file is
-       * not there leaves the others drawn.
+       * not there leaves the others drawn, and is said by its rule.
        */
       const lookInSheet = Effect.fnUntraced(function* (
         { abs, css, folder }: Sheet,
@@ -418,8 +455,8 @@ export class FontFaces extends Context.Service<
         const from = path.dirname(abs);
         const followed: FollowedPath[] = [];
         const missing: string[] = [];
-        let had = 0;
-        for (const urls of needed) {
+        const rules: Pick<FaceRule, "had" | "id">[] = [];
+        for (const { rule, urls } of needed) {
           const files = urls
             .filter(isLocal)
             .map((url) => path.resolve(from, fileOf(url)));
@@ -433,24 +470,33 @@ export class FontFaces extends Context.Service<
           );
           const [first] = files;
           // A rule naming no file beside it draws a face of the web's, or the machine's.
-          if (
+          const had =
             files.length < urls.length ||
             first === undefined ||
-            there.includes(true)
-          ) {
-            had += 1;
-          } else {
+            there.includes(true);
+          if (!had) {
             missing.push(first);
+          }
+          if (rule !== null && first !== undefined) {
+            rules.push({ had, id: ruleIdFrom(rule) });
           }
         }
         const [file] = missing;
-        return file === undefined || (!inAPackage && had > 0)
-          ? { paths: followed, reason: null }
-          : {
-              file: toPosix(path.relative(folder, file)),
-              paths: followed,
-              reason: inAPackage ? "not-installed" : "missing-file",
-            };
+        if (
+          file === undefined ||
+          (!inAPackage && missing.length < needed.length)
+        ) {
+          return {
+            paths: followed,
+            reason: null,
+            ...(!inAPackage && { rules }),
+          };
+        }
+        return {
+          file: toPosix(path.relative(folder, file)),
+          paths: followed,
+          reason: inAPackage ? "not-installed" : "missing-file",
+        };
       });
 
       /** The `node_modules` above the repository that were there once, and may be made again. */
@@ -553,11 +599,12 @@ export class FontFaces extends Context.Service<
           : lookInRepository(named, face);
       };
 
-      /** The faces that cannot be loaded, and every path their sources are had at. */
+      /** What the sources have of the faces, and every path they are had at. */
       const lookAtAll = Effect.fnUntraced(function* (
         fonts: DesignSystem["typography"]["fonts"]
       ) {
-        const found: FaceProblem[] = [];
+        const problems: FaceProblem[] = [];
+        const rules: FaceRule[] = [];
         const followed: FollowedPath[] = [];
         for (const font of fonts) {
           const face = faceOf(font.value);
@@ -565,10 +612,21 @@ export class FontFaces extends Context.Service<
             continue;
           }
           const source = font.source?.trim() ?? "";
-          const { file, paths: more, reason } = yield* lookAt(face, source);
-          followed.push(...more);
+          const look = yield* lookAt(face, source);
+          const { file, reason } = look;
+          followed.push(...look.paths);
+          // Two fonts may name one face, a rule may be written twice: each is said once.
+          for (const { had, id } of look.rules ?? []) {
+            if (
+              !rules.some(
+                (r) => r.id === id && r.face === face && r.source === source
+              )
+            ) {
+              rules.push({ face, had, id, source });
+            }
+          }
           if (reason !== null) {
-            found.push({
+            problems.push({
               face,
               font: font.name,
               reason,
@@ -577,7 +635,7 @@ export class FontFaces extends Context.Service<
             });
           }
         }
-        return { paths: followed, value: found };
+        return { paths: followed, value: { problems, rules } };
       });
 
       const lookNow = (designSystem: DesignSystem | null) =>
@@ -592,7 +650,7 @@ export class FontFaces extends Context.Service<
       const following = yield* FiberHandle.make<never>();
       let followed: Followed | null = null;
 
-      const problems = Effect.fn("FontFaces.problems")(function* (
+      const found = Effect.fn("FontFaces.found")(function* (
         designSystem: DesignSystem
       ) {
         return followed?.fonts === fontsOf(designSystem)
@@ -609,28 +667,28 @@ export class FontFaces extends Context.Service<
           followed.told = followed.now;
           return followed.told;
         }
-        const found = yield* lookNow(designSystem);
-        const next: Followed = { fonts, now: found, told: found };
+        const first = yield* lookNow(designSystem);
+        const next: Followed = { fonts, now: first, told: first };
         followed = next;
         yield* FiberHandle.run(
           following,
           followPaths(
             lookAtAll(designSystem?.typography.fonts ?? []),
-            Effect.fnUntraced(function* (now: readonly FaceProblem[]) {
+            Effect.fnUntraced(function* (now: FacesFound) {
               next.now = now;
-              if (!sameProblems(now, next.told)) {
+              if (!sameFound(now, next.told)) {
                 yield* PubSub.publish(changed, undefined);
               }
             })
           ).pipe(Effect.provideContext(context))
         );
-        return found;
+        return first;
       });
 
       return FontFaces.of({
         changes: Stream.fromPubSub(changed),
         follow,
-        problems,
+        found,
         served,
       });
     })

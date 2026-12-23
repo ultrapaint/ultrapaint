@@ -165,6 +165,36 @@ describe("the Library's grid", () => {
     expect(keys[2]).toBe(keys[0]);
   });
 
+  it("keeps those drawn without a weight apart, and the key as it was with every weight had (ADR 0013)", async () => {
+    const keys: string[] = [];
+    fakeApi.respond("thumbnails.get", ({ key }) => {
+      keys.push(key);
+      return {};
+    });
+    act(() => mounted.render(<Library />));
+    await settled();
+    const weight = (id: string, had: boolean) => ({
+      face: "Brand",
+      had,
+      id,
+      source: "src/fonts.css",
+    });
+    await act(async () =>
+      useDesignSystem.setState({
+        faceRules: [weight("400", true), weight("700", true)],
+      })
+    );
+    // The same key: nothing is asked for again.
+    expect(keys).toHaveLength(1);
+    await act(async () =>
+      useDesignSystem.setState({
+        faceRules: [weight("400", true), weight("700", false)],
+      })
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it("opens a component's board from a click on its tile, by default (ADR 0016)", async () => {
     act(() => mounted.render(<Library />));
     await settled();

@@ -3,8 +3,10 @@ import {
   type DesignSystem,
   emptyDesignSystem,
   type FaceProblem,
+  type FaceRule,
   type FontFamily,
 } from "@ultrapaint/contracts/design-system";
+import { ruleAddress } from "@ultrapaint/contracts/font-source";
 import {
   afterAll,
   afterEach,
@@ -17,6 +19,7 @@ import {
 import { serverAddress } from "../platform.ts";
 import { facesDeclared, loadFonts } from "./fonts.ts";
 
+const WEIGHT_RE = /font-weight:\s*(\d+)/;
 const FACE_RE = /font-family:\s*["']?([^"';]+)/;
 
 const withFonts = (fonts: FontFamily[]): DesignSystem => {
@@ -43,7 +46,9 @@ const happyDomSettings = () =>
           disableCSSFileLoading: boolean;
           fetch: {
             interceptor: {
-              beforeAsyncRequest: () => Promise<Response>;
+              beforeAsyncRequest: (context: {
+                request: Request;
+              }) => Promise<Response>;
             } | null;
           };
           handleDisabledFileLoadingAsSuccess: boolean;
@@ -225,19 +230,19 @@ describe("a face declared as its source is had (ADR 0013)", () => {
 });
 
 describe("a stylesheet several faces come from (ADR 0013)", () => {
-  /** What the server answers the stylesheet with, and how often the page asked for it. */
+  /** What the server answers the stylesheet with, and every address the page asked it for. */
   let css = "";
   let status = 200;
-  let asked = 0;
+  let asked: string[] = [];
 
   beforeEach(() => {
-    asked = 0;
+    asked = [];
     status = 200;
     const settings = happyDomSettings();
     settings.disableCSSFileLoading = false;
     settings.fetch.interceptor = {
-      beforeAsyncRequest: () => {
-        asked += 1;
+      beforeAsyncRequest: ({ request }) => {
+        asked.push(request.url);
         return Promise.resolve(
           new Response(css, {
             headers: { "content-type": "text/css" },
@@ -271,7 +276,7 @@ describe("a stylesheet several faces come from (ADR 0013)", () => {
     await facesDeclared();
     const [brand, house] = rulesNow();
     expect(facesNow()).toEqual(["Brand", "House"]);
-    expect(asked).toBe(1);
+    expect(asked).toHaveLength(1);
 
     // House's file is added.
     loadFonts(system);
@@ -280,19 +285,19 @@ describe("a stylesheet several faces come from (ADR 0013)", () => {
     expect(rulesNow()[0]).toBe(brand);
     expect(rulesNow()[1]).not.toBe(house);
     expect(document.head.querySelectorAll("link")).toHaveLength(1);
-    expect(asked).toBe(2);
+    expect(asked).toHaveLength(2);
 
     // Sent again with nothing changed, nothing is asked for.
     loadFonts(system);
     await facesDeclared();
-    expect(asked).toBe(2);
+    expect(asked).toHaveLength(2);
 
     // House's file is removed: it draws in the fallback, as the page opened again would.
     loadFonts(system, [notHad(HOUSE)]);
     await facesDeclared();
     expect(facesNow()).toEqual(["Brand"]);
     expect(rulesNow()[0]).toBe(brand);
-    expect(asked).toBe(2);
+    expect(asked).toHaveLength(2);
   });
 
   it("has a face written into it later declared, with no page reload", async () => {
@@ -316,7 +321,7 @@ describe("a stylesheet several faces come from (ADR 0013)", () => {
     loadFonts(system);
     await facesDeclared();
     expect(rulesNow()[1]).toBe(house);
-    expect(asked).toBe(1);
+    expect(asked).toHaveLength(1);
 
     // Written into the stylesheet, then named: never said to be missing.
     css += `\n${rule("Lodge")}`;
@@ -325,7 +330,7 @@ describe("a stylesheet several faces come from (ADR 0013)", () => {
     await facesDeclared();
     expect(facesNow()).toEqual(["Brand", "House", "Lodge"]);
     expect(rulesNow()[1]).toBe(house);
-    expect(asked).toBe(2);
+    expect(asked).toHaveLength(2);
   });
 
   it("does not declare a face lost again while the stylesheet was read", async () => {
@@ -354,6 +359,152 @@ describe("a stylesheet several faces come from (ADR 0013)", () => {
     loadFonts(system);
     await facesDeclared();
     expect(facesNow()).toEqual(["Brand", "House"]);
+  });
+
+  /** Brand's rule for a weight, as the server answers it, and what it says of the rule. */
+  const weight = (value: number) =>
+    `@font-face { font-family: Brand; font-weight: ${value}; src: url("${ruleAddress(`Brand-${value}.woff2`, `w${value}`)}"); }`;
+  const told = (value: number, had = true): FaceRule => ({
+    face: "Brand",
+    had,
+    id: `w${value}`,
+    source: "src/fonts.css",
+  });
+  const weightsNow = () =>
+    rulesNow().map((r) => {
+      const found: RegExpExecArray | null = WEIGHT_RE.exec(r.cssText);
+      return found?.[1];
+    });
+
+  it("has the weight whose file is added declared alone, the loaded one's rule left as it is", async () => {
+    css = `${weight(400)}\n${weight(700)}`;
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    // The rule without its file is out of the page, where it would fail for good.
+    expect(weightsNow()).toEqual(["400"]);
+    const [regular] = rulesNow();
+    expect(asked).toEqual([SHEET]);
+
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400", "700"]);
+    expect(rulesNow()[0]).toBe(regular);
+    expect(asked).toEqual([SHEET, SHEET]);
+
+    // Sent again with nothing changed, nothing is asked for.
+    const rules = rulesNow();
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(rulesNow()).toEqual(rules);
+    expect(asked).toEqual([SHEET, SHEET]);
+  });
+
+  it("has the weight whose file is removed taken out, and nothing asked for", async () => {
+    css = `${weight(400)}\n${weight(700)}`;
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    const [regular] = rulesNow();
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    expect(rulesNow()).toHaveLength(1);
+    expect(rulesNow()[0]).toBe(regular);
+    expect(asked).toEqual([SHEET]);
+  });
+
+  it("declares a weight whose rule was removed without its file, and written again with it", async () => {
+    css = `${weight(400)}\n${weight(700)}`;
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    loadFonts(system, undefined, [told(400)]);
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400", "700"]);
+    expect(asked).toEqual([SHEET, SHEET]);
+  });
+
+  it("leaves a weight had by the time the stylesheet is read as the stylesheet declares it", async () => {
+    css = `${weight(400)}\n${weight(700)}`;
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400", "700"]);
+    expect(asked).toEqual([SHEET]);
+  });
+
+  it("has a weight written into it declared, the ones the page has left as they are", async () => {
+    css = weight(400);
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400)]);
+    await facesDeclared();
+    const [regular] = rulesNow();
+    css = `${weight(400)}\n${weight(700)}`;
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400", "700"]);
+    expect(rulesNow()[0]).toBe(regular);
+
+    // Told in another order, they are the same rules.
+    const [, bold] = rulesNow();
+    loadFonts(system, undefined, [told(700), told(400)]);
+    await facesDeclared();
+    expect(rulesNow()[1]).toBe(bold);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("has the weight written since for a face the design system names only now", async () => {
+    css = `${rule("House")}\n${weight(400)}`;
+    loadFonts(withFonts([HOUSE]));
+    await facesDeclared();
+    const [, regular] = rulesNow();
+    css += `\n${weight(700)}`;
+    loadFonts(withFonts([HOUSE, BRAND]), undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual([undefined, "400", "700"]);
+    expect(rulesNow()[1]).toBe(regular);
+  });
+
+  it("does not declare a weight lost again while it was read", async () => {
+    css = weight(400);
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    css = `${weight(400)}\n${weight(700)}`;
+    loadFonts(system, undefined, [told(400), told(700)]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400"]);
+  });
+
+  it("reads a weight again the next time when it could not be read", async () => {
+    css = weight(400);
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700, false)]);
+    await facesDeclared();
+    css = `${weight(400)}\n${weight(700)}`;
+    status = 500;
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400"]);
+    status = 200;
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    expect(weightsNow()).toEqual(["400", "700"]);
+  });
+
+  it("keeps the weights of a face whose rules the server has not told yet", async () => {
+    css = `${weight(400)}\n${weight(700)}`;
+    const system = withFonts([BRAND]);
+    loadFonts(system, undefined, [told(400), told(700)]);
+    await facesDeclared();
+    const rules = rulesNow();
+    loadFonts(system);
+    await facesDeclared();
+    expect(rulesNow()).toEqual(rules);
+    expect(asked).toHaveLength(1);
   });
 
   it("is waited for by a picture until its rules are the page's", async () => {
