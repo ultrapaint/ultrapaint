@@ -31,6 +31,7 @@ import {
 } from "@ultrapaint/system-components/catalogue";
 import {
   type OpenedLayout,
+  type Opens,
   openedCss,
   opensOf,
 } from "@ultrapaint/system-components/opened";
@@ -82,6 +83,12 @@ export const rowAxisOf = (
   );
 };
 
+/** What the system component of that name opens; null for one that opens nothing, or an app's. */
+const opensOfNamed = (name: string): Opens | null => {
+  const entry = systemComponentOf(name);
+  return entry ? opensOf(entry) : null;
+};
+
 /** The states an instance is put in by a prop of the same name, which draws more than its look. */
 const PROP_STATES: readonly string[] = ["disabled", "invalid"];
 
@@ -99,14 +106,13 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
     }
   }
   // Only the states its look can be given for: the server refuses any other (UP-227).
-  const entry = systemComponentOf(component.name);
-  const own = entry?.states ?? [];
+  const own = systemComponentOf(component.name)?.states ?? [];
   const usual: readonly string[] = [
     "hover",
     "focus",
     ...PROP_STATES,
     // What it opens is seen there alone: closed, its look says nothing of it.
-    ...(entry && opensOf(entry)?.always === false ? ["open"] : []),
+    ...(opensOfNamed(component.name)?.always === false ? ["open"] : []),
   ];
   return COMPONENT_STATES.filter(
     (s) => own.includes(s) && (set.has(s) || usual.includes(s))
@@ -312,9 +318,7 @@ const exampleOf = (
   next: IdGenerator
 ): Example => {
   const instance = newInstance(c, next);
-  const entry =
-    c.importFrom === APP_FROM ? undefined : systemComponentOf(c.name);
-  const opens = entry ? opensOf(entry) : null;
+  const opens = c.importFrom === APP_FROM ? null : opensOfNamed(c.name);
   if (!opens) {
     return { framed: null, node: instance };
   }
@@ -328,7 +332,8 @@ const exampleOf = (
     };
   }
   const { layout } = opens;
-  // One given no words for its trigger, or for what it opens, has nothing there to show.
+  // One given no words for its trigger, or for what it opens beside it or in place, has nothing
+  // there to show. What opens over the page has its example's words.
   const words =
     layout?.kind !== "over" && instance.text === undefined
       ? slotWords(c, look, next)
@@ -344,10 +349,7 @@ const exampleOf = (
 };
 
 /** Whether a component is drawn open whatever its state: closed, it would be blank. */
-const opensAlways = (name: string) => {
-  const entry = systemComponentOf(name);
-  return entry ? opensOf(entry)?.always === true : false;
-};
+const opensAlways = (name: string) => opensOfNamed(name)?.always === true;
 
 /** The frame a component drawn open is alone in: what it opens is placed in it and cut to it. */
 const ownFrame = (
@@ -395,13 +397,17 @@ export const overviewBoard = (
     const file = fileOf(c.name);
     return file?.origin === "app" ? drawnWidth(file.tree) : null;
   };
-  // Drawn at that size and scaled down to the tile: the width it gives, else the one it was drawn at.
+  // What each is scaled down to its tile from. A system component is laid out at its own size, so
+  // it is scaled once it is measured, its height with its width; an app component that gives its
+  // width is drawn scaled from the first.
   const sizes = new Map<string, DrawnSize>();
   const framed = new Map<string, OpenedLayout>();
   const example = (c: ComponentMeta): DesignNode => {
     const own = ownWidth(c);
     const size =
-      own === null ? drawn[c.name] : { ...drawn[c.name], width: own };
+      c.importFrom === APP_FROM && own !== null
+        ? { width: own }
+        : drawn[c.name];
     if (size) {
       sizes.set(c.name, size);
     }
@@ -578,7 +584,7 @@ const cellOf = (
 /**
  * The matrix's stylesheet: a grid of a column for the members' names and one a state, so that a
  * state's cells line up under its name whatever each draws. A document lays out rows and
- * columns only; a grid is the one thing written here (as Motion's animation is, B12).
+ * columns only, so the grid is written here (as Motion's animation is, B12).
  */
 const gridCss = (id: string, columns: number) =>
   [
@@ -596,9 +602,8 @@ const framesIn = (
   const frames = [...walk(root)].flatMap(({ id }) =>
     id.startsWith(FRAME) ? [id] : []
   );
-  const entry = systemComponentOf(file.name);
-  const layout = entry && frames.length > 0 && opensOf(entry)?.layout;
-  if (!layout) {
+  const layout = opensOfNamed(file.name)?.layout;
+  if (!layout || frames.length === 0) {
     return css ? { css } : {};
   }
   return {

@@ -9,11 +9,15 @@ import type {
   RenderRequest,
 } from "@ultrapaint/preview-core/preview";
 import { renderToCanvas } from "@ultrapaint/renderer-react/render";
-import { catalogueOf } from "@ultrapaint/system-components/catalogue";
+import {
+  catalogueOf,
+  SYSTEM_COMPONENTS,
+} from "@ultrapaint/system-components/catalogue";
 import { defaultLookOf } from "@ultrapaint/system-components/defaults";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OVERVIEW } from "../boards/library-boards.ts";
 import {
   type BoardPlace,
   openBoard,
@@ -218,10 +222,15 @@ describe("the board of a component that opens", () => {
 
   // A frame draws in a root of its own, when it is ready to: the test waits for what it draws.
   const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  /** What had the focus before the board opened. */
+  let before: HTMLInputElement;
+  let stopLook: (() => void) | undefined;
   beforeEach(() => {
     environment.IS_REACT_ACT_ENVIRONMENT = false;
+    before = document.createElement("input");
+    document.body.append(before);
+    before.focus();
   });
-  let stopLook: (() => void) | undefined;
   afterEach(async () => {
     stopLook?.();
     const drawn = frames();
@@ -231,18 +240,24 @@ describe("the board of a component that opens", () => {
     await vi.waitUntil(() =>
       drawn.every((frame) => !frame.querySelector("[data-ed-node]"))
     );
+    before.remove();
+    useBoard.setState({ open: null });
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     environment.IS_REACT_ACT_ENVIRONMENT = true;
   });
 
-  const cellOf = (dialog: Element) =>
-    dialog.closest('[data-ed-node^="cell:"]')?.getAttribute("data-ed-node");
-
-  it("keeps each in its cell, leaves the focus where it was, picks the cell a click is on and follows its look", async () => {
-    const before = document.createElement("input");
+  /** Opens a board in real frames, once each has drawn what it was told to. */
+  const drawnFrames = async (open: BoardPlace) => {
+    if (open.item === "Tooltip" || open.item === OVERVIEW) {
+      // Strict, ui-sdk throws at a trigger without a name. A tooltip's is only the box around what
+      // the design puts in it, which has its own.
+      vi.stubGlobal("__UI_SDK_STRICT__", false);
+      vi.spyOn(console, "warn").mockReturnValue();
+    }
     const container = document.createElement("div");
-    document.body.append(before, container);
-    before.focus();
-    openBoard(DIALOG);
+    document.body.append(container);
+    openBoard(open);
     const preview = createPreview(renderToCanvas, {
       assets: "/api/asset",
       remoteFiles: "/api/remote",
@@ -251,24 +266,45 @@ describe("the board of a component that opens", () => {
     stopLook = followLook(preview);
     current.set(preview);
     root = createRoot(container);
-    root.render(<BoardCanvas open={DIALOG} />);
-
-    const dialogs = await vi.waitUntil(() => {
-      const drawn = frames().flatMap((r) => [
-        ...r.querySelectorAll('[data-slot="dialog"]'),
-      ]);
-      return drawn.length > 0 && drawn;
+    root.render(<BoardCanvas open={open} />);
+    return await vi.waitUntil(() => {
+      const drawn = frames();
+      return (
+        drawn.length > 0 &&
+        drawn.every((frame) => frame.querySelector("[data-ed-node]")) &&
+        drawn
+      );
     });
+  };
+
+  const cellOf = (dialog: Element) =>
+    dialog.closest('[data-ed-node^="cell:"]')?.getAttribute("data-ed-node");
+
+  const dialogsIn = (drawn: readonly ShadowRoot[]) =>
+    drawn.flatMap((r) => [...r.querySelectorAll('[data-slot="dialog"]')]);
+
+  /** The Dialog's board, and the small one drawn hovered. */
+  const dialogBoard = async () => {
+    const dialogs = dialogsIn(await drawnFrames(DIALOG));
+    const small = dialogs.find(
+      (d) => cellOf(d) === "cell:size=sm:hover"
+    ) as Element;
+    return { dialogs, frame: small.getRootNode() as ShadowRoot, small };
+  };
+
+  it("keeps each in its cell, and leaves the focus where it was", async () => {
+    const { dialogs } = await dialogBoard();
     const cells = dialogs.map(cellOf);
     expect(cells).toContain("cell:size=sm:base");
     expect(cells).not.toContain(undefined);
     expect(new Set(cells).size).toBe(cells.length);
     expect(document.activeElement).toBe(before);
+  });
 
+  it("picks the place of the look a click is on", async () => {
+    const { frame, small } = await dialogBoard();
     // happy-dom lays nothing out: the click is on the title of the small one, hovered.
-    const small = dialogs.find((d) => cellOf(d) === "cell:size=sm:hover");
-    const title = small?.querySelector('[data-slot="dialog-title"]') as Element;
-    const frame = title.getRootNode() as ShadowRoot;
+    const title = small.querySelector('[data-slot="dialog-title"]') as Element;
     frame.elementsFromPoint = () => [title];
     frame.host
       .closest("[data-board-frame]")
@@ -279,7 +315,39 @@ describe("the board of a component that opens", () => {
       nodeId: "cell:size=sm:hover",
     });
     expect(document.activeElement).toBe(before);
+  });
 
+  it("leaves Escape and a press outside to the editor, and closes nothing for them", async () => {
+    const { dialogs } = await dialogBoard();
+    const heard: string[] = [];
+    const hear = (e: Event) => {
+      heard.push(`${e.type} ${e.defaultPrevented}`);
+    };
+    window.addEventListener("keydown", hear);
+    window.addEventListener("pointerdown", hear);
+    before.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "Escape",
+      })
+    );
+    before.dispatchEvent(
+      new Event("pointerdown", { bubbles: true, cancelable: true })
+    );
+    window.removeEventListener("keydown", hear);
+    window.removeEventListener("pointerdown", hear);
+    expect(heard).toEqual(["keydown false", "pointerdown false"]);
+    // Drawn again since, by an edit of its look, each is still there.
+    useComponents.setState({
+      components: [defaultLookOf("Dialog") as SystemComponentFile],
+    });
+    await vi.waitUntil(() => dialogsIn(frames()).length > 0);
+    expect(dialogsIn(frames())).toEqual(dialogs);
+  });
+
+  it("follows a popup's fill as its look is changed, with what is open left mounted", async () => {
+    const { frame, small } = await dialogBoard();
     const look = defaultLookOf("Dialog") as SystemComponentFile;
     const base = { ...look.base, dialog: { fill: "rgb(1, 2, 3)" } };
     useComponents.setState({ components: [{ ...look, base }] });
@@ -288,8 +356,37 @@ describe("the board of a component that opens", () => {
         [...sheet.cssRules].some((r) => r.cssText.includes("rgb(1, 2, 3)"))
       )
     );
-    // The same dialog, still open: it is not drawn anew.
-    expect(small?.isConnected).toBe(true);
-    before.remove();
+    expect(small.isConnected).toBe(true);
+  });
+
+  /** What a component puts over the page or beside its trigger. */
+  const OPENED =
+    '[data-system-portal], [data-system-toasts], [data-slot="drawer-viewport"]';
+  /** Whether an element has something to see in it: words, a picture or a field. */
+  const shows = (element: Element | null | undefined) =>
+    Boolean(
+      element?.textContent?.trim() || element?.querySelector("svg, img, input")
+    );
+  // By its `open` prop alone: whatever else its entry says, it is seen open somewhere.
+  const opening = SYSTEM_COMPONENTS.filter(
+    (c) => c.props.some((p) => p.name === "open") && !c.opensInPlace
+  ).map((c) => c.name);
+
+  it.each(opening)("shows what %s opens, drawn in its cell", async (name) => {
+    const drawn = await drawnFrames({ item: name, view: "library" });
+    const opened = drawn.flatMap((r) => [...r.querySelectorAll(OPENED)]);
+    expect(opened.some(shows)).toBe(true);
+    expect(opened.filter((o) => !o.closest('[data-ed-node^="cell:"]'))).toEqual(
+      []
+    );
+  });
+
+  it("leaves no tile of the Overview blank for a component that opens", async () => {
+    const [overview] = await drawnFrames({ item: OVERVIEW, view: "library" });
+    const blank = opening.filter(
+      (name) =>
+        !shows(overview?.querySelector(`[data-ed-node="stage:${name}"]`))
+    );
+    expect(blank).toEqual([]);
   });
 });
