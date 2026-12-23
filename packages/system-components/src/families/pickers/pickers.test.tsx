@@ -192,6 +192,15 @@ describe("a color picker", () => {
     expect(shownValue(at)).toBe("#3b82f6");
   });
 
+  it("has a button that says what it is and its color without a label", async () => {
+    const at = frame();
+    draw(at, false, <ColorPicker value="#3b82f6" />);
+    await settled();
+    expect(part(at, "color-picker-trigger")?.getAttribute("aria-label")).toBe(
+      "Color #3b82f6"
+    );
+  });
+
   it("picks a swatch, drawn as picked, and shows it in its field", async () => {
     const at = await running({ swatches: SWATCHES, value: "#3b82f6" });
     expect(shown(at, "color-picker-swatch-item")).toHaveLength(3);
@@ -244,17 +253,22 @@ describe("a color picker", () => {
     expect(pressed).toEqual(["link"]);
   });
 
-  it("is named and disabled by the Field it is in", async () => {
+  it("is named, described and disabled by the Field it is in", async () => {
     const at = frame();
     draw(
       at,
       true,
-      <Field disabled label="Accent">
+      <Field description="Of your links." disabled label="Accent">
         <ColorPicker />
       </Field>
     );
     await settled();
-    expect(nameOf(at, part(at, "color-picker-trigger"))).toBe("Accent #000000");
+    const trigger = part(at, "color-picker-trigger");
+    expect(nameOf(at, trigger)).toBe("Accent #000000");
+    expect(
+      at.shadow.getElementById(trigger?.getAttribute("aria-describedby") ?? "")
+        ?.textContent
+    ).toBe("Of your links.");
     await press(part(at, "color-picker-trigger"));
     expect(part(at, "color-picker-popup")).toBeNull();
   });

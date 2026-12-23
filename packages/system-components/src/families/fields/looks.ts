@@ -100,7 +100,7 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
       },
       invalid: { "file-input-dropzone": wrong("file-input") },
     },
-    // Alone, the button is the field: what it takes and what is wrong show on it.
+    // Alone, the button is the field: what is wrong shows on it.
     variantStates: {
       variant: {
         button: { invalid: { "file-input-trigger": wrong("file-input") } },

@@ -53,7 +53,8 @@ import { useId } from "react";
 /**
  * A control that its label is not around: what names it, its own label (drawn with \`labelId\`)
  * or else that of the Field it is in, and what that Field says of it. One that a \`<label>\` can
- * point at, not a group or a slider, takes its \`id\`.
+ * point at, not a group or a slider, takes its \`id\`; one inside the part that the Field
+ * describes takes \`describedBy\`.
  */
 export function useInField(label?: string) {
   const ownId = useId();
@@ -62,6 +63,7 @@ export function useInField(label?: string) {
   // A Field that has no label points at none.
   const given: Record<string, string | undefined> | undefined = field?.props({});
   return {
+    describedBy: given?.["aria-describedby"],
     disabled: field?.disabled,
     id: given?.id ?? ownId,
     invalid: given?.["aria-invalid"] === "true",
