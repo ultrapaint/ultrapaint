@@ -44,16 +44,15 @@ import type {
 } from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
-import {
-  isInstanceLayer,
-  layerIdOf,
-} from "@ultrapaint/design-document/instance-layers";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { asSet, hasRuns } from "@ultrapaint/design-document/text-runs";
 import {
   canvasRoot,
+  changedIn,
   childrenOf,
   idsOf,
+  isRecord,
+  sameJson,
 } from "@ultrapaint/design-document/tree";
 import {
   matchRoute,
@@ -104,24 +103,45 @@ export interface Leads {
   readonly links: LinkMap;
 }
 
+/** An instance's overrides with the links they give its layers rewritten, however deep they go. */
+const relinkedOverrides = <T extends object>(overrides: T, map: LinkMap): T =>
+  changedIn(overrides, (_, over) => {
+    if (!isRecord(over)) {
+      return over;
+    }
+    return changedIn(over, (key, value) => {
+      if (key === "link" && typeof value === "string") {
+        return map(value) ?? value;
+      }
+      if (key === "runs" && Array.isArray(value)) {
+        const runs = value.map((run: unknown) =>
+          isRecord(run) && typeof run.link === "string"
+            ? { ...run, link: map(run.link) ?? run.link }
+            : run
+        );
+        return sameJson(runs, value) ? value : runs;
+      }
+      return key === "overrides" && isRecord(value)
+        ? relinkedOverrides(value, map)
+        : value;
+    });
+  });
+
 /**
  * The operations that rewrite the links of a tree's nodes as `map` says, a text's runs' links
  * among them (ADR 0009), and those an instance gives the layers it draws (ADR 0015).
  */
 const linkOps = (root: DesignNode, map: LinkMap): DocOp[] => {
   const ops: DocOp[] = [];
-  const relink = (id: string, link: unknown) => {
-    const next = typeof link === "string" ? map(link) : undefined;
-    if (next !== undefined && next !== link) {
-      ops.push({ id, op: "update", set: { link: next } });
-    }
-  };
   const visit = (node: DesignNode) => {
-    relink(node.id, node.link);
-    // No operation reaches a layer of an instance whose own id reads as the way to one.
-    if (node.type === "instance" && !isInstanceLayer(node.id)) {
-      for (const [layer, over] of Object.entries(node.overrides ?? {})) {
-        relink(layerIdOf(node.id, layer), over.link);
+    const link = node.link === undefined ? undefined : map(node.link);
+    if (link !== undefined && link !== node.link) {
+      ops.push({ id: node.id, op: "update", set: { link } });
+    }
+    if (node.type === "instance" && node.overrides) {
+      const overrides = relinkedOverrides(node.overrides, map);
+      if (overrides !== node.overrides) {
+        ops.push({ id: node.id, op: "update", set: { overrides } });
       }
     }
     if (hasRuns(node)) {
