@@ -96,7 +96,7 @@ const parseMarkup = (html: string): Markup[] => {
 
 /**
  * The elements a system component's view renders at rest for an instance's props: the
- * instance's element marked (`INSTANCE_MARK`), each slot named in `slots` held in a placeholder
+ * instance's element marked (`INSTANCE_MARK`), what is closed in its page hidden, each slot named in `slots` held in a placeholder
  * (`SLOT_PLACEHOLDER`) where the view draws it, and the ids its parts make up for each other
  * (a label's, a control's) starting with `idPrefix`. None for a name that is no system component.
  */
@@ -124,7 +124,12 @@ export const restingMarkupOf = (
     renderToStaticMarkup(
       createElement(
         View,
-        { ...props, [INSTANCE_MARK]: "", open: false, slots: named },
+        {
+          ...props,
+          [INSTANCE_MARK]: "",
+          ...(!meta.opensInPlace && { open: false }),
+          slots: named,
+        },
         content
       ),
       { identifierPrefix: idPrefix }

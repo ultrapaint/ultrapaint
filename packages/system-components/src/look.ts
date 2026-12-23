@@ -26,6 +26,7 @@ import { designTokenCss } from "@ultrapaint/design-document/tokens";
 import { looksOf, SYSTEM_DEFAULTS } from "./defaults.ts";
 import { BASICS_LAYOUT } from "./families/basics/layout.ts";
 import { CHOICES_LAYOUT } from "./families/choices/layout.ts";
+import { CONTENT_LAYOUT } from "./families/content/layout.ts";
 import { FIELDS_LAYOUT } from "./families/fields/layout.ts";
 import { MENUS_LAYOUT } from "./families/menus/layout.ts";
 import { NAVIGATION_LAYOUT } from "./families/navigation/layout.ts";
@@ -151,6 +152,7 @@ ${FIELDS_LAYOUT}
 ${CHOICES_LAYOUT}
 ${PICKERS_LAYOUT}
 ${NAVIGATION_LAYOUT}
+${CONTENT_LAYOUT}
 ${OVERLAYS_LAYOUT}
 ${MENUS_LAYOUT}
 }

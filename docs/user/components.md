@@ -8,11 +8,12 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
   Separator, Label, Field, Input, NumberInput, PasswordInput, OTPInput, FileInput, Textarea,
   Checkbox, Switch, RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select,
   Combobox, Autocomplete, Listbox, ColorPicker, Menu, Menubar, NavigationMenu, Pagination,
-  Stepper, Toolbar, Command, TriggerMenu, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer
-  and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
+  Stepper, Toolbar, Command, TriggerMenu, Accordion, Collapsible, Progress, Meter, Popover,
+  HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
   file, color or range input in HTML you paste on the canvas comes in as one of these, as a label, a
   list of suggestions and a select of several do, and as an alert dialog, a menu bar, a toolbar, a
-  numbered pagination and a site menu whose lists open do.
+  numbered pagination, a site menu whose lists open, a section that opens and closes (`<details>`),
+  a progress bar and a meter do.
 - **App components** are yours, built from system components and other app components: a
   pricing card, a site header.
 

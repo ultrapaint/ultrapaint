@@ -87,6 +87,13 @@ ${declarations(DARK_TOKENS)}
     font-family: var(--font-sans);
   }
 }
+
+/* A Progress that does not know how far it is: its bar goes from one end of the track to the other. */
+@keyframes progress-sweep {
+  to {
+    inset-inline-start: 60%;
+  }
+}
 `;
 };
 

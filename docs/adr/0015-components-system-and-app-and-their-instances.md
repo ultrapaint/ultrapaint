@@ -8,11 +8,12 @@ design never needs the repository's code to be drawn.
 ## The canvas draws the editor's own system components, never the repository's
 
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
-Menu, NavigationMenu, Command, Pagination, Toolbar, Dialog, Drawer, Toast and the rest) are built on ui-sdk and run by the editor's own React in every
-frame. Their catalogue (`catalogue.ts`, no React) gives each one's props, variant axes, parts by
-`data-slot`, slots and the states a look can be given for. An instance names one with
-`from: "@ultrapaint/system"`; an app component with `from: "#app"`. An instance naming any other origin
-does not read. "Primitive" means only ui-sdk's own building blocks, in code.
+Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Dialog, Drawer, Toast and
+the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
+(`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`, slots and the
+states a look can be given for. An instance names one with `from: "@ultrapaint/system"`; an app
+component with `from: "#app"`. An instance naming any other origin does not read. "Primitive" means
+only ui-sdk's own building blocks, in code.
 
 Nothing of the repository runs on the canvas: no preview server, no generated entry, no sandbox.
 A project designs with no code at all and a design opens without its toolchain. The cost: the
@@ -93,7 +94,8 @@ more specific wins: a member's state over the state, the state over the member, 
 the base; disabled wins over every other state, and hover and pressed show only on a component
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
-a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar) shows only the
+a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
+Accordion, a Collapsible) shows only the
 part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts
 because a part named `states` and a state's record would share one record that neither the schema
 nor its type can tell apart. A field's value may be any CSS over the tokens' variables (a

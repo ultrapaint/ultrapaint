@@ -3570,6 +3570,29 @@ describe("the pages, the steps and the tools, through the tools", () => {
   );
 });
 
+describe("the content components, through the tools", () => {
+  const CONTENT = ["Accordion", "Collapsible", "Meter", "Progress"];
+
+  inAProject("are listed, each with its variants, props and slots", () =>
+    Effect.gen(function* () {
+      const { components } = yield* tool("list_components", {});
+      const listed = String(components);
+      for (const line of [
+        "Accordion — props: items, value, multiple, disabled; slots: accordion-panel*",
+        "Collapsible — props: label, open, disabled; slots: collapsible-panel*",
+        "Meter — size: md|sm|lg; variant: default|success|warning|destructive; props: label, value, min, max, showValue",
+        "Progress — size: md|sm|lg; props: label, value, max, showValue, indeterminate",
+      ]) {
+        assert.include(listed, line);
+      }
+    })
+  );
+
+  inAProject("are placed as get_component's example has each", () =>
+    placedAsExampled(CONTENT, "/help")
+  );
+});
+
 describe("the overlays, through the tools", () => {
   inAProject("are listed, each with its variants, props and slots", () =>
     Effect.gen(function* () {
