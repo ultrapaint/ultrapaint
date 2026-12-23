@@ -74,6 +74,23 @@ export const FIELDS_LAYOUT = `
   @keyframes system-caret { 50% { opacity: 0; } }
   [data-slot="otp-input-separator"] { display: flex; }
   [data-slot="otp-input-separator"] svg { width: 1rem; height: 1rem; }
+  /* A file's button is a button, its area a column of what it says and that button. */
+  [data-slot="file-input-dropzone"] { display: flex; min-width: 0; transition: background-color 0.15s, border-color 0.15s; }
+  [data-slot="file-input-trigger"] {
+    display: inline-flex; align-items: center; justify-content: center; max-width: 100%;
+    font-family: inherit; line-height: 1; white-space: nowrap; cursor: pointer; outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  :is([data-slot="file-input-trigger"], [data-slot="file-input-item-remove"]):disabled { cursor: not-allowed; }
+  [data-slot="file-input-list"] { display: flex; flex-direction: column; min-width: 0; }
+  [data-slot="file-input-list"]:empty { display: none !important; }
+  [data-slot="file-input-item"] { display: flex; align-items: center; min-width: 0; outline: none; }
+  [data-slot="file-input-item"] > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-slot="file-input-item-remove"] {
+    display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; padding: 0;
+    border: 0; background: none; cursor: pointer;
+  }
+  [data-slot="file-input-item-remove"] svg { width: 1rem; height: 1rem; }
   [data-system="label"] { display: inline-flex; align-items: center; line-height: 1.25; }
   [data-slot="field-required"] { margin-inline-start: 0.25rem; }
   [data-slot="field-content"] { display: flex; flex-direction: column; min-width: 0; }

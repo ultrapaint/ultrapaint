@@ -197,6 +197,23 @@ describe("restingMarkupOf", () => {
         .filter((e) => e.attributes["data-slot"] === "listbox-item")
         .map((e) => e.attributes["aria-selected"])
     ).toEqual(["false", "true"]);
+    const color = drawn("ColorPicker", {
+      label: "Accent",
+      open: true,
+      value: "#3b82f6",
+    });
+    expect(partIn(color, "color-picker-value")).toBeDefined();
+    expect(partIn(color, "color-picker-popup")).toBeUndefined();
+    const files = drawn("FileInput", {
+      label: "Contract",
+      value: ["plan.pdf", "terms.pdf"],
+    });
+    expect(partIn(files, "field-label")?.for).toBe(
+      partIn(files, "file-input-trigger")?.id
+    );
+    expect(
+      files.filter((e) => e.attributes["data-slot"] === "file-input-item")
+    ).toHaveLength(2);
     const code = drawn("OTPInput", { grouped: true, length: 4, value: "12" });
     expect(partIn(code, "otp-input-control")?.value).toBe("12");
     expect(

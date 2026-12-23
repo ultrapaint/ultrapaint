@@ -57,6 +57,7 @@ const drawn = (name: string, props: Record<string, unknown> = {}) => {
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
   "autocomplete-list",
+  "color-picker-hidden-input",
   "combobox-list",
   "number-input",
   "number-input-hidden-input",
@@ -77,6 +78,11 @@ const POPUPS = [
   { name: "Tooltip", popup: "tooltip", trigger: "root" },
   { name: "Dialog", popup: "dialog", trigger: "trigger" },
   { name: "Combobox", popup: "combobox-popup", trigger: "combobox-trigger" },
+  {
+    name: "ColorPicker",
+    popup: "color-picker-popup",
+    trigger: "color-picker-trigger",
+  },
   {
     name: "Autocomplete",
     popup: "autocomplete-popup",

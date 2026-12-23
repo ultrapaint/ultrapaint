@@ -3,12 +3,16 @@ import {
   choice,
   DISABLED,
   flag,
+  list,
   number,
   prop,
   SIZES,
   type SystemComponentMeta,
   text,
 } from "../catalogue-kit.ts";
+
+/** How a FileInput is drawn: an area files are dropped on around its button, or the button alone. */
+const FILE_VARIANTS = ["dropzone", "button"];
 
 export const FIELDS: readonly SystemComponentMeta[] = [
   {
@@ -192,5 +196,35 @@ export const FIELDS: readonly SystemComponentMeta[] = [
     ],
     states: ["hover", "focus", "disabled", "invalid"],
     variants: { size: SIZES },
+  },
+  {
+    category: "Forms",
+    description:
+      "Files chosen from a button or dropped on its area, listed below with a way to remove each; as a button, the area is not drawn.",
+    example: { label: "Attachments", multiple: true },
+    name: "FileInput",
+    props: [
+      text("label"),
+      text("prompt", "Drop files here, or"),
+      text("button", "Choose files"),
+      list("value"),
+      text("accept"),
+      flag("multiple"),
+      choice("variant", FILE_VARIANTS),
+      DISABLED,
+      flag("invalid"),
+    ],
+    slots: [
+      { label: "Field", name: ROOT_SLOT },
+      { label: "Label", name: "field-label", optional: true },
+      { label: "Drop area", name: "file-input-dropzone" },
+      { label: "Prompt", name: "file-input-prompt", optional: true },
+      { label: "Button", name: "file-input-trigger" },
+      { label: "Files", name: "file-input-list" },
+      { label: "File", name: "file-input-item" },
+      { label: "Remove", name: "file-input-item-remove" },
+    ],
+    states: ["hover", "focus", "highlighted", "disabled", "invalid"],
+    variants: { variant: FILE_VARIANTS },
   },
 ];

@@ -1,4 +1,6 @@
 import {
+  accentColors,
+  accented,
   field,
   fieldColors,
   fieldLook,
@@ -36,6 +38,85 @@ export const FIELDS_LOOKS: Readonly<Record<string, Look>> = {
       "field-required": "color-destructive",
     },
     states: { disabled: { "field-label": UNUSABLE } },
+  },
+  FileInput: {
+    base: {
+      "field-label": label("file-input"),
+      "file-input-dropzone": {
+        border: {
+          color: "$file-input-border",
+          style: "dashed",
+          width: "1px",
+        },
+        crossAlign: "center",
+        direction: "column",
+        gap: "0.5rem",
+        padding: pad("1.5rem", "1rem"),
+        radius: "$radius-md",
+      },
+      "file-input-item": {
+        color: "$file-input-text",
+        fill: "$file-input-item-fill",
+        fontSize: "0.875rem",
+        gap: "0.5rem",
+        padding: { ...pad("0.25rem", "0.75rem"), right: "0.375rem" },
+        radius: "$radius-sm",
+      },
+      "file-input-item-remove": endButton("file-input"),
+      "file-input-list": { gap: "0.25rem" },
+      "file-input-prompt": {
+        color: "$file-input-prompt-text",
+        fontSize: "0.875rem",
+      },
+      "file-input-trigger": {
+        ...field("file-input"),
+        fontWeight: 500,
+        height: "2.25rem",
+        padding: pad(0, "1rem"),
+      },
+      root: { gap: "0.375rem" },
+    },
+    colors: {
+      ...fieldColors("file-input"),
+      ...accentColors("file-input"),
+      "file-input-button-text": "color-muted-foreground",
+      "file-input-item-fill": "color-muted",
+      "file-input-prompt-text": "color-muted-foreground",
+    },
+    states: {
+      disabled: {
+        "file-input-dropzone": UNUSABLE,
+        "file-input-item": UNUSABLE,
+      },
+      focus: {
+        "file-input-item": { shadow: ring("file-input").shadow },
+        "file-input-trigger": ring("file-input"),
+      },
+      highlighted: {
+        "file-input-dropzone": {
+          border: { color: "$file-input-ring" },
+          ...accented("file-input"),
+        },
+      },
+      invalid: { "file-input-dropzone": wrong("file-input") },
+    },
+    // Alone, the button is the field: what it takes and what is wrong show on it.
+    variantStates: {
+      variant: {
+        button: { invalid: { "file-input-trigger": wrong("file-input") } },
+      },
+    },
+    variants: {
+      variant: {
+        button: {
+          "file-input-dropzone": {
+            border: { width: 0 },
+            crossAlign: "start",
+            padding: 0,
+          },
+        },
+      },
+    },
   },
   Input: {
     base: {
