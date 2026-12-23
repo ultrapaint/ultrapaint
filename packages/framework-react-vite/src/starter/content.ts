@@ -349,8 +349,8 @@ const statusOf = (at: number, current: number) => {
 
 /**
  * Events in order: an activity feed, an order's history. An item is its title, or
- * \`{ label, time, description }\`. With \`value\`, the title of the event it is at, those before
- * it are done.
+ * \`{ label, time, description }\`. With \`value\`, the title of the event it is at (the first
+ * of that title), those before it are done.
  */
 function Timeline({
   "aria-label": ariaLabel = "Timeline",
@@ -479,7 +479,7 @@ function treeOf(paths: readonly string[]): TreeNode[] {
   return top;
 }
 
-function Branch({ nodes }: { nodes: readonly TreeNode[] }) {
+function Rows({ nodes }: { nodes: readonly TreeNode[] }) {
   return nodes.map((node) => (
     <TreeItem
       branch={node.children !== undefined}
@@ -489,7 +489,7 @@ function Branch({ nodes }: { nodes: readonly TreeNode[] }) {
       value={node.value}
     >
       <TreeItemLabel
-        className="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-foreground text-sm not-data-disabled:not-data-selected:hover:bg-muted data-disabled:cursor-not-allowed data-selected:bg-accent data-selected:font-medium data-selected:text-accent-foreground data-disabled:opacity-50 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-ring"
+        className="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-foreground text-sm not-data-disabled:not-data-selected:hover:bg-muted data-disabled:cursor-not-allowed not-data-disabled:data-selected:bg-accent not-data-disabled:data-selected:font-medium not-data-disabled:data-selected:text-accent-foreground data-disabled:opacity-50 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-ring"
         render={<div data-slot="tree-label" />}
       >
         {node.children ? (
@@ -500,13 +500,17 @@ function Branch({ nodes }: { nodes: readonly TreeNode[] }) {
             ${CHEVRON_ICON}
           </TreeItemIndicator>
         ) : (
-          <span aria-hidden="true" className="w-4 flex-none" />
+          <span
+            aria-hidden="true"
+            className="invisible w-4 flex-none"
+            data-slot="tree-indicator"
+          />
         )}
         <span className="truncate">{node.label}</span>
       </TreeItemLabel>
       {node.children ? (
         <TreeGroup className="pl-4" render={<ul data-slot="tree-group" />}>
-          <Branch nodes={node.children} />
+          <Rows nodes={node.children} />
         </TreeGroup>
       ) : null}
     </TreeItem>
@@ -551,7 +555,7 @@ function Tree({
       }}
       render={<ul data-slot="root" />}
     >
-      <Branch nodes={nodes} />
+      <Rows nodes={nodes} />
     </TreePrimitive>
   );
 }

@@ -99,7 +99,7 @@ the application or its first component (ADR 0015).
 The costs: the server depends on `react` and `react-dom` and its bundle carries ui-sdk. At rest
 means what the canvas shows before anything happens, so an overlay is its trigger alone and hover,
 focus and open are left to the JSX component. What opens in its page (`opensInPlace`, a Collapsible;
-the sections of an Accordion) is as open as the design has it, and what it hides is in the markup,
+the sections of an Accordion, the branches of a Tree) is as open as the design has it, and what it hides is in the markup,
 hidden. Layout the default look's stylesheet gives the parts is CSS, not data, and is not written.
 
 Rejected: a hand-written HTML template per system component, which drifts from the views the canvas

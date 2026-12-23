@@ -180,6 +180,41 @@ describe("restingMarkupOf", () => {
     expect(bodies.map((e) => "hidden" in e.attributes)).toEqual(hidden);
   });
 
+  it("is a list of a Timeline's events, each with its time and its line under it", () => {
+    const parts = elementsOf(
+      restingMarkupOf(
+        "Timeline",
+        {
+          items: [
+            { description: "On its way", label: "Sent", time: "Tue" },
+            "Delivered",
+          ],
+          value: "Sent",
+        },
+        []
+      )
+    );
+    expect(parts[0]?.tag).toBe("ol");
+    expect(
+      parts.flatMap((e) => {
+        const slot = e.attributes["data-slot"] ?? "";
+        return slot.startsWith("timeline-") ? [slot.slice(9)] : [];
+      })
+    ).toEqual([
+      "item",
+      "marker",
+      "connector",
+      "content",
+      "title",
+      "time",
+      "description",
+      "item",
+      "marker",
+      "content",
+      "title",
+    ]);
+  });
+
   it("keeps every item of a Tree, those of a closed branch hidden", () => {
     const parts = elementsOf(
       restingMarkupOf(

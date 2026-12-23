@@ -263,6 +263,31 @@ describe("a timeline", () => {
     expect(marked(at, "data-active")).toEqual(["Sent"]);
   });
 
+  it("is marked where it is at on every part of the event, for a look to draw", async () => {
+    const at = await drawn(false, <Timeline items={items} value="Sent" />);
+    const parts = (mark: string) =>
+      [...at.shadow.querySelectorAll(`[${mark}]`)].map((el) =>
+        el.getAttribute("data-slot")
+      );
+    expect(parts("data-active")).toEqual([
+      "timeline-item",
+      "timeline-marker",
+      "timeline-connector",
+      "timeline-content",
+      "timeline-title",
+      "timeline-time",
+      "timeline-description",
+    ]);
+    expect(parts("data-checked")).toEqual([
+      "timeline-item",
+      "timeline-marker",
+      "timeline-connector",
+      "timeline-content",
+      "timeline-title",
+      "timeline-time",
+    ]);
+  });
+
   it("is at no event without a value, whatever happened twice in it", async () => {
     const at = await drawn(
       false,
@@ -349,10 +374,10 @@ describe("a tree", () => {
         value="b/index.ts"
       />
     );
-    const paths = all(at, "tree-label").map((el) =>
+    const chosen = all(at, "tree-label").map((el) =>
       el.hasAttribute("data-selected")
     );
-    expect(paths).toEqual([false, false, false, true]);
+    expect(chosen).toEqual([false, false, false, true]);
   });
 
   it("opens a branch and selects it by a press on its row, and closes it by another", async () => {
