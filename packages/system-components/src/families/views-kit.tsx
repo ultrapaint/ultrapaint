@@ -122,13 +122,26 @@ export const optionsOf = (value: unknown): ListItem[] =>
  * The element a ui-sdk part renders, under the catalogue's name for it. The part marks its element
  * with ui-sdk's own name (`select-content`) over any it is given, but not over its `render`'s.
  */
-export const named = (slot: string, tag: "button" | "div" | "span" = "div") =>
-  createElement(tag, { "data-slot": slot });
+export const named = (
+  slot: string,
+  tag: "button" | "div" | "h2" | "p" | "span" = "div"
+) => createElement(tag, { "data-slot": slot });
 /**
  * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
  * the markup at rest never does (ADR 0010).
  */
 export const pressable = { role: "button", tabIndex: 0 } as const;
+/**
+ * The same of one that is a link, to where it goes: a page of the design the editor follows, as it
+ * does any link to one (`interceptLinks`), and anything else in a tab of its own, not over the editor.
+ */
+export const linkTo = (href: string) => ({
+  href: href || undefined,
+  rel: href && !href.startsWith("/") ? "noreferrer" : undefined,
+  role: "link",
+  tabIndex: 0,
+  target: href && !href.startsWith("/") ? "_blank" : undefined,
+});
 export const tabStop = (disabled: boolean) => ({ tabIndex: disabled ? -1 : 0 });
 /** Whether a slot was given anything to draw. */
 export const has = (node: ReactNode) =>

@@ -33,6 +33,10 @@ topmost takes an Escape or an outside press. So a frame's popup says what it `he
 press in its own frame and an Escape while its frame is the active one; designed, nothing. What it
 does not hear goes to the popup beneath it.
 
+An AlertDialog on the canvas is ui-sdk's Dialog under the role `alertdialog`, opened on its Cancel
+and deaf to an outside press: ui-sdk's own is always modal, which closes the whole page to the
+pointer, the editor with it. The application's is ui-sdk's own.
+
 `inline`, `boundary` and `hears` are not ui-sdk's yet: `patches/@ui-sdk__core@*.patch` and
 `patches/@ui-sdk__react@*.patch` add them, and change nothing where they are not given. They go
 once ui-sdk has the three. Rejected: a build of the popups of our own, which would lose ui-sdk's

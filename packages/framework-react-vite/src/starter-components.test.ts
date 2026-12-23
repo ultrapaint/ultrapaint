@@ -133,6 +133,20 @@ const PRESSED: readonly {
     pressed: "trigger",
     props: { description: "Description", title: "Title" },
   },
+  {
+    children: withTrigger("AlertDialogTrigger"),
+    name: "AlertDialog",
+    popup: "alert-dialog",
+    pressed: "trigger",
+    props: { description: "Description", title: "Title" },
+  },
+  {
+    children: withTrigger("DrawerTrigger"),
+    name: "Drawer",
+    popup: "drawer",
+    pressed: "trigger",
+    props: { description: "Description", title: "Title" },
+  },
 ] as const;
 
 /** What a component is drawn with where a label, two items and one of them picked draw too little. */
@@ -151,6 +165,10 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Switch: { checked: true },
   Tooltip: { content: "Content" },
 };
+/** The children of what draws a part from them, and is opened by no press. */
+const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
+  HoverCard: withTrigger("HoverCardTrigger"),
+};
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
   "autocomplete-item-text",
@@ -158,6 +176,7 @@ const UNSTYLED = new Set([
   "color-picker-hidden-input",
   "combobox-item-text",
   "combobox-list",
+  "drawer-viewport",
   "number-input",
   "number-input-hidden-input",
   "otp-input",
@@ -178,6 +197,7 @@ const OPTIONAL = new Set([
   "card-header",
   "card-title",
   "dialog-footer",
+  "drawer-footer",
   "input-icon",
   "toast-description",
 ]);
@@ -199,7 +219,7 @@ describe("the starter's components", () => {
           ...DRAWN_WITH[name],
           ...popup?.props,
         },
-        popup?.children
+        popup?.children ?? DRAWN_CHILDREN[name]
       );
       const drawn = [...document.querySelectorAll("[data-slot]")];
       const named = drawn.map((el) => el.getAttribute("data-slot") ?? "");
@@ -247,6 +267,41 @@ describe("the starter's components", () => {
     );
     await pressKey("Escape");
     expect(isOpen("tooltip")).toBe(false);
+  });
+
+  it("HoverCard is a link, whose card opens when the focus reaches it and closes by Escape", async () => {
+    await draw(
+      "HoverCard",
+      { href: "/people/ada" },
+      withTrigger("HoverCardTrigger")
+    );
+    expect(part("trigger")?.getAttribute("href")).toBe("/people/ada");
+    expect(isOpen("hover-card")).toBe(false);
+    await pressKey("Tab");
+    act(() => part("trigger")?.focus());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(isOpen("hover-card")).toBe(true);
+    await pressKey("Escape");
+    expect(isOpen("hover-card")).toBe(false);
+  });
+
+  it("AlertDialog starts the focus on Cancel", async () => {
+    await draw("AlertDialog", { open: true, title: "Title" });
+    expect(document.activeElement).toBe(part("alert-dialog-cancel"));
+  });
+
+  it("AlertDialog waits for its action, and closes once it is done", async () => {
+    let done: (() => void) | undefined;
+    const onAction = () =>
+      new Promise<void>((resolve) => {
+        done = resolve;
+      });
+    await draw("AlertDialog", { onAction, open: true, title: "Title" });
+    await press(part("alert-dialog-action"));
+    expect(isOpen("alert-dialog")).toBe(true);
+    done?.();
+    await settled();
+    expect(isOpen("alert-dialog")).toBe(false);
   });
 
   it.each([

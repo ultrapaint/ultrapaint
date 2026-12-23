@@ -1,6 +1,8 @@
+import type { PartStyle, PartStyles } from "@ultrapaint/contracts/components";
 import {
   accentColors,
   accented,
+  type Colors,
   filledColors,
   item,
   type Look,
@@ -9,46 +11,145 @@ import {
   pad,
   popup,
   popupColors,
+  ROUND,
 } from "../looks-kit.ts";
 
+/** The surface that lies over the page, named `at`, and its parts: a dialog, an alert dialog, a drawer. */
+const overPage = (at: string): PartStyles => ({
+  [at]: {
+    border: line(`$${at}-border`),
+    color: `$${at}-text`,
+    fill: `$${at}-fill`,
+    gap: "1rem",
+    padding: "1.5rem",
+    radius: "$radius-lg",
+    shadow: POPUP_SHADOW,
+  },
+  [`${at}-backdrop`]: { fill: "rgb(0 0 0 / 0.5)" },
+  [`${at}-content`]: { gap: "0.75rem" },
+  [`${at}-description`]: {
+    color: `$${at}-description-text`,
+    fontSize: "0.875rem",
+  },
+  [`${at}-footer`]: { gap: "0.5rem" },
+  [`${at}-header`]: { gap: "0.5rem" },
+  [`${at}-title`]: { fontSize: "1.125rem", fontWeight: 600 },
+});
+const overPageColors = (at: string): Colors => ({
+  [`${at}-border`]: "color-border",
+  [`${at}-description-text`]: "color-muted-foreground",
+  [`${at}-fill`]: "color-background",
+  [`${at}-text`]: "color-foreground",
+});
+/** The cross in its corner. */
+const closer = (at: string): PartStyle => ({
+  color: `$${at}-text`,
+  fill: "transparent",
+  height: "1.75rem",
+  radius: "$radius-sm",
+  width: "1.75rem",
+});
+const closerColors = (at: string): Colors => ({
+  ...accentColors(at, "hover"),
+  [`${at}-text`]: "color-muted-foreground",
+});
+/** An alert dialog's answers, the size of a Button. */
+const answer: PartStyle = {
+  border: line("transparent"),
+  fontSize: "0.875rem",
+  fontWeight: 500,
+  height: "2.25rem",
+  padding: pad(0, "1rem"),
+  radius: "$radius-md",
+};
+
 export const OVERLAYS_LOOKS: Readonly<Record<string, Look>> = {
-  Dialog: {
+  AlertDialog: {
     base: {
-      dialog: {
-        border: line("$dialog-border"),
-        color: "$dialog-text",
-        fill: "$dialog-fill",
-        gap: "1rem",
-        padding: "1.5rem",
-        radius: "$radius-lg",
-        shadow: POPUP_SHADOW,
+      ...overPage("alert-dialog"),
+      "alert-dialog-action": {
+        ...answer,
+        color: "$alert-dialog-action-text",
+        fill: "$alert-dialog-action-fill",
       },
-      "dialog-backdrop": { fill: "rgb(0 0 0 / 0.5)" },
-      "dialog-close": {
-        color: "$dialog-close-text",
-        fill: "transparent",
-        height: "1.75rem",
-        radius: "$radius-sm",
-        width: "1.75rem",
+      "alert-dialog-cancel": {
+        ...answer,
+        border: line("$alert-dialog-cancel-border"),
+        color: "$alert-dialog-cancel-text",
+        fill: "$alert-dialog-cancel-fill",
       },
-      "dialog-content": { gap: "0.75rem" },
-      "dialog-description": {
-        color: "$dialog-description-text",
-        fontSize: "0.875rem",
-      },
-      "dialog-footer": { gap: "0.5rem" },
-      "dialog-header": { gap: "0.5rem" },
-      "dialog-title": { fontSize: "1.125rem", fontWeight: 600 },
     },
     colors: {
-      "dialog-border": "color-border",
-      ...accentColors("dialog-close", "hover"),
-      "dialog-close-text": "color-muted-foreground",
-      "dialog-description-text": "color-muted-foreground",
-      "dialog-fill": "color-background",
-      "dialog-text": "color-foreground",
+      ...overPageColors("alert-dialog"),
+      ...filledColors("alert-dialog-action", "color-primary"),
+      "alert-dialog-action-fill-hover": "color-primary-hover",
+      ...accentColors("alert-dialog-cancel", "hover"),
+      "alert-dialog-cancel-border": "color-input",
+      "alert-dialog-cancel-fill": "color-background",
+      "alert-dialog-cancel-text": "color-foreground",
+      ...filledColors("alert-dialog-destructive", "color-destructive"),
+      "alert-dialog-destructive-fill-hover": "color-destructive-hover",
+    },
+    states: {
+      hover: {
+        "alert-dialog-action": { fill: "$alert-dialog-action-fill-hover" },
+        "alert-dialog-cancel": accented("alert-dialog-cancel", "hover"),
+      },
+    },
+    variantStates: {
+      variant: {
+        destructive: {
+          hover: {
+            "alert-dialog-action": {
+              fill: "$alert-dialog-destructive-fill-hover",
+            },
+          },
+        },
+      },
+    },
+    variants: {
+      variant: {
+        destructive: {
+          "alert-dialog-action": {
+            color: "$alert-dialog-destructive-text",
+            fill: "$alert-dialog-destructive-fill",
+          },
+        },
+      },
+    },
+  },
+  Dialog: {
+    base: { ...overPage("dialog"), "dialog-close": closer("dialog-close") },
+    colors: {
+      ...overPageColors("dialog"),
+      ...closerColors("dialog-close"),
     },
     states: { hover: { "dialog-close": accented("dialog-close", "hover") } },
+  },
+  Drawer: {
+    base: {
+      ...overPage("drawer"),
+      "drawer-close": closer("drawer-close"),
+      "drawer-handle": {
+        fill: "$drawer-handle",
+        height: "0.25rem",
+        radius: ROUND,
+        width: "2.5rem",
+      },
+    },
+    colors: {
+      ...overPageColors("drawer"),
+      ...closerColors("drawer-close"),
+      "drawer-handle": "color-border",
+    },
+    states: { hover: { "drawer-close": accented("drawer-close", "hover") } },
+  },
+  HoverCard: {
+    base: {
+      "hover-card": { ...popup("hover-card"), padding: "1rem", width: "20rem" },
+      "hover-card-content": { gap: "0.5rem" },
+    },
+    colors: popupColors("hover-card"),
   },
   Menu: {
     base: {

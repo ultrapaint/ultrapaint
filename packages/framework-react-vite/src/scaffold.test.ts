@@ -233,14 +233,17 @@ describe("its components", () => {
    * component that joins them gets its starter component, on the same modules, and its line here.
    */
   const ON_UI_SDK: Readonly<Record<string, readonly string[]>> = {
+    AlertDialog: ["alert-dialog"],
     Autocomplete: ["autocomplete"],
     Avatar: ["avatar"],
     Checkbox: ["checkbox"],
     ColorPicker: ["color-picker", "popover"],
     Combobox: ["combobox"],
     Dialog: ["dialog"],
+    Drawer: ["drawer"],
     Field: ["field"],
     FileInput: ["file-input"],
+    HoverCard: ["hover-card"],
     Label: ["label"],
     Listbox: ["listbox"],
     Menu: ["menu"],
@@ -322,9 +325,12 @@ describe("its components", () => {
       .filter((file) => path.basename(file) === "views.tsx")
       .map((file) => readFileSync(path.join(views, file), "utf8"))
       .join("\n");
-    expect([...new Set(Object.values(ON_UI_SDK).flat())].sort()).toEqual(
-      modulesOf(system)
-    );
+    // In a frame an AlertDialog is a Dialog that does not block the page, which is the editor.
+    expect(
+      [...new Set(Object.values(ON_UI_SDK).flat())]
+        .filter((module) => module !== "alert-dialog")
+        .sort()
+    ).toEqual(modulesOf(system));
     for (const meta of SYSTEM_COMPONENTS) {
       const source = ui(kebab(meta.name));
       expect(modulesOf(source)).toEqual(ON_UI_SDK[meta.name] ?? []);

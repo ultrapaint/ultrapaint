@@ -105,6 +105,13 @@ describe("the catalogue", () => {
       props: { value: "Week" },
     },
     { file: "toggle-group", name: "ToggleGroup", props: { multiple: true } },
+    {
+      file: "alert-dialog",
+      name: "AlertDialog",
+      props: { variant: "destructive" },
+    },
+    { file: "drawer", name: "Drawer", props: { side: "right" } },
+    { file: "hover-card", name: "HoverCard", props: { side: "top" } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

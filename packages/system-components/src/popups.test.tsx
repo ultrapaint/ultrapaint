@@ -59,6 +59,7 @@ const UNSTYLED = new Set([
   "autocomplete-list",
   "color-picker-hidden-input",
   "combobox-list",
+  "drawer-viewport",
   "number-input",
   "number-input-hidden-input",
   "otp-input",
@@ -88,10 +89,17 @@ const POPUPS = [
     popup: "autocomplete-popup",
     trigger: "autocomplete-input",
   },
+  { name: "AlertDialog", popup: "alert-dialog", trigger: "trigger" },
+  { name: "Drawer", popup: "drawer", trigger: "trigger" },
+  { name: "HoverCard", popup: "hover-card", trigger: "trigger" },
 ] as const;
-/** The popups a click opens: not the tooltip, for a pointer that rests on it, nor what typing opens. */
+/** What a pointer that rests on its trigger opens. */
+const HOVERED = ["Tooltip", "HoverCard"];
+/** What lies over its frame, not beside its trigger. */
+const OVER_FRAME = ["AlertDialog", "Dialog", "Drawer"];
+/** The popups a click opens: not one for a pointer that rests on it, nor what typing opens. */
 const PRESSED = POPUPS.filter(
-  (p) => p.name !== "Tooltip" && p.name !== "Autocomplete"
+  (p) => !HOVERED.includes(p.name) && p.name !== "Autocomplete"
 );
 
 const part = (at: TestFrame, slot: string) =>
@@ -217,7 +225,7 @@ describe("a popup in a running frame", () => {
     }
   );
 
-  it.each(PRESSED)(
+  it.each(PRESSED.filter((p) => p.name !== "AlertDialog"))(
     "$name closes at a press outside it in its frame",
     async (which) => {
       const at = frame();
@@ -275,23 +283,82 @@ describe("a popup in a running frame", () => {
     expect(isOpen(second, menu.popup)).toBe(true);
   });
 
-  it("is a tooltip while a pointer rests on what it describes", async () => {
-    const at = frame();
-    draw(at, true, drawn("Tooltip"));
-    await settled();
-    const point = async (type: string, clientX: number) => {
-      act(() => {
-        part(at, "root")?.dispatchEvent(
-          new PointerEvent(type, { clientX, pointerType: "mouse" })
-        );
+  it.each(POPUPS.filter((p) => HOVERED.includes(p.name)))(
+    "$name is open while a pointer rests on what it is of",
+    async ({ name, popup, trigger }) => {
+      const at = frame();
+      draw(at, true, drawn(name));
+      await settled();
+      const point = async (type: string, clientX: number) => {
+        act(() => {
+          part(at, trigger)?.dispatchEvent(
+            new PointerEvent(type, { clientX, pointerType: "mouse" })
+          );
+        });
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+      };
+      await point("pointerenter", 0);
+      expect(isOpen(at, popup)).toBe(true);
+      await point("pointerleave", 500);
+      expect(isOpen(at, popup)).toBe(false);
+    }
+  );
+
+  it.each([
+    { answer: "alert-dialog-cancel" },
+    { answer: "alert-dialog-action" },
+  ])(
+    "AlertDialog waits for an answer: a press outside leaves it, $answer closes it",
+    async ({ answer }) => {
+      const at = frame();
+      await opened(at, {
+        name: "AlertDialog",
+        popup: "alert-dialog",
+        trigger: "trigger",
       });
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-    };
-    await point("pointerenter", 0);
-    expect(isOpen(at, "tooltip")).toBe(true);
-    await point("pointerleave", 500);
-    expect(isOpen(at, "tooltip")).toBe(false);
+      await press(at.canvas);
+      expect(isOpen(at, "alert-dialog")).toBe(true);
+      await press(part(at, answer));
+      expect(isOpen(at, "alert-dialog")).toBe(false);
+    }
+  );
+
+  it.each([
+    { cancel: "Cancel", first: "alert-dialog-cancel" },
+    { cancel: "", first: "alert-dialog-action" },
+  ])(
+    "AlertDialog starts the focus on its first answer, $first",
+    async ({ cancel, first }) => {
+      const at = frame();
+      draw(at, true, drawn("AlertDialog", { cancel, open: true }));
+      await settled();
+      expect(at.shadow.activeElement).toBe(part(at, first));
+    }
+  );
+
+  it("HoverCard opens when the focus reaches its link", async () => {
+    const at = frame();
+    draw(at, true, drawn("HoverCard"));
+    await settled();
+    await pressKey("Tab");
+    act(() => part(at, "trigger")?.focus());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(isOpen(at, "hover-card")).toBe(true);
   });
+
+  it.each([
+    { href: "/people/ada", target: null },
+    { href: "https://example.com/ada", target: "_blank" },
+  ])(
+    "HoverCard is a link to $href, one out of the design in a tab of its own",
+    async ({ href, target }) => {
+      const at = frame();
+      draw(at, true, drawn("HoverCard", { href }));
+      await settled();
+      expect(part(at, "trigger")?.getAttribute("href")).toBe(href);
+      expect(part(at, "trigger")?.getAttribute("target")).toBe(target);
+    }
+  );
 
   it("starts from what the design opens, and is the user's from then on", async () => {
     const at = frame();
@@ -404,7 +471,10 @@ describe("what a popup stays inside", () => {
 
   it.each(
     [0.25, 1, 4].flatMap((zoom) =>
-      POPUPS.filter((p) => p.name !== "Dialog").map((p) => ({ ...p, zoom }))
+      POPUPS.filter((p) => !OVER_FRAME.includes(p.name)).map((p) => ({
+        ...p,
+        zoom,
+      }))
     )
   )(
     "is its frame, 6 of the frame's pixels in from the edge: $name at $zoom",
