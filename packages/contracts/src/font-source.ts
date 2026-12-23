@@ -83,10 +83,19 @@ export const fontSourceOf = (source: string): FontSource | null => {
   return { kind: "package", name, stylesheet };
 };
 
+const CSS_MARK_RE = /['()]/g;
+
+/** Written for a `url()`: a folder's `(` or `'` would end it for what draws a picture. */
+const encoded = (text: string) =>
+  encodeURIComponent(text).replace(
+    CSS_MARK_RE,
+    (mark) => `%${mark.charCodeAt(0).toString(16)}`
+  );
+
 /** Where the editor asks the server for a source, or for a file inside it (`file`). */
 export const fontAddress = (source: string, file?: string): string =>
-  `${FONT_ROUTE}?source=${encodeURIComponent(source)}${
-    file === undefined ? "" : `&file=${encodeURIComponent(file)}`
+  `${FONT_ROUTE}?source=${encoded(source)}${
+    file === undefined ? "" : `&file=${encoded(file)}`
   }`;
 
 /**
