@@ -1,6 +1,6 @@
 /** What a family's catalogue is written with (ADR 0015): an entry's shape, and its props by kind. */
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { PropMeta } from "@ultrapaint/contracts/catalogue";
+import type { ListForm, PropMeta } from "@ultrapaint/contracts/catalogue";
 
 /** A part of a system component. */
 export interface SystemComponentSlot {
@@ -91,7 +91,18 @@ export const number = (name: string, defaultValue?: number) =>
   prop(name, "number", {
     ...(defaultValue !== undefined && { defaultValue }),
   });
-export const list = (name: string) => prop(name, "list");
+/** A list, with what its items are besides labels. */
+export const list = (name: string, form?: ListForm): PropMeta => ({
+  ...prop(name, "list"),
+  ...(form && { form }),
+});
+/** A prop that says which of the component's `items` it is about, by label. */
+export const naming = (
+  named: PropMeta,
+  names: NonNullable<PropMeta["names"]> = "items"
+): PropMeta => ({ ...named, names });
+/** The item a component has picked, or is on. */
+export const VALUE = naming(text("value"));
 
 /** The language dates and times are written in, and with it the first day of the week. */
 export const LOCALE = text("locale", "en-US");

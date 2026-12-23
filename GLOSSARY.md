@@ -864,7 +864,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   variant axes, slots and their layout, and the example a new instance starts with. The server
   gives it to the agents (`ComponentService.catalogue`), the web's components store makes it from
   the files it holds; `metaOf` finds an instance's entry by its name and origin. A prop is a name,
-  a type and a default. A component **takes children** when it has a default slot
+  a type and a default; a list prop has a **form** where its items are more than labels (headings
+  and separators among them, items inside others by their names), and a prop that names an item by
+  its label says so (`names`). A component **takes children** when it has a default slot
   (`componentTakesChildren`): a node inserted or dropped into an instance fills that slot. The
   application's file and part names for a component are `applicationFileOf` and
   `applicationNameOf`, which the Code tab and the starter application share.

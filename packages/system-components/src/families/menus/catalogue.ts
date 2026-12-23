@@ -3,11 +3,15 @@ import {
   DISABLED,
   flag,
   list,
+  naming,
   number,
   OPEN,
   type SystemComponentMeta,
   text,
 } from "../catalogue-kit.ts";
+
+/** What a menu, a bar or a search over actions lists: headings and separators among its items. */
+const SECTIONS = { parts: ["heading", "separator"] } as const;
 
 export const MENUS: readonly SystemComponentMeta[] = [
   {
@@ -29,7 +33,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
     },
     name: "Command",
     props: [
-      list("items"),
+      list("items", SECTIONS),
       text("placeholder", "Search"),
       text("empty", "No results"),
       flag("dialog"),
@@ -75,7 +79,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
     },
     name: "Menubar",
     pointedByPart: true,
-    props: [list("items"), text("value"), OPEN],
+    props: [list("items", SECTIONS), naming(text("value"), "headings"), OPEN],
     slots: [
       { label: "Bar", name: ROOT_SLOT },
       { label: "Trigger", name: "menubar-trigger" },
@@ -106,7 +110,12 @@ export const MENUS: readonly SystemComponentMeta[] = [
     },
     name: "NavigationMenu",
     pointedByPart: true,
-    props: [list("items"), text("current"), text("value"), OPEN],
+    props: [
+      list("items", SECTIONS),
+      naming(text("current")),
+      naming(text("value"), "headings"),
+      OPEN,
+    ],
     slots: [
       { label: "Navigation", name: ROOT_SLOT },
       { label: "List", name: "navigation-menu-list" },

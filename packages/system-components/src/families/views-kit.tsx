@@ -19,6 +19,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useComponentFrame } from "../frame.ts";
+import { SEPARATOR, titleOf } from "../list-items.ts";
 
 /**
  * An item of a list, as a Select or a Menu has one: its label, the picture a template may show
@@ -161,9 +162,7 @@ export interface ListSection {
 export const sectionsOf = (value: unknown): ListSection[] => {
   const sections: { items: ListItem[]; label: string }[] = [];
   for (const item of items(value)) {
-    const heading = item.label.endsWith(":")
-      ? item.label.slice(0, -1).trim()
-      : "";
+    const heading = titleOf(item.label);
     if (heading) {
       sections.push({ items: [], label: heading });
       continue;
@@ -178,7 +177,7 @@ export const sectionsOf = (value: unknown): ListSection[] => {
   return sections;
 };
 /** The item that parts its neighbours: a line drawn between them, or the end of a NavigationMenu's panel. */
-export const isSeparator = (item: ListItem) => item.label === "-";
+export const isSeparator = (item: ListItem) => item.label === SEPARATOR;
 /** The labels of a list prop, each once. */
 export const labelsOf = (value: unknown): string[] => [
   ...new Set(items(value).map((item) => item.label)),

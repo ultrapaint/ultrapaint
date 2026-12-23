@@ -14,10 +14,28 @@ const PropType = Schema.Struct({
 });
 type PropType = typeof PropType.Type;
 
+/** What an item of a list may be instead of a label: a heading (`File:`), which starts a section, or a separator (`-`). */
+const ItemPart = Schema.Literals(["heading", "separator"]);
+
+/**
+ * What the items of a list prop are besides labels (ADR 0015), which the inspector offers. A list
+ * without it holds plain labels.
+ */
+const ListForm = Schema.Struct({
+  /** An item is inside the one its label goes through, these between their names: `src/lib`. */
+  inside: Schema.optional(Schema.Literals(["/", " / "])),
+  parts: Schema.optional(Schema.Array(ItemPart)),
+});
+export type ListForm = typeof ListForm.Type;
+
 /** What an instance sets, by name: its type, and the value it falls to when it sets none. */
 export const PropMeta = Schema.Struct({
   defaultValue: Schema.optional(Json),
+  /** A list prop's form, when it holds more than labels. */
+  form: Schema.optional(ListForm),
   name: Schema.String,
+  /** What it names, by label: some of the component's `items`, or their headings. */
+  names: Schema.optional(Schema.Literals(["items", "headings"])),
   type: PropType,
 });
 export type PropMeta = typeof PropMeta.Type;

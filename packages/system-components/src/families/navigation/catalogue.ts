@@ -8,6 +8,7 @@ import {
   ORIENTATIONS,
   type SystemComponentMeta,
   text,
+  VALUE,
 } from "../catalogue-kit.ts";
 
 export const NAVIGATION: readonly SystemComponentMeta[] = [
@@ -53,7 +54,7 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
     pointedByPart: true,
     props: [
       list("items"),
-      text("value"),
+      VALUE,
       text("previous", "Back"),
       text("next", "Continue"),
       flag("linear"),
@@ -86,7 +87,7 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
     example: { items: ["Overview", "Activity", "Settings"], value: "Overview" },
     name: "Tabs",
     pointedByPart: true,
-    props: [list("items"), text("value")],
+    props: [list("items"), VALUE],
     slots: [
       { label: "Tabs", name: ROOT_SLOT },
       { label: "List", name: "tabs-list" },
@@ -104,7 +105,11 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
     example: { items: ["Undo", "Redo", "-", "Share"] },
     name: "Toolbar",
     pointedByPart: true,
-    props: [list("items"), choice("orientation", ORIENTATIONS), DISABLED],
+    props: [
+      list("items", { parts: ["separator"] }),
+      choice("orientation", ORIENTATIONS),
+      DISABLED,
+    ],
     slots: [
       { holds: "default", label: "Bar", layout: "row", name: ROOT_SLOT },
       { label: "Button", name: "toolbar-button" },
