@@ -97,7 +97,10 @@ that can be used. Hovering or pressing a component anywhere shows every part so,
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
 Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable) shows only the
-part under the pointer. `variantStates` sits beside `states` rather than inside a member's parts
+part under the pointer. A variant or a state is drawn on every such part below the root, but for a
+component that goes inside another of its own (`partsWithin`: a Carousel, a ScrollArea, a
+Resizable), where it stops at the inner one: a row of panels inside a column of them is a row.
+`variantStates` sits beside `states` rather than inside a member's parts
 because a part named `states` and a state's record would share one record that neither the schema
 nor its type can tell apart. A field's value may be any CSS over the tokens' variables (a
 `color-mix()`).
@@ -144,7 +147,9 @@ sits over its start in a box of the editor's (`data-system="input-box"`, not a p
 A slot's part goes once around all it holds, but for a Carousel's `carousel-item`, which goes around
 each child (`wrapsEach` in the catalogue): a slide is a node placed in the Carousel, with nothing to
 wrap it in first, on the canvas, in the HTML and in the application alike. Rejected: a slide as a
-component of its own, which could be placed where there is no Carousel.
+component of its own, which could be placed where there is no Carousel. A slide hidden everywhere
+has no place. The cost: one hidden at one breakpoint only has none in a frame of that breakpoint,
+while the application and the HTML, one markup for every width, keep its place there, empty.
 
 ## An app component is a tree with properties, variants and slots
 

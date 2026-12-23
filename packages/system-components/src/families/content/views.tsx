@@ -42,13 +42,11 @@ import {
   startKey,
   startsAt,
   str,
+  useAtRest,
 } from "../views-kit.tsx";
 
 /** The mark of what is open, on a part of the view's own as ui-sdk has it on its own: a look finds the state by it. */
 const openMark = (open: boolean) => ({ "data-open": open ? "" : undefined });
-
-/** Whether the view is markup at rest (ADR 0010): what is closed is kept in it, hidden, as nothing opens it there. */
-const useAtRest = () => useComponentFrame().container === null;
 
 function SystemAccordion(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();

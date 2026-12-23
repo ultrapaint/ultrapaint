@@ -55,6 +55,7 @@ export const PANES_LOOKS: Readonly<Record<string, Look>> = {
       focus: {
         ...arrows(focused("carousel")),
         "carousel-indicator": focused("carousel"),
+        "carousel-viewport": focused("carousel"),
       },
       hover: {
         ...arrows(accented("carousel", "hover")),
@@ -122,6 +123,7 @@ export const PANES_LOOKS: Readonly<Record<string, Look>> = {
         gap: "0.75rem",
         padding: { right: "0.875rem" },
       },
+      "scroll-area-scrollbar": { padding: "0.125rem" },
       "scroll-area-thumb": { fill: "$scroll-area-thumb", radius: ROUND },
     },
     colors: {

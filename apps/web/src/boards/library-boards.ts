@@ -104,7 +104,7 @@ const drawnStates = (component: SystemComponentFile): ComponentState[] => {
 /** How wide a board draws what a page would fill: an app component without a width of its own. */
 const BOARD_PAGE_WIDTH = 1200;
 
-/** How wide a system component's board draws one that `fills`. */
+/** How wide a system component's board draws one that `takesWidth`. */
 const CELL_WIDTH = 240;
 
 /** A tile of the Overview, its padding, and the gap between two. */
@@ -383,7 +383,7 @@ const cellOf = (
       {
         ...example,
         ...(Object.keys(props).length > 0 && { props }),
-        ...(systemComponentOf(name)?.fills && { width: CELL_WIDTH }),
+        ...(systemComponentOf(name)?.takesWidth && { width: CELL_WIDTH }),
       } as DesignNode,
     ],
     crossAlign: "center",

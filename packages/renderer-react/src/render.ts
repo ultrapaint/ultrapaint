@@ -657,15 +657,13 @@ const SystemView = ({
   for (const [name, fill] of fillSlots(node, entry.slots, look?.content)) {
     const parent =
       slotLayoutOf(node, name, scope.catalogue, scope.holding) ?? "block";
-    // One element for each node, which a view may each put in a part of its own (a slide).
-    const inScope = fill.given
-      ? scope
-      : { ...scope, nodeAttribute: APP_NODE_ATTRIBUTE };
+    const lookScope = { ...scope, nodeAttribute: APP_NODE_ATTRIBUTE };
     const slot = meta.slots.find((known) => known.name === name);
-    // A hidden node has no part of its own: it would be an empty slide.
+    // A node hidden in this frame has no part of its own: it would be an empty slide.
     const nodes = slot?.wrapsEach
       ? fill.nodes.filter((child) => !child.hidden)
       : fill.nodes;
+    // One element for each node, which a view may each put in a part of its own (a slide).
     const held = nodes.map((child) => {
       const drawn = createElement(NodeView, {
         key: child.id,
@@ -676,7 +674,7 @@ const SystemView = ({
         ? drawn
         : createElement(
             ScopeContext.Provider,
-            { key: child.id, value: inScope },
+            { key: child.id, value: lookScope },
             drawn
           );
     });

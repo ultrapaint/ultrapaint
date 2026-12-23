@@ -42,7 +42,9 @@ import {
   type SystemComponentViews,
   startKey,
   str,
+  useAtRest,
 } from "../views-kit.tsx";
+import { BARS } from "./catalogue.ts";
 
 /** How many slides show where a carousel goes, before it has any. */
 const BLANKS = 3;
@@ -55,12 +57,12 @@ const pagesOf = (slides: readonly ReactNode[], perPage: number) =>
   }));
 
 function SystemCarousel(props: SystemComponentProps) {
-  const { container, interactive } = useComponentFrame();
+  const { interactive } = useComponentFrame();
   const orientation = orientationOf(props);
   const perPage = Math.max(1, Math.floor(num(props.slidesPerPage, 1)));
   const given = Children.toArray(props.children);
   // A frame shows where the slides go; the markup at rest has those there are.
-  const blank = given.length === 0 && container !== null;
+  const blank = !useAtRest() && given.length === 0;
   const pages = pagesOf(
     blank ? Array.from({ length: BLANKS * perPage }, () => null) : given,
     perPage
@@ -122,8 +124,6 @@ function SystemCarousel(props: SystemComponentProps) {
   );
 }
 
-const SCROLL_TYPES = ["auto", "hover", "scroll", "always"] as const;
-
 const bar = (orientation: "horizontal" | "vertical") => (
   <ScrollAreaScrollbar orientation={orientation}>
     <ScrollAreaThumb />
@@ -132,7 +132,7 @@ const bar = (orientation: "horizontal" | "vertical") => (
 
 function SystemScrollArea(props: SystemComponentProps) {
   const orientation = str(props.orientation, "vertical");
-  const type = SCROLL_TYPES.find((known) => known === props.type) ?? "auto";
+  const type = BARS.find((known) => known === props.type) ?? "auto";
   return (
     <ScrollArea
       render={

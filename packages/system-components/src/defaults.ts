@@ -135,6 +135,7 @@ export const lookOf = (
     ),
     hidden: file.hidden,
     parts: meta.slots.map((s) => s.name),
+    partsWithin: meta.partsWithin,
     pointedByPart: meta.pointedByPart,
     states: file.states,
     variantStates: file.variantStates,

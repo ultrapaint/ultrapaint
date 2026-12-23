@@ -2,7 +2,7 @@ import { CHEVRON_ICON } from "./kit.ts";
 
 /** An arrow of a carousel. */
 const ARROW =
-  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50";
+  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border outline-none transition-colors not-data-disabled:hover:bg-accent not-data-disabled:hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:cursor-not-allowed data-disabled:opacity-50";
 
 const CAROUSEL = `import {
   CarouselContent,
@@ -73,6 +73,7 @@ function Carousel({
           "rounded-[inherit] outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring",
           vertical ? "min-h-0 min-w-0 flex-1" : "min-w-[min(12rem,100%)] [contain:inline-size]"
         )}
+        render={<div data-slot="carousel-viewport" />}
       >
         <CarouselContent
           className="gap-4 data-[orientation=vertical]:h-full"
@@ -312,7 +313,7 @@ function Resizable({
       </ResizablePanel>
       <ResizableHandle
         aria-label={ariaLabel}
-        className="group relative z-1 flex w-px cursor-col-resize items-center justify-center bg-border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[orientation=vertical]:h-px data-[orientation=vertical]:w-auto data-[orientation=vertical]:cursor-row-resize data-disabled:cursor-default data-hovering:bg-muted-foreground data-dragging:bg-primary"
+        className="group relative z-1 flex w-px cursor-col-resize items-center justify-center bg-border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[orientation=vertical]:h-px data-[orientation=vertical]:w-auto data-[orientation=vertical]:cursor-row-resize data-disabled:cursor-not-allowed data-hovering:bg-muted-foreground data-dragging:bg-primary"
         render={<div data-slot="resizable-handle" />}
       >
         <span

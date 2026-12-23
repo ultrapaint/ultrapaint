@@ -1176,13 +1176,13 @@ export interface SystemDrawing {
   /**
    * The elements its view renders at rest for an instance, the instance's element carrying
    * `INSTANCE_MARK`, each of the slots named in `slots` held in a `SLOT_PLACEHOLDER`, the
-   * default one's nodes being as many as `held`, and every id it makes up taken from the
+   * default one's nodes being as many as `count`, and every id it makes up taken from the
    * instance's, so two instances in one snippet keep theirs apart.
    */
   readonly markup: (
     instance: Pick<InstanceNode, "id" | "props">,
     slots: readonly string[],
-    held: number
+    count: number
   ) => readonly Markup[];
 }
 
@@ -1264,7 +1264,7 @@ const shownIn = (fill: { readonly nodes: readonly DesignNode[] }, w: Writing) =>
 
 /**
  * A slot's placeholder: the nodes that fill it, or the one of them drawn that it is `at`, against
- * its layout at each level, or the text. The first says which are hidden.
+ * its layout at each level, or the text. The first drawn says which are hidden.
  */
 const slotMarkup = (
   d: Drawn,
@@ -1286,13 +1286,11 @@ const slotMarkup = (
         upTo(d.breakpoints, name)
       ) ?? "block"
   );
-  const one = at === undefined ? undefined : shownIn(fill, d.w)[at];
-  const nodes =
-    at === undefined
-      ? fill.nodes
-      : fill.nodes.filter(
-          (n) => n === one || (at === 0 && hiddenEverywhere(n, d.w))
-        );
+  const [one] = at === undefined ? [] : shownIn(fill, d.w).slice(at);
+  const nodes = fill.nodes.filter(
+    (n) =>
+      at === undefined || n === one || (at === 0 && hiddenEverywhere(n, d.w))
+  );
   return nodes.flatMap((child) => childFor(child, d.w, parents));
 };
 
@@ -1378,9 +1376,10 @@ const htmlInstance =
       return [comment(`${node.component} is not one of the system components`)];
     }
     const fills = fillSlots(node, entry.slots, drawing.content);
+    const main = entry.slots.find((s) => s.holds === "default")?.name;
     const textSlot =
       childrenOf(node).length === 0 && node.text !== undefined
-        ? entry.slots.find((s) => s.holds === "default")?.name
+        ? main
         : undefined;
     const d: Drawn = {
       breakpoints,
@@ -1397,11 +1396,9 @@ const htmlInstance =
       ...fills.keys(),
       ...(textSlot === undefined || fills.has(textSlot) ? [] : [textSlot]),
     ];
-    const inDefault = fills.get(
-      entry.slots.find((s) => s.holds === "default")?.name ?? ""
-    );
+    const inMain = main === undefined ? undefined : fills.get(main);
     const written = drawing
-      .markup(node, slots, inDefault ? shownIn(inDefault, w).length : 1)
+      .markup(node, slots, inMain ? shownIn(inMain, w).length : 1)
       .flatMap((m) => fromView(d, m));
     return written.length > 0
       ? written

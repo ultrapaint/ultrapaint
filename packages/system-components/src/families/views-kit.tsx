@@ -199,6 +199,9 @@ export const specMarksOf = (props: SystemComponentProps) => ({
   "data-ed-v": props["data-ed-v"],
 });
 
+/** Whether the view is markup at rest (ADR 0010), which nothing opens or moves: there is no frame around it. */
+export const useAtRest = () => useComponentFrame().container === null;
+
 /** Its children in the frame's body, where popups go; nothing without a frame (markup at rest). */
 export const InFrame = ({ children }: { readonly children: ReactNode }) => {
   const { container } = useComponentFrame();

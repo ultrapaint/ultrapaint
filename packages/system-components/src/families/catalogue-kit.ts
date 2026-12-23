@@ -20,7 +20,10 @@ export interface SystemComponentSlot {
    * through (a trigger, a popup, an item, a tab list) is never optional.
    */
   readonly optional?: true;
-  /** The view draws the part around each of the nodes it holds, not once around them all: a carousel's slide. */
+  /**
+   * The view draws the part around each of the nodes it holds, not once around them all: a
+   * carousel's slide. For the `default` slot only.
+   */
   readonly wrapsEach?: true;
 }
 
@@ -29,11 +32,14 @@ export interface SystemComponentMeta {
   readonly description: string;
   /** The props a new instance starts with. */
   readonly example: Readonly<Record<string, JsonValue>>;
-  /** It takes the width it is given and has none of its own: its board gives it one. */
-  readonly fills?: true;
   readonly name: string;
   /** What it opens is part of the page, not a popup over it: at rest it is as open as its design says (ADR 0010). */
   readonly opensInPlace?: true;
+  /**
+   * How many elements deep in its root its parts are, for a component that goes inside another of
+   * its own: a variant or a state of the outer one reaches no part of the inner one.
+   */
+  readonly partsWithin?: number;
   /** Its parts are pointed at one by one, as a bar's buttons are: the pointer over one, or over the bar, lights no other. */
   readonly pointedByPart?: true;
   readonly props: readonly PropMeta[];
@@ -41,6 +47,8 @@ export interface SystemComponentMeta {
   readonly slots: readonly SystemComponentSlot[];
   /** The states its look can be given for (`COMPONENT_STATES`). */
   readonly states: readonly string[];
+  /** It takes the width it is given and has none of its own: its board gives it one. */
+  readonly takesWidth?: true;
   /** Its items can be drawn by a template of design nodes (`item`): a Select's, a Menu's. */
   readonly templatedItems?: true;
   /** The text a new instance shows, for one that shows text. */
