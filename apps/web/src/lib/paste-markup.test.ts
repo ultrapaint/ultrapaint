@@ -27,6 +27,12 @@ const CONTROLS = `
   <textarea name="n" rows="5" placeholder="n" disabled aria-invalid="true">Words</textarea>
   <input type="checkbox" name="c" checked disabled aria-invalid="true">
   <input type="checkbox" role="switch" name="s" checked disabled aria-invalid="true">
+  <label><input type="checkbox" name="c" class="sr-only" checked disabled aria-invalid="true"><span class="h-4 w-4 border"></span> Terms</label>
+  <label><input type="checkbox" name="s" class="sr-only" checked disabled aria-invalid="true"><span class="h-6 w-11 border"></span> News</label>
+  <button role="checkbox" aria-checked="true" aria-disabled="true" aria-invalid="true">Terms</button>
+  <button role="switch" aria-checked="true" aria-disabled="true" aria-invalid="true">News</button>
+  <label><button role="combobox" disabled aria-invalid="true">Bern</button><select name="r" aria-hidden="true"><option value="">Choose</option><option selected>Bern</option></select></label>
+  <div role="radiogroup" aria-orientation="horizontal" aria-disabled="true" aria-invalid="true"><button role="radio" aria-checked="true">Free</button><button role="radio">Team</button></div>
   <fieldset disabled aria-invalid="true"><legend>Plan</legend><div class="flex">
     <label><input type="radio" name="plan" checked> Free</label><label><input type="radio" name="plan"> Team</label>
   </div></fieldset>
@@ -79,6 +85,12 @@ it("pastes what HTML names as a system component, with the props the catalogue g
     "Textarea",
     "Checkbox",
     "Switch",
+    "Checkbox",
+    "Switch",
+    "Checkbox",
+    "Switch",
+    "Select",
+    "RadioGroup",
     "RadioGroup",
     "Select",
     "Progress",

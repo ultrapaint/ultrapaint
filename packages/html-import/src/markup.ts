@@ -20,6 +20,8 @@ export interface Drawn {
   readonly apart: (element: Element) => boolean;
   /** The way a flex container lays its children out; null for any other box. */
   readonly direction: (element: Element) => "row" | "column" | null;
+  /** What it is filled with, as its style writes it. */
+  readonly fill: (element: Element) => string;
   /** Whether a node is in a line of words: text, or an inline element holding only words. */
   readonly flows: (node: ChildNode) => boolean;
   /** Whether it is hidden at every width of the page. */
@@ -36,11 +38,21 @@ export interface Drawn {
   readonly reversed: (element: Element) => boolean;
   /** Whether it shows anything, whatever is around it. */
   readonly shown: (element: Element) => boolean;
+  /** How wide and how tall it is drawn in pixels; null where either is not said in a length. */
+  readonly size: (
+    element: Element
+  ) => { readonly height: number; readonly width: number } | null;
+  /** Whether nobody sees it: it shows nothing, is see-through, or is a pixel large at most. */
+  readonly unseen: (element: Element) => boolean;
 }
 
 /** A component that stands for markup, and how many of each thing it leaves out of it. */
 export interface Named extends Control {
   readonly left?: Partial<Record<WarningKind, number>>;
+  /** Whether it has a look of its own that no style says. */
+  readonly looks?: boolean;
+  /** The controls the page hides for it, which come in as it. */
+  readonly stoodInFor?: readonly Element[];
 }
 
 /** A component that takes some of what an element holds as its props: the rest is its children. */
@@ -49,6 +61,9 @@ export interface Holder extends Named {
 }
 
 const TEXT = 3;
+const SAYS_RE = /[\p{L}\p{N}]/u;
+/** What is drawn for the arrow of a component: one sign alone (`+`, `▾`). */
+export const MARK_RE = /^[^\p{L}\p{N}\p{Emoji_Presentation}]\uFE0F?$/u;
 const SPACE_RE = /\s+/g;
 const SPACES_RE = /\s+/;
 export const LETTER_RE = /\p{L}/u;
@@ -103,7 +118,7 @@ export const shownNodes = (element: Element, drawn: Drawn): ChildNode[] =>
     isElement(node) ? drawn.shown(node) : node.nodeType === element.TEXT_NODE
   );
 
-const isSvg = (element: Element) => tagOf(element) === "svg";
+export const isSvg = (element: Element) => tagOf(element) === "svg";
 
 /** The lines of words nodes show, a `<br>` the end of one, a drawing left out. */
 export const linesOf = (
@@ -141,6 +156,22 @@ export const linesOf = (
   }
   end();
   return lines.filter((words) => words !== "");
+};
+
+/** Whether a picture in an element comes before its words: an icon, not the arrow at its end. */
+export const isIcon = (svg: Element, around: Element) => {
+  for (
+    let at: Element | null = svg;
+    at && at !== around;
+    at = at.parentElement
+  ) {
+    for (let next = at.nextSibling; next; next = next.nextSibling) {
+      if (SAYS_RE.test(next.textContent ?? "")) {
+        return true;
+      }
+    }
+  }
+  return false;
 };
 
 /** What each id an attribute of another names is of, in the same markup. */
@@ -184,32 +215,36 @@ export const labelsOf = (field: Element): Element[] => {
   ];
 };
 
+/** The elements the names of a control are in, by the ids it gives. */
+const namesOf = (field: Element) =>
+  ofIdsIn(field, "aria-labelledby").filter((found) => found !== undefined);
+
+/** Whether words that are shown name a control. */
+export const isNamedInView = (field: Element, drawn: Drawn): boolean => {
+  const { body } = field.ownerDocument;
+  const itself = new Set([field]);
+  return [...namesOf(field), ...labelsOf(field)].some(
+    (label) =>
+      showsIn(label, body, drawn) && shownWords(label, drawn, itself) !== ""
+  );
+};
+
 /** What a control is called for screen readers alone; undefined where words that are shown name it, or none do. */
 export const hiddenNameOf = (
   field: Element,
   drawn: Drawn
 ): string | undefined => {
-  const { body } = field.ownerDocument;
-  const named = ofIdsIn(field, "aria-labelledby").filter(
-    (found) => found !== undefined
-  );
-  const labels = labelsOf(field);
-  const itself = new Set([field]);
-  const hasShownName = [...named, ...labels].some(
-    (label) =>
-      showsIn(label, body, drawn) && shownWords(label, drawn, itself) !== ""
-  );
   const words = (elements: readonly Element[]) =>
     collapsed(
       elements
         .map((label) => textIn(label, (inner) => inner !== field))
         .join(" ")
     );
-  return hasShownName
+  return isNamedInView(field, drawn)
     ? undefined
-    : words(named) ||
+    : words(namesOf(field)) ||
         attribute(field, "aria-label") ||
-        words(labels) ||
+        words(labelsOf(field)) ||
         undefined;
 };
 
