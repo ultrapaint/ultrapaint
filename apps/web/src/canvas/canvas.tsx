@@ -54,6 +54,7 @@ import { addImages, imageFiles, setPastePoint } from "./items.ts";
 import { LinkOverlay } from "./link-handle.tsx";
 import { PenOverlay } from "./pen-overlay.tsx";
 import { endPen, hoverPen, pressPen } from "./pen-tool.ts";
+import { PicksBox } from "./picks-box.tsx";
 import {
   followPointer,
   isFollowing,
@@ -314,6 +315,8 @@ export const Canvas = () => {
       onSize={setSize}
       overlay={pages.length === 0 && nodes.length === 0 && <EmptyState />}
     >
+      {/* First, so Tab goes from the marquee that picked them to its handles. */}
+      <PicksBox />
       {pages.flatMap((page) => {
         const frame = frames[page.id];
         if (!frame) {

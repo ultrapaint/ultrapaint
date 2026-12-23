@@ -35,6 +35,7 @@ import {
   appVariantOfBoard,
   appVariantsOf,
 } from "../boards/library-boards.ts";
+import { sameBox } from "../canvas/boxes.ts";
 import {
   boardLayout,
   boardRoom,
@@ -433,13 +434,6 @@ export const pickOf = (s: BoardStore): BoardPick | null => {
   const open = boardOpen(s.open);
   return open ? (s.picks[boardKey(open)] ?? null) : null;
 };
-
-const sameBox = (x: Box | undefined, y: Box) =>
-  x !== undefined &&
-  x.x === y.x &&
-  x.y === y.y &&
-  x.width === y.width &&
-  x.height === y.height;
 
 /**
  * Lays the boards out from what they are and their sizes (`board-layout.ts`), the same object kept

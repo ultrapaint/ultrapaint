@@ -18,6 +18,15 @@ interface Box extends Point {
 /** The corner a resize drags; the opposite one stays where it was. */
 type Corner = "nw" | "ne" | "sw" | "se";
 
+/** The least a box is sized to: the same for both sides, or each its own. */
+export type Least =
+  | number
+  | { readonly height: number; readonly width: number };
+
+/** The least of each side. */
+export const leastSides = (least: Least) =>
+  typeof least === "number" ? { height: least, width: least } : least;
+
 /** The point on the grid nearest to `p`. */
 export const snapPoint = (p: Point, grid = GRID): Point => ({
   x: onGrid(p.x, grid),
@@ -46,28 +55,33 @@ export const snapBox = (
   box: Box,
   from: Box,
   corner: Corner,
-  min: number,
+  least: Least,
   keepRatio: boolean,
   grid = GRID
 ): Box => {
+  const min = leastSides(least);
   const west = corner.endsWith("w");
   const north = corner.startsWith("n");
   const right = box.x + box.width;
   const bottom = box.y + box.height;
-  const x = west ? snapEdge(box.x, right, min, grid) : box.x;
-  const y = north ? snapEdge(box.y, bottom, min, grid) : box.y;
-  const width = west ? right - x : snapEdge(right, box.x, min, grid) - box.x;
+  const x = west ? snapEdge(box.x, right, min.width, grid) : box.x;
+  const y = north ? snapEdge(box.y, bottom, min.height, grid) : box.y;
+  const width = west
+    ? right - x
+    : snapEdge(right, box.x, min.width, grid) - box.x;
   const height = north
     ? bottom - y
-    : snapEdge(bottom, box.y, min, grid) - box.y;
+    : snapEdge(bottom, box.y, min.height, grid) - box.y;
   if (!keepRatio) {
     return { height, width, x, y };
   }
   const ratio = from.width / from.height;
   // Whichever side moved less to reach the grid decides, unless the other would then go under
-  // `min`; the other side is worked out from it.
+  // its least; the other side is worked out from it.
   const nearer = Math.abs(width - box.width) <= Math.abs(height - box.height);
-  const byWidth = nearer ? width / ratio >= min : height * ratio < min;
+  const byWidth = nearer
+    ? width / ratio >= min.height
+    : height * ratio < min.width;
   const w = byWidth ? width : height * ratio;
   const h = byWidth ? width / ratio : height;
   return {
@@ -81,21 +95,21 @@ export const snapBox = (
 type Axis = "x" | "y";
 
 /**
- * The line a frame snapped to (ADR 0024): the edge of the frames around it that it lined up with,
+ * The line a frame, or the box around the frames picked, snapped to (ADR 0024): the edge of the frames around it that it lined up with,
  * at `at` on `axis`, the axis it snapped along, the line running along the other.
  */
 export interface SnapGuide {
   at: number;
   axis: Axis;
-  /** Where the line starts on the other axis: it runs across the frame and every frame on it. */
+  /** Where the line starts on the other axis: it runs across what snapped and every frame on it. */
   from: number;
   /**
-   * The space between the frame and the nearest frame on the line, along it, its length rounded
+   * The space between what snapped and the nearest frame on the line, along it, its length rounded
    * to the pixel; null when they touch or overlap along it.
    */
   gap: { from: number; length: number; to: number } | null;
   /** The frame whose edge won the snap. */
-  matched: FrameLayout;
+  matched: Box;
   /** Where the line ends on the other axis. */
   to: number;
 }
@@ -117,9 +131,11 @@ const spaceBetween = (a: Box, b: Box, axis: Axis) =>
 
 /** Where `f` lands on an axis, and the edge it lines up with there, when one is within reach. */
 interface Match {
+  /** How far it was from there. */
+  away: number;
   lands: number;
   line: number;
-  matched: FrameLayout;
+  matched: Box;
 }
 
 /** A frame placed against the edges of others, and the lines it snapped to. */
@@ -128,48 +144,61 @@ export interface Snapped {
   guides: SnapGuide[];
 }
 
+/** A place an edge can land to share a line: `lands` is where what snaps goes, `line` the line. */
+type Landing = readonly [lands: number, line: number];
+
 /**
- * The edge `f` snaps to along an axis: of the edges within `threshold` of one of its own, the
- * nearest, a tie going to the frame nearest along the other axis.
+ * The line `at` snaps to along an axis: of those `landings` gives for each of `others` within
+ * `threshold` of it, the nearest, a tie going to the frame nearest `f` along the other axis.
  */
+const nearestLanding = (
+  f: Box,
+  at: number,
+  others: readonly Box[],
+  threshold: number,
+  axis: Axis,
+  landings: (start: number, end: number) => readonly Landing[]
+): Match | null => {
+  let best: Match | null = null;
+  let bestBeside = 0;
+  for (const o of others) {
+    const beside = Math.max(0, spaceBetween(f, o, across(axis)));
+    for (const [lands, line] of landings(startOf(o, axis), endOf(o, axis))) {
+      const away = Math.abs(lands - at);
+      const nearer =
+        best === null ||
+        away < best.away ||
+        (away === best.away && beside < bestBeside);
+      if (away < threshold && nearer) {
+        best = { away, lands, line, matched: o };
+        bestBeside = beside;
+      }
+    }
+  }
+  return best;
+};
+
+/** The edge `f` moved snaps to along an axis: either of its own on either of theirs. */
 const nearestEdge = (
   f: FrameLayout,
-  others: readonly FrameLayout[],
+  others: readonly Box[],
   threshold: number,
   axis: Axis
 ): Match | null => {
   const size = f[sizeOn(axis)];
-  let best: (Match & { away: number; beside: number }) | null = null;
-  for (const o of others) {
-    const s = startOf(o, axis);
-    const e = endOf(o, axis);
-    const beside = Math.max(0, spaceBetween(f, o, across(axis)));
-    // Where `f` would go, and the line it would then share with `o`: its start on `o`'s start or
-    // end, or its end on them.
-    const candidates = [
-      [s, s],
-      [e, e],
-      [s - size, s],
-      [e - size, e],
-    ] as const;
-    for (const [lands, line] of candidates) {
-      const away = Math.abs(lands - f[axis]);
-      const nearer =
-        best === null ||
-        away < best.away ||
-        (away === best.away && beside < best.beside);
-      if (away < threshold && nearer) {
-        best = { away, beside, lands, line, matched: o };
-      }
-    }
-  }
-  return best && { lands: best.lands, line: best.line, matched: best.matched };
+  // Its start on their start or end, or its end on them.
+  return nearestLanding(f, f[axis], others, threshold, axis, (s, e) => [
+    [s, s],
+    [e, e],
+    [s - size, s],
+    [e - size, e],
+  ]);
 };
 
 /** The line for `placed` snapped to `match` along an axis, across every frame on it. */
 const guideOf = (
-  placed: FrameLayout,
-  others: readonly FrameLayout[],
+  placed: Box,
+  others: readonly Box[],
   axis: Axis,
   match: Match
 ): SnapGuide => {
@@ -177,7 +206,7 @@ const guideOf = (
   const on = others.filter(
     (o) => startOf(o, axis) === match.line || endOf(o, axis) === match.line
   );
-  const spanned = [placed, ...on];
+  const spanned: Box[] = [placed, ...on];
   const nearest = on.reduce((a, b) =>
     spaceBetween(placed, b, cross) < spaceBetween(placed, a, cross) ? b : a
   );
@@ -206,7 +235,7 @@ const guideOf = (
  */
 export const snapToEdges = (
   f: FrameLayout,
-  others: readonly FrameLayout[],
+  others: readonly Box[],
   threshold: number
 ): Snapped => {
   const x = nearestEdge(f, others, threshold, "x");
@@ -217,6 +246,87 @@ export const snapToEdges = (
     guides: [
       ...(x ? [guideOf(frame, others, "x", x)] : []),
       ...(y ? [guideOf(frame, others, "y", y)] : []),
+    ],
+  };
+};
+
+/**
+ * `box` as a resize from `corner` left it, against the frames around it: a moving edge within
+ * `threshold` of one of theirs lines up with the nearest, unless that takes the box under its
+ * least, and each gives the line it snapped to. Keeping the ratio of `from`, the box before the
+ * resize, the edge nearer a line snaps and the other side follows the ratio.
+ */
+export const snapBoxToEdges = (
+  box: Box,
+  {
+    corner,
+    from,
+    keepRatio,
+    least,
+  }: {
+    readonly corner: Corner;
+    readonly from: Box;
+    readonly keepRatio: boolean;
+    readonly least: Least;
+  },
+  others: readonly Box[],
+  threshold: number
+): { box: Box; guides: SnapGuide[] } => {
+  const min = leastSides(least);
+  const west = corner.endsWith("w");
+  const north = corner.startsWith("n");
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const sized = (width: number, height: number): Box => ({
+    height,
+    width,
+    x: west ? right - width : box.x,
+    y: north ? bottom - height : box.y,
+  });
+  const ratio = from.width / from.height;
+  /** The box with the line `at` its moving edge along an axis, or null when that is too small. */
+  const reaching = (axis: Axis, at: number): Box | null => {
+    let { height, width } = box;
+    if (axis === "x") {
+      width = west ? right - at : at - box.x;
+      height = keepRatio ? width / ratio : height;
+    } else {
+      height = north ? bottom - at : at - box.y;
+      width = keepRatio ? height * ratio : width;
+    }
+    return width >= min.width && height >= min.height
+      ? sized(width, height)
+      : null;
+  };
+  const match = (axis: Axis) => {
+    const before = axis === "x" ? west : north;
+    return nearestLanding(
+      box,
+      before ? startOf(box, axis) : endOf(box, axis),
+      others,
+      threshold,
+      axis,
+      (s, e) =>
+        [s, e].flatMap((line) =>
+          reaching(axis, line) ? [[line, line] as const] : []
+        )
+    );
+  };
+  let x = match("x");
+  let y = match("y");
+  if (keepRatio && x && y) {
+    [x, y] = x.away <= y.away ? [x, null] : [null, y];
+  }
+  const wide = x ? reaching("x", x.line) : null;
+  const tall = y ? reaching("y", y.line) : null;
+  // Both sides snapped, each by its own line.
+  const placed =
+    wide && tall ? sized(wide.width, tall.height) : (wide ?? tall ?? box);
+  return {
+    box: placed,
+    guides: [
+      ...(x ? [guideOf(placed, others, "x", x)] : []),
+      ...(y ? [guideOf(placed, others, "y", y)] : []),
     ],
   };
 };

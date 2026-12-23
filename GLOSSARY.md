@@ -1094,7 +1094,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   lists them in its Select layer submenu, a pick selecting one alone in the view right-clicked in.
 - **Frame gesture**: moving or sizing a page's frame, or sizing a node on the canvas, from the
   press on its name or corner to the release (the web's `frame-gesture`), or moving the frames
-  selected as wholes from a press inside one that travels (`movesFrames`, ADR 0024), a **pointer gesture**:
+  selected as wholes from a press inside one that travels (`movesFrames`, ADR 0024), or sizing
+  those picked together by their box (`beginPicksResize`), a **pointer gesture**:
   drawn as it goes, saved once when let go (a page's frame rounded to the pixel, a node in one
   "Resize" edit). A cancelled pointer or Escape puts back whatever the pointer is doing, a drag or
   a group being drawn too, and saves nothing.
@@ -1102,8 +1103,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   (the web's `Carried`, ADR 0024): shown as it goes, then saved once, or put back. The pointer's
   gestures and the keys (`frame-keys`: `moveByKey`, `sizeByKey`) carry the same way, so both write
   the same.
-- **Corner handle**: the button on each corner of what is selected (the web's `CornerHandle`,
-  ADR 0024), dragged by the pointer, or moved by the arrows once Tab gives it the focus.
+- **Corner handle**: the button on each corner of what is selected, or of the box around the frames
+  picked together (the web's `CornerHandle`, ADR 0024), dragged by the pointer, or moved by the arrows once Tab gives it the focus.
 - **Link handle**: the round button beside an element of a page while the Presentation tab is open
   (the web's `LinkHandle`, ADR 0012), dragged onto the page the element goes to, or pressed with
   Enter to choose it with the arrows.
@@ -1126,7 +1127,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Frames picked together**: the pages and canvas nodes a marquee over the canvas's ground picks,
   or Shift or ⌘/Ctrl adds by a click on a frame (the web's `canvas-picks`), outlined as it is drawn and, once let go, inspected and edited as
   their roots, what they share as one value or `MIXED` (ADR 0024); moved by any one's name or by
-  a press inside any one that travels (ADR 0024), and deleted together. Any other selection lets
+  a press inside any one that travels (ADR 0024), sized as one by the box around them (the web's
+  `picks-box`), each keeping its share of it, and deleted together. Any other selection lets
   them go.
 - **Selection chrome**: what the selection carries on the canvas, as Figma draws it (the web's
   `selection-chrome`, ADR 0024): a handle on each corner of an element inside a page, which
@@ -1154,7 +1156,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   (the web's `measure`, `measure-overlay`, and `measure-key` for ⌥ held, ADR 0019): lines
   between facing or matching edges, each with its length in the frame's pixels, in `--measure`,
   the canvas colour kept for it.
-- **Snap guide**: the line a page's frame moved by its name snaps to, drawn while it snaps (the
+- **Snap guide**: the line a page's frame moved by its name, or a corner of the box around the
+  frames picked together, snaps to, drawn while it snaps (the
   web's `snap`, `snap-guides` and `snap-overlay`, ADR 0024): the matched edge across the frame and
   every frame with an edge on it, the space to the nearest in a pill, in canvas pixels, in
   `--measure`.

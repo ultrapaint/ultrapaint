@@ -1,5 +1,6 @@
 /**
- * A handle on a corner of what is selected (ADR 0024): a small white square edged in the
+ * A handle on a corner of what is selected, or of the box around the frames picked together
+ * (ADR 0024): a small white square edged in the
  * selection's colour, its size and place on screen the same at any zoom. The pointer drags it, and
  * the arrow keys size by it while it has the focus (`frame-keys.ts`), which only Tab gives it: a
  * press leaves the canvas's keys to the canvas.
@@ -14,6 +15,8 @@ import { cn } from "@/lib/cn";
 import { screenPx, UNZOOM } from "./camera.ts";
 import type { Corner } from "./frame.tsx";
 import { type Sized, sizeByKey } from "./frame-keys.ts";
+
+export const CORNERS: readonly Corner[] = ["nw", "ne", "sw", "se"];
 
 const NAMES: Record<Corner, string> = {
   ne: "Resize from the top right",

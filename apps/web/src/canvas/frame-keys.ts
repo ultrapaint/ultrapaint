@@ -30,10 +30,12 @@ import {
   NODE_LEAST,
   PAGE_LEAST,
   roundBox,
+  sizingPicks,
 } from "./frame-gesture.ts";
 import { isFrameLocked } from "./hit-test.ts";
 import { isFollowing } from "./pointer-gesture.ts";
-import { nameOf, sayMoved, sayPutBack } from "./say-box.ts";
+import { nameOf, nameOfFrames, sayMoved, sayPutBack } from "./say-box.ts";
+import { type Least, leastSides } from "./snap.ts";
 
 /** The way each arrow goes. */
 export const ARROWS: Readonly<Record<string, { x: number; y: number }>> = {
@@ -212,17 +214,34 @@ export const moveByKey = (key: string, far = false): boolean => {
   return true;
 };
 
-/** What a corner's handle sizes: a frame, or an element drawn at `rect` in it. */
-export interface Sized {
-  readonly frame: string;
-  readonly node?: { readonly id: string; readonly rect: Box };
+/**
+ * What a corner's handle sizes: a frame, an element drawn at `rect` in it, or the frames picked
+ * together as one box.
+ */
+export type Sized =
+  | {
+      readonly frame: string;
+      readonly node?: { readonly id: string; readonly rect: Box };
+    }
+  | { readonly picks: readonly string[] };
+
+/** What a corner's handle sizes, as the keys size it. */
+interface Sizing {
+  readonly box: Box;
+  readonly carry: () => CarriedBox;
+  readonly least: Least;
+  /** What it is called as its size is said. */
+  readonly name: string;
 }
 
 /** Its box now, the least it is sized to, and what carries it; null when it cannot be sized. */
-const sizingOf = ({
-  frame,
-  node,
-}: Sized): { box: Box; carry: () => CarriedBox; least: number } | null => {
+const sizingOf = (sized: Sized): Sizing | null => {
+  if ("picks" in sized) {
+    const picks = sizingPicks(sized.picks);
+    return picks && { ...picks, name: nameOfFrames(picks.ids) };
+  }
+  const { frame, node } = sized;
+  const name = nameOf(frame, node?.id);
   if (node) {
     // One let go of a moment ago is drawn, and measured, once the frame has drawn it.
     const held = useHeldSizes.getState().byFrame[frame];
@@ -234,6 +253,7 @@ const sizingOf = ({
       box: roundBox({ ...node.rect, height, width }),
       carry: () => carryElement(frame, node.id),
       least: ELEMENT_LEAST,
+      name,
     };
   }
   const ref = frameRefOf(frame);
@@ -244,6 +264,7 @@ const sizingOf = ({
           box: roundBox(box),
           carry: () => carryNode(frame, ref.node),
           least: NODE_LEAST,
+          name,
         }
       : null;
   }
@@ -262,6 +283,7 @@ const sizingOf = ({
       };
     },
     least: PAGE_LEAST,
+    name,
   };
 };
 
@@ -277,15 +299,13 @@ const definedSize = ({
 });
 
 /** The one box ui-sdk is asked about, by what sizes it, where it began, and the arrow pressed. */
-let asked: {
-  readonly box: Box;
-  readonly carry: () => CarriedBox;
-  readonly id: string;
-  readonly key: string;
-  readonly least: number;
-  readonly name: string;
-  readonly start: Box;
-} | null = null;
+let asked:
+  | (Sizing & {
+      readonly id: string;
+      readonly key: string;
+      readonly start: Box;
+    })
+  | null = null;
 
 interface State {
   readonly boxes: Record<string, Box>;
@@ -308,10 +328,7 @@ const corners = createResize<State>(
     draft: "draft",
     label: () => asked?.name,
     largeStep: () => STEP_LARGE,
-    min: () => {
-      const least = asked?.least ?? ELEMENT_LEAST;
-      return { height: least, width: least };
-    },
+    min: () => leastSides(asked?.least ?? ELEMENT_LEAST),
     set: (next) => {
       const box = asked && next[asked.id];
       if (!(asked && box)) {
@@ -341,7 +358,9 @@ export const sizeByKey = (
   if (!(e.key in ARROWS)) {
     return;
   }
-  const id = `size ${corner} ${sized.frame} ${sized.node?.id ?? ""}`;
+  const what =
+    "picks" in sized ? sized.picks : [sized.frame, sized.node?.id ?? ""];
+  const id = `size ${corner} ${what.join(" ")}`;
   if (keyed?.id !== id) {
     letGo();
     const now = isFollowing() ? null : sizingOf(sized);
@@ -349,9 +368,7 @@ export const sizeByKey = (
       e.preventDefault();
       return;
     }
-    const { box, carry, least } = now;
-    const name = nameOf(sized.frame, sized.node?.id);
-    asked = { box, carry, id, key: e.key, least, name, start: box };
+    asked = { ...now, id, key: e.key, start: now.box };
   }
   asked = asked && { ...asked, key: e.key };
   corners.keydown(e.nativeEvent, id, corner);

@@ -1,6 +1,7 @@
 /**
- * The lines a page's frame being moved by its name snapped to (ADR 0024): each matched edge as a
- * line across the frame and every frame on it, the space to the nearest in a pill. Drawn above the
+ * The lines a page's frame being moved by its name, or the box around the frames picked being
+ * sized, snapped to (ADR 0024): each matched edge as a line across it and every frame on it, the
+ * space to the nearest in a pill. Drawn above the
  * frames in the canvas's own coordinates, in `--measure`, its lines and pills at their size on
  * screen whatever the zoom, as ⌥'s distances are (ADR 0024).
  */
@@ -54,7 +55,7 @@ const Guides = ({ guides }: { guides: readonly SnapGuide[] }) => {
   );
 };
 
-/** What the frame being moved snaps to, while it does. */
+/** What the frame being moved, or the box being sized, snaps to, while it does. */
 export const SnapOverlay = () => {
   const guides = useSnapGuides((s) => s.guides);
   return guides.length > 0 ? <Guides guides={guides} /> : null;

@@ -276,43 +276,58 @@ const readAgain = async (canvas: string) => {
 };
 
 /**
- * The page a frame gesture draws (moved or sized, a view of it included), and its frame as a
- * layout pushed meanwhile has it: the push leaves the page as the gesture draws it, as it does a
- * page whose save is in flight. The gesture's save, once let go, wins; the push after its answer
- * brings the page current.
+ * The frames a gesture draws (moved or sized), pages' and their views', and their pages' frames as
+ * a layout pushed meanwhile has them: the push leaves the frames where the gesture draws them, and
+ * changes the rest of their pages, their views and their theme. The gesture's save, once let go,
+ * wins; the push after its answer brings the pages current.
  */
-let gesture: { readonly page: string; pushed: FrameLayout | null } | null =
-  null;
+let gesture: {
+  readonly frames: readonly string[];
+  readonly pushed: Map<string, FrameLayout>;
+} | null = null;
 
-/** A frame gesture draws `frame` from now on, until `doneDrawingFrame`. */
-export const drawingFrame = (frame: string) => {
-  gesture = { page: viewIn(frame).page, pushed: null };
+/** A frame gesture draws `frames` from now on, until `doneDrawingFrames`. */
+export const drawingFrames = (frames: readonly string[]) => {
+  gesture = { frames, pushed: new Map() };
 };
 
 /**
- * The frame gesture is over. Answers its page's frame as a layout pushed meanwhile has it, with
- * the page's id, for a gesture put back to show; null when none was pushed.
+ * The frame gesture is over. Answers its pages' frames as a layout pushed meanwhile has them, by
+ * page id, for a gesture put back to show; none when none was pushed.
  */
-export const doneDrawingFrame = (): {
-  frame: FrameLayout;
-  page: string;
-} | null => {
+export const doneDrawingFrames = (): ReadonlyMap<string, FrameLayout> => {
   const done = gesture;
   gesture = null;
-  return done?.pushed ? { frame: done.pushed, page: done.page } : null;
+  return done?.pushed ?? new Map();
 };
 
-/** `frames` computed from a layout, with the page a gesture draws as `drawn` has it. */
+/** `frame` at the place and the size `at` has, on the device it is sized for. */
+export const placedAs = (
+  frame: FrameLayout,
+  { height, preset, width, x, y }: FrameLayout
+): FrameLayout => ({ ...frame, height, preset, width, x, y });
+
+/** `frames` computed from a layout, with those a gesture draws where `drawn` has them. */
 const withGesture = (
   frames: Record<string, FrameLayout>,
   drawn: Record<string, FrameLayout>
 ): Record<string, FrameLayout> => {
-  const shown = gesture ? drawn[gesture.page] : undefined;
-  if (!(gesture && shown)) {
-    return frames;
+  let shown = frames;
+  for (const id of gesture?.frames ?? []) {
+    const { page } = viewIn(id);
+    const { [id]: here } = drawn;
+    const { [id]: there, [page]: pushed } = frames;
+    if (pushed) {
+      gesture?.pushed.set(page, pushed);
+    } else {
+      gesture?.pushed.delete(page);
+    }
+    // One deleted meanwhile goes from under the gesture.
+    if (here && there) {
+      shown = framesWith(shown, id, placedAs(there, here));
+    }
   }
-  gesture.pushed = frames[gesture.page] ?? null;
-  return framesWith(frames, gesture.page, shown);
+  return shown;
 };
 
 /** A page's frame as the layout saves it: its views kept only when it has some. */

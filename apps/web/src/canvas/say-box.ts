@@ -32,18 +32,24 @@ export const nameOf = (frame: string, nodeId?: string): string => {
 /** Says it at once, over anything said before it. */
 export const say = (text: string) => announce(text, { priority: "assertive" });
 
-/** Says where these frames are now: one by its name, several by how many, from their top left. */
+/** What these frames are called together: one by its name, several by how many. */
+export const nameOfFrames = (frames: readonly string[]) => {
+  const [first] = frames;
+  return frames.length === 1 && first !== undefined
+    ? nameOf(first)
+    : `${frames.length} frames`;
+};
+
+/** Says where these frames are now, from their top left. */
 export const sayMoved = (frames: readonly string[]) => {
   const all = allFrames();
   const boxes = frames.flatMap((id) => all[id] ?? []);
-  const [first] = frames;
-  if (first === undefined || boxes.length === 0) {
+  if (boxes.length === 0) {
     return;
   }
   const x = Math.round(Math.min(...boxes.map((b) => b.x)));
   const y = Math.round(Math.min(...boxes.map((b) => b.y)));
-  const what = frames.length > 1 ? `${frames.length} frames` : nameOf(first);
-  say(`${what} moved to ${x}, ${y}.`);
+  say(`${nameOfFrames(frames)} moved to ${x}, ${y}.`);
 };
 
 /** Says the size a frame, or node `nodeId` in it, was given. */
@@ -55,6 +61,12 @@ export const saySized = (
   say(
     `${nameOf(frame, nodeId)} resized to ${Math.round(width)} by ${Math.round(height)}.`
   );
+
+/** Says the size of the box around these frames, sized together. */
+export const sayFramesSized = (
+  frames: readonly string[],
+  { height, width }: Pick<Box, "height" | "width">
+) => say(`${nameOfFrames(frames)} resized to ${width} by ${height}.`);
 
 /** Says that what the arrow keys moved or sized is as it was, over the last place said. */
 export const sayPutBack = () => say("Put back.");
