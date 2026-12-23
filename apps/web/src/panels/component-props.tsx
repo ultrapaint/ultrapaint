@@ -234,8 +234,8 @@ const splitLabels = (typed: string): string[] =>
     .map((label) => label.trim())
     .filter((label) => label !== "");
 
-/** What an item may say besides its label that a field of labels leaves as it is: where it goes, its keys. */
-const KEPT = new Set(["href", "label", "shortcut"]);
+/** What an item may say besides its label that a field of labels leaves as it is: what it is about, where it goes, its keys. */
+const KEPT = new Set(["description", "href", "label", "shortcut"]);
 
 /** An item of a list prop's value: its label, or its label with what else it says. */
 const labelOf = (item: JsonValue): string | null => {

@@ -43,7 +43,7 @@ import {
  * template's image node the item's image and keeps the node's other fields (UP-227).
  */
 const ITEMS =
-  "An item of items is a label or { label, image }, with a shortcut or an href where its component draws one. Its image is drawn in the image node of the look's item template (setItem: { tree, label, image }), keeping that node's tint: an icon in the product's colour.";
+  "An item of items is a label or { label, image }, with a shortcut, an href or a description where its component draws one. Its image is drawn in the image node of the look's item template (setItem: { tree, label, image }), keeping that node's tint: an icon in the product's colour.";
 
 /**
  * A look's style places, and the role each of its colour variables reads, the default look's for

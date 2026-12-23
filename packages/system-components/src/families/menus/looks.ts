@@ -4,6 +4,7 @@ import {
   accented,
   field,
   fieldColors,
+  focused,
   item,
   type Look,
   label,
@@ -23,10 +24,6 @@ const empty = (color: string): PartStyle => ({
   color,
   fontSize: "0.875rem",
   padding: pad("0.375rem", "0.5rem"),
-});
-/** The line around what the keys are on in a bar. */
-const focused = (at: string): PartStyle => ({
-  shadow: `0 0 0 2px var(--${at}-ring)`,
 });
 
 export const MENUS_LOOKS: Readonly<Record<string, Look>> = {

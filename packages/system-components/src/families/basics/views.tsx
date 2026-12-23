@@ -9,6 +9,7 @@ import {
   has,
   marksOf,
   named,
+  orientationOf,
   type SystemComponentProps,
   type SystemComponentViews,
   str,
@@ -123,15 +124,11 @@ function Card(props: SystemComponentProps) {
 }
 
 function SystemSeparator(props: SystemComponentProps) {
-  const orientation =
-    str(props.orientation, "horizontal") === "vertical"
-      ? "vertical"
-      : "horizontal";
   return (
     <Separator
       {...marksOf(props)}
       data-system="separator"
-      orientation={orientation}
+      orientation={orientationOf(props)}
       render={named("root")}
       style={props.style}
     />

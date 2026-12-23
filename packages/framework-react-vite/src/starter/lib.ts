@@ -33,9 +33,11 @@ export function part(name: string) {
 /** How the components that list items read them, as the system components do. */
 const ITEMS = `/**
  * An item of a list: its label, or its label with what its component draws or does with it: a
- * picture, the page it goes to, the keys that do the same.
+ * picture, what it is about, the page it goes to, the keys that do the same.
  */
-export type Item = string | { href?: string; image?: string; label: string; shortcut?: string };
+export type Item =
+  | string
+  | { description?: string; href?: string; image?: string; label: string; shortcut?: string };
 /** An item read. */
 type Read = Exclude<Item, string>;
 

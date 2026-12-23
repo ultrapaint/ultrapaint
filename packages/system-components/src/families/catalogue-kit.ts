@@ -77,4 +77,5 @@ export const list = (name: string) => prop(name, "list");
 export const OPEN = flag("open");
 export const DISABLED = flag("disabled");
 
+export const ORIENTATIONS = ["horizontal", "vertical"] as const;
 export const SIZES = ["md", "sm", "lg"] as const;

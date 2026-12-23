@@ -120,6 +120,9 @@ describe("the catalogue", () => {
       props: { current: "Docs" },
     },
     { file: "trigger-menu", name: "TriggerMenu", props: { char: "/" } },
+    { file: "pagination", name: "Pagination", props: { page: 3 } },
+    { file: "stepper", name: "Stepper", props: { linear: true } },
+    { file: "toolbar", name: "Toolbar", props: { orientation: "vertical" } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

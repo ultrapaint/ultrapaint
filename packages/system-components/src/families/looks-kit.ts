@@ -102,6 +102,10 @@ export const accentColors = (at: string, state = "highlighted"): Colors => ({
   [`${at}-fill-${state}`]: "color-accent",
   [`${at}-text-${state}`]: "color-accent-foreground",
 });
+/** The line around a button of a bar or of a list of steps while the keys are on it. */
+export const focused = (at: string): PartStyle => ({
+  shadow: `0 0 0 2px var(--${at}-ring)`,
+});
 /** A field that cannot be used. */
 export const UNUSABLE: PartStyle = { opacity: 0.5 };
 /** A field drawn as wrong. */

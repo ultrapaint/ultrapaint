@@ -73,11 +73,13 @@ const UNSTYLED = new Set([
   "number-input-hidden-input",
   "otp-input",
   "otp-input-control",
+  "pagination-item",
   "password-input",
   "rating-radio",
   "select-list",
   "slider-input",
   "slider-thumb-input",
+  "stepper-item",
   "trigger-menu-list",
 ]);
 
