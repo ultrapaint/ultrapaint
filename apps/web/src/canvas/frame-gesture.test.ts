@@ -635,6 +635,23 @@ describe("a frame gesture", () => {
     await until(useEditor, (s) => s.held[NODE] === undefined);
   });
 
+  it("sized from its top left to half a pixel, a frame keeps its bottom right where it was", async () => {
+    beginFrameGesture(press(0, 0), home.id, "resize", "nw");
+    fire("pointermove", -30.5, -10.5);
+    fire("pointerup", -30.5, -10.5);
+    beginFrameGesture(press(0, 0), NODE, "resize", "nw");
+    fire("pointermove", 9.5, 4.5);
+    fire("pointerup", 9.5, 4.5);
+    await layoutSaved();
+    expect(saved()).toMatchObject([
+      { [home.path]: { height: 910, width: 1470, x: -30, y: -10 } },
+    ]);
+    await fakeApi.requested("documents.apply");
+    expect(edits()[0]?.edits[0]?.ops).toMatchObject([
+      { set: { height: 35, width: 40, x: 110, y: 105 } },
+    ]);
+  });
+
   it("a node's resize cancelled sends no edit and draws it as its document has it", async () => {
     beginFrameGesture(press(0, 0), NODE, "resize", "se");
     fire("pointermove", 30, 30);
