@@ -688,9 +688,9 @@ describe("a frame unmounted", () => {
       frame: "a",
       shown: { interactive: true },
     });
-    const press = () => {
+    const press = (href = "/pricing") => {
       const link = document.createElement("a");
-      link.href = "/pricing";
+      link.href = href;
       host.shadowRoot?.append(link);
       const click = new MouseEvent("click", {
         bubbles: true,
@@ -703,10 +703,14 @@ describe("a frame unmounted", () => {
     expect(press().defaultPrevented).toBe(true);
     expect(events.navigateTo).toHaveBeenCalledTimes(1);
     expect(events.pressed).toHaveBeenCalledTimes(1);
+    // A place in the page it is on leads to no other.
+    expect(press("#plans").defaultPrevented).toBe(true);
+    expect(events.navigateTo).toHaveBeenCalledTimes(1);
+    events.pressed.mockClear();
     runtime.unmount();
     expect(press().defaultPrevented).toBe(false);
     expect(events.navigateTo).toHaveBeenCalledTimes(1);
-    expect(events.pressed).toHaveBeenCalledTimes(1);
+    expect(events.pressed).not.toHaveBeenCalled();
   });
 
   it("says nothing more: a measure waiting for the next frame is dropped", () => {

@@ -532,6 +532,11 @@ const mountFrame = (
     ) {
       return;
     }
+    if (anchor.getAttribute("href")?.startsWith("#")) {
+      // A place in its own page, not one of the editor's: there is nowhere to go.
+      click.preventDefault();
+      return;
+    }
     const url = new URL(anchor.href, location.href);
     if (url.origin !== location.origin) {
       return;
