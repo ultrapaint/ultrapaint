@@ -1,4 +1,4 @@
-import { CROSS_ICON, POPUP, SEPARATOR } from "./kit.ts";
+import { CROSS_ICON, POPUP, SEPARATOR, SHORTCUT } from "./kit.ts";
 
 /** A dialog's surface: centred on a wide screen, a sheet at the bottom of a narrow one. */
 const CENTRED =
@@ -309,7 +309,7 @@ import type * as React from "react";
 import { everyItemOf, type Item, isSeparator } from "@/lib/items";
 import { overlayContainer } from "@/lib/overlay";
 
-/** A menu of actions, opened by its trigger: the children. An item \`-\` is a separator. */
+/** A menu of actions, opened by its trigger: the children. An item \`-\` is a separator, an item's \`shortcut\` shows its keys. */
 function Menu({
   align = "start",
   children,
@@ -349,6 +349,11 @@ function Menu({
               }}
             >
               {item.label}
+              {item.shortcut ? (
+                <kbd className="${SHORTCUT}" data-slot="menu-shortcut">
+                  {item.shortcut}
+                </kbd>
+              ) : null}
             </MenuItem>
           )
         )}

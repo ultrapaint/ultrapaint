@@ -53,7 +53,7 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
     name: "Stepper",
     pointedByPart: true,
     props: [
-      list("items"),
+      list("items", { details: ["description"] }),
       VALUE,
       text("previous", "Back"),
       text("next", "Continue"),
@@ -106,7 +106,7 @@ export const NAVIGATION: readonly SystemComponentMeta[] = [
     name: "Toolbar",
     pointedByPart: true,
     props: [
-      list("items", { parts: ["separator"] }),
+      list("items", { details: ["href"], parts: ["separator"] }),
       choice("orientation", ORIENTATIONS),
       DISABLED,
     ],

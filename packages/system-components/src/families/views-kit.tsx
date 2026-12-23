@@ -5,7 +5,9 @@
  * What the families' views are drawn with (`components.tsx`, ADR 0015): what the renderer gives a
  * view, the marks its parts carry, a popup's place in the frame, and the glyphs.
  */
+
 import { useFieldControl } from "@ui-sdk/react/field";
+import type { ItemDetail } from "@ultrapaint/contracts/catalogue";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -113,9 +115,15 @@ export const localeOf = (props: SystemComponentProps) => {
     return DEFAULT_LOCALE;
   }
 };
-/** What an item may say besides its label: in words, and as numbers. */
-const DETAILS = ["description", "href", "image", "shortcut", "time"] as const;
-const NUMBERS = ["duration", "start"] as const;
+/** What an item may say besides its label: in words, and as numbers; the catalogue says which a component's do. */
+const DETAILS = [
+  "description",
+  "href",
+  "image",
+  "shortcut",
+  "time",
+] as const satisfies readonly (ItemDetail | "image")[];
+const NUMBERS = ["duration", "start"] as const satisfies readonly ItemDetail[];
 /**
  * A list prop: an array of labels or of items (`ListItem`), or a string of comma-separated labels
  * as a person might type it.
@@ -266,6 +274,18 @@ export const itemBody = (
   { drawItem }: SystemComponentProps,
   item: ListItem
 ): ReactNode => (drawItem ? drawItem(item) : item.label);
+
+/** A command's or a menu item's body: what it says, and the keys it is said to have. */
+export const bodyWithKeys = (
+  item: ListItem,
+  props: SystemComponentProps,
+  shortcutSlot: string
+) => (
+  <>
+    <div>{itemBody(props, item)}</div>
+    {item.shortcut ? <kbd data-slot={shortcutSlot}>{item.shortcut}</kbd> : null}
+  </>
+);
 
 /** What a popup beside its trigger carries: the marks of a portal, painted in the frame itself. */
 export const anchoredProps = (props: SystemComponentProps) => ({

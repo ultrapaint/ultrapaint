@@ -6,10 +6,9 @@ import {
   POPUP,
   SEARCH_ICON,
   SEPARATOR,
+  SHORTCUT,
 } from "./kit.ts";
 
-/** The keys at the end of a command or of a menu's item. */
-const SHORTCUT = "ms-auto ps-6 font-sans text-muted-foreground text-xs";
 /** What a list says when nothing in it matches; ui-sdk draws it, empty, while something does. */
 const NOTHING = "text-muted-foreground text-sm empty:hidden";
 /** A button or a link of a site's bar. */

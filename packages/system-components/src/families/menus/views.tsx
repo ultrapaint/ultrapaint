@@ -59,6 +59,7 @@ import {
 import {
   anchoredProps,
   BESIDE,
+  bodyWithKeys,
   bool,
   Chevron,
   has,
@@ -85,18 +86,6 @@ import {
   useFieldLabel,
   useInvalid,
 } from "../views-kit.tsx";
-
-/** A command's or a menu item's body: what it says, and the keys it is said to have. */
-const bodyWithKeys = (
-  item: ListItem,
-  props: SystemComponentProps,
-  shortcutSlot: string
-) => (
-  <>
-    <div>{itemBody(props, item)}</div>
-    {item.shortcut ? <kbd data-slot={shortcutSlot}>{item.shortcut}</kbd> : null}
-  </>
-);
 
 /** Its search and its commands, on the page or in a dialog; `onRun` is told that one ran. */
 function CommandPanel({

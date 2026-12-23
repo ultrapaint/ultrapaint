@@ -4,7 +4,11 @@
  * the items it renames or takes out. An item keeps what it says besides its label through all of them.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import type { ListForm, PropMeta } from "@ultrapaint/contracts/catalogue";
+import type {
+  ItemDetail,
+  ListForm,
+  PropMeta,
+} from "@ultrapaint/contracts/catalogue";
 import {
   itemNames,
   nameOf,
@@ -70,10 +74,14 @@ export const headingOf = (text: string) => `${titleOf(text) || text}:`;
 export const shownLabel = (item: JsonValue, form?: ListForm) =>
   kindOf(item, form) === "heading" ? titleOf(labelOf(item)) : labelOf(item);
 
+/** An item that says more than its label. */
+const isDetailed = (
+  item: JsonValue
+): item is { readonly [key: string]: JsonValue } =>
+  typeof item === "object" && item !== null && !Array.isArray(item);
+
 const withLabel = (item: JsonValue, label: string): JsonValue =>
-  typeof item === "object" && item !== null && !Array.isArray(item)
-    ? { ...item, label }
-    : label;
+  isDetailed(item) ? { ...item, label } : label;
 
 /** An item of the list as it will be, and where it was; null for one that is new. */
 export interface Placed {
@@ -142,6 +150,30 @@ export const renamed =
     });
   };
 
+/** What an item says of a detail, or null where it says nothing. */
+export const detailOf = (item: JsonValue, detail: ItemDetail) =>
+  isDetailed(item) ? (item[detail] ?? null) : null;
+
+/** An item that says something else of a detail, or nothing: with only its label left, it is that. */
+export const detailed =
+  (at: number, detail: ItemDetail, said: string | number | null): ListEdit =>
+  (list) =>
+    kept(list).map(({ from, item }) => {
+      if (from !== at || detailOf(item, detail) === said) {
+        return { from, item };
+      }
+      const all = isDetailed(item) ? item : { label: item };
+      if (said !== null) {
+        return { from, item: { ...all, [detail]: said } };
+      }
+      const { [detail]: _, ...rest }: Record<string, JsonValue> = all;
+      const [only, ...others] = Object.keys(rest);
+      return {
+        from,
+        item: only === "label" && others.length === 0 ? labelOf(item) : rest,
+      };
+    });
+
 /** The list without an item, and without those inside it. */
 export const removed =
   (at: number): ListEdit =>
@@ -198,6 +230,52 @@ export const replaced =
           ...rest.map((item) => ({ from: null, item }))
         );
 
+type Names = NonNullable<PropMeta["names"]>;
+
+/** Each item's label where it is of the kind a value names, and what names it. */
+const namedBy = (
+  items: readonly JsonValue[],
+  form: ListForm | undefined,
+  names: Names
+) => {
+  const named: ItemKind = names === "headings" ? "heading" : "item";
+  const labels = items.map((item) =>
+    kindOf(item, form) === named ? shownLabel(item, form) : ""
+  );
+  return { labels, names: itemNames(labels, form?.inside) };
+};
+
+/** What a value may name of a list, once each: its items or headings, or what holds others. */
+export const choicesOf = (
+  items: readonly JsonValue[],
+  form: ListForm | undefined,
+  names: Names
+): string[] => {
+  const own = namedBy(items, form, names).names.flatMap((name) => name ?? []);
+  const inside = form?.inside;
+  if (names !== "branches" || !inside) {
+    return own;
+  }
+  const holding = own.flatMap((name) => {
+    const through = name.split(inside);
+    return through.slice(1).map((_, i) => through.slice(0, i + 1).join(inside));
+  });
+  return [...new Set(holding)];
+};
+
+/** A value's names with another in it, or without one it has; `alone` has no other beside it. */
+export const picked = (
+  chosen: readonly string[],
+  name: string,
+  { alone, inside }: { alone: boolean; inside?: ListForm["inside"] }
+): string[] => {
+  const others = chosen.filter((own) => nameOf(own, inside) !== name);
+  if (others.length < chosen.length) {
+    return others;
+  }
+  return alone ? [name] : [...chosen, name];
+};
+
 /**
  * What a value names once the list is another: the item it named, by what that item is called now;
  * null when the item is gone. A branch no item names, which is there for those inside it, is called
@@ -207,20 +285,15 @@ const renames = (
   list: readonly JsonValue[],
   next: readonly Placed[],
   form: ListForm | undefined,
-  names: NonNullable<PropMeta["names"]>
+  names: Names
 ) => {
   const inside = form?.inside;
-  const named = (items: readonly JsonValue[]) => {
-    const labels = items.map((item) => {
-      const kind = kindOf(item, form);
-      return kind === (names === "items" ? "item" : "heading")
-        ? shownLabel(item, form)
-        : "";
-    });
-    return { labels, names: itemNames(labels, inside) };
-  };
-  const before = named(list);
-  const after = named(next.map(({ item }) => item));
+  const before = namedBy(list, form, names);
+  const after = namedBy(
+    next.map(({ item }) => item),
+    form,
+    names
+  );
   const nowOf = (at: number): string | null => {
     const to = next.findIndex(({ from }) => from === at);
     if (to >= 0) {

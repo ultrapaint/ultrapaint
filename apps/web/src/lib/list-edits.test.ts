@@ -3,10 +3,13 @@ import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
 import { describe, expect, it } from "vitest";
 import {
   added,
+  choicesOf,
+  detailed,
   labelsIn,
   listChange,
   moved,
   type Props,
+  picked,
   removed,
   renamed,
   stepFrom,
@@ -231,5 +234,99 @@ describe("the labels of a text", () => {
     { labels: ["Pro"], text: "Pro" },
   ])("are $labels", ({ labels, text }) => {
     expect(labelsIn(text)).toEqual(labels);
+  });
+});
+
+describe("what an item says besides its label", () => {
+  it.each<{
+    does: string;
+    gives: JsonValue;
+    item: JsonValue;
+    said: string | null;
+  }>([
+    {
+      does: "is set beside a label that was all it had",
+      gives: { href: "/docs", label: "Docs" },
+      item: "Docs",
+      said: "/docs",
+    },
+    {
+      does: "changes with the rest as it was",
+      gives: { href: "/docs", image: "book.png", label: "Docs" },
+      item: { href: "/old", image: "book.png", label: "Docs" },
+      said: "/docs",
+    },
+    {
+      does: "leaves the label alone when it was all there was",
+      gives: "Docs",
+      item: { href: "/docs", label: "Docs" },
+      said: null,
+    },
+    {
+      does: "leaves what else there is",
+      gives: { image: "book.png", label: "Docs" },
+      item: { href: "/docs", image: "book.png", label: "Docs" },
+      said: null,
+    },
+  ])("$does", ({ gives, item, said }) => {
+    expect(
+      edited("NavigationMenu", detailed(1, "href", said), {
+        items: ["Home", item],
+      })
+    ).toEqual({ items: ["Home", gives] });
+  });
+
+  it("changes nothing when it is what it was", () => {
+    const items = [{ href: "/docs", label: "Docs" }, "Blog"];
+    expect(
+      edited("NavigationMenu", detailed(0, "href", "/docs"), { items })
+    ).toEqual({});
+    expect(
+      edited("NavigationMenu", detailed(1, "href", null), { items })
+    ).toEqual({});
+  });
+});
+
+describe("what a value may name", () => {
+  it("is each item once, no heading or separator", () => {
+    expect(
+      choicesOf(
+        ["File:", "Open", "-", "Close", "Open"],
+        metaOf("Command"),
+        "items"
+      )
+    ).toEqual(["Open", "Close"]);
+  });
+
+  it("is what holds others, a branch no item names too, for what is open", () => {
+    expect(
+      choicesOf(
+        ["src/lib/format.ts", "src/index.ts", "package.json"],
+        metaOf("Tree"),
+        "branches"
+      )
+    ).toEqual(["src", "src/lib"]);
+  });
+});
+
+describe("a name picked for a value", () => {
+  it("is added to the others, or taken out when it was there", () => {
+    expect(picked(["Bold"], "Italic", { alone: false })).toEqual([
+      "Bold",
+      "Italic",
+    ]);
+    expect(picked(["Bold", "Italic"], "Bold", { alone: false })).toEqual([
+      "Italic",
+    ]);
+  });
+
+  it("takes the place of the other where one is chosen at a time", () => {
+    expect(picked(["Bold"], "Italic", { alone: true })).toEqual(["Italic"]);
+  });
+
+  it("is a branch however its path is written", () => {
+    expect(
+      picked(["src/lib/"], "src/lib", { alone: false, inside: "/" })
+    ).toEqual([]);
   });
 });

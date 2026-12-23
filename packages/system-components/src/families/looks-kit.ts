@@ -51,6 +51,11 @@ export const item: PartStyle = {
   padding: pad("0.375rem", "0.5rem"),
   radius: "$radius-sm",
 };
+/** The keys at the end of a command or of a menu's item, `color` their variable. */
+export const shortcut = (color: string): PartStyle => ({
+  color,
+  fontSize: "0.75rem",
+});
 /** A field's label and the box a value is typed or chosen in. */
 export const label = (at: string): PartStyle => ({
   color: `$${at}-label-text`,

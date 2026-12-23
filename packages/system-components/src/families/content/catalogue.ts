@@ -49,7 +49,12 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     },
     name: "Accordion",
     pointedByPart: true,
-    props: [list("items"), naming(list("value")), flag("multiple"), DISABLED],
+    props: [
+      list("items", { details: ["description"] }),
+      naming(list("value")),
+      flag("multiple"),
+      DISABLED,
+    ],
     slots: [
       { label: "Accordion", name: ROOT_SLOT },
       { label: "Section", name: "accordion-item" },
@@ -156,7 +161,11 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     },
     name: "Timeline",
     pointedByPart: true,
-    props: [list("items"), VALUE, choice("orientation", TIMELINE_ORIENTATIONS)],
+    props: [
+      list("items", { details: ["time", "description"] }),
+      VALUE,
+      choice("orientation", TIMELINE_ORIENTATIONS),
+    ],
     slots: [
       { label: "Timeline", name: ROOT_SLOT },
       { label: "Event", name: "timeline-item" },
@@ -190,7 +199,7 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     props: [
       list("items", { inside: "/" }),
       VALUE,
-      naming(list("expanded")),
+      naming(list("expanded"), "branches"),
       DISABLED,
     ],
     slots: [
@@ -236,10 +245,13 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     name: "Waterfall",
     pointedByPart: true,
     props: [
-      list("items", { inside: " / " }),
+      list("items", {
+        details: ["start", "duration", "description"],
+        inside: " / ",
+      }),
       VALUE,
-      naming(list("expanded")),
-      list("marks"),
+      naming(list("expanded"), "branches"),
+      list("marks", { details: ["start"] }),
       text("label", "Name"),
       LOCALE,
     ],

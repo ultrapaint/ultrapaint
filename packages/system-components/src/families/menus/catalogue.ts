@@ -10,8 +10,9 @@ import {
   text,
 } from "../catalogue-kit.ts";
 
-/** What a menu, a bar or a search over actions lists: headings and separators among its items. */
+/** What a bar or a search over actions lists: headings and separators among its items. */
 const SECTIONS = { parts: ["heading", "separator"] } as const;
+const COMMANDS = { ...SECTIONS, details: ["shortcut"] } as const;
 
 export const MENUS: readonly SystemComponentMeta[] = [
   {
@@ -33,7 +34,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
     },
     name: "Command",
     props: [
-      list("items", SECTIONS),
+      list("items", COMMANDS),
       text("placeholder", "Search"),
       text("empty", "No results"),
       flag("dialog"),
@@ -79,7 +80,12 @@ export const MENUS: readonly SystemComponentMeta[] = [
     },
     name: "Menubar",
     pointedByPart: true,
-    props: [list("items", SECTIONS), naming(text("value"), "headings"), OPEN],
+    props: [
+      // What comes before the first menu is a word of the bar, which has no keys.
+      list("items", { ...COMMANDS, detailsIn: "sections" }),
+      naming(text("value"), "headings"),
+      OPEN,
+    ],
     slots: [
       { label: "Bar", name: ROOT_SLOT },
       { label: "Trigger", name: "menubar-trigger" },
@@ -111,7 +117,7 @@ export const MENUS: readonly SystemComponentMeta[] = [
     name: "NavigationMenu",
     pointedByPart: true,
     props: [
-      list("items", SECTIONS),
+      list("items", { ...SECTIONS, details: ["href"] }),
       naming(text("current")),
       naming(text("value"), "headings"),
       OPEN,
