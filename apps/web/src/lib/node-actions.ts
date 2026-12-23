@@ -83,6 +83,7 @@ import {
 } from "../state/selection.ts";
 import { surfaceNow } from "../state/surface.ts";
 import { insertedAt, propsOpsAt, updateOpsAt } from "./breakpoint-edits.ts";
+import type { PropsChange } from "./list-edits.ts";
 import { isPageRoot } from "./menu-model.ts";
 import { type NodeField, unsetValueOf } from "./node-fields.ts";
 
@@ -163,8 +164,26 @@ export const updateSelectionWith = (
   target?: Selection
 ) => updateNodesWith(actedOn(target), setOf, label);
 
-export const setPropsOfSelection = (props: Record<string, JsonValue>) =>
-  setPropsOfNodes(actedOn(), props);
+let lastProps: Promise<unknown> | null = null;
+
+/**
+ * Sets props of every instance selected, each worked out from the instance's own. A change waits
+ * for the one before it, so it is worked out from what that one left.
+ */
+export const setPropsOfSelection = (change: PropsChange) => {
+  const targets = actedOn();
+  const { selection } = useEditor.getState();
+  const set = () => setPropsOfNodes(targets, change, selection);
+  const setting = lastProps ? lastProps.then(set, set) : set();
+  lastProps = setting;
+  const landed = () => {
+    if (lastProps === setting) {
+      lastProps = null;
+    }
+  };
+  setting.then(landed, landed);
+  return setting;
+};
 
 export const setHidden = (hidden: boolean, target?: Selection) =>
   updateSelection(
@@ -896,10 +915,12 @@ const applyToEach = (
   /** The node as its frame draws it (as it is stored, with `asStored`), then as it is stored. */
   opsOf: (node: DesignNode, stored: DesignNode) => DocOp[],
   label: string,
-  asStored = false
+  asStored = false,
+  /** What was selected when the edit was made, whose frame says the breakpoint. */
+  selection = useEditor.getState().selection
 ) => {
   const byDoc = new Map<string, DocOp[]>();
-  const { selection, canvas } = useEditor.getState();
+  const { canvas } = useEditor.getState();
   const { docs } = useDocuments.getState();
   for (const { doc, frame: named, node } of nodesOf(targets)) {
     // A layer of an instance's field that is a property is set as the property (ADR 0015).
@@ -995,16 +1016,23 @@ export const updateSelectionWithOps = (
   label: string
 ) => applyToEach(actedOn(), opsOf, label);
 
-/** Sets props of every instance among these nodes. */
-export const setPropsOfNodes = (
+/** Sets props of every instance among these nodes, worked out from its own; none leaves it alone. */
+const setPropsOfNodes = (
   targets: readonly Selection[],
-  props: Record<string, JsonValue>
+  change: PropsChange,
+  selection: Selection | null
 ) =>
   applyToEach(
     targets,
-    (node) =>
-      node.type === "instance" ? [{ id: node.id, op: "setProps", props }] : [],
-    "Change a prop"
+    (node) => {
+      const props = node.type === "instance" ? change(node.props ?? {}) : {};
+      return Object.keys(props).length > 0
+        ? [{ id: node.id, op: "setProps", props }]
+        : [];
+    },
+    "Change a prop",
+    false,
+    selection
   );
 
 /** How an undo step that acts on several nodes is named. */

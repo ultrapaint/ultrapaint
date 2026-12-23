@@ -42,21 +42,27 @@ open and picked there. Its title has the agent's button the selection's tag has 
 chat**): what is picked (a token, a text style, a guideline, a component at a variant and a state)
 goes to the chat, and an agent is told what it is, what it is now and the file it is kept in.
 
-Select a component and the inspector lists its props (a list prop, such as a Select's items, is
-typed as labels between commas, and an item's link, shortcut, times or description stays as its label is typed; in a
-Menubar, a NavigationMenu and a Command, `File:` starts a menu, a panel or a group; `-` is a
-separator there, in a Menu and in a Toolbar, and in a NavigationMenu it ends the panel; in a Tree an item is its path, `src/lib/format.ts`, which makes
-the branches it goes through, and `drafts/` is an empty branch) and its **slots** — a Dialog's trigger,
+Select a component and the inspector lists its props and its **slots** — a Dialog's trigger,
 header, content and footer — with what fills each and a **+** that adds a text, a row, a column
 or a button to it; Layers shows the slot each child fills. Each child of a Carousel is a slide, and
-a Resizable has a slot for each of its two panels. A Calendar and the date fields draw the dates
+a Resizable has a slot for each of its two panels.
+
+A list prop, such as a Select's items, is a row for each item. Type in a row to rename it, press
+Enter for a new one below it, drag its grip or press ⌥↑ and ⌥↓ to move it, and remove it with the
+button at its end. Labels pasted from elsewhere, one a line or between commas, become an item each.
+What names an item, such as the selected option, follows it when it is renamed. In a Menubar, a
+NavigationMenu and a Command, **+** also adds a **heading**, which starts a menu, a panel or a group,
+and a **separator**, which a Menu and a Toolbar have too; in a NavigationMenu it ends the panel. In a
+Tree an item is its path: `src/lib/format.ts` makes the branches it goes through, and `drafts/` is an
+empty branch. A branch takes what is inside it along when it is renamed, moved or removed.
+
+A Calendar and the date fields draw the dates
 their props give and never today's own: type one as `2027-01-14`, a month as `2027-01`, and a
 language as `de-DE`, which also sets the first day of the week; `today` marks a day. A TokenInput's
 value is its text, an input token in it written `[@Ada Lovelace](person:ada)`: its label, its kind and what
 it stands for. An ImageCropper starts from the crop its `aspectRatio` gives (`1` is a square). A Waterfall's items are spans
-of time: the field of labels names them, `Checkout / Charge the card` inside `Checkout`, and when each
-starts and how long it lasts, in milliseconds, is written by an agent (`{ label, start, duration }`) and
-stays as its label is typed; `marks` are moments across the rows. A row in a dialog's footer, aligned
+of time, `Checkout / Charge the card` inside `Checkout`; when each starts and how long it lasts, in
+milliseconds, is written by an agent (`{ label, start, duration }`), and `marks` are moments across the rows. A row in a dialog's footer, aligned
 right, with two buttons, is a standard footer.
 
 Each frame is a page of its own: a select opens inside it, a dialog's backdrop covers it alone,
