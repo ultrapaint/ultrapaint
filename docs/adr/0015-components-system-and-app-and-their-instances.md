@@ -9,7 +9,7 @@ design never needs the repository's code to be drawn.
 
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
 Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Carousel, Timeline, Tree,
-Dialog, Drawer, Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
+Waterfall, Dialog, Drawer, Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
 (`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`, slots and the
 states a look can be given for. An instance names one with `from: "@ultrapaint/system"`; an app
 component with `from: "#app"`. An instance naming any other origin does not read. "Primitive" means
@@ -63,6 +63,15 @@ A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
 holds no `/`. Rejected: items within items, which the inspector's field could not show.
+
+A Waterfall's item is a span of time, `{ label, start, duration }` in milliseconds, and `marks` are
+moments, `{ label, start }`. A span named under another, `Checkout / Charge the card`, is inside it;
+the slash has a space on each side, for the name of a request (`api/pages`) has slashes of its own.
+Unlike a Tree's path, a name makes no span by itself, because each says its own times: a name that goes
+through a span not listed is in the nearest one that is. The axis goes from the first moment to the
+last, the marks' included. The cost: renaming a span takes out of it those named under its old name.
+Rejected: times written in the label (`Charge 230+480`), which the inspector's field shows as text to
+edit and a product's own names could be taken for.
 
 A TokenInput's value is one text, its input tokens written in it as ui-sdk writes them:
 `[@Ada Lovelace](person:ada)`, the label, the kind and what it stands for. So the inspector edits it
@@ -136,8 +145,8 @@ the base; disabled wins over every other state, and hover and pressed show only 
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
-Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree, a Calendar, a
-DatePicker, a TokenInput, an ImageCropper) shows only the part under the pointer. A variant or a state is drawn on every such part below the root, but for a
+Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree, a Waterfall,
+a Calendar, a DatePicker, a TokenInput, an ImageCropper) shows only the part under the pointer. A variant or a state is drawn on every such part below the root, but for a
 component that goes inside another of its own (`partsWithin`: a Carousel, a ScrollArea, a
 Resizable), where it stops at the inner one: a row of panels inside a column of them is a row.
 `variantStates` sits beside `states` rather than inside a member's parts
