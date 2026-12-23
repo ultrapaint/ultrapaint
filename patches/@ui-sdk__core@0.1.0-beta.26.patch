@@ -8,6 +8,8 @@
 # one that isn't goes to the layers beneath.
 # Where none is given, nothing changes.
 # A sheet in a scaled surface is dragged by as much as the pointer moves on the screen.
+# A NavigationMenu in a shadow root finds the focus in it: ArrowDown goes on into the panel it opens,
+# and a panel with the focus in it stays open as the pointer leaves.
 # Remove this patch, and the one of `@ui-sdk/react`, once
 # ui-sdk ships them (ADR 0015).
 diff --git a/dist/components/date-picker/date-picker-parts.js b/dist/components/date-picker/date-picker-parts.js
@@ -47,7 +49,7 @@ index 7ebe774e1259c2af9820ed4b85814f454d02aae7..7b19322a5d1eb8cf8de0b1fcff71942a
          position: () => {
            const trigger = api.triggerElement();
 diff --git a/dist/components/navigation-menu/navigation-menu-api.js b/dist/components/navigation-menu/navigation-menu-api.js
-index 35188f8482d9141619e23b9a9efd3adda74b77bf..ccc01ae0abf10acc029c044b9e3358bb6fba64c2 100644
+index 35188f8482d9141619e23b9a9efd3adda74b77bf..eae2148df697074975b5a610743862bb87af846d 100644
 --- a/dist/components/navigation-menu/navigation-menu-api.js
 +++ b/dist/components/navigation-menu/navigation-menu-api.js
 @@ -147,6 +147,7 @@ function navigationMenuApiBody(context) {
@@ -58,6 +60,15 @@ index 35188f8482d9141619e23b9a9efd3adda74b77bf..ccc01ae0abf10acc029c044b9e3358bb
          onOpenChange(open2) {
            if (!open2) {
              stopHover();
+@@ -229,7 +230,7 @@ function navigationMenuApiBody(context) {
+     closesOnLeave: () => store.get().value !== null && surface().opener() === "hover",
+     closeDelay: () => options().closeDelay ?? 50,
+     close(event) {
+-      if (surface().element()?.contains(document.activeElement)) {
++      if (surface().element()?.contains(activeElement())) {
+         return;
+       }
+       close({ reason: "trigger-hover", event, focus: false });
 @@ -400,6 +401,7 @@ function navigationMenuApiBody(context) {
    context.onDestroy(viewportSize.disconnect);
    function placement(el, props, key, part) {
@@ -66,6 +77,27 @@ index 35188f8482d9141619e23b9a9efd3adda74b77bf..ccc01ae0abf10acc029c044b9e3358bb
        anchor: () => contentAnchor(el, props().anchor, () => triggerOf(key ?? shownItem())),
        // A new orientation moves the side it opens on, like new props.
        rendered(listener) {
+diff --git a/dist/components/navigation-menu/navigation-menu-focus.js b/dist/components/navigation-menu/navigation-menu-focus.js
+index b2e1df67aa7c278184e3b772364fad32282e48e7..0b0aac5dbbecd7fe160852dfe15876d694654853 100644
+--- a/dist/components/navigation-menu/navigation-menu-focus.js
++++ b/dist/components/navigation-menu/navigation-menu-focus.js
+@@ -2,6 +2,7 @@
+ import { documentOrder, isAfter } from "../../foundation/kernel/order.js";
+ import { isRTL } from "../../foundation/platform/env.js";
+ import { nextTabbable, tabbables } from "../../foundation/focus/tabbable.js";
++import { activeElement } from "../../foundation/platform/platform.js";
+ import { ownsEvent } from "../../foundation/popups/popup-elements.js";
+ import {
+   isModified,
+@@ -27,7 +28,7 @@ function createFocus(config) {
+     }
+     pending = null;
+     const trigger = config.trigger(key);
+-    if (trigger?.contains(trigger.ownerDocument.activeElement)) {
++    if (trigger?.contains(activeElement(trigger.ownerDocument))) {
+       queueMicrotask(() => tabbables(el)[0]?.focus());
+     }
+   }
 diff --git a/dist/components/trigger-menu/trigger-menu-parts.js b/dist/components/trigger-menu/trigger-menu-parts.js
 index 1f3863a3c86147fdd88d06cbbc9dee4d137dfbd6..4cf16d97bb435bfea458df0fa6d9da08dc706406 100644
 --- a/dist/components/trigger-menu/trigger-menu-parts.js

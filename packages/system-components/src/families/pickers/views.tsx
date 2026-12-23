@@ -52,10 +52,12 @@ import { type ComponentProps, type CSSProperties, useId } from "react";
 import { useComponentFrame, useOverlay, usePlacement } from "../../frame.ts";
 import {
   anchoredProps,
+  BESIDE,
   bool,
   Check,
   Chevron,
   InFrame,
+  itemBody,
   items,
   labelsOf,
   marksOf,
@@ -77,7 +79,6 @@ const SELECT_PLACE = { align: "center", offset: 6, side: "bottom" } as const;
 
 function SystemSelect(props: SystemComponentProps) {
   const options = items(props.items);
-  const { drawItem } = props;
   const { interactive, ...overlay } = useOverlay(props.open);
   const { content, popup, trigger } = usePlacement(SELECT_PLACE);
   const value = str(props.value);
@@ -142,7 +143,7 @@ function SystemSelect(props: SystemComponentProps) {
                 <SelectItemIndicator data-slot="select-item-indicator">
                   <Check />
                 </SelectItemIndicator>
-                <div>{drawItem ? drawItem(option) : option.label}</div>
+                <div>{itemBody(props, option)}</div>
               </SelectItem>
             ))}
           </SelectList>
@@ -152,16 +153,13 @@ function SystemSelect(props: SystemComponentProps) {
   );
 }
 
-const LIST_PLACE = { align: "start", offset: 6, side: "bottom" } as const;
-
 /**
  * A field whose list opens under it, and what both kinds share. Designed, the list shows every item
  * the design gives it; running, only those that match what is typed.
  */
 const useListField = (props: SystemComponentProps, fallback: string) => {
   const { interactive, ...overlay } = useOverlay(props.open);
-  const { content, popup, trigger } =
-    usePlacement<HTMLInputElement>(LIST_PLACE);
+  const { content, popup, trigger } = usePlacement<HTMLInputElement>(BESIDE);
   const placeholder = str(props.placeholder);
   const { id, nameProps, pointing } = useFieldLabel(
     props,
@@ -198,7 +196,6 @@ const openedAt = (picked: boolean) => ({
 });
 
 function SystemCombobox(props: SystemComponentProps) {
-  const { drawItem } = props;
   const { content, input, interactive, label, list, options } = useListField(
     props,
     "Search"
@@ -237,7 +234,7 @@ function SystemCombobox(props: SystemComponentProps) {
                 <ComboboxItemIndicator>
                   <Check />
                 </ComboboxItemIndicator>
-                <div>{drawItem ? drawItem(option) : option.label}</div>
+                <div>{itemBody(props, option)}</div>
               </ComboboxItem>
             ))}
           </ComboboxList>
@@ -249,7 +246,6 @@ function SystemCombobox(props: SystemComponentProps) {
 }
 
 function SystemAutocomplete(props: SystemComponentProps) {
-  const { drawItem } = props;
   const { content, input, interactive, label, list, options } = useListField(
     props,
     "Search"
@@ -274,7 +270,7 @@ function SystemAutocomplete(props: SystemComponentProps) {
                 label={option.label}
                 value={option.label}
               >
-                <div>{drawItem ? drawItem(option) : option.label}</div>
+                <div>{itemBody(props, option)}</div>
               </AutocompleteItem>
             ))}
           </AutocompleteList>
@@ -291,7 +287,6 @@ const drawListboxItem = (
 ) => <div {...item} data-checked={state.selected ? "" : undefined} />;
 
 function SystemListbox(props: SystemComponentProps) {
-  const { drawItem } = props;
   const { interactive } = useComponentFrame();
   const { label, nameProps } = useFieldLabel(props, "Options");
   const options = optionsOf(props.items);
@@ -309,7 +304,7 @@ function SystemListbox(props: SystemComponentProps) {
         <ListboxItemIndicator>
           <Check />
         </ListboxItemIndicator>
-        <div>{drawItem ? drawItem(option) : option.label}</div>
+        <div>{itemBody(props, option)}</div>
       </ListboxItem>
     )),
     disabled: bool(props.disabled),
@@ -349,8 +344,6 @@ const drawSwatch = (
     type="button"
   />
 );
-
-const COLOR_PLACE = { align: "start", offset: 6, side: "bottom" } as const;
 
 /** What a colour is picked with, in the popup its field opens. */
 const ColorPanel = ({
@@ -394,7 +387,7 @@ const ColorPanel = ({
 
 function SystemColorPicker(props: SystemComponentProps) {
   const { interactive, ...overlay } = useOverlay(props.open);
-  const { content, popup, trigger } = usePlacement(COLOR_PLACE);
+  const { content, popup, trigger } = usePlacement(BESIDE);
   const value = str(props.value) || "#000000";
   const { describedBy, id, label, labelledBy, nameProps } = useFieldLabel(
     props,

@@ -53,6 +53,7 @@ import {
   has,
   InFrame,
   isSeparator,
+  itemBody,
   items,
   linkTo,
   marksOf,
@@ -68,7 +69,6 @@ import {
 
 function SystemMenu(props: SystemComponentProps) {
   const entries = items(props.items);
-  const { drawItem } = props;
   const { interactive, ...overlay } = useOverlay(props.open);
   const { content, popup, trigger } = usePlacement({
     align: str(props.align, "start") as "start" | "center" | "end",
@@ -111,7 +111,7 @@ function SystemMenu(props: SystemComponentProps) {
                 key={entry.label}
                 label={entry.label}
               >
-                {drawItem ? drawItem(entry) : entry.label}
+                {itemBody(props, entry)}
               </MenuItem>
             )
           )}

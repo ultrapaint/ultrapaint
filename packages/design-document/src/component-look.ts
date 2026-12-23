@@ -270,6 +270,7 @@ interface Match {
  * The selectors of a slot under one match: the root, or a part inside it. A part is also found
  * in a portal of the component's (an overlay's popup), inside it or as the portalled
  * element itself; only as the element itself under a pointer, which is over one part of a popup.
+ * One of a component `pointedByPart` is not lit by a pointer elsewhere on the component either.
  */
 const selectorsOf = (
   { component, pointedByPart = false }: ComponentLook,

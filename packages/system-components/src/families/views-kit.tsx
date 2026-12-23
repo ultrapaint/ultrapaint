@@ -146,7 +146,7 @@ export const sectionsOf = (value: unknown): ListSection[] => {
   }
   return sections;
 };
-/** The item that draws a line between its neighbours. */
+/** The item that parts its neighbours: a line drawn between them, or the end of a NavigationMenu's panel. */
 export const isSeparator = (item: ListItem) => item.label === "-";
 /** The labels of a list prop, each once. */
 export const labelsOf = (value: unknown): string[] => [
@@ -170,7 +170,7 @@ export const named = (
  * the markup at rest never does (ADR 0010).
  */
 export const pressable = { role: "button", tabIndex: 0 } as const;
-/** An address of another site: one with a scheme, or a host after two slashes. */
+/** An address that is no page of the design: one with a scheme (another site, `mailto:`, `tel:`), or a host after two slashes. */
 const ELSEWHERE_RE = /^(?:[a-z][a-z\d+.-]*:|[/\\]{2})/i;
 /**
  * The same of one that is a link, to where it goes: a page of the design the editor follows, as it
@@ -199,6 +199,15 @@ export const InFrame = ({ children }: { readonly children: ReactNode }) => {
   const { container } = useComponentFrame();
   return container ? createPortal(children, container) : null;
 };
+
+/** Under what opens it, from its start. */
+export const BESIDE = { align: "start", offset: 6, side: "bottom" } as const;
+
+/** What an item of a list says: the look's template drawn for it, or its label. */
+export const itemBody = (
+  { drawItem }: SystemComponentProps,
+  item: ListItem
+): ReactNode => (drawItem ? drawItem(item) : item.label);
 
 /** What a popup beside its trigger carries: the marks of a portal, painted in the frame itself. */
 export const anchoredProps = (props: SystemComponentProps) => ({

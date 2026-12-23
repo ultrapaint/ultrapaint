@@ -35,6 +35,9 @@ const writer: ClassWriter = {
     ),
 };
 
+/** What a bar, a field or a search is drawn with, and what opens from it. */
+const OPENERS_RE = /-(?:dialog|input|popup|trigger)$|^command-item$/;
+
 describe("restingMarkupOf", () => {
   it("renders a view at rest in the instance's variant, its element marked and its slots held", () => {
     const [button] = restingMarkupOf("Button", { variant: "outline" }, [
@@ -91,6 +94,30 @@ describe("restingMarkupOf", () => {
     expect(reachable("Checkbox")).toEqual([["checkbox", "0"]]);
     expect(reachable("Switch")).toEqual([["switch", "0"]]);
     expect(reachable("Switch", { disabled: true })).toEqual([["switch", "-1"]]);
+  });
+
+  it("draws a bar of menus as what opens them, a list at the caret as its field, and a Command on the page whole", () => {
+    const partsOf = (
+      component: string,
+      props: Record<string, JsonValue>,
+      slots: string[] = []
+    ) =>
+      elementsOf(restingMarkupOf(component, { open: true, ...props }, slots))
+        .map((e) => e.attributes["data-slot"])
+        .filter((slot) => slot?.match(OPENERS_RE));
+    const items = ["File:", "New"];
+    expect(partsOf("Menubar", { items })).toEqual(["menubar-trigger"]);
+    expect(
+      partsOf("NavigationMenu", { items: [...items, "-", "Docs"] })
+    ).toEqual(["navigation-menu-trigger", "navigation-menu-trigger"]);
+    expect(partsOf("TriggerMenu", { items })).toEqual(["trigger-menu-input"]);
+    expect(partsOf("Command", { items })).toEqual([
+      "command-input",
+      "command-item",
+    ]);
+    expect(partsOf("Command", { dialog: true, items }, ["trigger"])).toEqual(
+      []
+    );
   });
 
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {

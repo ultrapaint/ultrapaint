@@ -42,7 +42,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 /** The parts only a browser draws: a picture once it is loaded. */
 const LOADED = new Set(["avatar-image"]);
 
-/** The props its other half of the parts are drawn with: a Command's dialog. */
+/** What a component is also given, with its slots filled, to draw the parts it has only then. */
 const DRAWN_ALSO_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Command: { dialog: true },
 };

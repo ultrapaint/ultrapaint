@@ -58,11 +58,13 @@ import {
 } from "../../frame.ts";
 import {
   anchoredProps,
+  BESIDE,
   bool,
   Chevron,
   has,
   InFrame,
   isSeparator,
+  itemBody,
   type ListItem,
   type ListSection,
   linkTo,
@@ -77,23 +79,22 @@ import {
   type SystemComponentViews,
   sectionsOf,
   specMarksOf,
+  startKey,
   str,
   useDisabled,
   useFieldLabel,
   useInvalid,
 } from "../views-kit.tsx";
 
-/** What an item says: the look's template or its label, and the keys it is said to have. */
-const itemBody = (
+/** A command's or a menu item's body: what it says, and the keys it is said to have. */
+const bodyWithKeys = (
   item: ListItem,
-  { drawItem }: SystemComponentProps,
-  shortcutSlot?: string
+  props: SystemComponentProps,
+  shortcutSlot: string
 ) => (
   <>
-    <div>{drawItem ? drawItem(item) : item.label}</div>
-    {shortcutSlot && item.shortcut ? (
-      <kbd data-slot={shortcutSlot}>{item.shortcut}</kbd>
-    ) : null}
+    <div>{itemBody(props, item)}</div>
+    {item.shortcut ? <kbd data-slot={shortcutSlot}>{item.shortcut}</kbd> : null}
   </>
 );
 
@@ -114,7 +115,7 @@ function CommandPanel({
         <CommandSeparator key={key} />
       ) : (
         <CommandItem key={key} label={item.label} value={key}>
-          {itemBody(item, props, "command-shortcut")}
+          {bodyWithKeys(item, props, "command-shortcut")}
         </CommandItem>
       );
     });
@@ -195,12 +196,9 @@ function SystemCommand(props: SystemComponentProps) {
   );
 }
 
-/** Under what opens it, from its start. */
-const BESIDE = { align: "start", offset: 6, side: "bottom" } as const;
-
 /**
- * Which menu of a bar a design shows, by its place in the bar: the one `value` names, else the
- * first of those that have something to show.
+ * Which menu of a bar a design shows, by its place in the bar, of those that have something to
+ * show: the one `value` names, else the first.
  */
 const shownIn = (
   { open, value }: SystemComponentProps,
@@ -209,7 +207,9 @@ const shownIn = (
   if (!bool(open)) {
     return null;
   }
-  const asked = menus.findIndex(([label]) => label === str(value));
+  const asked = menus.findIndex(
+    ([label, shows]) => shows && label === str(value)
+  );
   const at = asked >= 0 ? asked : menus.findIndex(([, shows]) => shows);
   return at < 0 ? null : String(at);
 };
@@ -270,7 +270,7 @@ function BarMenu({
                   label={item.label}
                   render={named("menubar-item")}
                 >
-                  {itemBody(item, props, "menubar-shortcut")}
+                  {bodyWithKeys(item, props, "menubar-shortcut")}
                 </MenuItem>
               )
             )}
@@ -281,7 +281,10 @@ function BarMenu({
   );
 }
 
-/** The bar says a menu of it is open on itself, where a look's `open` would find every trigger. */
+/**
+ * ui-sdk marks the bar as open while a menu of it is, and a look's `open` on the root is every
+ * part's: the bar leaves the mark to the trigger of the menu that is.
+ */
 const Bar = ({
   "data-open": _,
   ...bar
@@ -321,7 +324,10 @@ interface BarEntry {
   readonly item: ListItem;
   readonly links: readonly ListItem[];
 }
-/** Its bar: a section's links up to a separator are its panel, and what follows are the bar's own. */
+/**
+ * Its bar: a section's links up to a separator are its panel, and what follows are the bar's own.
+ * The look's item template is drawn for a panel's links; the bar's say their label.
+ */
 const barEntriesOf = (value: unknown): BarEntry[] =>
   sectionsOf(value).flatMap(({ items, label }) => {
     const end = items.findIndex(isSeparator);
@@ -388,7 +394,7 @@ function BarPanel({
                 />
               }
             >
-              {props.drawItem ? props.drawItem(link) : link.label}
+              {itemBody(props, link)}
             </NavigationMenuLink>
           ))}
         </NavigationMenuContent>
@@ -442,7 +448,6 @@ function SystemNavigationMenu(props: SystemComponentProps) {
 }
 
 function SystemTriggerMenu(props: SystemComponentProps) {
-  const { drawItem } = props;
   const { interactive, open, ...overlay } = useOverlay(props.open);
   const [controller] = useState(createTriggerMenuController);
   const [field, setField] = useState<HTMLTextAreaElement | null>(null);
@@ -484,7 +489,7 @@ function SystemTriggerMenu(props: SystemComponentProps) {
           aria-invalid={invalid || undefined}
           defaultValue={value}
           disabled={disabled}
-          key={`${interactive}:${value}`}
+          key={startKey(interactive, value)}
           placeholder={placeholder}
           ref={setField}
           render={<textarea id={id} />}
@@ -507,7 +512,7 @@ function SystemTriggerMenu(props: SystemComponentProps) {
                 label={option.label}
                 value={option.label}
               >
-                <div>{drawItem ? drawItem(option) : option.label}</div>
+                <div>{itemBody(props, option)}</div>
               </TriggerMenuItem>
             ))}
           </TriggerMenuList>
