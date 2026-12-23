@@ -69,22 +69,22 @@ export const attribute = (element: Element, name: string): string | undefined =>
 export const isElement = <T extends Node>(node: T): node is Element & T =>
   "tagName" in node;
 
-const textShown = (
+export const tagOf = (element: Element) => element.tagName.toLowerCase();
+
+/** The text of an element's elements that `reads` takes, a new line a space. */
+const textIn = (
   element: Element,
-  drawn: Drawn,
-  without: ReadonlySet<Element>
+  reads: (element: Element) => boolean
 ): string =>
   [...element.childNodes]
     .map((node) => {
       if (node.nodeType === TEXT) {
         return node.textContent ?? "";
       }
-      if (!isElement(node) || without.has(node) || !drawn.shown(node)) {
+      if (!(isElement(node) && reads(node))) {
         return "";
       }
-      return node.tagName.toLowerCase() === "br"
-        ? " "
-        : textShown(node, drawn, without);
+      return tagOf(node) === "br" ? " " : textIn(node, reads);
     })
     .join("");
 /** The words an element shows, those for screen readers alone and those in `without` left out. */
@@ -92,20 +92,76 @@ export const shownWords = (
   element: Element,
   drawn: Drawn,
   without: ReadonlySet<Element> = new Set()
-): string => collapsed(textShown(element, drawn, without));
+): string =>
+  collapsed(
+    textIn(element, (inner) => !without.has(inner) && drawn.shown(inner))
+  );
 
-/** The element an attribute of another names first by its id, in the same markup. */
-export const namedBy = (
-  element: Element,
-  name: string
-): Element | undefined => {
-  const [id] = attribute(element, name)?.split(SPACES_RE) ?? [];
-  return id === undefined
-    ? undefined
-    : [...element.ownerDocument.querySelectorAll("[id]")].find(
-        (other) => other.id === id
-      );
+/** What an element shows: its elements that are shown, and its text. */
+export const shownNodes = (element: Element, drawn: Drawn): ChildNode[] =>
+  [...element.childNodes].filter((node) =>
+    isElement(node) ? drawn.shown(node) : node.nodeType === element.TEXT_NODE
+  );
+
+const isSvg = (element: Element) => tagOf(element) === "svg";
+
+/** The lines of words nodes show, a `<br>` the end of one, a drawing left out. */
+export const linesOf = (
+  nodes: readonly ChildNode[],
+  apart: boolean,
+  drawn: Drawn
+): string[] => {
+  const lines: string[] = [];
+  let line = "";
+  const end = () => {
+    lines.push(collapsed(line));
+    line = "";
+  };
+  const read = (node: ChildNode, isApart: boolean) => {
+    const breaks = isApart || !drawn.flows(node);
+    if (breaks) {
+      end();
+    }
+    if (!isElement(node)) {
+      line += node.textContent ?? "";
+    } else if (tagOf(node) === "br") {
+      end();
+    } else if (!isSvg(node)) {
+      const isApartInside = drawn.apart(node);
+      for (const child of shownNodes(node, drawn)) {
+        read(child, isApartInside);
+      }
+    }
+    if (breaks) {
+      end();
+    }
+  };
+  for (const node of nodes) {
+    read(node, apart);
+  }
+  end();
+  return lines.filter((words) => words !== "");
 };
+
+/** What each id an attribute of another names is of, in the same markup. */
+const ofIdsIn = (element: Element, name: string): (Element | undefined)[] => {
+  const known = [...element.ownerDocument.querySelectorAll("[id]")];
+  return (attribute(element, name)?.split(SPACES_RE) ?? []).map((id) =>
+    known.find((other) => other.id === id)
+  );
+};
+
+/** The element an attribute of another names first by its id. */
+export const namedBy = (element: Element, name: string): Element | undefined =>
+  ofIdsIn(element, name)[0];
+
+/** An element and all it shows, in their order. */
+export const shownInside = (element: Element, drawn: Drawn): Element[] => [
+  element,
+  ...[...element.children]
+    .filter(drawn.shown)
+    .flatMap((child) => shownInside(child, drawn)),
+];
 
 /** Whether an element shows, and every box from it out to `root`. */
 export const showsIn = (
@@ -116,6 +172,46 @@ export const showsIn = (
   element === root ||
   (drawn.shown(element) &&
     (!element.parentElement || showsIn(element.parentElement, root, drawn)));
+
+/** The labels of a field: those for its id, and the one around it. */
+export const labelsOf = (field: Element): Element[] => {
+  const around = field.closest("label");
+  return [
+    ...[...field.ownerDocument.querySelectorAll("label[for]")].filter(
+      (label) => field.id !== "" && label.getAttribute("for") === field.id
+    ),
+    ...(around ? [around] : []),
+  ];
+};
+
+/** What a control is called for screen readers alone; undefined where words that are shown name it, or none do. */
+export const hiddenNameOf = (
+  field: Element,
+  drawn: Drawn
+): string | undefined => {
+  const { body } = field.ownerDocument;
+  const named = ofIdsIn(field, "aria-labelledby").filter(
+    (found) => found !== undefined
+  );
+  const labels = labelsOf(field);
+  const itself = new Set([field]);
+  const hasShownName = [...named, ...labels].some(
+    (label) =>
+      showsIn(label, body, drawn) && shownWords(label, drawn, itself) !== ""
+  );
+  const words = (elements: readonly Element[]) =>
+    collapsed(
+      elements
+        .map((label) => textIn(label, (inner) => inner !== field))
+        .join(" ")
+    );
+  return hasShownName
+    ? undefined
+    : words(named) ||
+        attribute(field, "aria-label") ||
+        words(labels) ||
+        undefined;
+};
 
 /** Whether all an element shows is in the `known` ones: no other words, nor anything pressed or filled in. */
 export const holdsOnly = (

@@ -7,6 +7,8 @@ import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { convertHtml } from "./convert.ts";
 
+/** The components whose control a page may hide, or mirror, under what it draws. */
+const CONTROL_RE = /Checkbox|RadioGroup|Select/;
 const base = emptyDesignSystem();
 const ds: DesignSystem = {
   ...base,
@@ -699,10 +701,9 @@ describe("a form control HTML names for a system component", () => {
     [
       "a select of several as a Listbox of its options, the chosen ones its value",
       `<select multiple disabled aria-invalid="true">
-        <optgroup label="Warm"><option selected>Red</option><option label="Amber">x</option></optgroup>
+        <option selected>Red</option><option label="Amber">x</option>
         <option selected>  Deep
-          blue </option><option disabled>None</option><option></option>
-        <optgroup label="Gone" disabled><option>Grey</option></optgroup>
+          blue </option><option></option>
       </select>`,
       instance("Listbox", {
         disabled: true,
@@ -711,9 +712,323 @@ describe("a form control HTML names for a system component", () => {
         value: ["Red", "Deep blue"],
       }),
     ],
+    [
+      "an input that says no type as an Input, its words as they are written",
+      `<input name="city" placeholder="City  or town" value=" Bern ">`,
+      instance("Input", {
+        name: "city",
+        placeholder: "City  or town",
+        value: "Bern",
+      }),
+    ],
+    [
+      "an input of a type no browser knows as an Input for text",
+      `<input type="town" value="Bern">`,
+      instance("Input", { value: "Bern" }),
+    ],
+    [
+      "an email as an Input of that type",
+      `<input type="Email" placeholder="you@example.com">`,
+      instance("Input", { placeholder: "you@example.com", type: "email" }),
+    ],
+    [
+      "a search as an Input of that type",
+      `<input type="search">`,
+      instance("Input", { type: "search" }),
+    ],
+    [
+      "a phone number as an Input of that type",
+      `<input type="tel">`,
+      instance("Input", { type: "tel" }),
+    ],
+    [
+      "a web address as an Input of that type",
+      `<input type="url">`,
+      instance("Input", { type: "url" }),
+    ],
+    [
+      "an input whose suggestions are nowhere as an Input",
+      `<input list="gone">`,
+      instance("Input", {}),
+    ],
+    [
+      "a disabled input with an error as one",
+      `<input disabled aria-invalid="true">`,
+      instance("Input", { disabled: true, invalid: true }),
+    ],
+    [
+      "a textarea as a Textarea of its lines",
+      `<textarea name="note" rows="5" placeholder="Say more" disabled aria-invalid="true">
+One
+
+  Two
+</textarea>`,
+      instance("Textarea", {
+        disabled: true,
+        invalid: true,
+        name: "note",
+        placeholder: "Say more",
+        rows: 5,
+        value: "One\n\n  Two",
+      }),
+    ],
+    [
+      "a textarea that says no rows, or none a browser takes, as one of its own height",
+      `<textarea rows="0"></textarea>`,
+      instance("Textarea", {}),
+    ],
+    [
+      "a checkbox as a Checkbox",
+      `<input type="checkbox" name="terms">`,
+      instance("Checkbox", { name: "terms" }),
+    ],
+    [
+      "a ticked checkbox, disabled and with an error, as one",
+      `<input type="checkbox" checked disabled aria-invalid="true">`,
+      instance("Checkbox", { checked: true, disabled: true, invalid: true }),
+    ],
+    [
+      "a checkbox that says it is a switch as a Switch",
+      `<input type="checkbox" role="switch" name="news" checked disabled aria-invalid="true">`,
+      instance("Switch", {
+        checked: true,
+        disabled: true,
+        invalid: true,
+        name: "news",
+      }),
+    ],
+    [
+      "a select as a Select of its options, the chosen one its value",
+      `<select name="plan" disabled aria-invalid="true"><option>Starter</option><option selected>  For
+        teams</option></select>`,
+      instance("Select", {
+        disabled: true,
+        invalid: true,
+        items: ["Starter", "For teams"],
+        name: "plan",
+        value: "For teams",
+      }),
+    ],
+    [
+      "a select that says none is chosen as one of its first option, as a browser shows it",
+      "<select><option>Starter</option><option>Pro</option></select>",
+      instance("Select", { items: ["Starter", "Pro"], value: "Starter" }),
+    ],
+    [
+      "a select's first option without a value as its placeholder",
+      `<select><option value="">Choose a plan</option><option>Pro</option></select>`,
+      instance("Select", { items: ["Pro"], placeholder: "Choose a plan" }),
+    ],
+    [
+      "a select's first option without a value beside a chosen one, its placeholder still",
+      `<select><option value="" disabled>Choose a plan</option><option selected>Pro</option></select>`,
+      instance("Select", {
+        items: ["Pro"],
+        placeholder: "Choose a plan",
+        value: "Pro",
+      }),
+    ],
+    [
+      "a select's first option without a value that cannot be chosen, not the one shown, as its placeholder",
+      `<select><option value="" disabled>Choose a plan</option><option>Pro</option></select>`,
+      instance("Select", {
+        items: ["Pro"],
+        placeholder: "Choose a plan",
+        value: "Pro",
+      }),
+    ],
+    [
+      "a select's first option that is shown and cannot be chosen as its placeholder",
+      "<select><option selected disabled>Choose a plan</option><option>Pro</option></select>",
+      instance("Select", { items: ["Pro"], placeholder: "Choose a plan" }),
+    ],
+    [
+      "a select's first option hidden from its list as its placeholder",
+      "<select><option hidden>Choose a plan</option><option>Pro</option></select>",
+      instance("Select", { items: ["Pro"], placeholder: "Choose a plan" }),
+    ],
+    [
+      "a select's first option without a word as a placeholder without one",
+      "<select><option></option><option>Pro</option></select>",
+      instance("Select", { items: ["Pro"], placeholder: "" }),
+    ],
+    [
+      "a select without an option as an empty one",
+      "<select></select>",
+      instance("Select", { items: [], placeholder: "" }),
+    ],
   ])("comes in: %s", (_, html, expected) => {
     expect(layer(html)).toEqual(expected);
     expect(warned(html)).toEqual({});
+  });
+
+  it("comes in: a checkbox a class calls a switch as a Checkbox, for a class is only a name", () => {
+    expect(layer(`<input type="checkbox" class="switch">`)).toEqual(
+      instance("Checkbox", {})
+    );
+  });
+
+  it("comes in: a select of several, without its groups' names and what cannot be chosen, and says so", () => {
+    const html = `<select multiple>
+      <optgroup label="Warm"><option selected>Red</option></optgroup><option disabled>None</option>
+      <optgroup label="Gone" disabled><option>Grey</option></optgroup>
+    </select>`;
+    expect(layer(html)).toEqual(
+      instance("Listbox", { items: ["Red"], multiple: true, value: ["Red"] })
+    );
+    expect(warned(html)).toEqual({ option: 4 });
+  });
+
+  it("comes in: a select, without its groups' names and what cannot be chosen, and says so", () => {
+    const html = `<select>
+      <optgroup label="Warm"><option>Red</option><option disabled>Amber</option></optgroup>
+      <optgroup label="Cold"><option selected>Blue</option></optgroup>
+    </select>`;
+    expect(layer(html)).toEqual(
+      instance("Select", { items: ["Red", "Blue"], value: "Blue" })
+    );
+    expect(warned(html)).toEqual({ option: 3 });
+  });
+
+  it("keeps a select's chosen option that cannot be chosen again, for it is the one shown", () => {
+    const html =
+      "<select><option>Red</option><option selected disabled>Amber</option></select>";
+    expect(layer(html)).toEqual(
+      instance("Select", { items: ["Red", "Amber"], value: "Amber" })
+    );
+    expect(warned(html)).toEqual({ option: 1 });
+  });
+
+  it("says of a select's first option that cannot be chosen, and is not shown, that it is left out", () => {
+    const html =
+      "<select><option disabled>S (sold out)</option><option>M</option></select>";
+    expect(layer(html)).toEqual(
+      instance("Select", { items: ["M"], value: "M" })
+    );
+    expect(warned(html)).toEqual({ option: 1 });
+  });
+
+  it.each([
+    [
+      "a box for screen readers alone under a drawn one",
+      `<div><input type="checkbox" class="sr-only"><div class="h-4 w-4 border"></div></div>`,
+      1,
+    ],
+    [
+      "a box under its label",
+      `<label><input type="checkbox" class="hidden"> Weekly news</label>`,
+      1,
+    ],
+    [
+      "radios under theirs",
+      `<div><input type="radio" name="p" id="a" style="display:none"><label for="a">Starter</label><input type="radio" name="p" id="b" style="display:none"><label for="b">Pro</label></div>`,
+      2,
+    ],
+    [
+      "the mirror of a drawn checkbox",
+      `<div><button role="checkbox">Off</button><input type="checkbox" aria-hidden="true"></div>`,
+      1,
+    ],
+    [
+      "the mirror of a drawn select",
+      `<div><button role="combobox">Pro</button><select aria-hidden="true"><option>Pro</option></select></div>`,
+      1,
+    ],
+    [
+      "the mirrors of drawn radios",
+      `<div><label><input type="radio" name="p" aria-hidden="true">Starter</label><label><input type="radio" name="p" aria-hidden="true">Pro</label></div>`,
+      2,
+    ],
+  ])("is left out, and said, for %s", (_, html, form) => {
+    expect(paste(html).nodes).toHaveLength(1);
+    expect(JSON.stringify(paste(html).nodes)).not.toMatch(CONTROL_RE);
+    expect(warned(html).form).toBe(form);
+  });
+
+  it.each([
+    [
+      "a hidden field, of which nothing comes in",
+      `<form><input type="hidden" name="csrf" value="s3cr3t"><input name="city"></form>`,
+      ["csrf", "s3cr3t"],
+    ],
+    [
+      "a code sent once",
+      `<input autocomplete="one-time-code" value="s3cr3t">`,
+      ["s3cr3t"],
+    ],
+    [
+      "a code sent once in lines of its own",
+      `<textarea autocomplete="one-time-code">s3cr3t</textarea>`,
+      ["s3cr3t"],
+    ],
+    [
+      "a password shown as text",
+      `<input autocomplete="section-a current-password" value="s3cr3t">`,
+      ["s3cr3t"],
+    ],
+    [
+      "a card's number",
+      `<input type="tel" autocomplete="cc-number" value="s3cr3t">`,
+      ["s3cr3t"],
+    ],
+    [
+      "a card's code with suggestions",
+      `<input list="x" autocomplete="cc-csc" value="s3cr3t"><datalist id="x"><option>1</option></datalist>`,
+      ["s3cr3t"],
+    ],
+  ])("keeps no secret of %s, and warns of nothing", (_, html, secrets) => {
+    const pasted = paste(html);
+    expect(pasted.nodes).toHaveLength(1);
+    expect(pasted.warnings).toEqual([]);
+    for (const secret of secrets) {
+      expect(JSON.stringify(pasted)).not.toContain(secret);
+    }
+  });
+
+  it.each([
+    [
+      "of its label for screen readers alone",
+      `<label for="q" class="sr-only">Search the shop</label><input id="q">`,
+      "Search the shop",
+    ],
+    [
+      "of the words around it for screen readers alone",
+      `<label><span class="sr-only">Amount of guests</span><input type="number"></label>`,
+      "Amount of guests",
+    ],
+    [
+      "it is given",
+      `<select multiple aria-label="Colours"><option>Red</option></select>`,
+      "Colours",
+    ],
+    [
+      "of all that names it, hidden",
+      `<b id="a" hidden>Card</b><b id="b" hidden>number</b><input aria-labelledby="a b" aria-label="No">`,
+      "Card number",
+    ],
+  ])(
+    "has as its layer's name the one %s, and shows nothing more",
+    (_, html, name) => {
+      const node = layer(html);
+      expect(node).toMatchObject({ name });
+      expect(node).not.toHaveProperty("props.label");
+      expect(warned(html)).toEqual({});
+    }
+  );
+
+  it.each([
+    [
+      "beside it",
+      `<label for="q">Search</label><input id="q" aria-label="Search the shop">`,
+    ],
+    [
+      "that names it",
+      `<b id="a">Search</b><input aria-labelledby="a" aria-label="Search the shop">`,
+    ],
+    ["around it", `<label>Search <input aria-label="Search the shop"></label>`],
+  ])("has no layer name where the words %s are shown", (_, html) => {
+    expect(paste(html).nodes.at(-1)).toMatchObject({ component: "Input" });
+    expect(paste(html).nodes.at(-1)).not.toHaveProperty("name");
   });
 
   it("comes in: a password as a PasswordInput, without its value or its pattern", () => {
@@ -756,8 +1071,8 @@ describe("a form control HTML names for a system component", () => {
     expect(warned(html)).toEqual({ form: 3 });
   });
 
-  it("is left out, and said, when no system component comes in for it", () => {
-    const html = `<input><input type="checkbox"><input list="gone"><select><option>a</option></select><textarea></textarea>`;
+  it("is left out, and said, for what is pressed and for a radio alone", () => {
+    const html = `<input type="submit" value="Send"><input type="reset"><input type="button" value="Go"><input type="image" src="/a.png"><input type="radio">`;
     expect(paste(html).nodes).toEqual([]);
     expect(warned(html)).toEqual({ form: 5 });
   });
@@ -1337,14 +1652,127 @@ describe("a label", () => {
   });
 
   it("around a control left out is a Label of its words", () => {
-    const html = `<label class="flex"><input type="checkbox"><span>Remember me</span></label>`;
+    const html = `<label class="flex"><input type="week"><span>First week</span></label>`;
     expect(layer(html)).toEqual({
       component: "Label",
       from: "@ultrapaint/system",
-      text: "Remember me",
+      text: "First week",
       type: "instance",
     });
     expect(warned(html)).toEqual({ form: 1 });
+  });
+
+  it.each([
+    [
+      "a Checkbox",
+      `<label><input type="checkbox" checked> Remember me</label>`,
+      instance("Checkbox", { checked: true, label: "Remember me" }),
+    ],
+    [
+      "a Switch",
+      `<label class="flex"><span>Weekly news</span><input type="checkbox" role="switch"></label>`,
+      instance("Switch", { label: "Weekly news" }),
+    ],
+    [
+      "an Input",
+      `<label>Email <input type="email"></label>`,
+      instance("Input", { label: "Email", type: "email" }),
+    ],
+    [
+      "a Textarea, none of its text in the label",
+      "<label>Note <textarea>Hello</textarea></label>",
+      instance("Textarea", { label: "Note", value: "Hello" }),
+    ],
+    [
+      "a Select, none of its options in the label",
+      "<label>Plan <select><option>Pro</option></select></label>",
+      instance("Select", { items: ["Pro"], label: "Plan", value: "Pro" }),
+    ],
+  ])("around %s and its words is that one with its label", (_, html, node) => {
+    expect(layer(html)).toEqual(node);
+    expect(warned(html)).toEqual({});
+  });
+
+  it.each([
+    [
+      "in a line as they are read",
+      `<label class="mt-4"><input type="checkbox"> I accept the <a href="/terms">terms</a></label>`,
+      { crossAlign: "center", gap: "0.5rem", margin: { top: "$spacing-4" } },
+    ],
+    [
+      "as the label lays them out",
+      `<label class="flex gap-4"><input type="checkbox"><span>I accept the <a href="/terms">terms</a></span></label>`,
+      { gap: "$spacing-4" },
+    ],
+  ])(
+    "around a checkbox and words with a link keeps the link, the two %s",
+    (_, html, laid) => {
+      expect(layer(html)).toMatchObject({
+        ...laid,
+        children: [
+          { component: "Checkbox", props: {} },
+          {
+            runs: [
+              { text: "I accept the " },
+              { link: "/terms", text: "terms" },
+            ],
+            text: "I accept the terms",
+            type: "text",
+          },
+        ],
+        type: "row",
+      });
+      expect(warned(html)).toEqual({});
+    }
+  );
+
+  it("around a field and words with a link is that field with its label, and says the link is lost", () => {
+    const html = `<label>Password (<a href="/reset">forgot it?</a>) <input type="password"></label>`;
+    expect(layer(html)).toEqual(
+      instance("PasswordInput", { label: "Password (forgot it?)" })
+    );
+    expect(warned(html)).toEqual({ link: 1 });
+  });
+
+  it("around a checkbox and words on two lines keeps the lines, beside the box", () => {
+    const html =
+      "<label><input type='checkbox'> Weekly news<br>Every Monday</label>";
+    expect(layer(html)).toMatchObject({
+      children: [
+        { component: "Checkbox", props: {} },
+        { text: "Weekly news\nEvery Monday", type: "text" },
+      ],
+      type: "row",
+    });
+    expect(warned(html)).toEqual({});
+  });
+
+  it("around a checkbox is not as wide as its box, which leaves its words no room", () => {
+    const html = `<label class="mt-4"><input type="checkbox" class="h-4 w-4"> Weekly news</label>`;
+    expect(layer(html)).toEqual(
+      instance(
+        "Checkbox",
+        { label: "Weekly news" },
+        { margin: { top: "$spacing-4" } }
+      )
+    );
+    expect(warned(html)).toEqual({ controlLook: 1 });
+  });
+
+  it("says an underline of its control's words is not carried", () => {
+    const html = `<label><input type="checkbox"> <u>Remember</u> me</label>`;
+    expect(layer(html)).toEqual(instance("Checkbox", { label: "Remember me" }));
+    expect(warned(html)).toEqual({ inline: 1 });
+  });
+
+  it("around a checkbox and two lines of words is a box of them", () => {
+    const html = `<label class="flex"><input type="checkbox"><div><p>Weekly news</p><p>Every Monday</p></div></label>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        { component: "Checkbox", props: {} },
+        { children: [{ text: "Weekly news" }, { text: "Every Monday" }] },
+      ],
+    });
   });
 
   it.each([
@@ -1376,6 +1804,190 @@ describe("a label", () => {
   });
 });
 
+describe("the radios of one question", () => {
+  const option = (words: string, rest = "", name = "plan") =>
+    `<label><input type="radio" name="${name}" ${rest}> ${words}</label>`;
+  const TWO = `${option("Starter")}${option("Pro", "checked")}`;
+  const PLAN = { items: ["Starter", "Pro"], name: "plan", value: "Pro" };
+
+  it.each([
+    [
+      "labels around them",
+      `<div class="mt-4 w-64">${TWO}</div>`,
+      instance("RadioGroup", PLAN, {
+        margin: { top: "$spacing-4" },
+        width: 256,
+      }),
+    ],
+    [
+      "labels beside them",
+      `<div><p><input type="radio" id="a" name="plan" value="1"><label for="a">Starter</label></p><p><input type="radio" id="b" name="plan" value="2" checked><label for="b">Pro</label></p></div>`,
+      instance("RadioGroup", PLAN),
+    ],
+    [
+      "none chosen",
+      `<div>${option("Starter")}${option("Pro")}</div>`,
+      instance("RadioGroup", { items: ["Starter", "Pro"], name: "plan" }),
+    ],
+    [
+      "a row",
+      `<div class="flex">${TWO}</div>`,
+      instance("RadioGroup", { ...PLAN, orientation: "horizontal" }),
+    ],
+    [
+      "a flex column",
+      `<div class="flex flex-col">${TWO}</div>`,
+      instance("RadioGroup", PLAN),
+    ],
+    [
+      "a legend",
+      `<fieldset><legend>Your plan</legend>${TWO}</fieldset>`,
+      instance("RadioGroup", { ...PLAN, label: "Your plan" }),
+    ],
+    [
+      "a legend over a row",
+      `<fieldset disabled><legend>Your plan</legend><div class="flex">${TWO}</div></fieldset>`,
+      instance("RadioGroup", {
+        ...PLAN,
+        disabled: true,
+        label: "Your plan",
+        orientation: "horizontal",
+      }),
+    ],
+    [
+      "a legend for screen readers alone",
+      `<fieldset><legend class="sr-only">Your plan</legend>${TWO}</fieldset>`,
+      instance("RadioGroup", PLAN, { name: "Your plan" }),
+    ],
+    [
+      "a name for screen readers alone",
+      `<div role="radiogroup" aria-label="Your plan">${TWO}</div>`,
+      instance("RadioGroup", PLAN, { name: "Your plan" }),
+    ],
+    [
+      "an error",
+      `<div role="radiogroup" aria-invalid="true">${TWO}</div>`,
+      instance("RadioGroup", { ...PLAN, invalid: true }),
+    ],
+    [
+      "every one disabled",
+      `<div>${option("Starter", "disabled")}${option("Pro", "checked disabled")}</div>`,
+      instance("RadioGroup", { ...PLAN, disabled: true }),
+    ],
+  ])("with %s are one RadioGroup", (_, html, expected) => {
+    expect(layer(html)).toEqual(expected);
+    expect(warned(html)).toEqual({});
+  });
+
+  it("keep the box around the one that holds them, with what is beside it", () => {
+    expect(
+      layer(`<form class="p-6"><h2>Plan</h2><div>${TWO}</div></form>`)
+    ).toMatchObject({
+      children: [{ text: "Plan" }, { component: "RadioGroup", props: PLAN }],
+      type: "column",
+    });
+  });
+
+  it("are a RadioGroup each where a fieldset holds two questions, its legend a text", () => {
+    const html = `<fieldset><legend>Your plan</legend><div>${TWO}</div><div>${option("Monthly", "", "paid")}${option("Yearly", "", "paid")}</div></fieldset>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        { text: "Your plan" },
+        { component: "RadioGroup", props: PLAN },
+        {
+          component: "RadioGroup",
+          props: { items: ["Monthly", "Yearly"], name: "paid" },
+        },
+      ],
+    });
+    expect(warned(html)).toEqual({});
+  });
+
+  it.each([
+    [
+      "their own look",
+      `<div class="border"><label class="border">${option("Starter").slice(7)}${option("Pro")}</div>`,
+      { controlLook: 1 },
+    ],
+    [
+      "formatted words",
+      `<div>${option("<b>Starter</b>")}${option("Pro")}</div>`,
+      { inline: 1 },
+    ],
+    ["a grid", `<div class="grid">${TWO}</div>`, { grid: 1 }],
+    [
+      "one of them disabled",
+      `<div>${option("Starter")}${option("Pro", "disabled")}</div>`,
+      { itemDetail: 1 },
+    ],
+  ])("say of %s that it is not carried", (_, html, expected) => {
+    expect(layer(html)).toMatchObject({ component: "RadioGroup" });
+    expect(warned(html)).toEqual(expected);
+  });
+
+  it.each([
+    [
+      "names that differ",
+      `<div>${option("Starter", "", "a")}${option("Pro", "", "b")}</div>`,
+    ],
+    [
+      "no name",
+      `<div>${option("Starter", "", "")}${option("Pro", "", "")}</div>`,
+    ],
+    [
+      "a hint among them",
+      `<div>${option("Starter")}<p>For one</p>${option("Pro")}</div>`,
+    ],
+    ["words twice", `<div>${option("Pro")}${option("Pro")}</div>`],
+    [
+      "two lines in one",
+      `<div>${option("Starter")}${option("<p>Pro</p><p>CHF 20</p>")}</div>`,
+    ],
+    [
+      "a link in one",
+      `<div>${option("Starter")}${option('Pro <a href="/pro">more</a>')}</div>`,
+    ],
+    [
+      "a field in one",
+      `<div>${option("Starter")}${option("Other <input type='week'>")}</div>`,
+      3,
+    ],
+    [
+      "a picture in one",
+      `<div>${option("Starter")}${option("Pro <svg></svg>")}</div>`,
+    ],
+    [
+      "a picture among them",
+      `<div>${option("Starter")}<svg></svg>${option("Pro")}</div>`,
+    ],
+    [
+      "a swatch in one",
+      `<div>${option("Starter")}${option('<span class="h-4 w-4 border"></span> Pro')}</div>`,
+    ],
+    [
+      "a drawn line among them",
+      `<div>${option("Starter")}<div class="border"></div>${option("Pro")}</div>`,
+    ],
+    [
+      "a line among them",
+      `<div>${option("Starter")}<hr>${option("Pro")}</div>`,
+    ],
+    [
+      "one without a label",
+      `<div>${option("Starter")}<input type="radio" name="plan"></div>`,
+    ],
+    [
+      "one elsewhere in their form",
+      `<form><h2>Plan</h2><div>${TWO}</div><section>${option("Team")}</section></form>`,
+      3,
+    ],
+  ])("with %s are no group: left out, and said", (_, html, form = 2) => {
+    const pasted = paste(html);
+    expect(JSON.stringify(pasted.nodes)).not.toContain("RadioGroup");
+    expect(warned(html).form).toBe(form);
+  });
+});
+
 describe("pasting what the project has no system component for", () => {
   /** The nodes and the warnings of markup pasted where the project has no `missing`. */
   const pasteWithout = (missing: string, html: string) => {
@@ -1390,6 +2002,28 @@ describe("pasting what the project has no system component for", () => {
     expect(
       pasteWithout("Slider", `<input type="range"><input type="number">`)
     ).toEqual({ drawn: ["NumberInput"], warned: ["form"] });
+  });
+
+  it.each([
+    ["Input", "<input>"],
+    ["Textarea", "<textarea></textarea>"],
+    ["Checkbox", `<input type="checkbox">`],
+    ["Switch", `<input type="checkbox" role="switch">`],
+    ["Select", "<select><option>Pro</option></select>"],
+  ])("leaves out what would be its %s, and says so", (component, html) => {
+    expect(pasteWithout(component, html)).toEqual({
+      drawn: [],
+      warned: ["form"],
+    });
+  });
+
+  it("leaves out the radios of a question, and keeps their words", () => {
+    expect(
+      pasteWithout(
+        "RadioGroup",
+        `<label><input type="radio" name="a">One</label><label><input type="radio" name="a">Two</label>`
+      )
+    ).toEqual({ drawn: ["Label", "Label"], warned: ["form"] });
   });
 
   it("keeps the words of a label as a text", () => {

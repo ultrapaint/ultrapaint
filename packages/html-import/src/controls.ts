@@ -1,19 +1,44 @@
 /**
  * The form controls HTML names for a system component, each as that component and its props
- * (ADR 0010): what a control is and holds comes in, a password's value never does. A control with
+ * (ADR 0010): what a control is and holds comes in, a secret's value never does. A control with
  * no row here is left to the rules, which leave it out and say so. Pure, and reads the DOM it is
  * given.
  */
 import {
-  type Control,
   collapsed,
   control,
+  type Named,
   type Props,
+  tagOf,
   written,
 } from "./markup.ts";
 
-/** The inputs a list of suggestions belongs to: those that take words. */
-const TYPED = new Set(["", "email", "search", "tel", "text", "url"]);
+/** The types of an input for words that say more of it than text does. */
+const WORDED = new Set(["email", "search", "tel", "url"]);
+/**
+ * The types of an input no component says whole, that is pressed or never shown, or that
+ * `radios.ts` reads; any other word is text.
+ */
+const NOT_WORDS = new Set([
+  "button",
+  "datetime-local",
+  "hidden",
+  "image",
+  "month",
+  "radio",
+  "reset",
+  "submit",
+  "week",
+]);
+/** What a field for words asks a browser to fill in with a secret. */
+const SECRETS = new Set([
+  "cc-csc",
+  "cc-number",
+  "current-password",
+  "new-password",
+  "one-time-code",
+]);
+const SPACES_RE = /\s+/;
 /** What a browser shows of a colour input that says no colour. */
 const NO_COLOR = "#000000";
 /** The steps a range of any value is given, so that a person can set about any. */
@@ -24,6 +49,9 @@ const PRECISION = 12;
 const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const TIME_RE = /^((?:[01]\d|2[0-3]):[0-5]\d)(:[0-5]\d)?(?:\.\d{1,3})?$/;
 const SECONDS_OF_A_MINUTE = 60;
+
+/** A component, what a control sets of it, and what of the control it has no place for. */
+type Row = readonly [component: string, props: Props, left?: Named["left"]];
 
 const flag = (element: Element, name: string): true | undefined =>
   element.hasAttribute(name) || undefined;
@@ -39,27 +67,42 @@ const numberIn = (element: Element, name: string): number | undefined => {
 };
 
 /** Whether a control or an option is disabled: itself, or with the group it is in. */
-const isDisabled = (element: Element, group: "fieldset" | "optgroup") =>
+export const isDisabled = (element: Element, group: "fieldset" | "optgroup") =>
   element.hasAttribute("disabled") ||
   element.closest(`${group}[disabled]`) !== null;
+
+/** Whether a control is kept from screen readers, as the mirror of one that is drawn is. */
+export const isUnread = (element: Element) =>
+  element.getAttribute("aria-hidden") === "true";
 
 const stepIn = (element: Element): number | undefined => {
   const step = numberIn(element, "step");
   return step !== undefined && step > 0 ? step : undefined;
 };
 
+/** Whether what a field for words holds may be a secret, which stays out of the design. */
+const isSecret = (field: Element): boolean =>
+  written(field, "autocomplete")
+    ?.toLowerCase()
+    .split(SPACES_RE)
+    .some((word) => SECRETS.has(word)) ?? false;
+
 /** What an option shows: its label, else its words. */
 const shownBy = (option: Element) =>
   written(option, "label") ?? collapsed(option.textContent);
 
-/** The words of a list's options, each once, the disabled and the empty left out. */
+const isOff = (option: Element) => isDisabled(option, "optgroup");
+
+/** The words of a list's options, each once, the empty and those that cannot be chosen left out. */
 const wordsOf = (
   options: Iterable<Element>,
-  read: (option: Element) => string
+  read: (option: Element) => string = shownBy,
+  /** The one a browser shows, which stays whether it can be chosen or not. */
+  chosen?: Element
 ): string[] => [
   ...new Set(
     [...options]
-      .filter((option) => !isDisabled(option, "optgroup"))
+      .filter((option) => option === chosen || !isOff(option))
       .map(read)
       .filter((words) => words !== "")
   ),
@@ -135,9 +178,12 @@ const showsSeconds = (input: Element) =>
   (stepIn(input) ?? 0) % SECONDS_OF_A_MINUTE !== 0 ||
   undefined;
 
-const INPUTS: Readonly<
-  Record<string, (input: Element) => readonly [component: string, props: Props]>
-> = {
+const INPUTS: Readonly<Record<string, (input: Element) => Row>> = {
+  // Its role says it is a switch: a class that is called one is only a name.
+  checkbox: (input) => [
+    written(input, "role")?.toLowerCase() === "switch" ? "Switch" : "Checkbox",
+    { checked: flag(input, "checked"), name: written(input, "name") },
+  ],
   color: (input) => [
     "ColorPicker",
     {
@@ -195,6 +241,8 @@ const INPUTS: Readonly<
 
 /** What shows a value and is never used: it has no state. */
 const MEASURES = new Set(["Meter", "Progress"]);
+/** What a page may hold as a mirror, for its form to send, of a control it draws itself. */
+const MIRRORED = new Set(["Checkbox", "Input", "Select", "Switch", "Textarea"]);
 /** The components without an invalid state. */
 const NEVER_INVALID = new Set([...MEASURES, "Listbox", "Slider"]);
 /** What a meter's value means, by how many of its ranges are between it and the best one. */
@@ -203,7 +251,7 @@ const JUDGED = ["success", "warning", "destructive"] as const;
 const within = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-const progressOf = (progress: Element) => {
+const progressOf = (progress: Element): Row => {
   const asked = numberIn(progress, "max") ?? 1;
   const max = asked > 0 ? asked : 1;
   return [
@@ -215,7 +263,7 @@ const progressOf = (progress: Element) => {
 };
 
 /** A meter, what its value means read as a browser colours it; one with a single range means nothing. */
-const meterOf = (meter: Element) => {
+const meterOf = (meter: Element): Row => {
   const min = numberIn(meter, "min") ?? 0;
   const max = Math.max(min, numberIn(meter, "max") ?? 1);
   const value = within(numberIn(meter, "value") ?? 0, min, max);
@@ -236,62 +284,138 @@ const meterOf = (meter: Element) => {
   return ["Meter", { max, min: min || undefined, value, variant }] as const;
 };
 
-const inputOf = (input: Element) => {
+const inputOf = (input: Element): Row | undefined => {
   const type = written(input, "type")?.toLowerCase() ?? "";
   if (Object.hasOwn(INPUTS, type)) {
     return INPUTS[type]?.(input);
   }
-  const items = TYPED.has(type) ? suggestionsOf(input) : undefined;
-  return (
-    items &&
-    ([
-      "Autocomplete",
-      {
-        items,
-        placeholder: written(input, "placeholder"),
-        value: written(input, "value"),
-      },
-    ] as const)
-  );
+  if (NOT_WORDS.has(type)) {
+    return;
+  }
+  const typed = {
+    placeholder: written(input, "placeholder"),
+    value: isSecret(input) ? undefined : written(input, "value"),
+  };
+  const items = suggestionsOf(input);
+  return items
+    ? ["Autocomplete", { items, ...typed }]
+    : [
+        "Input",
+        {
+          name: written(input, "name"),
+          ...typed,
+          type: WORDED.has(type) ? type : undefined,
+        },
+      ];
 };
 
-const listboxOf = (select: Element) => {
-  const chosen = wordsOf(select.querySelectorAll("option[selected]"), shownBy);
+const textareaOf = (textarea: Element): Row => {
+  const rows = numberIn(textarea, "rows") ?? 0;
+  return [
+    "Textarea",
+    {
+      name: written(textarea, "name"),
+      placeholder: written(textarea, "placeholder"),
+      rows: rows > 0 ? rows : undefined,
+      value: isSecret(textarea)
+        ? undefined
+        : textarea.textContent?.trim() || undefined,
+    },
+  ];
+};
+
+/** What a list of options has no place for: its groups' names, and the options that cannot be chosen. */
+const leftOfList = (select: Element, options: readonly Element[]) => ({
+  option:
+    [...select.querySelectorAll("optgroup")].filter((group) =>
+      written(group, "label")
+    ).length +
+    options.filter((option) => isOff(option) && shownBy(option) !== "").length,
+});
+
+const listboxOf = (select: Element): Row => {
+  const options = [...select.querySelectorAll("option")];
+  const chosen = wordsOf(select.querySelectorAll("option[selected]"));
   return [
     "Listbox",
     {
-      items: wordsOf(select.querySelectorAll("option"), shownBy),
+      items: wordsOf(options),
       multiple: true,
       value: chosen.length > 0 ? chosen : undefined,
     },
-  ] as const;
+    leftOfList(select, options),
+  ];
+};
+
+/**
+ * A select, its value what a browser shows of it: the last option chosen, else the first that can
+ * be. Its first option is its placeholder when it has no value, or is shown and cannot be chosen.
+ */
+const selectOf = (select: Element): Row => {
+  const options = [...select.querySelectorAll("option")];
+  const isHidden = (option: Element) => option.hasAttribute("hidden");
+  const chosen =
+    options.findLast((option) => option.hasAttribute("selected")) ??
+    options.find((option) => !isOff(option));
+  const [first] = options;
+  const asks =
+    first?.parentElement === select &&
+    ((first.getAttribute("value") ?? shownBy(first)) === "" ||
+      (first === chosen && (isOff(first) || isHidden(first))));
+  const asking = asks ? first : undefined;
+  const listed = options.filter(
+    (option) => option !== asking && (option === chosen || !isHidden(option))
+  );
+  const value = chosen && chosen !== asking ? shownBy(chosen) : "";
+  // Without a placeholder, the component would ask in words of its own.
+  const asked = asking ? shownBy(asking) : "";
+  return [
+    "Select",
+    {
+      items: wordsOf(listed, shownBy, chosen),
+      name: written(select, "name"),
+      placeholder: asking || value === "" ? asked : undefined,
+      value: value || undefined,
+    },
+    leftOfList(select, listed),
+  ];
+};
+
+const CONTROLS: Readonly<
+  Record<string, (element: Element) => Row | undefined>
+> = {
+  input: inputOf,
+  meter: meterOf,
+  progress: progressOf,
+  select: (select) =>
+    select.hasAttribute("multiple") ? listboxOf(select) : selectOf(select),
+  textarea: textareaOf,
 };
 
 /** The system component a control comes in as; null for one with no row here, or no control. */
-export const controlOf = (element: Element): Control | null => {
-  const tag = element.tagName.toLowerCase();
-  let found: readonly [string, Props] | undefined;
-  if (tag === "input") {
-    found = inputOf(element);
-  } else if (tag === "select" && element.hasAttribute("multiple")) {
-    found = listboxOf(element);
-  } else if (tag === "progress") {
-    found = progressOf(element);
-  } else if (tag === "meter") {
-    found = meterOf(element);
-  }
+export const controlOf = (element: Element): Named | null => {
+  const tag = tagOf(element);
+  const found = Object.hasOwn(CONTROLS, tag)
+    ? CONTROLS[tag]?.(element)
+    : undefined;
   if (!found) {
     return null;
   }
-  const [component, own] = found;
-  return control(component, {
-    ...own,
-    disabled:
-      (isDisabled(element, "fieldset") && !MEASURES.has(component)) ||
-      undefined,
-    invalid:
-      (element.getAttribute("aria-invalid") === "true" &&
-        !NEVER_INVALID.has(component)) ||
-      undefined,
-  });
+  const [component, own, left] = found;
+  if (MIRRORED.has(component) && isUnread(element)) {
+    return null;
+  }
+  return {
+    ...control(component, {
+      ...own,
+      disabled:
+        (isDisabled(element, "fieldset") && !MEASURES.has(component)) ||
+        undefined,
+      invalid:
+        (element.getAttribute("aria-invalid") === "true" &&
+          !NEVER_INVALID.has(component)) ||
+        undefined,
+    }),
+    left,
+  };
 };

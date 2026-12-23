@@ -3,12 +3,12 @@
  * flex container becomes a row or a column, another block holding elements a column (a group
  * placing them at their left and top when they are all positioned absolutely, ADR 0009), an
  * element holding only words a text, an `img` an image, a control HTML names for a system component
- * that component (`controls`, `navigation`, `alert-dialog`,
- * `disclosure`) and a `label` its label or a Label. Each element's fields come from its
- * element style, its inline style over its classes as the style system's class reader reads them
- * (`element-style`), every value the design system has a token for written as that token
- * (`fields`). What the rules cannot carry is counted in the warnings. Pure and synchronous over
- * the `Document` it is given, the browser's `DOMParser`'s or happy-dom's.
+ * that component (`controls`, `radios`, `navigation`, `alert-dialog`, `disclosure`) and a `label`
+ * its label or a Label. Each element's fields come from its element style, its inline style over
+ * its classes as the style system's class reader reads them (`element-style`), every value the
+ * design system has a token for written as that token (`fields`). What the rules cannot carry is
+ * counted in the warnings. Pure and synchronous over the `Document` it is given, the browser's
+ * `DOMParser`'s or happy-dom's.
  */
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
@@ -37,8 +37,19 @@ import {
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields, URL_RE } from "./fields.ts";
-import type { Control, Drawn, Holder, Named } from "./markup.ts";
+import {
+  type Control,
+  type Drawn,
+  type Holder,
+  hiddenNameOf,
+  labelsOf,
+  type Named,
+  shownInside,
+  showsIn,
+  tagOf,
+} from "./markup.ts";
 import { navigationOf } from "./navigation.ts";
+import { radioGroupOf } from "./radios.ts";
 import { valuesOf } from "./values.ts";
 import { makeWarnings, type Warning, type WarningKind } from "./warnings.ts";
 
@@ -131,6 +142,7 @@ const DECORATION_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
   textDecorationStyle: ["solid"],
   textDecorationThickness: ["auto"],
 };
+const HIDDEN_FIELD = "input[type=hidden]";
 /** Shown to screen readers alone, as Tailwind's utility writes it. */
 const SCREEN_READER_ONLY = "sr-only";
 /** A class that shows on a wider page what is hidden on a narrow one. */
@@ -143,6 +155,9 @@ const PLACE_RE =
   /^(?:width|minWidth|maxWidth|margin(?:Top|Right|Bottom|Left)|alignSelf|flexGrow|opacity)$/;
 const WIDTH_RE = /[wW]idth$/;
 const FULL_WIDTH = "100%";
+/** The controls drawn in the line of their words, and the space between the two. */
+const IN_LINE = new Set(["Checkbox", "Switch"]);
+const LINE_GAP = "0.5rem";
 /** The style of a control its component does not take: that is its look file's to say. */
 const LOOK_RE =
   /^(?:background|border|boxShadow|color$|font|height|letterSpacing|lineHeight|(?:min|max)Height|padding|textAlign)/;
@@ -179,6 +194,12 @@ interface Words {
   /** Its words with their links and underlines; null when none has either. */
   readonly runs: TextRun[] | null;
   readonly words: string;
+}
+
+/** A control, with the elements from it out to the one that holds it and shows nothing else. */
+interface LoneControl {
+  readonly control: Named;
+  readonly elements: readonly [Element, ...Element[]];
 }
 
 /** A character of the words, with the link and underline of the elements it is in. */
@@ -227,8 +248,6 @@ const compact = <T extends object>(value: T): T =>
 const pick = (own: ElementStyle, names: RegExp): ElementStyle =>
   Object.fromEntries(Object.entries(own).filter(([name]) => names.test(name)));
 
-const tagOf = (element: Element) => element.tagName.toLowerCase();
-
 const isElement = (node: ChildNode): node is Element =>
   node.nodeType === ELEMENT;
 
@@ -274,6 +293,8 @@ export const convertHtml = (
     if (
       taken.has(element) ||
       UNSHOWN.has(tagOf(element)) ||
+      // What it holds is for a form to send, and may be a secret: none of it comes in.
+      element.matches(HIDDEN_FIELD) ||
       element.hasAttribute("hidden") ||
       element.classList.contains(SCREEN_READER_ONLY)
     ) {
@@ -600,16 +621,23 @@ export const convertHtml = (
     return { ...fields.box(own, parent), ...imported.node };
   }
 
+  const warnOf = (left: Named["left"]) => {
+    for (const [kind, times] of Object.entries(left ?? {})) {
+      warn(kind as WarningKind, times);
+    }
+  };
+
   /**
-   * A control as the system component it is, where the control stands and `label` its label. Its
-   * own look is counted: the component is drawn in the design system's.
+   * A control as the system component it is, where the control stands: `label` its label, `name`
+   * what its layer is called. Its own look is counted: the component is drawn in the design
+   * system's.
    */
   const controlNode = (
     { component, props }: Control,
     place: ElementStyle,
     styled: readonly ElementStyle[],
     parent: Layout,
-    label?: string
+    { label, name }: { readonly label?: string; readonly name?: string } = {}
   ): InstanceNode => {
     if (styled.some((own) => Object.keys(own).some((n) => LOOK_RE.test(n)))) {
       warn("controlLook");
@@ -619,6 +647,7 @@ export const convertHtml = (
       component,
       from: SYSTEM_FROM,
       id: next(idPrefix("instance")),
+      ...(name !== undefined && { name }),
       props: label === undefined ? props : { label, ...props },
       type: "instance",
     };
@@ -636,12 +665,7 @@ export const convertHtml = (
    * The control an element is, or holds and shows nothing else, with the elements from it out to
    * that one; null for any other.
    */
-  const loneControl = (
-    node: ChildNode
-  ): {
-    readonly control: Control;
-    readonly elements: readonly [Element, ...Element[]];
-  } | null => {
+  const loneControl = (node: ChildNode): LoneControl | null => {
     if (!isElement(node)) {
       return null;
     }
@@ -698,12 +722,46 @@ export const convertHtml = (
     return widths;
   };
 
-  /** A `label` around one control and its words: that control, the words its label. */
+  /**
+   * The words of a label around a box as a text beside it, in the line they are read in; null for
+   * a label that lays its items out itself.
+   */
+  const besideItsWords = (
+    { control, elements }: LoneControl,
+    label: Words,
+    own: ElementStyle,
+    isFirst: boolean,
+    settings: ElementStyle,
+    parent: Layout
+  ): DesignNode | null => {
+    if (isFlex(own) || isGrid(own)) {
+      return null;
+    }
+    const both = [
+      controlNode(control, style(elements[0]), elements.map(style), "row"),
+      textNode(label, settings, {}, "p"),
+    ];
+    return {
+      ...fields.box(own, parent),
+      children: isFirst ? both : both.reverse(),
+      crossAlign: "center",
+      gap: LINE_GAP,
+      id: next(idPrefix("row")),
+      type: "row",
+    };
+  };
+
+  /**
+   * A `label` around one control and its words: that control, the words its label. A box's label
+   * keeps no link and no second line, so such words are a text beside it; any other control's
+   * loses its links, and says so.
+   */
   const labelledControl = (
     element: Element,
     own: ElementStyle,
     inside: readonly ChildNode[],
     at: number,
+    settings: ElementStyle,
     parent: Layout
   ): DesignNode | null => {
     const lone = inside[at] && loneControl(inside[at]);
@@ -714,15 +772,25 @@ export const convertHtml = (
       return null;
     }
     const label = wordsWithout(element, (node) => node === inside[at]);
-    if (label.flattened) {
+    const links = (label.runs ?? []).filter((run) => run.link).length;
+    const isInLine = IN_LINE.has(lone.control.component);
+    if (isInLine && (links > 0 || label.words.includes("\n"))) {
+      return besideItsWords(lone, label, own, at === 0, settings, parent);
+    }
+    warn("link", links);
+    if (label.flattened || label.runs?.some((run) => run.underline)) {
       warn("inline");
     }
+    warnOf(lone.control.left);
     return controlNode(
       lone.control,
-      { ...widthsOf(lone.elements), ...own },
+      // The width of a box is not that of its line of words.
+      { ...(isInLine ? {} : widthsOf(lone.elements)), ...own },
       [own, ...lone.elements.map(style)],
       parent,
-      label.words || undefined
+      label.words
+        ? { label: label.words }
+        : { name: hiddenNameOf(lone.elements[0], drawn) }
     );
   };
 
@@ -782,19 +850,13 @@ export const convertHtml = (
     const at = inside.findIndex((node) => loneControl(node) !== null);
     return at === -1
       ? labelOfWords(element, own, inside, settings, parent)
-      : labelledControl(element, own, inside, at, parent);
+      : labelledControl(element, own, inside, at, settings, parent);
   };
 
   const withInside = (element: Element) => [
     element,
     ...element.querySelectorAll("*"),
   ];
-
-  const warnOf = (left: Named["left"]) => {
-    for (const [kind, times] of Object.entries(left ?? {})) {
-      warn(kind as WarningKind, times);
-    }
-  };
 
   /** What is left of what a component stands for, as its children, laid out as a column. */
   const heldIn = (
@@ -878,7 +940,18 @@ export const convertHtml = (
   ): DesignNode | null => {
     const control = controlAt(element);
     if (control) {
-      return controlNode(control, own, [own], parent);
+      warnOf(control.left);
+      return controlNode(control, own, [own], parent, {
+        name: hiddenNameOf(element, drawn),
+      });
+    }
+    const radios = had(radioGroupOf(element, drawn));
+    if (radios) {
+      warnOf(radios.left);
+      const styled = shownInside(element, drawn).map(style);
+      return controlNode(radios, own, styled, parent, {
+        name: radios.layerName,
+      });
     }
     const disclosure = had(
       disclosureOf(element, parent === "column" && has("Accordion"), drawn)
@@ -967,6 +1040,17 @@ export const convertHtml = (
     return node && { absolute: isAbsolute(own), node, own };
   }
 
+  /**
+   * Whether a control is hidden for what is drawn in its place: it is there for screen readers, or
+   * its label is shown.
+   */
+  const isStoodInFor = (field: Element): boolean =>
+    !(shown(field) || field.matches(HIDDEN_FIELD)) &&
+    (field.parentElement === null ||
+      showsIn(field.parentElement, body, drawn)) &&
+    (field.classList.contains(SCREEN_READER_ONLY) ||
+      labelsOf(field).some((label) => showsIn(label, body, drawn)));
+
   // The body is an element as any other: hidden, it shows nothing; its text settings are its
   // children's to inherit.
   const { body } = document;
@@ -975,5 +1059,10 @@ export const convertHtml = (
         (c) => c.node
       )
     : [];
+  warn(
+    "form",
+    [...body.querySelectorAll("input, select, textarea")].filter(isStoodInFor)
+      .length
+  );
   return { nodes: layers, warnings: list() };
 };

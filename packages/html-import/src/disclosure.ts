@@ -13,7 +13,9 @@ import {
   HELD,
   type Holder,
   isElement,
+  linesOf,
   PRESSED,
+  shownNodes,
 } from "./markup.ts";
 
 const DETAILS = "details";
@@ -27,13 +29,6 @@ const MARK_RE = /^[^\p{L}\p{N}\p{Emoji_Presentation}]\uFE0F?$/u;
 
 const isDetails = (element: Element | null | undefined): element is Element =>
   element?.tagName.toLowerCase() === DETAILS;
-
-const shownNodes = (element: Element, drawn: Drawn): ChildNode[] =>
-  [...element.childNodes].filter((node) =>
-    isElement(node) ? drawn.shown(node) : node.nodeType === element.TEXT_NODE
-  );
-
-const isSvg = (element: Element) => element.tagName.toLowerCase() === "svg";
 
 /** Whether a picture in a summary comes before its words: an icon, not the arrow at its end. */
 const isIcon = (svg: Element, summary: Element) => {
@@ -49,44 +44,6 @@ const isIcon = (svg: Element, summary: Element) => {
     }
   }
   return false;
-};
-
-/** The lines of words nodes show, a `<br>` the end of one, a drawing left out. */
-const linesOf = (
-  nodes: readonly ChildNode[],
-  apart: boolean,
-  drawn: Drawn
-): string[] => {
-  const lines: string[] = [];
-  let line = "";
-  const end = () => {
-    lines.push(collapsed(line));
-    line = "";
-  };
-  const read = (node: ChildNode, isApart: boolean) => {
-    const breaks = isApart || !drawn.flows(node);
-    if (breaks) {
-      end();
-    }
-    if (!isElement(node)) {
-      line += node.textContent ?? "";
-    } else if (node.tagName.toLowerCase() === "br") {
-      end();
-    } else if (!isSvg(node)) {
-      const isApartInside = drawn.apart(node);
-      for (const child of shownNodes(node, drawn)) {
-        read(child, isApartInside);
-      }
-    }
-    if (breaks) {
-      end();
-    }
-  };
-  for (const node of nodes) {
-    read(node, apart);
-  }
-  end();
-  return lines.filter((words) => words !== "");
 };
 
 interface Section {

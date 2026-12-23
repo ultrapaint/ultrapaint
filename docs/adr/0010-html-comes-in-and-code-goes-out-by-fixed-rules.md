@@ -24,7 +24,7 @@ JSX makes no layers (`isJsx`): its expressions and components would need rules o
 ## What HTML names comes in as its system component
 
 Where an element says which control it is, and so how it behaves, it becomes that system component
-(ADR 0015): a form control or a measure (`controls.ts`), a menu or a bar (`navigation.ts`), an alert
+(ADR 0015): a form control or a measure (`controls.ts`, `radios.ts`), a menu or a bar (`navigation.ts`), an alert
 dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 
 | Markup | System component |
@@ -36,7 +36,12 @@ dialog (`alert-dialog.ts`), a section that opens and closes (`disclosure.ts`).
 | `<input type="color">` | ColorPicker, a `<datalist>` its swatches |
 | `<input type="date">` | DatePicker, with its `name` |
 | `<input type="time">` | TimeInput, with its `name`, its seconds shown where a browser shows them |
+| `<input>` for text, an email, a search, a phone number or a web address, or of a type HTML does not know | Input, with its `name` |
 | an input for words with a `<datalist>` | Autocomplete |
+| `<textarea>` | Textarea, with its `name` |
+| `<input type="checkbox">` | Checkbox, with its `name`; Switch where its `role` is `switch` |
+| the radios of one question, with their labels | one RadioGroup, with their `name` |
+| `<select>` | Select, with its `name`, a first option that only asks for a choice its placeholder |
 | `<select multiple>` | Listbox |
 | `<progress>` | Progress, indeterminate without a value |
 | `<meter>` | Meter, its variant what `low`, `high` and `optimum` make of its value |
@@ -54,11 +59,35 @@ alert dialog, open over its frame, has none. Its
 own look (border, padding, height, type) is left out and warned, since a control is drawn by its
 component's file, as every other of its kind. So are, of a menu's or a bar's item, its icon, a
 second line, where it goes when its component's items go nowhere, and that it is pressed, ticked or
-disabled. A list of pages that marks none is put on its first, and warned. A control with no row here is left out and warned. A
+disabled; that one radio of a group is disabled; and, of a list of options, the names of its groups
+and the options that cannot be chosen. A list of pages that marks none is put on its first, and warned. A control with no row here is left out and warned. A
 `button` never becomes the system component Button: markup calls anything pressed a button, a card
 or an icon, so it stays the boxes it is drawn with. Where an app component of the project has the
 system component's name, the markup is handled as if it had no row here: the editor answers so
 from the project's catalogue (`has`).
+
+A value that may be a secret never comes into a design, which is a file of the repository: a
+password's; that of a field whose `autocomplete` asks for a password, a one-time code or a card's
+number or code; and a hidden field, which makes no layer and no warning, since a page shows none.
+
+Radios are one RadioGroup when they share a `name` and one element holds them and their labels, a
+line of words each, and nothing else. A `<fieldset>` holding only them gives its `<legend>` as the
+group's label. A picture or a colour's swatch in one is more than its words. Any other radio is left
+out and warned, its words kept as its Label.
+
+A select's value is what a browser shows of it: the last option marked selected, else the first that
+can be chosen. Its first option is its placeholder when its value is empty, or when it is the one
+shown and is disabled or hidden.
+
+A control hidden for what the page draws in its place, and one kept from screen readers
+(`aria-hidden`), which mirrors a drawn one for the form to send, are left out and warned: the page
+shows its drawing, which stays the boxes it is.
+
+A name written for screen readers alone (`aria-label`, a hidden label) names the control's layer:
+its component would show a `label` as words the page does not have. No label of a component keeps a
+link: around a checkbox or a switch, a label with one, or with a second line, is a row of the
+control and its words; around any other control its words are the label, and the link lost is
+warned.
 
 A menu or a bar holding more than its component's items can say stays its boxes too, so that no
 words, picture or field are lost: a menu in a menu, a panel with a heading, a line beside the pages,
