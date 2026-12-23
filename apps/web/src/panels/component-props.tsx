@@ -274,22 +274,34 @@ const labelsOf = (value: JsonValue): string[] | null => {
 
 /**
  * The list the typed labels make: a label that was there keeps the link and the keys its item had,
- * and so does one typed over another, the list as long as it was.
+ * the one in its own place first where two items have it, and so does one typed over another, the
+ * list as long as it was.
  */
 const relabelled = (
   typed: readonly string[],
   value: JsonValue
 ): JsonValue[] => {
   const items = Array.isArray(value) ? value : [];
-  const left = items.filter((item) => !typed.includes(labelOf(item) ?? ""));
-  const kept = items.filter((item) => !left.includes(item));
-  return typed.map((label, at) => {
-    const same = kept.findIndex((item) => labelOf(item) === label);
-    if (same >= 0) {
-      return kept.splice(same, 1)[0] ?? label;
+  const labels = items.map(labelOf);
+  const left = new Set(items.keys());
+  const from = typed.map((label, at) =>
+    labels[at] === label && left.delete(at) ? at : -1
+  );
+  for (const [at, label] of typed.entries()) {
+    const same = [...left].find((i) => labels[i] === label);
+    if (from[at] === -1 && same !== undefined) {
+      left.delete(same);
+      from[at] = same;
     }
-    const over = typed.length === items.length ? items[at] : undefined;
-    return typeof over === "object" && over !== null && left.includes(over)
+  }
+  return typed.map((label, at) => {
+    const same = items[from[at] ?? -1];
+    if (same !== undefined) {
+      return same;
+    }
+    const over =
+      typed.length === items.length && left.has(at) ? items[at] : undefined;
+    return typeof over === "object" && over !== null
       ? { ...over, label }
       : label;
   });

@@ -140,6 +140,33 @@ describe("a list prop in the inspector (UP-250)", () => {
     expect(set).toEqual([["items", ["Placed", sent]]]);
   });
 
+  it.each([
+    {
+      does: "one renamed as a later one",
+      items: ["Sent", "Sent"],
+      typing: "Sent, Sent",
+      was: ["Ordered", "Sent"],
+    },
+    {
+      does: "the first of two of a title renamed",
+      items: ["Queued", "Checked", "Deployed"],
+      typing: "Queued, Checked, Deployed",
+      was: ["Deployed", "Checked", "Deployed"],
+    },
+    {
+      does: "the second of two of a title renamed",
+      items: ["Deployed", "Checked"],
+      typing: "Deployed, Checked",
+      was: ["Deployed", "Deployed"],
+    },
+  ])("keeps each event's own time through $does", ({ items, typing, was }) => {
+    const timed = (labels: string[]) =>
+      labels.map((label, at) => ({ label, time: `Day ${at}` }));
+    show(placed("Timeline", { items: timed(was) }));
+    typeAndLeave(field("items") as HTMLInputElement, typing);
+    expect(set).toEqual([["items", timed(items)]]);
+  });
+
   it("is shown as it is while an item has a picture, which a label cannot say", () => {
     show(
       placed("Select", {
