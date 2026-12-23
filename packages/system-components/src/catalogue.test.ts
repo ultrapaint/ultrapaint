@@ -123,6 +123,10 @@ describe("the catalogue", () => {
     { file: "pagination", name: "Pagination", props: { page: 3 } },
     { file: "stepper", name: "Stepper", props: { linear: true } },
     { file: "toolbar", name: "Toolbar", props: { orientation: "vertical" } },
+    { file: "accordion", name: "Accordion", props: { multiple: true } },
+    { file: "collapsible", name: "Collapsible", props: { open: true } },
+    { file: "progress", name: "Progress", props: { indeterminate: true } },
+    { file: "meter", name: "Meter", props: { variant: "success" } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

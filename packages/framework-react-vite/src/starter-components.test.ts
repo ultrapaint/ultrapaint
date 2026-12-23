@@ -188,6 +188,9 @@ const PRESSED: readonly {
 
 /** What a component is drawn with where a label, two items and one of them picked draw too little. */
 const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
+  Accordion: {
+    items: [{ description: "Description", label: "One" }, "Two"],
+  },
   Checkbox: { checked: true },
   Command: { items: COMMANDS },
   Field: {
@@ -197,8 +200,10 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
     required: true,
   },
   Label: { required: true },
+  Meter: { showValue: true, value: 40 },
   OTPInput: { grouped: true },
   Pagination: { page: 5, pageCount: 10 },
+  Progress: { showValue: true, value: 40 },
   Rating: { value: 3 },
   Slider: { showValue: true, value: 40 },
   Stepper: { items: [{ description: "Description", label: "One" }, "Two"] },
@@ -213,8 +218,11 @@ const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
 };
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
+  "accordion-body",
+  "accordion-header",
   "autocomplete-item-text",
   "autocomplete-list",
+  "collapsible-body",
   "color-picker-hidden-input",
   "combobox-item-text",
   "combobox-list",
@@ -314,6 +322,35 @@ describe("the starter's components", () => {
       expect(document.activeElement).toBe(part(focused ?? pressed));
     }
   );
+
+  it("Accordion opens a section by a press on its title, one at a time, and says which", async () => {
+    const onValueChange = vi.fn<(value: string[]) => void>();
+    await draw("Accordion", {
+      items: ["One", "Two"],
+      onValueChange,
+      value: ["One"],
+    });
+    const open = () =>
+      [...document.querySelectorAll('[data-slot="accordion-trigger"]')].flatMap(
+        (el) =>
+          el.getAttribute("aria-expanded") === "true" ? [el.textContent] : []
+      );
+    expect(open()).toEqual(["One"]);
+    await press(
+      document.querySelectorAll('[data-slot="accordion-trigger"]')[1] ?? null
+    );
+    expect(open()).toEqual(["Two"]);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(["Two"]);
+  });
+
+  it("Collapsible shows its children by a press on its label, and hides them by another", async () => {
+    await draw("Collapsible", { label: "Label" });
+    expect(part("collapsible-panel")).toBeNull();
+    await press(part("collapsible-trigger"));
+    expect(part("collapsible-panel")?.textContent).toBe("Content");
+    await press(part("collapsible-trigger"));
+    expect(part("collapsible-panel")).toBeNull();
+  });
 
   it("Tooltip opens when the focus reaches what it is on, and names it", async () => {
     await draw("Tooltip", { content: "Saves the file" }, () =>

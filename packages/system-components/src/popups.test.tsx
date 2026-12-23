@@ -63,7 +63,10 @@ const drawn = (name: string, props: Record<string, unknown> = {}) => {
 
 /** The parts ui-sdk needs that no look styles. */
 const UNSTYLED = new Set([
+  "accordion-body",
+  "accordion-header",
   "autocomplete-list",
+  "collapsible-body",
   "color-picker-hidden-input",
   "combobox-list",
   "command-group",

@@ -150,6 +150,32 @@ describe("restingMarkupOf", () => {
     ).toEqual([slot]);
   });
 
+  it.each<[string, string, Record<string, JsonValue>, boolean[]]>([
+    [
+      "every section of an Accordion, the closed ones hidden",
+      "Accordion",
+      { items: ["One", "Two", "Three"], value: ["Two"] },
+      [true, false, true],
+    ],
+    [
+      "what a closed Collapsible holds, hidden",
+      "Collapsible",
+      { label: "Label" },
+      [true],
+    ],
+    [
+      "what an open Collapsible holds",
+      "Collapsible",
+      { label: "Label", open: true },
+      [false],
+    ],
+  ])("keeps %s", (_, component, props, hidden) => {
+    const bodies = elementsOf(restingMarkupOf(component, props, [])).filter(
+      (e) => e.attributes["data-slot"]?.endsWith("-body")
+    );
+    expect(bodies.map((e) => "hidden" in e.attributes)).toEqual(hidden);
+  });
+
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
     for (const overlay of ["AlertDialog", "Dialog", "Drawer"]) {
       expect(

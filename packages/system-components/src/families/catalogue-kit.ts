@@ -28,6 +28,8 @@ export interface SystemComponentMeta {
   /** The props a new instance starts with. */
   readonly example: Readonly<Record<string, JsonValue>>;
   readonly name: string;
+  /** What it opens is part of the page, not a popup over it: at rest it is as open as its design says (ADR 0010). */
+  readonly opensInPlace?: true;
   /** Its parts are pointed at one by one, as a bar's buttons are: the pointer over one, or over the bar, lights no other. */
   readonly pointedByPart?: true;
   readonly props: readonly PropMeta[];

@@ -22,6 +22,7 @@ import { findNode } from "@ultrapaint/design-document/tree";
 import { BASICS } from "./families/basics/catalogue.ts";
 import { choice, type SystemComponentMeta } from "./families/catalogue-kit.ts";
 import { CHOICES } from "./families/choices/catalogue.ts";
+import { CONTENT } from "./families/content/catalogue.ts";
 import { FIELDS } from "./families/fields/catalogue.ts";
 import { MENUS } from "./families/menus/catalogue.ts";
 import { NAVIGATION } from "./families/navigation/catalogue.ts";
@@ -37,6 +38,7 @@ export const SYSTEM_COMPONENTS: readonly SystemComponentMeta[] = [
   ...CHOICES,
   ...PICKERS,
   ...NAVIGATION,
+  ...CONTENT,
   ...OVERLAYS,
   ...MENUS,
 ];
