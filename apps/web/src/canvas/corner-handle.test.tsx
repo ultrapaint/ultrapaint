@@ -265,6 +265,21 @@ describe("a corner's handle, by the keyboard (ADR 0024)", () => {
     ]);
   });
 
+  it("keeps the opposite edges of a frame between two pixels where they are drawn", async () => {
+    // Its right edge is at 1440.8 and its bottom one at 900.8.
+    const between = { height: 900.4, width: 1440.4, x: 0.4, y: 0.4 };
+    act(() =>
+      useEditor.setState({ frames: { [HOME]: { ...START, ...between } } })
+    );
+    act(() => selectPage(HOME));
+    focusHandle("Home", "top left");
+    down("ArrowLeft");
+    up("ArrowLeft");
+    expect(await layouts()).toEqual([
+      { height: 901, preset: "custom", width: 1442, x: -1, y: 0 },
+    ]);
+  });
+
   it("sizes an element of a page in one edit", () => {
     act(() => select({ frame: HOME, nodeId: "box" }));
     focusHandle("Home", "bottom right");
