@@ -161,6 +161,7 @@ const LINE_GAP = "0.5rem";
 /** The style of a control its component does not take: that is its look file's to say. */
 const LOOK_RE =
   /^(?:background|border|boxShadow|color$|font|height|letterSpacing|lineHeight|(?:min|max)Height|padding|textAlign)/;
+const LINE_RE = /^border(?!Radius)/;
 /** The style that draws a box as a line or a fill. */
 const PAINT_RE = /^(?:background|border(?!Radius))/;
 const FITS: readonly ImageFit[] = ["cover", "contain", "fill"];
@@ -282,7 +283,7 @@ export const convertHtml = (
   /** The controls the markup draws itself, each by the element that draws it. */
   const drawnControls = new Map<Element, DrawnControl>();
   /** What the markup draws for the radios it hides, and hides for those it draws. */
-  let drawnRadios: DrawnRadios = { drawings: new Map(), mirrors: new Map() };
+  let drawnRadios: DrawnRadios = { drawings: new Map(), twins: new Map() };
 
   const controlAt = (element: Element): Named | null =>
     had(controlOf(element)) ?? drawnControls.get(element) ?? null;
@@ -297,7 +298,7 @@ export const convertHtml = (
 
   /** What a component around it says for it, so that it is not drawn again among its children. */
   const taken = new WeakSet<Element>();
-  /** The controls hidden for one that is drawn, which comes in for them. */
+  /** The controls hidden for what is drawn, whether it comes in for them or stays its boxes. */
   const undrawn = new Set<Element>();
   /** Those whose component came in. */
   const cameIn = new Set<Element>();
@@ -319,7 +320,7 @@ export const convertHtml = (
     return own.display !== "none" && own.visibility !== "hidden";
   };
 
-  /** What the menus, the bars, the dialogs and the sections are told of an element's style. */
+  /** What the readers of the markup are told of an element's style. */
   const drawn: Drawn = {
     apart: (element) => isFlex(style(element)) || isGrid(style(element)),
     direction: (element) => {
@@ -337,6 +338,8 @@ export const convertHtml = (
       !(shown(element) || WIDER_RE.test(element.getAttribute("class") ?? "")),
     formats: (element) =>
       INLINE.has(tagOf(element)) && !PLAIN_INLINE.has(tagOf(element)),
+    lined: (element) =>
+      Object.keys(style(element)).some((name) => LINE_RE.test(name)),
     painted: (element) =>
       Object.keys(style(element)).some((name) => PAINT_RE.test(name)),
     pictured: (element) => URL_RE.test(String(style(element).background ?? "")),
@@ -345,7 +348,12 @@ export const convertHtml = (
       isFlex(style(element)) && style(element).flexDirection === "row-reverse",
     shown,
     size: (element) => {
-      const size = fields.drawnSize(style(element));
+      const own = style(element);
+      const around = element.parentElement;
+      const size = fields.drawnSize(
+        own,
+        around && isAbsolute(own) ? style(around) : undefined
+      );
       return size && size.width > 0 && size.height > 0 ? size : null;
     },
     unseen: (element) => {
@@ -1121,9 +1129,12 @@ export const convertHtml = (
     drawnRadios = found;
     // Only once all are found, for what is hidden under one is read to find it.
     for (const { stoodInFor } of found.controls.values()) {
-      for (const field of stoodInFor) {
-        undrawn.add(field);
+      for (const part of stoodInFor) {
+        undrawn.add(part);
       }
+    }
+    for (const field of found.leftOut) {
+      undrawn.add(field);
     }
   }
   const layers = shown(body)

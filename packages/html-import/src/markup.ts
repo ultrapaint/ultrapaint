@@ -28,6 +28,8 @@ export interface Drawn {
   readonly folded: (element: Element) => boolean;
   /** Whether it formats its words, which a prop's have no formatting. */
   readonly formats: (element: Element) => boolean;
+  /** Whether it has a line around it. */
+  readonly lined: (element: Element) => boolean;
   /** Whether it has a line or a fill of its own. */
   readonly painted: (element: Element) => boolean;
   /** Whether a picture is behind what it holds. */
@@ -51,7 +53,7 @@ export interface Named extends Control {
   readonly left?: Partial<Record<WarningKind, number>>;
   /** Whether it has a look of its own that no style says. */
   readonly looks?: boolean;
-  /** The controls the page hides for it, which come in as it. */
+  /** What the page has beside it that comes in as it: the control it hides for it, a tick over its box. */
   readonly stoodInFor?: readonly Element[];
 }
 
@@ -69,9 +71,11 @@ const SPACES_RE = /\s+/;
 export const LETTER_RE = /\p{L}/u;
 /** What is pressed: a link or a button. */
 export const PRESSED = "a, button, [role=button]";
-/** What no prop of a menu, a bar or a dialog can say. */
-export const HELD =
+/** What a browser draws itself: a field, a measure, a picture or a player. */
+export const NATIVE =
   "audio, canvas, embed, iframe, img, input:not([type=hidden]), meter, object, picture, progress, select, textarea, video";
+/** What no prop of a menu, a bar or a dialog can say. */
+export const HELD = `${NATIVE}, [role=checkbox], [role=radio], [role=switch]`;
 
 export const collapsed = (text: string | null) =>
   (text ?? "").replace(SPACE_RE, " ").trim();

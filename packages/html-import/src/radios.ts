@@ -4,7 +4,12 @@
  * given.
  */
 import { isDisabled, isUnread } from "./controls.ts";
-import { drawnWords, isDrawnOff, isDrawnOn } from "./drawn-controls.ts";
+import {
+  type DrawnControls,
+  isChosenByRole,
+  isOffByRole,
+  wordsByRole,
+} from "./drawn-controls.ts";
 import {
   collapsed,
   control,
@@ -15,6 +20,7 @@ import {
   holdsOnly,
   labelsOf,
   linesOf,
+  NATIVE,
   type Named,
   PRESSED,
   shownInside,
@@ -34,12 +40,7 @@ const isRadio = (element: Element) =>
   written(element, "type")?.toLowerCase() === "radio";
 
 /** What a page draws for its radios. */
-export interface DrawnRadios {
-  /** The drawing of each radio it hides. */
-  readonly drawings: ReadonlyMap<Element, Element>;
-  /** The radio it hides for each element whose role says it is one. */
-  readonly mirrors: ReadonlyMap<Element, Element>;
-}
+export type DrawnRadios = Pick<DrawnControls, "drawings" | "twins">;
 
 interface Option {
   /** What the page draws for it; undefined for one a browser draws. */
@@ -47,9 +48,9 @@ interface Option {
   readonly isChosen: boolean;
   readonly isOff: boolean;
   readonly label: Element;
-  /** The radio it hides for one that is drawn by its role. */
-  readonly mirror?: Element | undefined;
   readonly radio: Element;
+  /** The hidden radio a form sends for one that is drawn by its role. */
+  readonly twin?: Element | undefined;
   readonly words: string;
 }
 
@@ -67,12 +68,12 @@ const labelIn = (radio: Element, holder: Element, drawn: Drawn) => {
 const labelWords = (
   label: Element,
   radio: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   drawn: Drawn
 ): string | null => {
   const lines = linesOf(shownNodes(label, drawn), drawn.apart(label), drawn);
   const holdsMore = [...label.querySelectorAll(`${HELD}, ${PRESSED}`)].some(
-    (inner) => inner !== radio && inner !== mirror
+    (inner) => inner !== radio && inner !== twin
   );
   return lines.length > 1 || holdsMore ? null : (lines[0] ?? null);
 };
@@ -103,22 +104,22 @@ const optionOf = (
 const optionByRole = (
   radio: Element,
   holder: Element,
-  { mirrors }: DrawnRadios,
+  { twins }: DrawnRadios,
   drawn: Drawn
 ): Option | null => {
-  const mirror = mirrors.get(radio);
-  const own = drawnWords(radio, mirror, drawn);
+  const twin = twins.get(radio);
+  const own = wordsByRole(radio, twin, drawn);
   const label = own === "" ? labelIn(radio, holder, drawn) : radio;
-  const words = own || (label && labelWords(label, radio, mirror, drawn));
+  const words = own || (label && labelWords(label, radio, twin, drawn));
   return own === null || !(label && words)
     ? null
     : {
         drawing: radio,
-        isChosen: isDrawnOn(radio, mirror),
-        isOff: isDrawnOff(radio, mirror),
+        isChosen: isChosenByRole(radio, twin),
+        isOff: isOffByRole(radio, twin),
         label,
-        mirror,
         radio,
+        twin,
         words,
       };
 };
@@ -126,13 +127,13 @@ const optionByRole = (
 /** The radios an element shows, when they are all those of one question; none for any other. */
 const questionIn = (
   element: Element,
-  { drawings, mirrors }: DrawnRadios,
+  { drawings, twins }: DrawnRadios,
   drawn: Drawn
 ): readonly Element[] => {
-  const mirrored = new Set(mirrors.values());
+  const twinned = new Set(twins.values());
   const isIn = (input: Element, root: Element) =>
     isRadio(input) &&
-    !mirrored.has(input) &&
+    !twinned.has(input) &&
     (drawings.has(input) || showsIn(input, root, drawn));
   const radios = [...element.querySelectorAll("input")].filter((input) =>
     isIn(input, element)
@@ -158,7 +159,7 @@ const questionIn = (
 const byRoleIn = (element: Element, drawn: Drawn): readonly Element[] => {
   const all = [
     ...(element.closest(GROUP)?.querySelectorAll("[role=radio]") ?? []),
-  ].filter((radio) => !radio.matches(HELD));
+  ].filter((radio) => !radio.matches(NATIVE));
   return all.every(
     (radio) =>
       element !== radio &&
@@ -196,17 +197,17 @@ const isOnly = (
   legend: Element | undefined,
   drawn: Drawn
 ): boolean => {
-  const parts = options.flatMap(({ label, mirror, radio }) => [
+  const parts = options.flatMap(({ label, twin, radio }) => [
     label,
     radio,
-    ...(mirror ? [mirror] : []),
+    ...(twin ? [twin] : []),
   ]);
   const isRadioIn = (box: Element) =>
     options.some(({ radio }) => box.contains(radio));
   const isOfRadio = (inner: Element) =>
     options.some(({ drawing }) => drawing?.contains(inner));
   /** Whether it is a picture, or a fill or a line with no words in it, as a colour's swatch is. */
-  const isDrawing = (inner: Element) =>
+  const isPicture = (inner: Element) =>
     inner.matches(DRAWN) ||
     drawn.pictured(inner) ||
     (drawn.painted(inner) &&
@@ -216,18 +217,39 @@ const isOnly = (
     holdsOnly(element, new Set(legend ? [...parts, legend] : parts), drawn) &&
     !legend?.querySelector(`${HELD}, ${PRESSED}`) &&
     !shownInside(element, drawn).some(
-      (inner) => !isOfRadio(inner) && isDrawing(inner)
+      (inner) => !isOfRadio(inner) && isPicture(inner)
     )
   );
 };
 
 /** Whether what is drawn for the options tells them apart, as a colour to choose does: more than whether each is chosen. */
-const areSwatches = (options: readonly Option[], drawn: Drawn) =>
-  new Set(
-    options.flatMap(({ drawing, isChosen, isOff }) =>
-      drawing && !(isChosen || isOff) ? [drawn.fill(drawing)] : []
+const areSwatches = (options: readonly Option[], drawn: Drawn) => {
+  /** What an option is filled with: its drawing, and each box in that one with no words. */
+  const fillsOf = (drawing: Element) =>
+    shownInside(drawing, drawn)
+      .filter((inner) => inner === drawing || shownWords(inner, drawn) === "")
+      .map(drawn.fill)
+      .join(" ");
+  const resting = options.flatMap(({ drawing, isChosen, isOff }) =>
+    drawing && !(isChosen || isOff) ? [drawing] : []
+  );
+  const [only, ...others] = resting;
+  if (!only || others.length > 0) {
+    return new Set(resting.map(fillsOf)).size > 1;
+  }
+  // Beside the chosen one alone, a box of one colour and no line is a colour, not a box to tick.
+  const chosen = options.find(({ isChosen }) => isChosen)?.drawing;
+  return (
+    chosen !== undefined &&
+    fillsOf(chosen) !== fillsOf(only) &&
+    shownInside(only, drawn).some(
+      (inner) =>
+        shownWords(inner, drawn) === "" &&
+        drawn.fill(inner) !== "" &&
+        !drawn.lined(inner)
     )
-  ).size > 1;
+  );
+};
 
 /** What a group, the boxes around its options and their radios say of its state. */
 const stateOf = (
@@ -307,8 +329,8 @@ export const radioGroupOf = (
     off.length === options.length ||
     group.getAttribute("aria-disabled") === "true";
   // The radios its form sends.
-  const sent = options.flatMap(({ mirror, radio }) =>
-    isRadio(radio) ? [radio] : (mirror ?? [])
+  const sent = options.flatMap(({ twin, radio }) =>
+    isRadio(radio) ? [radio] : (twin ?? [])
   );
   const question = legend && drawn.shown(legend) && shownWords(legend, drawn);
   const direction = drawn.direction(holder);

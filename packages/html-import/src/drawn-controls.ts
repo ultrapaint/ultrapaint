@@ -17,7 +17,7 @@ import {
   isSvg,
   labelsOf,
   linesOf,
-  MARK_RE,
+  NATIVE,
   type Named,
   PRESSED,
   shownInside,
@@ -31,14 +31,26 @@ import {
 const TRACK_RATIO = 1.5;
 /** The arrow a list draws after what it shows, in a line with it. */
 const ARROW_RE = /\s*[\u2193\u25BC\u25BE\u2304]\uFE0E?$/u;
-const ROLES: Readonly<Record<string, string>> = {
-  checkbox: "Checkbox",
-  combobox: "Select",
-  switch: "Switch",
+/** A sign drawn alone for a tick, a dot or an arrow; any other sign is words. */
+const SIGN_RE =
+  /^[\u2022\u2193\u2212\u2304\u25BC\u25BE\u25CF\u2713-\u2718\u00D7]\uFE0E?$/u;
+/** What a drawn box or track is at most: a taller one, or a longer one for its height, is a picture. */
+const MAX_HEIGHT = 48;
+const MAX_RATIO = 4;
+/** The controls a role says an element is: its component, and the type of the field a form sends for it. */
+const ROLES: Readonly<
+  Record<string, { readonly component: string; readonly type: string }>
+> = {
+  checkbox: { component: "Checkbox", type: "checkbox" },
+  combobox: { component: "Select", type: "select" },
+  radio: { component: "RadioGroup", type: "radio" },
+  switch: { component: "Switch", type: "checkbox" },
 };
 /** The controls a page hides to draw them itself. */
 const HIDEABLE = new Set(["checkbox", "radio", "select"]);
-const BY_ROLE = "[role=checkbox], [role=combobox], [role=radio], [role=switch]";
+const BY_ROLE = Object.keys(ROLES)
+  .map((role) => `[role=${role}]`)
+  .join(", ");
 /** What a drawing cannot hold: a field, a picture of its own, what is pressed, another control. */
 const MORE_THAN_DRAWN = `${HELD}, ${PRESSED}, ${BY_ROLE}`;
 
@@ -46,7 +58,7 @@ const MORE_THAN_DRAWN = `${HELD}, ${PRESSED}, ${BY_ROLE}`;
 export interface DrawnControl extends Named {
   /** What its layer is called; undefined where words that are shown name it, or none do. */
   readonly name: string | undefined;
-  /** The control hidden under it, with the box that hides it when that one does. */
+  /** What comes in as it: the control hidden under it, what hides that one, and a tick over its drawing. */
   readonly stoodInFor: readonly Element[];
 }
 
@@ -55,12 +67,13 @@ export interface DrawnControls {
   readonly controls: ReadonlyMap<Element, DrawnControl>;
   /** The one drawing of each checkbox and radio that is hidden for it. */
   readonly drawings: ReadonlyMap<Element, Element>;
-  /** The control hidden for each element whose role says it is one. */
-  readonly mirrors: ReadonlyMap<Element, Element>;
+  /** The hidden controls that have drawings and come in as none: all of them stay the boxes they are. */
+  readonly leftOut: readonly Element[];
+  /** The twin of each element whose role says it is a control: the hidden one its form sends. */
+  readonly twins: ReadonlyMap<Element, Element>;
 }
 
-const roleOf = (element: Element) =>
-  written(element, "role")?.toLowerCase() ?? "";
+const roleOf = (element: Element) => element.getAttribute("role") ?? "";
 
 const typeOf = (field: Element) =>
   tagOf(field) === "select"
@@ -135,12 +148,11 @@ const inTurn = (
   );
 };
 
+/** The hidden fields a drawing may hold. */
+type Fields = Pick<ReadonlySet<Element>, "has">;
+
 /** Whether an element is what a page draws for a control: a box with a fill or a line, a tick in it at most. */
-const isDrawing = (
-  element: Element,
-  hidden: ReadonlyMap<Element, Element>,
-  drawn: Drawn
-): boolean => {
+const isDrawing = (element: Element, hidden: Fields, drawn: Drawn): boolean => {
   if (
     !(drawn.size(element) && drawn.painted(element)) ||
     element.matches(MORE_THAN_DRAWN) ||
@@ -158,10 +170,16 @@ const isDrawing = (
   );
 };
 
+/** Whether a drawing is as large as a control is, and no picture or bar. */
+const isOfControl = (drawing: Element, drawn: Drawn): boolean => {
+  const { height = 0, width = 0 } = drawn.size(drawing) ?? {};
+  return height <= MAX_HEIGHT && width <= height * MAX_RATIO;
+};
+
 /** The drawings in an element, itself one of them; what is in one is a part of it. */
 const drawingsIn = (
   element: Element,
-  hidden: ReadonlyMap<Element, Element>,
+  hidden: Fields,
   drawn: Drawn
 ): Element[] => {
   if (!drawn.shown(element) || element.matches(MORE_THAN_DRAWN)) {
@@ -180,7 +198,7 @@ const drawingsIn = (
 /** The drawings of what an element holds hidden: all in a label, and in any other what is beside its words. */
 const drawingsAround = (
   scope: Element,
-  hidden: ReadonlyMap<Element, Element>,
+  hidden: Fields,
   drawn: Drawn
 ): Element[] =>
   tagOf(scope) === "label" || isDrawing(scope, hidden, drawn)
@@ -191,46 +209,90 @@ const drawingsAround = (
         )
         .flatMap((child) => drawingsIn(child, hidden, drawn));
 
+/** Lists by what `keyOf` says each is of. */
+const grouped = <T>(
+  list: Iterable<T>,
+  keyOf: (one: T) => Element | null | undefined
+): Map<Element, T[]> => {
+  const groups = new Map<Element, T[]>();
+  for (const one of list) {
+    const key = keyOf(one);
+    if (key) {
+      groups.set(key, [...(groups.get(key) ?? []), one]);
+    }
+  }
+  return groups;
+};
+
 /**
  * The one drawing of each checkbox and radio a page hides: in its label, or beside it in the
- * element that holds both. A field with none or several has none here.
+ * element that holds both. Null for a field with several or a picture for one; one with none is
+ * not here.
  */
 const drawingsOf = (
   hidden: ReadonlyMap<Element, Element>,
   drawn: Drawn
-): Map<Element, Element> => {
-  const scopes = new Map<Element, Element[]>();
-  for (const [field, hider] of hidden) {
-    const scope = field.closest("label") ?? hider.parentElement;
-    if (scope && typeOf(field) !== "select") {
-      scopes.set(scope, [...(scopes.get(scope) ?? []), field]);
-    }
-  }
-  const drawings = new Map<Element, Element>();
+): Map<Element, Element | null> => {
+  const drawings = new Map<Element, Element | null>();
+  const scopes = grouped(
+    [...hidden.keys()].filter((field) => typeOf(field) !== "select"),
+    (field) => field.closest("label") ?? hidden.get(field)?.parentElement
+  );
+  /** The drawings in the labels of a field that are not around it. */
+  const inLabelsOf = (field: Element, scope: Element) =>
+    labelsOf(field)
+      .filter((label) => label !== scope)
+      .flatMap((label) => drawingsIn(label, hidden, drawn));
   for (const [scope, fields] of scopes) {
     const found = drawingsAround(scope, hidden, drawn);
     const pairs = inTurn(fields, found);
-    if (!pairs && found.length > 0) {
-      continue;
-    }
     for (const field of fields) {
       const pair = pairs?.get(field);
-      const own = labelsOf(field)
-        .filter((label) => label !== scope)
-        .flatMap((label) => drawingsIn(label, hidden, drawn));
-      const [only, ...others] = [...(pair ? [pair] : []), ...own];
-      if (only && others.length === 0) {
-        drawings.set(field, only);
+      const [only, ...others] = [
+        ...(pair ? [pair] : found),
+        ...inLabelsOf(field, scope),
+      ];
+      if (only) {
+        const isOne =
+          (pair !== undefined || found.length === 0) &&
+          others.length === 0 &&
+          isOfControl(only, drawn);
+        drawings.set(field, isOne ? only : null);
       }
     }
   }
   return drawings;
 };
 
-/** Whether an element shows more than one line of words and what is drawn in it for a control. */
-const isCard = (card: Element, drawing: Element, drawn: Drawn): boolean => {
+/** The tick of a box that is drawn over it, not in it: the one picture placed beside it. */
+const tickOver = (drawing: Element, drawn: Drawn): Element | undefined => {
+  const placed = [...(drawing.parentElement?.children ?? [])].filter(
+    (other) =>
+      other !== drawing &&
+      (isSvg(other) || other.querySelector("svg")) &&
+      drawn.shown(other) &&
+      drawn.placed(other)
+  );
+  const [tick] = placed;
+  return tick &&
+    placed.length === 1 &&
+    !tick.matches(MORE_THAN_DRAWN) &&
+    !tick.querySelector(MORE_THAN_DRAWN) &&
+    shownWords(tick, drawn) === "" &&
+    shownInside(tick, drawn).filter(isSvg).length === 1 &&
+    !shownInside(drawing, drawn).some(isSvg)
+    ? tick
+    : undefined;
+};
+
+/** Whether an element shows more than one line of words and the parts of a drawing. */
+const isCard = (
+  card: Element,
+  parts: readonly Element[],
+  drawn: Drawn
+): boolean => {
   const inside = shownInside(card, drawn).filter(
-    (inner) => !drawing.contains(inner)
+    (inner) => !parts.some((part) => part.contains(inner))
   );
   return (
     linesOf(shownNodes(card, drawn), drawn.apart(card), drawn).length > 1 ||
@@ -250,99 +312,158 @@ const checkboxOf = (
   const named = fieldOf(field);
   const { height = 0, width = 0 } = drawn.size(drawing) ?? {};
   const isTrack = width >= height * TRACK_RATIO;
+  const tick = isTrack ? undefined : tickOver(drawing, drawn);
+  const parts = tick ? [drawing, tick] : [drawing];
   const isPlain = !shownInside(drawing, drawn).some(isSvg);
   const isSwitch = named?.component === "Switch" || isTrack;
   // A row of settings has a switch beside its lines, which stay; a card is itself what is chosen.
   const isBeside = named?.component === "Switch" || (isTrack && isPlain);
   const isInCard = labelsOf(field).some(
-    (label) => label.contains(drawing) && isCard(label, drawing, drawn)
+    (label) => label.contains(drawing) && isCard(label, parts, drawn)
   );
   return named && (isBeside || !isInCard)
     ? {
         ...named,
         component: isSwitch ? "Switch" : "Checkbox",
         name: hiddenNameOf(field, drawn),
-        stoodInFor: [field, hider],
+        stoodInFor: [field, hider, ...(tick ? [tick] : [])],
       }
     : null;
 };
 
-/** The controls hidden for the elements whose role says they are one: in each, or beside it. */
-const mirrorsOf = (
+/** An element, or the outermost box around it alone. */
+const outermostOf = (element: Element, body: Element): Element => {
+  const box = element.parentElement;
+  return box &&
+    box !== body &&
+    box.children.length === 1 &&
+    collapsed(box.textContent) === collapsed(element.textContent)
+    ? outermostOf(box, body)
+    : element;
+};
+
+/**
+ * The twin of each element whose role says it is a control: the only field of its kind in it, or
+ * the one beside it, the first of several the first's. One that is not kept from screen readers
+ * and has a drawing of its own is another control.
+ */
+const twinsOf = (
   elements: readonly Element[],
-  hidden: ReadonlyMap<Element, Element>
+  hidden: ReadonlyMap<Element, Element>,
+  body: Element,
+  drawn: Drawn
 ): Map<Element, Element> => {
-  const mirrors = new Map<Element, Element>();
-  const typed = (element: Element) =>
-    ({ combobox: "select", radio: "radio" })[roleOf(element)] ?? "checkbox";
-  for (const element of elements) {
-    if (mirrors.has(element)) {
-      continue;
-    }
-    const type = typed(element);
-    const inside = [...hidden.keys()].filter(
-      (field) => element.contains(field) && typeOf(field) === type
+  const byRole = new Set(elements);
+  const typeByRole = (element: Element) => ROLES[roleOf(element)]?.type;
+  const twins = new Map<Element, Element>();
+  const holderOf = (field: Element) => {
+    const around = field.parentElement?.closest(BY_ROLE);
+    return around && byRole.has(around) ? around : undefined;
+  };
+  const inside = grouped(hidden.keys(), holderOf);
+  const alone = elements.filter((element) => {
+    const own = (inside.get(element) ?? []).filter(
+      (field) => typeOf(field) === typeByRole(element)
     );
-    if (inside.length > 0) {
-      if (inside.length === 1 && inside[0]) {
-        mirrors.set(element, inside[0]);
+    if (own.length === 1 && own[0]) {
+      twins.set(element, own[0]);
+    }
+    return own.length === 0;
+  });
+  const outside = new Map([...hidden].filter(([field]) => !holderOf(field)));
+  const drawings = drawingsOf(outside, drawn);
+  const beside = grouped(
+    [...outside.keys()].filter(
+      (field) => isUnread(field) || !drawings.has(field)
+    ),
+    (field) => hidden.get(field)?.parentElement
+  );
+  const holders = grouped(
+    alone,
+    (element) => outermostOf(element, body).parentElement
+  );
+  for (const [holder, ones] of holders) {
+    for (const type of HIDEABLE) {
+      const drawnOnes = ones.filter((one) => typeByRole(one) === type);
+      const fields = (beside.get(holder) ?? []).filter(
+        (field) => typeOf(field) === type
+      );
+      for (const [at, one] of drawnOnes.entries()) {
+        const field = fields[at];
+        if (field && fields.length === drawnOnes.length) {
+          twins.set(one, field);
+        }
       }
-      continue;
-    }
-    const isBeside = (other: Element | undefined) =>
-      other?.parentElement === element.parentElement;
-    const pairs = inTurn(
-      elements.filter((other) => isBeside(other) && typed(other) === type),
-      [...hidden]
-        .filter(([field, hider]) => isBeside(hider) && typeOf(field) === type)
-        .map(([field]) => field)
-    );
-    for (const [other, field] of pairs ?? []) {
-      mirrors.set(other, field);
     }
   }
-  return mirrors;
+  return twins;
 };
 
 /** The one line of words a control that is drawn shows; null for one that holds more than a control does. */
-export const drawnWords = (
+const drawnWords = (
   element: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   drawn: Drawn
 ): string | null => {
   const lines = linesOf(
-    shownNodes(element, drawn).filter((node) => node !== mirror),
+    shownNodes(element, drawn).filter((node) => node !== twin),
     drawn.apart(element),
     drawn
-  ).filter((line) => !MARK_RE.test(line));
+  ).filter((line) => !SIGN_RE.test(line));
   const inside = shownInside(element, drawn);
   const holdsMore =
     [...element.querySelectorAll(MORE_THAN_DRAWN)].some(
-      (inner) => inner !== mirror
+      (inner) => inner !== twin
     ) ||
     inside.filter(isSvg).length > 1 ||
     inside.some(drawn.pictured);
   return holdsMore || lines.length > 1 ? null : (lines[0] ?? "");
 };
 
+/**
+ * The words of a box, a switch or a radio that is drawn by its role; null for one that shows more
+ * beside them than one drawing of it, as an icon or a colour to choose is.
+ */
+export const wordsByRole = (
+  element: Element,
+  twin: Element | undefined,
+  drawn: Drawn
+): string | null => {
+  const words = drawnWords(element, twin, drawn);
+  if (!words) {
+    return words;
+  }
+  const hidden = new Set(twin ? [twin] : []);
+  const drawings = [...element.children].flatMap((child) =>
+    drawingsIn(child, hidden, drawn)
+  );
+  const isDrawnOnce =
+    drawings.length <= 1 &&
+    drawings.every((drawing) => isOfControl(drawing, drawn));
+  const isIconIn = shownInside(element, drawn).some(
+    (inner) =>
+      isSvg(inner) && !drawings.some((drawing) => drawing.contains(inner))
+  );
+  return isDrawnOnce && !isIconIn ? words : null;
+};
+
 /** Whether an element or the control under it says something of its state. */
 const says = (
   name: string,
   element: Element,
-  mirror: Element | undefined
-): boolean =>
-  [element, mirror].some((one) => one?.getAttribute(name) === "true");
+  twin: Element | undefined
+): boolean => [element, twin].some((one) => one?.getAttribute(name) === "true");
 
 /** Whether an element that is a control by its role is disabled, or the control under it is. */
-export const isDrawnOff = (element: Element, mirror: Element | undefined) =>
-  says("aria-disabled", element, mirror) ||
-  [element, mirror].some((one) => one && isDisabled(one, "fieldset"));
+export const isOffByRole = (element: Element, twin: Element | undefined) =>
+  says("aria-disabled", element, twin) ||
+  [element, twin].some((one) => one && isDisabled(one, "fieldset"));
 
 /** Whether what is chosen is: as `aria-checked` says, else as the control under it is. */
-export const isDrawnOn = (element: Element, mirror: Element | undefined) =>
+export const isChosenByRole = (element: Element, twin: Element | undefined) =>
   element.hasAttribute("aria-checked")
     ? element.getAttribute("aria-checked") === "true"
-    : (mirror?.hasAttribute("checked") ?? false);
+    : (twin?.hasAttribute("checked") ?? false);
 
 /** A select showing the words of what is drawn for it: its value, another of its options, or what it asks. */
 const selectShowing = (select: Element, words: string): Named | null => {
@@ -370,28 +491,28 @@ const selectShowing = (select: Element, words: string): Named | null => {
 };
 
 /** What a control that is drawn and the one under it say of its state. */
-const stateOf = (element: Element, mirror: Element | undefined) => ({
-  disabled: isDrawnOff(element, mirror) || undefined,
-  invalid: says("aria-invalid", element, mirror) || undefined,
+const stateOf = (element: Element, twin: Element | undefined) => ({
+  disabled: isOffByRole(element, twin) || undefined,
+  invalid: says("aria-invalid", element, twin) || undefined,
 });
 
 /** An element that says it opens a list, as a Select with the options of the select its form sends. */
 const listByRole = (
   element: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   drawn: Drawn
 ): Named | null => {
-  const words = drawnWords(element, mirror, drawn);
+  const words = drawnWords(element, twin, drawn);
   const svg = shownInside(element, drawn).find(isSvg);
-  if (!mirror || words === null || (svg && isIcon(svg, element))) {
+  if (!twin || words === null || (svg && isIcon(svg, element))) {
     return null;
   }
-  const list = selectShowing(mirror, words.replace(ARROW_RE, ""));
+  const list = selectShowing(twin, words.replace(ARROW_RE, ""));
   return (
     list && {
       ...control(list.component, {
         ...list.props,
-        ...stateOf(element, mirror),
+        ...stateOf(element, twin),
       }),
       left: list.left,
     }
@@ -402,19 +523,24 @@ const listByRole = (
 const boxByRole = (
   component: string,
   element: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   drawn: Drawn
 ): Named | null => {
-  const words = drawnWords(element, mirror, drawn);
+  const words = wordsByRole(element, twin, drawn);
   return words === null
     ? null
     : {
         ...control(component, {
-          checked: isDrawnOn(element, mirror) || undefined,
+          checked: isChosenByRole(element, twin) || undefined,
           label: words || undefined,
-          name: mirror && written(mirror, "name"),
-          ...stateOf(element, mirror),
+          name: twin && written(twin, "name"),
+          ...stateOf(element, twin),
         }),
+        left: {
+          inline: [...element.children]
+            .flatMap((child) => shownInside(child, drawn))
+            .filter(drawn.formats).length,
+        },
         looks: element.getAttribute("aria-checked") === "mixed",
       };
 };
@@ -422,37 +548,37 @@ const boxByRole = (
 /** What an element that is a control by its role is called for screen readers alone. */
 const nameByRole = (
   element: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   drawn: Drawn
 ): string | undefined => {
   const isNamed =
     shownWords(element, drawn) !== "" ||
-    [element, mirror].some((one) => one && isNamedInView(one, drawn));
+    [element, twin].some((one) => one && isNamedInView(one, drawn));
   return isNamed
     ? undefined
     : (hiddenNameOf(element, drawn) ??
         // The words in it for screen readers, which are those of its options in a list.
-        (collapsed(mirror?.matches("select") ? "" : element.textContent) ||
-          (mirror && hiddenNameOf(mirror, drawn))));
+        (collapsed(twin?.matches("select") ? "" : element.textContent) ||
+          (twin && hiddenNameOf(twin, drawn))));
 };
 
 /** An element whose role says it is a control, as that one; null for one that holds more than it. */
 const controlByRole = (
   element: Element,
-  mirror: Element | undefined,
+  twin: Element | undefined,
   hidden: ReadonlyMap<Element, Element>,
   drawn: Drawn
 ): DrawnControl | null => {
-  const component = ROLES[roleOf(element)] ?? "";
+  const component = ROLES[roleOf(element)]?.component ?? "";
   const named =
     component === "Select"
-      ? listByRole(element, mirror, drawn)
-      : boxByRole(component, element, mirror, drawn);
+      ? listByRole(element, twin, drawn)
+      : boxByRole(component, element, twin, drawn);
   return (
     named && {
       ...named,
-      name: nameByRole(element, mirror, drawn),
-      stoodInFor: mirror ? [mirror, hidden.get(mirror) ?? mirror] : [],
+      name: nameByRole(element, twin, drawn),
+      stoodInFor: twin ? [twin, hidden.get(twin) ?? twin] : [],
     }
   );
 };
@@ -465,33 +591,44 @@ export const drawnControlsOf = (
 ): DrawnControls => {
   const hidden = hiddenIn(body, drawn);
   const controls = new Map<Element, DrawnControl>();
-  const add = (element: Element, found: DrawnControl | null) => {
-    if (found && has(found.component)) {
-      controls.set(element, found);
+  const add = (element: Element, one: DrawnControl | null) => {
+    if (one && has(one.component)) {
+      controls.set(element, one);
     }
   };
   const byRole = [...body.querySelectorAll(BY_ROLE)].filter(
     (element) =>
-      !element.matches(HELD) &&
+      !element.matches(NATIVE) &&
       isAroundShown(element, drawn) &&
       drawn.shown(element)
   );
-  const mirrors = mirrorsOf(byRole, hidden);
+  const twins = twinsOf(byRole, hidden, body, drawn);
   for (const element of byRole) {
     if (roleOf(element) !== "radio") {
-      add(element, controlByRole(element, mirrors.get(element), hidden, drawn));
+      add(element, controlByRole(element, twins.get(element), hidden, drawn));
     }
   }
-  const mirrored = new Set(mirrors.values());
-  const drawings = drawingsOf(
-    new Map([...hidden].filter(([field]) => !mirrored.has(field))),
+  const twinned = new Set(twins.values());
+  const found = drawingsOf(
+    new Map([...hidden].filter(([field]) => !twinned.has(field))),
     drawn
   );
-  for (const [field, drawing] of drawings) {
+  const drawings = new Map<Element, Element>();
+  const leftOut: Element[] = [];
+  for (const [field, drawing] of found) {
+    if (drawing) {
+      drawings.set(field, drawing);
+    }
     const hider = hidden.get(field);
     if (hider && typeOf(field) === "checkbox") {
-      add(drawing, checkboxOf(field, hider, drawing, drawn));
+      const checkbox = drawing && checkboxOf(field, hider, drawing, drawn);
+      if (drawing) {
+        add(drawing, checkbox);
+      }
+      if (!checkbox) {
+        leftOut.push(field);
+      }
     }
   }
-  return { controls, drawings, mirrors };
+  return { controls, drawings, leftOut, twins };
 };

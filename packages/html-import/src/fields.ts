@@ -371,8 +371,14 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
-  /** How wide and how tall a style draws a box, in pixels; null where either is not said in a length. */
-  const drawnSize = (style: ElementStyle) => {
+  /**
+   * How wide and how tall a style draws a box, in pixels, one placed at both edges of the box
+   * `around` it as that one; null where either is not said in a length.
+   */
+  const drawnSize = (
+    style: ElementStyle,
+    around?: ElementStyle
+  ): { readonly height: number; readonly width: number } | null => {
     const lengthOf = (value: DeclaredValue | undefined) => {
       if (value === undefined) {
         return null;
@@ -382,7 +388,15 @@ export const makeFields = (
         ? toPx(value, { em: ROOT_PX })
         : pxOf(value);
     };
-    const [width, height] = [lengthOf(style.width), lengthOf(style.height)];
+    const isAtEdges = (...sides: (DeclaredValue | undefined)[]) =>
+      sides.every((side) => lengthOf(side) === 0);
+    const { bottom, left, right, top } = style;
+    const width = lengthOf(
+      style.width ?? (isAtEdges(left, right) ? around?.width : undefined)
+    );
+    const height = lengthOf(
+      style.height ?? (isAtEdges(top, bottom) ? around?.height : undefined)
+    );
     return width === null || height === null ? null : { height, width };
   };
 
