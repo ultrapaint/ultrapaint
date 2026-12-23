@@ -411,6 +411,98 @@ describe("the places a component holds an address in", () => {
       )
   );
 
+  it.effect("are each a property sets, whichever of its targets draws it", () =>
+    Effect.gen(function* () {
+      const { hrefs } = yield* designs;
+      yield* setRoute(PRICING, "/plans");
+      assert.deepStrictEqual(yield* hrefs("menu.page.json"), ["/plans"]);
+    }).pipe(
+      Effect.provide(
+        inDesigns({
+          // A menu draws "Products:" as a heading, without its link; a toolbar draws it as one.
+          "components/Both.component.json": app(
+            "Both",
+            row(placed("nav", "NavigationMenu"), placed("bar", "Toolbar")),
+            {
+              properties: [
+                {
+                  ...property("items", "nav", "items"),
+                  targets: [
+                    { node: "nav", prop: "items" },
+                    { node: "bar", prop: "items" },
+                  ],
+                },
+              ],
+            }
+          ),
+          "menu.page.json": page(
+            placed("both", "Both", {
+              from: "#app",
+              props: { items: [{ href: "/pricing", label: "Products:" }] },
+            })
+          ),
+          [PRICING]: EMPTY,
+        })
+      ),
+      Effect.scoped
+    )
+  );
+
+  it.effect(
+    "are on the layers of a layer, and on one swapped for another",
+    () =>
+      Effect.gen(function* () {
+        const { json } = yield* designs;
+        yield* setRoute(PRICING, "/plans");
+        const { root } = yield* json("menu.page.json");
+        assert.deepStrictEqual(root.children[0].overrides, {
+          inner: {
+            overrides: { card: { link: PRICING, props: { href: "/plans" } } },
+          },
+          plain: {
+            component: "HoverCard",
+            from: SYSTEM,
+            props: { href: "/plans" },
+          },
+        });
+      }).pipe(
+        Effect.provide(
+          inDesigns({
+            "components/Inner.component.json": app(
+              "Inner",
+              row(placed("card", "HoverCard"))
+            ),
+            "components/Outer.component.json": app(
+              "Outer",
+              row(
+                placed("inner", "Inner", { from: "#app" }),
+                placed("plain", "Button")
+              )
+            ),
+            "menu.page.json": page(
+              placed("outer", "Outer", {
+                from: "#app",
+                overrides: {
+                  inner: {
+                    overrides: {
+                      card: { link: "/pricing", props: { href: "/pricing" } },
+                    },
+                  },
+                  plain: {
+                    component: "HoverCard",
+                    from: SYSTEM,
+                    props: { href: "/pricing" },
+                  },
+                },
+              })
+            ),
+            [PRICING]: EMPTY,
+          })
+        ),
+        Effect.scoped
+      )
+  );
+
   it.effect("are in what a system component's look puts in it, too", () =>
     Effect.gen(function* () {
       const { hrefs, json } = yield* designs;
@@ -582,6 +674,72 @@ describe("a link to one page of a URL with a parameter", () => {
             placed("shell", "Shell", {
               from: "#app",
               overrides: { body: { link: "/pricing", name: "Body" } },
+            })
+          ),
+          [PRICING]: EMPTY,
+        })
+      ),
+      Effect.scoped
+    )
+  );
+
+  it.effect(
+    "is the layer's, though a node has the id the way to it reads as",
+    () =>
+      Effect.gen(function* () {
+        const { json } = yield* designs;
+        yield* setRoute(PRICING, "/plans");
+        const { root } = yield* json("menu.page.json");
+        assert.deepStrictEqual(root.children[0].overrides, {
+          body: { link: PRICING },
+        });
+        assert.strictEqual(root.children[1].link, "back");
+      }).pipe(
+        Effect.provide(
+          inDesigns({
+            "components/Shell.component.json": SHELL,
+            "menu.page.json": page(
+              placed("shell", "Shell", {
+                from: "#app",
+                overrides: { body: { link: "/pricing" } },
+              }),
+              { ...row(), id: "shell/body", link: "back" }
+            ),
+            [PRICING]: EMPTY,
+          })
+        ),
+        Effect.scoped
+      )
+  );
+
+  it.effect("is found on the words of a layer one instance alone writes", () =>
+    Effect.gen(function* () {
+      const { json } = yield* designs;
+      yield* setRoute(PRICING, "/plans");
+      const { root } = yield* json("menu.page.json");
+      assert.deepStrictEqual(root.children[0].overrides.words.runs, [
+        { text: "See " },
+        { link: PRICING, text: "prices" },
+      ]);
+    }).pipe(
+      Effect.provide(
+        inDesigns({
+          "components/Note.component.json": app(
+            "Note",
+            row({ id: "words", role: "paragraph", text: "Hi", type: "text" })
+          ),
+          "menu.page.json": page(
+            placed("note", "Note", {
+              from: "#app",
+              overrides: {
+                words: {
+                  runs: [
+                    { text: "See " },
+                    { link: "/pricing", text: "prices" },
+                  ],
+                  text: "See prices",
+                },
+              },
             })
           ),
           [PRICING]: EMPTY,

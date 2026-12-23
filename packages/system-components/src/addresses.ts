@@ -21,6 +21,7 @@ import {
   LAYER_SEPARATOR,
 } from "@ultrapaint/design-document/instance-layers";
 import {
+  changedIn,
   childrenOf,
   findNode,
   isRecord,
@@ -33,6 +34,7 @@ export type AddressMap = (address: string) => string | undefined;
 
 type Placed = Pick<InstanceNode, "component" | "from">;
 type Props = Readonly<Record<string, JsonValue>>;
+type Overrides = Readonly<Record<string, unknown>>;
 
 const fileFinder = (files: readonly ComponentFile[]): AppFileOf => {
   const apps = new Map(appComponentsIn(files).map((f) => [f.name, f]));
@@ -46,71 +48,89 @@ const holdsAddress = ({ form, name, type }: PropMeta): boolean =>
     : name === "href";
 
 /**
- * The system component's prop an instance's prop sets: its own, or the one an app component's
- * property is put in, through as many app components as it takes. A property that sets several
- * is known by the first that holds an address.
+ * The system components' props that hold an address and that an instance's prop sets: its own, or
+ * those an app component's property is put in, through as many app components as it takes.
  */
-const drawnProp = (
+const drawnProps = (
   placed: Placed,
   name: string,
   fileOf: AppFileOf,
   through: readonly string[] = []
-): PropMeta | undefined => {
+): readonly PropMeta[] => {
   if (placed.from === SYSTEM_FROM) {
     const prop = systemComponentOf(placed.component)?.props.find(
       (p) => p.name === name
     );
-    return prop && holdsAddress(prop) ? prop : undefined;
+    return prop && holdsAddress(prop) ? [prop] : [];
   }
   const file = fileOf(placed.component);
   // A component that places itself is refused where it is read; here it only ends.
   if (!file || through.includes(file.name)) {
-    return undefined;
+    return [];
   }
   const targets = file.properties.find((p) => p.name === name)?.targets ?? [];
-  for (const { node, prop } of targets) {
+  return targets.flatMap(({ node, prop }) => {
     const target = prop === undefined ? null : findNode(file.tree, node);
-    const drawn =
-      prop !== undefined && target?.type === "instance"
-        ? drawnProp(target, prop, fileOf, [...through, file.name])
-        : undefined;
-    if (drawn) {
-      return drawn;
-    }
+    return prop !== undefined && target?.type === "instance"
+      ? drawnProps(target, prop, fileOf, [...through, file.name])
+      : [];
+  });
+};
+
+/** What an instance places once an instance override is laid over it. */
+const swapped = ({ component, from }: Placed, over: unknown): Placed => {
+  if (!isRecord(over)) {
+    return { component, from };
   }
-  return undefined;
+  return {
+    component: typeof over.component === "string" ? over.component : component,
+    from:
+      over.from === SYSTEM_FROM || over.from === APP_FROM ? over.from : from,
+  };
 };
 
 /**
  * What a layer an instance overrides places, by the way to it (`nav/card`): found in the files of
- * the components on that way, so whether or not the instance draws the layer now.
+ * the components on that way, so whether or not the instance draws the layer now. A layer the
+ * overrides swap for another component (ADR 0015) is what they place instead.
  */
 const placedAt = (
   instance: Placed,
+  overrides: Overrides,
   layer: string,
   fileOf: AppFileOf
 ): Placed | undefined => {
   let placed: Placed | undefined = instance;
+  const way: string[] = [];
   for (const id of layer.split(LAYER_SEPARATOR)) {
     const file: AppComponentFile | undefined =
       placed?.from === APP_FROM ? fileOf(placed.component) : undefined;
     const node: DesignNode | null = file ? findNode(file.tree, id) : null;
-    placed = node?.type === "instance" ? node : undefined;
+    way.push(id);
+    placed =
+      node?.type === "instance"
+        ? swapped(node, overrides[way.join(LAYER_SEPARATOR)])
+        : undefined;
   }
   return placed;
 };
 
 const mapped = (address: string, map: AddressMap) => map(address) ?? address;
 
-/** A prop's value with its addresses rewritten; the same value when none changed. */
+/**
+ * The value of what sets these props with its addresses rewritten, each one that any of them draws;
+ * the same value when none changed.
+ */
 const valueAt = (
-  prop: PropMeta,
+  props: readonly PropMeta[],
   value: JsonValue,
   map: AddressMap
 ): JsonValue => {
   if (typeof value === "string") {
     // A list written as text holds labels alone.
-    return prop.type.kind === "list" ? value : mapped(value, map);
+    return props.some((prop) => prop.type.kind !== "list")
+      ? mapped(value, map)
+      : value;
   }
   if (!Array.isArray(value)) {
     return value;
@@ -121,7 +141,7 @@ const valueAt = (
       !(
         isDetailed(item) &&
         typeof item.href === "string" &&
-        detailsOf(list, at, prop.form).includes("href")
+        props.some(({ form }) => detailsOf(list, at, form).includes("href"))
       )
     ) {
       return item;
@@ -130,20 +150,6 @@ const valueAt = (
     return href === item.href ? item : { ...item, href };
   });
   return items.some((item, at) => item !== list[at]) ? items : value;
-};
-
-/** An object with some of its values changed; the same object when none did. */
-const changedIn = <T extends object>(
-  from: T,
-  change: (key: string, value: unknown) => unknown
-): T => {
-  const entries = Object.entries(from);
-  const next = entries.map(
-    ([key, value]) => [key, change(key, value)] as const
-  );
-  return next.some(([, value], at) => value !== entries[at]?.[1])
-    ? (Object.fromEntries(next) as T)
-    : from;
 };
 
 /**
@@ -161,10 +167,9 @@ export const withAddresses = (
   const fieldsOf = <T extends object>(placed: Placed, fields: T): T =>
     changedIn(fields, (key, value) => {
       if (key === "props" && isRecord(value)) {
-        return changedIn(value as Props, (name, set) => {
-          const prop = drawnProp(placed, name, fileOf);
-          return prop ? valueAt(prop, set as JsonValue, map) : set;
-        });
+        return changedIn(value as Props, (name, set) =>
+          valueAt(drawnProps(placed, name, fileOf), set as JsonValue, map)
+        );
       }
       return key === "at" && isRecord(value)
         ? changedIn(value, (_, over) =>
@@ -172,16 +177,23 @@ export const withAddresses = (
           )
         : value;
     });
-  const overridesOf = (instance: InstanceNode) =>
-    changedIn(instance.overrides ?? {}, (layer, over) => {
-      const placed = placedAt(instance, layer, fileOf);
-      return placed && isRecord(over) ? fieldsOf(placed, over) : over;
+  /** The overrides of an instance, and those a layer it overrides is itself given. */
+  const overridesOf = (instance: Placed, overrides: Overrides): Overrides =>
+    changedIn(overrides, (layer, over) => {
+      const placed = placedAt(instance, overrides, layer, fileOf);
+      return placed && isRecord(over)
+        ? changedIn(fieldsOf(placed, over), (key, value) =>
+            key === "overrides" && isRecord(value)
+              ? overridesOf(placed, value)
+              : value
+          )
+        : over;
     });
   const visit = (node: DesignNode): DesignNode => {
     const own = node.type === "instance" ? fieldsOf(node, node) : node;
     return changedIn(own, (key, value) => {
       if (key === "overrides" && node.type === "instance") {
-        return isRecord(value) ? overridesOf(node) : value;
+        return isRecord(value) ? overridesOf(node, value) : value;
       }
       if (key !== "children") {
         return value;
@@ -202,13 +214,13 @@ export const withStartAddresses = (
 ): AppComponentFile => {
   const fileOf = fileFinder(files);
   const properties = file.properties.map((property) => {
-    const prop = drawnProp(
+    const props = drawnProps(
       { component: file.name, from: APP_FROM },
       property.name,
       fileOf
     );
-    const value = prop ? valueAt(prop, property.default, map) : undefined;
-    return value === undefined || value === property.default
+    const value = valueAt(props, property.default, map);
+    return value === property.default
       ? property
       : { ...property, default: value };
   });

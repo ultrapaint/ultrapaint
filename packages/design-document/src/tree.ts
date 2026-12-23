@@ -219,6 +219,20 @@ export const canvasRoot = (nodes: readonly DesignNode[]): GroupNode => ({
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** An object with some of its values changed; the same object when none did. */
+export const changedIn = <T extends object>(
+  from: T,
+  change: (key: string, value: unknown) => unknown
+): T => {
+  const entries = Object.entries(from);
+  const next = entries.map(
+    ([key, value]) => [key, change(key, value)] as const
+  );
+  return next.some(([, value], at) => value !== entries[at]?.[1])
+    ? (Object.fromEntries(next) as T)
+    : from;
+};
+
 /**
  * Whether two JSON values are the same value, whatever the order of their keys: a key set to
  * undefined is a key left out, as it is once the value is written as JSON. The one equality of
