@@ -36,7 +36,21 @@ import {
   PasswordInputControl,
   PasswordInputToggle,
 } from "@ui-sdk/react/password-input";
-import { type ComponentProps, useMemo } from "react";
+import {
+  fromText,
+  TokenInput,
+  TokenInputEditor,
+  TokenInputToken,
+  TokenInputTokenRemove,
+} from "@ui-sdk/react/token-input";
+import {
+  type ComponentProps,
+  type CompositionEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
@@ -57,6 +71,8 @@ import {
   startKey,
   startsAt,
   str,
+  useAtRest,
+  useDisabled,
   useFieldLabel,
   useInvalid,
 } from "../views-kit.tsx";
@@ -390,6 +406,171 @@ function SystemFileInput(props: SystemComponentProps) {
   );
 }
 
+type EditedToken = Exclude<ReturnType<typeof fromText>[number], string>;
+
+const drawToken = (token: EditedToken) => (
+  <TokenInputToken>
+    <span data-system="token-input-name">{token.label}</span>
+    <TokenInputTokenRemove>
+      <Cross />
+    </TokenInputTokenRemove>
+  </TokenInputToken>
+);
+
+/** The place of a caret in the page: the browser says where the text's own is only from its root. */
+const caretOf = (field: HTMLElement): Range | undefined => {
+  const root = field.getRootNode();
+  const [place] =
+    root instanceof ShadowRoot
+      ? (field.ownerDocument
+          .getSelection()
+          ?.getComposedRanges({ shadowRoots: [root] }) ?? [])
+      : [];
+  if (!(place?.collapsed && field.contains(place.startContainer))) {
+    return;
+  }
+  const range = field.ownerDocument.createRange();
+  range.setStart(place.startContainer, place.startOffset);
+  return range;
+};
+
+/** Where a caret is drawn; on an empty line, which has none, where what ends the line is. */
+const caretRect = (caret: Range): DOMRect | undefined => {
+  const { startContainer: node, startOffset: at } = caret;
+  const [own] = caret.getClientRects();
+  if (own) {
+    return own;
+  }
+  if (node instanceof Text && at < node.length) {
+    const next = caret.cloneRange();
+    next.setEnd(node, at + 1);
+    return next.getClientRects()[0];
+  }
+  const after = node instanceof Text ? node.nextSibling : node.childNodes[at];
+  return after instanceof Element ? after.getBoundingClientRect() : undefined;
+};
+
+/**
+ * Scrolls a long text to its caret, in a frame the camera scales. Chrome does it for the letters it
+ * writes itself, not for a new line, a paste or a token, which ui-sdk writes.
+ */
+const useCaretInView = (
+  editor: RefObject<HTMLDivElement | null>,
+  runs: boolean
+) => {
+  useEffect(() => {
+    const field = editor.current;
+    if (!(runs && field)) {
+      return;
+    }
+    const follow = () => {
+      const range = caretOf(field);
+      const caret = range && caretRect(range);
+      if (!caret || field.scrollHeight <= field.clientHeight) {
+        return;
+      }
+      const box = field.getBoundingClientRect();
+      const zoom = box.width / (field.offsetWidth || 1) || 1;
+      if (caret.top < box.top) {
+        field.scrollTop -= (box.top - caret.top) / zoom;
+      } else if (caret.bottom > box.bottom) {
+        field.scrollTop += (caret.bottom - box.bottom) / zoom;
+      }
+    };
+    const page = field.ownerDocument;
+    page.addEventListener("selectionchange", follow);
+    return () => page.removeEventListener("selectionchange", follow);
+  }, [editor, runs]);
+};
+
+/**
+ * An emptied text keeps a caret that Chrome no longer composes at: the first thing an input method
+ * writes there would stay beside what replaces it. Put where it is anew, it does.
+ */
+const placeCaretAnew = ({ currentTarget }: CompositionEvent<HTMLElement>) => {
+  if (!currentTarget.firstChild) {
+    currentTarget.ownerDocument.getSelection()?.collapse(currentTarget, 0);
+  }
+};
+
+function SystemTokenInput(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const atRest = useAtRest();
+  const editor = useRef<HTMLDivElement>(null);
+  const text = str(props.value);
+  const value = useMemo(() => fromText(text), [text]);
+  const placeholder = str(props.placeholder) || undefined;
+  const { describedBy, id, label, nameProps } = useFieldLabel(props, "Text");
+  const disabled = useDisabled(props);
+  const invalid = useInvalid(props);
+  useCaretInView(editor, interactive);
+  const says = {
+    ...nameProps,
+    "aria-describedby": describedBy,
+    "aria-invalid": invalid || undefined,
+    id,
+  };
+  return (
+    <div {...rootOf(props, "field")}>
+      {label}
+      {atRest ? (
+        // ui-sdk writes a token's own parts once it runs: at rest they are written here.
+        // biome-ignore lint/a11y/useSemanticElements: no text area holds tokens
+        <div
+          {...says}
+          aria-disabled={disabled || undefined}
+          aria-multiline
+          aria-placeholder={placeholder}
+          contentEditable={!disabled}
+          data-disabled={disabled ? "" : undefined}
+          data-empty={text ? undefined : ""}
+          data-slot="token-input-editor"
+          role="textbox"
+          suppressContentEditableWarning
+          tabIndex={disabled ? undefined : 0}
+        >
+          {value.map((part, at) =>
+            typeof part === "string" ? (
+              part
+            ) : (
+              <span
+                contentEditable={false}
+                data-slot="token-input-token"
+                // biome-ignore lint/suspicious/noArrayIndexKey: it is drawn once, and two may say the same
+                key={at}
+                suppressContentEditableWarning
+              >
+                <span data-system="token-input-name">{part.label}</span>
+                <span
+                  aria-hidden
+                  data-disabled={disabled ? "" : undefined}
+                  data-slot="token-input-token-remove"
+                >
+                  <Cross />
+                </span>
+              </span>
+            )
+          )}
+        </div>
+      ) : (
+        <TokenInput
+          {...startsAt(interactive, value)}
+          disabled={disabled}
+          key={startKey(interactive, text)}
+          renderToken={drawToken}
+        >
+          <TokenInputEditor
+            {...says}
+            onCompositionStart={placeCaretAnew}
+            placeholder={placeholder}
+            ref={editor}
+          />
+        </TokenInput>
+      )}
+    </div>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const FIELDS_VIEWS: SystemComponentViews = {
   Field,
@@ -400,4 +581,5 @@ export const FIELDS_VIEWS: SystemComponentViews = {
   OTPInput: SystemOTPInput,
   PasswordInput: SystemPasswordInput,
   Textarea,
+  TokenInput: SystemTokenInput,
 };

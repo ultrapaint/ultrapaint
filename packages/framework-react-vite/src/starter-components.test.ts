@@ -104,6 +104,9 @@ const PAGES = [
   "Docs",
 ];
 
+/** The text of a TokenInput once its one token is taken out. */
+const WITHOUT_TOKEN_RE = /^Ask +now$/;
+
 /** What a press opens: where it is pressed, what opens, and what it is drawn with. */
 const PRESSED: readonly {
   readonly children: (parts: Parts) => ReactNode;
@@ -222,6 +225,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Timeline: {
     items: [{ description: "Description", label: "One", time: "Now" }, "Two"],
   },
+  TokenInput: { value: "[@Ada](person:ada)" },
   Toolbar: { items: ["One", "-", "Two"] },
   Tooltip: { content: "Content" },
   Tree: { expanded: ["One"], items: ["One/Two"] },
@@ -263,6 +267,8 @@ const UNSTYLED = new Set([
   "slider-thumb-input",
   "stepper-item",
   "time-input-hidden-input",
+  "token-input-host",
+  "token-input-token-label",
   "tree-item",
 ]);
 /**
@@ -770,6 +776,81 @@ describe("the starter's components", () => {
     expect(onValueChange).toHaveBeenCalledOnce();
     expect(onValueChange.mock.calls[0]?.[0]).toEqual([plan]);
   });
+
+  it.each([
+    { field: undefined, name: "Own", props: { label: "Own" } },
+    { field: "Account", name: "Own", props: { label: "Own" } },
+    { field: "Account", name: "Account", props: { placeholder: "Write" } },
+    { field: undefined, name: "Write", props: { placeholder: "Write" } },
+  ])(
+    "TokenInput with $props in a Field that says $field is named $name",
+    async ({ field, name, props }) => {
+      const View = (await partsOf("TokenInput")).TokenInput ?? "i";
+      await (field
+        ? draw("Field", { label: field }, () => createElement(View, props))
+        : draw("TokenInput", props, () => null));
+      const text = part("token-input-editor");
+      const by = text?.getAttribute("aria-labelledby");
+      expect(
+        by
+          ? document.getElementById(by)?.textContent
+          : text?.getAttribute("aria-label")
+      ).toBe(name);
+    }
+  );
+
+  it("TokenInput holds the tokens of the text it starts with, and says the text without one taken out", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw(
+      "TokenInput",
+      { onValueChange, value: "Ask [@Ada](person:ada) now" },
+      () => null
+    );
+    expect(part("token-input-token")?.textContent).toBe("Ada");
+    await press(part("token-input-token-remove"));
+    expect(part("token-input-token")).toBeNull();
+    expect(onValueChange.mock.lastCall?.[0]).toMatch(WITHOUT_TOKEN_RE);
+  });
+
+  it.each([
+    { ctrlKey: false, key: "Enter", sent: 0 },
+    { ctrlKey: true, key: "Ctrl+Enter", sent: 1 },
+  ])(
+    "TokenInput sends the form it is in $sent times on $key",
+    async ({ ctrlKey, sent }) => {
+      const View = (await partsOf("TokenInput")).TokenInput ?? "i";
+      const onSubmit = vi.fn<(event: { preventDefault: () => void }) => void>(
+        (event) => event.preventDefault()
+      );
+      await draw("Field", { label: "To" }, () =>
+        createElement("form", { onSubmit }, createElement(View))
+      );
+      act(() => {
+        part("token-input-editor")?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            ctrlKey,
+            key: "Enter",
+          })
+        );
+      });
+      expect(onSubmit).toHaveBeenCalledTimes(sent);
+    }
+  );
+
+  it.each([
+    { handles: 8, mode: "box" },
+    { handles: 0, mode: "frame" },
+  ])(
+    "ImageCropper sizes its crop from $handles handles in a $mode",
+    async ({ handles, mode }) => {
+      await draw("ImageCropper", { mode }, () => null);
+      expect(
+        document.querySelectorAll('[data-slot="image-cropper-handle"]')
+      ).toHaveLength(handles);
+    }
+  );
 
   it("Rating that is shown is named by its label and its score", async () => {
     await draw("Rating", { label: "Quality", readOnly: true, value: 2.5 });

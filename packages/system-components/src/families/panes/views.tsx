@@ -12,6 +12,18 @@ import {
   CarouselViewport,
 } from "@ui-sdk/react/carousel";
 import {
+  ImageCropper,
+  ImageCropperFlip,
+  ImageCropperGrid,
+  ImageCropperHandle,
+  type ImageCropperHandlePosition,
+  ImageCropperImage,
+  ImageCropperRotate,
+  ImageCropperSelection,
+  ImageCropperViewport,
+  ImageCropperZoom,
+} from "@ui-sdk/react/image-cropper";
+import {
   Resizable,
   ResizableHandle,
   ResizablePanel,
@@ -34,9 +46,11 @@ import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
   Chevron,
+  Mirror,
   named,
   num,
   orientationOf,
+  Rotate,
   rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
@@ -44,7 +58,7 @@ import {
   str,
   useAtRest,
 } from "../views-kit.tsx";
-import { BARS } from "./catalogue.ts";
+import { BARS, CROP_SHAPES, CROPS } from "./catalogue.ts";
 
 /** How many slides show where a carousel goes, before it has any. */
 const BLANKS = 3;
@@ -121,6 +135,67 @@ function SystemCarousel(props: SystemComponentProps) {
         </div>
       ) : null}
     </Carousel>
+  );
+}
+
+/** The edges and the corners a crop is sized from. */
+const HANDLES: readonly ImageCropperHandlePosition[] = [
+  "nw",
+  "n",
+  "ne",
+  "e",
+  "se",
+  "s",
+  "sw",
+  "w",
+];
+/** What stands for a picture there is none of yet, so that there is something to crop: hills, in greys. */
+const NO_PICTURE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><path fill="#d4d4d8" d="M0 0h600v400H0z"/><circle cx="440" cy="110" r="44" fill="#f4f4f5"/><path fill="#a1a1aa" d="m0 290 170-150 140 140 90-70 200 150v40H0z"/><path fill="#71717a" d="m0 350 220-90 380 110v30H0z"/></svg>'
+)}`;
+
+function SystemImageCropper(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const atRest = useAtRest();
+  const mode = CROPS.find((known) => known === props.mode) ?? "box";
+  const alt = str(props.alt);
+  // Pictures are the frame's to load: at rest there is the one the design names, or none.
+  const src = str(props.src) || (atRest ? undefined : NO_PICTURE);
+  return (
+    <ImageCropper
+      aria-label={alt || "Image"}
+      aspectRatio={num(props.aspectRatio, 0) || undefined}
+      disabled={bool(props.disabled)}
+      // What was cropped while it ran is not the design's: it starts again.
+      key={startKey(interactive, "")}
+      mode={mode}
+      render={<div {...rootOf(props, "image-cropper")} />}
+      shape={CROP_SHAPES.find((known) => known === props.shape)}
+      src={src}
+    >
+      <ImageCropperViewport>
+        {src ? <ImageCropperImage alt={alt} /> : null}
+        <ImageCropperSelection>
+          <ImageCropperGrid />
+        </ImageCropperSelection>
+        {mode === "box" &&
+          HANDLES.map((position) => (
+            <ImageCropperHandle key={position} position={position} />
+          ))}
+      </ImageCropperViewport>
+      <div data-slot="image-cropper-tools">
+        <ImageCropperZoom />
+        <ImageCropperRotate aria-label="Rotate">
+          <Rotate />
+        </ImageCropperRotate>
+        <ImageCropperFlip aria-label="Flip horizontally">
+          <Mirror />
+        </ImageCropperFlip>
+        <ImageCropperFlip aria-label="Flip vertically" direction="vertical">
+          <Mirror />
+        </ImageCropperFlip>
+      </div>
+    </ImageCropper>
   );
 }
 
@@ -209,6 +284,7 @@ function SystemResizable(props: SystemComponentProps) {
 /** The family's views, by the name an instance gives. */
 export const PANES_VIEWS: SystemComponentViews = {
   Carousel: SystemCarousel,
+  ImageCropper: SystemImageCropper,
   Resizable: SystemResizable,
   ScrollArea: SystemScrollArea,
 };

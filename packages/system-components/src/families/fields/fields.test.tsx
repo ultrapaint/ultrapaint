@@ -21,6 +21,7 @@ const Label = viewOf("Label");
 const NumberInput = viewOf("NumberInput");
 const OTPInput = viewOf("OTPInput");
 const PasswordInput = viewOf("PasswordInput");
+const TokenInput = viewOf("TokenInput");
 
 const part = (at: TestFrame, slot: string) =>
   at.shadow.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
@@ -368,5 +369,72 @@ describe("a file input", () => {
     await settled();
     expect(part(at, "file-input-prompt")).toBeNull();
     expect(part(at, "file-input-trigger")).not.toBeNull();
+  });
+});
+
+describe("a token input", () => {
+  const TO = "[@Ada](person:ada) and [@Design](group:design)";
+  const editor = (at: TestFrame) => part(at, "token-input-editor");
+  const tokens = (at: TestFrame) =>
+    [...at.shadow.querySelectorAll('[data-slot="token-input-token"]')].map(
+      (el) => el.textContent
+    );
+
+  it("draws its tokens among its text, and follows them while designed", async () => {
+    const at = frame();
+    draw(at, false, <TokenInput value={TO} />);
+    await settled();
+    expect(tokens(at)).toEqual(["Ada", "Design"]);
+    expect(editor(at)?.textContent).toContain(" and ");
+    draw(at, false, <TokenInput value="[@Grace](person:grace)" />);
+    await settled();
+    expect(tokens(at)).toEqual(["Grace"]);
+  });
+
+  it("is named by its label, or by the Field it is in", async () => {
+    const own = frame();
+    draw(own, false, <TokenInput label="To" />);
+    const inField = frame();
+    draw(
+      inField,
+      false,
+      <Field label="Cc">
+        <TokenInput />
+      </Field>
+    );
+    await settled();
+    expect(texts(own, editor(own), "aria-labelledby")).toEqual(["To"]);
+    expect(texts(inField, editor(inField), "aria-labelledby")).toEqual(["Cc"]);
+  });
+
+  it("says its placeholder while it is empty, and that it is invalid", async () => {
+    const at = frame();
+    draw(at, false, <TokenInput invalid placeholder="Add people" />);
+    await settled();
+    expect(editor(at)?.getAttribute("aria-placeholder")).toBe("Add people");
+    expect(editor(at)?.hasAttribute("data-empty")).toBe(true);
+    expect(editor(at)?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("loses a token by its button in a running frame, and has it again when designed", async () => {
+    const at = frame();
+    draw(at, true, <TokenInput value={TO} />);
+    await settled();
+    await press(part(at, "token-input-token-remove"));
+    expect(tokens(at)).toEqual(["Design"]);
+    draw(at, false, <TokenInput value={TO} />);
+    await settled();
+    expect(tokens(at)).toEqual(["Ada", "Design"]);
+  });
+
+  it.each([
+    { interactive: false, props: {}, state: "designed" },
+    { interactive: true, props: { disabled: true }, state: "disabled" },
+  ])("keeps its tokens while it is $state", async ({ interactive, props }) => {
+    const at = frame();
+    draw(at, interactive, <TokenInput {...props} value={TO} />);
+    await settled();
+    await press(part(at, "token-input-token-remove"));
+    expect(tokens(at)).toEqual(["Ada", "Design"]);
   });
 });

@@ -227,4 +227,31 @@ export const FIELDS: readonly SystemComponentMeta[] = [
     states: ["hover", "focus", "highlighted", "disabled", "invalid"],
     variants: { variant: FILE_VARIANTS },
   },
+  {
+    category: "Forms",
+    description:
+      "A text of several lines that holds tokens, each moved and deleted as one piece, with an optional label above it. A token in `value` is `[@Ada Lovelace](person:ada)`: its label, its kind and what it stands for.",
+    example: {
+      label: "To",
+      value: "[@Ada Lovelace](person:ada) [@Design team](group:design) ",
+    },
+    name: "TokenInput",
+    pointedByPart: true,
+    props: [
+      text("label"),
+      text("placeholder"),
+      text("value"),
+      DISABLED,
+      flag("invalid"),
+    ],
+    slots: [
+      { label: "Field", name: ROOT_SLOT },
+      { label: "Label", name: "field-label", optional: true },
+      { label: "Text", name: "token-input-editor" },
+      { label: "Token", name: "token-input-token" },
+      { label: "Remove", name: "token-input-token-remove", optional: true },
+    ],
+    states: ["hover", "focus", "active", "disabled", "invalid"],
+    variants: {},
+  },
 ];

@@ -1,4 +1,4 @@
-import { CHEVRON_ICON } from "./kit.ts";
+import { CHEVRON_ICON, MIRROR_ICON, ROTATE_ICON } from "./kit.ts";
 
 /** An arrow of a carousel. */
 const ARROW =
@@ -137,6 +137,157 @@ function Carousel({
 }
 
 export { Carousel, carouselVariants };
+`;
+
+/** A button of a cropper's tools. */
+const TOOL =
+  "inline-grid size-8 flex-none cursor-pointer place-items-center rounded-md outline-none transition-colors not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+const IMAGE_CROPPER = `import {
+  type ImageCrop,
+  ImageCropperFlip,
+  ImageCropperGrid,
+  ImageCropperHandle,
+  type ImageCropperHandlePosition,
+  ImageCropperImage,
+  ImageCropper as ImageCropperPrimitive,
+  ImageCropperRotate,
+  ImageCropperSelection,
+  ImageCropperViewport,
+  ImageCropperZoom,
+} from "@ui-sdk/react/image-cropper";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/cn";
+
+const imageCropperVariants = cva(
+  "w-full rounded-md bg-muted data-disabled:opacity-50",
+  {
+    defaultVariants: {
+      mode: "box",
+    },
+    variants: {
+      mode: {
+        box: "aspect-[var(--image-cropper-aspect-ratio,3/2)] p-2",
+        frame: "aspect-square p-6",
+      },
+    },
+  }
+);
+
+const cropVariants = cva(
+  "border border-white shadow-[0_0_0_100vmax_rgb(0_0_0/0.5)] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-ring),inset_0_0_0_3px_#fff,0_0_0_100vmax_rgb(0_0_0/0.5)]",
+  {
+    defaultVariants: {
+      shape: "rectangle",
+    },
+    variants: {
+      shape: {
+        circle: "rounded-full",
+        rectangle: "",
+      },
+    },
+  }
+);
+
+/** The edges and the corners a crop is sized from. */
+const HANDLES: readonly ImageCropperHandlePosition[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+/** What stands for a picture there is none of yet: hills, in greys. */
+const NO_PICTURE = \`data:image/svg+xml,\${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><path fill="#d4d4d8" d="M0 0h600v400H0z"/><circle cx="440" cy="110" r="44" fill="#f4f4f5"/><path fill="#a1a1aa" d="m0 290 170-150 140 140 90-70 200 150v40H0z"/><path fill="#71717a" d="m0 350 220-90 380 110v30H0z"/></svg>'
+)}\`;
+
+/**
+ * The part of a picture to keep: a crop moved and sized over the whole picture, or, in a \`frame\`,
+ * a picture moved and zoomed under a crop that stays. \`onCropChange\` says the crop, in the
+ * picture's own pixels, which \`cropImage\` of \`@ui-sdk/react/image\` cuts out.
+ */
+function ImageCropper({
+  alt = "",
+  aspectRatio,
+  className,
+  crop,
+  disabled,
+  mode = "box",
+  onCropChange,
+  shape = "rectangle",
+  src,
+}: {
+  /** What the picture is. */
+  alt?: string;
+  /** What the crop's width is over its height; any when not given. */
+  aspectRatio?: number;
+  className?: string;
+  /** The crop it starts with; as much as there is of the picture when not given. */
+  crop?: ImageCrop;
+  disabled?: boolean;
+  onCropChange?: (crop: Required<ImageCrop>) => void;
+  src?: string;
+} & VariantProps<typeof cropVariants> &
+  VariantProps<typeof imageCropperVariants>) {
+  return (
+    <ImageCropperPrimitive
+      aria-label={alt || "Image"}
+      aspectRatio={aspectRatio}
+      className={cn("flex w-full min-w-0 flex-col gap-2", className)}
+      defaultCrop={crop}
+      disabled={disabled}
+      mode={mode ?? "box"}
+      onCropChange={(next) => onCropChange?.(next)}
+      render={<div data-slot="root" />}
+      shape={shape ?? "rectangle"}
+      src={src || NO_PICTURE}
+    >
+      <ImageCropperViewport className={imageCropperVariants({ mode })} data-slot="image-cropper-viewport">
+        <ImageCropperImage
+          alt={alt}
+          className="data-loading:absolute data-loading:inset-0 data-loading:size-full data-loading:object-contain data-loading:p-[inherit]"
+          data-slot="image-cropper-image"
+        />
+        <ImageCropperSelection
+          className={cropVariants({ shape })}
+          data-slot="image-cropper-selection"
+        >
+          <ImageCropperGrid
+            className="overflow-hidden rounded-[inherit] text-white/50 [--third:transparent_calc(100%/3-0.5px),currentColor_0_calc(100%/3+0.5px),transparent_0_calc(200%/3-0.5px),currentColor_0_calc(200%/3+0.5px),transparent_0] [background:linear-gradient(to_right,var(--third)),linear-gradient(to_bottom,var(--third))]"
+            data-slot="image-cropper-grid"
+          />
+        </ImageCropperSelection>
+        {mode === "frame"
+          ? null
+          : HANDLES.map((position) => (
+              <ImageCropperHandle
+                className="size-2.5 -translate-1/2 rounded-xs border border-black/45 bg-white outline-none after:absolute after:-inset-2 focus-visible:border-white focus-visible:bg-ring focus-visible:shadow-[0_0_0_1px_#fff,0_0_0_2px_rgb(0_0_0/0.6)] active:bg-ring"
+                data-slot="image-cropper-handle"
+                key={position}
+                position={position}
+              />
+            ))}
+      </ImageCropperViewport>
+      <div className="flex min-w-0 items-center gap-1" data-slot="image-cropper-tools">
+        <ImageCropperZoom
+          className="me-1 h-6 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-transparent text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-current/20 [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-current/20 [&::-webkit-slider-thumb]:-mt-1.5 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current"
+          data-slot="image-cropper-zoom"
+        />
+        <ImageCropperRotate aria-label="Rotate" className="${TOOL}" data-slot="image-cropper-rotate">
+          ${ROTATE_ICON}
+        </ImageCropperRotate>
+        <ImageCropperFlip aria-label="Flip horizontally" className="${TOOL}" data-slot="image-cropper-flip">
+          ${MIRROR_ICON}
+        </ImageCropperFlip>
+        <ImageCropperFlip
+          aria-label="Flip vertically"
+          className="${TOOL} [&_svg]:rotate-90"
+          data-slot="image-cropper-flip"
+          direction="vertical"
+        >
+          ${MIRROR_ICON}
+        </ImageCropperFlip>
+      </div>
+    </ImageCropperPrimitive>
+  );
+}
+
+export { cropVariants, ImageCropper, imageCropperVariants };
 `;
 
 /** A scrollbar along \`way\`, and its thumb. */
@@ -336,9 +487,10 @@ function Resizable({
 export { Resizable, ResizableEnd, resizableVariants };
 `;
 
-/** The Carousel, the Resizable and the ScrollArea as the starter writes them. */
+/** The Carousel, the ImageCropper, the Resizable and the ScrollArea as the starter writes them. */
 export const PANES_STARTERS: Readonly<Record<string, string>> = {
   Carousel: CAROUSEL,
+  ImageCropper: IMAGE_CROPPER,
   Resizable: RESIZABLE,
   ScrollArea: SCROLL_AREA,
 };

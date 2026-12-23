@@ -1,4 +1,4 @@
-/** What a look cannot say of a carousel, of a scroll area and of resizable panels. */
+/** What a look cannot say of a carousel, of a picture's crop, of a scroll area and of resizable panels. */
 export const PANES_LAYOUT = `
   /* ---- Carousel: a page is as wide as what is seen of it, its slides sharing it out ---- */
   [data-system="carousel"] { display: flex; flex-direction: column; width: 100%; min-width: 0; }
@@ -32,6 +32,40 @@ export const PANES_LAYOUT = `
   /* A dot is pressed over more than it draws. */
   [data-slot="carousel-indicator"]::after { content: ""; position: absolute; inset: -0.5rem -0.25rem; }
 
+  /* ---- ImageCropper: the area has the picture's ratio once it is loaded; under a frame, it is square ---- */
+  [data-system="image-cropper"] { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+  [data-slot="image-cropper-viewport"] { box-sizing: border-box; width: 100%; aspect-ratio: var(--image-cropper-aspect-ratio, 3 / 2); }
+  [data-slot="image-cropper-viewport"][data-mode="frame"] { aspect-ratio: 1; }
+  /* Until it is measured, where it will be. */
+  [data-slot="image-cropper-image"][data-loading] { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: inherit; object-fit: contain; }
+  [data-slot="image-cropper-selection"] { box-sizing: border-box; outline: none; }
+  :is([data-slot="image-cropper-selection"], [data-slot="image-cropper-handle"])[hidden] { display: none !important; }
+  /* Thirds, in the colour of its text. */
+  [data-slot="image-cropper-grid"] {
+    border-radius: inherit; overflow: hidden;
+    --third: transparent calc(100% / 3 - 0.5px), currentColor 0 calc(100% / 3 + 0.5px), transparent 0 calc(200% / 3 - 0.5px), currentColor 0 calc(200% / 3 + 0.5px), transparent 0;
+    background: linear-gradient(to right, var(--third)), linear-gradient(to bottom, var(--third));
+  }
+  /* On the crop's edge, and dragged from further than it draws. */
+  [data-slot="image-cropper-handle"] { box-sizing: border-box; translate: -50% -50%; outline: none; }
+  [data-slot="image-cropper-handle"]::after { content: ""; position: absolute; inset: -0.5rem; }
+  [data-slot="image-cropper-tools"] { display: flex; align-items: center; min-width: 0; }
+  :is([data-slot="image-cropper-rotate"], [data-slot="image-cropper-flip"]) {
+    display: inline-grid; place-items: center; flex: none; padding: 0; border: 0; background: none;
+    cursor: pointer; outline: none; transition: background-color 0.15s, color 0.15s;
+  }
+  :is([data-slot="image-cropper-rotate"], [data-slot="image-cropper-flip"]) svg { width: 1rem; height: 1rem; }
+  [data-slot="image-cropper-flip"][data-direction="vertical"] svg { rotate: 90deg; }
+  /* The browser's own slider, its thumb in the colour of its text and its track lighter. */
+  [data-slot="image-cropper-zoom"] {
+    flex: 1; min-width: 0; margin: 0 0.25rem 0 0; appearance: none; background: none; cursor: pointer; outline: none;
+  }
+  [data-slot="image-cropper-zoom"]::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 9999px; background: color-mix(in oklab, currentColor 20%, transparent); }
+  [data-slot="image-cropper-zoom"]::-webkit-slider-thumb { appearance: none; width: 1rem; height: 1rem; margin-top: -0.375rem; border-radius: 9999px; background: currentColor; }
+  [data-slot="image-cropper-zoom"]::-moz-range-track { height: 0.25rem; border-radius: 9999px; background: color-mix(in oklab, currentColor 20%, transparent); }
+  [data-slot="image-cropper-zoom"]::-moz-range-thumb { width: 1rem; height: 1rem; border: 0; border-radius: 9999px; background: currentColor; }
+  :is([data-slot="image-cropper-rotate"], [data-slot="image-cropper-flip"], [data-slot="image-cropper-zoom"]):disabled { cursor: not-allowed; }
+
   /* ---- ScrollArea ---- */
   [data-system="scroll-area"] { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   [data-slot="scroll-area-viewport"] { flex: 1 1 auto; width: 100%; min-height: 0; border-radius: inherit; outline: 0; }
@@ -57,6 +91,6 @@ export const PANES_LAYOUT = `
 
   @media (prefers-reduced-motion: reduce) {
     :is([data-slot="scroll-area-scrollbar"], [data-slot="scroll-area-thumb"], [data-slot="resizable-handle"], [data-slot="resizable-grip"]),
-    :is([data-slot="carousel-previous"], [data-slot="carousel-next"], [data-slot="carousel-indicator"]) { transition: none; }
+    :is([data-slot="carousel-previous"], [data-slot="carousel-next"], [data-slot="carousel-indicator"], [data-slot="image-cropper-rotate"], [data-slot="image-cropper-flip"]) { transition: none; }
   }
 `;

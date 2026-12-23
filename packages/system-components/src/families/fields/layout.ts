@@ -98,4 +98,32 @@ export const FIELDS_LAYOUT = `
   /* As tall as a control: where the design is still to put one. */
   [data-slot="field-content"]:empty { min-height: 2.25rem; }
   :is([data-slot="field-description"], [data-slot="field-error"]) { margin: 0; }
+
+  /* ---- TokenInput: as tall as what is written in it, then it scrolls ---- */
+  /* As wide as a Textarea where nothing stretches it, whatever is written in it. */
+  :has(> [data-slot="token-input-editor"]) { min-width: min(12rem, 100%); }
+  [data-slot="token-input-editor"] {
+    box-sizing: border-box; width: 100%; min-width: 0; min-height: 4rem; max-height: 15rem; overflow-y: auto;
+    line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  /* Drawn over the empty text, where the caret stays at its start. */
+  [data-slot="token-input-editor"][data-empty]::before {
+    content: attr(aria-placeholder); float: inline-start; width: 0; white-space: nowrap; color: var(--color-muted-foreground); pointer-events: none;
+  }
+  [data-slot="token-input-editor"][data-disabled] { cursor: not-allowed; }
+  [data-slot="token-input-host"] { user-select: all; }
+  [data-slot="token-input-token"] {
+    display: inline-flex; align-items: center; box-sizing: border-box; max-width: 100%; margin-block: 0.125rem;
+    line-height: 1.25rem; white-space: nowrap; cursor: default;
+  }
+  [data-system="token-input-name"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  [data-slot="token-input-token-remove"] {
+    position: relative; display: inline-grid; place-items: center; flex: none; margin-inline-end: -0.25rem; cursor: pointer; transition: color 0.15s;
+  }
+  [data-slot="token-input-token-remove"]::after { content: ""; position: absolute; inset: -0.25rem -0.125rem; }
+  [data-slot="token-input-token-remove"] svg { width: 0.75rem; height: 0.75rem; }
+  /* A selected token is in one colour, and one that cannot be changed is not taken out. */
+  [data-slot="token-input-token"][data-selected] > [data-slot="token-input-token-remove"] { color: inherit !important; }
+  [data-slot="token-input-token-remove"][data-disabled] { display: none !important; }
 `;

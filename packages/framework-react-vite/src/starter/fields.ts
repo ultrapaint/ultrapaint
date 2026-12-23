@@ -6,6 +6,7 @@ import {
   FIELD_BOX,
   FIELD_LABEL,
   fieldVariants,
+  GROUP_LABEL,
   MINUS_ICON,
   PLUS_ICON,
   POINTING_LABEL,
@@ -589,6 +590,133 @@ function OTPInput({
 export { OTPInput, otpInputSlotVariants };
 `;
 
+const TOKEN_INPUT = `import {
+  fromText,
+  TokenInputEditor,
+  TokenInput as TokenInputPrimitive,
+  type TokenInputProps,
+  TokenInputToken,
+  TokenInputTokenRemove,
+  toText,
+} from "@ui-sdk/react/token-input";
+import { type CompositionEvent, type SyntheticEvent, useState } from "react";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+
+/** Where the caret is drawn; on an empty line, which has none, where what ends the line is. */
+const caretRect = (caret: Range) => {
+  const { endContainer: node, endOffset: at } = caret;
+  const [own] = caret.getClientRects();
+  if (own) {
+    return own;
+  }
+  if (node instanceof Text && at < node.length) {
+    const next = caret.cloneRange();
+    next.setEnd(node, at + 1);
+    return next.getClientRects()[0];
+  }
+  const after = node instanceof Text ? node.nextSibling : node.childNodes[at];
+  return after instanceof Element ? after.getBoundingClientRect() : undefined;
+};
+
+/** Scrolls a long text to its caret, which the browser does for the letters it writes itself alone. */
+const keepCaretInView = ({ currentTarget: field }: SyntheticEvent) => {
+  const selection = field.ownerDocument.getSelection();
+  if (!(selection?.isCollapsed && field.contains(selection.anchorNode)) || field.scrollHeight <= field.clientHeight) {
+    return;
+  }
+  const caret = caretRect(selection.getRangeAt(0));
+  const box = field.getBoundingClientRect();
+  if (caret && caret.top < box.top) {
+    field.scrollTop -= box.top - caret.top;
+  } else if (caret && caret.bottom > box.bottom) {
+    field.scrollTop += caret.bottom - box.bottom;
+  }
+};
+
+/** Puts the caret of an emptied text where it is anew: an input method writes at it only then. */
+const placeCaretAnew = ({ currentTarget: field }: CompositionEvent<HTMLElement>) => {
+  if (!field.firstChild) {
+    field.ownerDocument.getSelection()?.collapse(field, 0);
+  }
+};
+
+const drawToken: TokenInputProps["renderToken"] = (token) => (
+  <TokenInputToken
+    className="group/token my-0.5 inline-flex max-w-full items-center gap-0.5 whitespace-nowrap rounded-sm bg-secondary px-1.5 text-secondary-foreground leading-5 data-selected:bg-primary data-selected:text-primary-foreground"
+    data-slot="token-input-token"
+  >
+    <span className="min-w-0 truncate">{token.label}</span>
+    <TokenInputTokenRemove
+      className="relative -me-1 inline-grid size-4 flex-none cursor-pointer place-items-center text-muted-foreground transition-colors after:absolute after:-inset-x-0.5 after:-inset-y-1 hover:text-foreground group-data-selected/token:text-inherit data-disabled:hidden [&_svg]:size-3"
+      data-slot="token-input-token-remove"
+    >
+      ${CROSS_ICON}
+    </TokenInputTokenRemove>
+  </TokenInputToken>
+);
+
+/**
+ * A text of several lines that holds tokens, each moved and deleted as one piece. A token in its
+ * value is \`[@Ada Lovelace](person:ada)\`: its label, its kind and what it stands for.
+ * Enter starts a new line; with Ctrl or Cmd it sends the form the input is in.
+ */
+function TokenInput({
+  "aria-label": ariaLabel,
+  className,
+  disabled,
+  invalid,
+  label,
+  name,
+  onValueChange,
+  placeholder,
+  value = "",
+}: {
+  /** What a text that no label names is called; its placeholder when not given. */
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  label?: string;
+  name?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  /** The text it starts with. */
+  value?: string;
+}) {
+  const { describedBy, disabled: off, id, invalid: refused, labelId, labelledBy } = useInField(label);
+  const [text] = useState(() => fromText(value));
+  return (
+    <div className={cn("flex min-w-[min(12rem,100%)] flex-col gap-1.5", className)} data-slot="root">
+      ${GROUP_LABEL}
+      <TokenInputPrimitive
+        defaultValue={text}
+        disabled={disabled ?? off}
+        name={name}
+        onValueChange={(next) => onValueChange?.(toText(next))}
+        renderToken={drawToken}
+        submitShortcut="mod+enter"
+      >
+        <TokenInputEditor
+          aria-describedby={describedBy}
+          aria-invalid={invalid || refused || undefined}
+          aria-label={labelledBy ? undefined : (ariaLabel ?? (placeholder || "Text"))}
+          aria-labelledby={labelledBy}
+          className="${FIELD_BOX} max-h-60 min-h-16 cursor-text overflow-y-auto whitespace-pre-wrap break-words py-2 leading-normal data-empty:before:pointer-events-none data-empty:before:float-start data-empty:before:w-0 data-empty:before:whitespace-nowrap data-empty:before:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50 data-empty:before:content-[attr(aria-placeholder)]"
+          data-slot="token-input-editor"
+          id={id}
+          onCompositionStart={placeCaretAnew}
+          onSelect={keepCaretInView}
+          placeholder={placeholder}
+        />
+      </TokenInputPrimitive>
+    </div>
+  );
+}
+
+export { TokenInput };
+`;
+
 /** The family's sources, by component. */
 export const FIELDS_STARTERS: Readonly<Record<string, string>> = {
   Field: FIELD,
@@ -599,4 +727,5 @@ export const FIELDS_STARTERS: Readonly<Record<string, string>> = {
   OTPInput: OTP_INPUT,
   PasswordInput: PASSWORD_INPUT,
   Textarea: TEXTAREA,
+  TokenInput: TOKEN_INPUT,
 };
