@@ -113,6 +113,13 @@ const PRESSED: readonly {
   },
   {
     children: () => null,
+    name: "ColorPicker",
+    popup: "color-picker-popup",
+    pressed: "color-picker-trigger",
+    props: { alpha: true, label: "Label", swatches: ["#ff0000", "#0000ff"] },
+  },
+  {
+    children: () => null,
     focused: "combobox-input",
     name: "Combobox",
     popup: "combobox-popup",
@@ -148,6 +155,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
 const UNSTYLED = new Set([
   "autocomplete-item-text",
   "autocomplete-list",
+  "color-picker-hidden-input",
   "combobox-item-text",
   "combobox-list",
   "number-input",
@@ -426,6 +434,64 @@ describe("the starter's components", () => {
       expect(names()).toEqual(["Own"]);
     }
   );
+
+  it.each([
+    { name: "ColorPicker", says: "#000000", slot: "color-picker-trigger" },
+    { name: "FileInput", says: "Choose files", slot: "file-input-trigger" },
+  ])(
+    "$name is named by its own label, or by its Field's, with what its button says",
+    async ({ name, says, slot }) => {
+      const View = (await partsOf(name))[name] ?? "i";
+      const names = () =>
+        part(slot)
+          ?.getAttribute("aria-labelledby")
+          ?.split(" ")
+          .map((id) => document.getElementById(id)?.textContent);
+      await draw(name, { label: "Own" }, () => null);
+      expect(names()).toEqual(["Own", says]);
+      await draw("Field", { label: "Account" }, () => createElement(View, {}));
+      expect(names()).toEqual(["Account", says]);
+      await draw("Field", { label: "Account" }, () =>
+        createElement(View, { label: "Own" })
+      );
+      expect(names()).toEqual(["Own", says]);
+    }
+  );
+
+  it("ColorPicker shows and says the swatch picked in it", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw(
+      "ColorPicker",
+      { onValueChange, swatches: ["#ff0000", "#0000ff"] },
+      () => null
+    );
+    await press(part("color-picker-trigger"));
+    await press(
+      document.querySelectorAll('[data-slot="color-picker-swatch-item"]')[1] ??
+        null
+    );
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("#0000ff");
+    expect(part("color-picker-value")?.textContent).toBe("#0000ff");
+  });
+
+  it("FileInput lists the files it starts with, given or named, and says what is left when one is removed", async () => {
+    const onValueChange = vi.fn<(value: File[]) => void>();
+    const plan = new File(["x"], "plan.pdf");
+    await draw(
+      "FileInput",
+      { multiple: true, onValueChange, value: ["photo.png", plan] },
+      () => null
+    );
+    const names = () =>
+      [...document.querySelectorAll('[data-slot="file-input-item"]')].map(
+        (item) => item.textContent
+      );
+    expect(names()).toEqual(["photo.png", "plan.pdf"]);
+    await press(document.querySelector('[aria-label="Remove photo.png"]'));
+    expect(names()).toEqual(["plan.pdf"]);
+    expect(onValueChange).toHaveBeenCalledOnce();
+    expect(onValueChange.mock.calls[0]?.[0]).toEqual([plan]);
+  });
 
   it("Rating that is shown is named by its label and its score", async () => {
     await draw("Rating", { label: "Quality", readOnly: true, value: 2.5 });

@@ -15,6 +15,7 @@ const viewOf = (name: string) =>
     props: Record<string, unknown>
   ) => React.ReactNode;
 const Autocomplete = viewOf("Autocomplete");
+const ColorPicker = viewOf("ColorPicker");
 const Combobox = viewOf("Combobox");
 const Field = viewOf("Field");
 const Listbox = viewOf("Listbox");
@@ -28,10 +29,13 @@ const shown = (at: TestFrame, slot: string) =>
   );
 const words = (items: readonly HTMLElement[]) =>
   items.map((item) => item.textContent);
-/** What a control's accessible name is, by the element that labels it. */
+/** What a control's accessible name is, by the elements that label it. */
 const nameOf = (at: TestFrame, control: Element | null) =>
-  at.shadow.getElementById(control?.getAttribute("aria-labelledby") ?? "")
-    ?.textContent;
+  control
+    ?.getAttribute("aria-labelledby")
+    ?.split(" ")
+    .map((id) => at.shadow.getElementById(id)?.textContent)
+    .join(" ");
 
 const COUNTRIES = ["Austria", "France", "Italy"];
 
@@ -162,6 +166,97 @@ describe("a listbox", () => {
     await settled();
     expect(words(shown(at, "listbox-item"))).toEqual(["Austria", "Italy"]);
     expect(picked(at)).toEqual(["Italy"]);
+  });
+});
+
+describe("a color picker", () => {
+  const SWATCHES = ["#ef4444", "#22c55e", "#3b82f6"];
+  const shownValue = (at: TestFrame) =>
+    part(at, "color-picker-value")?.textContent;
+  const running = async (props: Record<string, unknown>) => {
+    const at = frame();
+    draw(at, true, <ColorPicker label="Accent" {...props} />);
+    await settled();
+    await press(part(at, "color-picker-trigger"));
+    return at;
+  };
+
+  it("is a field named by its label with its color, black without one", async () => {
+    const at = frame();
+    draw(at, false, <ColorPicker label="Accent" />);
+    await settled();
+    expect(shownValue(at)).toBe("#000000");
+    expect(nameOf(at, part(at, "color-picker-trigger"))).toBe("Accent #000000");
+    draw(at, false, <ColorPicker label="Accent" value="#3b82f6" />);
+    await settled();
+    expect(shownValue(at)).toBe("#3b82f6");
+  });
+
+  it("picks a swatch, drawn as picked, and shows it in its field", async () => {
+    const at = await running({ swatches: SWATCHES, value: "#3b82f6" });
+    expect(shown(at, "color-picker-swatch-item")).toHaveLength(3);
+    await press(shown(at, "color-picker-swatch-item")[0] ?? null);
+    expect(shownValue(at)).toBe("#ef4444");
+    expect(
+      shown(at, "color-picker-swatch-item").map((s) =>
+        s.hasAttribute("data-checked")
+      )
+    ).toEqual([true, false, false]);
+  });
+
+  it("changes with the arrow keys on its handles, the popup drawn in the color", async () => {
+    const at = await running({ value: "#ff0000" });
+    act(() => part(at, "color-picker-slider-thumb")?.focus());
+    await pressKey("ArrowRight", at.shadow);
+    expect(shownValue(at)).not.toBe("#ff0000");
+    expect(
+      part(at, "color-picker-popup")?.style.getPropertyValue(
+        "--color-picker-color"
+      )
+    ).toBe(shownValue(at));
+  });
+
+  it("has a slider for how see-through it is only when it may be", async () => {
+    expect(shown(await running({}), "color-picker-slider")).toHaveLength(1);
+    expect(
+      shown(await running({ alpha: true }), "color-picker-slider")
+    ).toHaveLength(2);
+  });
+
+  it("draws no swatches without any, and one given twice once", async () => {
+    expect(part(await running({}), "color-picker-swatches")).toBeNull();
+    expect(
+      shown(
+        await running({ swatches: ["#ef4444", "#ef4444"] }),
+        "color-picker-swatch-item"
+      )
+    ).toHaveLength(1);
+  });
+
+  it("follows a link by a press on its field, not in its popup", async () => {
+    const pressed: string[] = [];
+    const at = await running({
+      onClickCapture: () => pressed.push("link"),
+      swatches: SWATCHES,
+    });
+    expect(pressed).toEqual(["link"]);
+    await press(shown(at, "color-picker-swatch-item")[0] ?? null);
+    expect(pressed).toEqual(["link"]);
+  });
+
+  it("is named and disabled by the Field it is in", async () => {
+    const at = frame();
+    draw(
+      at,
+      true,
+      <Field disabled label="Accent">
+        <ColorPicker />
+      </Field>
+    );
+    await settled();
+    expect(nameOf(at, part(at, "color-picker-trigger"))).toBe("Accent #000000");
+    await press(part(at, "color-picker-trigger"));
+    expect(part(at, "color-picker-popup")).toBeNull();
   });
 });
 

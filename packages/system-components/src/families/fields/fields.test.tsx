@@ -15,6 +15,7 @@ const viewOf = (name: string) =>
     props: Record<string, unknown>
   ) => React.ReactNode;
 const Field = viewOf("Field");
+const FileInput = viewOf("FileInput");
 const Input = viewOf("Input");
 const Label = viewOf("Label");
 const NumberInput = viewOf("NumberInput");
@@ -272,5 +273,100 @@ describe.each(CONTROLS)("the control of a $name", ({ name, own, slot }) => {
     draw(at, false, <View invalid label="Amount" />);
     await bound();
     expect(part(at, slot)?.getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("a file input", () => {
+  const files = (at: TestFrame) =>
+    [...at.shadow.querySelectorAll('[data-slot="file-input-item"] > span')].map(
+      (name) => name.textContent
+    );
+  const input = (at: TestFrame) =>
+    at.shadow.querySelector<HTMLInputElement>('input[type="file"]');
+  /** Picks files as the browser's dialog does. */
+  const choose = async (at: TestFrame, ...names: string[]) => {
+    const chooser = input(at);
+    const picked = new DataTransfer();
+    for (const name of names) {
+      picked.items.add(new File(["x"], name));
+    }
+    act(() => {
+      if (chooser) {
+        chooser.files = picked.files;
+      }
+      chooser?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settled();
+  };
+
+  it("draws the names of its files, and follows them while designed", async () => {
+    const at = frame();
+    draw(at, false, <FileInput value={["plan.pdf"]} />);
+    await settled();
+    expect(files(at)).toEqual(["plan.pdf"]);
+    draw(at, false, <FileInput value={["a.png", "b.png"]} />);
+    await settled();
+    expect(files(at)).toEqual(["a.png", "b.png"]);
+  });
+
+  it("is named by its label with what its button says, which a press on the label presses", async () => {
+    const at = frame();
+    draw(at, false, <FileInput button="Browse" label="Contract" />);
+    await settled();
+    const button = part(at, "file-input-trigger");
+    expect(texts(at, button, "aria-labelledby")).toEqual([
+      "Contract",
+      "Browse",
+    ]);
+    expect(part(at, "field-label")?.getAttribute("for")).toBe(button?.id);
+  });
+
+  it("is named by the Field it is in", async () => {
+    const at = frame();
+    draw(
+      at,
+      false,
+      <Field label="Contract">
+        <FileInput button="Browse" />
+      </Field>
+    );
+    await settled();
+    expect(
+      texts(at, part(at, "file-input-trigger"), "aria-labelledby")
+    ).toEqual(["Contract", "Browse"]);
+  });
+
+  it("starts from the design's files when it runs: more are chosen, and each is removed", async () => {
+    const at = frame();
+    draw(at, true, <FileInput multiple value={["plan.pdf"]} />);
+    await settled();
+    await choose(at, "terms.pdf");
+    expect(files(at)).toEqual(["plan.pdf", "terms.pdf"]);
+    const remove = part(at, "file-input-item-remove");
+    expect(remove?.getAttribute("aria-label")).toBe("Remove plan.pdf");
+    await press(remove);
+    expect(files(at)).toEqual(["terms.pdf"]);
+  });
+
+  it("keeps the one file it takes, and what it accepts", async () => {
+    const at = frame();
+    draw(at, true, <FileInput accept=".pdf" value={["plan.pdf"]} />);
+    await settled();
+    expect(input(at)?.accept).toBe(".pdf");
+    await choose(at, "terms.pdf");
+    expect(files(at)).toEqual(["terms.pdf"]);
+  });
+
+  it("is an area with a prompt, or its button alone", async () => {
+    const at = frame();
+    draw(at, false, <FileInput />);
+    await settled();
+    expect(part(at, "file-input-prompt")?.textContent).toBe(
+      "Drop files here, or"
+    );
+    draw(at, false, <FileInput variant="button" />);
+    await settled();
+    expect(part(at, "file-input-prompt")).toBeNull();
+    expect(part(at, "file-input-trigger")).not.toBeNull();
   });
 });

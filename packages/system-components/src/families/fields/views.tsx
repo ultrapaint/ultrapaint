@@ -7,6 +7,16 @@ import {
   Field as FieldPrimitive,
   FieldLabel as FieldPrimitiveLabel,
 } from "@ui-sdk/react/field";
+import {
+  FileInput,
+  FileInputDropzone,
+  type FileInputDropzoneState,
+  FileInputItem,
+  FileInputItemRemove,
+  type FileInputItemState,
+  FileInputList,
+  FileInputTrigger,
+} from "@ui-sdk/react/file-input";
 import { Label as LabelPrimitive } from "@ui-sdk/react/label";
 import {
   NumberInput,
@@ -26,14 +36,16 @@ import {
   PasswordInputControl,
   PasswordInputToggle,
 } from "@ui-sdk/react/password-input";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useMemo } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
+  Cross,
   Eye,
   EyeOff,
   FieldLabel,
   has,
+  labelsOf,
   Minus,
   marksOf,
   named,
@@ -302,9 +314,86 @@ function SystemOTPInput(props: SystemComponentProps) {
   );
 }
 
+/** Its area, drawn as ready while files it takes are over it, and as wrong while they are not. */
+const drawDropzone = (
+  zone: ComponentProps<"div">,
+  state: FileInputDropzoneState
+) => (
+  <div
+    {...zone}
+    data-highlighted={state.dragAccept ? "" : undefined}
+    data-invalid={state.dragReject ? "" : undefined}
+  />
+);
+const drawFileName = (state: FileInputItemState) => (
+  <>
+    <span>{state.file.name}</span>
+    <FileInputItemRemove>
+      <Cross />
+    </FileInputItemRemove>
+  </>
+);
+
+function SystemFileInput(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const names = labelsOf(props.value).join("\n");
+  // The design has names alone: each is a file with nothing in it, the same one until they change.
+  const files = useMemo(
+    () =>
+      names
+        .split("\n")
+        .filter(Boolean)
+        .map((name) => new File([], name, { lastModified: 0 })),
+    [names]
+  );
+  const { id, labelledBy, pointing } = useFieldLabel(props, "File");
+  const invalid = useInvalid(props);
+  const prompt = str(props.prompt, "Drop files here, or");
+  return (
+    <FileInput
+      {...startsAt(interactive, files)}
+      accept={str(props.accept) || undefined}
+      disabled={bool(props.disabled)}
+      key={startKey(interactive, names)}
+      multiple={bool(props.multiple)}
+      render={
+        <div
+          {...rootOf(props, "field")}
+          data-invalid={invalid ? "" : undefined}
+        />
+      }
+    >
+      {pointing}
+      <FileInputDropzone render={drawDropzone}>
+        {prompt && props.variant !== "button" && (
+          <span data-slot="file-input-prompt">{prompt}</span>
+        )}
+        <FileInputTrigger
+          render={
+            <button
+              // In a Field, the Field names it so itself.
+              aria-labelledby={
+                str(props.label) ? `${labelledBy} ${id}` : undefined
+              }
+              id={id}
+              type="button"
+            />
+          }
+        >
+          {str(props.button, "Choose files")}
+        </FileInputTrigger>
+      </FileInputDropzone>
+      <FileInputList>
+        <FileInputItem>{drawFileName}</FileInputItem>
+      </FileInputList>
+    </FileInput>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const FIELDS_VIEWS: SystemComponentViews = {
   Field,
+  FileInput: SystemFileInput,
   Input,
   Label,
   NumberInput: SystemNumberInput,

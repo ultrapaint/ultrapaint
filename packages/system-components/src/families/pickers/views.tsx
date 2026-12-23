@@ -9,6 +9,19 @@ import {
   AutocompleteList,
 } from "@ui-sdk/react/autocomplete";
 import {
+  ColorPicker,
+  ColorPickerArea,
+  ColorPickerAreaThumb,
+  ColorPickerEyeDropper,
+  ColorPickerInput,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatch,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem,
+  type ColorPickerSwatchItemState,
+} from "@ui-sdk/react/color-picker";
+import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
@@ -24,6 +37,7 @@ import {
   ListboxItemIndicator,
   type ListboxItemState,
 } from "@ui-sdk/react/listbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import {
   Select,
   SelectContent,
@@ -34,7 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/react/select";
-import type { ComponentProps } from "react";
+import { type ComponentProps, type CSSProperties, useId } from "react";
 import { useComponentFrame, useOverlay, usePlacement } from "../../frame.ts";
 import {
   anchoredProps,
@@ -47,13 +61,16 @@ import {
   marksOf,
   named,
   optionsOf,
+  Pipette,
   rootOf,
   type SystemComponentProps,
   type SystemComponentViews,
   startKey,
   startsAt,
   str,
+  useDisabled,
   useFieldLabel,
+  useInvalid,
 } from "../views-kit.tsx";
 
 const SELECT_PLACE = { align: "center", offset: 6, side: "bottom" } as const;
@@ -321,9 +338,131 @@ function SystemListbox(props: SystemComponentProps) {
   );
 }
 
+/** A swatch with the state a look draws a picked one in, as the other choices give it. */
+const drawSwatch = (
+  swatch: ComponentProps<"button">,
+  state: ColorPickerSwatchItemState
+) => (
+  <button
+    {...swatch}
+    data-checked={state.selected ? "" : undefined}
+    type="button"
+  />
+);
+
+const COLOR_PLACE = { align: "start", offset: 6, side: "bottom" } as const;
+
+/** What a colour is picked with, in the popup its field opens. */
+const ColorPanel = ({
+  alpha,
+  swatches,
+}: {
+  readonly alpha: boolean;
+  readonly swatches: readonly string[];
+}) => (
+  <>
+    <ColorPickerArea>
+      <ColorPickerAreaThumb />
+    </ColorPickerArea>
+    <ColorPickerSlider channel="hue">
+      <ColorPickerSliderThumb />
+    </ColorPickerSlider>
+    {alpha ? (
+      <ColorPickerSlider channel="alpha">
+        <ColorPickerSliderThumb />
+      </ColorPickerSlider>
+    ) : null}
+    <div data-system="color-picker-row">
+      <ColorPickerInput aria-label="Color value" />
+      <ColorPickerEyeDropper aria-label="Pick a color from the screen">
+        <Pipette />
+      </ColorPickerEyeDropper>
+    </div>
+    {swatches.length > 0 && (
+      <ColorPickerSwatches aria-label="Swatches">
+        {swatches.map((color) => (
+          <ColorPickerSwatchItem
+            key={color}
+            render={drawSwatch}
+            value={color}
+          />
+        ))}
+      </ColorPickerSwatches>
+    )}
+  </>
+);
+
+function SystemColorPicker(props: SystemComponentProps) {
+  const { interactive, ...overlay } = useOverlay(props.open);
+  const { content, popup, trigger } = usePlacement(COLOR_PLACE);
+  const value = str(props.value) || "#000000";
+  const { id, label, labelledBy, nameProps } = useFieldLabel(props, "Color");
+  const groupId = useId();
+  const invalid = useInvalid(props);
+  const disabled = useDisabled(props);
+  return (
+    <ColorPicker
+      {...startsAt(interactive, value)}
+      {...nameProps}
+      disabled={disabled}
+      key={startKey(interactive, value)}
+      // The popup is inside it: a link's press is the trigger's, not one in the popup.
+      render={
+        <div
+          {...rootOf(props, "field")}
+          id={groupId}
+          onClickCapture={undefined}
+        />
+      }
+    >
+      {(state) => (
+        <Popover {...overlay} modal={false}>
+          {label}
+          <PopoverTrigger
+            disabled={disabled}
+            ref={trigger}
+            render={
+              <button
+                aria-labelledby={labelledBy && `${labelledBy} ${id}`}
+                data-invalid={invalid ? "" : undefined}
+                data-slot="color-picker-trigger"
+                id={id}
+                onClickCapture={props.onClickCapture}
+                type="button"
+              />
+            }
+          >
+            <ColorPickerSwatch />
+            <span data-slot="color-picker-value">{state.value}</span>
+          </PopoverTrigger>
+          <InFrame>
+            <PopoverContent
+              {...anchoredProps(props)}
+              {...content}
+              {...nameProps}
+              data-system-popup=""
+              finalFocus={interactive ? undefined : "none"}
+              ref={popup}
+              render={named("color-picker-popup")}
+              // Drawn in the frame's body, away from the root ui-sdk writes the colour on.
+              style={{ "--color-picker-color": state.value } as CSSProperties}
+            >
+              <ColorPanel
+                alpha={bool(props.alpha)}
+                swatches={labelsOf(props.swatches)}
+              />
+            </PopoverContent>
+          </InFrame>
+        </Popover>
+      )}
+    </ColorPicker>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const PICKERS_VIEWS: SystemComponentViews = {
   Autocomplete: SystemAutocomplete,
+  ColorPicker: SystemColorPicker,
   Combobox: SystemCombobox,
   Listbox: SystemListbox,
   Select: SystemSelect,

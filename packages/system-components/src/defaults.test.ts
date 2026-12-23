@@ -139,8 +139,13 @@ describe("the default look", () => {
         file.variants,
         file.variantStates ?? {},
       ]);
-      // A part reads no role itself: its colour is the component's to point.
-      expect(read.match(/\$color-[a-z0-9-]+/g) ?? []).toEqual([]);
+      // A part reads no role itself: its colour is the component's to point (a ColorPicker's own
+      // variables start as a role does).
+      expect(
+        (read.match(/\$color-[a-z0-9-]+/g) ?? []).filter(
+          (role) => file.colors?.[role.slice(1)] === undefined
+        )
+      ).toEqual([]);
       for (const variable of Object.keys(file.colors ?? {})) {
         expect(variable.startsWith(`${applicationFileOf(file.name)}-`)).toBe(
           true

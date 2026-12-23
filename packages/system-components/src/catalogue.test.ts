@@ -95,6 +95,8 @@ describe("the catalogue", () => {
     { file: "combobox", name: "Combobox", props: { value: "Italy" } },
     { file: "autocomplete", name: "Autocomplete", props: { value: "Italy" } },
     { file: "listbox", name: "Listbox", props: { multiple: true } },
+    { file: "file-input", name: "FileInput", props: { value: ["plan.pdf"] } },
+    { file: "color-picker", name: "ColorPicker", props: { alpha: true } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {

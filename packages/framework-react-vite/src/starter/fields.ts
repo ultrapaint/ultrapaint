@@ -1,4 +1,5 @@
 import {
+  CROSS_ICON,
   END_BUTTON,
   EYE_ICON,
   EYE_OFF_ICON,
@@ -362,6 +363,131 @@ function PasswordInput({
 export { PasswordInput, passwordInputVariants };
 `;
 
+const FILE_INPUT = `import {
+  FileInputDropzone,
+  FileInputItem,
+  FileInputItemRemove,
+  FileInputList,
+  FileInput as FileInputPrimitive,
+  FileInputTrigger,
+} from "@ui-sdk/react/file-input";
+import { cva, type VariantProps } from "class-variance-authority";
+import { useState } from "react";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+import { type Item, itemsOf } from "@/lib/items";
+
+const fileInputVariants = cva(
+  "group/files flex min-w-0 flex-col rounded-md border-input border-dashed transition-colors data-drag-accept:border-ring data-drag-accept:bg-accent data-drag-reject:border-destructive data-disabled:opacity-50",
+  {
+    defaultVariants: {
+      variant: "dropzone",
+    },
+    variants: {
+      variant: {
+        button: "items-start",
+        dropzone: "items-center gap-2 border px-4 py-6 data-invalid:border-destructive",
+      },
+    },
+  }
+);
+
+const fileOf = (file: File | Item) =>
+  file instanceof File ? file : new File([], typeof file === "string" ? file : file.label);
+
+/** Files chosen with a button, or dropped where it is, with a list of them under it. */
+function FileInput({
+  accept,
+  button = "Choose files",
+  className,
+  disabled,
+  invalid,
+  label,
+  multiple,
+  name,
+  onValueChange,
+  prompt = "Drop files here, or",
+  value = [],
+  variant = "dropzone",
+}: {
+  /** What may be chosen, as an input's \`accept\`: \`image/*,.pdf\`. */
+  accept?: string;
+  button?: string;
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  label?: string;
+  multiple?: boolean;
+  name?: string;
+  onValueChange?: (value: File[]) => void;
+  /** What the area says before its button. */
+  prompt?: string;
+  /** The files it starts with. A name alone is a file with nothing in it, to show one. */
+  value?: readonly (File | Item)[] | string;
+} & VariantProps<typeof fileInputVariants>) {
+  const { id, invalid: refused, labelId } = useInField(label);
+  const [files] = useState(() => (typeof value === "string" ? itemsOf(value) : value).map(fileOf));
+  const wrong = invalid || refused ? "" : undefined;
+  return (
+    <FileInputPrimitive
+      accept={accept}
+      className={cn("flex min-w-0 flex-col gap-1.5", className)}
+      defaultValue={files}
+      disabled={disabled}
+      multiple={multiple}
+      name={name}
+      onValueChange={(next) => onValueChange?.(next)}
+      render={<div data-slot="root" />}
+    >
+      ${POINTING_LABEL}
+      <FileInputDropzone
+        className={fileInputVariants({ variant })}
+        data-invalid={wrong}
+        data-slot="file-input-dropzone"
+      >
+        {prompt && variant !== "button" ? (
+          <span className="text-muted-foreground text-sm" data-slot="file-input-prompt">
+            {prompt}
+          </span>
+        ) : null}
+        <FileInputTrigger
+          className={cn(
+            "inline-flex h-9 max-w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-input bg-transparent px-4 font-medium text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 disabled:cursor-not-allowed",
+            variant === "button" && "data-invalid:border-destructive"
+          )}
+          data-invalid={wrong}
+          data-slot="file-input-trigger"
+          // Its label and what it says; in a Field, the Field names it so itself.
+          render={<button aria-labelledby={label ? \`\${labelId} \${id}\` : undefined} id={id} type="button" />}
+        >
+          {button}
+        </FileInputTrigger>
+      </FileInputDropzone>
+      <FileInputList className="flex min-w-0 flex-col gap-1 empty:hidden" data-slot="file-input-list">
+        <FileInputItem
+          className="flex min-w-0 items-center gap-2 rounded-sm bg-muted py-1 pr-1.5 pl-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:opacity-50"
+          data-slot="file-input-item"
+        >
+          {(item) => (
+            <>
+              <span className="min-w-0 flex-1 truncate">{item.file.name}</span>
+              <FileInputItemRemove
+                className="grid size-6 flex-none cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                data-slot="file-input-item-remove"
+              >
+                ${CROSS_ICON}
+              </FileInputItemRemove>
+            </>
+          )}
+        </FileInputItem>
+      </FileInputList>
+    </FileInputPrimitive>
+  );
+}
+
+export { FileInput, fileInputVariants };
+`;
+
 const OTP_INPUT = `import {
   OTPInputGroup,
   OTPInput as OTPInputPrimitive,
@@ -466,6 +592,7 @@ export { OTPInput, otpInputSlotVariants };
 /** The family's sources, by component. */
 export const FIELDS_STARTERS: Readonly<Record<string, string>> = {
   Field: FIELD,
+  FileInput: FILE_INPUT,
   Input: INPUT,
   Label: LABEL,
   NumberInput: NUMBER_INPUT,

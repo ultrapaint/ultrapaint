@@ -2,11 +2,14 @@ import {
   CHECK_ICON,
   CHEVRON_ICON,
   END_BUTTON,
+  FIELD_BOX,
   fieldVariants,
   GROUP_LABEL,
   LIST_ITEM,
   LIST_POPUP,
+  PIPETTE_ICON,
   POINTING_LABEL,
+  POPUP,
 } from "./kit.ts";
 
 const SELECT = `import {
@@ -304,6 +307,191 @@ function Autocomplete({
 export { Autocomplete, autocompleteVariants };
 `;
 
+/** The squares a see-through colour shows over, under it in a swatch and a handle. */
+const CHECKER =
+  "repeating-conic-gradient(color-mix(in_oklab,var(--color-foreground)_25%,var(--color-background))_0%_25%,var(--color-background)_0%_50%)_0_0/8px_8px";
+const SHOWS_COLOR = `[background:linear-gradient(var(--color-picker-color),var(--color-picker-color)),${CHECKER}]`;
+/** A handle lies on any colour, its own included: a white ring with a dark edge shows on each. */
+const THUMB = `size-4 -translate-1/2 cursor-grab rounded-full border-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.45),inset_0_0_0_1px_rgb(0_0_0/0.25)] outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring ${SHOWS_COLOR}`;
+
+const COLOR_PICKER = `import {
+  ColorPickerArea,
+  ColorPickerAreaThumb,
+  ColorPickerEyeDropper,
+  ColorPickerInput,
+  ColorPicker as ColorPickerPrimitive,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatch,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem,
+} from "@ui-sdk/react/color-picker";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { cva, type VariantProps } from "class-variance-authority";
+import { type CSSProperties, useId } from "react";
+import { cn } from "@/lib/cn";
+import { useInField } from "@/lib/field";
+import { type Item, itemsOf } from "@/lib/items";
+import { overlayContainer } from "@/lib/overlay";
+
+const colorPickerVariants = cva(
+  "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border border-input bg-transparent px-2 text-left text-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-invalid:border-destructive data-popup-open:border-ring data-popup-open:ring-3 data-popup-open:ring-ring/35",
+  {
+    defaultVariants: {
+      size: "md",
+    },
+    variants: {
+      size: {
+        lg: "h-11",
+        md: "h-9",
+        sm: "h-8",
+      },
+    },
+  }
+);
+
+/** A colour, picked in a panel that opens below its field: by eye, by its value, or among \`swatches\`. */
+function ColorPicker({
+  alpha,
+  "aria-label": ariaLabel,
+  className,
+  disabled,
+  invalid,
+  label,
+  name,
+  onValueChange,
+  open,
+  size = "md",
+  swatches = [],
+  value = "#000000",
+}: {
+  /** Whether it may be see-through. */
+  alpha?: boolean;
+  /** What a field that no label names is called; "Color" when not given. */
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  label?: string;
+  name?: string;
+  onValueChange?: (value: string) => void;
+  open?: boolean;
+  /** Colours to pick at once, in CSS's words: \`#3b82f6\`. */
+  swatches?: readonly Item[] | string;
+  value?: string;
+} & VariantProps<typeof colorPickerVariants>) {
+  const { disabled: off, id, invalid: refused, labelId, labelledBy } = useInField(label);
+  const groupId = useId();
+  const named = {
+    "aria-label": ariaLabel ?? (labelledBy ? undefined : "Color"),
+    "aria-labelledby": labelledBy,
+  };
+  return (
+    <ColorPickerPrimitive
+      {...named}
+      className={cn("flex min-w-0 flex-col gap-1.5", className)}
+      defaultValue={value}
+      disabled={disabled || off}
+      name={name}
+      onValueChange={(next) => onValueChange?.(next)}
+      // The field's label points at the button, not at what is around it.
+      render={<div data-slot="root" id={groupId} />}
+    >
+      {(state) => (
+        <Popover container={overlayContainer()} defaultOpen={open} modal={false}>
+          ${GROUP_LABEL}
+          <PopoverTrigger
+            className={colorPickerVariants({ size })}
+            disabled={disabled || off}
+            render={
+              <button
+                aria-labelledby={labelledBy ? \`\${labelledBy} \${id}\` : undefined}
+                data-invalid={invalid || refused ? "" : undefined}
+                data-slot="color-picker-trigger"
+                id={id}
+                type="button"
+              />
+            }
+          >
+            <ColorPickerSwatch
+              className="block size-5 flex-none rounded-sm border border-input ${SHOWS_COLOR}"
+              data-slot="color-picker-swatch"
+            />
+            <span className="min-w-0 truncate tabular-nums" data-slot="color-picker-value">
+              {state.value}
+            </span>
+          </PopoverTrigger>
+          <PopoverContent
+            {...named}
+            align="start"
+            className="${POPUP} flex w-60 flex-col gap-3 p-3"
+            render={<div data-slot="color-picker-popup" />}
+            sideOffset={6}
+            // On the page itself, away from the element ui-sdk writes the colour on.
+            style={{ "--color-picker-color": state.value } as CSSProperties}
+          >
+            <ColorPickerArea
+              className="h-36 cursor-crosshair rounded-sm [background:var(--color-area-background)]"
+              data-slot="color-picker-area"
+            >
+              <ColorPickerAreaThumb className="${THUMB}" data-slot="color-picker-area-thumb" />
+            </ColorPickerArea>
+            <ColorPickerSlider
+              channel="hue"
+              className="h-3 rounded-full [background:var(--color-slider-spectrum)]"
+              data-slot="color-picker-slider"
+            >
+              <ColorPickerSliderThumb className="top-1/2 ${THUMB}" data-slot="color-picker-slider-thumb" />
+            </ColorPickerSlider>
+            {alpha ? (
+              <ColorPickerSlider
+                channel="alpha"
+                className="h-3 rounded-full [background:var(--color-slider-background),${CHECKER}]"
+                data-slot="color-picker-slider"
+              >
+                <ColorPickerSliderThumb className="top-1/2 ${THUMB}" data-slot="color-picker-slider-thumb" />
+              </ColorPickerSlider>
+            ) : null}
+            <div className="flex items-center gap-1">
+              <ColorPickerInput
+                aria-label="Color value"
+                className="h-8 px-2 tabular-nums ${FIELD_BOX}"
+                data-slot="color-picker-input"
+              />
+              <ColorPickerEyeDropper
+                aria-label="Pick a color from the screen"
+                className="grid size-8 flex-none cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-unsupported:hidden"
+                data-slot="color-picker-eye-dropper"
+              >
+                ${PIPETTE_ICON}
+              </ColorPickerEyeDropper>
+            </div>
+            {itemsOf(swatches).length > 0 ? (
+              <ColorPickerSwatches
+                aria-label="Swatches"
+                className="flex flex-wrap gap-2"
+                data-slot="color-picker-swatches"
+              >
+                {itemsOf(swatches).map((swatch) => (
+                  <ColorPickerSwatchItem
+                    className="block size-6 cursor-pointer rounded-sm border border-input outline-none ring-offset-2 ring-offset-popover focus-visible:ring-2 focus-visible:ring-ring data-selected:ring-2 data-selected:ring-foreground ${SHOWS_COLOR}"
+                    data-slot="color-picker-swatch-item"
+                    key={swatch.label}
+                    value={swatch.label}
+                  />
+                ))}
+              </ColorPickerSwatches>
+            ) : null}
+          </PopoverContent>
+        </Popover>
+      )}
+    </ColorPickerPrimitive>
+  );
+}
+
+export { ColorPicker, colorPickerVariants };
+`;
+
 const LISTBOX = `import { ListboxItem, ListboxItemIndicator, Listbox as ListboxPrimitive } from "@ui-sdk/react/listbox";
 import { cn } from "@/lib/cn";
 import { useInField } from "@/lib/field";
@@ -382,6 +570,7 @@ export { Listbox };
 /** The family's sources, by component. */
 export const PICKERS_STARTERS: Readonly<Record<string, string>> = {
   Autocomplete: AUTOCOMPLETE,
+  ColorPicker: COLOR_PICKER,
   Combobox: COMBOBOX,
   Listbox: LISTBOX,
   Select: SELECT,
