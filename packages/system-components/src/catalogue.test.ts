@@ -89,6 +89,10 @@ describe("the catalogue", () => {
   );
 
   it.each<{ file: string; name: string; props: Record<string, JsonValue> }>([
+    { file: "calendar", name: "Calendar", props: { value: ["2027-01-14"] } },
+    { file: "date-input", name: "DateInput", props: { value: "2027-01-14" } },
+    { file: "date-picker", name: "DatePicker", props: { value: "2027-01-14" } },
+    { file: "time-input", name: "TimeInput", props: { seconds: true } },
     { file: "number-input", name: "NumberInput", props: { value: 2 } },
     { file: "password-input", name: "PasswordInput", props: { visible: true } },
     { file: "otp-input", name: "OTPInput", props: { length: 4 } },

@@ -657,6 +657,41 @@ describe("a form control HTML names for a system component", () => {
       instance("ColorPicker", { value: "#000000" }),
     ],
     [
+      "a date as a DatePicker, with what a form sends it as",
+      `<input type="date" name="due" value="2027-02-28" min="2027-01-01" max="2027-12-31">`,
+      instance("DatePicker", {
+        max: "2027-12-31",
+        min: "2027-01-01",
+        name: "due",
+        value: "2027-02-28",
+      }),
+    ],
+    [
+      "a date no calendar has as none, as a browser shows it",
+      `<input type="date" value="2027-02-29" min="today">`,
+      instance("DatePicker", {}),
+    ],
+    [
+      "a time as a TimeInput, with what a form sends it as",
+      `<input type="time" name="from" value="09:30:00.000" min="08:00" max="18:00" step="900">`,
+      instance("TimeInput", {
+        max: "18:00",
+        min: "08:00",
+        name: "from",
+        value: "09:30:00",
+      }),
+    ],
+    [
+      "a time with seconds as one that shows them",
+      `<input type="time" value="09:30:15">`,
+      instance("TimeInput", { seconds: true, value: "09:30:15" }),
+    ],
+    [
+      "a time that steps by seconds as one that shows them, and one no clock has as none",
+      `<input type="time" value="9:30" step="1">`,
+      instance("TimeInput", { seconds: true }),
+    ],
+    [
       "a disabled control with an error as one",
       `<input type="NUMBER" disabled aria-invalid="true">`,
       instance("NumberInput", { disabled: true, invalid: true }),
@@ -713,6 +748,12 @@ describe("a form control HTML names for a system component", () => {
         value: "#ff0000",
       })
     );
+  });
+
+  it("is left out, and said, for a date no system component says whole", () => {
+    const html = `<input type="datetime-local"><input type="month"><input type="week">`;
+    expect(paste(html).nodes).toEqual([]);
+    expect(warned(html)).toEqual({ form: 3 });
   });
 
   it("is left out, and said, when no system component comes in for it", () => {

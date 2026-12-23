@@ -23,6 +23,7 @@ import { BASICS } from "./families/basics/catalogue.ts";
 import { choice, type SystemComponentMeta } from "./families/catalogue-kit.ts";
 import { CHOICES } from "./families/choices/catalogue.ts";
 import { CONTENT } from "./families/content/catalogue.ts";
+import { DATES } from "./families/dates/catalogue.ts";
 import { FIELDS } from "./families/fields/catalogue.ts";
 import { MENUS } from "./families/menus/catalogue.ts";
 import { NAVIGATION } from "./families/navigation/catalogue.ts";
@@ -38,6 +39,7 @@ export const SYSTEM_COMPONENTS: readonly SystemComponentMeta[] = [
   ...FIELDS,
   ...CHOICES,
   ...PICKERS,
+  ...DATES,
   ...NAVIGATION,
   ...CONTENT,
   ...PANES,

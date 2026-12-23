@@ -23,6 +23,11 @@ const NO_COLOR = "#000000";
 const ANY_STEPS = 100;
 const PRECISION = 12;
 
+/** A date and a time as HTML writes them; one written any other way is none, as a browser reads it. */
+const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const TIME_RE = /^((?:[01]\d|2[0-3]):[0-5]\d)(:[0-5]\d)?(?:\.\d{1,3})?$/;
+const SECONDS_OF_A_MINUTE = 60;
+
 const attribute = (element: Element, name: string): string | undefined =>
   element.getAttribute(name)?.trim() || undefined;
 
@@ -111,6 +116,32 @@ const rangeOf = (input: Element) => {
   return { step, value: exact(min + steps * by) };
 };
 
+const dateIn = (input: Element, name: string): string | undefined => {
+  const [date, year, month, day] = attribute(input, name)?.match(DATE_RE) ?? [];
+  // The last day of its month: the one before the first of the next.
+  const last = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
+  return Number(day) <= last ? date : undefined;
+};
+
+/** A time in its minutes and its seconds, without the parts of one, which no field shows. */
+const timePartsIn = (input: Element, name: string) => {
+  const [, minutes, seconds] = attribute(input, name)?.match(TIME_RE) ?? [];
+  return { minutes, seconds };
+};
+
+const timeIn = (input: Element, name: string): string | undefined => {
+  const { minutes, seconds = "" } = timePartsIn(input, name);
+  return minutes && minutes + seconds;
+};
+
+/** Whether a browser shows a time's seconds: it has some, or steps by other than whole minutes. */
+const showsSeconds = (input: Element) =>
+  ["value", "min"].some(
+    (name) => (timePartsIn(input, name).seconds ?? ":00") !== ":00"
+  ) ||
+  (stepIn(input) ?? 0) % SECONDS_OF_A_MINUTE !== 0 ||
+  undefined;
+
 const INPUTS: Readonly<
   Record<string, (input: Element) => readonly [component: string, props: Props]>
 > = {
@@ -119,6 +150,15 @@ const INPUTS: Readonly<
     {
       swatches: suggestionsOf(input),
       value: attribute(input, "value") ?? NO_COLOR,
+    },
+  ],
+  date: (input) => [
+    "DatePicker",
+    {
+      max: dateIn(input, "max"),
+      min: dateIn(input, "min"),
+      name: attribute(input, "name"),
+      value: dateIn(input, "value"),
     },
   ],
   file: (input) => [
@@ -146,6 +186,16 @@ const INPUTS: Readonly<
       max: numberIn(input, "max"),
       min: numberIn(input, "min"),
       ...rangeOf(input),
+    },
+  ],
+  time: (input) => [
+    "TimeInput",
+    {
+      max: timeIn(input, "max"),
+      min: timeIn(input, "min"),
+      name: attribute(input, "name"),
+      seconds: showsSeconds(input),
+      value: timeIn(input, "value"),
     },
   ],
 };

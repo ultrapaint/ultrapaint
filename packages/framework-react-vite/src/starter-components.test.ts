@@ -144,6 +144,13 @@ const PRESSED: readonly {
   },
   {
     children: () => null,
+    name: "DatePicker",
+    popup: "date-picker-popup",
+    pressed: "date-picker-trigger",
+    props: { label: "Label", value: "2027-01-14" },
+  },
+  {
+    children: () => null,
     focused: "combobox-input",
     name: "Combobox",
     popup: "combobox-popup",
@@ -192,8 +199,10 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Accordion: {
     items: [{ description: "Description", label: "One" }, "Two"],
   },
+  Calendar: { value: ["2027-01-14"] },
   Checkbox: { checked: true },
   Command: { items: COMMANDS },
+  DateInput: { value: "2027-01-14" },
   Field: {
     description: "Description",
     error: "Error",
@@ -209,6 +218,7 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Slider: { showValue: true, value: 40 },
   Stepper: { items: [{ description: "Description", label: "One" }, "Two"] },
   Switch: { checked: true },
+  TimeInput: { value: "09:30" },
   Timeline: {
     items: [{ description: "Description", label: "One", time: "Now" }, "Two"],
   },
@@ -228,12 +238,16 @@ const UNSTYLED = new Set([
   "accordion-header",
   "autocomplete-item-text",
   "autocomplete-list",
+  "calendar-grid",
+  "calendar-week",
+  "calendar-weekdays",
   "carousel-page",
   "collapsible-body",
   "color-picker-hidden-input",
   "combobox-item-text",
   "combobox-list",
   "command-group",
+  "date-input-hidden-input",
   "drawer-viewport",
   "navigation-menu-item",
   "number-input",
@@ -248,6 +262,7 @@ const UNSTYLED = new Set([
   "slider-input",
   "slider-thumb-input",
   "stepper-item",
+  "time-input-hidden-input",
   "tree-item",
 ]);
 /**

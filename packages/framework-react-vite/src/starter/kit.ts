@@ -14,7 +14,7 @@ export const CHECK_ICON = `<svg
           </svg>`;
 
 /** An icon of 1rem drawn with `paths`, on a grid of 24. */
-const icon = (paths: string) => `<svg
+export const icon = (paths: string) => `<svg
             aria-hidden="true"
             className="size-4"
             fill="none"
@@ -27,6 +27,15 @@ const icon = (paths: string) => `<svg
             ${paths}
           </svg>`;
 export const CHEVRON_ICON = icon('<path d="m6 9 6 6 6-6" />');
+/** Towards the one before and the one after, the way the page is read. */
+export const PREVIOUS_ICON = icon('<path d="m15 6-6 6 6 6" />').replace(
+  "size-4",
+  "size-4 rtl:-scale-x-100"
+);
+export const NEXT_ICON = icon('<path d="m9 6 6 6-6 6" />').replace(
+  "size-4",
+  "size-4 rtl:-scale-x-100"
+);
 export const MINUS_ICON = icon('<path d="M5 12h14" />');
 export const PLUS_ICON = icon('<path d="M5 12h14M12 5v14" />');
 export const EYE_ICON = icon(

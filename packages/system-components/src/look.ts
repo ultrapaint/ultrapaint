@@ -27,6 +27,7 @@ import { looksOf, SYSTEM_DEFAULTS } from "./defaults.ts";
 import { BASICS_LAYOUT } from "./families/basics/layout.ts";
 import { CHOICES_LAYOUT } from "./families/choices/layout.ts";
 import { CONTENT_LAYOUT } from "./families/content/layout.ts";
+import { DATES_LAYOUT } from "./families/dates/layout.ts";
 import { FIELDS_LAYOUT } from "./families/fields/layout.ts";
 import { MENUS_LAYOUT } from "./families/menus/layout.ts";
 import { NAVIGATION_LAYOUT } from "./families/navigation/layout.ts";
@@ -152,6 +153,7 @@ ${BASICS_LAYOUT}
 ${FIELDS_LAYOUT}
 ${CHOICES_LAYOUT}
 ${PICKERS_LAYOUT}
+${DATES_LAYOUT}
 ${NAVIGATION_LAYOUT}
 ${CONTENT_LAYOUT}
 ${PANES_LAYOUT}

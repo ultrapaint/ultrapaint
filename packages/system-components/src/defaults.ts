@@ -19,6 +19,7 @@ import {
 import { BASICS_LOOKS } from "./families/basics/looks.ts";
 import { CHOICES_LOOKS } from "./families/choices/looks.ts";
 import { CONTENT_LOOKS } from "./families/content/looks.ts";
+import { DATES_LOOKS } from "./families/dates/looks.ts";
 import { FIELDS_LOOKS } from "./families/fields/looks.ts";
 import type { Look } from "./families/looks-kit.ts";
 import { MENUS_LOOKS } from "./families/menus/looks.ts";
@@ -33,6 +34,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   ...FIELDS_LOOKS,
   ...CHOICES_LOOKS,
   ...PICKERS_LOOKS,
+  ...DATES_LOOKS,
   ...NAVIGATION_LOOKS,
   ...CONTENT_LOOKS,
   ...PANES_LOOKS,
