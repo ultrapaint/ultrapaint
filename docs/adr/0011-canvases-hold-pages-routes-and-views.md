@@ -53,7 +53,8 @@ matching are pure and live in `@ultrapaint/shared/route`, so server and editor a
 
 A node's `link` is one string (`@ultrapaint/shared/link`): a page file of the canvas
 (`pricing.page.json`, what the editor writes, reaching the page at whatever route it serves), a URL
-(`/invoices/42`, the way to pass parameters), `back`, or another site. Renaming a page rewrites the
+(`/invoices/42`, the way to pass parameters), `back`, or another site. The page of a URL is found by
+its path, a query and a place aside. Renaming a page rewrites the
 links naming its file, and changing or removing its route rewrites links naming the old URL to name
 the file, in the same undo step; a link that gives the route more than a page does, its parameters
 (`/invoices/42`), a query or a place, names the new route, as the addresses components hold do (ADR
