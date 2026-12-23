@@ -12,6 +12,7 @@ import { isTyping } from "../lib/keys.ts";
 import { canvasPoint } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { openMenuAt } from "../state/context-menu.ts";
+import { useBreakpoints } from "../state/design-system.ts";
 import { canvasNodes, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { nodeFrameOf, viewFrameOf } from "../state/frame-ref.ts";
@@ -395,13 +396,14 @@ const NodeFrame = memo(
   }) => {
     const size = useEditor((s) => s.sizes[frameId]);
     const held = useEditor((s) => s.held[frameId]);
+    const breakpoints = useBreakpoints();
     const grid = useCanvasGrid((s) => s.visible);
     const movingX = useDrag((s) => movingTo(s, frameId, grid)?.x ?? null);
     const movingY = useDrag((s) => movingTo(s, frameId, grid)?.y ?? null);
     const aside = useVariations((s) => s.room[frameId]);
     const box = asideBy(
       {
-        ...nodeFrameLayout(node, size),
+        ...nodeFrameLayout(node, size, breakpoints),
         ...held,
         ...(movingX !== null && movingY !== null && { x: movingX, y: movingY }),
       },

@@ -115,6 +115,7 @@ const useFrameBox = (frameId: string | null): Box | null => {
   const page = useEditor((s) => (frameId ? s.frames[frameId] : undefined));
   const size = useEditor((s) => (frameId ? s.sizes[frameId] : undefined));
   const canvas = useEditor((s) => s.canvas);
+  const breakpoints = useBreakpoints();
   const ref = frameId ? frameRefOf(frameId) : null;
   const node = useDocuments((s) =>
     ref?.kind === "node"
@@ -124,7 +125,7 @@ const useFrameBox = (frameId: string | null): Box | null => {
   if (page) {
     return page;
   }
-  return node ? nodeFrameLayout(node, size) : null;
+  return node ? nodeFrameLayout(node, size, breakpoints) : null;
 };
 
 /** One variation, drawn as wide as the thing, at the canvas's zoom. */
@@ -561,9 +562,12 @@ const useRoomBeside = (
   const held = useEditor((s) => s.held);
   const sizes = useEditor((s) => s.sizes);
   const canvas = useEditor((s) => s.canvas);
+  const breakpoints = useBreakpoints();
   const around = useMemo(
-    () => boards ?? framesOnCanvas({ canvas, frames, held, sizes }, docs),
-    [boards, canvas, frames, held, sizes, docs]
+    () =>
+      boards ??
+      framesOnCanvas({ canvas, frames, held, sizes }, docs, breakpoints),
+    [boards, canvas, frames, held, sizes, docs, breakpoints]
   );
   const room =
     frame !== undefined && thing && laid

@@ -15,7 +15,7 @@ import {
   placeView,
   viewIdFor,
 } from "@ultrapaint/contracts/canvas-layout";
-import type { UpdateOp } from "@ultrapaint/contracts/document";
+import type { DesignNode, UpdateOp } from "@ultrapaint/contracts/document";
 import type {
   CanvasLayout,
   FrameLayout,
@@ -26,10 +26,15 @@ import type {
   SavedAnimation,
   ViewportPreset,
 } from "@ultrapaint/contracts/pages";
+import {
+  type Breakpoint,
+  breakpointAt,
+  resolveAtBreakpoint,
+} from "@ultrapaint/design-document/breakpoints";
 import { useMemo } from "react";
 import { sizeForPreset } from "../lib/presets.ts";
 import { api } from "./connection.ts";
-import { useThemes } from "./design-system.ts";
+import { currentBreakpoints, useThemes } from "./design-system.ts";
 import { canvasNodes, useDocuments } from "./documents.ts";
 import { type EditorState, pagesOfCanvas, useEditor } from "./editor.ts";
 import { frameRefOf, nodeFrameOf, viewFrameOf } from "./frame-ref.ts";
@@ -39,21 +44,31 @@ import { follow } from "./server-data.ts";
 import { ensureEditable } from "./setup.ts";
 import { viewedSnapshot } from "./snapshot-view.ts";
 
-/** Where a node placed on the canvas is drawn: its own position, its measured or fixed size. */
+/**
+ * Where a node placed on the canvas is drawn: its own position, and the fixed size it has at the
+ * breakpoint it is drawn at (ADR 0011), which its own fixed width says, else its measured size. A
+ * node with nothing set at a breakpoint is read as it is: this runs for every node at each step of
+ * a gesture.
+ */
 export const nodeFrameLayout = (
-  node: {
-    x?: number | undefined;
-    y?: number | undefined;
-    width?: unknown;
-    height?: unknown;
-  },
-  size: { height: number; width: number } | undefined
-): { height: number; width: number; x: number; y: number } => ({
-  height: typeof node.height === "number" ? node.height : (size?.height ?? 40),
-  width: typeof node.width === "number" ? node.width : (size?.width ?? 120),
-  x: node.x ?? 0,
-  y: node.y ?? 0,
-});
+  node: DesignNode,
+  size: { height: number; width: number } | undefined,
+  breakpoints: readonly Breakpoint[]
+): Box => {
+  const at =
+    node.at !== undefined && typeof node.width === "number"
+      ? breakpointAt(breakpoints, node.width)
+      : null;
+  const { height, width } = at
+    ? resolveAtBreakpoint(node, breakpoints, at.name)
+    : node;
+  return {
+    height: typeof height === "number" ? height : (size?.height ?? 40),
+    width: typeof width === "number" ? width : (size?.width ?? 120),
+    x: node.x ?? 0,
+    y: node.y ?? 0,
+  };
+};
 
 /** Draws a node on the canvas at `box` whatever its document says; without one, as it says. */
 export const hold = (frame: string, box: Partial<Box> | null) =>
@@ -759,18 +774,26 @@ export const applyLayout = (canvas: string, pushed: CanvasLayout) => {
  * zooms and drops look at there.
  */
 export const pageCanvasFrames = (): Record<string, Box> =>
-  framesOnCanvas(useEditor.getState(), useDocuments.getState().docs);
+  framesOnCanvas(
+    useEditor.getState(),
+    useDocuments.getState().docs,
+    currentBreakpoints()
+  );
 
-/** `pageCanvasFrames` from the editor's state and the documents given, for a hook to follow. */
+/** `pageCanvasFrames` from the editor's state, documents and breakpoints given, for a hook to follow. */
 export const framesOnCanvas = (
   editor: Pick<EditorState, "canvas" | "frames" | "held" | "sizes">,
-  docs: Parameters<typeof canvasNodes>[0]
+  docs: Parameters<typeof canvasNodes>[0],
+  breakpoints: readonly Breakpoint[]
 ): Record<string, Box> => {
   const { frames, held, sizes, canvas } = editor;
   const out: Record<string, Box> = { ...frames };
   for (const node of canvasNodes(docs, canvas)) {
     const frame = nodeFrameOf(node.id);
-    out[frame] = { ...nodeFrameLayout(node, sizes[frame]), ...held[frame] };
+    out[frame] = {
+      ...nodeFrameLayout(node, sizes[frame], breakpoints),
+      ...held[frame],
+    };
   }
   return out;
 };
