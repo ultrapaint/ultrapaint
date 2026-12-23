@@ -29,6 +29,7 @@ const ToggleGroup = viewOf("ToggleGroup");
 const SegmentedControl = viewOf("SegmentedControl");
 const Slider = viewOf("Slider");
 const Rating = viewOf("Rating");
+const RadioGroup = viewOf("RadioGroup");
 
 const part = (at: TestFrame, slot: string) =>
   at.shadow.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
@@ -203,6 +204,38 @@ describe("a slider", () => {
     expect(marked()).toBe(false);
     act(() => host.querySelector("input")?.focus());
     expect(marked()).toBe(true);
+  });
+});
+
+describe("a radio group", () => {
+  const ALERTS = ["Sound", "Vibrate", "Silent"];
+  const words = (at: TestFrame, label: string) =>
+    parts(at, "radio-label").find((one) => one.textContent === label) ?? null;
+  const labelOf = (radio: Element | null | undefined) =>
+    radio?.closest("label")?.textContent;
+  const chosen = (at: TestFrame) =>
+    labelOf(at.shadow.querySelector('[role="radio"][aria-checked="true"]'));
+  const focused = (at: TestFrame) => labelOf(at.shadow.activeElement);
+
+  it("focuses the option whose words are pressed, so the arrow keys go on from it", async () => {
+    const at = frame();
+    draw(at, true, <RadioGroup items={ALERTS} value="Sound" />);
+    await settled();
+    await press(words(at, "Silent"));
+    expect(chosen(at)).toBe("Silent");
+    expect(focused(at)).toBe("Silent");
+    await pressKey("ArrowLeft", at.shadow);
+    expect(chosen(at)).toBe("Vibrate");
+    expect(focused(at)).toBe("Vibrate");
+  });
+
+  it("takes no focus from its words when it is disabled", async () => {
+    const at = frame();
+    draw(at, true, <RadioGroup disabled items={ALERTS} value="Sound" />);
+    await settled();
+    await press(words(at, "Silent"));
+    expect(chosen(at)).toBe("Sound");
+    expect(at.shadow.activeElement).toBeNull();
   });
 });
 

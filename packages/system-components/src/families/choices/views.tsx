@@ -111,6 +111,22 @@ function SystemSwitch(props: SystemComponentProps) {
 }
 
 /**
+ * Focuses the option a press chooses. When its words are pressed, ui-sdk focuses the group's tab
+ * stop before it checks the option, and the stop is then still on the one chosen until now.
+ */
+const focusPressed = (
+  _value: string | null,
+  { event, reason }: { event?: Event; reason: string }
+) => {
+  if (reason === "item-press" && event?.target instanceof Element) {
+    event.target
+      .closest("label")
+      ?.querySelector<HTMLElement>('[role="radio"]')
+      ?.focus();
+  }
+};
+
+/**
  * One choice among its items, each a circle and its label. Designed, the design's option is the
  * selected one; running, it is where the user starts, and a click or the arrow keys choose.
  */
@@ -150,7 +166,10 @@ function SystemRadioGroup(props: SystemComponentProps) {
         disabled={disabled}
         key={interactive ? `run:${designed}` : "designed"}
         {...(interactive
-          ? { defaultValue: designed || undefined }
+          ? {
+              defaultValue: designed || undefined,
+              onValueChange: focusPressed,
+            }
           : { value: designed || null })}
       >
         {labels.map((option) => (
