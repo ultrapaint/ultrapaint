@@ -912,6 +912,11 @@ describe("a dialog, a menu or a bar HTML names for a system component", () => {
       { action: "Sign in", cancel: "" },
     ],
     [
+      "an answer with a line break that does not show",
+      "<button>Can<br hidden>cel</button><button>Delete</button>",
+      { action: "Delete", cancel: "Cancel" },
+    ],
+    [
       "a bar of tools",
       `<div role="toolbar"><button>Bold</button></div><button>Sign in</button>`,
       { action: "Sign in", cancel: "" },
@@ -1407,6 +1412,16 @@ describe("a measure", () => {
       "Meter",
       { max: 100, value: 90, variant: "destructive" },
     ],
+    [
+      "<meter value=30 max=100 low=30 high=80 optimum=10></meter>",
+      "Meter",
+      { max: 100, value: 30, variant: "success" },
+    ],
+    [
+      "<meter value=80 max=100 low=30 high=80 optimum=90></meter>",
+      "Meter",
+      { max: 100, value: 80, variant: "success" },
+    ],
   ])("%s comes in as a %s", (html, component, props) => {
     const { nodes, warnings } = paste(html);
     expect(nodes).toMatchObject([{ component }]);
@@ -1505,6 +1520,15 @@ describe("what opens and closes in its page", () => {
       items: [{ description: "First.", label: "One" }, "Two"],
       value: ["Two"],
     });
+  });
+
+  it("holds the open section's words in that section's own style, not in the first one's", () => {
+    const [accordion] = paste(
+      `<details style="color:#ff0000"><summary>One</summary>First.</details>
+      <details open><summary>Two</summary><p>Second.</p><p>Third.</p></details>`
+    ).nodes;
+    expect(accordion).toHaveProperty("children.0.text", "Second.");
+    expect(accordion).not.toHaveProperty("children.0.color");
   });
 
   it.each([
