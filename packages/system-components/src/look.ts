@@ -132,7 +132,7 @@ export const SYSTEM_COMPONENTS_CSS = `
 ${DEFAULT_TOKENS}
 ${DEFAULT_LOOK}
   [data-system] { box-sizing: border-box; font-family: inherit; }
-  [data-system] *, :is([data-slot="dialog-backdrop"], [data-slot="alert-dialog-backdrop"], [data-slot="drawer-backdrop"]), [data-system-portal], [data-system-portal] * { box-sizing: border-box; }
+  [data-system] *, :is([data-slot="dialog-backdrop"], [data-slot="alert-dialog-backdrop"], [data-slot="drawer-backdrop"], [data-slot="command-backdrop"]), [data-system-portal], [data-system-portal] * { box-sizing: border-box; }
 
   /* ---- Triggers and popups ---- */
   [data-system="trigger"] { display: inline-flex; align-items: center; gap: 0.5rem; }

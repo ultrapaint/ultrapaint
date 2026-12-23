@@ -73,6 +73,11 @@ describe("a menubar", () => {
     ).toEqual([true, false]);
   });
 
+  it("shows its first menu where the design names one with nothing in it", async () => {
+    const at = await opened({ items: ["Help:", ...items], value: "Help" });
+    expect(words(at, "menubar-item")).toEqual(["New⌘N", "Print"]);
+  });
+
   it("draws an item under no heading as a menu with nothing in it", async () => {
     const at = await opened({ items: ["File", "-", "Edit"] });
     expect(words(at, "menubar-trigger")).toEqual(["File", "Edit"]);
@@ -179,6 +184,21 @@ describe("a navigation menu", () => {
     await press(saying(at, "navigation-menu-trigger", "Company"));
     expect(opens()).toEqual([false, true]);
   });
+
+  it("goes on into the panel that ArrowDown opens, and back to its trigger by Escape", async () => {
+    const at = frame();
+    draw(at, true, <NavigationMenu items={items} />);
+    await settled();
+    const trigger = part(at, "navigation-menu-trigger");
+    act(() => trigger?.focus());
+    await pressKey("ArrowDown", at.shadow);
+    expect(at.shadow.activeElement?.textContent).toBe("Analytics");
+    await pressKey("ArrowDown", at.shadow);
+    expect(at.shadow.activeElement?.textContent).toBe("Reports");
+    await pressKey("Escape", at.shadow);
+    expect(trigger?.hasAttribute("data-open")).toBe(false);
+    expect(at.shadow.activeElement).toBe(trigger);
+  });
 });
 
 describe("a command", () => {
@@ -256,7 +276,7 @@ describe("a trigger menu", () => {
     ).toBe(true);
   });
 
-  it("has no list in a running frame until one types for it", async () => {
+  it("starts a running frame with its list closed, whatever the design opens", async () => {
     const at = frame();
     draw(at, true, <TriggerMenu items={PEOPLE} open value="Thanks @" />);
     await settled();
