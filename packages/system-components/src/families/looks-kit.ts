@@ -45,7 +45,7 @@ export const popupColors = (at: string): Colors => ({
   [`${at}-fill`]: "color-popover",
   [`${at}-text`]: "color-popover-foreground",
 });
-/** An item of a select or a menu. */
+/** An item of a list to pick from or of a menu. */
 export const item: PartStyle = {
   gap: "0.5rem",
   padding: pad("0.375rem", "0.5rem"),
@@ -90,7 +90,7 @@ export const ring = (at: string): PartStyle => ({
   shadow: `0 0 0 3px color-mix(in oklab, var(--${at}-ring) 35%, transparent)`,
 });
 /**
- * An item of a select or a menu while the pointer or the keys are on it, or a quiet button while
+ * An item of a list to pick from or of a menu while the pointer or the keys are on it, or a quiet button while
  * the pointer is: filled and set in the variables `-fill-<state>` and `-text-<state>`.
  */
 export const accented = (at: string, state = "highlighted"): PartStyle => ({

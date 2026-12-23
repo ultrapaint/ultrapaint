@@ -39,7 +39,7 @@ import {
 } from "./tool-helpers.ts";
 
 /**
- * What a Select's or a Menu's item is, and how it shows a picture: the renderer gives the item
+ * What an item is in a component that lists items, and how it shows a picture: the renderer gives the item
  * template's image node the item's image and keeps the node's other fields (UP-227).
  */
 const ITEMS =
@@ -162,7 +162,7 @@ const GetComponent = Tool.make("get_component", {
     description: Schema.optional(Schema.String),
     /** An instance node that uses it, ready for apply_operations: its `from` says its origin. */
     example: Json,
-    /** A Select's or a Menu's: what an item is, and how it shows a picture. */
+    /** Of one that lists items: what an item is, and how it shows a picture. */
     items: Schema.optional(Schema.String),
     /**
      * A system component's look, its file's or the default when it has none (a field a file

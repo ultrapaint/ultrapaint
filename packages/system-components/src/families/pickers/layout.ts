@@ -9,7 +9,10 @@ export const PICKERS_LAYOUT = `
   [data-slot="select-icon"] svg, ${INDICATORS} svg { width: 1rem; height: 1rem; }
 
   ${INDICATORS} { position: absolute; left: 0.5rem; display: flex; }
-  /* What typing leaves out, and a list's word for nothing found while it found something. */
-  :is([data-slot="combobox-item"], [data-slot="autocomplete-item"])[hidden], [data-slot="combobox-empty"]:empty { display: none; }
+  /*
+   * What typing leaves out, and a list's word for nothing found while it found something: neither
+   * is drawn, whatever direction a look gives the part.
+   */
+  :is([data-slot="combobox-item"], [data-slot="autocomplete-item"])[hidden], [data-slot="combobox-empty"]:empty { display: none !important; }
   [data-slot="listbox"] { overflow: auto; outline: 0; transition: border-color 0.15s, box-shadow 0.15s; }
 `;

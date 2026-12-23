@@ -371,7 +371,7 @@ export const ComponentChange = Schema.Union([
     op: Schema.Literal("setContent"),
     slot: Schema.String,
   }),
-  /** What a Select's or a Menu's item draws; its label alone with null. */
+  /** What an item draws, in a component that lists items; its label alone with null. */
   Schema.Struct({
     item: Schema.NullOr(ItemTemplate),
     op: Schema.Literal("setItem"),

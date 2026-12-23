@@ -80,13 +80,13 @@ export const fieldVariants = (name: string) => `const ${name}Variants = cva(
   }
 );`;
 
-/** The label of a control inside another element, which it points at by `id`. */
+/** The label of a control inside another element, which it points at by `id` and names by `labelId`. */
 export const POINTING_LABEL = `{label ? (
-        <label className="font-medium text-foreground text-sm leading-tight" data-slot="field-label" htmlFor={id}>
+        <label className="font-medium text-foreground text-sm leading-tight" data-slot="field-label" htmlFor={id} id={labelId}>
           {label}
         </label>
       ) : null}`;
 
 /** A button over the end of a field's box. */
 export const END_BUTTON =
-  "absolute inset-y-0 my-auto inline-grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:cursor-not-allowed data-disabled:opacity-50";
+  "absolute inset-y-0 my-auto inline-grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-disabled:cursor-not-allowed data-disabled:opacity-50";

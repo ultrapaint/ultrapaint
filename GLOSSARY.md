@@ -865,7 +865,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   base, in each variant, in each state and in a **state in a variant** (`variantStates`, ADR
   0015: an outline button's hover), the more specific winning and disabled over the other
   states, layout per part, content for a slot given nothing, the
-  optional parts left out, a Select's or a Menu's item template, and its **own members**; without
+  optional parts left out, the item template of one that lists items (a Select, a Menu…), and its **own members**; without
   a file, its default look (`packages/system-components/src/defaults.ts`, drawn by `look.ts` through
   `lookCss`). Its behavioural parts are fixed.
 - **Own member**: a variant member a system component's look adds (`members.<axis>.add`, ADR

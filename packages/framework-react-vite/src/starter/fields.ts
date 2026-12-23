@@ -246,7 +246,7 @@ function NumberInput({
   step?: number;
   value?: number;
 } & VariantProps<typeof numberInputVariants>) {
-  const { id, labelledBy } = useInField(label);
+  const { id, labelId, labelledBy } = useInField(label);
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${POINTING_LABEL}
@@ -263,6 +263,7 @@ function NumberInput({
         <NumberInputControl
           aria-invalid={invalid || undefined}
           aria-label={ariaLabel ?? (labelledBy ? undefined : placeholder || "Number")}
+          aria-labelledby={labelledBy}
           className={cn(numberInputVariants({ size }), "pe-15 tabular-nums")}
           data-slot="number-input-control"
           id={id}
@@ -322,7 +323,7 @@ function PasswordInput({
   value?: string;
   visible?: boolean;
 } & VariantProps<typeof passwordInputVariants>) {
-  const { id, labelledBy } = useInField(label);
+  const { id, labelId, labelledBy } = useInField(label);
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-slot="root">
       ${POINTING_LABEL}
@@ -338,6 +339,7 @@ function PasswordInput({
         <PasswordInputControl
           aria-invalid={invalid || undefined}
           aria-label={ariaLabel ?? (labelledBy ? undefined : "Password")}
+          aria-labelledby={labelledBy}
           className={cn(passwordInputVariants({ size }), "pe-9")}
           data-slot="password-input-control"
           id={id}
@@ -414,7 +416,7 @@ function OTPInput({
   pattern?: "alphanumeric" | "digits" | "letters";
   value?: string;
 } & VariantProps<typeof otpInputSlotVariants>) {
-  const { id, invalid: refused, labelledBy } = useInField(label);
+  const { id, invalid: refused, labelId, labelledBy } = useInField(label);
   const half = grouped ? Math.ceil(length / 2) : length;
   const boxes = (from: number, to: number) => (
     <OTPInputGroup className="flex min-w-0 gap-1.5" data-slot="otp-input-group">
@@ -434,6 +436,7 @@ function OTPInput({
       <OTPInputPrimitive
         aria-invalid={invalid || undefined}
         aria-label={ariaLabel ?? (labelledBy ? undefined : "One-time code")}
+        aria-labelledby={labelledBy}
         className="flex w-fit max-w-full items-center gap-2"
         defaultValue={value}
         disabled={disabled}

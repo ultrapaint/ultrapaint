@@ -1,3 +1,4 @@
+import type { JsonValue } from "@ultrapaint/contracts/base";
 import { metaOf } from "@ultrapaint/contracts/catalogue";
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type {
@@ -5,7 +6,7 @@ import type {
   ComponentFile,
   SystemComponentFile,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { toCode } from "@ultrapaint/design-document/code";
 import { describe, expect, it } from "vitest";
 import { catalogueOf, systemComponentOf } from "./catalogue.ts";
@@ -84,6 +85,35 @@ describe("the catalogue", () => {
           from: SYSTEM_FROM,
         })?.slots.find((s) => s.holds === "default")?.name
       ).toBe(slot);
+    }
+  );
+
+  it.each<{ file: string; name: string; props: Record<string, JsonValue> }>([
+    { file: "number-input", name: "NumberInput", props: { value: 2 } },
+    { file: "password-input", name: "PasswordInput", props: { visible: true } },
+    { file: "otp-input", name: "OTPInput", props: { length: 4 } },
+    { file: "combobox", name: "Combobox", props: { value: "Italy" } },
+    { file: "autocomplete", name: "Autocomplete", props: { value: "Italy" } },
+    { file: "listbox", name: "Listbox", props: { multiple: true } },
+  ])(
+    "has the $name, which the Code tab writes as the application's own",
+    ({ file, name, props }) => {
+      const catalogue = catalogueOf([]);
+      const node: InstanceNode = {
+        component: name,
+        from: SYSTEM_FROM,
+        id: "c",
+        props,
+        type: "instance",
+      };
+      expect(
+        Object.keys(props).filter(
+          (prop) => !metaOf(catalogue, node)?.props.some((p) => p.name === prop)
+        )
+      ).toEqual([]);
+      expect(toCode(node, { classes: () => [] }, { catalogue })).toContain(
+        `import { ${name} } from "@/components/ui/${file}";`
+      );
     }
   );
 

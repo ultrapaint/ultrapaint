@@ -21,9 +21,13 @@ const ticked = {
   padding: { ...pad("0.375rem", "0.5rem"), left: "1.75rem" },
 };
 
-/** A field whose list opens under it. */
-const listField = (at: "autocomplete" | "combobox", others: PartStyles) => {
-  const { base, states, variants } = fieldLook(at, `${at}-input`);
+/** A field whose list opens under it: `inBox` is what else its box draws, `others` its list. */
+const listField = (
+  at: "autocomplete" | "combobox",
+  others: PartStyles,
+  inBox?: PartStyles
+) => {
+  const { base, states, variants } = fieldLook(at, `${at}-input`, inBox);
   return {
     base: {
       ...base,
@@ -52,15 +56,18 @@ export const PICKERS_LOOKS: Readonly<Record<string, Look>> = {
     colors: listColors("autocomplete"),
   },
   Combobox: {
-    ...listField("combobox", {
-      "combobox-empty": {
-        color: "$combobox-empty-text",
-        fontSize: "0.875rem",
-        padding: pad("0.375rem", "0.5rem"),
+    ...listField(
+      "combobox",
+      {
+        "combobox-empty": {
+          color: "$combobox-empty-text",
+          fontSize: "0.875rem",
+          padding: pad("0.375rem", "0.5rem"),
+        },
+        "combobox-item": ticked,
       },
-      "combobox-item": ticked,
-      "combobox-trigger": { color: "$combobox-icon", radius: "$radius-sm" },
-    }),
+      { "combobox-trigger": { color: "$combobox-icon", radius: "$radius-sm" } }
+    ),
     colors: {
       ...listColors("combobox"),
       "combobox-empty-text": "color-muted-foreground",
