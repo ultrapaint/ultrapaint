@@ -147,7 +147,9 @@ overrides in their `at` under `<property>=<member>`, as they keep a breakpoint's
 the component itself lands in every variant. App components nest; one that places itself is
 refused when saved and drawn as a stand-in. The renderer draws an instance with
 `expandAppInstance`, laying slots out at the breakpoint and member that hold (`slotLayoutOf`). An
-app component draws; it does not behave beyond its system components.
+app component draws; it does not behave beyond its system components. One with a system
+component's name takes that one's place in the project, and no look of the system component is
+drawn on it.
 
 ## An instance's layers are changed on the page, for that instance alone
 

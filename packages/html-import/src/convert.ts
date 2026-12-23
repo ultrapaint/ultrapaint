@@ -35,7 +35,7 @@ import {
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields } from "./fields.ts";
-import type { Drawn } from "./markup.ts";
+import type { Drawn, Named } from "./markup.ts";
 import { navigationOf } from "./navigation.ts";
 import { valuesOf } from "./values.ts";
 import { makeWarnings, type Warning, type WarningKind } from "./warnings.ts";
@@ -44,6 +44,8 @@ export interface HtmlImportOptions {
   /** How the style system reads an element's classes, the design system's tokens made once. */
   readonly classes: ClassReader;
   readonly designSystem: DesignSystem | null | undefined;
+  /** Whether the project has a system component, and not one of its own by that name. */
+  readonly has: (component: string) => boolean;
   readonly next: IdGenerator;
 }
 
@@ -82,13 +84,6 @@ const LEFT_OUT: Readonly<Record<string, "form" | "media" | "svg">> = {
   select: "form",
   textarea: "form",
   video: "media",
-};
-/** What leaving an element out is counted as; undefined for one the rules carry. */
-const leftOutAs = (element: Element) => {
-  const tag = element.tagName.toLowerCase();
-  return Object.hasOwn(LEFT_OUT, tag) && !controlOf(element)
-    ? LEFT_OUT[tag]
-    : undefined;
 };
 /** Elements that sit in a line of words, which a text keeps the words of. */
 const INLINE = new Set([
@@ -239,7 +234,7 @@ export const convertHtml = (
   document: Document,
   options: HtmlImportOptions
 ): HtmlConversion => {
-  const { classes, designSystem, next } = options;
+  const { classes, designSystem, has, next } = options;
   const { list, warn } = makeWarnings();
   const fields = makeFields(valuesOf(designSystem), designSystem, warn);
 
@@ -253,6 +248,20 @@ export const convertHtml = (
     const read = styleOf(element, classes, warn);
     styles.set(element, read);
     return read;
+  };
+
+  /** What stands for a system component, where the project has that one. */
+  const had = <T extends Named>(named: T | null): T | null =>
+    named && has(named.component) ? named : null;
+
+  const controlAt = (element: Element) => had(controlOf(element));
+
+  /** What leaving an element out is counted as; undefined for one the rules carry. */
+  const leftOutAs = (element: Element) => {
+    const tag = tagOf(element);
+    return Object.hasOwn(LEFT_OUT, tag) && !controlAt(element)
+      ? LEFT_OUT[tag]
+      : undefined;
   };
 
   /** What a component around it says for it, so that it is not drawn again among its children. */
@@ -629,7 +638,7 @@ export const convertHtml = (
     if (!isElement(node)) {
       return null;
     }
-    const control = controlOf(node);
+    const control = controlAt(node);
     if (control) {
       return { control, elements: [node] };
     }
@@ -726,7 +735,7 @@ export const convertHtml = (
       isLeftOut,
       fieldsWithin(element, own, {})
     );
-    if (text.words === "" || !isLine(kept, own)) {
+    if (!has("Label") || text.words === "" || !isLine(kept, own)) {
       return null;
     }
     for (const node of inside) {
@@ -810,12 +819,12 @@ export const convertHtml = (
     parent: Layout,
     depth: number
   ): DesignNode | null => {
-    const control = controlOf(element);
+    const control = controlAt(element);
     if (control) {
       return controlNode(control, own, [own], parent);
     }
-    const bar = navigationOf(element, drawn);
-    const dialog = bar ? null : alertDialogOf(element, drawn);
+    const bar = had(navigationOf(element, drawn));
+    const dialog = bar ? null : had(alertDialogOf(element, drawn));
     const named = bar ?? dialog;
     if (!named) {
       return null;

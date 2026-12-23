@@ -23,7 +23,11 @@ const ds: DesignSystem = {
 };
 
 /** Pasted markup as layers, ids counted from 1 so a test can name them. */
-const paste = (html: string, designSystem: DesignSystem | null = ds) => {
+const paste = (
+  html: string,
+  designSystem: DesignSystem | null = ds,
+  has: (component: string) => boolean = () => true
+) => {
   const document = new new Window().DOMParser().parseFromString(
     html,
     "text/html"
@@ -32,6 +36,7 @@ const paste = (html: string, designSystem: DesignSystem | null = ds) => {
   return convertHtml(document, {
     classes: tailwindClassReader(designSystem),
     designSystem,
+    has,
     next: (prefix = "n") => {
       n += 1;
       return `${prefix}_${n}`;
@@ -1322,5 +1327,38 @@ describe("a label", () => {
       children: readonly { component?: string; type: string }[];
     };
     expect(children.map((c) => c.component ?? c.type)).toEqual(held);
+  });
+});
+
+describe("pasting what the project has no system component for", () => {
+  /** The nodes and the warnings of markup pasted where the project has no `missing`. */
+  const pasteWithout = (missing: string, html: string) => {
+    const { nodes, warnings } = paste(html, ds, (name) => name !== missing);
+    return {
+      drawn: nodes.map((n) => (n.type === "instance" ? n.component : n.type)),
+      warned: warnings.map((w) => w.kind),
+    };
+  };
+
+  it("leaves a control out, and says so", () => {
+    expect(
+      pasteWithout("Slider", `<input type="range"><input type="number">`)
+    ).toEqual({ drawn: ["NumberInput"], warned: ["form"] });
+  });
+
+  it("keeps the words of a label as a text", () => {
+    expect(pasteWithout("Label", "<label>Name</label>")).toEqual({
+      drawn: ["text"],
+      warned: [],
+    });
+  });
+
+  it("keeps a bar as its boxes", () => {
+    expect(
+      pasteWithout(
+        "Toolbar",
+        `<div role="toolbar"><button>Undo</button><button>Redo</button></div>`
+      )
+    ).toEqual({ drawn: ["column"], warned: ["button"] });
   });
 });

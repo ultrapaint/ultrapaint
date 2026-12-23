@@ -1,6 +1,6 @@
 /**
  * A system component's look drawn over it (ADR 0015). The renderer marks every
- * instance with the component it is and the variant props it was given; a look, the style fields
+ * instance of a system component with the component it is and the variant props it was given; a look, the style fields
  * of each part at its base, in each variant, in each state and in each state of one variant
  * (ADR 0015), becomes a stylesheet keyed on those marks, so the component keeps its behaviour and takes the design's look. The project's
  * looks are unlayered and come after the default looks' layer, so they win over it without
@@ -52,7 +52,7 @@ export interface ComponentLook {
   >;
 }
 
-/** The attribute values the renderer puts on an instance's root. */
+/** The attribute values the renderer puts on the root of a system component's instance. */
 export const COMPONENT_ATTRIBUTE = "data-ed-c";
 export const VARIANT_ATTRIBUTE = "data-ed-v";
 export const STATE_ATTRIBUTE = "data-ed-state";

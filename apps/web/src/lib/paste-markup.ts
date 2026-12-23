@@ -3,6 +3,8 @@
  * the canvas, then `text/plain` that is markup, then `text/html`; JSX and a code editor's
  * highlighting make none. SVG markup, as a design tool copies a layer, is one vector (ADR 0027). The classes are read as Tailwind's whatever the project's style system.
  */
+import { type Catalogue, metaOf } from "@ultrapaint/contracts/catalogue";
+import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -47,7 +49,8 @@ const isHighlighting = (parsed: Document) => {
 
 export const markupOn = (
   data: DataTransfer,
-  designSystem: DesignSystem | null
+  designSystem: DesignSystem | null,
+  catalogue: Catalogue
 ): PastedMarkup | null => {
   if (imageFiles(data.files).length > 0) {
     return null;
@@ -56,6 +59,8 @@ export const markupOn = (
     conversion: convertHtml(markup, {
       classes: tailwindClassReader(designSystem),
       designSystem,
+      has: (component) =>
+        metaOf(catalogue, { component, from: SYSTEM_FROM }) !== undefined,
       next: makeIdGenerator(),
     }),
     kind: "layers",

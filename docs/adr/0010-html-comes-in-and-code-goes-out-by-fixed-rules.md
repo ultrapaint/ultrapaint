@@ -5,8 +5,8 @@ rules rather than by an agent. The application's own code is still an agent's (A
 
 ## Pasted HTML becomes layers in a package of its own
 
-`html-import`'s `convertHtml(document, { classes, designSystem, next })` turns any DOM `Document`
-into design nodes and counted warnings. It is not `design-document`, which has no DOM and never
+`html-import`'s `convertHtml(document, { classes, designSystem, has, next })` turns any DOM
+`Document` into design nodes and counted warnings. It is not `design-document`, which has no DOM and never
 reads classes, nor `figma-import`, whose rules are Figma's. An element's style is its inline style
 over its classes, field by field; the classes are read by a `ClassReader` (ADR 0013), Tailwind's
 whatever the project's style system, since markup on the web is written with it. A `<style>` block
@@ -50,7 +50,9 @@ component's file, as every other of its kind. So are, of a menu's or a bar's ite
 second line, where it goes when its component's items go nowhere, and that it is pressed, ticked or
 disabled. A list of pages that marks none is put on its first, and warned. A control with no row here is left out and warned. A
 `button` never becomes the system component Button: markup calls anything pressed a button, a card
-or an icon, so it stays the boxes it is drawn with.
+or an icon, so it stays the boxes it is drawn with. Where an app component of the project has the
+system component's name, the markup is handled as if it had no row here: the editor answers so
+from the project's catalogue (`has`).
 
 A menu or a bar holding more than its component's items can say stays its boxes too, so that no
 words, picture or field are lost: a menu in a menu, a panel with a heading, a line beside the pages,
