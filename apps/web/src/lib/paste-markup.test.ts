@@ -18,7 +18,12 @@ const CONTROLS = `
   <datalist id="cities"><option>Bern</option></datalist>
   <select multiple disabled aria-invalid="true"><option selected>Red</option></select>
   <label>Guests <input type="number"></label>
-  <label for="x">Name</label>`;
+  <label for="x">Name</label>
+  <div role="alertdialog"><h2>Delete it?</h2><p>It goes.</p><button>Keep</button><button>Delete</button></div>
+  <nav aria-label="Pagination"><a>Newer</a><a>1</a><a aria-current="page">2</a><a>Older</a></nav>
+  <div role="menubar"><span role="menuitem">File<span role="menu"><span role="menuitem">New <kbd>⌘N</kbd></span></span></span></div>
+  <div role="toolbar" aria-orientation="vertical"><button>Undo</button><a href="/help">Help</a></div>
+  <nav><ul><li><button aria-haspopup="true">Products</button><ul><li><a href="/a" aria-current="page">Analytics</a></li></ul></li></ul></nav>`;
 
 /** The instances some markup pastes as. */
 const instances = (html: string) => {
@@ -36,7 +41,7 @@ const instances = (html: string) => {
     : [];
 };
 
-it("pastes a form control as a system component, with the props the catalogue gives it alone", () => {
+it("pastes what HTML names as a system component, with the props the catalogue gives it alone", () => {
   const pasted = instances(CONTROLS);
   expect(pasted.map((node) => node.component)).toEqual([
     "Slider",
@@ -48,6 +53,11 @@ it("pastes a form control as a system component, with the props the catalogue gi
     "Listbox",
     "NumberInput",
     "Label",
+    "AlertDialog",
+    "Pagination",
+    "Menubar",
+    "Toolbar",
+    "NavigationMenu",
   ]);
   for (const { component, from, props } of pasted) {
     const meta = systemComponentOf(component);

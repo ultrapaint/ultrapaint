@@ -21,10 +21,11 @@ Classes with a variant (`md:`, `hover:`) are warned, not carried.
 
 JSX makes no layers (`isJsx`): its expressions and components would need rules of their own.
 
-## A form control that HTML names comes in as its system component
+## What HTML names comes in as its system component
 
 Where an element says which control it is, and so how it behaves, it becomes that system component
-(ADR 0015, `controls.ts`):
+(ADR 0015): a form control (`controls.ts`), a menu or a bar (`navigation.ts`), an alert dialog
+(`alert-dialog.ts`).
 
 | Markup | System component |
 | --- | --- |
@@ -36,12 +37,30 @@ Where an element says which control it is, and so how it behaves, it becomes tha
 | an input for words with a `<datalist>` | Autocomplete |
 | `<select multiple>` | Listbox |
 | `<label>` | Label, or the label of the one control it is around |
+| `role="alertdialog"`, with a title and one or two answers | AlertDialog, open, what else it holds inside it |
+| a `<nav>` whose `aria-label` says pagination, its pages numbered | Pagination |
+| `role="menubar"` | Menubar, its closed menus included |
+| `role="toolbar"`, holding only buttons, links and lines | Toolbar |
+| a list in a `<nav>`, some of its items opening a list of links | NavigationMenu |
 
-Its attributes become the component's props, and it keeps its place: width, margins, position. Its
+Its attributes become the component's props, and it keeps its place: width, margins, position; an
+alert dialog, open over its frame, has none. Its
 own look (border, padding, height, type) is left out and warned, since a control is drawn by its
-component's file, as every other of its kind. A control with no row here is left out and warned. A
+component's file, as every other of its kind. So are, of a menu's or a bar's item, its icon, a
+second line, where it goes when its component's items go nowhere, and that it is pressed, ticked or
+disabled. A list of pages that marks none is put on its first, and warned. A control with no row here is left out and warned. A
 `button` never becomes the system component Button: markup calls anything pressed a button, a card
 or an icon, so it stays the boxes it is drawn with.
+
+A menu or a bar holding more than its component's items can say stays its boxes too, so that no
+words, picture or field are lost: a menu in a menu, a panel with a heading, a line beside the pages,
+a last page that is not said. So do an alert dialog with no title or with more than two answers, and
+a plain `<dialog>`. An alert dialog's answers are its last button and those right beside it.
+
+A list in a `<nav>` is a NavigationMenu only when its inner lists open: placed over the page, behind
+the `aria-haspopup` of what names the item, or hidden at every width in a bar laid out in a row. A
+header's links, a footer's columns and a sidebar's lists within lists show all they hold and keep
+their look.
 
 ## The paste reads the clipboard in a fixed order
 
