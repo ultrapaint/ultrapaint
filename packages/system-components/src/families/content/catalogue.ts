@@ -5,11 +5,13 @@ import {
   flag,
   LOCALE,
   list,
+  naming,
   number,
   OPEN,
   SIZES,
   type SystemComponentMeta,
   text,
+  VALUE,
 } from "../catalogue-kit.ts";
 
 /** What a measure can mean; the first is the default. */
@@ -47,7 +49,7 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     },
     name: "Accordion",
     pointedByPart: true,
-    props: [list("items"), list("value"), flag("multiple"), DISABLED],
+    props: [list("items"), naming(list("value")), flag("multiple"), DISABLED],
     slots: [
       { label: "Accordion", name: ROOT_SLOT },
       { label: "Section", name: "accordion-item" },
@@ -154,11 +156,7 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     },
     name: "Timeline",
     pointedByPart: true,
-    props: [
-      list("items"),
-      text("value"),
-      choice("orientation", TIMELINE_ORIENTATIONS),
-    ],
+    props: [list("items"), VALUE, choice("orientation", TIMELINE_ORIENTATIONS)],
     slots: [
       { label: "Timeline", name: ROOT_SLOT },
       { label: "Event", name: "timeline-item" },
@@ -189,7 +187,12 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     },
     name: "Tree",
     pointedByPart: true,
-    props: [list("items"), text("value"), list("expanded"), DISABLED],
+    props: [
+      list("items", { inside: "/" }),
+      VALUE,
+      naming(list("expanded")),
+      DISABLED,
+    ],
     slots: [
       { label: "Tree", name: ROOT_SLOT },
       { label: "Row", name: "tree-label" },
@@ -233,9 +236,9 @@ export const CONTENT: readonly SystemComponentMeta[] = [
     name: "Waterfall",
     pointedByPart: true,
     props: [
-      list("items"),
-      text("value"),
-      list("expanded"),
+      list("items", { inside: " / " }),
+      VALUE,
+      naming(list("expanded")),
       list("marks"),
       text("label", "Name"),
       LOCALE,

@@ -6,10 +6,12 @@ import {
   INVALID,
   list,
   NAME,
+  naming,
   OPEN,
   SIZES,
   type SystemComponentMeta,
   text,
+  VALUE,
 } from "../catalogue-kit.ts";
 
 export const PICKERS: readonly SystemComponentMeta[] = [
@@ -25,7 +27,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      text("value"),
+      VALUE,
       text("placeholder"),
       OPEN,
       DISABLED,
@@ -59,7 +61,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      text("value"),
+      VALUE,
       text("placeholder"),
       text("empty", "No results"),
       choice("size", SIZES),
@@ -94,7 +96,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      text("value"),
+      VALUE,
       text("placeholder"),
       choice("size", SIZES),
       OPEN,
@@ -125,7 +127,7 @@ export const PICKERS: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      list("value"),
+      naming(list("value")),
       flag("multiple"),
       DISABLED,
     ],

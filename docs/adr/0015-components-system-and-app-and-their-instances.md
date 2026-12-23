@@ -59,6 +59,10 @@ ends the panel, and what follows are the bar's own links. An item with a shortcu
 a line under it is `{ label, shortcut }`, `{ label, href }`, `{ label, time }` or
 `{ label, description }`, which the inspector's field of labels keeps as its labels are typed.
 
+The catalogue says beside the prop whether its items have headings and separators, and whether one is
+inside another by its name (`form`), and which other props name an item by its label (`names`): a
+Timeline's `value`, a NavigationMenu's `current`.
+
 A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src/lib`, in the order
 they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
 and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree

@@ -121,7 +121,11 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
       "A menu of actions, opened by its trigger: the children. An item `-` is a separator.",
     example: { items: ["Profile", "Settings", "-", "Sign out"] },
     name: "Menu",
-    props: [list("items"), choice("align", ["start", "center", "end"]), OPEN],
+    props: [
+      list("items", { parts: ["separator"] }),
+      choice("align", ["start", "center", "end"]),
+      OPEN,
+    ],
     slots: [
       { holds: "default", label: "Trigger", layout: "row", name: ROOT_SLOT },
       { label: "Popup", name: "menu-popup" },

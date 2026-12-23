@@ -58,6 +58,13 @@ import {
 import type { ComponentProps, FocusEvent, ReactNode } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
+  INSIDE,
+  namesOf,
+  pathOf,
+  spanNames,
+  wholeName,
+} from "../../list-items.ts";
+import {
   bool,
   Chevron,
   items,
@@ -301,10 +308,6 @@ interface TreeNode {
   /** Its whole path. */
   readonly value: string;
 }
-/** The names a path goes through. */
-const namesOf = (path: string) => path.split("/").map((name) => name.trim());
-/** A path without the slashes and spaces around its names. */
-const pathOf = (path: string) => namesOf(path).filter(Boolean).join("/");
 /**
  * The items of a tree by their paths (`src/lib/format.ts`), in the order they are first named: a
  * path makes the branches it goes through, and one that ends in `/` is a branch with nothing in it.
@@ -417,11 +420,6 @@ interface TimeSpan {
   /** Its whole name, with a number after it where another before it has the same. */
   readonly value: string;
 }
-/** What parts a span's name from that of the one it is in: spaced, for a request has slashes of its own. */
-const INSIDE = " / ";
-const INSIDE_RE = /\s+\/\s+/;
-const wholeName = (name: string) =>
-  name.trim().split(INSIDE_RE).filter(Boolean).join(INSIDE);
 /**
  * The spans of a list, each in the nearest one its name goes through. A name makes no span by
  * itself, as a Tree's path makes a branch: each says its own times.
@@ -432,22 +430,15 @@ const spansOf = (list: unknown): TimeSpan[] => {
     return name ? [{ ...item, name }] : [];
   });
   const names = new Set(listed.map(({ name }) => name));
+  const values = spanNames(listed.map(({ name }) => name));
   const known = new Map<string, TimeSpan>();
-  const placed = listed.map(({ description, duration, name, start }) => {
+  const placed = listed.map(({ description, duration, name, start }, at) => {
     const parts = name.split(INSIDE);
     let cut = parts.length - 1;
     while (cut > 0 && !names.has(parts.slice(0, cut).join(INSIDE))) {
       cut -= 1;
     }
-    let value = name;
-    // Never the name another span is listed by.
-    for (
-      let count = 2;
-      known.has(value) || (value !== name && names.has(value));
-      count += 1
-    ) {
-      value = `${name} (${count})`;
-    }
+    const value = values[at] ?? name;
     const span: TimeSpan = {
       detail: description ?? "",
       duration: Math.max(0, duration ?? 0),

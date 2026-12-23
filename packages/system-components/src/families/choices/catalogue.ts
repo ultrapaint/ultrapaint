@@ -6,11 +6,13 @@ import {
   INVALID,
   list,
   NAME,
+  naming,
   number,
   ORIENTATIONS,
   SIZES,
   type SystemComponentMeta,
   text,
+  VALUE,
 } from "../catalogue-kit.ts";
 
 export const CHOICES: readonly SystemComponentMeta[] = [
@@ -57,7 +59,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      text("value"),
+      VALUE,
       choice("orientation", ["vertical", "horizontal"]),
       DISABLED,
       INVALID,
@@ -108,7 +110,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      list("value"),
+      naming(list("value")),
       flag("multiple"),
       choice("orientation", ORIENTATIONS),
       choice("size", SIZES),
@@ -132,7 +134,7 @@ export const CHOICES: readonly SystemComponentMeta[] = [
     props: [
       text("label"),
       list("items"),
-      text("value"),
+      VALUE,
       choice("size", SIZES),
       DISABLED,
     ],
