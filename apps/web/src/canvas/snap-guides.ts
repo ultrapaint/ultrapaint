@@ -1,7 +1,8 @@
 /**
- * The lines a page's frame being moved by its name snapped to (ADR 0024): state of the gesture,
- * put here as it moves (`frameGesture`) and taken away when it no longer snaps, is let go or put
- * back. `snap-overlay` draws them.
+ * The lines a page's frame being moved by its name, or the box around the frames picked being
+ * sized, snapped to (ADR 0024): state of the gesture, put here as it moves (`frameGesture`,
+ * `beginPicksResize`) and taken away when it no longer snaps, is let go or put back.
+ * `snap-overlay` draws them.
  */
 import { create } from "zustand";
 import type { SnapGuide } from "./snap.ts";

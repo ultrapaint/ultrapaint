@@ -7,7 +7,8 @@
  * (`setFrame`), a node in one "Resize" edit. A cancelled pointer or Escape puts it back as it was,
  * and saves nothing. A node on the canvas moved by its name is a drag (`drag.ts`, which knows
  * where it lands), followed the same way. The frames selected as wholes (those picked together, or
- * a page) are moved as well by a press inside one that travels (`movesFrames`, ADR 0024). What a
+ * a page) are moved as well by a press inside one that travels (`movesFrames`, ADR 0024), and those
+ * picked together sized by a corner of the box around them (`beginPicksResize`). What a
  * gesture moves or sizes is **carried** (`carryFrame` and its siblings), as the arrow keys carry it
  * (`frame-keys.ts`).
  */
@@ -26,6 +27,7 @@ import {
   isPicked,
   pickedFrameOf,
   picksWith,
+  settledPicks,
   togglePick,
   useCanvasPicks,
 } from "../state/canvas-picks.ts";
@@ -40,18 +42,25 @@ import {
   useHeldSizes,
 } from "../state/node-sizing.ts";
 import {
-  doneDrawingFrame,
-  drawingFrame,
+  doneDrawingFrames,
+  drawingFrames,
   hold,
   holdAgain,
   holdUntil,
+  placedAs,
   setFrame,
   setFrames,
   showFrame,
 } from "../state/page-layout.ts";
 import { select, selectedPageNow, selectPage } from "../state/selection.ts";
 import { allFrames } from "../state/surface.ts";
-import { roundEdges } from "./boxes.ts";
+import {
+  leastAround,
+  roundEdges,
+  sameBox,
+  scaledInto,
+  unionOf,
+} from "./boxes.ts";
 import { cancelCreate, useCreate } from "./create-tool.ts";
 import { beginDrag, cancelDrag, endDrag, moveDrag, useDrag } from "./drag.ts";
 import type { Corner } from "./frame.tsx";
@@ -61,11 +70,14 @@ import {
   type Gesture,
   putBackGesture,
 } from "./pointer-gesture.ts";
-import { sayMoved, saySized } from "./say-box.ts";
+import { sayFramesSized, sayMoved, saySized } from "./say-box.ts";
 import {
   holdsFree,
+  type Least,
+  leastSides,
   type Snapped,
   snapBox,
+  snapBoxToEdges,
   snapPoint,
   snapToEdges,
 } from "./snap.ts";
@@ -154,6 +166,9 @@ const movedBy = (from: PressedAt, to: PressedAt) => {
   };
 };
 
+/** How near an edge of another frame lines up with it, in pixels of the screen. */
+const SNAP_PX = 8;
+
 /** The least a side is sized to: a page's frame, a node on the canvas, an element of a page. */
 export const PAGE_LEAST = 120;
 export const NODE_LEAST = 8;
@@ -183,36 +198,53 @@ export interface CarriedBox extends Carried {
 }
 
 /**
+ * Draws a page's frame (or a view's) at `frame`, its place and its size alone: its views and its
+ * theme are no gesture's, and stay as a layout pushed meanwhile has them. One deleted since the
+ * press is not brought back.
+ */
+const redraw = (pageId: string, frame: FrameLayout) => {
+  const { [pageId]: drawn } = useEditor.getState().frames;
+  if (drawn) {
+    showFrame(pageId, placedAs(drawn, frame));
+  }
+};
+
+/** Ends the drawing of pages, each shown as a layout pushed meanwhile has it. */
+const showPushed = () => {
+  for (const [page, frame] of doneDrawingFrames()) {
+    if (useEditor.getState().frames[page]) {
+      showFrame(page, frame);
+    }
+  }
+};
+
+/**
  * A page's frame (or a view's) moved or sized. Carried from now: its frame is the one a layout
  * pushed meanwhile does not move.
  */
 export const carryFrame = (pageId: string, start: FrameLayout) => {
   let moved = false;
-  drawingFrame(pageId);
+  drawingFrames([pageId]);
   return {
     // Shown where it was, as saved, or as a layout pushed meanwhile has it; nothing is sent.
     cancel: () => {
-      const pushed = doneDrawingFrame();
-      if (pushed) {
-        showFrame(pushed.page, pushed.frame);
-      } else {
-        showFrame(pageId, start);
-      }
+      redraw(pageId, start);
+      showPushed();
     },
     // Saved as drawn, the save winning over a layout pushed meanwhile; not moved, shown as
     // that layout has it.
     save: () => {
-      const pushed = doneDrawingFrame();
       const f = useEditor.getState().frames[pageId];
       if (moved && f) {
+        doneDrawingFrames();
         setFrame(pageId, { ...f, ...roundEdges(f) });
-      } else if (pushed) {
-        showFrame(pushed.page, pushed.frame);
+      } else {
+        showPushed();
       }
     },
     show: (frame: Partial<FrameLayout>) => {
       moved = true;
-      showFrame(pageId, { ...start, ...frame });
+      redraw(pageId, { ...start, ...frame });
     },
   };
 };
@@ -299,40 +331,70 @@ export const nameClickSelects = (detail: number | undefined): boolean => {
   return !settled || detail === undefined || detail === 0;
 };
 
+/** Which of the frames picked are moved or sized: a locked node stays as it is. */
+export const unlockedPicks = (picked: readonly string[]) =>
+  picked.filter((id) => {
+    const { kind } = frameRefOf(id);
+    return kind === "page" || (kind === "node" && !isFrameLocked(id));
+  });
+
+/** What pages and nodes carried together are given: a place alone, or a place and a size. */
+const CARRIED_AS = {
+  Move: {
+    nodeFields: ({ x, y }: Box) => ({ x, y }),
+    page: {},
+  },
+  Resize: {
+    nodeFields: ({ height, width, x, y }: Box) => ({ height, width, x, y }),
+    page: { preset: "custom" as const },
+  },
+};
+
 /**
- * Pages and nodes on the canvas moved together: the pages' frames saved as one step, and the nodes
- * as one step of the canvas's document, held where they go until it has them. A locked node stays
- * where it is; `ids` are those that move.
+ * Pages and nodes on the canvas carried together, each drawn where `show` puts its box: the pages'
+ * frames saved as one step, and the nodes as one step of the canvas's document, held where they go
+ * until it has them. A locked node stays as it is; `ids` are those that are carried. A layout
+ * pushed meanwhile moves none of the pages.
  */
-export const carryFrames = (picked: readonly string[]) => {
+const carryPicked = (
+  picked: readonly string[],
+  kind: keyof typeof CARRIED_AS
+) => {
   const s = useEditor.getState();
   const boxes = allFrames();
-  const pages = picked.flatMap((id) => {
+  const as = CARRIED_AS[kind];
+  const unlocked = unlockedPicks(picked);
+  const pages = unlocked.flatMap((id) => {
     const frame = s.frames[id];
-    return frameRefOf(id).kind === "page" && frame ? [{ frame, id }] : [];
+    return frameRefOf(id).kind === "page" && frame ? [{ box: frame, id }] : [];
   });
-  const nodes = picked.flatMap((id) => {
+  const nodes = unlocked.flatMap((id) => {
     const ref = frameRefOf(id);
     const box = boxes[id];
-    return ref.kind === "node" && box && !isFrameLocked(id)
+    return ref.kind === "node" && box
       ? [{ before: s.held[id] ?? null, box, id, nodeId: ref.node }]
       : [];
   });
-  let moved = false;
+  drawingFrames(pages.map(({ id }) => id));
+  let placeOf: ((box: Box) => Box) | null = null;
   return {
     cancel: () => {
       for (const page of pages) {
-        showFrame(page.id, page.frame);
+        redraw(page.id, page.box);
       }
+      showPushed();
       for (const node of nodes) {
         holdAgain(node.id, node.before);
       }
     },
     ids: [...pages, ...nodes].map(({ id }) => id),
     save: () => {
-      if (!moved) {
+      const place = placeOf;
+      if (!place) {
+        showPushed();
         return;
       }
+      doneDrawingFrames();
       const { frames } = useEditor.getState();
       const placed = pages.flatMap((page) => {
         const f = frames[page.id];
@@ -342,38 +404,96 @@ export const carryFrames = (picked: readonly string[]) => {
       if (placed.length > 0) {
         setFrames(placed);
       }
-      const { held } = useEditor.getState();
-      const landed = nodes.flatMap((node) => {
-        const to = held[node.id];
-        return to?.x !== undefined && to.y !== undefined
-          ? [{ node, to: { x: Math.round(to.x), y: Math.round(to.y) } }]
-          : [];
-      });
       // One edit for them all, so undo takes them back together.
-      const places = new Map(landed.map(({ node, to }) => [node.nodeId, to]));
-      const saving = updateNodesWith(
-        landed.map(({ node }) => ({ frame: node.id, nodeId: node.nodeId })),
-        (node) => places.get(node.id) ?? {},
-        "Move"
+      const given = new Map(
+        nodes.map((node) => [
+          node.nodeId,
+          as.nodeFields(roundBox(place(node.box))),
+        ])
       );
-      for (const { node, to } of landed) {
-        holdUntil(node.id, { ...node.box, ...to }, () => saving);
+      const saving = updateNodesWith(
+        nodes.map(({ id, nodeId }) => ({ frame: id, nodeId })),
+        (node) => given.get(node.id) ?? {},
+        kind
+      );
+      for (const { box, id, nodeId } of nodes) {
+        holdUntil(id, { ...box, ...given.get(nodeId) }, () => saving);
       }
     },
+    show: (place: (box: Box) => Box) => {
+      placeOf = place;
+      for (const { box, id } of pages) {
+        redraw(id, { ...box, ...place(box), ...as.page });
+      }
+      for (const { box, id } of nodes) {
+        hold(id, { ...box, ...place(box) });
+      }
+    },
+  };
+};
+
+/** Pages and nodes on the canvas moved together; `ids` are those that move. */
+export const carryFrames = (picked: readonly string[]) => {
+  const { cancel, ids, save, show } = carryPicked(picked, "Move");
+  return {
+    cancel,
+    ids,
+    save,
     /** Draws them this far from where they were. */
-    show: (dx: number, dy: number) => {
-      moved = true;
-      for (const page of pages) {
-        showFrame(page.id, {
-          ...page.frame,
-          x: page.frame.x + dx,
-          y: page.frame.y + dy,
-        });
-      }
-      for (const node of nodes) {
-        hold(node.id, { ...node.box, x: node.box.x + dx, y: node.box.y + dy });
-      }
+    show: (dx: number, dy: number) =>
+      show((box) => ({ ...box, x: box.x + dx, y: box.y + dy })),
+  };
+};
+
+/** The frames picked together as one box to size. */
+export interface SizingPicks {
+  readonly box: Box;
+  readonly carry: () => CarriedBox;
+  /** Those that are sized: a locked node is not. */
+  readonly ids: readonly string[];
+  readonly least: Least;
+}
+
+/**
+ * The frames picked together as one box to size (ADR 0024): the box around those that are sized,
+ * on whole pixels, the least it goes to, and what carries them, each keeping its share of the box.
+ * Null when none of them can be sized.
+ */
+export const sizingPicks = (picked: readonly string[]): SizingPicks | null => {
+  const boxes = allFrames();
+  const parts = unlockedPicks(picked).flatMap((id) => {
+    const box = boxes[id];
+    const least = frameRefOf(id).kind === "page" ? PAGE_LEAST : NODE_LEAST;
+    return box ? [{ box: roundEdges(box), id, least }] : [];
+  });
+  const box = unionOf(parts.map((part) => part.box));
+  if (!box) {
+    return null;
+  }
+  const ids = parts.map(({ id }) => id);
+  return {
+    box,
+    carry: (): CarriedBox => {
+      const carried = carryPicked(picked, "Resize");
+      let sized = false;
+      useCanvasPicks.setState({ sizing: ids });
+      const letGo = (end: () => void) => {
+        end();
+        useCanvasPicks.setState({ sizing: null });
+      };
+      return {
+        cancel: () => letGo(carried.cancel),
+        // Back at the size it began with, there is nothing to save.
+        save: () => letGo(sized ? carried.save : carried.cancel),
+        show: (to) => {
+          sized = !sameBox(to, box);
+          // From the edges the box is around, or its opposite edge would go to another pixel.
+          carried.show((b) => (sized ? scaledInto(roundEdges(b), box, to) : b));
+        },
+      };
     },
+    ids,
+    least: leastAround(box, parts),
   };
 };
 
@@ -397,6 +517,73 @@ const picksGesture = (ids: readonly string[], from: PressedAt): Gesture => {
       }
     },
   };
+};
+
+/**
+ * Where the box around the frames picked goes as its corner is dragged: on the grid when it snaps,
+ * otherwise against the edges of the frames around it, unless ⌘/Ctrl is held, with the lines it
+ * snapped to. Shift keeps its proportions.
+ */
+const sizePicks = (
+  { box, ids, least }: SizingPicks,
+  corner: Corner,
+  dx: number,
+  dy: number,
+  e: PointerAt
+) => {
+  const resized = resizeFrom(box, corner, dx, dy, least, e.shiftKey);
+  const free = holdsFree(e);
+  if (snapsToGrid(free)) {
+    const onGrid = snapBox(resized, box, corner, least, e.shiftKey);
+    return { box: roundEdges(onGrid), guides: [] };
+  }
+  if (free) {
+    return { box: roundEdges(resized), guides: [] };
+  }
+  // Neither what is sized nor the views that follow it.
+  const others = Object.entries(allFrames()).flatMap(([id, frame]) =>
+    ids.includes(pickedFrameOf(id)) ? [] : [frame]
+  );
+  const snapped = snapBoxToEdges(
+    resized,
+    { corner, from: box, keepRatio: e.shiftKey, least },
+    others,
+    SNAP_PX / useEditor.getState().view.zoom
+  );
+  return { box: roundEdges(snapped.box), guides: snapped.guides };
+};
+
+/** Sizes the frames picked together by a press on a corner's handle of the box around them. */
+export const beginPicksResize = (e: Press, corner: Corner) => {
+  if (opensMenuOnMac(e) || !takesElementPress(e)) {
+    return;
+  }
+  const sizing = sizingPicks(settledPicks(useCanvasPicks.getState()));
+  if (!sizing) {
+    return;
+  }
+  const carried = sizing.carry();
+  let to = sizing.box;
+  followPointer(e, {
+    cancel: () => {
+      clearSnapGuides();
+      carried.cancel();
+    },
+    move: (ev) => {
+      const { dx, dy } = movedBy(e, ev);
+      const placed = sizePicks(sizing, corner, dx, dy, ev);
+      to = placed.box;
+      carried.show(to);
+      showSnapGuides(placed.guides);
+    },
+    up: () => {
+      clearSnapGuides();
+      carried.save();
+      if (!sameBox(to, sizing.box)) {
+        sayFramesSized(sizing.ids, to);
+      }
+    },
+  });
 };
 
 /**
@@ -739,7 +926,7 @@ export const beginFrameGesture = (
 
 /**
  * The box left once `corner` is dragged by (dx, dy): the opposite corner stays where it was, and
- * neither side goes under `min`. Keeping the ratio (Shift), the side the pointer moved further
+ * neither side goes under its least. Keeping the ratio (Shift), the side the pointer moved further
  * decides.
  */
 export const resizeFrom = (
@@ -747,19 +934,21 @@ export const resizeFrom = (
   corner: Corner,
   dx: number,
   dy: number,
-  min: number,
+  least: Least,
   keepRatio: boolean
 ): Box => {
+  const min = leastSides(least);
   const west = corner.endsWith("w");
   const north = corner.startsWith("n");
-  let width = Math.max(min, box.width + (west ? -dx : dx));
-  let height = Math.max(min, box.height + (north ? -dy : dy));
+  let width = Math.max(min.width, box.width + (west ? -dx : dx));
+  let height = Math.max(min.height, box.height + (north ? -dy : dy));
   if (keepRatio) {
     const sx = width / box.width;
     const sy = height / box.height;
     const k = Math.max(
       Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy,
-      min / Math.min(box.width, box.height)
+      min.width / box.width,
+      min.height / box.height
     );
     width = box.width * k;
     height = box.height * k;
@@ -793,5 +982,5 @@ export const placeFrame = (
   const others = Object.entries(s.frames)
     .filter(([id]) => id !== pageId)
     .map(([, o]) => o);
-  return snapToEdges(f, others, 8 / s.view.zoom);
+  return snapToEdges(f, others, SNAP_PX / s.view.zoom);
 };

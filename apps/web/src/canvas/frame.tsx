@@ -67,7 +67,7 @@ import { AgentWorkOverlay, useFrameWork, useSkeletons } from "./agent-work.tsx";
 import { onScreen, screenPx, UNZOOM } from "./camera.ts";
 import { pointerResting, useHand } from "./canvas-ground.tsx";
 import { CARD_LIFT, commentCursor, FrameComments } from "./comments.tsx";
-import { CornerHandle } from "./corner-handle.tsx";
+import { CORNERS, CornerHandle } from "./corner-handle.tsx";
 import {
   frameOf,
   type RenderRequest,
@@ -78,6 +78,7 @@ import { nameClickSelects } from "./frame-gesture.ts";
 import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { MeasureOverlay } from "./measure-overlay.tsx";
 import { pageRequest } from "./page-request.ts";
+import { useBoxedPicks } from "./picks-box.tsx";
 import { usePreview } from "./preview-module.ts";
 import { HeldChatChrome, SelectionChrome } from "./selection-chrome.tsx";
 import { type PointerAt, useFramePointer } from "./use-frame-pointer.ts";
@@ -140,8 +141,6 @@ const liftOf = (
 
 /** A frame's corner, which resizing it drags while the opposite one stays put. */
 export type Corner = "nw" | "ne" | "sw" | "se";
-
-const CORNERS: readonly Corner[] = ["nw", "ne", "sw", "se"];
 
 interface FrameBox {
   height: number;
@@ -770,7 +769,10 @@ const openFrameMenu = (
   }
 };
 
-/** A handle on each corner, shown while the frame is selected or the pointer is over it. */
+/**
+ * A handle on each corner, shown while the frame is selected or the pointer is over it; none while
+ * the frames picked with it have a box around them (`picks-box`).
+ */
 export const ResizeHandles = ({
   frameId,
   isNode,
@@ -784,6 +786,10 @@ export const ResizeHandles = ({
   // Every view of the page shows its handles; Tab stops at those of the one selected in.
   const selectedHere = useEditor((s) => s.selection?.frame === frameId);
   const hand = useHand();
+  // The box around the frames picked has the handles in their place.
+  if (isPicked(useBoxedPicks(), frameId)) {
+    return null;
+  }
   return CORNERS.map((corner) => (
     <CornerHandle
       className={cn(

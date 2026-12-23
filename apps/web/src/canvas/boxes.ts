@@ -52,3 +52,26 @@ const shareOf = (length: number, to: number, from: number) =>
 
 /** `box` with each edge on the nearest pixel, so an edge already on one stays. */
 export const roundEdges = (box: Rect): Rect => scaledInto(box, box, box);
+
+/**
+ * The least `around` is sized to when what lies in it is sized with it: where the first of `parts`
+ * reaches the least of its own, one under it already keeping the box from getting any smaller.
+ */
+export const leastAround = (
+  around: Rect,
+  parts: readonly { readonly box: Rect; readonly least: number }[]
+): Pick<Rect, "height" | "width"> => {
+  const side = (of: "height" | "width") =>
+    Math.max(
+      ...parts.map(({ box, least }) =>
+        box[of] <= least
+          ? around[of]
+          : Math.ceil((around[of] * least) / box[of])
+      )
+    );
+  return { height: side("height"), width: side("width") };
+};
+
+/** Whether two boxes are at the same place and size. */
+export const sameBox = (a: Rect, b: Rect) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;

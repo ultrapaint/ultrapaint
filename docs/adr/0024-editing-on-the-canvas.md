@@ -79,8 +79,9 @@ undo step. Shift or ⌘/Ctrl on a frame's name, or inside a frame while frames a
 wholes, adds or removes it; inside the one frame selected, those keys keep their meaning there
 (ADR 0015). A press that opens the context menu, the right button's or Ctrl's on a Mac, neither
 moves nor picks a frame by its name: the move would hold the pointer for the canvas, which would
-take the menu's event and open its own menu in place of the frame's. Nor does it resize a frame
-by a corner's handle, whose right-click opens the frame's menu as its name's does.
+take the menu's event and open its own menu in place of the frame's. Nor does it resize anything
+by a corner's handle: a right-click on a single frame's opens the frame's menu as its name's does,
+and the box's around several, being no one frame's, open none.
 
 ## Space held pans, and while it pans the key is the pan's alone
 
@@ -177,6 +178,27 @@ selected in, right after what was clicked; every other frame's are no stop and a
 press on the canvas, on a handle too, takes the focus from them, and so does letting go of what
 they size, so the arrows after either are the canvas's.
 
+Frames picked together have one box around them (`picks-box`), its four handles in place of each
+frame's own and the first stops on the canvas, so Tab after a marquee reaches them. Sized by one, by
+the pointer (`beginPicksResize`) or the arrows, each frame keeps its share of the box: its place, its
+width and its height, never what is inside it, and a page so sized is `custom`. Three rules follow:
+
+- **The box is around what it sizes.** A locked node is outside it, and a page's views, which follow
+  their page, do not widen it. It stops where the first thing in it reaches the least size it has
+  alone.
+- **Edges are rounded, not sizes.** Two frames that touch still touch, at the price of a pixel
+  between two widths that were equal. Brought back to where it began, the box puts back the very
+  numbers it started from and saves nothing. A corner of a single frame rounds its edges too, so
+  the opposite one stays.
+- **It lines up with the frames around it.** While the grid is shown the dragged corner lands on it;
+  otherwise its edges snap to those of the pages, their views and the canvas nodes not picked, with
+  the lines a moved page draws. A single frame's corner snaps to the grid alone, and a page moved
+  by its name lines up with pages alone.
+
+The box is drawn once the marquee is let go. It is not drawn in Interact mode, where a press is the
+page's, nor while variations are open, which moves the pages aside; each frame has its own handles
+then.
+
 What the keys do is what the pointer's gestures do: `carryFrame` and its siblings draw it as it goes
 and save it as a drag is saved: pages moved together are one step, and the nodes on the canvas
 picked with them another, since pages are placed in the layout and nodes in their document. A key
@@ -210,7 +232,8 @@ gives the insets in the parent, read through `frameOf(id).measure`. It is chrome
 (`measure-overlay`), drawn only in the frame the selection was made in. Holding ⌥ is a modifier,
 not a command, so Settings › Shortcuts does not list it. A page's frame moved by its name snaps to
 the nearest edge of the frames around it (`snapToEdges`) and draws the line it lined up with and
-the space to the nearest frame on it (`SnapGuide`, `snap-overlay`).
+the space to the nearest frame on it (`SnapGuide`, `snap-overlay`), as the box around the frames
+picked together does when it is sized (`snapBoxToEdges`).
 
 Both are drawn in `--measure`, a fourth canvas colour beside `--selection`, `--component` and
 `--agent`: an orange-red the same in both themes, its hue away from `--destructive`'s so a

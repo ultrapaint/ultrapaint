@@ -52,9 +52,8 @@ import { screenPx, UNZOOM, useExactInv } from "./camera.ts";
 import { useHand } from "./canvas-ground.tsx";
 import { ChatButton, HeldChatButton } from "./chat-button.tsx";
 import { useChatKey } from "./click-keys.ts";
-import { CornerHandle } from "./corner-handle.tsx";
+import { CORNERS, CornerHandle } from "./corner-handle.tsx";
 import { frameOf, useFrameEvents } from "./editor-frame.ts";
-import type { Corner } from "./frame.tsx";
 import {
   beginNodeResize,
   beginSpacingDrag,
@@ -73,8 +72,6 @@ import {
   stackOf,
 } from "./spacing-bands.ts";
 import { useVectorEdit } from "./vector-edit.ts";
-
-const CORNERS: readonly Corner[] = ["nw", "ne", "sw", "se"];
 
 /** How long the button stays once the pointer leaves the selection: the way to the button. */
 const LEAVE_MS = 250;
@@ -141,31 +138,38 @@ export const CANVAS_TAG =
 
 /** The size, centred under the box, in the selection's colour; gone while ⌥ measures. */
 const SizeTag = ({
-  color,
   frameId,
-  label,
+  ...tag
 }: {
   color: string;
   frameId: string;
   label: string;
-}) =>
-  useMeasuring(frameId) ? null : (
-    <div
-      className="pointer-events-none absolute top-full left-1/2 flex w-0 justify-center"
-      style={{ marginTop: screenPx(6) }}
+}) => (useMeasuring(frameId) ? null : <BoxSizeTag {...tag} />);
+
+/** A size centred under the box it is of. */
+export const BoxSizeTag = ({
+  color,
+  label,
+}: {
+  color: string;
+  label: string;
+}) => (
+  <div
+    className="pointer-events-none absolute top-full left-1/2 flex w-0 justify-center"
+    style={{ marginTop: screenPx(6) }}
+  >
+    <span
+      className={CANVAS_TAG}
+      style={{
+        background: color,
+        transform: UNZOOM,
+        transformOrigin: "top center",
+      }}
     >
-      <span
-        className={CANVAS_TAG}
-        style={{
-          background: color,
-          transform: UNZOOM,
-          transformOrigin: "top center",
-        }}
-      >
-        {label}
-      </span>
-    </div>
-  );
+      {label}
+    </span>
+  </div>
+);
 
 /** Against the box's left edge at its top, at its size on screen whatever the zoom. */
 const EDGE_SLOT = "absolute top-0 right-full flex flex-col gap-0.5 pr-1";

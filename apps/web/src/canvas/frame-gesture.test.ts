@@ -559,6 +559,19 @@ describe("a frame gesture", () => {
       });
     });
 
+    it("keeps the views and the theme the push gave the page", async () => {
+      const views = [{ height: 800, id: "w390", width: 390, x: 1500, y: 0 }];
+      beginFrameGesture(press(0, 0), home.id, "move");
+      fire("pointermove", 100, 100);
+      push({ ...start, theme: "dark", views });
+      fire("pointermove", 300, 200);
+      fire("pointerup", 300, 200);
+      await layoutSaved();
+      expect(saved()).toEqual([
+        { [home.path]: { ...frameAt(300, 200), theme: "dark", views } },
+      ]);
+    });
+
     it("put back, draws the frame where the push put it", async () => {
       beginFrameGesture(press(0, 0), home.id, "move");
       fire("pointermove", 300, 200);
@@ -570,6 +583,22 @@ describe("a frame gesture", () => {
       });
       await layoutSaved();
       expect(saved()).toEqual([]);
+    });
+
+    it("moved with others, each is drawn where the pointer has it", () => {
+      useCanvasPicks.setState({ drawing: false, ids: [home.id, NODE] });
+      beginFrameGesture(press(0, 0), NODE, "move");
+      fire("pointermove", 300, 200);
+      push(frameAt(900, 900));
+      expect(useEditor.getState().frames[home.id]).toMatchObject({
+        x: 300,
+        y: 200,
+      });
+      expect(cancelGesture()).toBe(true);
+      expect(useEditor.getState().frames[home.id]).toMatchObject({
+        x: 900,
+        y: 900,
+      });
     });
 
     it("let go where it was pressed, draws the frame where the push put it", async () => {

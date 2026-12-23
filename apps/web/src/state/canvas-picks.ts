@@ -2,8 +2,8 @@
  * Frames picked together on the page canvas, as a marquee drawn over its ground picks them
  * (`canvas/canvas-marquee.ts`), Figma's way: pages and nodes placed on the canvas, by their own
  * frame. One frame picked is the ordinary selection, the page or the node; several are picked here,
- * outlined on the canvas, moved together by any one's name or a drag inside one (ADR 0024), deleted
- * together, and their pages are the page picks a page's menu acts on (`page-picks.ts`). Once the
+ * outlined on the canvas, moved together by any one's name or a drag inside one, sized as one by the
+ * box around them (`canvas/picks-box.tsx`, ADR 0024), deleted together, and their pages are the page picks a page's menu acts on (`page-picks.ts`). Once the
  * marquee is let go, the inspector
  * shows their roots' fields as it shows several nodes selected, a value they differ on mixed, and
  * an edit there changes each (ADR 0024); while it is drawn they are only outlined. Any other
@@ -21,11 +21,14 @@ interface CanvasPicks {
   drawing: boolean;
   /** Frame ids, in the order they were picked: a page's own frame, or a node's on the canvas. */
   ids: readonly string[];
+  /** Those being sized by the box around them, from the press until it is let go; null otherwise. */
+  sizing: readonly string[] | null;
 }
 
 export const useCanvasPicks = create<CanvasPicks>(() => ({
   drawing: false,
   ids: [],
+  sizing: null,
 }));
 
 const NONE: readonly string[] = [];

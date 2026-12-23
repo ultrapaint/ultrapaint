@@ -1,6 +1,6 @@
 import { GRID } from "@ultrapaint/contracts/canvas-layout";
 import { describe, expect, it } from "vitest";
-import { snapBox, snapPoint, snapToEdges } from "./snap.ts";
+import { snapBox, snapBoxToEdges, snapPoint, snapToEdges } from "./snap.ts";
 
 const frame = { height: 100, preset: "custom" as const, width: 100 };
 
@@ -170,5 +170,48 @@ describe("a frame against the edges of others", () => {
         to: 700,
       },
     ]);
+  });
+});
+
+describe("a resize against the edges of the frames near it", () => {
+  const from = { height: 100, width: 200, x: 0, y: 0 };
+  const beside = { ...frame, x: 300, y: 500 };
+  const sized = (
+    box: typeof from,
+    more: Partial<Parameters<typeof snapBoxToEdges>[1]> = {}
+  ) =>
+    snapBoxToEdges(
+      box,
+      { corner: "se", from, keepRatio: false, least: 10, ...more },
+      [beside],
+      8
+    );
+
+  it("lines up the edges the corner moves, the opposite corner staying", () => {
+    const both = sized({ height: 494, width: 395, x: 0, y: 0 });
+    expect(both.box).toEqual({ height: 500, width: 400, x: 0, y: 0 });
+    expect(both.guides.map(({ at, axis }) => [axis, at])).toEqual([
+      ["x", 400],
+      ["y", 500],
+    ]);
+    const west = { height: 100, width: 200, x: 500, y: 0 };
+    expect(
+      sized({ ...west, width: 303, x: 397 }, { corner: "sw", from: west }).box
+    ).toEqual({ ...west, width: 300, x: 400 });
+  });
+
+  it("goes by the nearer edge alone when it keeps its proportions", () => {
+    const { box, guides } = sized(
+      { height: 151, width: 302, x: 0, y: 353 },
+      { from: { ...from, y: 353 }, keepRatio: true }
+    );
+    expect(box).toEqual({ height: 150, width: 300, x: 0, y: 353 });
+    expect(guides.map(({ axis }) => axis)).toEqual(["x"]);
+  });
+
+  it("passes by an edge that would take it under its least", () => {
+    const box = { height: 50, width: 303, x: 0, y: 0 };
+    const least = { height: 10, width: 301 };
+    expect(sized(box, { least })).toEqual({ box, guides: [] });
   });
 });

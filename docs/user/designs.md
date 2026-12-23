@@ -66,7 +66,10 @@ A canvas is renamed in the list of canvases the same way.
 Dragging on the empty canvas draws a selection box, as in Figma: the pages and the nodes placed on
 the canvas it touches are picked together (Shift adds to what is picked), moved together by
 dragging any one's name, deleted together with Delete, and a page's menu acts on every page
-picked. A box drawn from inside a page selects that page's elements instead.
+picked. The box around them has a handle on each corner: drag one and they are all sized as one,
+each keeping its share of the box, with Shift keeping the box's proportions. What is inside a page
+is laid out again at its new width, not scaled. A box drawn from inside a page selects that page's
+elements instead.
 
 The arrow keys move the page, the canvas node or everything picked by a pixel, and by ten with
 Shift; Enter steps into a page. Tab goes to the handles on the corners of what is selected, where
