@@ -6,7 +6,12 @@
 import { announce } from "@ui-sdk/core";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { ItemDetail, ListForm } from "@ultrapaint/contracts/catalogue";
-import { SEPARATOR } from "@ultrapaint/system-components/list-items";
+import {
+  detailsOf,
+  type ItemKind,
+  kindOf,
+  SEPARATOR,
+} from "@ultrapaint/system-components/list-items";
 import { GripVertical, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
 import {
   type ClipboardEvent,
@@ -53,10 +58,7 @@ import {
   added,
   detailed,
   detailOf,
-  detailsOf,
   headingOf,
-  type ItemKind,
-  kindOf,
   type ListEdit,
   labelsIn,
   moved,

@@ -1,12 +1,12 @@
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
+import { detailsOf } from "@ultrapaint/system-components/list-items";
 import { describe, expect, it } from "vitest";
 import {
   added,
   chosenChange,
   chosenOf,
   detailed,
-  detailsOf,
   labelsIn,
   listChange,
   moved,

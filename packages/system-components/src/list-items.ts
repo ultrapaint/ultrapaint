@@ -2,7 +2,8 @@
  * How the items of a list are read by their labels (ADR 0015): headings and separators among them, and
  * the names a Tree's and a Waterfall's go by. The views draw by it and the inspector edits by it.
  */
-import type { ListForm } from "@ultrapaint/contracts/catalogue";
+import type { JsonValue } from "@ultrapaint/contracts/base";
+import type { ItemDetail, ListForm } from "@ultrapaint/contracts/catalogue";
 
 /** The item that is a line between its neighbours. */
 export const SEPARATOR = "-";
@@ -10,6 +11,48 @@ export const SEPARATOR = "-";
 /** The title an item gives the section it starts (`File:`); empty for one that starts none. */
 export const titleOf = (label: string) =>
   label.endsWith(":") ? label.slice(0, -1).trim() : "";
+
+export type ItemKind = "item" | "heading" | "separator";
+
+export const labelOf = (item: JsonValue): string => {
+  const label =
+    typeof item === "object" && item !== null && "label" in item
+      ? item.label
+      : item;
+  return typeof label === "string" || typeof label === "number"
+    ? String(label)
+    : "";
+};
+
+export const kindOf = (item: JsonValue, form?: ListForm): ItemKind => {
+  const label = labelOf(item);
+  if (label === SEPARATOR && form?.parts?.includes("separator")) {
+    return "separator";
+  }
+  return titleOf(label) && form?.parts?.includes("heading")
+    ? "heading"
+    : "item";
+};
+
+/** An item that says more than its label. */
+export const isDetailed = (
+  item: JsonValue
+): item is { readonly [key: string]: JsonValue } =>
+  typeof item === "object" && item !== null && !Array.isArray(item);
+
+/** What an item may say besides its label: nothing for a heading, a separator or one no section holds where only those do. */
+export const detailsOf = (
+  list: readonly JsonValue[],
+  at: number,
+  form: ListForm | undefined
+): readonly ItemDetail[] => {
+  const isIn = () =>
+    form?.detailsIn !== "sections" ||
+    list.slice(0, at).some((item) => kindOf(item, form) === "heading");
+  return kindOf(list[at] ?? "", form) === "item" && isIn()
+    ? (form?.details ?? [])
+    : [];
+};
 
 /** The names a Tree's path goes through. */
 export const namesOf = (path: string) =>
