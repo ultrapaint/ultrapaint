@@ -1,9 +1,12 @@
 import type { PartStyle } from "@ultrapaint/contracts/components";
 import {
+  accentColors,
+  accented,
   type Colors,
   focused,
   type Look,
   label,
+  line,
   pad,
   ROUND,
   UNUSABLE,
@@ -112,4 +115,88 @@ export const CONTENT_LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   Progress: bar("progress"),
+  Timeline: {
+    base: {
+      "timeline-connector": { fill: "$timeline-line" },
+      "timeline-content": { gap: "0.125rem", padding: { bottom: "1.5rem" } },
+      "timeline-description": {
+        color: "$timeline-quiet-text",
+        fontSize: "0.875rem",
+      },
+      "timeline-item": { gap: "0.75rem", radius: "$radius-sm" },
+      "timeline-marker": {
+        border: line("$timeline-dot"),
+        height: "0.75rem",
+        radius: ROUND,
+        width: "0.75rem",
+      },
+      "timeline-time": {
+        color: "$timeline-quiet-text",
+        fontSize: "0.8125rem",
+      },
+      "timeline-title": {
+        color: "$timeline-text",
+        fontSize: "0.875rem",
+        fontWeight: 500,
+      },
+    },
+    colors: {
+      "timeline-dot": "color-muted-foreground",
+      "timeline-dot-active": "color-primary",
+      "timeline-line": "color-border",
+      "timeline-quiet-text": "color-muted-foreground",
+      "timeline-ring": "color-ring",
+      "timeline-text": "color-foreground",
+    },
+    states: {
+      active: {
+        "timeline-marker": {
+          border: { color: "$timeline-dot-active", width: "4px" },
+        },
+      },
+      checked: {
+        "timeline-connector": { fill: "$timeline-dot-active" },
+        "timeline-marker": {
+          border: { color: "$timeline-dot-active" },
+          fill: "$timeline-dot-active",
+        },
+      },
+      focus: { "timeline-item": focused("timeline") },
+    },
+    variants: {
+      orientation: {
+        horizontal: {
+          "timeline-content": { padding: { bottom: 0, right: "1.5rem" } },
+        },
+      },
+    },
+  },
+  Tree: {
+    base: {
+      "tree-group": { padding: { left: "1rem" } },
+      "tree-indicator": { color: "$tree-arrow" },
+      "tree-label": {
+        color: "$tree-text",
+        fontSize: "0.875rem",
+        gap: "0.375rem",
+        padding: pad("0.25rem", "0.5rem"),
+        radius: "$radius-sm",
+      },
+    },
+    colors: {
+      ...accentColors("tree", "active"),
+      "tree-arrow": "color-muted-foreground",
+      "tree-fill-hover": "color-muted",
+      "tree-ring": "color-ring",
+      "tree-text": "color-foreground",
+    },
+    states: {
+      active: {
+        "tree-label": { ...accented("tree", "active"), fontWeight: 500 },
+      },
+      disabled: { "tree-label": UNUSABLE },
+      focus: { "tree-label": focused("tree") },
+      hover: { "tree-label": { fill: "$tree-fill-hover" } },
+    },
+  },
 };

@@ -9,7 +9,7 @@ two origins, each kept as a file of the designs directory, `components/<Name>.co
   Checkbox, Switch, RadioGroup, Toggle, ToggleGroup, SegmentedControl, Slider, Rating, Tabs, Select,
   Combobox, Autocomplete, Listbox, ColorPicker, Menu, Menubar, NavigationMenu, Pagination,
   Stepper, Toolbar, Command, TriggerMenu, Accordion, Collapsible, Progress, Meter, Carousel,
-  ScrollArea, Resizable, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
+  ScrollArea, Resizable, Timeline, Tree, Popover, HoverCard, Tooltip, Dialog, AlertDialog, Drawer and Toast. A Field puts a label, a description and an error around the control you place in it. Their behaviour is fixed; their look is your design system's. A number, password,
   file, color or range input in HTML you paste on the canvas comes in as one of these, as a label, a
   list of suggestions and a select of several do, and as an alert dialog, a menu bar, a toolbar, a
   numbered pagination, a site menu whose lists open, a section that opens and closes (`<details>`),
@@ -41,9 +41,10 @@ chat**): what is picked (a token, a text style, a guideline, a component at a va
 goes to the chat, and an agent is told what it is, what it is now and the file it is kept in.
 
 Select a component and the inspector lists its props (a list prop, such as a Select's items, is
-typed as labels between commas, and an item's link, shortcut or description stays as its label is typed; in a
+typed as labels between commas, and an item's link, shortcut, time or description stays as its label is typed; in a
 Menubar, a NavigationMenu and a Command, `File:` starts a menu, a panel or a group; `-` is a
-separator there, in a Menu and in a Toolbar, and in a NavigationMenu it ends the panel) and its **slots** — a Dialog's trigger,
+separator there, in a Menu and in a Toolbar, and in a NavigationMenu it ends the panel; in a Tree an item is its path, `src/lib/format.ts`, which makes
+the branches it goes through, and `drafts/` is an empty branch) and its **slots** — a Dialog's trigger,
 header, content and footer — with what fills each and a **+** that adds a text, a row, a column
 or a button to it; Layers shows the slot each child fills. Each child of a Carousel is a slide, and
 a Resizable has a slot for each of its two panels. A row in a dialog's footer, aligned

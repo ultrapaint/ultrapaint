@@ -27,12 +27,30 @@ import {
   ProgressTrack,
   ProgressValue,
 } from "@ui-sdk/react/progress";
-import type { ReactNode } from "react";
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineDescription,
+  TimelineItem,
+  TimelineMarker,
+  TimelineTime,
+  TimelineTitle,
+} from "@ui-sdk/react/timeline";
+import {
+  Tree,
+  TreeGroup,
+  TreeItem,
+  TreeItemIndicator,
+  TreeItemLabel,
+} from "@ui-sdk/react/tree";
+import type { ComponentProps, FocusEvent, ReactNode } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
   Chevron,
+  items,
   labelsOf,
+  Marked,
   named,
   num,
   optionsOf,
@@ -43,6 +61,7 @@ import {
   startsAt,
   str,
   useAtRest,
+  useFocusMark,
 } from "../views-kit.tsx";
 
 /** The mark of what is open, on a part of the view's own as ui-sdk has it on its own: a look finds the state by it. */
@@ -192,10 +211,186 @@ function SystemMeter(props: SystemComponentProps) {
   );
 }
 
+/** Where an event is from the one the list is at: none where it is at none. */
+const statusOf = (at: number, current: number) => {
+  if (current < 0) {
+    return;
+  }
+  if (at === current) {
+    return "current";
+  }
+  return at < current ? "complete" : "upcoming";
+};
+
+function SystemTimeline(props: SystemComponentProps) {
+  const events = items(props.items);
+  const asked = str(props.value);
+  const current = events.findIndex((event) => event.label === asked);
+  const orientation =
+    str(props.orientation) === "horizontal" ? "horizontal" : "vertical";
+  return (
+    <Timeline
+      aria-label="Timeline"
+      orientation={orientation}
+      render={<ol {...rootOf(props, "timeline")} />}
+    >
+      {events.map((event, at) => (
+        <TimelineItem
+          // biome-ignore lint/suspicious/noArrayIndexKey: two events may have the same title
+          key={at}
+          render={<Marked slot="timeline-item" tag="li" />}
+          status={statusOf(at, current)}
+        >
+          <div data-system="timeline-rail">
+            <TimelineMarker
+              render={<Marked slot="timeline-marker" tag="div" />}
+            />
+            {at < events.length - 1 && (
+              <TimelineConnector
+                render={<Marked slot="timeline-connector" tag="div" />}
+              />
+            )}
+          </div>
+          <div data-slot="timeline-content">
+            <TimelineTitle render={<Marked slot="timeline-title" tag="div" />}>
+              {event.label}
+            </TimelineTitle>
+            {event.time ? (
+              // Written for people ("Yesterday"), which a `<time>` could not say.
+              <TimelineTime render={<Marked slot="timeline-time" tag="div" />}>
+                {event.time}
+              </TimelineTime>
+            ) : null}
+            {event.description ? (
+              <TimelineDescription
+                render={<Marked slot="timeline-description" tag="div" />}
+              >
+                {event.description}
+              </TimelineDescription>
+            ) : null}
+          </div>
+        </TimelineItem>
+      ))}
+    </Timeline>
+  );
+}
+
+/** An item of a tree; a branch has the items under it, none yet or some. */
+interface TreeNode {
+  children?: TreeNode[];
+  readonly label: string;
+  /** Its whole path. */
+  readonly value: string;
+}
+/** The names a path goes through. */
+const namesOf = (path: string) => path.split("/").map((name) => name.trim());
+/** A path without the slashes and spaces around its names. */
+const pathOf = (path: string) => namesOf(path).filter(Boolean).join("/");
+/**
+ * The items of a tree by their paths (`src/lib/format.ts`), in the order they are first named: a
+ * path makes the branches it goes through, and one that ends in `/` is a branch with nothing in it.
+ */
+const treeOf = (paths: readonly string[]): TreeNode[] => {
+  const top: TreeNode[] = [];
+  const known = new Map<string, TreeNode>();
+  for (const path of paths) {
+    const names = namesOf(path);
+    let into = top;
+    let value = "";
+    for (const [at, label] of names.entries()) {
+      if (label === "") {
+        continue;
+      }
+      value = value ? `${value}/${label}` : label;
+      const node = known.get(value) ?? { label, value };
+      if (!known.has(value)) {
+        known.set(value, node);
+        into.push(node);
+      }
+      if (at < names.length - 1) {
+        node.children ??= [];
+        into = node.children;
+      }
+    }
+  }
+  return top;
+};
+/** The element of an item's row, open as its branch is, for a look to find. */
+const TreeRow = ({
+  slot,
+  ...part
+}: ComponentProps<"div"> & {
+  readonly "data-expanded"?: string;
+  readonly slot: string;
+}) => <div {...part} data-open={part["data-expanded"]} data-slot={slot} />;
+
+const TreeNodeView = ({ node }: { readonly node: TreeNode }) => {
+  // The keys have the focus on the item, which holds the rows under it too: its own row says so.
+  const { onBlur, onFocus, ...mark } = useFocusMark();
+  const onItemFocus = (event: FocusEvent<HTMLElement>) => {
+    if (event.target === event.currentTarget) {
+      onFocus(event);
+    }
+  };
+  return (
+    <TreeItem
+      branch={node.children !== undefined}
+      onBlur={onBlur}
+      onFocus={onItemFocus}
+      render={<li />}
+      value={node.value}
+    >
+      <TreeItemLabel render={<TreeRow {...mark} slot="tree-label" />}>
+        {node.children ? (
+          <TreeItemIndicator render={<TreeRow slot="tree-indicator" />}>
+            <Chevron />
+          </TreeItemIndicator>
+        ) : (
+          <div aria-hidden data-slot="tree-indicator" />
+        )}
+        <span data-system="tree-name">{node.label}</span>
+      </TreeItemLabel>
+      {node.children ? (
+        <TreeGroup render={<ul />}>
+          {node.children.map((child) => (
+            <TreeNodeView key={child.value} node={child} />
+          ))}
+        </TreeGroup>
+      ) : null}
+    </TreeItem>
+  );
+};
+
+function SystemTree(props: SystemComponentProps) {
+  const { interactive } = useComponentFrame();
+  const atRest = useAtRest();
+  const nodes = treeOf(labelsOf(props.items));
+  const selected = pathOf(str(props.value)) || null;
+  const expanded = labelsOf(props.expanded).map(pathOf);
+  return (
+    <Tree
+      {...startsAt(interactive, selected)}
+      {...(interactive ? { defaultExpanded: expanded } : { expanded })}
+      aria-label="Tree"
+      disabled={bool(props.disabled)}
+      items={nodes}
+      keepMounted={atRest}
+      key={startKey(interactive, [selected, ...expanded].join("\n"))}
+      render={<ul {...rootOf(props, "tree")} />}
+    >
+      {nodes.map((node) => (
+        <TreeNodeView key={node.value} node={node} />
+      ))}
+    </Tree>
+  );
+}
+
 /** The family's views, by the name an instance gives. */
 export const CONTENT_VIEWS: SystemComponentViews = {
   Accordion: SystemAccordion,
   Collapsible: SystemCollapsible,
   Meter: SystemMeter,
   Progress: SystemProgress,
+  Timeline: SystemTimeline,
+  Tree: SystemTree,
 };

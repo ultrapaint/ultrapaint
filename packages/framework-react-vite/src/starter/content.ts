@@ -311,10 +311,260 @@ function Meter({
 export { Meter, meterIndicatorVariants, meterTrackVariants };
 `;
 
+const TIMELINE = `import {
+  TimelineConnector,
+  TimelineDescription,
+  TimelineItem,
+  TimelineMarker,
+  Timeline as TimelinePrimitive,
+  TimelineTime,
+  TimelineTitle,
+} from "@ui-sdk/react/timeline";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/cn";
+import { everyItemOf, type Item } from "@/lib/items";
+
+const timelineVariants = cva("flex min-w-0", {
+  defaultVariants: {
+    orientation: "vertical",
+  },
+  variants: {
+    orientation: {
+      horizontal: "flex-row",
+      vertical: "flex-col",
+    },
+  },
+});
+
+/** Where an event is from the one the list is at: none where it is at none. */
+const statusOf = (at: number, current: number) => {
+  if (current < 0) {
+    return undefined;
+  }
+  if (at === current) {
+    return "current";
+  }
+  return at < current ? "complete" : "upcoming";
+};
+
+/**
+ * Events in order: an activity feed, an order's history. An item is its title, or
+ * \`{ label, time, description }\`. With \`value\`, the title of the event it is at, those before
+ * it are done.
+ */
+function Timeline({
+  "aria-label": ariaLabel = "Timeline",
+  className,
+  items = [],
+  orientation,
+  value,
+}: {
+  "aria-label"?: string;
+  className?: string;
+  items?: readonly Item[] | string;
+  value?: string;
+} & VariantProps<typeof timelineVariants>) {
+  const events = everyItemOf(items);
+  const current = events.findIndex((event) => event.label === value);
+  return (
+    <TimelinePrimitive
+      aria-label={ariaLabel}
+      className={cn(timelineVariants({ className, orientation }))}
+      orientation={orientation ?? "vertical"}
+      render={<ol data-slot="root" />}
+    >
+      {events.map((event, at) => (
+        <TimelineItem
+          className="group flex min-w-0 gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring data-[orientation=horizontal]:flex-1 data-[orientation=horizontal]:flex-col"
+          data-slot="timeline-item"
+          key={at}
+          render={<li />}
+          status={statusOf(at, current)}
+        >
+          <div className="flex flex-none flex-col items-center gap-1 pt-[0.1875rem] group-data-[orientation=horizontal]:flex-row group-data-[orientation=horizontal]:pt-0">
+            <TimelineMarker
+              className="size-3 flex-none rounded-full border border-muted-foreground data-complete:border-primary data-current:border-4 data-current:border-primary data-complete:bg-primary"
+              data-slot="timeline-marker"
+            />
+            {at < events.length - 1 ? (
+              <TimelineConnector
+                className="w-px flex-1 bg-border data-[orientation=horizontal]:me-1 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-auto data-complete:bg-primary"
+                data-slot="timeline-connector"
+              />
+            ) : null}
+          </div>
+          <div
+            className="flex min-w-0 flex-1 flex-col gap-0.5 pb-6 text-sm leading-tight group-last:pb-0 group-data-[orientation=horizontal]:pe-6 group-data-[orientation=horizontal]:pb-0"
+            data-slot="timeline-content"
+          >
+            <TimelineTitle className="font-medium text-foreground" data-slot="timeline-title">
+              {event.label}
+            </TimelineTitle>
+            {event.time ? (
+              <TimelineTime
+                className="text-[0.8125rem] text-muted-foreground"
+                render={<div data-slot="timeline-time" />}
+              >
+                {event.time}
+              </TimelineTime>
+            ) : null}
+            {event.description ? (
+              <TimelineDescription
+                className="text-muted-foreground leading-normal"
+                data-slot="timeline-description"
+              >
+                {event.description}
+              </TimelineDescription>
+            ) : null}
+          </div>
+        </TimelineItem>
+      ))}
+    </TimelinePrimitive>
+  );
+}
+
+export { Timeline, timelineVariants };
+`;
+
+const TREE = `import {
+  TreeGroup,
+  TreeItem,
+  TreeItemIndicator,
+  TreeItemLabel,
+  Tree as TreePrimitive,
+} from "@ui-sdk/react/tree";
+import { cn } from "@/lib/cn";
+import { type Item, itemsOf } from "@/lib/items";
+
+/** An item of the tree; a branch has the items under it, none yet or some. */
+interface TreeNode {
+  children?: TreeNode[];
+  label: string;
+  /** Its whole path. */
+  value: string;
+}
+
+/** The names a path goes through. */
+const namesOf = (path: string) => path.split("/").map((name) => name.trim());
+/** A path without the slashes and spaces around its names. */
+const pathOf = (path: string) => namesOf(path).filter(Boolean).join("/");
+
+/**
+ * The items by their paths, in the order they are first named: a path makes the branches it goes
+ * through, and one that ends in \`/\` is a branch with nothing in it.
+ */
+function treeOf(paths: readonly string[]): TreeNode[] {
+  const top: TreeNode[] = [];
+  const known = new Map<string, TreeNode>();
+  for (const path of paths) {
+    const names = namesOf(path);
+    let into = top;
+    let value = "";
+    for (const [at, label] of names.entries()) {
+      if (label === "") {
+        continue;
+      }
+      value = value ? \`\${value}/\${label}\` : label;
+      const node = known.get(value) ?? { label, value };
+      if (!known.has(value)) {
+        known.set(value, node);
+        into.push(node);
+      }
+      if (at < names.length - 1) {
+        node.children ??= [];
+        into = node.children;
+      }
+    }
+  }
+  return top;
+}
+
+function Branch({ nodes }: { nodes: readonly TreeNode[] }) {
+  return nodes.map((node) => (
+    <TreeItem
+      branch={node.children !== undefined}
+      className="outline-none"
+      key={node.value}
+      render={<li />}
+      value={node.value}
+    >
+      <TreeItemLabel
+        className="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-foreground text-sm not-data-disabled:not-data-selected:hover:bg-muted data-disabled:cursor-not-allowed data-selected:bg-accent data-selected:font-medium data-selected:text-accent-foreground data-disabled:opacity-50 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-ring"
+        render={<div data-slot="tree-label" />}
+      >
+        {node.children ? (
+          <TreeItemIndicator
+            className="flex w-4 flex-none -rotate-90 text-muted-foreground transition-[rotate] data-expanded:rotate-0 motion-reduce:transition-none"
+            data-slot="tree-indicator"
+          >
+            ${CHEVRON_ICON}
+          </TreeItemIndicator>
+        ) : (
+          <span aria-hidden="true" className="w-4 flex-none" />
+        )}
+        <span className="truncate">{node.label}</span>
+      </TreeItemLabel>
+      {node.children ? (
+        <TreeGroup className="pl-4" render={<ul data-slot="tree-group" />}>
+          <Branch nodes={node.children} />
+        </TreeGroup>
+      ) : null}
+    </TreeItem>
+  ));
+}
+
+/**
+ * Files, folders or pages inside each other. An item is its path (\`src/lib/format.ts\`), which
+ * makes the branches it goes through; one that ends in \`/\` is an empty branch. \`value\` is the
+ * path that starts selected, and \`expanded\` the branches that start open.
+ */
+function Tree({
+  "aria-label": ariaLabel = "Tree",
+  className,
+  disabled = false,
+  expanded = [],
+  items = [],
+  onValueChange,
+  value = "",
+}: {
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  expanded?: readonly Item[] | string;
+  items?: readonly Item[] | string;
+  onValueChange?: (value: string) => void;
+  value?: string;
+}) {
+  const nodes = treeOf(itemsOf(items).map((item) => item.label));
+  return (
+    <TreePrimitive
+      aria-label={ariaLabel}
+      className={cn("min-w-0", className)}
+      defaultExpanded={itemsOf(expanded).map((item) => pathOf(item.label))}
+      defaultValue={pathOf(value) || null}
+      disabled={disabled}
+      items={nodes}
+      onValueChange={(to) => {
+        if (to !== null) {
+          onValueChange?.(to);
+        }
+      }}
+      render={<ul data-slot="root" />}
+    >
+      <Branch nodes={nodes} />
+    </TreePrimitive>
+  );
+}
+
+export { Tree };
+`;
+
 /** The family's sources, by the component's name. */
 export const CONTENT_STARTERS: Readonly<Record<string, string>> = {
   Accordion: ACCORDION,
   Collapsible: COLLAPSIBLE,
   Meter: METER,
   Progress: PROGRESS,
+  Timeline: TIMELINE,
+  Tree: TREE,
 };

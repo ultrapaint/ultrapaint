@@ -271,10 +271,12 @@ describe("its components", () => {
     Stepper: ["stepper"],
     Switch: ["switch"],
     Tabs: ["tabs"],
+    Timeline: ["timeline"],
     Toggle: ["field", "toggle"],
     ToggleGroup: ["toggle"],
     Toolbar: ["toolbar"],
     Tooltip: ["tooltip"],
+    Tree: ["tree"],
     TriggerMenu: ["trigger-menu"],
   };
   const kebab = applicationFileOf;

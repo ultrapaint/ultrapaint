@@ -20,8 +20,8 @@ import { useComponentFrame } from "../frame.ts";
 
 /**
  * An item of a list, as a Select or a Menu has one: its label, the picture a template may show
- * (ADR 0015), where a NavigationMenu's or a Toolbar's link goes, the keys a command or a menu says it has, and
- * what a step is about.
+ * (ADR 0015), where a NavigationMenu's or a Toolbar's link goes, the keys a command or a menu says it has,
+ * what a step is about, and when an event was.
  */
 export interface ListItem {
   readonly description?: string | undefined;
@@ -29,6 +29,7 @@ export interface ListItem {
   readonly image?: string | undefined;
   readonly label: string;
   readonly shortcut?: string | undefined;
+  readonly time?: string | undefined;
 }
 
 /** What the renderer gives a system component besides its instance's props. */
@@ -93,7 +94,7 @@ export const bool = (value: unknown) => value === true;
 export const num = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 /** What an item may say besides its label. */
-const DETAILS = ["description", "href", "image", "shortcut"] as const;
+const DETAILS = ["description", "href", "image", "shortcut", "time"] as const;
 /**
  * A list prop: an array of labels or of items (`ListItem`), or a string of comma-separated labels
  * as a person might type it.
@@ -170,6 +171,31 @@ export const named = (
   slot: string,
   tag: "a" | "button" | "div" | "h2" | "p" | "span" = "div"
 ) => createElement(tag, { "data-slot": slot });
+/** The marks ui-sdk gives the page it is on, the current step or event and those done. */
+export interface Marks {
+  readonly "data-complete"?: string;
+  readonly "data-current"?: string;
+}
+/** A part so marked, in the states a look draws a selected one and a checked one in. */
+export const Marked = ({
+  slot,
+  tag: Tag = "span",
+  ...part
+}: ComponentProps<"button"> &
+  Marks & {
+    readonly slot: string;
+    readonly tag?: "button" | "div" | "li" | "span";
+  }) => {
+  const Element = Tag as "button";
+  return (
+    <Element
+      {...part}
+      data-active={part["data-current"]}
+      data-checked={part["data-complete"]}
+      data-slot={slot}
+    />
+  );
+};
 /**
  * What a control or a trigger drawn as a `<span>` says of itself. ui-sdk adds it once it runs, and
  * the markup at rest never does (ADR 0010).

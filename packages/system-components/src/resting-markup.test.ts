@@ -180,6 +180,23 @@ describe("restingMarkupOf", () => {
     expect(bodies.map((e) => "hidden" in e.attributes)).toEqual(hidden);
   });
 
+  it("keeps every item of a Tree, those of a closed branch hidden", () => {
+    const parts = elementsOf(
+      restingMarkupOf(
+        "Tree",
+        { expanded: ["a"], items: ["a/one", "b/two"] },
+        []
+      )
+    );
+    const of = (slot: string) =>
+      parts.filter((e) => e.attributes["data-slot"] === slot);
+    expect(of("tree-label")).toHaveLength(4);
+    expect(of("tree-group").map((e) => "hidden" in e.attributes)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
   it("draws nothing for an overlay with no trigger, a dialog without one or a toast", () => {
     for (const overlay of ["AlertDialog", "Dialog", "Drawer"]) {
       expect(

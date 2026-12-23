@@ -3571,7 +3571,14 @@ describe("the pages, the steps and the tools, through the tools", () => {
 });
 
 describe("the content components, through the tools", () => {
-  const CONTENT = ["Accordion", "Collapsible", "Meter", "Progress"];
+  const CONTENT = [
+    "Accordion",
+    "Collapsible",
+    "Meter",
+    "Progress",
+    "Timeline",
+    "Tree",
+  ];
 
   inAProject("are listed, each with its variants, props and slots", () =>
     Effect.gen(function* () {
@@ -3582,6 +3589,8 @@ describe("the content components, through the tools", () => {
         "Collapsible — props: label, open, disabled; slots: collapsible-panel*",
         "Meter — size: md|sm|lg; variant: default|success|warning|destructive; props: label, value, min, max, showValue",
         "Progress — size: md|sm|lg; props: label, value, max, showValue, indeterminate",
+        "Timeline — orientation: vertical|horizontal; props: items, value",
+        "Tree — props: items, value, expanded, disabled",
       ]) {
         assert.include(listed, line);
       }
