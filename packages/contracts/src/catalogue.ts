@@ -18,10 +18,29 @@ type PropType = typeof PropType.Type;
 const ItemPart = Schema.Literals(["heading", "separator"]);
 
 /**
+ * What an item may say besides its label, which its component draws: where its link goes, the keys
+ * it is said to have, a line about it, when it was, and when it starts and how long it lasts, in
+ * milliseconds.
+ */
+const ItemDetail = Schema.Literals([
+  "href",
+  "shortcut",
+  "description",
+  "time",
+  "start",
+  "duration",
+]);
+export type ItemDetail = typeof ItemDetail.Type;
+
+/**
  * What the items of a list prop are besides labels (ADR 0015), which the inspector offers. A list
  * without it holds plain labels.
  */
 const ListForm = Schema.Struct({
+  /** What an item, no heading, may say besides its label. */
+  details: Schema.optional(Schema.Array(ItemDetail)),
+  /** Which items say them, where not all do: those of a section, under a heading. */
+  detailsIn: Schema.optional(Schema.Literal("sections")),
   /** An item is inside the one its label goes through, these between their names: `src/lib`. */
   inside: Schema.optional(Schema.Literals(["/", " / "])),
   parts: Schema.optional(Schema.Array(ItemPart)),
@@ -34,8 +53,8 @@ export const PropMeta = Schema.Struct({
   /** A list prop's form, when it holds more than labels. */
   form: Schema.optional(ListForm),
   name: Schema.String,
-  /** What it names, by label: some of the component's `items`, or their headings. */
-  names: Schema.optional(Schema.Literals(["items", "headings"])),
+  /** What it names, by label: some of the component's `items`, those others are inside, or their headings. */
+  names: Schema.optional(Schema.Literals(["items", "branches", "headings"])),
   type: PropType,
 });
 export type PropMeta = typeof PropMeta.Type;

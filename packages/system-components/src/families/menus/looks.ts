@@ -14,12 +14,12 @@ import {
   popup,
   popupColors,
   ring,
+  shortcut,
   UNUSABLE,
   wrong,
 } from "../looks-kit.ts";
 
-/** The keys at the end of an item, and a list's word for nothing found, `color` their variable. */
-const shortcut = (color: string): PartStyle => ({ color, fontSize: "0.75rem" });
+/** A list's word for nothing found, `color` its variable. */
 const empty = (color: string): PartStyle => ({
   color,
   fontSize: "0.875rem",

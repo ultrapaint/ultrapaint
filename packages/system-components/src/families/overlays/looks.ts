@@ -12,6 +12,7 @@ import {
   popup,
   popupColors,
   ROUND,
+  shortcut,
 } from "../looks-kit.ts";
 
 /** The surface that lies over the page, named `at`, and its parts: a dialog, an alert dialog, a drawer. */
@@ -156,11 +157,13 @@ export const OVERLAYS_LOOKS: Readonly<Record<string, Look>> = {
       "menu-item": item,
       "menu-popup": { ...popup("menu"), padding: "0.25rem" },
       "menu-separator": { fill: "$menu-separator", height: "1px" },
+      "menu-shortcut": shortcut("$menu-shortcut-text"),
     },
     colors: {
       ...accentColors("menu-item"),
       ...popupColors("menu"),
       "menu-separator": "color-border",
+      "menu-shortcut-text": "color-muted-foreground",
     },
     states: { highlighted: { "menu-item": accented("menu-item") } },
   },

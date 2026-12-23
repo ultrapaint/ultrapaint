@@ -49,6 +49,7 @@ import { createPortal } from "react-dom";
 import { useComponentFrame, useOverlay, usePlacement } from "../../frame.ts";
 import {
   anchoredProps,
+  bodyWithKeys,
   Cross,
   has,
   InFrame,
@@ -111,7 +112,10 @@ function SystemMenu(props: SystemComponentProps) {
                 key={entry.label}
                 label={entry.label}
               >
-                {itemBody(props, entry)}
+                {/* An item with no keys is its body alone, as it is where a menu has none. */}
+                {entry.shortcut
+                  ? bodyWithKeys(entry, props, "menu-shortcut")
+                  : itemBody(props, entry)}
               </MenuItem>
             )
           )}

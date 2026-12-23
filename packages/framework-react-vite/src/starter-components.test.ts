@@ -122,7 +122,7 @@ const PRESSED: readonly {
     name: "Menu",
     popup: "menu-popup",
     pressed: "root",
-    props: { items: ["Edit", "-", "Delete"] },
+    props: { items: ["Edit", "-", { label: "Delete", shortcut: "⌫" }] },
   },
   {
     children: withTrigger("PopoverTrigger"),
@@ -1004,10 +1004,14 @@ describe("the starter's components", () => {
     const onSelect = vi.fn<(item: string) => void>();
     await draw(
       "Menu",
-      { items: ["Edit", "-", "Delete", "-", "Share"], onSelect },
+      {
+        items: ["Edit", "-", { label: "Delete", shortcut: "⌫" }, "-", "Share"],
+        onSelect,
+      },
       () => "Open"
     );
     await press(part("root"));
+    expect(part("menu-shortcut")?.textContent).toBe("⌫");
     expect(
       document.querySelectorAll('[data-slot="menu-separator"]')
     ).toHaveLength(2);

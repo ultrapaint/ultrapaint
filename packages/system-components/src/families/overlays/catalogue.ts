@@ -118,11 +118,18 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
   {
     category: "Overlays",
     description:
-      "A menu of actions, opened by its trigger: the children. An item `-` is a separator.",
-    example: { items: ["Profile", "Settings", "-", "Sign out"] },
+      "A menu of actions, opened by its trigger: the children. An item `-` is a separator, an item's `shortcut` shows its keys.",
+    example: {
+      items: [
+        "Profile",
+        { label: "Settings", shortcut: "⌘," },
+        "-",
+        "Sign out",
+      ],
+    },
     name: "Menu",
     props: [
-      list("items", { parts: ["separator"] }),
+      list("items", { details: ["shortcut"], parts: ["separator"] }),
       choice("align", ["start", "center", "end"]),
       OPEN,
     ],
@@ -130,6 +137,7 @@ export const OVERLAYS: readonly SystemComponentMeta[] = [
       { holds: "default", label: "Trigger", layout: "row", name: ROOT_SLOT },
       { label: "Popup", name: "menu-popup" },
       { label: "Item", name: "menu-item" },
+      { label: "Shortcut", name: "menu-shortcut", optional: true },
       { label: "Separator", name: "menu-separator" },
     ],
     states: ["open", "highlighted"],

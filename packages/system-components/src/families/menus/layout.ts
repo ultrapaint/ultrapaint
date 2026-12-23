@@ -1,6 +1,6 @@
 /** The keys at the end of a command or of a menu's item. */
 const SHORTCUTS =
-  ':is([data-slot="command-shortcut"], [data-slot="menubar-shortcut"])';
+  ':is([data-slot="command-shortcut"], [data-slot="menu-shortcut"], [data-slot="menubar-shortcut"])';
 /** The buttons and the links of a bar. */
 const BAR_ITEMS =
   ':is([data-slot="menubar-trigger"], [data-slot="navigation-menu-trigger"])';
