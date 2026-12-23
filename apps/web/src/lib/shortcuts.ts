@@ -284,8 +284,9 @@ export const useClipboardEvents = () => {
         onCopyEvent(e, e.type === "cut");
       }
     };
+    // A file field of a running page takes a paste first.
     const onPaste = (e: ClipboardEvent) => {
-      if (clipboardIsOurs(e)) {
+      if (!e.defaultPrevented && clipboardIsOurs(e)) {
         onPasteEvent(e);
       }
     };
