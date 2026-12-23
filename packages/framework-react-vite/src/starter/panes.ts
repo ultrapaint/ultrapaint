@@ -214,7 +214,7 @@ function ImageCropper({
 }: {
   /** What the picture is. */
   alt?: string;
-  /** What the crop's width is over its height; any when not given. */
+  /** What the crop's width is over its height; when not given, 1 for a circle and any for a rectangle. */
   aspectRatio?: number;
   className?: string;
   /** The crop it starts with; as much as there is of the picture when not given. */
@@ -227,7 +227,7 @@ function ImageCropper({
   return (
     <ImageCropperPrimitive
       aria-label={alt || "Image"}
-      aspectRatio={aspectRatio}
+      aspectRatio={aspectRatio ?? (shape === "circle" ? 1 : undefined)}
       className={cn("flex w-full min-w-0 flex-col gap-2", className)}
       defaultCrop={crop}
       disabled={disabled}

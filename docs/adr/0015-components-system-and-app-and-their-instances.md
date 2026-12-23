@@ -70,7 +70,8 @@ in a field and an agent writes it in one prop. The list a typed `@` opens is the
 it offers is its data. Rejected: a list of parts, some text and some input tokens, which no field of the
 inspector shows.
 
-An ImageCropper keeps no crop in the design: it starts from the one its `aspectRatio` gives, and what
+An ImageCropper keeps no crop in the design: it starts from the one its `aspectRatio` gives, a
+square for a circle that is given none, and what
 is cropped while it is tried is gone after. With no `src` it draws a grey picture of its own, so that
 there is something to crop, as the application's does; its HTML names none. A pinch over it zooms the
 canvas and not its picture, as over any frame that runs.
