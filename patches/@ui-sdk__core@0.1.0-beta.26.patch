@@ -4,9 +4,11 @@
 # that returns a rect. With one, a popup without the room is never laid over its anchor, and a place
 # that falls on half a pixel always rounds the same way, so a popup in a scaled surface keeps still
 # while the surface moves.
-# Adds one option to every popup's root but the navigation menu's. `hears`: whether an outside press
-# or an Escape is the popup's; one that isn't goes to the layers beneath.
-# Where none is given, nothing changes. Remove this patch, and the one of `@ui-sdk/react`, once
+# Adds one option to every popup's root. `hears`: whether an outside press or an Escape is the popup's;
+# one that isn't goes to the layers beneath.
+# Where none is given, nothing changes.
+# A sheet in a scaled surface is dragged by as much as the pointer moves on the screen.
+# Remove this patch, and the one of `@ui-sdk/react`, once
 # ui-sdk ships them (ADR 0015).
 diff --git a/dist/components/date-picker/date-picker-parts.js b/dist/components/date-picker/date-picker-parts.js
 index f5e876ce73e652edd0942ee7adeed47441ec3bb9..92d1d8d6e491ded847cfbbbcfd424086b1ce7023 100644
@@ -45,10 +47,18 @@ index 7ebe774e1259c2af9820ed4b85814f454d02aae7..7b19322a5d1eb8cf8de0b1fcff71942a
          position: () => {
            const trigger = api.triggerElement();
 diff --git a/dist/components/navigation-menu/navigation-menu-api.js b/dist/components/navigation-menu/navigation-menu-api.js
-index 35188f8482d9141619e23b9a9efd3adda74b77bf..15b8150bed74fbb3363f2afdfc7bd83df2512b3e 100644
+index 35188f8482d9141619e23b9a9efd3adda74b77bf..ccc01ae0abf10acc029c044b9e3358bb6fba64c2 100644
 --- a/dist/components/navigation-menu/navigation-menu-api.js
 +++ b/dist/components/navigation-menu/navigation-menu-api.js
-@@ -400,6 +400,7 @@ function navigationMenuApiBody(context) {
+@@ -147,6 +147,7 @@ function navigationMenuApiBody(context) {
+         // Presses and focus anywhere in the navigation count as inside, so
+         // moving between its items never dismisses the open one.
+         contains: (target) => !!element("root")?.contains(target),
++        hears: (event) => options().hears?.(event) ?? true,
+         onOpenChange(open2) {
+           if (!open2) {
+             stopHover();
+@@ -400,6 +401,7 @@ function navigationMenuApiBody(context) {
    context.onDestroy(viewportSize.disconnect);
    function placement(el, props, key, part) {
      return {
@@ -298,3 +308,29 @@ index 4fbae66ec69806d697870f57b845ab180926e76e..1cba60d61b1b07ff955424d538e6f274
        onEscape: escape,
        onBlur: blur === "never" ? void 0 : blur === "always" ? (event) => options.close("window-blur", { event, focus: false }) : (
          // A click into an iframe never reaches the page.
+diff --git a/dist/foundation/popups/sheet-pointer.js b/dist/foundation/popups/sheet-pointer.js
+index 147bf12d83dfcbadb0bbf12042d4b5603cb51d40..d977447d45d6454620bf04aba44e68d2b355a33d 100644
+--- a/dist/foundation/popups/sheet-pointer.js
++++ b/dist/foundation/popups/sheet-pointer.js
+@@ -10,7 +10,7 @@ import { createVelocityTracker } from "../motion/velocity.js";
+ import { on } from "../kernel/events.js";
+ import { isDragPress, swallowNextClick } from "../drag-and-drop/pointer.js";
+ import {
+-  axisPoint,
++  axisPoint as pagePoint,
+   isVertical,
+   scrollContext,
+   scrollForward,
+@@ -59,6 +59,12 @@ function createPointerDriver(options) {
+     on(sheet, "pointerdown", onPointerDown)
+   ];
+   let destroyed = false;
++  function axisPoint(side, clientX, clientY, into) {
++    const whole = sheet.offsetWidth;
++    const drawn = sheet.getBoundingClientRect().width;
++    const scale = whole > 0 && Math.abs(drawn - whole) >= 1 ? drawn / whole : 1;
++    return pagePoint(side, clientX / scale, clientY / scale, into);
++  }
+   function writeTranslate(extent) {
+     if (destroyed) {
+       return;
