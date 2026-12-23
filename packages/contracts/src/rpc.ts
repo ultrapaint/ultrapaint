@@ -62,6 +62,7 @@ import {
   PageCompanion,
   PageCompanions,
   PageList,
+  PlaceInput,
   SavedAnimation,
   UploadAssetInput,
 } from "./pages.ts";
@@ -396,13 +397,26 @@ const requestRpcs = [
     payload: { canvas: CanvasId },
     success: CanvasLayout,
   }),
-  /** Saves where the pages' frames sit; the canvas's nodes change through `documents.apply`. */
+  /**
+   * Saves where the pages' frames sit; the canvas's nodes change through `documents.apply`, and
+   * pages and nodes moved or sized together through `canvas.place`.
+   */
   Rpc.make("canvas.set", {
     error: PagesError,
     payload: {
       canvas: CanvasId,
       frames: Schema.Record(Schema.String, FrameLayout),
     },
+  }),
+  /**
+   * Saves pages' frames and nodes of the canvas placed together, over what is saved, all of them or
+   * none: one undo step (ADR 0024). A page or a node gone meanwhile is left out; answered with what
+   * changed in the canvas's document, as `documents.apply` does.
+   */
+  Rpc.make("canvas.place", {
+    error: EditError,
+    payload: PlaceInput,
+    success: Schema.Struct({ changes: Schema.Array(DocumentChange) }),
   }),
   /**
    * Saves the canvas's saved animations as the editor has them, in their order, over the ones

@@ -1130,8 +1130,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   or Shift or ⌘/Ctrl adds by a click on a frame (the web's `canvas-picks`), outlined as it is drawn and, once let go, inspected and edited as
   their roots, what they share as one value or `MIXED` (ADR 0024); moved by any one's name or by
   a press inside any one that travels (ADR 0024), sized as one by the box around them (the web's
-  `picks-box`), each keeping its share of it, and deleted together. Any other selection lets
-  them go.
+  `picks-box`), each keeping its share of it, and deleted together. A move or a size of them is
+  one undo step, pages and nodes alike (`canvas.place`). Any other selection lets them go.
 - **Selection chrome**: what the selection carries on the canvas, as Figma draws it (the web's
   `selection-chrome`, ADR 0024): a handle on each corner of an element inside a page, which
   sizes it (`beginNodeResize`, drawn at its **held size** until the document has it); its size

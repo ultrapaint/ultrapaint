@@ -78,14 +78,7 @@ const write = (
   if (canvas === null || !ensureEditable()) {
     return false;
   }
-  const animations = change(layout.animations ?? NONE);
-  useEditor.setState({
-    layout: {
-      ...layout,
-      animations: animations.length > 0 ? animations : undefined,
-    },
-  });
-  saveAnimations(canvas, animations, label);
+  saveAnimations(canvas, change(layout.animations ?? NONE), label);
   return true;
 };
 

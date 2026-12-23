@@ -23,7 +23,11 @@ import {
   NotFound,
   Stale,
 } from "@ultrapaint/contracts/errors";
-import { ASSETS_DIR, type UploadAssetInput } from "@ultrapaint/contracts/pages";
+import {
+  ASSETS_DIR,
+  type PlaceInput,
+  type UploadAssetInput,
+} from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
@@ -213,6 +217,15 @@ export class DocumentService extends Context.Service<
     readonly list: (
       canvas: string
     ) => Effect.Effect<readonly DocumentState[], EditFailure>;
+    /**
+     * Saves pages' frames and nodes of their canvas placed together, all of them or none, as one
+     * undo step (ADR 0024), over what is saved when it runs. A page or a node deleted since is
+     * left out, where `apply` refuses an operation on a node that is not there; with nothing left
+     * there is no step.
+     */
+    readonly place: (
+      input: PlaceInput
+    ) => Effect.Effect<Applied, EditFailure | Conflict>;
     /** Saves an image into the shared assets; answers with the path a node shows it by. */
     readonly upload: (
       input: UploadAssetInput
@@ -884,6 +897,25 @@ export class DocumentService extends Context.Service<
         } satisfies Applied;
       });
 
+      const place = Effect.fn("DocumentService.place")(function* (
+        input: PlaceInput
+      ) {
+        const doc = canvasDocOf(input.canvas);
+        return yield* apply({ edits: [], label: input.label }, (step) =>
+          Effect.gen(function* () {
+            yield* pages.placeFramesIn(step.tx, input.canvas, input.frames);
+            const { root: tree } = yield* step.get(doc);
+            const ops = Object.entries(input.nodes).flatMap(([id, set]) =>
+              // A canvas that cannot be read has its nodes refused, not left out.
+              tree === null || findNode(tree, id) !== null
+                ? [{ id, op: "update" as const, set }]
+                : []
+            );
+            return ops.length > 0 ? [{ doc, ops }] : undefined;
+          })
+        );
+      });
+
       const upload = Effect.fn("DocumentService.upload")(function* (
         input: UploadAssetInput
       ) {
@@ -976,6 +1008,7 @@ export class DocumentService extends Context.Service<
         fileOf,
         get,
         list,
+        place,
         upload,
       });
     })

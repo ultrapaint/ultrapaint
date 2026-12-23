@@ -710,6 +710,7 @@ describe("a page's menu", () => {
   });
 
   it("sets the page's viewport", async () => {
+    fakeApi.respond("canvas.set", () => undefined);
     await choose(homePage, { kind: "preset", preset: "tablet" });
     expect(useEditor.getState().frames[HOME]).toMatchObject({
       preset: "tablet",

@@ -5,6 +5,7 @@ import type {
   Canvas,
   CanvasLayout,
   FrameLayout,
+  FramePlace,
   Page,
   PageList,
   SavedAnimation,
@@ -134,6 +135,16 @@ export class PagesService extends Context.Service<
       after?: readonly string[]
     ) => Effect.Effect<Page, PagesFailure>;
     readonly list: Effect.Effect<PageList>;
+    /**
+     * Puts frames where a gesture left them inside an action, which the change becomes part of:
+     * the place, size and preset of each are written over the frame saved, whose views and theme
+     * stay. A page that is gone is left out, as `writeFrames` leaves it out.
+     */
+    readonly placeFramesIn: (
+      tx: EditTransaction,
+      canvas: string,
+      places: Readonly<Record<string, FramePlace>>
+    ) => Effect.Effect<void, PagesFailure>;
     /** The layout of a canvas: its frames and the nodes on it. */
     readonly readCanvas: (
       canvas: string
@@ -194,6 +205,7 @@ export class PagesService extends Context.Service<
         createCanvas,
         deleteCanvas,
         duplicateCanvas,
+        placeFramesIn,
         renameCanvas,
         reorderCanvases,
         setHome,
@@ -225,6 +237,7 @@ export class PagesService extends Context.Service<
         duplicate,
         duplicateCanvas,
         list,
+        placeFramesIn,
         readCanvas,
         rename,
         renameCanvas,

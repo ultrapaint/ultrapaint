@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { RepoRelativePath } from "./base.ts";
+import { CanvasId, Json, RepoRelativePath } from "./base.ts";
 import { DesignNode } from "./document.ts";
 
 /**
@@ -114,6 +114,29 @@ export const FrameLayout = Schema.Struct({
   y: Schema.Number,
 });
 export type FrameLayout = typeof FrameLayout.Type;
+
+/** Where a page's frame is and its size, on the device it is sized for: what a gesture gives it. */
+export const FramePlace = Schema.Struct({
+  height: Schema.Number,
+  preset: ViewportPreset,
+  width: Schema.Number,
+  x: Schema.Number,
+  y: Schema.Number,
+});
+export type FramePlace = typeof FramePlace.Type;
+
+/**
+ * Pages and nodes of a canvas a gesture moved or sized together (ADR 0024): where it put each page's
+ * frame, by the page's path, and the fields it set of each node, by its id.
+ */
+export const PlaceInput = Schema.Struct({
+  canvas: CanvasId,
+  frames: Schema.Record(Schema.String, FramePlace),
+  /** What the undo menu calls it. */
+  label: Schema.String,
+  nodes: Schema.Record(Schema.String, Schema.Record(Schema.String, Json)),
+});
+export type PlaceInput = typeof PlaceInput.Type;
 
 /**
  * What every page of a canvas is drawn in, as the application's root would set it: its theme,

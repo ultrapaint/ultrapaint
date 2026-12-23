@@ -762,6 +762,10 @@ describe("ids that would name a path somewhere else", () => {
         ["comments.list", { canvas: "../.." }],
         ["documents.list", { canvas: "/etc" }],
         ["canvas.set", { canvas: "..", frames: {} }],
+        [
+          "canvas.place",
+          { canvas: "..", frames: {}, label: "Move", nodes: {} },
+        ],
         ["comments.create", { ...commentOn("../x", HOME, "Out") }],
       ] as const) {
         assert.strictEqual(yield* rawCall(port, tag, payload), "Failure", tag);

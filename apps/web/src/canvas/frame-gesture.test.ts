@@ -1,4 +1,5 @@
 import "../testing/fake-browser.ts";
+import { RequestError } from "@ultrapaint/client-runtime/connection";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type {
   AppliedChanges,
@@ -6,7 +7,11 @@ import type {
   DesignNode,
   DocumentState,
 } from "@ultrapaint/contracts/document";
-import type { FrameLayout, Page } from "@ultrapaint/contracts/pages";
+import type {
+  FrameLayout,
+  Page,
+  PlaceInput,
+} from "@ultrapaint/contracts/pages";
 import { addTokens } from "@ultrapaint/contracts/token-table";
 import { applyOps } from "@ultrapaint/design-document/ops";
 import { canvasDocOf, findNode } from "@ultrapaint/design-document/tree";
@@ -18,7 +23,7 @@ import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useHeldSizes } from "../state/node-sizing.ts";
-import { layoutSaved } from "../state/page-layout.ts";
+import { applyLayout, layoutSaved } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import { select, selectedPageNow } from "../state/selection.ts";
 import { followServer } from "../state/server-data.ts";
@@ -253,10 +258,16 @@ describe("a frame gesture", () => {
     fakeApi.calls
       .filter((c) => c.method === "documents.apply")
       .map((c) => c.input as ApplyInput);
+  /** Pages and nodes saved together, a request each time. */
+  const places = () =>
+    fakeApi.calls
+      .filter((c) => c.method === "canvas.place")
+      .map((c) => c.input as PlaceInput);
 
   beforeEach(() => {
     stubWindow();
     fakeApi.reset();
+    fakeApi.respond("canvas.place", () => ({ changes: [] }));
     fakeApi.respond("canvas.set", () => undefined);
     fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
     useCanvasGrid.setState({ visible: false });
@@ -389,7 +400,7 @@ describe("a frame gesture", () => {
     expect(saved()).toEqual([{ [home.path]: { ...start, x: 10, y: 20 } }]);
   });
 
-  it("moves the frames picked together by any one's name, the pages saved as one step", async () => {
+  describe("of pages and nodes picked together", () => {
     const about: Page = {
       ...home,
       file: "designs/about.page.json",
@@ -398,37 +409,96 @@ describe("a frame gesture", () => {
       path: "about.page.json",
       route: "/about",
     };
-    useProject.setState({ pages: [home, about] });
-    useEditor.setState({
-      frames: { [about.id]: frameAt(2000, 0), [home.id]: start },
+    const aboutAt = frameAt(2000, 0);
+
+    beforeEach(() => {
+      useProject.setState({ pages: [home, about] });
+      applyLayout("main", {
+        frames: { [about.path]: aboutAt, [home.path]: start },
+        version: 1,
+      });
+      useCanvasPicks.setState({ ids: [home.id, about.id, NODE] });
     });
-    useCanvasPicks.setState({ ids: [home.id, about.id, NODE] });
-    beginFrameGesture(press(0, 0), about.id, "move");
-    fire("pointermove", 50, 30);
-    fire("pointerup", 50, 30);
-    await layoutSaved();
-    expect(saved()).toEqual([
-      {
-        [about.path]: { ...frameAt(2000, 0), x: 2050, y: 30 },
-        [home.path]: { ...start, x: 50, y: 30 },
-      },
-    ]);
-    await fakeApi.requested("documents.apply");
-    expect(edits()).toEqual([
-      {
-        edits: [
-          {
-            doc: CANVAS,
-            ops: [{ id: "n1", op: "update", set: { x: 150, y: 130 } }],
+
+    /** Drags them by About's name, 50 to the right and 30 down. */
+    const dragged = () => {
+      beginFrameGesture(press(0, 0), about.id, "move");
+      fire("pointermove", 50, 30);
+      fire("pointerup", 50, 30);
+    };
+    const drawn = () => {
+      const { frames, held } = useEditor.getState();
+      return {
+        about: frames[about.id],
+        home: frames[home.id],
+        node: held[NODE] ?? null,
+      };
+    };
+
+    it("moves them by any one's name, saved as one step", async () => {
+      dragged();
+      expect(places()).toEqual([
+        {
+          canvas: "main",
+          frames: {
+            [about.path]: { ...aboutAt, x: 2050, y: 30 },
+            [home.path]: { ...start, x: 50, y: 30 },
           },
-        ],
-        label: "Move",
-      },
-    ]);
-    await until(useEditor, (s) => s.held[NODE] === undefined);
-    // The click that ends the move keeps them picked.
-    expect(pickedFramesMoved()).toBe(true);
-    useCanvasPicks.setState({ ids: [] });
+          label: "Move",
+          nodes: { n1: { x: 150, y: 130 } },
+        },
+      ]);
+      // The node is held where it was put until its document has it.
+      expect(drawn().node).toMatchObject({ x: 150, y: 130 });
+      await layoutSaved();
+      await until(useEditor, (s) => s.held[NODE] === undefined);
+      expect(saved()).toEqual([]);
+      expect(edits()).toEqual([]);
+      expect(drawn().home).toMatchObject({ x: 50, y: 30 });
+      // The click that ends the move keeps them picked.
+      expect(pickedFramesMoved()).toBe(true);
+    });
+
+    it("draws the node where the answer has it", async () => {
+      const [node] = (canvasDoc.root as { children?: DesignNode[] })
+        .children as DesignNode[];
+      const moved = {
+        ...canvasDoc.root,
+        children: [{ ...node, x: 150, y: 130 }],
+      } as DesignNode;
+      fakeApi.respond("canvas.place", () => ({
+        changes: [{ doc: CANVAS, hash: `${CANVAS}@1`, root: moved }],
+      }));
+      dragged();
+      await until(useEditor, (s) => s.held[NODE] === undefined);
+      expect(
+        findNode(useDocuments.getState().docs[CANVAS]?.root, "n1")
+      ).toMatchObject({ x: 150, y: 130 });
+    });
+
+    it("draws them all where they are saved when the save is refused, told once", async () => {
+      const { setError } = useProject.getState();
+      const told = vi.fn<(message: string | null) => void>();
+      useProject.setState({ setError: told });
+      fakeApi.respond("canvas.place", () =>
+        Promise.reject(new RequestError("conflict", "The file changed"))
+      );
+      dragged();
+      await layoutSaved();
+      await until(useEditor, (s) => s.held[NODE] === undefined);
+      expect(drawn()).toEqual({ about: aboutAt, home: start, node: null });
+      expect(told.mock.calls).toEqual([["The file changed"]]);
+      useProject.setState({ setError });
+    });
+
+    it("sends nothing when the drag ends where it began", async () => {
+      beginFrameGesture(press(0, 0), about.id, "move");
+      fire("pointermove", 50, 30);
+      fire("pointermove", 0, 0);
+      fire("pointerup", 0, 0);
+      await layoutSaved();
+      expect(fakeApi.calls).toEqual([]);
+    });
   });
 
   it("moves the canvas nodes picked together in one edit, so one undo takes them all back", async () => {
