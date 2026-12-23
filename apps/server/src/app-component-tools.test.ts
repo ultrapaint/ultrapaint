@@ -94,11 +94,24 @@ const promoText = (node: string) =>
     ({ document }) => (document as { text?: string }).text
   );
 
+withPromo("reads an app component's outline as a page's", () =>
+  Effect.gen(function* () {
+    const { cut, outline } = yield* tool("read_page", {
+      route: "component:Promo",
+    });
+    assert.strictEqual(outline, 'r column\n t text "Sale"\n x row');
+    assert.isUndefined(cut);
+  })
+);
+
 withPromo(
   "reads an app component's tree by component:<Name>, and a node of it by its reference",
   () =>
     Effect.gen(function* () {
-      const whole = yield* tool("read_page", { route: "component:Promo" });
+      const whole = yield* tool("read_page", {
+        full: true,
+        route: "component:Promo",
+      });
       assert.strictEqual(whole.file, PROMO_FILE);
       assert.isString(whole.hash);
       const root = rootOf(whole.document);
@@ -240,7 +253,7 @@ onItsOwn(
         ],
         route: "/home",
       });
-      const page = yield* tool("read_page", { route: "/home" });
+      const page = yield* tool("read_page", { full: true, route: "/home" });
       assert.deepStrictEqual(
         childrenOf(rootOf(page.document)).map((n) => [
           n.id,
@@ -248,14 +261,17 @@ onItsOwn(
         ]),
         [[created[0] ?? "", "Intro"]]
       );
-      const intro = yield* tool("read_page", { route: "component:Intro" });
+      const intro = yield* tool("read_page", {
+        full: true,
+        route: "component:Intro",
+      });
       const tree = rootOf(intro.document);
       assert.isNotNull(findNode(tree, "heading"));
       assert.isNotNull(findNode(tree, "lede"));
 
       const undone = yield* client["edit.undo"]();
       assert.strictEqual(undone?.label, "Make Intro an app component");
-      const back = yield* tool("read_page", { route: "/home" });
+      const back = yield* tool("read_page", { full: true, route: "/home" });
       assert.deepStrictEqual(
         childrenOf(rootOf(back.document)).map((n) => n.id),
         ["heading", "lede"]
@@ -330,7 +346,7 @@ withPromo(
         }),
         "the page changed since you read it"
       );
-      const page = yield* tool("read_page", { route: "/home" });
+      const page = yield* tool("read_page", { full: true, route: "/home" });
       assert.deepStrictEqual(
         childrenOf(rootOf(page.document)).map((n) => n.id),
         ["promo"]

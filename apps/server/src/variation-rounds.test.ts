@@ -517,7 +517,7 @@ inProject("a fresh round's chat reads its working copies", () =>
     const { document } = yield* callTool(
       EditorTools,
       "read_page",
-      { route: copy },
+      { full: true, route: copy },
       threadId
     );
     assert.deepInclude(document, {
@@ -583,7 +583,7 @@ inProject("a fresh round's chat reads the project's other pages", () =>
     const { document } = yield* callTool(
       EditorTools,
       "read_page",
-      { route: about.id },
+      { full: true, route: about.id },
       threadId
     );
     assert.deepInclude(document, {
@@ -693,7 +693,7 @@ inProject(
         const { document } = yield* callTool(
           EditorTools,
           "read_page",
-          { route: HOME },
+          { full: true, route: HOME },
           thread
         );
         assert.include(JSON.stringify(document), '"Hello"');
@@ -717,7 +717,7 @@ inProject(
       const { document } = yield* callTool(
         EditorTools,
         "read_page",
-        { route: HOME },
+        { full: true, route: HOME },
         threadId
       );
       assert.include(JSON.stringify(document), '"Hello"');

@@ -3,7 +3,6 @@
  * task, and the formats an agent writes without the editor's tools.
  */
 import { DesignSystem } from "@ultrapaint/contracts/design-system";
-import { DesignSystemEdit } from "@ultrapaint/contracts/design-system-edit";
 import { type DesignNode, PageDocument } from "@ultrapaint/contracts/document";
 import { outlineOf } from "@ultrapaint/design-document/tree";
 import { Schema } from "effect";
@@ -50,10 +49,10 @@ export const needsTools = (
     next
   );
 
-/** A text worked out the first time it is asked for, and kept: a schema is long to walk. */
-const once = (make: () => string) => {
-  let made: string | undefined;
-  return () => {
+/** Something worked out the first time it is asked for, and kept: a schema is long to walk. */
+export const once = <A>(make: () => A) => {
+  let made: A | undefined;
+  return (): A => {
     made ??= make();
     return made;
   };
@@ -62,16 +61,6 @@ const once = (make: () => string) => {
 /** The design system's schema, for an agent that has to write the file without the tools. */
 export const designSystemSchema = once(() =>
   JSON.stringify(compactSchema(Schema.toJsonSchemaDocument(DesignSystem)))
-);
-
-/**
- * The editor's operations on the design system's tokens (ADR 0016), as `write_design_system`
- * takes them in `edits` (UP-238).
- */
-export const designSystemEditsSchema = once(() =>
-  JSON.stringify(
-    compactSchema(Schema.toJsonSchemaDocument(Schema.Array(DesignSystemEdit)))
-  )
 );
 
 /** The page format's schema, for agents. */
@@ -88,8 +77,8 @@ export const WHOLE_LIMIT = 40_000;
 export const OUTLINE_DEPTH = 3;
 
 /**
- * A tree of a design as an agent reads it, a task or `read_page` alike: whole while its compact
- * JSON fits, else its outline `OUTLINE_DEPTH` levels down (a node there counts its children), to
+ * A tree of a design with every field, as a task gives it and `read_page` asked for a node, `full`
+ * or `depth`: whole while its compact JSON fits, else its outline `OUTLINE_DEPTH` levels down (a node there counts its children), to
  * be read a part at a time; `depth` asks for an outline that deep. `outlined` says which it is.
  */
 export const treeForAgent = (

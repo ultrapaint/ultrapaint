@@ -201,6 +201,20 @@ pub fn error_answer(id: Option<&Value>, code: i32, message: &str) -> String {
     json!({ "error": { "code": code, "message": message }, "id": id, "jsonrpc": "2.0" }).to_string()
 }
 
+/// The tools a server listed last, as the agent is given them before a server answers.
+///
+/// Without their output schemas: an agent refuses an answer its tool's schema does not describe,
+/// and the server that answers may be a newer version than the one that listed them.
+pub fn from_kept(mut tools: Value) -> Value {
+    for tool in tools.as_array_mut().into_iter().flatten() {
+        if let Some(tool) = tool.as_object_mut() {
+            tool.remove("outputSchema");
+        }
+    }
+    with_folder(&mut tools);
+    tools
+}
+
 /// A server's list of tools, each one taking the folder too, as the agent is given it.
 ///
 /// The argument has no description: every agent reads it on every tool, and the name says it. One

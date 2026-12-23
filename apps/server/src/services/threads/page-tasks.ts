@@ -507,7 +507,7 @@ pass the instance's value.`
 };
 
 /**
- * A page's design as a task gives it, as `read_page` does (`treeForAgent`): its tree as compact
+ * A page's design as a task gives it (`treeForAgent`): its tree with every field as compact
  * JSON, or, too big for that, its outline and where each part is read whole.
  */
 const designOf = (

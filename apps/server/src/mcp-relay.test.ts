@@ -98,7 +98,13 @@ const keptTools = Effect.fnUntraced(function* (home: string) {
 });
 
 const OLD_TOOLS = {
-  tools: [{ inputSchema: { type: "object" }, name: "old_tool" }],
+  tools: [
+    {
+      inputSchema: { type: "object" },
+      name: "old_tool",
+      outputSchema: { type: "object" },
+    },
+  ],
 };
 
 /** The test server, as the relay finds it, and what it answers to a message posted straight to it. */
@@ -175,6 +181,41 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.isDefined(called.result);
           assert.isUndefined(called.error);
+        }).pipe(Effect.provide(TestServer), Effect.scoped),
+      REAL_CLOCK_TIMEOUT_MS
+    );
+
+    // real clock: the relay is a process, and its answer is compared with a real server's.
+    it.live(
+      "gives a read tool's answer as the server does",
+      () =>
+        Effect.gen(function* () {
+          const { client, settings } = yield* TestEnv;
+          yield* client["settings.set"](settings);
+          const { dir, server } = yield* servedProject;
+          const mcp = yield* startRelay({ cwd: dir, home: yield* folder });
+          for (const [index, [name, asked]] of (
+            [
+              ["read_page", { route: "/home" }],
+              ["read_page", { full: true, route: "/home" }],
+              ["list_pages", { frames: true }],
+              ["get_document_format", {}],
+              ["get_document_format", { part: "text, box" }],
+            ] as const
+          ).entries()) {
+            const relayed = yield* mcp.ask(
+              stateless(index + 2, "tools/call", {
+                arguments: { ...asked, [FOLDER_ARG]: dir },
+                name,
+              })
+            );
+            const direct = yield* server.askStateless("tools/call", {
+              arguments: asked,
+              name,
+            });
+            assert.isFalse(relayed.result?.isError, name);
+            assert.deepStrictEqual(relayed.result, direct.result, name);
+          }
         }).pipe(Effect.provide(TestServer), Effect.scoped),
       REAL_CLOCK_TIMEOUT_MS
     );
@@ -517,6 +558,9 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           assert.deepStrictEqual(toolsIn(before)[0]?.inputSchema.required, [
             FOLDER_ARG,
           ]);
+          // An agent holds an answer to its tool's output schema, and this one may be an older
+          // version's.
+          assert.notProperty(toolsIn(before)[0], "outputSchema");
           yield* started.open;
           yield* mcp.saidThat((message) => message.method === LIST_CHANGED);
           const after = yield* mcp.ask(line({ id: 3, method: "tools/list" }));

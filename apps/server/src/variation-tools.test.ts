@@ -166,6 +166,7 @@ inProject(
   () =>
     Effect.gen(function* () {
       const quiet = yield* tool("read_page", {
+        full: true,
         route: "/home",
         variation: "Quiet",
       });
@@ -194,6 +195,7 @@ inProject(
         )
       );
       const read = yield* tool("read_page", {
+        full: true,
         route: "/home",
         variation: "Quiet",
       });
@@ -230,6 +232,7 @@ inProject(
       assert.include(both, "root/Bold");
       assert.include(both, "heading/Bold");
       const ofPage = yield* tool("read_page", {
+        full: true,
         route: "/home",
         variation: "root/Bold",
       });
@@ -307,6 +310,17 @@ inProject(
     })
 );
 
+inProject("reads a variation's outline as a page's, saying whose it is", () =>
+  Effect.gen(function* () {
+    const read = yield* tool("read_page", {
+      route: "/home",
+      variation: "Quiet",
+    });
+    assert.strictEqual(read.outline, 'heading text "hello"');
+    assert.strictEqual(read.variation, "Quiet");
+  })
+);
+
 inProject(
   "refuses a change to a variation changed since its hash was read",
   () =>
@@ -378,6 +392,7 @@ inProject(
         variation: "Loud",
       });
       const loud = yield* tool("read_page", {
+        full: true,
         route: "component:Promo",
         variation: "Loud",
       });

@@ -90,6 +90,12 @@ interface SkillsResult {
 }
 
 /** The Skills extension asked over the wire, its answers read as the tests below read them. */
+/** What `list_pages` says of the test server's project: its one page. */
+const HOME_ALONE = [
+  'canvas "" (Designs), files in designs/',
+  "  Home: home.page.json; /home",
+].join("\n");
+
 const askSkills =
   (port: number, token: string) =>
   (method: string, params?: Record<string, unknown>) =>
@@ -211,7 +217,7 @@ const inserted = (node: Record<string, unknown>) => ({
 
 /** The ids of a page's top nodes and their texts, as `read_page` gives them. */
 const topTexts = (route: string) =>
-  Effect.map(tool("read_page", { route }), ({ document }) =>
+  Effect.map(tool("read_page", { full: true, route }), ({ document }) =>
     (
       document as { root: { children: { id: string; text?: string }[] } }
     ).root.children.map((c) => [c.id, c.text])
@@ -426,12 +432,7 @@ describe("the editor's MCP server, over the wire", () => {
         const listed = yield* callMcp(port, token, { method: "tools/list" });
         assert.strictEqual(listed.status, 200);
         const pages = yield* toolCaller(port, token)("list_pages", {});
-        assert.deepStrictEqual(
-          (pages.result.structuredContent.pages as { route: string }[]).map(
-            (p) => p.route
-          ),
-          ["/home"]
-        );
+        assert.strictEqual(pages.result.content[0]?.text, HOME_ALONE);
         // The token says which thread calls: the canvas shows that thread's agent at work.
         const focused = yield* subscribed(
           Stream.runHead(client["events.agent.focus"]())
@@ -460,12 +461,7 @@ describe("the editor's MCP server, over the wire", () => {
           "list_pages",
           {}
         );
-        assert.include(
-          (pages.result.structuredContent.pages as { route: string }[]).map(
-            (p) => p.route
-          ),
-          "/home"
-        );
+        assert.strictEqual(pages.result.content[0]?.text, HOME_ALONE);
       })
   );
 
@@ -867,6 +863,39 @@ describe("the editor's MCP server, over the wire", () => {
   );
 
   onAServer(
+    "sends an outline, the list of pages and the format as text once, with no copy beside it",
+    () =>
+      Effect.gen(function* () {
+        const { client, port } = yield* TestEnv;
+        const { token } = yield* client["mcp.connection"]();
+        const ask = askMcp(port, token);
+        const listed = (yield* ask("tools/list", {})).result as {
+          tools: { name: string; outputSchema?: unknown }[];
+        };
+        const asked = {
+          get_document_format: {},
+          list_pages: {},
+          read_page: { route: "/home" },
+        };
+        for (const [name, parameters] of Object.entries(asked)) {
+          const definition = listed.tools.find((one) => one.name === name);
+          assert.isDefined(definition, name);
+          assert.notProperty(definition, "outputSchema", name);
+          const { result } = yield* ask("tools/call", {
+            arguments: parameters,
+            name,
+          });
+          const answer = result as {
+            content: { text: string; type: string }[];
+          };
+          assert.lengthOf(answer.content, 1, name);
+          assert.notProperty(answer, "structuredContent", name);
+          assert.isFalse(answer.content[0]?.text.startsWith("{"), name);
+        }
+      })
+  );
+
+  onAServer(
     "keeps what an agent reads of the tools under its budget, and says no more than it needs",
     () =>
       Effect.gen(function* () {
@@ -899,7 +928,9 @@ describe("the editor's MCP server, over the wire", () => {
         // write_design_system's `patterns` (ADR 0014), the product's behaviour saved as its look is;
         // to 14,230 for combine and flatten (ADR 0027), the one way an agent joins shapes into a mark;
         // to 14,830 for when to call eight tools whose descriptions said only what they return
-        // (map_values, next_batch, read_design_system, scan_design_system and four more).
+        // (map_values, next_batch, read_design_system, scan_design_system and four more);
+        // to 15,050 for `full`, `canvas`, `frames` and `part` (ADR 0003): each is how an agent asks
+        // for what an answer now leaves out, tens of thousands of characters a read.
         const visible = listed.result.tools.map((t) =>
           JSON.stringify({
             description: t.description,
@@ -908,7 +939,7 @@ describe("the editor's MCP server, over the wire", () => {
           })
         );
         const total = visible.join("").length;
-        assert.isBelow(total, 14_830, `the tools take ${total} characters`);
+        assert.isBelow(total, 15_050, `the tools take ${total} characters`);
         // An optional parameter is a plain property, not a union with null, and a number is a
         // number, not also the strings "NaN" and "Infinity".
         for (const t of listed.result.tools) {
@@ -1445,7 +1476,7 @@ describe("the tools for pages", () => {
           frames: [{ route: "/home", x: 8000, y: 0 }],
         });
         assert.deepStrictEqual(
-          (yield* tool("list_pages", {})).pages.find(
+          (yield* tool("list_pages", { frames: true })).pages.find(
             (p) => p.route === "/plans"
           )?.frame,
           { height: 900, width: 1440, x: 1520, y: 0 }
@@ -1746,7 +1777,7 @@ describe("the tools for pages", () => {
         yield* tool("set_frame", {
           frames: [{ route: "/home", views: [390] }],
         });
-        const { pages } = yield* tool("list_pages", {});
+        const { pages } = yield* tool("list_pages", { frames: true });
         const of = (route: string) => pages.find((p) => p.route === route);
         assert.deepStrictEqual(of("/home")?.frame, {
           height: 900,
@@ -2059,10 +2090,12 @@ describe("the tools for canvases", () => {
           pages: ["/home", "/plans"],
           to: id,
         });
-        const framesIn = Effect.map(tool("list_pages", {}), ({ pages }) =>
-          Object.fromEntries(
-            pages.filter((p) => p.canvas === id).map((p) => [p.file, p.frame])
-          )
+        const framesIn = Effect.map(
+          tool("list_pages", { frames: true }),
+          ({ pages }) =>
+            Object.fromEntries(
+              pages.filter((p) => p.canvas === id).map((p) => [p.file, p.frame])
+            )
         );
         assert.deepStrictEqual(yield* framesIn, {
           "designs/archive/home.page.json": {
@@ -2100,7 +2133,7 @@ describe("the tools for canvases", () => {
           newCanvas: "Later",
           pages: ["/plans"],
         });
-        const { pages } = yield* tool("list_pages", {});
+        const { pages } = yield* tool("list_pages", { frames: true });
         assert.deepStrictEqual(
           pages.find((p) => p.file === "designs/later/plans.page.json")?.frame,
           { height: 900, width: 1440, x: 1520, y: 0 }
@@ -2357,9 +2390,12 @@ describe("the tools for documents", () => {
           text: "By signing up you accept the terms",
         });
         // The schema an agent reads says how a run is written.
-        const format = yield* tool("get_document_format", {});
-        assert.include(JSON.stringify(format.schema), '"runs"');
-        assert.include(format.rules, "runs:");
+        const { schemas } = yield* tool("get_document_format", {
+          part: "text",
+        });
+        assert.include(JSON.stringify(schemas), '"runs"');
+        const { rules } = yield* tool("get_document_format", {});
+        assert.include(rules ?? "", "runs:");
         // Its words set alone take the runs off, and the answer says so.
         const { warnings } = yield* tool("apply_operations", {
           ops: [{ id: "legal", op: "update", set: { text: "Accept" } }],
@@ -2443,7 +2479,7 @@ describe("the tools for documents", () => {
     "gives a page's schema a border's sides form, for an agent to write (ADR 0009)",
     () =>
       Effect.gen(function* () {
-        const format = yield* tool("get_document_format", {});
+        const { schemas } = yield* tool("get_document_format", { part: "box" });
         /** Whether some object schema in `value` has every one of `keys` among its properties. */
         const offers = (value: unknown, keys: readonly string[]): boolean => {
           if (typeof value !== "object" || value === null) {
@@ -2457,7 +2493,7 @@ describe("the tools for documents", () => {
           );
         };
         assert.isTrue(
-          offers(format.schema, ["top", "right", "bottom", "left", "style"])
+          offers(schemas, ["top", "right", "bottom", "left", "style"])
         );
       })
   );
@@ -2844,10 +2880,11 @@ describe("the tools for documents", () => {
           "AlertDialog — variant: default|destructive; props: title, description, cancel, action, open; slots: trigger, alert-dialog-content*",
           "Dialog — size: md|sm|lg; props: title, description, open; slots: trigger, dialog-header, dialog-content*, dialog-footer",
         ]);
-        const format = yield* tool("get_document_format", {
+        const { schemas } = yield* tool("get_document_format", {
           kind: "design-system",
+          part: "typography",
         });
-        assert.include(JSON.stringify(format.schema), "typography");
+        assert.include(JSON.stringify(schemas), "typography");
       })
   );
 
@@ -2856,8 +2893,8 @@ describe("the tools for documents", () => {
     () =>
       Effect.gen(function* () {
         yield* pageAt("Bar", "/bar");
-        const { schema } = yield* tool("get_document_format", {});
-        assert.include(JSON.stringify(schema), "backdropBlur");
+        const { schemas } = yield* tool("get_document_format", { part: "box" });
+        assert.include(JSON.stringify(schemas), "backdropBlur");
         yield* tool("apply_operations", {
           ops: [
             inserted({
@@ -2891,7 +2928,9 @@ describe("the tools for documents", () => {
       Effect.gen(function* () {
         yield* pageAt("Cart", "/cart");
         const schema = JSON.stringify(
-          (yield* tool("get_document_format", {})).schema
+          (yield* tool("get_document_format", {
+            part: "animation, pageChange",
+          })).schemas
         );
         assert.include(schema, '"press"');
         assert.include(schema, "its delay counted from it");
@@ -2938,7 +2977,7 @@ describe("the tools for documents", () => {
       Effect.gen(function* () {
         yield* pageAt("Card", "/card");
         const schema = JSON.stringify(
-          (yield* tool("get_document_format", {})).schema
+          (yield* tool("get_document_format", { part: "text" })).schemas
         );
         for (const name of ['"case"', '"textWrap"', '"lines"', '"balance"']) {
           assert.include(schema, name);
@@ -3098,19 +3137,25 @@ describe("the nodes holding a value, found with read_page's match", () => {
     })
   );
 
-  inAProject("refuses match beside node or depth, which read a tree", () =>
-    Effect.gen(function* () {
-      for (const beside of [{ node: "heading" }, { depth: 1 }]) {
-        assert.include(
-          yield* refusal("read_page", {
-            match: "#2563eb",
-            route: "/home",
-            ...beside,
-          }),
-          "match searches for the nodes holding a value and reads no tree"
-        );
-      }
-    })
+  inAProject(
+    "refuses match beside node, depth or full, which read a tree",
+    () =>
+      Effect.gen(function* () {
+        for (const beside of [
+          { node: "heading" },
+          { depth: 1 },
+          { full: true },
+        ]) {
+          assert.include(
+            yield* refusal("read_page", {
+              match: "#2563eb",
+              route: "/home",
+              ...beside,
+            }),
+            "match searches for the nodes holding a value and reads no tree"
+          );
+        }
+      })
   );
 
   inAProject("still needs a route to read a page without match", () =>
@@ -3153,12 +3198,12 @@ describe("a big page, read as a task gives it", () => {
           ],
           route: "/home",
         });
-        const whole = yield* tool("read_page", { route: "/home" });
-        assert.include(whole.outline ?? "", "read a part with node");
+        const whole = yield* tool("read_page", { full: true, route: "/home" });
+        assert.include(whole.cut ?? "", "read a part with node");
         assert.notInclude(JSON.stringify(whole.document), "word word");
         assert.include(JSON.stringify(whole.document), '"childCount":3');
         const part = yield* tool("read_page", { route: "/home#two" });
-        assert.isUndefined(part.outline);
+        assert.isUndefined(part.cut);
         assert.include(JSON.stringify(part.document), "word word");
       })
   );
@@ -3467,7 +3512,10 @@ describe("the Radio group, through the tools (UP-250)", () => {
           ops: [inserted(radios.example as Record<string, unknown>)],
           route: "/plans",
         });
-        const { document } = yield* tool("read_page", { route: "/plans" });
+        const { document } = yield* tool("read_page", {
+          full: true,
+          route: "/plans",
+        });
         const [placed] = (
           document as { root: { children: Record<string, unknown>[] } }
         ).root.children;
@@ -3513,7 +3561,7 @@ const placedAsExampled = (names: readonly string[], route: string) =>
       ops: examples.map((example) => inserted(example)),
       route,
     });
-    const { document } = yield* tool("read_page", { route });
+    const { document } = yield* tool("read_page", { full: true, route });
     const { children } = (
       document as {
         root: { children: { component: string; props: object }[] };
@@ -3666,7 +3714,10 @@ describe("the overlays, through the tools", () => {
         ),
         route: "/team",
       });
-      const { document } = yield* tool("read_page", { route: "/team" });
+      const { document } = yield* tool("read_page", {
+        full: true,
+        route: "/team",
+      });
       const { children } = (
         document as {
           root: {
@@ -3771,7 +3822,10 @@ describe("the form components, through the tools", () => {
         ),
         route: "/booking",
       });
-      const { document } = yield* tool("read_page", { route: "/booking" });
+      const { document } = yield* tool("read_page", {
+        full: true,
+        route: "/booking",
+      });
       const { children } = (
         document as {
           root: { children: { component: string; props: object }[] };
@@ -3806,7 +3860,10 @@ describe("the form components, through the tools", () => {
         ],
         route: "/sign-up",
       });
-      const { document } = yield* tool("read_page", { route: "/sign-up" });
+      const { document } = yield* tool("read_page", {
+        full: true,
+        route: "/sign-up",
+      });
       const [field] = (
         document as {
           root: {
