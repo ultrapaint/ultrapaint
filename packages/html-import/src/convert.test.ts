@@ -1914,6 +1914,24 @@ const THUMB = `<span class="h-5 w-5 rounded-full bg-white"></span>`;
 describe("a control a page draws and names by its role", () => {
   it.each([
     [
+      "a hidden field in its label",
+      `<label class="flex">${hiddenBox()}${BOX}<textarea class="hidden" autocomplete="one-time-code">4821</textarea></label>`,
+    ],
+    [
+      "a hidden list in its label",
+      `<label class="flex">${hiddenBox()}${BOX}<select class="hidden"><option>4821</option></select></label>`,
+    ],
+    [
+      "a field in what names it for screen readers",
+      `<div>${hiddenBox('aria-labelledby="a"')}${BOX}<p id="a" class="sr-only"><textarea>4821</textarea></p></div>`,
+    ],
+  ])("is not named by what %s holds", (_, html) => {
+    expect(JSON.stringify(paste(html).nodes)).toMatch(CONTROL_RE);
+    expect(JSON.stringify(paste(html).nodes)).not.toContain("4821");
+  });
+
+  it.each([
+    [
       "a switch that is on",
       `<button type="button" role="switch" aria-checked="true" class="h-6 w-11 bg-primary">${THUMB}</button>`,
       instance("Switch", { checked: true }),
