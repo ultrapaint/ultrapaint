@@ -85,7 +85,8 @@ const readPageText = (read: Read) => {
     "",
     read.outline,
     "",
-    "Read a node by its id with node: its fields and all inside it.",
+    // Said of a change too, or an agent reads each node it is about to change, a turn of its own.
+    'Change a node by its id with the hash above, words as {"op":"update","id":"…","set":{"text":"…"}}. For its other fields, read it with node.',
   ].join("\n");
 };
 

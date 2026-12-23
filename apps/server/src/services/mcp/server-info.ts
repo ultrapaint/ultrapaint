@@ -30,7 +30,7 @@ ${canvasesIn("the designs directory")}
 ${PAGES}
 ${NODES}
 Change designs only through these tools: ${ONLY_THROUGH_TOOLS}
-${TOOLS.read_page} (its outline, then with node the nodes you need, every field given), then
+${TOOLS.read_page} (its outline, enough to change words by a node's id; with node, a node's every field), then
 ${TOOLS.apply_operations}; ${TOOLS.set_frame} sizes and moves frames; ${TOOLS.get_document_format} has the
 format by parts, ${TOOLS.get_component} an instance to start from. ${ASK_PAGES} For a state, ${DRAW_STATE}
 (Orders, empty). Call ${TOOLS.focus} before changing nodes, so the user sees where you work, and ${TOOLS.get_screenshot} to look at the result. An app component's tree is read and
