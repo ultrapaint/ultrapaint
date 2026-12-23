@@ -1569,6 +1569,16 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
       instance("Switch", { label: "Weekly news" }),
     ],
     [
+      "a thumb no style says the left of, under the line before it",
+      `<label class="relative block">${hiddenBox()}${drawnBox("h-6 w-11")}${placedBox("top-1 ml-1 size-4")} Weekly news</label>`,
+      instance("Switch", { label: "Weekly news" }),
+    ],
+    [
+      "a thumb placed from the right of a box as wide as its track",
+      `<div>${hiddenBox()}<div class="relative h-6 w-11">${drawnBox("h-6 w-11")}${placedBox("right-1 top-1 size-4")}</div></div>`,
+      { children: [instance("Switch", {})] },
+    ],
+    [
       "a thumb taller than its track, before it",
       `<label class="relative flex">${hiddenBox()}${placedBox("left-0 -top-1 size-5")}${drawnBox("h-3 w-10")}<span>Weekly news</span></label>`,
       instance("Switch", { label: "Weekly news" }),
@@ -1706,6 +1716,49 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
     });
   });
 
+  it("is two controls where one's box is placed over the other's", () => {
+    const html = `<div class="relative">${hiddenBox('name="a"')}${drawnBox("size-10")}${hiddenBox('name="b"')}<span class="absolute left-1 top-1 size-4 border"></span></div>`;
+    expect(layer(html)).toMatchObject({
+      children: [
+        { component: "Checkbox", props: { name: "a" } },
+        { component: "Checkbox", props: { name: "b" } },
+      ],
+    });
+  });
+
+  it("is told from a dot on the picture above it", () => {
+    const card = (top: number) =>
+      `<label class="relative block w-64"><div class="h-32 bg-primary"></div>${hiddenBox()}${drawnBox("h-6 w-11")}<span class="absolute left-1 size-4 bg-white" style="top: ${top}px"></span><p>Pro plan</p></label>`;
+    expect(JSON.stringify(paste(card(16)).nodes)).not.toMatch(CONTROL_RE);
+    expect(JSON.stringify(paste(card(132)).nodes)).toMatch(CONTROL_RE);
+  });
+
+  it.each([
+    [
+      "a pane in its own place",
+      [
+        "left-0 top-0 h-10 w-4",
+        "left-12 top-0 h-10 w-4",
+        "left-0 top-0 h-2 w-12",
+      ],
+      "",
+    ],
+    [
+      "one of two panes, the other chosen",
+      ["left-0 top-0 h-10 w-4", "left-12 top-0 h-10 w-4"],
+      "checked",
+    ],
+    [
+      "a stroke of its own width",
+      ["left-7 top-4 size-1", "left-7 top-4 size-2", "left-7 top-4 size-3"],
+      "",
+    ],
+  ])("stays the boxes of each option with %s", (_, marks, rest) => {
+    const html = `<div>${marks.map((mark, at) => ringed(`Layout ${at}`, at === 0 ? rest : "", `${drawnBox("h-10 w-16")}${placedBox(mark)}`)).join("")}</div>`;
+    expect(JSON.stringify(paste(html).nodes)).not.toMatch(CONTROL_RE);
+    expect(warned(html).form).toBe(marks.length);
+  });
+
   const beside = (inside: string, classes = "") =>
     `<label class="relative flex ${classes}">${hiddenBox()}${inside}<span>Weekly news</span></label>`;
 
@@ -1752,6 +1805,39 @@ describe("a control a page draws as two boxes, one placed over the other", () =>
         `${drawnBox("h-6 w-11")}${placedBox("left-1 top-1 size-2")}<span class="block h-20 w-20">Monday</span>`,
         "items-center"
       ),
+    ],
+    ...[
+      ["room in it", '<span class="py-6">Monday</span>'],
+      [
+        "a picture",
+        '<img class="h-16 w-auto" src="https://example.com/a.png">',
+      ],
+      ["a height alone", '<span class="h-20 flex-1 border"></span>'],
+    ].map(([name, tall]): [string, string] => [
+      `a dot in the corner of a row made taller by ${name}`,
+      beside(
+        `${drawnBox("h-6 w-11")}${placedBox("left-1 top-1 size-2")}${tall}`,
+        "items-center"
+      ),
+    ]),
+    ...[
+      ["its own alignment", "self-end"],
+      ["its own order", "order-last"],
+      ["its own offset", "relative top-8"],
+    ].map(([name, classes]): [string, string] => [
+      `a base ${name} puts elsewhere`,
+      beside(
+        `${drawnBox(`h-6 w-11 ${classes}`)}${placedBox("left-1 top-1 size-4")}`,
+        "h-20"
+      ),
+    ]),
+    [
+      "a dot at the left of a row that starts at the right",
+      `<div dir="rtl">${beside(PAIR, "w-64")}</div>`,
+    ],
+    [
+      "a dot at the far side of its box",
+      `<div class="relative w-64">${hiddenBox()}${drawnBox("size-5")}${placedBox("right-2 top-2 size-2")}</div>`,
     ],
     [
       "a third box with words",

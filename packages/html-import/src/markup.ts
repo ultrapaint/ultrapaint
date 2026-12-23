@@ -53,6 +53,8 @@ export interface Drawn {
   readonly lined: (element: Element) => boolean;
   /** The room it leaves on its left and above it; null where that is no length. */
   readonly margin: (element: Element) => PerAxis<number | null>;
+  /** Whether its own style takes it from where what is around it puts it. */
+  readonly moved: (element: Element) => boolean;
   /** The room it leaves on the left and at the top of what it holds; null where that is no length. */
   readonly padding: (element: Element) => PerAxis<number | null>;
   /** Whether it has a line or a fill of its own. */
@@ -61,7 +63,7 @@ export interface Drawn {
   readonly pictured: (element: Element) => boolean;
   /** Whether it is positioned out of the flow. */
   readonly placed: (element: Element) => boolean;
-  /** Where one out of the flow is drawn, from the left and the top. */
+  /** Where one out of the flow is drawn, from the left and the top of what is around it. */
   readonly placedAt: (element: Element) => PerAxis<Place>;
   /** Whether it lays its children out from the last to the first. */
   readonly reversed: (element: Element) => boolean;
@@ -263,7 +265,10 @@ export const isNamedInView = (field: Element, drawn: Drawn): boolean => {
   );
 };
 
-/** What a control is called for screen readers alone; undefined where words that are shown name it, or none do. */
+/**
+ * What a control is called for screen readers alone; undefined where words that are shown name it, or
+ * none do.
+ */
 export const hiddenNameOf = (
   field: Element,
   drawn: Drawn

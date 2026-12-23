@@ -274,15 +274,18 @@ const drawingsOf = (
     (field) => field.closest("label") ?? hidden.get(field)?.parentElement
   );
   const undrawn = new Set([...hidden].flat());
-  const asDrawings = (boxes: readonly Element[]) =>
-    drawingsFrom(boxes, undrawn, drawn);
+  const asDrawings = (boxes: readonly Element[], controls: number) =>
+    drawingsFrom(boxes, controls, undrawn, drawn);
   /** The drawings in the labels of a field that are not around it. */
   const inLabelsOf = (field: Element, scope: Element) =>
     labelsOf(field)
       .filter((label) => label !== scope)
-      .flatMap((label) => asDrawings(boxesIn(label, hidden, drawn, scopes)));
+      .flatMap((label) => asDrawings(boxesIn(label, hidden, drawn, scopes), 1));
   for (const [scope, fields] of scopes) {
-    const found = asDrawings(boxesAround(scope, hidden, drawn, scopes));
+    const found = asDrawings(
+      boxesAround(scope, hidden, drawn, scopes),
+      fields.length
+    );
     const byBase = new Map(found.map((drawing) => [drawing.base, drawing]));
     const pairs = inTurn(fields, [...byBase.keys()]);
     for (const field of fields) {

@@ -83,42 +83,18 @@ function* everyFrom(
   }
 }
 
-/** Whether there are as many of something as asked: it takes no more of them than that. */
-const hasAtLeast = (some: Iterable<unknown>, count: number): boolean => {
-  let left = count;
-  for (const _ of some) {
-    left -= 1;
-    if (left <= 0) {
-      return true;
-    }
-  }
-  return left <= 0;
-};
-
-/**
- * Whether two boxes are all their element shows, with one hidden control at most: of two, one is
- * drawn by another box. It looks no further than the first node that says no.
- */
+/** Whether two boxes are all their element shows. It looks no further than the first that is another. */
 const areAlone = (
   one: Element,
   other: Element,
   hidden: Hidden,
   drawn: Drawn
-): boolean => {
-  let controls = 0;
-  const isInTheWay = (node: ChildNode): boolean => {
-    if (node === one || node === other) {
-      return false;
-    }
-    if (isElement(node) && hidden.has(node)) {
-      controls += 1;
-      return controls > 1;
-    }
-    return !isNothing(node, hidden, drawn);
-  };
-  const first = one.parentElement?.firstChild ?? null;
-  return firstFrom(first, "nextSibling", isInTheWay) === null;
-};
+): boolean =>
+  firstFrom(
+    one.parentElement?.firstChild ?? null,
+    "nextSibling",
+    (node) => node !== one && node !== other && !isNothing(node, hidden, drawn)
+  ) === null;
 
 /**
  * Along which axis the place of a box in the flow is known however much is before it: down the
@@ -144,10 +120,32 @@ const axisOf = (
   return isOnOwnLine ? "x" : null;
 };
 
-/** Whether a node shows one line of words at most. */
-const isOneLine = (node: ChildNode, drawn: Drawn): boolean =>
-  !isElement(node) ||
-  linesOf(shownNodes(node, drawn), drawn.apart(node), drawn).length <= 1;
+/**
+ * How tall an item is, in pixels, one line of words with nothing around it 0; null where no style
+ * tells it, as for a picture or more lines.
+ */
+const heightOf = (item: ChildNode, drawn: Drawn): number | null => {
+  if (!isElement(item)) {
+    return 0;
+  }
+  const own = drawn.height(item);
+  if (own !== undefined) {
+    return own;
+  }
+  if (
+    linesOf(shownNodes(item, drawn), drawn.apart(item), drawn).length > 1 ||
+    drawn.margin(item).y !== 0
+  ) {
+    return null;
+  }
+  const heights = shownInside(item, drawn).map((inner) => {
+    const isPicture = isSvg(inner) || inner.matches(HELD);
+    return drawn.padding(inner).y === 0
+      ? (drawn.height(inner) ?? (isPicture ? null : 0))
+      : null;
+  });
+  return heights.includes(null) ? null : Math.max(...heights.map(Number));
+};
 
 /** Whether something is so along an axis; null where the style does not say enough to tell. */
 type Told = boolean | null;
@@ -170,10 +168,7 @@ const topInMiddle = (
   if (said === null || top === null) {
     return null;
   }
-  const heights = others.map((node) => {
-    const size = isElement(node) ? drawn.size(node) : null;
-    return size?.height ?? (isOneLine(node, drawn) ? 0 : null);
-  });
+  const heights = others.map((node) => heightOf(node, drawn));
   return heights.includes(null)
     ? null
     : top + (Math.max(height, ...heights.map(Number)) - height) / 2;
@@ -199,7 +194,10 @@ const isOver = (
     !isNothing(node, hidden, drawn) &&
     !(isElement(node) && drawn.placed(node));
   const inFlow = (way: Sibling) => everyFrom(base, way, isInFlow);
-  const before = firstFrom(base.previousSibling, "previousSibling", isInFlow);
+  // A placed base is where it says, whatever is before it.
+  const before = drawn.placed(base)
+    ? null
+    : firstFrom(base.previousSibling, "previousSibling", isInFlow);
   const known = axisOf(base, around, before, drawn);
   const begins = drawn.begins(around);
   const at = drawn.placedAt(placed);
@@ -232,61 +230,72 @@ const isOver = (
     const centre = from + own - moved + size[length] / 2;
     return centre > 0 && centre < room[length];
   };
+  const isBeforeBase = () =>
+    firstFrom(
+      base.previousSibling,
+      "previousSibling",
+      (node) => node === placed || isInFlow(node)
+    ) === placed;
   /** The same where no style says the place: it stands where the flow would have it. */
   const isOverInFlow = (axis: Axis): Told => {
     if (drawn.direction(around) && known === axis) {
       return begins[axis] === "start" ? isOverFrom(0, axis) : true;
     }
-    if (before !== null || begins[axis] !== "start") {
+    if (begins[axis] !== "start") {
       return null;
     }
-    // At the first item of a flex, or at the first box where it comes right before that one. A
-    // grid has it at its own edge.
-    const isAtBase = drawn.apart(around)
-      ? drawn.direction(around) !== null
-      : firstFrom(
-          base.previousSibling,
-          "previousSibling",
-          (node) => node === placed
-        ) !== null;
-    return isAtBase ? isOverFrom(0, axis) : null;
+    // At the first item of a flex, or at the first box where it comes right before that one, and
+    // at the left again after one on a line of its own. A grid has it at its own edge.
+    const isFirst =
+      before === null &&
+      (drawn.apart(around) ? drawn.direction(around) !== null : isBeforeBase());
+    const isAfterBlock =
+      axis === "x" &&
+      !(drawn.apart(around) || drawn.flows(base) || isBeforeBase());
+    return isFirst || isAfterBlock ? isOverFrom(0, axis) : null;
   };
   /**
-   * The same down what stacks its items, with more above the base than a style tells the height
-   * of: each is a line tall at least, and no taller than a control at most.
+   * The same down what stacks its items, with more above the base: each is as tall as it says, else
+   * a line at least and a control at most, and has the room of one more around it.
    */
   const isOverBelow = (top: number): Told => {
-    const isStacked = known === "x" && begins.y === "start";
-    return isStacked &&
-      before !== null &&
-      drawn.anchors(around) &&
-      top >= LINE &&
-      hasAtLeast(
-        inFlow("previousSibling"),
-        Math.min(
-          COUNTED_ABOVE,
-          Math.floor((top - room.height) / MAX_HEIGHT) + 1
-        )
-      )
-      ? true
-      : null;
+    if (!(known === "x" && begins.y === "start" && drawn.anchors(around))) {
+      return null;
+    }
+    let least = 0;
+    let most = room.height;
+    let count = 0;
+    for (const node of inFlow("previousSibling")) {
+      if (count === COUNTED_ABOVE) {
+        most = Number.POSITIVE_INFINITY;
+        break;
+      }
+      count += 1;
+      const said = isElement(node) ? drawn.height(node) : undefined;
+      least += said ?? LINE;
+      most += (said ?? 0) + MAX_HEIGHT;
+    }
+    return count > 0 && top >= least && top < most ? true : null;
   };
   const isOverAlong = (axis: Axis): Told => {
     const place = at[axis];
+    const isPlaced = drawn.placed(base);
+    if (place === null || (!isPlaced && drawn.moved(base))) {
+      return null;
+    }
     if (place === undefined) {
-      return drawn.placed(base) ? null : isOverInFlow(axis);
+      return isPlaced ? null : isOverInFlow(axis);
     }
     if (place === "middle") {
-      return known === axis && begins[axis] === "middle" ? true : null;
-    }
-    if (place === null) {
-      return null;
+      return !isPlaced && known === axis && begins[axis] === "middle"
+        ? true
+        : null;
     }
     const start = startOf(axis);
     if (start !== null) {
       return isOverFrom(place - start, axis);
     }
-    return axis === "y" && !drawn.placed(base) ? isOverBelow(place) : null;
+    return axis === "y" && !isPlaced ? isOverBelow(place) : null;
   };
 
   if (at.x === undefined && at.y === undefined) {
@@ -368,12 +377,19 @@ const pairOf = (
     : null;
 };
 
-/** Boxes in the order of their markup as drawings: two as one where the one is placed over the other. */
+/**
+ * Boxes in the order of their markup as the drawings of so many controls: two as one where the one
+ * is placed over the other, but where there is a box for each control, each has its own.
+ */
 export const drawingsFrom = (
   boxes: readonly Element[],
+  controls: number,
   hidden: Hidden,
   drawn: Drawn
 ): Drawing[] => {
+  if (boxes.length <= controls) {
+    return boxes.map((base) => ({ base }));
+  }
   const drawings: Drawing[] = [];
   let at = 0;
   for (let box = boxes[at]; box; box = boxes[at]) {

@@ -372,22 +372,50 @@ export const makeFields = (
     return { x: Math.round(x ?? 0), y: Math.round(y ?? 0) };
   };
 
-  /** Where a style places a box, from the left and the top. */
-  const placedAt = (style: ElementStyle): PerAxis<Place> => {
+  /** A length in pixels; null for none. Any `em` is the same one for all, near enough the root's. */
+  const lengthOf = (value: DeclaredValue | undefined) => {
+    if (value === undefined) {
+      return null;
+    }
+    return typeof value === "string" && !isToken(value)
+      ? toPx(value, { em: ROOT_PX })
+      : pxOf(value);
+  };
+
+  /** What some lengths leave of a whole one; null where any is not said in a length. */
+  const leftOf = (
+    whole: DeclaredValue | undefined,
+    ...some: (DeclaredValue | undefined)[]
+  ) =>
+    some
+      .map(lengthOf)
+      .reduce<number | null>(
+        (left, length) =>
+          left === null || length === null ? null : left - length,
+        lengthOf(whole)
+      );
+
+  /** Where a style places a box, from the left and the top of the box `around` it. */
+  const placedAt = (
+    style: ElementStyle,
+    around: ElementStyle = {}
+  ): PerAxis<Place> => {
+    const isSaid = (value: DeclaredValue | undefined) =>
+      value !== undefined && value !== "auto";
     const from = (
       near: DeclaredValue | undefined,
-      far: DeclaredValue | undefined
+      far: DeclaredValue | undefined,
+      own: DeclaredValue | undefined,
+      whole: DeclaredValue | undefined
     ): Place => {
-      const isSaid = (value: DeclaredValue | undefined) =>
-        value !== undefined && value !== "auto";
       if (near !== undefined && isSaid(near)) {
         return near === "50%" ? "middle" : pxOf(near);
       }
-      return isSaid(far) ? null : undefined;
+      return isSaid(far) ? leftOf(whole, far, own) : undefined;
     };
     return {
-      x: from(style.left, style.right),
-      y: from(style.top, style.bottom),
+      x: from(style.left, style.right, style.width, around.width),
+      y: from(style.top, style.bottom, style.height, around.height),
     };
   };
 
@@ -407,11 +435,11 @@ export const makeFields = (
     style: ElementStyle,
     name: "margin" | "padding"
   ): PerAxis<number | null> => {
-    const lengthOf = (value: DeclaredValue | undefined) =>
+    const roomAt = (value: DeclaredValue | undefined) =>
       value === undefined ? 0 : pxOf(value);
     return {
-      x: lengthOf(style[`${name}Left`]),
-      y: lengthOf(style[`${name}Top`]),
+      x: roomAt(style[`${name}Left`]),
+      y: roomAt(style[`${name}Top`]),
     };
   };
 
@@ -423,36 +451,14 @@ export const makeFields = (
     style: ElementStyle,
     around?: ElementStyle
   ): { readonly height: number; readonly width: number } | null => {
-    const lengthOf = (value: DeclaredValue | undefined) => {
-      if (value === undefined) {
-        return null;
-      }
-      // Any `em` is the same one for both, near enough the root's.
-      return typeof value === "string" && !isToken(value)
-        ? toPx(value, { em: ROOT_PX })
-        : pxOf(value);
-    };
-    /** What two opposite sides leave of a length of the box around. */
-    const between = (
-      near: DeclaredValue | undefined,
-      far: DeclaredValue | undefined,
-      whole: DeclaredValue | undefined
-    ) => {
-      const from = lengthOf(near);
-      const to = lengthOf(far);
-      const all = lengthOf(whole);
-      return from === null || to === null || all === null
-        ? null
-        : all - from - to;
-    };
     const { bottom, left, right, top } = style;
     const width =
       style.width === undefined
-        ? between(left, right, around?.width)
+        ? leftOf(around?.width, left, right)
         : lengthOf(style.width);
     const height =
       style.height === undefined
-        ? between(top, bottom, around?.height)
+        ? leftOf(around?.height, top, bottom)
         : lengthOf(style.height);
     return width === null || height === null ? null : { height, width };
   };

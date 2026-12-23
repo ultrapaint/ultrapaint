@@ -249,14 +249,31 @@ const areSwatches = (options: readonly Option[], drawn: Drawn) => {
       .filter(isSvg)
       .map((svg) => svg.innerHTML)
       .join(" ");
+  const markOf = ([, mark]: readonly Element[]) => mark;
+  /** Where the middle of an option's mark is: a layout to choose has a pane in its own place. */
+  const placeOf = (boxes: readonly Element[]) => {
+    const mark = markOf(boxes);
+    if (!mark) {
+      return "";
+    }
+    const { x, y } = drawn.placedAt(mark);
+    const { height = 0, width = 0 } = drawn.size(mark) ?? {};
+    const middleOf = (place: typeof x, length: number) =>
+      typeof place === "number" ? place + length / 2 : place;
+    return `${middleOf(x, width)} ${middleOf(y, height)}`;
+  };
+  const sizeOf = (boxes: readonly Element[]) => {
+    const mark = markOf(boxes);
+    const size = mark && drawn.size(mark);
+    return size ? `${size.width} ${size.height}` : "";
+  };
   const resting = options.flatMap(({ boxes, isChosen, isOff }) =>
     boxes.length > 0 && !(isChosen || isOff) ? [boxes] : []
   );
   const [only, ...others] = resting;
   if (!only || others.length > 0) {
-    return (
-      new Set(resting.map(fillsOf)).size > 1 ||
-      new Set(resting.map(signOf)).size > 1
+    return [fillsOf, signOf, placeOf, sizeOf].some(
+      (seen) => new Set(resting.map(seen)).size > 1
     );
   }
   // Beside the chosen one alone, a box of one colour and no line is a colour, not a box to tick.
@@ -270,7 +287,15 @@ const areSwatches = (options: readonly Option[], drawn: Drawn) => {
       (inner) =>
         isWordless(inner) && drawn.fill(inner) !== "" && !drawn.lined(inner)
     );
-  return isColoured || (signOf(only) !== "" && signOf(chosen) !== signOf(only));
+  const isMoved =
+    markOf(only) !== undefined &&
+    markOf(chosen) !== undefined &&
+    placeOf(only) !== placeOf(chosen);
+  return (
+    isColoured ||
+    isMoved ||
+    (signOf(only) !== "" && signOf(chosen) !== signOf(only))
+  );
 };
 
 /** What a group, the boxes around its options and their radios say of its state. */
