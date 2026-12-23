@@ -84,6 +84,7 @@ const UNSTYLED = new Set([
   "slider-input",
   "slider-thumb-input",
   "stepper-item",
+  "tree-item",
   "trigger-menu-list",
 ]);
 

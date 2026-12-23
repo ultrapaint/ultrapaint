@@ -860,6 +860,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`File:`): a Menubar's menu, a NavigationMenu's panel, a Command's group. A **separator** is the
   item `-` (`sectionsOf`, `isSeparator`, ADR 0015). A **section** of an Accordion is another thing:
   one of its items, a title and the panel it opens.
+- **Path** (of a Tree's item): the names it goes through from the top, between slashes
+  (`src/lib/format.ts`), which is how the Tree's list prop says what is inside what. A **branch** is
+  an item with others under it, made by the paths through it or by one that ends in `/` (ADR 0015).
 - **System component**: one of the editor's own components (`packages/system-components`, ADR
   0015): Button, Field, Input, Slider, Select, Menu, Dialog, Toast and the rest, on
   ui-sdk, run by the editor's React. An instance names one with `from: "@ultrapaint/system"`; `from`
@@ -1192,7 +1195,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   from the press. Layers lists its pages alone until **Show all layers** lists the canvas's whole
   tree, a layer not on the Stage shown on the page canvas when it is picked. Back to canvas, Escape
   and the browser's history leave it as they leave a board view.
-- **Timeline**: the Animations place's player under the canvas's toolbar
+- **Timeline**: in the editor, the Animations place's player under the canvas's toolbar
   (`apps/web/src/animations/timeline.tsx`), drawn from an animation's run: on a Stage, its
   animation's, named after its page and what it is there ("Home · Press Buy"), a saved animation by
   its name; on the page canvas, the entrance of the page it plays while it has one, named after its
@@ -1203,7 +1206,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   ("Home → Paid") and a marker per press on its ruler, moved the same way for the press's `after`.
   Its one **clock** (`apps/web/src/state/animations.ts`) is a time in ms of the run that each
   frame's own elements are drawn at, as inline styles (`apps/web/src/animations/player.ts`,
-  `playRun`, ADR 0012).
+  `playRun`, ADR 0012). The system component of that name is another thing: a list of events in
+  order, an activity feed (ADR 0015).
 - **Solo**: an element's tracks played alone and looped, from a row of the timeline, shown at rest
   on the selected element's row (`useAnimations`'s `setSolo`).
 - **Number field**: an input for a number typed, scrubbed by dragging its label, stepped with

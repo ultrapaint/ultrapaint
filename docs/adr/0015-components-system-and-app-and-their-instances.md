@@ -8,8 +8,8 @@ design never needs the repository's code to be drawn.
 ## The canvas draws the editor's own system components, never the repository's
 
 The system components (`packages/system-components`: Button, Badge, Field, Input, Slider, Select,
-Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Carousel, Dialog, Drawer,
-Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
+Menu, NavigationMenu, Command, Pagination, Toolbar, Accordion, Progress, Carousel, Timeline, Tree,
+Dialog, Drawer, Toast and the rest) are built on ui-sdk and run by the editor's own React in every frame. Their catalogue
 (`catalogue.ts`, no React) gives each one's props, variant axes, parts by `data-slot`, slots and the
 states a look can be given for. An instance names one with `from: "@ultrapaint/system"`; an app
 component with `from: "#app"`. An instance naming any other origin does not read. "Primitive" means
@@ -54,9 +54,14 @@ looks are written against those names.
 Every list prop is typed, read and written the same way, a Menubar's menus as a Select's options: a
 label that ends in a colon (`File:`) is a heading, which starts a menu, a panel or a group, and `-`
 is a separator, a line between its neighbours; in a NavigationMenu, whose panels have no lines, it
-ends the panel, and what follows are the bar's own links. An item with a shortcut, a link or a line
-under it is `{ label, shortcut }`, `{ label, href }` or `{ label, description }`, which the
-inspector's field of labels keeps as its labels are typed. Rejected: items within items, which that field could not show.
+ends the panel, and what follows are the bar's own links. An item with a shortcut, a link, a time or
+a line under it is `{ label, shortcut }`, `{ label, href }`, `{ label, time }` or
+`{ label, description }`, which the inspector's field of labels keeps as its labels are typed.
+
+A Tree's item is its path: `src/lib/format.ts` makes the branches `src` and `src/lib`, in the order
+they are first named, and a path that ends in `/` is a branch with nothing in it. Its selected item
+and its open ones are paths too, so two items of one name stay apart. The cost: a name in a Tree
+holds no `/`. Rejected: items within items, which that field could not show.
 
 ## A component is one file in `components/`, of one of two origins
 
@@ -96,7 +101,7 @@ the base; disabled wins over every other state, and hover and pressed show only 
 that can be used. Hovering or pressing a component anywhere shows every part so, as a checkbox's
 box is from its label; one pointed at by its parts (`pointedByPart` in its catalogue entry: Tabs,
 a ToggleGroup, a Menubar, a NavigationMenu, a Pagination, a Stepper, a Toolbar, an
-Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable) shows only the
+Accordion, a Collapsible, a Carousel, a ScrollArea, a Resizable, a Timeline, a Tree) shows only the
 part under the pointer. A variant or a state is drawn on every such part below the root, but for a
 component that goes inside another of its own (`partsWithin`: a Carousel, a ScrollArea, a
 Resizable), where it stops at the inner one: a row of panels inside a column of them is a row.

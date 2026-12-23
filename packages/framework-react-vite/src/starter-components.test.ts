@@ -209,8 +209,12 @@ const DRAWN_WITH: Readonly<Record<string, Record<string, unknown>>> = {
   Slider: { showValue: true, value: 40 },
   Stepper: { items: [{ description: "Description", label: "One" }, "Two"] },
   Switch: { checked: true },
+  Timeline: {
+    items: [{ description: "Description", label: "One", time: "Now" }, "Two"],
+  },
   Toolbar: { items: ["One", "-", "Two"] },
   Tooltip: { content: "Content" },
+  Tree: { expanded: ["One"], items: ["One/Two"] },
 };
 /** The children of what draws a part from them, and is opened by no press. */
 const DRAWN_CHILDREN: Readonly<Record<string, (parts: Parts) => ReactNode>> = {
@@ -244,6 +248,7 @@ const UNSTYLED = new Set([
   "slider-input",
   "slider-thumb-input",
   "stepper-item",
+  "tree-item",
 ]);
 /**
  * The parts a component draws only for props the test below does not give it. `Command/trigger` is
@@ -344,6 +349,39 @@ describe("the starter's components", () => {
     );
     expect(open()).toEqual(["Two"]);
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(["Two"]);
+  });
+
+  it("Tree opens a branch by a press on its row and says its whole path", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    await draw("Tree", {
+      expanded: ["src"],
+      items: ["src/lib/format.ts", "package.json"],
+      onValueChange,
+    });
+    const rows = () =>
+      [...document.querySelectorAll('[data-slot="tree-label"]')].map(
+        (el) => el.textContent
+      );
+    expect(rows()).toEqual(["src", "lib", "package.json"]);
+    await press(
+      document.querySelectorAll('[data-slot="tree-label"]')[1] ?? null
+    );
+    expect(rows()).toEqual(["src", "lib", "format.ts", "package.json"]);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("src/lib");
+  });
+
+  it("Timeline has the events before the one it is at done", async () => {
+    await draw("Timeline", {
+      items: ["Ordered", "Sent", "Delivered"],
+      value: "Sent",
+    });
+    const items = [...document.querySelectorAll('[data-slot="timeline-item"]')];
+    expect(items.map((el) => el.hasAttribute("data-complete"))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(items[1]?.getAttribute("aria-current")).toBe("step");
   });
 
   /** A Carousel of three slides, two on a page. */

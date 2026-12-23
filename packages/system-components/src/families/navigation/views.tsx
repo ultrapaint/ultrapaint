@@ -29,7 +29,7 @@ import {
   ToolbarLink,
   ToolbarSeparator,
 } from "@ui-sdk/react/toolbar";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useComponentFrame } from "../../frame.ts";
 import {
   bool,
@@ -39,6 +39,8 @@ import {
   itemBody,
   items,
   linkTo,
+  Marked,
+  type Marks,
   marksOf,
   named,
   num,
@@ -51,32 +53,6 @@ import {
   startsAt,
   str,
 } from "../views-kit.tsx";
-
-/** The marks ui-sdk gives the page it is on, the current step and the steps done. */
-interface Marks {
-  readonly "data-complete"?: string;
-  readonly "data-current"?: string;
-}
-/** A part so marked, in the states a look draws a selected one and a checked one in. */
-const Marked = ({
-  slot,
-  tag: Tag = "span",
-  ...part
-}: ComponentProps<"button"> &
-  Marks & {
-    readonly slot: string;
-    readonly tag?: "button" | "div" | "span";
-  }) => {
-  const Element = Tag as "button";
-  return (
-    <Element
-      {...part}
-      data-active={part["data-current"]}
-      data-checked={part["data-complete"]}
-      data-slot={slot}
-    />
-  );
-};
 
 function SystemPagination(props: SystemComponentProps) {
   const { interactive } = useComponentFrame();

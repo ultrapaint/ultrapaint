@@ -130,6 +130,8 @@ describe("the catalogue", () => {
     { file: "carousel", name: "Carousel", props: { slidesPerPage: 2 } },
     { file: "scroll-area", name: "ScrollArea", props: { type: "always" } },
     { file: "resizable", name: "Resizable", props: { split: 30 } },
+    { file: "timeline", name: "Timeline", props: { value: "Sent" } },
+    { file: "tree", name: "Tree", props: { value: "src/index.ts" } },
   ])(
     "has the $name, which the Code tab writes as the application's own",
     ({ file, name, props }) => {
