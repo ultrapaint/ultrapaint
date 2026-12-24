@@ -12,7 +12,7 @@ import {
   useRef,
 } from "react";
 import { cn } from "@/lib/cn";
-import { screenPx, UNZOOM } from "./camera.ts";
+import { screenPx } from "./camera.ts";
 import type { Corner } from "./frame.tsx";
 import { type Sized, sizeByKey } from "./frame-keys.ts";
 
@@ -25,19 +25,38 @@ const NAMES: Record<Corner, string> = {
   sw: "Resize from the bottom left",
 };
 
+/** When a handle is drawn. Undrawn, it still hears the pointer where it would be. */
+export type HandleDrawn = "always" | "never" | "over-frame";
+
+/**
+ * Drawn, it is scaled whole: a border thinner than a pixel of the canvas is drawn a pixel wide.
+ * Undrawn, it has no transform, for each frame of the canvas has four handles, and the browser
+ * goes over every element with one at each step of a zoom (ADR 0008). It is given the size it would
+ * be scaled to, and no border, which would keep it larger than that far zoomed in. While a zoom of
+ * many frames goes on it is not there at all, but on the page under the pointer: without it each
+ * write of `--inv` takes two thirds of the time, and a press on another page's corner before the
+ * zoom rests misses it.
+ */
+const DRAWN: Record<HandleDrawn, string> = {
+  always: "size-2 border [transform:scale(var(--inv))]",
+  never: "size-[calc(8px*var(--inv))] opacity-0 in-data-zooming-many:hidden",
+  "over-frame":
+    "size-[calc(8px*var(--inv))] opacity-0 in-data-zooming-many:not-group-hover/frame:hidden group-hover/frame:size-2 group-hover/frame:border group-hover/frame:opacity-100 group-hover/frame:[transform:scale(var(--inv))]",
+};
+
 export const CornerHandle = ({
-  className,
   color,
   corner,
+  drawn = "always",
   offset,
   onContextMenu,
   onPress,
   sized,
   tabStop,
 }: {
-  className?: string;
   color: string;
   corner: Corner;
+  drawn?: HandleDrawn;
   /** How far outside the box it is placed, in screen pixels. */
   offset: number;
   onContextMenu?: MouseEventHandler;
@@ -63,11 +82,11 @@ export const CornerHandle = ({
       aria-hidden={!tabStop}
       aria-label={NAMES[corner]}
       className={cn(
-        "pointer-events-auto absolute size-2 rounded-[1px] border bg-white p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "pointer-events-auto absolute rounded-[1px] bg-white p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring",
         corner === "nw" || corner === "se"
           ? "cursor-nwse-resize"
           : "cursor-nesw-resize",
-        className
+        DRAWN[drawn]
       )}
       data-selection-handle={corner}
       onContextMenu={onContextMenu}
@@ -80,8 +99,6 @@ export const CornerHandle = ({
         left: west ? out : undefined,
         right: west ? undefined : out,
         top: north ? out : undefined,
-        // Scaled whole: a border thinner than a pixel of the canvas is drawn a pixel wide.
-        transform: UNZOOM,
         transformOrigin: `${north ? "top" : "bottom"} ${west ? "left" : "right"}`,
       }}
       tabIndex={tabStop ? 0 : -1}

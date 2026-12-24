@@ -790,14 +790,12 @@ export const ResizeHandles = ({
   if (isPicked(useBoxedPicks(), frameId)) {
     return null;
   }
+  const unselected = hand ? "never" : "over-frame";
   return CORNERS.map((corner) => (
     <CornerHandle
-      className={cn(
-        !isSelected && "opacity-0",
-        !(isSelected || hand) && "group-hover/frame:opacity-100"
-      )}
       color={kindColor("element")}
       corner={corner}
+      drawn={isSelected ? "always" : unselected}
       key={corner}
       // Centred on the 2px outline, which is drawn just outside the frame's edge.
       offset={5}

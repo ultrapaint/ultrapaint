@@ -239,6 +239,160 @@ describe("a zoom by the wheel or a pinch", () => {
   });
 });
 
+describe("how closely the canvas follows a zoom that goes on", () => {
+  /** `count` pages on screen at any zoom from 10% to 100%, a pixel apart under the pointer. */
+  const pagesOnScreen = (count: number) => {
+    const pages = Array.from({ length: count }, (_, i) => ({
+      ...HOME,
+      id: `page-${i}.page.json`,
+      name: `page-${i}`,
+      route: `/page-${i}`,
+    }));
+    act(() => {
+      useProject.setState({ pages });
+      useEditor.setState({
+        frames: Object.fromEntries(
+          pages.map((page, i) => [page.id, { ...SMALL, x: 240 + i, y: 160 }])
+        ),
+      });
+    });
+  };
+  const layer = () =>
+    ground().firstElementChild?.firstElementChild as HTMLElement;
+  const inv = () => Number(layer().style.getPropertyValue("--inv"));
+  /** One frame of a pinch to `zoom`, in moves too small for a mouse wheel's notch. */
+  const zoomTo = (zoom: number) => {
+    const deltaY = (-100 * Math.log(zoom / view().zoom)) / 4;
+    for (let i = 0; i < 4; i += 1) {
+      wheel({ ctrlKey: true, deltaY });
+    }
+    frames(1);
+  };
+  /** Zooms there in frames of 5%, and answers with the zooms the layer was drawn again at. */
+  const drawnAgain = (zoom: number) => {
+    const at: number[] = [];
+    let promoted = layer().style.willChange;
+    const step = zoom > view().zoom ? 1.05 : 1 / 1.05;
+    for (
+      let n = Math.log(zoom / view().zoom) / Math.log(step);
+      n >= 1;
+      n -= 1
+    ) {
+      zoomTo(view().zoom * step);
+      if (promoted === "transform" && layer().style.willChange === "") {
+        at.push(view().zoom);
+      }
+      promoted = layer().style.willChange;
+    }
+    return at;
+  };
+
+  it("is drawn again every half as far in, and its titles keep their size within 15%, with up to 100 pages on screen", () => {
+    pagesOnScreen(100);
+    zoomTo(1.05);
+    zoomTo(1.25);
+    expect(inv()).toBeCloseTo(1 / 1.25);
+    zoomTo(1);
+    expect(inv()).toBeCloseTo(1);
+    expect(drawnAgain(1.9)).toHaveLength(1);
+  });
+
+  it("is left as it was drawn up to twice the size with more than 100, and is exact once the view rests", () => {
+    pagesOnScreen(101);
+    zoomTo(1.05);
+    const before = inv();
+    zoomTo(1.4);
+    zoomTo(1.9);
+    expect(inv()).toBe(before);
+    expect(layer().style.willChange).toBe("transform");
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(inv()).toBeCloseTo(1 / 1.9);
+    expect(layer().style.willChange).toBe("");
+  });
+
+  it("is marked while a zoom, never a pan, of more than 100 goes on", () => {
+    const marked = () => layer().hasAttribute("data-zooming-many");
+    pagesOnScreen(100);
+    zoomTo(1.05);
+    expect(marked()).toBe(false);
+    act(() => vi.advanceTimersByTime(300));
+
+    pagesOnScreen(101);
+    wheel({ deltaY: 20 });
+    frames(1);
+    expect(marked()).toBe(false);
+    zoomTo(1.1);
+    expect(marked()).toBe(true);
+    act(() => vi.advanceTimersByTime(300));
+    expect(marked()).toBe(false);
+  });
+
+  it("has its titles back at their size past twice and past half with more than 100", () => {
+    pagesOnScreen(101);
+    zoomTo(1.05);
+    zoomTo(2.2);
+    expect(inv()).toBeCloseTo(1 / 2.2);
+    zoomTo(1.2);
+    expect(inv()).toBeCloseTo(1 / 2.2);
+    zoomTo(1);
+    expect(inv()).toBeCloseTo(1);
+  });
+
+  it("keeps to those steps when a zoom that began with more than 100 ends on a few", () => {
+    pagesOnScreen(300);
+    // A few are left on screen by the end.
+    drawnAgain(100);
+    const sizes = new Set<number>();
+    for (let i = 0; i < 12; i += 1) {
+      zoomTo(view().zoom * 1.05);
+      sizes.add(inv());
+    }
+    expect(sizes.size).toBeLessThanOrEqual(2);
+
+    act(() => vi.advanceTimersByTime(300));
+    zoomTo(view().zoom * 1.05);
+    zoomTo(view().zoom * 1.2);
+    expect(inv()).toBeCloseTo(1 / view().zoom, 5);
+  });
+
+  it("sharpens a page zoomed far into as closely as a canvas of few, once few are on screen", () => {
+    pagesOnScreen(300);
+    const zooms = drawnAgain(200);
+    const last = zooms.slice(-3);
+    expect((last[1] ?? 0) / (last[0] ?? 1)).toBeLessThan(1.7);
+    expect((last[2] ?? 0) / (last[1] ?? 1)).toBeLessThan(1.7);
+    expect(zooms[0] ?? 0).toBeGreaterThan(3);
+  });
+
+  it("waits, however long, for the browser to draw the last move", () => {
+    pagesOnScreen(101);
+    zoomTo(1.05);
+    const slow: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
+      slow.push(cb)
+    );
+    const draw = () => {
+      for (const cb of slow.splice(0)) {
+        act(() => cb(performance.now()));
+      }
+    };
+    wheel({ ctrlKey: true, deltaY: -20 });
+    draw();
+    // The move is being drawn, and holds the browser up past a rest; another waits behind it.
+    act(() => vi.advanceTimersByTime(900));
+    expect(layer().style.willChange).toBe("transform");
+    wheel({ ctrlKey: true, deltaY: -20 });
+    draw();
+    act(() => vi.advanceTimersByTime(100));
+    expect(layer().style.willChange).toBe("transform");
+    draw();
+    act(() => vi.advanceTimersByTime(300));
+    expect(layer().style.willChange).toBe("");
+    expect(inv()).toBeCloseTo(1 / view().zoom);
+  });
+});
+
 describe("the zoom said", () => {
   it("is never that of a canvas opened while one goes on, whose own zoom is", () => {
     wheel({ ctrlKey: true, deltaY: -10 });

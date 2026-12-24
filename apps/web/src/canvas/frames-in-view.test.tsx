@@ -107,6 +107,25 @@ describe("the frames in view", () => {
     expect(inViewNow()).toEqual([FAR.id, NEAR.id].sort());
   });
 
+  it("stay as they are while the browser is still drawing the zoom, however long it takes", () => {
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: () => void) =>
+      waiting.push(cb)
+    );
+    const drawn = () => {
+      for (const cb of waiting.splice(0)) {
+        act(cb);
+      }
+    };
+    act(() => useEditor.setState({ view: { x: 0, y: 0, zoom: 0.15 } }));
+    act(() => vi.advanceTimersByTime(500));
+    drawn();
+    expect(inViewNow()).toEqual([NEAR.id]);
+    act(() => vi.advanceTimersByTime(120));
+    drawn();
+    expect(inViewNow()).toEqual([FAR.id, NEAR.id].sort());
+  });
+
   it.each([
     ["just within", 0.2, true],
     ["just beyond", 0.29, false],
