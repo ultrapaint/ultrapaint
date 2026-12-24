@@ -666,8 +666,9 @@ export class EditorFrame {
     }
   }
 
-  editText(nodeId: string) {
-    this.mount?.runtime.editText(nodeId);
+  /** Edits a text in place, its words selected; `typed` replaces them, as typing it would. */
+  editText(nodeId: string, typed?: string) {
+    this.mount?.runtime.editText(nodeId, typed);
   }
 
   /** Ends the text edited in place, if one is, keeping what was typed. */

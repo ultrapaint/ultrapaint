@@ -2,8 +2,9 @@
  * The Group, Text and Shape tools of the strip. A press on the canvas makes one where a drop at
  * that point would land: inside the container under it, where its layout puts it, or on the
  * canvas at the press, standing on its own. A group or a shape can be drawn to a size, and a click
- * gives it a default one; a text is edited as soon as the preview has drawn it. Either way the tool
- * hands back to Select, as in every design tool.
+ * gives it a default one; a text is edited as soon as the preview has drawn it, and has the keyboard
+ * from its press on (`placed-text.ts`). Either way the tool hands back to Select, as in every design
+ * tool.
  */
 import type { DesignNode, ShapeKind } from "@ultrapaint/contracts/document";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
@@ -11,13 +12,14 @@ import { newElement } from "@ultrapaint/design-document/factories";
 import { idPrefix, makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
-import { insertNodesAt } from "../lib/node-actions.ts";
+import { docOfPlace, insertNodesAt } from "../lib/node-actions.ts";
 import { canvasPoint } from "../state/camera.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
+import { nodeFrameOf } from "../state/frame-ref.ts";
 import { type Drop, placementAt, placeOfDrop } from "./drag.ts";
-import { type EditorFrame, frameOf } from "./editor-frame.ts";
+import { type HeldKeys, holdKeys, openPlacedText } from "./placed-text.ts";
 
 type CreateTool = "group" | "text" | "shape";
 
@@ -97,8 +99,17 @@ export const hoverCreate = (clientX: number, clientY: number) => {
   }
 };
 
+/** The keys held for the text being pressed, until its release takes them. */
+let textKeys: HeldKeys | null = null;
+
 /** With the grid on, both corners of what is drawn go on it, unless `free` (⌘/Ctrl) is held. */
-export const beginCreate = (clientX: number, clientY: number, free = false) => {
+export const beginCreate = (
+  tool: CreateTool,
+  clientX: number,
+  clientY: number,
+  free = false
+) => {
+  textKeys = tool === "text" ? holdKeys() : null;
   const p = placeOnCanvas(canvasPoint(clientX, clientY), free);
   useCreate.setState({ from: p, to: p });
   followDrop(p);
@@ -118,8 +129,11 @@ export const moveCreate = (
   }
 };
 
-export const cancelCreate = () =>
+export const cancelCreate = () => {
+  textKeys?.end();
+  textKeys = null;
   useCreate.setState({ drop: null, from: null, keys: NO_KEYS, to: null });
+};
 
 /** On the canvas a group stands alone, like a frame: it gets the design's background. */
 const canvasFill = () => {
@@ -187,34 +201,6 @@ export const shapeNode = (
   };
 };
 
-const EDIT_TRIES = 30;
-const EDIT_INTERVAL_MS = 100;
-
-/** Whether the frame's preview is up and has the node on screen. */
-const isDrawn = (frame: EditorFrame, nodeId: string) =>
-  frame.ready && nodeId in frame.measure([nodeId]);
-
-/**
- * Starts editing a new text once its frame has drawn it. A text placed on the canvas gets a frame
- * of its own, which has to load first.
- */
-const editWhenDrawn = async (nodeId: string) => {
-  for (let i = 0; i < EDIT_TRIES; i += 1) {
-    const { selection } = useEditor.getState();
-    // Selected something else meanwhile: that is where the user went.
-    if (selection?.nodeId !== nodeId) {
-      return;
-    }
-    const frame = frameOf(selection.frame);
-    if (isDrawn(frame, nodeId)) {
-      frame.editText(nodeId);
-      return;
-    }
-    // biome-ignore lint/performance/noAwaitInLoops: each try waits for the preview to catch up.
-    await new Promise((resolve) => setTimeout(resolve, EDIT_INTERVAL_MS));
-  }
-};
-
 const nodeOf = (
   tool: CreateTool,
   from: Point,
@@ -236,18 +222,29 @@ const nodeOf = (
 /** The press is over: makes the group, the shape or the text where it was. */
 export const endCreate = async (tool: CreateTool) => {
   const { from, keys, to } = useCreate.getState();
+  // Taken before the rest is put away, which would give the keys back.
+  const typing = textKeys;
+  textKeys = null;
   cancelCreate();
-  if (!(from && to)) {
+  const { canvas, setMode } = useEditor.getState();
+  if (!(from && to) || canvas === null) {
+    typing?.end();
     return;
   }
   const box = boxOf(from, to, keys);
   const drop = placementAt(box.x, box.y) ?? { kind: "canvas" };
+  setMode("select");
+  typing?.released();
   const node = nodeOf(tool, from, to, keys, drop);
-  useEditor.getState().setMode("select");
-  const [id] = await insertNodesAt(placeOfDrop(drop, { x: box.x, y: box.y }), [
-    node,
-  ]);
-  if (id && tool === "text") {
-    await editWhenDrawn(id);
+  const place = placeOfDrop(drop, { x: box.x, y: box.y });
+  const [id] = await insertNodesAt(place, [node]);
+  if (id && typing) {
+    await openPlacedText(typing, {
+      doc: docOfPlace(place, canvas),
+      frame: place.kind === "into" ? place.frame : nodeFrameOf(id),
+      nodeId: id,
+    });
+  } else {
+    typing?.end();
   }
 };

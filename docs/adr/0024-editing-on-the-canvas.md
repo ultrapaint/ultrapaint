@@ -88,10 +88,10 @@ and the box's around several, being no one frame's, open none.
 `useSpacePan` takes Space on the window before what has the focus: the press, its repeats and the
 release are prevented, so a focused control, which acts on Space, never clicks
 itself. Space is not the pan's while typing (`isTyping`, a frame's page included), while the focus
-is in the timeline, where it plays and pauses (ADR 0012, `data-space-plays`), or while a dialog,
-menu or the settings are open (`windowScopes`). The pan ends on release wherever the
-focus went, and when the window loses the focus or the page is hidden. H picks the Pan tool for
-good; Space pans with any tool, the Comment tool included.
+is in the timeline, where it plays and pauses (ADR 0012, `data-space-plays`), while a text just
+placed holds the keys (below), or while a dialog, menu or the settings are open (`windowScopes`).
+The pan ends on release wherever the focus went, and when the window loses the focus or the page is
+hidden. H picks the Pan tool for good; Space pans with any tool, the Comment tool included.
 
 The canvas's tools never take the focus: a press on one is prevented and lets go of whatever had
 the focus, and Space pressed over them is stopped before a tool hears it. A tool picked by the
@@ -118,6 +118,27 @@ left, the tool: another tool than Select goes back to Select. A pan that goes on
 of (`throwView`) is stopped before any of these, and before a field with the focus hears the key. A
 tooltip open when Escape is pressed closes and lets the key go on, so it never takes the press meant
 for the card or the selection under it.
+
+## A text has the keyboard from the press that places it
+
+A text placed with the Text tool opens for typing once its frame has drawn it, which on the canvas
+means a frame of its own has loaded. The keys are the text's from the press, not from the opening
+(`canvas/placed-text.ts`): what is typed meanwhile runs no shortcut, is held in order, and is typed
+over the placeholder as the text opens, one edit with the typing that follows. Backspace and
+Shift+Enter do to the held words what they do in an open text.
+
+The keys are given back without the text opening when the person goes elsewhere: Escape or Enter, a
+press anywhere, another tool, selection, canvas or workspace, the window left, a field, dialog or
+menu that takes the keys. So are they when the text could not be placed or is taken away (an undo),
+and 3 seconds after the press is let go, or after the text is in its document, so the keyboard is
+never stuck. A text that is still there keeps the words typed so far, or its placeholder when there
+are none.
+
+Two things typed in that moment are not held. A key with Ctrl, Cmd or Alt is a shortcut, as it is
+everywhere on the canvas, so a character a Mac types with ⌥ is lost; AltGr's are held. And nothing
+is composed before there is a text to compose in, so a dead key or an input method's is lost too.
+A hidden field focused from the press would take both, and was left out: a second place to type in,
+to be kept in step with the text, for the moment before it opens.
 
 ## Zoom reaches single pixels, and a pixel grid shows them
 

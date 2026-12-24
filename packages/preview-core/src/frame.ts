@@ -752,7 +752,31 @@ const mountFrame = (
     }
   };
 
-  const startTextEdit = (nodeId: string) => {
+  /**
+   * Types `words` over what is selected in the text being edited. The browser does it where it can,
+   * as it does a key's: it keeps a space or a line break at the end, and leaves the caret where
+   * typing goes on.
+   */
+  const typeWords = (el: HTMLElement, words: string) => {
+    const typed = words
+      .split("\n")
+      .every(
+        (line, i) =>
+          (i === 0 || document.execCommand?.("insertLineBreak")) &&
+          (line === "" || document.execCommand?.("insertText", false, line))
+      );
+    if (!typed) {
+      el.textContent = words;
+      const caret = document.createRange();
+      caret.selectNodeContents(el);
+      caret.collapse(false);
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(caret);
+    }
+    editInput();
+  };
+
+  const startTextEdit = (nodeId: string, typed = "") => {
     const el = elementsOf(nodeId, shadow)[0] as HTMLElement | undefined;
     const node = last?.root ? findNode(last.root, nodeId) : null;
     // A text with runs holds an element for each that links or is underlined (ADR 0009).
@@ -786,6 +810,9 @@ const mountFrame = (
     range.selectNodeContents(el);
     getSelection()?.removeAllRanges();
     getSelection()?.addRange(range);
+    if (typed) {
+      typeWords(el, typed);
+    }
     el.addEventListener("blur", onBlur, { once: true });
     events.textEditing?.(nodeId);
   };

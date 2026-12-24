@@ -41,6 +41,7 @@ import { useDrag } from "./drag.ts";
 import { isWarm, LOADING_MAX, letFind, onPoolChange } from "./editor-frame.ts";
 import { pixelGridBackground } from "./grid.ts";
 import { framesNear, framesToShow, NEAR_MARGIN } from "./mounting.ts";
+import { holdsKeys } from "./placed-text.ts";
 
 /**
  * A length that keeps its size on screen whatever the zoom: `n` screen pixels, drawn in the
@@ -418,13 +419,15 @@ const inTimeline = ({ target }: KeyboardEvent) =>
   target instanceof Element && target.closest("[data-space-plays]") !== null;
 
 /**
- * Space held pans whatever the tool, while a canvas is on screen: unless it is typed into a field,
+ * Space held pans whatever the tool, while a canvas is on screen: unless it is typed into a field
+ * or for a text just placed (`placed-text.ts`),
  * the focus is in the timeline, or a dialog, a menu or the settings are open, whose key it is then
  * (as `windowScopes` has it).
  */
 const spacePans = (e: KeyboardEvent) =>
   !(
     isTyping(e) ||
+    holdsKeys() ||
     inTimeline(e) ||
     overlayOpen() ||
     useProject.getState().settingsOpen
