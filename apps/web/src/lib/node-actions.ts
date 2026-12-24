@@ -74,7 +74,7 @@ import {
   useDocuments,
 } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
-import { frameRefOf, ownFrameOf } from "../state/frame-ref.ts";
+import { frameRefOf, nodeFrameOf, ownFrameOf } from "../state/frame-ref.ts";
 import { leftPanelShows, showLeftPanel } from "../state/panels.ts";
 import {
   asDrawnIn,
@@ -219,14 +219,10 @@ export const unwrapSelection = (target?: Selection) =>
   unwrapNodes(actedOn(target));
 
 /**
- * Selects the nodes an edit made or moved, in the frame that now shows them: the frame given in a
+ * Selects the nodes an edit made of others, in the frame that now shows them: the frame given in a
  * page, each one's own on the canvas; as many of them as one frame shows.
  */
-const selectLanded = (
-  doc: string,
-  frame: string | null,
-  ids: readonly string[]
-) => {
+const selectLanded = (doc: string, frame: string, ids: readonly string[]) => {
   const { canvas } = useEditor.getState();
   const { docs } = useDocuments.getState();
   if (ids.length === 0) {
@@ -274,6 +270,22 @@ export type Place =
 /** The document nodes put at `place` land in. */
 export const docOfPlace = (place: Place, canvas: string) =>
   place.kind === "into" ? docOfFrame(place.frame, canvas) : canvasDocOf(canvas);
+
+/** The frame that shows a node put at `place`: on the canvas, one of its own. */
+export const frameOfPlace = (place: Place, id: string) =>
+  place.kind === "into" ? place.frame : nodeFrameOf(id);
+
+/**
+ * Selects the nodes an edit put at a place of `canvas`, unless another canvas is open by then. By
+ * the place, not the document: one being read again does not have them yet.
+ */
+const selectPlaced = (place: Place, canvas: string, ids: readonly string[]) => {
+  if (ids.length > 0 && useEditor.getState().canvas === canvas) {
+    selectMany(
+      ids.map((id) => ({ frame: frameOfPlace(place, id), nodeId: id }))
+    );
+  }
+};
 
 /** How far each node put onto the canvas after the first lands from the one before. */
 const CASCADE = 24;
@@ -434,7 +446,7 @@ export const insertNodesAt = async (
     label
   );
   const created = result?.created ?? [];
-  selectLanded(doc, place.kind === "into" ? place.frame : null, created);
+  selectPlaced(place, canvas, created);
   return created;
 };
 
@@ -595,9 +607,9 @@ export const moveNodes = async (
   if (result) {
     // Those moved within keep their ids; those inserted take the ones made, in turn.
     const created = [...result.created];
-    selectLanded(
-      doc,
-      place.kind === "into" ? place.frame : null,
+    selectPlaced(
+      place,
+      canvas,
       found.flatMap((f) => {
         const landed = f.doc === doc ? f.node.id : created.shift();
         return landed === undefined ? [] : [landed];
