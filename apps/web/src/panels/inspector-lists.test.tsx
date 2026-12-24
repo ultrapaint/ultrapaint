@@ -347,6 +347,21 @@ describe("a component's list edited in the inspector (ADR 0015)", () => {
     }
   );
 
+  it("tells apart the details of two items that say the same", () => {
+    design([
+      "NavigationMenu",
+      {
+        items: [
+          { href: "/guides", label: "Docs" },
+          { href: "/api", label: "Docs" },
+        ],
+      },
+    ]);
+    expect(
+      [1, 2].map((row) => details(row)?.getAttribute("aria-label"))
+    ).toEqual(["Details of items 1", "Details of items 2"]);
+  });
+
   it("links an item to the page picked by its name", async () => {
     design(["NavigationMenu", { items: ["Home", "Docs"] }]);
     await openDetails(1);

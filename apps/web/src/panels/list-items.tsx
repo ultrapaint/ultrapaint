@@ -332,6 +332,7 @@ export const ListRows = ({
             <ItemDetails
               details={details}
               item={item}
+              name={name}
               onOpenChange={(open) => setOpened(open ? key : null)}
               onSay={(detail, said) => edit(detailed(at, detail, said, shown))}
               open={opened === key}
@@ -508,6 +509,7 @@ const DetailField = ({
 const ItemDetails = ({
   details,
   item,
+  name,
   onOpenChange,
   onSay,
   open,
@@ -515,6 +517,8 @@ const ItemDetails = ({
 }: {
   details: readonly ItemDetail[];
   item: JsonValue;
+  /** What the item's field is named: two items can say the same. */
+  name: string;
   onOpenChange: (open: boolean) => void;
   onSay: (detail: ItemDetail, said: string | number | null) => void;
   open: boolean;
@@ -527,7 +531,7 @@ const ItemDetails = ({
         render={
           <IconButton
             className="text-muted-foreground"
-            label={`Details of ${shownLabel(item)}`}
+            label={`Details of ${name}`}
             ref={setButton}
             size="icon-xs"
             tabIndex={tab ? 0 : -1}
