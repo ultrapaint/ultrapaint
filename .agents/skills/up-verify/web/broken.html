@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page that breaks every general rule</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="main">
+      <h1>Broken on purpose</h1>
+      <button id="twice">One</button>
+      <button id="twice">Two</button>
+      <button></button>
+      <p>Total: NaN</p>
+      <div style="width: 3000px; height: 4px; background: gray"></div>
+      <div role="dialog" aria-label="Ignores Escape" style="padding: 1rem">A dialog <button>Stay</button></div>
+      <div aria-hidden="true"><button id="hidden-focus">Focused, and hidden from readers</button></div>
+    </main>
+    <script>
+      document.getElementById("hidden-focus").focus();
+      console.error("an error in the console");
+      Promise.reject(new Error("a rejection nobody handles"));
+      setTimeout(() => { throw new Error("an exception nobody catches"); }, 100);
+      // Then a page that only loads, for longer than a load may take, an empty one, and at last one that is not there.
+      setTimeout(() => { document.body.innerHTML = '<p aria-busy="true">Loading</p>'; }, 6000);
+      setTimeout(() => { document.body.innerHTML = ""; }, 23000);
+      setTimeout(() => { location.href = "/missing"; }, 34000);
+    </script>
+  </body>
+</html>
