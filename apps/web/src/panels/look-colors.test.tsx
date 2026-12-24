@@ -132,16 +132,11 @@ const sent = () =>
     .filter((c) => c.method === "components.change")
     .map((c) => (c.input as { change: unknown }).change);
 
-const chooseVariant = (value: string) => {
-  const select = container.querySelector<HTMLSelectElement>(
-    'select[aria-label="Variant"]'
+const chooseVariant = (label: string) => {
+  act(() =>
+    container.querySelector<HTMLElement>('[aria-label="Variant"]')?.click()
   );
-  act(() => {
-    if (select) {
-      select.value = value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  });
+  pick(label);
 };
 
 describe("a system component's colour variables, in its look (ADR 0013)", () => {
@@ -155,7 +150,10 @@ describe("a system component's colour variables, in its look (ADR 0013)", () => 
     ];
     expect(rows().slice(0, 5)).toEqual(all);
     expect(rows().map(([label]) => label)).toContain("Outline border");
-    chooseVariant("variant=outline");
+    chooseVariant("variant: outline");
+    expect(
+      container.querySelector('[aria-label="Variant"]')?.textContent
+    ).toContain("variant: outline");
     expect(rows().slice(0, 5)).toEqual(all);
   });
 
