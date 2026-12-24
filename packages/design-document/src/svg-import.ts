@@ -594,9 +594,36 @@ const partsOf = (
   return [loose, ...parts].filter((part) => part.length > 0);
 };
 
+/** The drawing with its strokes as heavy as at `scale` times its size, their dashes as long. */
+export const scaleStrokes = (node: DesignNode, scale: number): DesignNode => {
+  const scaled = <T extends Pick<VectorNode, "strokeWidth">>(drawn: T): T =>
+    drawn.strokeWidth === undefined
+      ? drawn
+      : { ...drawn, strokeWidth: round(drawn.strokeWidth * scale) };
+  if (scale === 1) {
+    return node;
+  }
+  if (node.type === "group") {
+    return {
+      ...node,
+      children: node.children.map((child) => scaleStrokes(child, scale)),
+    };
+  }
+  return node.type === "vector"
+    ? {
+        ...scaled(node),
+        ...(node.paths ? { paths: node.paths.map(scaled) } : {}),
+        ...(node.strokeDash
+          ? { strokeDash: node.strokeDash.map((dash) => round(dash * scale)) }
+          : {}),
+      }
+    : node;
+};
+
 /**
  * SVG markup as a vector, or as a group of vectors, one for each group at its top level. Its size
- * is the svg's, else its view box's; ids are made by `newId`.
+ * is the svg's, else its view box's, its strokes scaled to it, since a vector's keep their width
+ * whatever its size; ids are made by `newId`.
  */
 export const importSvg = (
   markup: string,
@@ -654,6 +681,7 @@ export const importSvg = (
   };
   const sx = size.width / space.width;
   const sy = size.height / space.height;
+  const strokeScale = Math.sqrt(Math.abs(sx * sy));
   const vector = (drawn: Drawn[], box: Box, placed: boolean): VectorNode => ({
     ...hoist(
       pathsOf(drawn, (p) => ({ x: p.x - box.x, y: p.y - box.y })),
@@ -669,13 +697,14 @@ export const importSvg = (
       : {}),
   });
   if (parts.length === 1) {
-    return { node: vector(parts[0] as Drawn[], space, false), ok: true };
+    const node = vector(parts[0] as Drawn[], space, false);
+    return { node: scaleStrokes(node, strokeScale), ok: true };
   }
   return {
     node: {
       children: parts.map((drawn) => {
         const box = boundsOf(drawn.flatMap((d) => d.subpaths)) ?? space;
-        return vector(drawn, box, true);
+        return scaleStrokes(vector(drawn, box, true), strokeScale);
       }),
       height: round(size.height),
       id: newId("g"),

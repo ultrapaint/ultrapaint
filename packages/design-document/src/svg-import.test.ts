@@ -67,6 +67,20 @@ describe("importSvg", () => {
     expect(node.strokeWidth).toBe(2);
   });
 
+  it("draws strokes and dashes as heavy as at the size it lands at, each part's too", () => {
+    const icon = vectorOf(
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 2"><path d="M4 4L20 20"/></svg>`
+    );
+    expect(icon).toMatchObject({ strokeDash: [2, 1], strokeWidth: 1 });
+    const parts = importSvg(
+      `<svg width="48" height="48" viewBox="0 0 24 24"><g stroke="#111"><path d="M0 0L8 8"/><path d="M0 0L4 4" stroke-width="3"/></g><g><path d="M8 8H16V16Z"/></g></svg>`,
+      ids()
+    );
+    expect((parts as { node: GroupNode }).node.children[0]).toMatchObject({
+      paths: [{ strokeWidth: 2 }, { strokeWidth: 6 }],
+    });
+  });
+
   it("takes paint from class rules and style, over what is inherited", () => {
     const node =
       vectorOf(`<svg viewBox="0 0 10 10"><defs><style>.a{fill:#123456}.b{fill:#abcdef}</style></defs>

@@ -81,7 +81,8 @@ An SVG image becomes vectors by *Edit as vector*, fitted to the image's box as t
 the image's own fill and radius left behind; an image it cannot read keeps the button off, its
 reason on hover. SVG markup pasted, from a file or another design tool, or an `.svg` file dropped,
 lands as a vector at once, where the pointer is when nothing is selected; inline SVG in imported HTML does too. `svg-import` reads paths, basic
-shapes, groups, transforms, classes and paint; a group at the SVG's top level becomes a vector of
+shapes, groups, transforms, classes and paint, and scales strokes and dashes to the size the drawing
+lands at, since a vector's keep their width whatever its size; a group at the SVG's top level becomes a vector of
 its own in a group. What a vector cannot hold (gradients, masks, filters, patterns, text,
 embedded pictures, shapes drawn by reference) refuses the whole import with the reason, and the
 image stays as it was, rather than becoming a vector that looks different.

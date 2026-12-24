@@ -2,7 +2,7 @@
 import "../testing/fake-browser.ts";
 import type { DesignNode, ImageNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
-import { inPlaceOf, isSvgSource } from "./edit-as-vector.ts";
+import { atSize, inPlaceOf, isSvgSource } from "./edit-as-vector.ts";
 
 describe("Edit as vector (ADR 0027)", () => {
   it("is offered on an SVG file or SVG data, not on another picture", () => {
@@ -79,6 +79,37 @@ describe("Edit as vector (ADR 0027)", () => {
       children: [{ height: 50, width: 50, x: 50, y: 25 }],
       height: 100,
       width: 100,
+    });
+  });
+
+  it("draws at another size with its strokes scaled to it, its parts' too", () => {
+    const line = {
+      height: 20,
+      id: "vector_1",
+      paths: [{ d: "M0 0L40 20" }],
+      stroke: "#111111",
+      strokeWidth: 4,
+      type: "vector",
+      viewBox: "0 0 40 20",
+      width: 40,
+    } as DesignNode;
+    expect(atSize(line, 20, 10)).toEqual({
+      ...line,
+      height: 10,
+      strokeWidth: 2,
+      width: 20,
+    });
+    const parts = {
+      children: [{ ...line, x: 40, y: 0 }],
+      height: 20,
+      id: "group_1",
+      type: "group",
+      width: 80,
+    } as DesignNode;
+    expect(atSize(parts, 40, 10)).toMatchObject({
+      children: [{ height: 10, strokeWidth: 2, width: 20, x: 20, y: 0 }],
+      height: 10,
+      width: 40,
     });
   });
 });
