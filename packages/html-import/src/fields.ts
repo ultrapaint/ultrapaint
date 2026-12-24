@@ -312,6 +312,9 @@ export const makeFields = (
       : numeric(values.of("fontWeight", String(weight)));
   };
 
+  /** A colour as the design system's token, where one holds it. */
+  const colorOf = (color: DeclaredValue) => String(values.of("color", color));
+
   /** A text's settings, each its own or the one it inherits, as the design system's tokens. */
   const text = (settings: ElementStyle) => {
     const size =
@@ -331,7 +334,7 @@ export const makeFields = (
       color:
         color === undefined || color === "currentColor"
           ? undefined
-          : String(values.of("color", color)),
+          : colorOf(color),
       font:
         fontFamily === undefined
           ? undefined
@@ -463,5 +466,15 @@ export const makeFields = (
     return width === null || height === null ? null : { height, width };
   };
 
-  return { box, drawnSize, heightOf, placedAt, position, roomOf, stack, text };
+  return {
+    box,
+    colorOf,
+    drawnSize,
+    heightOf,
+    placedAt,
+    position,
+    roomOf,
+    stack,
+    text,
+  };
 };

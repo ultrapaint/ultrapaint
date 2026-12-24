@@ -19,6 +19,14 @@ and `data:` images are left out and warned. A value is written as the design sys
 holds it (`tokensByValue`, a spacing as its step first), else as it is, and shows as off the system.
 Classes with a variant (`md:`, `hover:`) are warned, not carried.
 
+An inline SVG becomes vectors (`inline-svg.ts`, ADR 0027) as the page draws it: its size is its
+style's, else its own `width` and `height`, an axis left `auto` following the other, and it fills
+its room on both axes or neither (warned), since on one it would be stretched; its style's paint
+stands over its attributes; and `currentColor` is the colour of the text around it, written out,
+since that text's colour is on the text's layer alone. One that says no fill but has a class the
+rules do not read is filled with that colour too: an icon set colours its icons that way, and black
+would hide them on a dark page.
+
 JSX makes no layers (`isJsx`): its expressions and components would need rules of their own.
 
 ## What HTML names comes in as its system component

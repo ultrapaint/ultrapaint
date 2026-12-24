@@ -511,6 +511,28 @@ const rulesOf = (theme: Theme): Record<string, Rule> => {
       ? { background: arbitrary.css }
       : null;
   });
+  // A drawing's paint: its fill, and its stroke's colour or width.
+  add("fill", (value) => {
+    const fill = value === "none" ? value : colorOf(theme, "fill", value);
+    return fill === undefined ? null : { fill };
+  });
+  add("stroke", (value): Declared | null => {
+    if (value === undefined) {
+      return null;
+    }
+    if (STEP_RE.test(value)) {
+      return { strokeWidth: Number(value) };
+    }
+    const arbitrary = arbitraryOf(value);
+    if (
+      arbitrary !== undefined &&
+      (isLengthArbitrary(value) || NUMBER_RE.test(arbitrary.css))
+    ) {
+      return { strokeWidth: theme.fromCss(arbitrary.css) };
+    }
+    const stroke = value === "none" ? value : colorOf(theme, "stroke", value);
+    return stroke === undefined ? null : { stroke };
+  });
   add("border", (value): Declared | null => {
     if (value === undefined) {
       return { borderStyle: "solid", borderWidth: 1 };
