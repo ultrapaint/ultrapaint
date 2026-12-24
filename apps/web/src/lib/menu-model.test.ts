@@ -609,6 +609,12 @@ describe("the menu of a canvas in the list", () => {
     });
   });
 
+  it("deletes at once, with nothing asked first for its name to announce", () => {
+    expect(find(canvasListEntries(base), "delete")).toMatchObject({
+      label: "Delete canvas",
+    });
+  });
+
   it("moves only where there is room", () => {
     expect(
       find(canvasListEntries({ ...base, first: true }), {
