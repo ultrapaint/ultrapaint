@@ -116,6 +116,11 @@ export const pageName = (page: {
  * look that sent nothing, as the closing round is.
  */
 export interface SecondLook {
+  /**
+   * The designer answered a first look's findings, which may be none of those told here: on
+   * another part's pages (UP-249), or a check's, never shown to a review model (ADR 0020).
+   */
+  readonly answered?: boolean | undefined;
   readonly declined: readonly RoundFinding[];
   readonly open: readonly RoundFinding[];
 }
@@ -133,17 +138,21 @@ const listedFrom = (
     )
     .join("\n");
 
+/** The new majors a second look gives back: those what the designer changed caused (ADR 0020). */
+const CAUSED =
+  "any new major that what the designer just changed caused, on it or elsewhere: give that one also `causedBy`, the id of the changed element, as listed with its page. A major that was there before is let go.";
+
 /**
  * The second look (ADR 0020), told what is true of the first (UP-224): the findings the designer
  * fixed, to say which are not; those it declined with its reasons, to give one back only as a
- * blocker; and nothing new but a blocker. With neither, a first look found nothing to send, which
+ * blocker; and nothing new but a blocker, or a major a fix caused. With neither, a first look found nothing to send, which
  * holds for every model in the round, the first look's own included.
  */
-const secondLook = ({ declined, open }: SecondLook): string => {
+const secondLook = ({ answered, declined, open }: SecondLook): string => {
   const fixed =
     open.length > 0
       ? [
-          `The designer was sent these findings and has answered them:\n\n${listedFrom(open, 0)}\n\nFor each, decide whether the design fixes it now. Give back as findings only those not fixed, with their title as written above, and any new blocker.`,
+          `The designer was sent these findings and has answered them:\n\n${listedFrom(open, 0)}\n\nFor each, decide whether the design fixes it now. Give back as findings only those not fixed, with their title as written above, any new blocker, and ${CAUSED}`,
         ]
       : [];
   const declines =
@@ -154,16 +163,18 @@ const secondLook = ({ declined, open }: SecondLook): string => {
             open.length,
             (f) =>
               ` Declined${f.decidedBy === "person" ? " by the user" : ""}: ${f.declined ?? ""}`
-          )}\n\nGive back a declined one only as a blocker, with its title as written above and, in its \`problem\`, why the reason doesn't hold${open.length > 0 ? "." : ", and any new blocker."}`,
+          )}\n\nGive back a declined one only as a blocker, with its title as written above and, in its \`problem\`, why the reason doesn't hold${open.length > 0 ? "." : `. Give back any new blocker too, and ${CAUSED}`}`,
         ]
       : [];
   const told = [...fixed, ...declines];
+  const untold =
+    answered === true
+      ? `The designer has answered a first look's findings, none of them for you to check on these pages. Give back any new blocker, and ${CAUSED}`
+      : "A first look found nothing the designer had to fix. Give back only blockers.";
   return `## This is a second look
 
 ${
-  told.length > 0
-    ? told.join("\n\n")
-    : "A first look found nothing the designer had to fix. Give back only blockers."
+  told.length > 0 ? told.join("\n\n") : untold
 } Judge it as the skill's review says of a second look. \`signOff.done\` is true when you give back nothing.`;
 };
 

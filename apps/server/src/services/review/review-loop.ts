@@ -240,6 +240,11 @@ interface Part {
 
 /** A round under way: its item, who is in it, and what its reviewers gave so far. */
 interface RoundState {
+  /**
+   * On a second look, the ids of the elements the designer's answer changed, one of which a new
+   * major has to name (ADR 0020); empty on a first and in a closing round, which no fix precedes.
+   */
+  readonly changed: ReadonlySet<string>;
   readonly found: Found[];
   readonly id: string;
   /**
@@ -865,7 +870,9 @@ export class ReviewLoop extends Context.Service<
           const given = partsResult(
             looked,
             { key, name: entry.name },
-            state.open === undefined ? undefined : keptOnSecondLook(state.open)
+            state.open === undefined
+              ? undefined
+              : keptOnSecondLook(state.open, state.changed)
           );
           if (given !== undefined) {
             state.scores[key] = given.result;
@@ -1029,6 +1036,9 @@ export class ReviewLoop extends Context.Service<
         Effect.gen(function* () {
           const passed = yield* passedOverIn(review, who);
           const rules = yield* rulesNow;
+          // A second look after the designer's answer; a closing round has none before it.
+          const answered =
+            look !== undefined && look.open.length + look.declined.length > 0;
           // Each part is told the findings and fixes on its own pages (UP-249).
           const all = review.views.map((v) => v.file);
           const parts = partsOf(review.views).map((pages): Part => {
@@ -1039,6 +1049,7 @@ export class ReviewLoop extends Context.Service<
               pages,
               review.productChoices,
               look && {
+                answered,
                 declined: onPart(look.declined, files, all),
                 open: onPart(look.open, files, all),
               },
@@ -1047,6 +1058,13 @@ export class ReviewLoop extends Context.Service<
             return { characters: charactersOf(prompt), pages, prompt };
           });
           const state: RoundState = {
+            changed: new Set(
+              answered
+                ? review.views.flatMap((v) =>
+                    (v.touched ?? []).map((n) => n.id)
+                  )
+                : []
+            ),
             found: [],
             id: yield* pushRound(review, number, {
               reviewers: [...passed, ...(yield* Effect.forEach(who, looking))],

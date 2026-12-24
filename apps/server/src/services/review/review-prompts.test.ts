@@ -126,6 +126,23 @@ describe("what a second look is told of the first (UP-224)", () => {
     expect(said).not.toContain("found nothing");
   });
 
+  it("asks for a major what the designer changed caused, naming the element, and never when a first look sent nothing", () => {
+    const caused = "any new major that what the designer just changed caused";
+    for (const look of [
+      { declined: [], open: [roundFinding("Loud title")] },
+      { declined: [roundFinding("Uneven gap", "the grid")], open: [] },
+    ]) {
+      const said = secondLookBlock(look);
+      expect(said).toContain(caused);
+      expect(said).toContain("`causedBy`, the id of the changed element");
+    }
+    expect(secondLookBlock({ declined: [], open: [] })).not.toContain(caused);
+    // A part whose pages have none of the findings answered (UP-249) isn't a closing round.
+    const part = secondLookBlock({ answered: true, declined: [], open: [] });
+    expect(part).toContain(caused);
+    expect(part).not.toContain("found nothing");
+  });
+
   it("says when the user kept a decline, as the designer wrote it", () => {
     const said = secondLookBlock({
       declined: [
@@ -139,7 +156,9 @@ describe("what a second look is told of the first (UP-224)", () => {
     expect(said).toContain(
       "The designer was sent these findings and declined each, with its reason:\n\n1. **Loud title** (the groups): The gap is uneven. Declined by the user: they want it loud"
     );
-    expect(said).toContain("why the reason doesn't hold, and any new blocker.");
+    expect(said).toContain(
+      "why the reason doesn't hold. Give back any new blocker too, and"
+    );
   });
 });
 

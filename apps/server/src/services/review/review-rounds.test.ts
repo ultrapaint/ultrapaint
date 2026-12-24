@@ -15,6 +15,7 @@ import {
   FIXED_BEFORE_CAP,
   fixedBeforeOf,
   handsToAll,
+  keptOnSecondLook,
   mergeFound,
   onPart,
   type PageAnswer,
@@ -848,6 +849,34 @@ describe("a second look (ADR 0020)", () => {
       secondLookPages(pages, [], [sent("Uneven gap", { pages: undefined })])
     ).toEqual(pages);
     expect(secondLookPages(pages, [], [sent("Uneven gap")])).toEqual(pages);
+  });
+
+  it("keeps what isn't fixed, a blocker, and a major only when it names a changed element", () => {
+    const keep = keptOnSecondLook([{ title: "Uneven gap" }], new Set(["t_1"]));
+    const given = (
+      title: string,
+      severity: "blocker" | "major" | "minor",
+      causedBy?: string | null
+    ) => ({
+      category: "layout" as const,
+      causedBy,
+      fix: "",
+      problem: "",
+      rule: "",
+      severity,
+      title,
+      where: "",
+    });
+    expect(keep(given("uneven gap", "major"))).toBe(true);
+    expect(keep(given("No way back", "blocker"))).toBe(true);
+    expect(keep(given("Title cut off", "major", "t_1"))).toBe(true);
+    expect(keep(given("Title cut off", "major", 'text "Title" (t_1)'))).toBe(
+      true
+    );
+    expect(keep(given("Title cut off", "minor", "t_1"))).toBe(false);
+    expect(keep(given("Title cut off", "major"))).toBe(false);
+    expect(keep(given("Title cut off", "major", null))).toBe(false);
+    expect(keep(given("Title cut off", "major", "t_12"))).toBe(false);
   });
 });
 

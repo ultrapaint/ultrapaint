@@ -2239,6 +2239,49 @@ describe("what a round looks at (ADR 0020)", () => {
       yield* second.turn.end();
     }));
 
+  test("sends a new major the second look says a fix caused, naming the changed element, and lets go one that was there before (ADR 0020)", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ThreadFixture;
+      const { designer, threadId } = yield* approved({
+        [HOME]: pageOf({ t_1: "Title", t_2: "Body" }),
+      });
+      yield* designerWrites(threadId, designer, "A warmer title", {
+        [HOME]: pageOf({ t_1: "A warmer title", t_2: "Body" }),
+      });
+      const first = yield* nextReviewer;
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      // The fix ends after the round it answers started, as it does by the clock.
+      yield* TestClock.adjust("1 second");
+      const fixing = yield* designer.nextTurn;
+      yield* designer.host.writeTextFile({
+        content: pageOf({ t_1: "An even title", t_2: "Body" }),
+        path: path.join(repo, HOME),
+        sessionId: fixing.sessionId,
+      });
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      assert.include(
+        second.turn.texts.join("\n"),
+        '- changed text "An even title" (t_1)'
+      );
+      yield* second.turn.say(
+        answer(
+          [
+            { ...finding("Title cut off"), causedBy: "t_1" },
+            { ...finding("Body too faint"), causedBy: "t_2" },
+            finding("No way back"),
+          ],
+          false
+        )
+      );
+      yield* second.turn.end();
+      const asked = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(asked, "Title cut off");
+      assert.notInclude(asked, "Body too faint");
+      assert.notInclude(asked, "No way back");
+    }));
+
   test("gives a second look only the pages with a finding it checks, of the three the fix changed (UP-223)", () =>
     Effect.gen(function* () {
       const PRICING = "designs/pricing.page.json";
@@ -2390,7 +2433,8 @@ describe("a review in parts (UP-249)", () => {
   /** A design thread, its review settings `review`, whose first turn wrote `files`. */
   const designedPages = Effect.fnUntraced(function* (
     files: readonly string[],
-    review: ReviewSettings
+    review: ReviewSettings,
+    padding = 16
   ) {
     const threads = yield* ThreadSessions;
     const agents = yield* ScriptedAgents;
@@ -2403,7 +2447,7 @@ describe("a review in parts (UP-249)", () => {
     const turn = yield* designer.nextTurn;
     for (const [i, file] of files.entries()) {
       yield* designer.host.writeTextFile({
-        content: `{ "version": 1, "root": { "id": "c_${i}", "type": "page", "padding": 16, "children": [] } }\n`,
+        content: `{ "version": 1, "root": { "id": "c_${i}", "type": "page", "padding": ${padding}, "children": [] } }\n`,
         path: path.join(repo, file),
         sessionId: turn.sessionId,
       });
@@ -2507,6 +2551,66 @@ describe("a review in parts (UP-249)", () => {
           ],
         ]
       );
+    }));
+
+  test("asks a part with only the checks' findings on its pages for a major their fix caused, telling it none of them (ADR 0020)", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ThreadFixture;
+      const { designer } = yield* designedPages(SEVEN, ONE_MODEL, 13);
+      const parts = [SEVEN.slice(0, 5), SEVEN.slice(5)];
+      for (const pages of parts) {
+        const { turn } = yield* nextReviewer;
+        yield* turn.say(
+          pagesAnswer(
+            pages.map((page) => ({
+              done: page !== SEVEN[0],
+              findings: page === SEVEN[0] ? [finding("Uneven gap")] : [],
+              page,
+            }))
+          )
+        );
+        yield* turn.end();
+      }
+      const fixing = yield* designer.nextTurn;
+      assert.include(fixing.texts.join("\n"), "Hand-set spacing 13px");
+      yield* TestClock.adjust("1 second");
+      for (const [i, file] of SEVEN.entries()) {
+        yield* designer.host.writeTextFile({
+          content: `{ "version": 1, "root": { "id": "c_${i}", "type": "page", "padding": 16, "children": [] } }\n`,
+          path: path.join(repo, file),
+          sessionId: fixing.sessionId,
+        });
+      }
+      yield* fixing.end();
+      const again = yield* nextReviewer;
+      assert.include(again.turn.texts.join("\n"), "1. **Uneven gap**");
+      yield* again.turn.say(
+        pagesAnswer(
+          (parts[0] ?? []).map((page) => ({ done: true, findings: [], page }))
+        )
+      );
+      yield* again.turn.end();
+      const last = yield* nextReviewer;
+      const told = last.turn.texts.join("\n");
+      assert.deepStrictEqual(pagesShown(told), parts[1]);
+      assert.notInclude(told, "Hand-set spacing");
+      assert.notInclude(told, "Uneven gap");
+      assert.include(told, "any new major that what the designer just changed");
+      yield* last.turn.say(
+        pagesAnswer(
+          (parts[1] ?? []).map((page) => ({
+            done: page !== SEVEN[6],
+            findings:
+              page === SEVEN[6]
+                ? [{ ...finding("Title cut off"), causedBy: "c_6" }]
+                : [],
+            page,
+          }))
+        )
+      );
+      yield* last.turn.end();
+      const asked = (yield* designer.nextTurn).texts.join("\n");
+      assert.include(asked, "Title cut off");
     }));
 
   test("gives five pages to a model as one prompt", () =>
