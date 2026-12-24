@@ -469,6 +469,15 @@ const wentTo = (url: UrlRead) => {
 
 /** The steps back asked of the browser that it has not made yet: it makes each one later. */
 let stepsAsked = 0;
+/** When the last of them was asked. */
+let askedAt = 0;
+/**
+ * How long a step asked is waited for, in ms. The browser makes one within a few, or never: Chrome
+ * drops a back asked in the same instant as a forward.
+ */
+const STEP_WAIT = 1000;
+const stepsAwaited = () =>
+  performance.now() - askedAt < STEP_WAIT ? stepsAsked : 0;
 /** The steps behind the entry the browser was at when it last changed. */
 let stepsShown = 0;
 
@@ -484,7 +493,7 @@ const settleSteps = () => {
 };
 
 /** Whether the presentation has a route it showed before to go back to (ADR 0012). */
-export const canGoBack = (): boolean => stepsBehind() > stepsAsked;
+export const canGoBack = (): boolean => stepsBehind() > stepsAwaited();
 
 /**
  * Whether the route shown has one before it, followed by a component. Unlike `canGoBack` it leaves
@@ -499,7 +508,8 @@ export const useCanGoBack = (): boolean =>
  */
 export const goBack = () => {
   if (canGoBack()) {
-    stepsAsked += 1;
+    stepsAsked = stepsAwaited() + 1;
+    askedAt = performance.now();
     window.history.back();
   }
 };
