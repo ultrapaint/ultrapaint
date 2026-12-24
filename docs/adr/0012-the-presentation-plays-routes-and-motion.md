@@ -23,7 +23,9 @@ one may be another page than the editor. There the bar's Back is disabled, in it
 `back` link leads nowhere. A Back that closed the presentation on its first route was rejected: one
 button would do two things. How many steps there are is kept in the history itself, each entry the
 presentation puts there saying one more than the entry behind it, so a reload and the browser's own
-back and forward find it; the history's length counts other pages too, and cannot say it.
+back and forward find it; the history's length counts other pages too, and cannot say it. Closed and
+played again on the same route, the presentation goes on from there; another place reached on the
+canvas in between is the first one of the next Play.
 
 ## A link is made in a field or on the canvas
 

@@ -456,16 +456,21 @@ describe("goBack in the presentation (ADR 0012)", () => {
     goTo({ route: "/" }, { push: false });
   });
 
-  /** A browser that goes back later, not as it is asked: calling the answer makes it go. */
+  /**
+   * A browser that goes back and forward later, not as it is asked: calling the answer makes it
+   * go, `steps` of the times asked, or all.
+   */
   const slowBrowser = () => {
-    const { back } = window.history;
     const asked: (() => void)[] = [];
-    const spy = vi
-      .spyOn(window.history, "back")
-      .mockImplementation(() => asked.push(back));
-    onTestFinished(() => spy.mockRestore());
-    return () => {
-      for (const go of asked.splice(0)) {
+    for (const way of ["back", "forward"] as const) {
+      const go = window.history[way];
+      const spy = vi
+        .spyOn(window.history, way)
+        .mockImplementation(() => asked.push(go));
+      onTestFinished(() => spy.mockRestore());
+    }
+    return (steps = asked.length) => {
+      for (const go of asked.splice(0, steps)) {
         go();
       }
     };
@@ -499,6 +504,21 @@ describe("goBack in the presentation (ADR 0012)", () => {
     expect(fakeBrowser.history().at).toBe(1);
   });
 
+  it("stops at the first route shown when a Forward asked before is made in between", () => {
+    goTo({ route: "/pricing" });
+    goTo({ route: "/" });
+    window.history.back();
+    const browserGoes = slowBrowser();
+    window.history.forward();
+    goBack();
+    // Forward is made: a step more to go back, of which one is asked already.
+    browserGoes(1);
+    goBack();
+    goBack();
+    browserGoes();
+    expect(fakeBrowser.history().at).toBe(1);
+  });
+
   it("goes back again from a route followed after a step the browser made late", () => {
     goTo({ route: "/pricing" });
     const browserGoes = slowBrowser();
@@ -507,6 +527,33 @@ describe("goBack in the presentation (ADR 0012)", () => {
     goTo({ route: "/pricing" });
     goBack();
     browserGoes();
+    expect(at().route).toBe("/");
+  });
+
+  it("knows how far back it can go in an editor loaded again", async () => {
+    goTo({ route: "/pricing" });
+    vi.resetModules();
+    const loaded = await import("./location.ts");
+    onTestFinished(loaded.followHistory());
+    expect(loaded.canGoBack()).toBe(true);
+  });
+
+  it("starts over at a page worked in on the canvas, though it adds no entry", async () => {
+    await goTo({ canvas: "main" });
+    goTo({ route: "/pricing" });
+    expect(canGoBack()).toBe(true);
+    useEditor.getState().setWorkspace("design");
+    select({ frame: draft.id, nodeId: "x" });
+    expect(at().activePage).toBe(draft.id);
+    useEditor.getState().setWorkspace("presentation");
+    expect(canGoBack()).toBe(false);
+  });
+
+  it("still goes back once closed and played again on the same route", () => {
+    goTo({ route: "/pricing" });
+    useEditor.getState().setWorkspace("design");
+    useEditor.getState().setWorkspace("presentation");
+    goBack();
     expect(at().route).toBe("/");
   });
 });

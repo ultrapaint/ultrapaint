@@ -102,13 +102,14 @@ export const onEntryChange = (listener: () => void) => {
 
 /**
  * Applies `update` to the current query and writes it back without the parameters that are
- * empty or at their default: an editor on its home route reads as a bare URL. An entry pushed is
- * `steps` from where the presentation can go back to; one written in place keeps its own.
+ * empty or at their default: an editor on its home route reads as a bare URL. An entry pushed, or
+ * written in place with another query, is `steps` from where the presentation can go back to; without
+ * `steps` one pushed is none, and one written in place keeps its own.
  */
 const writeQuery = (
   update: (params: URLSearchParams) => void,
   push: boolean,
-  steps = 0
+  steps?: number
 ) => {
   const params = new URLSearchParams(window.location.search);
   update(params);
@@ -119,10 +120,13 @@ const writeQuery = (
   }
   const query = params.toString();
   const url = `${window.location.pathname}${query ? `?${query}` : ""}`;
-  if (push && url !== `${window.location.pathname}${window.location.search}`) {
-    window.history.pushState(steps > 0 ? { steps } : null, "", url);
+  const moved = url !== `${window.location.pathname}${window.location.search}`;
+  const state = steps ? { steps } : null;
+  if (push && moved) {
+    window.history.pushState(state, "", url);
   } else {
-    window.history.replaceState(window.history.state, "", url);
+    const kept = steps === undefined || !moved;
+    window.history.replaceState(kept ? window.history.state : state, "", url);
   }
   for (const listener of entryListeners) {
     listener();
@@ -209,11 +213,20 @@ export const writeBoard = (
 export const writeMode = (mode: string) =>
   writeQuery((params) => params.set("mode", mode), false);
 
+/** The steps behind the entry a navigation writes (`writeQuery`); undefined to keep the entry's. */
+const stepsOf = (push: boolean, presenting: boolean): number | undefined => {
+  if (!presenting) {
+    return 0;
+  }
+  return push ? stepsBehind() + 1 : undefined;
+};
+
 /**
  * `push` for a navigation the user made (a link, a route in the panel), `replace` for state
  * the editor is only catching up with, so back does not walk through it. The board view open in
  * the canvas's place, or none, is written with it: one entry for a navigation that leaves one.
- * One made in the presentation (`presenting`) is a step its Back walks.
+ * One made in the presentation (`presenting`) is a step its Back walks; elsewhere, going to another
+ * place starts its steps over, the place being the first the next Play shows.
  */
 export const writeUrl = (
   state: UrlState,
@@ -232,7 +245,7 @@ export const writeUrl = (
       params.set("item", board?.item ?? "");
     },
     push,
-    presenting ? stepsBehind() + 1 : 0
+    stepsOf(push, presenting)
   );
 
 export const onUrlChange = (listener: (state: UrlRead) => void) => {
