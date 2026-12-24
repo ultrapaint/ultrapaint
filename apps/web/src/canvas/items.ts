@@ -7,6 +7,7 @@
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { importSvg } from "@ultrapaint/design-document/svg-import";
+import { atSize } from "../lib/edit-as-vector.ts";
 import { insertNodesAt } from "../lib/node-actions.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { api } from "../state/connection.ts";
@@ -67,11 +68,7 @@ const vectorOf = async (file: File): Promise<DesignNode | null> => {
   const scale = width > MAX_IMAGE_WIDTH ? MAX_IMAGE_WIDTH / width : 1;
   return scale === 1
     ? node
-    : {
-        ...node,
-        height: Math.round(height * scale),
-        width: MAX_IMAGE_WIDTH,
-      };
+    : atSize(node, MAX_IMAGE_WIDTH, Math.round(height * scale));
 };
 
 /** Files a drop or a paste carries that the canvas shows as images. */

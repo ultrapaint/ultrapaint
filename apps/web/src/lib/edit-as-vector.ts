@@ -5,7 +5,10 @@
  */
 import type { DesignNode, ImageNode } from "@ultrapaint/contracts/document";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
-import { importSvg } from "@ultrapaint/design-document/svg-import";
+import {
+  importSvg,
+  scaleStrokes,
+} from "@ultrapaint/design-document/svg-import";
 import { idsOf } from "@ultrapaint/design-document/tree";
 import {
   viewBoxOf,
@@ -76,7 +79,8 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The drawing scaled to fit a box of this size and centred in it, as an SVG image draws: a vector
- * by its view box grown to the box's proportions, a group by its shapes moved and scaled.
+ * by its view box grown to the box's proportions, a group by its shapes moved and scaled, its
+ * strokes with it.
  */
 const fitted = (
   imported: DesignNode,
@@ -94,14 +98,14 @@ const fitted = (
     const grownW = (box.width * width) / (w * s);
     const grownH = (box.height * height) / (h * s);
     return {
-      ...imported,
+      ...scaleStrokes(imported, s),
       viewBox: writeViewBox({
         height: grownH,
         width: grownW,
         x: box.x - (grownW - box.width) / 2,
         y: box.y - (grownH - box.height) / 2,
       }),
-    };
+    } as DesignNode;
   }
   if (imported.type !== "group") {
     return imported;
@@ -112,7 +116,7 @@ const fitted = (
   return {
     ...imported,
     children: imported.children.map((child) => ({
-      ...child,
+      ...scaleStrokes(child, s),
       height: scaled(child.height),
       width: scaled(child.width),
       x: round(dx + (typeof child.x === "number" ? child.x : 0) * s),
@@ -120,6 +124,14 @@ const fitted = (
     })) as DesignNode[],
   };
 };
+
+/** The drawing at this size, everything in it scaled to it. */
+export const atSize = (
+  imported: DesignNode,
+  width: number,
+  height: number
+): DesignNode =>
+  ({ ...fitted(imported, width, height), height, width }) as DesignNode;
 
 /**
  * The node `imported` drawn in an image's place: the image's box and look, the drawing fitted
