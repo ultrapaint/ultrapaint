@@ -102,7 +102,8 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | A page's states, and its link to code | The page's **⋯** → **Draw a state**, **Copy page to canvas**, **Mark implemented…** | | **Not driven**: only the menu was opened |
 | Review of a chat, queued messages, and asking an agent from the canvas | A chat; a selected node | | **Not driven**: each needs an agent that does the work |
 | Edit motion in the Stage | **Animations** → an animation | | **Not driven**: only opening the Stage was |
-| Drag on the canvas: move, resize, place a component | A node or a component's row | | **Not driven**: the walk used clicks and keys only |
+| Resize a page by a corner | The pointer over a page → drag a corner's handle | The page's size follows the pointer, and an undo gives the old one back | |
+| Drag on the canvas: move a node, place a component | A node or a component's row | | **Not driven**: the walk used clicks and keys only |
 
 ## Rules
 

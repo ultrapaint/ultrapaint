@@ -78,14 +78,50 @@ export const useExactInv = (ref: RefObject<HTMLElement | null>) => {
   }, [ref]);
 };
 
-/** How long after the view last moved it counts as resting. */
+/** How long after the view last moved the layer is drawn sharp. */
 const SETTLE_MS = 200;
 
-/** How far past the zoom it was drawn at a moving layer is zoomed in before it is drawn again. */
-const SHARPEN_AT = 1.5;
+/**
+ * Calls `rested` once the view has not `moved` for `ms`, and not before the browser has drawn its
+ * last move: where that takes longer than `ms`, the hand's next move is waiting behind it, and is
+ * heard before a timer set from the frame that follows.
+ */
+const restAfter = (ms: number, rested: () => void) => {
+  let nextFrame: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    if (nextFrame !== undefined) {
+      cancelAnimationFrame(nextFrame);
+    }
+  };
+  return {
+    moved: () => {
+      stop();
+      const at = performance.now();
+      nextFrame = requestAnimationFrame(() => {
+        timer = setTimeout(rested, at + ms - performance.now());
+      });
+    },
+    stop,
+  };
+};
 
-/** How far the zoom drifts while the view moves before `--inv` follows it (15%, in log scale). */
-const INV_DRIFT = Math.log(1.15);
+/**
+ * With more frames than this on screen, the layer is drawn again and `--inv` written less often
+ * while the view moves: with 300, doing so took longer than the time to the next, and the canvas
+ * fell behind the hand.
+ */
+const MANY_FRAMES = 100;
+
+const hasMany = (view: View) =>
+  framesNear(allFrames(), shownFrom(view), 0).size > MANY_FRAMES;
+
+/** How far past the zoom it was drawn at the moving layer is zoomed in before it is drawn again. */
+const SHARPEN_AT = { few: 1.5, many: 3 };
+
+/** How far the zoom of a moving view drifts, in or out, before `--inv` follows it (in log scale). */
+const INV_DRIFT = { few: Math.log(1.15), many: Math.log(2) };
 
 const GRID_STYLES = [
   "backgroundImage",
@@ -163,10 +199,12 @@ const foundInPage = (pane: HTMLElement, redrawn: () => void) => {
 /**
  * Keeps the layer of frames at the view, and the grid with it when it is shown, until the answer
  * is called. While the view moves the layer is promoted (`will-change`), so a pan or a zoom moves
- * what is already drawn rather than drawing it again each frame; zoomed in half as far again as it
- * was drawn at, it is drawn again, so it does not blur, and once the view rests the promotion goes
- * and the browser draws the layer sharp at its zoom. What keeps its size on screen (`--inv`)
- * follows the zoom a few times a gesture, and exactly at rest.
+ * what is already drawn rather than drawing it again each frame; zoomed in far past what it was
+ * drawn at, it is drawn again, so it does not blur, and once the view rests the promotion goes and
+ * the browser draws the layer sharp at its zoom. What keeps its size on screen (`--inv`) follows the
+ * zoom a few times a gesture, and exactly at rest. How often is by how many frames are on
+ * screen (`MANY_FRAMES`); with many, the layer is marked `data-zooming-many` until the zoom rests, for what
+ * can do without being there meanwhile.
  */
 const follow = (
   {
@@ -182,13 +220,19 @@ const follow = (
   },
   background: Background | null
 ): (() => void) => {
-  let settle: ReturnType<typeof setTimeout> | undefined;
   let drawnZoom: number | null = null;
   let moving = false;
+  // Whether many frames were on screen since the view last rested. Zoomed in to a few of them, a
+  // redraw draws those few, but a write of `--inv` still styles what is around every frame.
+  let manySinceRest = false;
   // How far the pane is scrolled, while the browser may find a text in it (`foundInPage`).
   let scrolled = { x: 0, y: 0 };
   const draw = (view: View) => {
     const { x, y, zoom } = view;
+    manySinceRest ||= moving && hasMany(view);
+    if (manySinceRest && zoom !== drawnZoom) {
+      layerEl.dataset.zoomingMany = "";
+    }
     layerEl.style.transform = `translate(${x + scrolled.x}px, ${y + scrolled.y}px) scale(${zoom})`;
     // Every element of the layer is styled again when `--inv` changes: while the view moves it
     // follows the zoom only once it has drifted, a few times a gesture rather than every frame.
@@ -196,7 +240,8 @@ const follow = (
       zoom !== drawnZoom &&
       (!moving ||
         drawnZoom === null ||
-        Math.abs(Math.log(zoom / drawnZoom)) > INV_DRIFT)
+        Math.abs(Math.log(zoom / drawnZoom)) >
+          INV_DRIFT[manySinceRest ? "many" : "few"])
     ) {
       drawnZoom = zoom;
       layerEl.style.setProperty("--inv", String(1 / zoom));
@@ -215,13 +260,25 @@ const follow = (
   });
   // The zoom the promoted layer was drawn at: zoomed in far past it, the layer is drawn again.
   let rasterZoom: number | null = null;
+  const rest = () => {
+    moving = false;
+    manySinceRest = false;
+    rasterZoom = null;
+    delete layerEl.dataset.zoomingMany;
+    draw(useEditor.getState().view);
+    layerEl.style.willChange = "";
+  };
+  const resting = restAfter(SETTLE_MS, rest);
   const off = useEditor.subscribe((s, prev) => {
     if (s.view === prev.view) {
       return;
     }
     moving = true;
     draw(s.view);
-    if (rasterZoom === null || s.view.zoom > rasterZoom * SHARPEN_AT) {
+    if (
+      rasterZoom === null ||
+      s.view.zoom > rasterZoom * SHARPEN_AT[hasMany(s.view) ? "many" : "few"]
+    ) {
       layerEl.style.willChange = "";
       rasterZoom = s.view.zoom;
       requestAnimationFrame(() => {
@@ -230,18 +287,15 @@ const follow = (
         }
       });
     }
-    clearTimeout(settle);
-    settle = setTimeout(() => {
-      moving = false;
-      rasterZoom = null;
-      draw(useEditor.getState().view);
-      layerEl.style.willChange = "";
-    }, SETTLE_MS);
+    resting.moved();
   });
   return () => {
     off();
     stopFinding();
-    clearTimeout(settle);
+    resting.stop();
+    // A promotion still waiting for its frame would outlast the gesture.
+    moving = false;
+    delete layerEl.dataset.zoomingMany;
     layerEl.style.willChange = "";
     paint(canvasEl);
     if (pixelsEl) {
@@ -493,20 +547,19 @@ const movesFrames = (s: EditorState, prev: EditorState) =>
 
 /**
  * Whether a zoom goes on: `zoomed` says one did, and `rested` is called once none has for
- * `ZOOM_REST_MS`. `stop` lets go of the wait.
+ * `ZOOM_REST_MS` (`restAfter`). `stop` lets go of the wait.
  */
 const zoomRest = (rested: () => void) => {
   let zooming = false;
-  let rest: ReturnType<typeof setTimeout> | undefined;
+  const rest = restAfter(ZOOM_REST_MS, () => {
+    zooming = false;
+    rested();
+  });
   return {
-    stop: () => clearTimeout(rest),
+    stop: rest.stop,
     zoomed: () => {
       zooming = true;
-      clearTimeout(rest);
-      rest = setTimeout(() => {
-        zooming = false;
-        rested();
-      }, ZOOM_REST_MS);
+      rest.moved();
     },
     zooming: () => zooming,
   };

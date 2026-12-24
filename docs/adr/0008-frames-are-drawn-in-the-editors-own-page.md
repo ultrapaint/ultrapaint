@@ -62,7 +62,33 @@ screen reads the zoom from `--inv`, pinned above each host so a zoom does not re
 whose `:host` rules carry every token; what computes with the zoom subscribes to it alone
 (`useInv`). The canvas renders again only when the set of frames near the screen changes. The cost:
 a parked frame holds its memory. `pnpm bench:canvas` measures all of it against a running
-`pnpm dev`.
+`pnpm dev`, and a zoom and an undo with hundreds of pages on screen on a built editor too.
+
+### A zoom follows the hand first, and is exact at rest
+
+While a zoom goes on, the layer follows it in steps: drawn again zoomed in to 1.5 times what it was
+drawn at, `--inv` written again 15% from what it was written for, in or out. With more than 100
+frames on screen (`MANY_FRAMES`) the steps are 3 times and twice: with 300, a step took longer than
+the time to the next, and the canvas fell behind the hand. The cost: with that many on screen, while
+the view moves, frames are up to three times enlarged, and titles, a selected page's handles and
+the comments' pins up to twice or half their size. Zoomed in until few are left on
+screen, what is drawn is sharpened at 1.5 times again; `--inv` stays at twice until the view rests,
+for a write of it styles what is around every frame of the canvas, on screen or not. What must not
+change size at all keeps an exact `--inv` of its own (ADR 0024).
+
+At rest everything is sharp and exact. The view rests 200 ms after its last move, and never before
+the browser has drawn that move (`restAfter`): where a frame takes longer than that, the hand's next
+move is waiting behind it, and a rest there would have the whole canvas drawn sharp in the middle of
+a gesture.
+
+Every frame pays for what is around it, seen or not. At each step of a zoom the browser goes over
+every element with a transform of its own, so a corner's handle is scaled only while it is drawn,
+and until then is an unseen area of the same size and place, which is taken out while a zoom of more
+than 100 frames goes on (`data-zooming-many`), but on the page under the pointer, and is back once it
+rests. Nor is anything that changes as a
+person edits a custom property above the frames: all of them inherit it, and a write to it styles
+every node of every page again. So how far the side columns cover the canvas is a context
+(`Covers`), read by the one thing that needs it.
 
 ## The canvas's ground is a layer of its own, and its frames are still while they are pictures
 
