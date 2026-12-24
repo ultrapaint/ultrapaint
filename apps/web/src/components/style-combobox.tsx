@@ -148,20 +148,27 @@ export const matches = (o: StyleOption, q: string) =>
     .toLowerCase()
     .includes(q);
 
-/** The muted text after an option's label: its description, then its value when that says more. */
-export const hintsOf = (o: StyleOption): string[] => [
+/**
+ * The muted text after an option's label: its description, then its value when that says more,
+ * which it never does where the field writes its values itself (`textOf`).
+ */
+export const hintsOf = (o: StyleOption, written = false): string[] => [
   ...(o.description ? [o.description] : []),
-  ...(o.internal || o.description === o.value ? [] : [o.value]),
+  ...(o.internal || written || o.description === o.value ? [] : [o.value]),
 ];
 
 /**
- * The list for a query: the options it finds, and the value it types, when it can be one,
- * first. An internal value typed is neither an option found nor a value of its own.
+ * The list for a query: the options it finds, and the value it types, when it can be one: first
+ * when it is an option, else last. A field that writes its values itself (`textOf`) offers no
+ * tokens, only a few of its numbers, so there the number typed is always first: `5` is 5%, not the
+ * 75% its digit is found in. An internal value typed is neither an option found nor a value of its
+ * own.
  */
 export const itemsFor = (
   options: readonly StyleOption[],
   query: string,
-  custom?: (query: string) => string | null
+  custom?: (query: string) => string | null,
+  textOf?: (value: string) => string
 ): Item[] => {
   const typed = query.trim();
   const q = typed.toLowerCase();
@@ -171,8 +178,11 @@ export const itemsFor = (
     return found;
   }
   const known = options.find((o) => o.value === value);
-  return known
-    ? [known, ...found.filter((o) => o !== known)]
+  if (known) {
+    return [known, ...found.filter((o) => o !== known)];
+  }
+  return textOf
+    ? [{ custom: true, label: textOf(value), value }, ...found]
     : [...found, { custom: true, label: typed, value }];
 };
 
@@ -217,6 +227,11 @@ interface StyleComboboxProps {
   options: readonly StyleOption[];
   /** Whether a value is outside the design system, marked so; none is when it is left out. */
   outside?: (value: string) => boolean;
+  /**
+   * How the field writes a value, where it is not shown as it is saved (`40%` for `0.4`): what is
+   * typed is then offered so, and no option shows the value it saves beside its label.
+   */
+  textOf?: ((value: string) => string) | undefined;
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
 }
@@ -226,8 +241,9 @@ type Activation = "focus" | "open";
 
 /**
  * Searchable field over the values a style can take. The list is the design system's options;
- * when the query matches none of them, `custom` turns it into a value offered last, and marked
- * when it is `outside` the design system, so the defined values stay the easy path.
+ * when the query is none of them, `custom` turns it into a value offered last (`itemsFor` says
+ * when first), and marked when it is `outside` the design system, so the defined values stay the
+ * easy path.
  *
  * It is drawn as a plain field that looks the same until it is focused or clicked: the inspector
  * shows thirty of them and is drawn again for each selection, and a combobox is costly to set up
@@ -340,6 +356,7 @@ const ActiveCombobox = ({
   onPreview,
   options,
   outside,
+  textOf,
   title,
 }: StyleComboboxProps & { activated: Activation }) => {
   const [open, setOpen] = useState(activated === "open");
@@ -362,7 +379,7 @@ const ActiveCombobox = ({
   const swatches = query.trim() === "" ? swatchGridOf(ways, options) : null;
   const items = swatches
     ? swatches.flatMap((row) => row.cells)
-    : [...ways, ...itemsFor(options, query, custom)];
+    : [...ways, ...itemsFor(options, query, custom, textOf)];
   // The list goes by keys: Use nearest and its token's swatch share a value.
   const itemOf = (key: string | null) =>
     items.find((item) => keyOf(item) === key) ?? null;
@@ -493,12 +510,22 @@ const ActiveCombobox = ({
                   </Fragment>
                 ) : (
                   row.cells.map((item) => (
-                    <ListItem item={item} key={keyOf(item)} outside={outside} />
+                    <ListItem
+                      item={item}
+                      key={keyOf(item)}
+                      outside={outside}
+                      written={textOf !== undefined}
+                    />
                   ))
                 )
               )
             : items.map((item) => (
-                <ListItem item={item} key={keyOf(item)} outside={outside} />
+                <ListItem
+                  item={item}
+                  key={keyOf(item)}
+                  outside={outside}
+                  written={textOf !== undefined}
+                />
               ))}
         </ComboboxList>
       </ComboboxContent>
@@ -508,14 +535,15 @@ const ActiveCombobox = ({
 
 const keyOf = (item: Item) => (item.way ? `way:${item.way}` : item.value);
 
-/** One row of the list: an option, a way onto the system, or the value typed. */
-const ListItem = ({
-  item,
-  outside,
-}: {
+interface ItemRowProps {
   item: Item;
   outside: ((value: string) => boolean) | undefined;
-}) => (
+  /** Whether the field writes its values itself, so that a label says all there is to say. */
+  written: boolean;
+}
+
+/** One row of the list: an option, a way onto the system, or the value typed. */
+const ListItem = ({ item, outside, written }: ItemRowProps) => (
   <ComboboxItem
     className={cn(
       "pr-7",
@@ -525,7 +553,7 @@ const ListItem = ({
     label={item.label}
     value={keyOf(item)}
   >
-    <ItemRow item={item} outside={outside} />
+    <ItemRow item={item} outside={outside} written={written} />
   </ComboboxItem>
 );
 
@@ -681,12 +709,12 @@ const SwatchReadout = ({ swatch }: { swatch: StyleOption | null }) => (
   </div>
 );
 
-const Option = ({ item }: { item: StyleOption }) => (
+const Option = ({ item, written }: { item: Item; written: boolean }) => (
   <>
     {item.preview}
     <span className="truncate">{item.label}</span>
     <span className="ml-auto flex items-center gap-1.5 pl-3 font-body-small text-muted-foreground">
-      {hintsOf(item).map((hint) => (
+      {hintsOf(item, written).map((hint) => (
         <span key={hint}>{hint}</span>
       ))}
     </span>
@@ -694,13 +722,7 @@ const Option = ({ item }: { item: StyleOption }) => (
 );
 
 /** One item of the list as it is drawn: a way onto the system, a value typed, or an option. */
-const ItemRow = ({
-  item,
-  outside,
-}: {
-  item: Item;
-  outside: ((value: string) => boolean) | undefined;
-}) => {
+const ItemRow = ({ item, outside, written }: ItemRowProps) => {
   if (item.way) {
     return <WayItem item={item} />;
   }
@@ -709,7 +731,7 @@ const ItemRow = ({
       <ArbitraryItem arbitrary={outside?.(item.value) ?? false} item={item} />
     );
   }
-  return <Option item={item} />;
+  return <Option item={item} written={written} />;
 };
 
 const WayItem = ({ item }: { item: Item }) => (
@@ -737,7 +759,7 @@ const ArbitraryItem = ({
       {arbitrary ? "Use arbitrary" : "Use"}
     </span>
     <span className="ml-auto pl-3 font-body-small text-muted-foreground">
-      {item.value}
+      {item.label}
     </span>
   </>
 );

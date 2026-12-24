@@ -53,16 +53,18 @@ import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import type { StyleOption } from "../components/style-combobox.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
-import { displayOf, ValueField } from "../components/value-field.tsx";
+import { ValueField } from "../components/value-field.tsx";
 import { takeOverLook } from "../lib/component-actions.ts";
 import type { ColorRole } from "../lib/new-token.ts";
 import { nodesOf } from "../lib/node-actions.ts";
+import { OPACITY_OPTIONS, OPACITY_WRITING } from "../lib/opacity.ts";
 import {
   type FieldTokenKind,
   Swatch,
   useColorOf,
   useTokenOptions,
 } from "../lib/token-options.tsx";
+import { displayOf, type ValueWriting } from "../lib/value-writing.ts";
 import {
   pageSelectionLeft,
   pickOf,
@@ -76,7 +78,6 @@ import { commitStyle, draftStyle } from "../state/look.ts";
 import { Notes } from "./component-notes.tsx";
 import { UsageSection } from "./component-usage.tsx";
 import { ComponentUsedIn } from "./component-used-in.tsx";
-import { OPACITY_OPTIONS, opacityOf } from "./inspector-appearance.tsx";
 import { Row, Section } from "./inspector-fields.tsx";
 import { LookMembers } from "./look-members.tsx";
 
@@ -88,8 +89,13 @@ const partsOf = (name: string) =>
   })) ?? [{ label: "The component", name: ROOT_SLOT }];
 
 /** What a field left empty shows: the value it takes, and where from. */
-const inheritedText = (inherited: Inherited | undefined) =>
-  inherited ? `${String(inherited.value)} (${inherited.from})` : "Not set";
+const inheritedText = (
+  inherited: Inherited | undefined,
+  writing?: ValueWriting
+) =>
+  inherited
+    ? `${(writing?.text ?? String)(inherited.value)} (${inherited.from})`
+    : "Not set";
 
 /**
  * A system component's colour variables as a colour field offers them (ADR 0013): each named as
@@ -170,10 +176,11 @@ const Field = ({
   const color = useColorOf(
     throughVariables(value ?? inherited?.value, variables)
   );
+  const writing = kind === "opacity" ? OPACITY_WRITING : undefined;
   const inheritedLabel =
     inherited &&
     (options.find((o) => o.value === inherited.value)?.label ??
-      displayOf(inherited.value));
+      (writing?.text ?? displayOf)(inherited.value));
   let leading: React.ReactNode;
   if (kind === "color") {
     leading = <Swatch color={color} />;
@@ -192,6 +199,7 @@ const Field = ({
       {...(kind !== "opacity" && kind !== "order" && { kind })}
       {...(colors && { colors })}
       {...(leading !== undefined && { leading })}
+      {...(writing && { writing })}
       {...(inherited && !half && { hint: `from ${inherited.from}` })}
       className="min-w-0 flex-1"
       name={label}
@@ -201,7 +209,7 @@ const Field = ({
       placeholder={inheritedLabel ?? "Not set"}
       title={
         inherited && value === undefined
-          ? `${label}: ${inheritedText(inherited)}`
+          ? `${label}: ${inheritedText(inherited, writing)}`
           : label
       }
       value={value}
@@ -328,9 +336,6 @@ const SlotFields = ({
     field((value) => withField(style, key, value));
   const border = (key: "color" | "width") =>
     field((value) => withBorder(style, key, value));
-  const opacity = field((value) =>
-    withField(style, "opacity", opacityOf(value))
-  );
   const order = field((value) =>
     withField(
       style,
@@ -397,7 +402,7 @@ const SlotFields = ({
             kind="opacity"
             label="Opacity"
             value={style.opacity}
-            {...opacity}
+            {...set("opacity")}
           />
         </Row>
       </Section>

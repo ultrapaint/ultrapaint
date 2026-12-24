@@ -12,6 +12,7 @@ import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { typed } from "../testing/typed.ts";
 import { AnimationSection } from "./inspector-animation.tsx";
 
 vi.mock(
@@ -170,5 +171,78 @@ describe("an animation's Plays in field (ADR 0012)", () => {
       { ...fade, on: "leave" },
       fade,
     ]);
+  });
+});
+
+describe("the opacity an animation starts from", () => {
+  const input = () => {
+    const found = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Start: opacity"]'
+    );
+    if (!found) {
+      throw new Error("no opacity");
+    }
+    return found;
+  };
+  const from = (opacity: number) =>
+    toast({ from: { opacity }, transition: { type: "ease" } });
+  const press = async (key: string) => {
+    const send = (kind: "keydown" | "keyup") =>
+      act(() => {
+        input().dispatchEvent(
+          new KeyboardEvent(kind, { bubbles: true, cancelable: true, key })
+        );
+      });
+    send("keydown");
+    await settle();
+    send("keyup");
+    await settle();
+  };
+  const type = async (text: string) => {
+    act(() => input().focus());
+    act(() => typed(input(), text));
+    await settle();
+    await press("Enter");
+  };
+
+  it("is shown as a percentage", () => {
+    show(from(0.4));
+    expect(input().value).toBe("40");
+    expect(input().parentElement?.textContent).toContain("%");
+  });
+
+  it.each([
+    ["40", 0.4],
+    ["0.4", 0.4],
+    ["1", 1],
+    ["12.5", 0.125],
+  ])("typed as %s is saved as %d", async (text, opacity) => {
+    show(from(0));
+    await type(text);
+    expect(sent()).toEqual([from(opacity).animation]);
+  });
+
+  it("is a percentage whatever its number once % is pressed after it", async () => {
+    show(from(0));
+    act(() => input().focus());
+    act(() => typed(input(), "1"));
+    // The input refuses the character itself: the field draws its own % after the number.
+    await press("%");
+    await press("Enter");
+    expect(sent()).toEqual([from(0.01).animation]);
+  });
+
+  it("typed as what it is already changes nothing", async () => {
+    show(from(0.4));
+    await type("0.4");
+    expect(sent()).toEqual([]);
+    expect(input().value).toBe("40");
+  });
+
+  it("stepped down to one percent is one percent, not all of it", async () => {
+    show(from(0.11));
+    act(() => input().focus());
+    await press("ArrowDown");
+    expect(sent()).toEqual([from(0.01).animation]);
   });
 });

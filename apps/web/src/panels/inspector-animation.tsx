@@ -42,6 +42,7 @@ import { NumberField, settle } from "../components/number-field.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
+import { opacityOf, percentOf } from "../lib/opacity.ts";
 import { rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import {
@@ -264,16 +265,29 @@ const PoseRows = ({
       </Row>
       <Row>
         <NumberField
-          fine={0.01}
+          fine={1}
           label="O"
-          max={1}
+          max={100}
           min={0}
-          onCommit={(v) => set("opacity", v)}
+          onCommit={(percent, bare) => {
+            // A bare number typed is read as any opacity is: `0.4` is 40%.
+            const next =
+              percent === undefined
+                ? undefined
+                : opacityOf(bare ? String(percent) : `${percent}%`);
+            if (next !== pose.opacity) {
+              set("opacity", next ?? undefined);
+            }
+          }}
           optional
           placeholder="as designed"
-          step={0.1}
-          title={`${end === "from" ? "Start" : "End"}: opacity, 0 to 1`}
-          value={pose.opacity}
+          precision={0.01}
+          step={10}
+          suffix="%"
+          title={`${end === "from" ? "Start" : "End"}: opacity`}
+          value={
+            pose.opacity === undefined ? undefined : percentOf(pose.opacity)
+          }
         />
       </Row>
     </>

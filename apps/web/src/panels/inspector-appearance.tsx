@@ -34,8 +34,10 @@ import { OptionSelect, type SelectOption } from "../components/ui/select.tsx";
 import { ValueField } from "../components/value-field.tsx";
 import { setField, updateSelection } from "../lib/node-actions.ts";
 import { sharedField, TOKEN_FIELDS } from "../lib/node-fields.ts";
+import { OPACITY_OPTIONS, OPACITY_WRITING } from "../lib/opacity.ts";
 import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { Swatch, useColorOf, useTokenOptions } from "../lib/token-options.tsx";
+import type { ValueWriting } from "../lib/value-writing.ts";
 import {
   AddOrRemove,
   allOf,
@@ -55,26 +57,6 @@ import {
 } from "./inspector-fields.tsx";
 import { FillSection } from "./inspector-fill.tsx";
 import { VectorPaintSections } from "./inspector-vector.tsx";
-
-/** The opacities an opacity field offers, a node's and a component's look's alike. */
-export const OPACITY_OPTIONS: readonly StyleOption[] = [
-  1, 0.9, 0.75, 0.5, 0.25, 0.1, 0,
-].map((o) => ({
-  label: `${Math.round(o * 100)}%`,
-  value: String(o),
-}));
-
-/**
- * An opacity as its field gives it, picked or typed, from 0 to 1: a number above 1 is a
- * percentage, `50` half. Null for a field cleared, or for what is no number.
- */
-export const opacityOf = (value: JsonValue): number | null => {
-  const n =
-    typeof value === "number" ? value : Number.parseFloat(String(value));
-  return value === null || !Number.isFinite(n)
-    ? null
-    : Math.min(1, Math.max(0, n > 1 ? n / 100 : n));
-};
 
 /**
  * A border with one of its fields set on every side, or taken off with `null`: a border on every
@@ -98,14 +80,28 @@ const withBorder = (
   return Object.keys(next).length === 0 ? null : next;
 };
 
+/** A number typed with a unit after it or none, `x` for the `×` no keyboard has; `45px` is `45`. */
+const TURN_RE = /^(-?\d*\.?\d+)\s*(?:°|×|x|px)?$/i;
+
+/** How a field of plain numbers writes them, each with its unit, and reads what is typed. */
+const inUnit = (unit: string): ValueWriting => ({
+  read: (typed) => {
+    const match: RegExpExecArray | null = TURN_RE.exec(typed.trim());
+    return match ? Number(match[1]) : null;
+  },
+  text: (value) => `${value}${unit}`,
+});
+const DEGREES = inUnit("°");
+const TIMES = inUnit("×");
+
 /** The turns a rotate field offers, in degrees clockwise. */
 const ROTATE_OPTIONS: readonly StyleOption[] = [0, 45, 90, 180, -45, -90].map(
-  (d) => ({ label: `${d}°`, value: String(d) })
+  (d) => ({ label: DEGREES.text(d), value: String(d) })
 );
 
 /** The scales a scale field offers. */
 const SCALE_OPTIONS: readonly StyleOption[] = [1, 0.5, 0.9, 1.1, 1.5, 2].map(
-  (s) => ({ label: `${s}×`, value: String(s) })
+  (s) => ({ label: TIMES.text(s), value: String(s) })
 );
 
 /** The points a node turns and scales about, as its select names them. */
@@ -120,24 +116,6 @@ const ORIGIN_OPTIONS: readonly SelectOption[] = [
   "bottom left",
   "bottom right",
 ].map((o) => ({ label: o[0]?.toUpperCase() + o.slice(1), value: o }));
-
-/** A number as a field gives it, typed or picked (`45°`, `1.1×`); null for none or no number. */
-const numberOf = (value: JsonValue): number | null => {
-  const n =
-    typeof value === "number" ? value : Number.parseFloat(String(value));
-  return value === null || !Number.isFinite(n) ? null : n;
-};
-
-/** A number the nodes share, as its field shows it: with its unit. */
-const withUnit = (
-  shared: number | undefined | typeof MIXED,
-  unit: string
-): string | undefined | typeof MIXED => {
-  if (shared === MIXED || shared === undefined) {
-    return shared;
-  }
-  return `${shared}${unit}`;
-};
 
 /** What has children, which a clip draws within its box. */
 const holdsChildren = (node: DesignNode) => "children" in node;
@@ -162,8 +140,9 @@ const LookSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
     <Section title="Appearance">
       <Row fields={["opacity"]} label="Opacity">
         <ValueField
-          onChange={(v) => set("opacity", opacityOf(v))}
+          onChange={(v) => set("opacity", v)}
           options={OPACITY_OPTIONS}
+          writing={OPACITY_WRITING}
           {...shownAs(
             sharedOf(nodes, (n) => n.opacity),
             "100%"
@@ -179,16 +158,18 @@ const LookSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
       </Row>
       <Row fields={["rotate", "scale"]} label="Turn">
         <ValueField
-          onChange={(v) => set("rotate", numberOf(v))}
+          onChange={(v) => set("rotate", v)}
           options={ROTATE_OPTIONS}
           title="Rotate, degrees clockwise"
-          {...shownAs(withUnit(rotate, "°"), "0°")}
+          writing={DEGREES}
+          {...shownAs(rotate, "0°")}
         />
         <ValueField
-          onChange={(v) => set("scale", numberOf(v))}
+          onChange={(v) => set("scale", v)}
           options={SCALE_OPTIONS}
           title="Scale"
-          {...shownAs(withUnit(scale, "×"), "1×")}
+          writing={TIMES}
+          {...shownAs(scale, "1×")}
         />
       </Row>
       {turns && (
