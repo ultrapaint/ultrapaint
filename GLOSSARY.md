@@ -1118,7 +1118,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   the key is the pan's alone while it pans, never a focused control's, and the pan ends on its
   release, when the window loses the focus or when the page is hidden. The Pan tool (H) is the same
   hand, kept until another tool is picked. With the focus in the **timeline**, Space plays it
-  instead.
+  instead; while **held keys** are, it is a character.
+- **Held keys**: what is typed from the press that places a text until its frame has drawn it and
+  opens it (the web's `HeldKeys`, `canvas/placed-text.ts`, ADR 0024): no shortcut runs, and they
+  become the text's words.
 - **Pointer tools**: Select, Pan and Interact, one button in the canvas's tools with a caret
   beside it (the web's `PointerTools`, ADR 0024): the button shows the one in use, else the one
   last used, and the caret's menu picks another. Space held shows Pan in it while it pans.

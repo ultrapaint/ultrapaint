@@ -293,20 +293,17 @@ export const overlayOpen = () =>
     ),
   ].some((overlay) => overlay.closest("[hidden]") === null);
 
+/** An element that takes keys of its own: a text field, a select, an editable node. */
+export const takesKeys = (el: HTMLElement | null) =>
+  !!el &&
+  (el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT" ||
+    el.isContentEditable);
+
 /**
  * The event is aimed at a field that takes keys of its own: text, a select, an editable node, or
  * a page in a frame (`fromFrame`).
  */
-export const isTyping = (e: Event) => {
-  if (fromFrame(e)) {
-    return true;
-  }
-  const t = e.target as HTMLElement | null;
-  return (
-    !!t &&
-    (t.tagName === "INPUT" ||
-      t.tagName === "TEXTAREA" ||
-      t.tagName === "SELECT" ||
-      t.isContentEditable)
-  );
-};
+export const isTyping = (e: Event) =>
+  fromFrame(e) || takesKeys(e.target as HTMLElement | null);

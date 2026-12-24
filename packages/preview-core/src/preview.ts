@@ -198,11 +198,17 @@ export interface FrameEvents {
 
 /** One frame, drawn in a shadow root of the editor's page (ADR 0008). */
 export interface FrameRuntime {
-  /** Measures and hit tests read the DOM as it is: no message, no wait. */
-  readonly editText: (nodeId: string) => void;
+  /**
+   * Edits a text in place, its words selected. `typed` is what was typed for it before it could be:
+   * it replaces them as typing it would, and the edit goes on after it.
+   */
+  readonly editText: (nodeId: string, typed?: string) => void;
   /** Ends the text edited in place, if one is, keeping what was typed: as a click away does. */
   readonly endTextEdit: () => void;
-  /** The nodes under a point of the frame, outermost first; empty on nothing. */
+  /**
+   * The nodes under a point of the frame, outermost first; empty on nothing. Hit tests and
+   * measures read the DOM as it is: no message, no wait.
+   */
   readonly hitTest: (x: number, y: number) => readonly string[];
   /** Where these nodes are; a node that renders nothing is left out. */
   readonly measure: (

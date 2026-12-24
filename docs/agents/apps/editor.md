@@ -79,7 +79,7 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | Mark a page ready to implement | The page's **⋯** → **Mark ready to implement** | After a reload the menu offers **Mark not ready** | |
 | Export a page's screens | The page's **⋯** → **Export screens…** | A notice says "Exported 1 screen" | |
 | Make, duplicate, rename or delete a canvas | The canvas's name, over the rail → **New canvas**; right-click one for the rest | The list of canvases, also after a reload | Delete asks nothing: **Undo** brings the canvas back |
-| Place text, a shape or a path | The toolbar's **Text**, **Shape**, **Pen**, then a click in a page | The node is drawn and in Layers, also after a reload | |
+| Place text, a shape or a path | The toolbar's **Text**, **Shape**, **Pen**, then a click in a page | The node is drawn and in Layers, also after a reload; what is typed right after placing a text, in a page or on the empty canvas, is its words | |
 | Change a node | Select it, then its fields in the right panel, such as **Opacity** or a text's words | The drawn node changes and keeps it after a reload | |
 | Variations of a node | Select it → **New variation** | "Original" and "Variation 2" are listed, one "In use" | |
 | Code and presentation of a node | Select it → the **Code** and **Presentation** tabs | The tab shows the node's code, or its presentation settings | |

@@ -271,7 +271,8 @@ export type Place =
     }
   | { readonly at?: Point; readonly index?: number; readonly kind: "canvas" };
 
-const docOfPlace = (place: Place, canvas: string) =>
+/** The document nodes put at `place` land in. */
+export const docOfPlace = (place: Place, canvas: string) =>
   place.kind === "into" ? docOfFrame(place.frame, canvas) : canvasDocOf(canvas);
 
 /** How far each node put onto the canvas after the first lands from the one before. */

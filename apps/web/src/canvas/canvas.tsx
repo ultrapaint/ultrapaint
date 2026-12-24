@@ -246,7 +246,7 @@ export const Canvas = () => {
           }),
         up: () => endCreate(tool),
       });
-      beginCreate(e.clientX, e.clientY, holdsFree(e));
+      beginCreate(tool, e.clientX, e.clientY, holdsFree(e));
       // Kept from the frames under the pointer while it draws: their hover would show.
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       return;

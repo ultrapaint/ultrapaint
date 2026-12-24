@@ -33,6 +33,7 @@ import {
   roundBox,
   sizingPicks,
 } from "./frame-gesture.ts";
+import { ignoreHeld } from "./held-key.ts";
 import { isFrameLocked } from "./hit-test.ts";
 import { isFollowing } from "./pointer-gesture.ts";
 import { nameOf, nameOfFrames, sayMoved, sayPutBack } from "./say-box.ts";
@@ -86,16 +87,6 @@ const letGo = () => {
   }
 };
 
-/** The Escape that put it back, still held: its repeats are for what its press was. */
-const onEscapeHeld = (e: KeyboardEvent) => {
-  if (e.key === "Escape" && e.repeat) {
-    e.preventDefault();
-    e.stopPropagation();
-  } else {
-    window.removeEventListener("keydown", onEscapeHeld, true);
-  }
-};
-
 const onKeyDown = (e: KeyboardEvent) => {
   if (e.key in ARROWS || e.key === "Shift" || !keyed) {
     return;
@@ -109,7 +100,7 @@ const onKeyDown = (e: KeyboardEvent) => {
   const { carried } = keyed;
   keyed = null;
   stopListening();
-  window.addEventListener("keydown", onEscapeHeld, true);
+  ignoreHeld("Escape");
   carried.cancel();
   sayPutBack();
 };

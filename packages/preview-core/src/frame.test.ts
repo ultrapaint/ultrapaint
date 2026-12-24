@@ -294,6 +294,24 @@ describe("a text edited in place", () => {
     expect(getSelection()?.toString()).toBe("IT Admin");
   });
 
+  it("opens with the words typed before it did in place of its own, kept as one edit with what follows", () => {
+    const { runtime, textCommit, title } = framedText();
+    runtime.editText("t", "Good ");
+    expect(title.textContent).toBe("Good ");
+    title.textContent += "morning";
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(textCommit.mock.calls).toEqual([["t", "Good morning"]]);
+  });
+
+  it("is given the caret after the words it opened with", () => {
+    const { runtime, title } = framedText();
+    runtime.editText("t", "Good");
+    const caret = getSelection()?.getRangeAt(0);
+    expect(caret?.collapsed).toBe(true);
+    expect(caret?.endContainer).toBe(title);
+    expect(caret?.endOffset).toBe(1);
+  });
+
   it("leaves no highlight once committed", () => {
     const { runtime, title } = framedText();
     runtime.editText("t");
