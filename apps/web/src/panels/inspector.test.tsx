@@ -423,6 +423,14 @@ describe("an app component's instance and its layers (ADR 0015)", () => {
     });
   });
 
+  it("shows a layer's overridden opacity as a percentage", () => {
+    withPromo({ sale: { opacity: 0.4 } });
+    act(() => select({ frame: HOME, nodeId: "promo/sale" }));
+    expect(
+      container.querySelector('[data-override="opacity"]')?.textContent
+    ).toBe("40%");
+  });
+
   it("gives a nested instance's overrides back field by field, the page's instance's others kept", async () => {
     useComponents.setState({
       components: [

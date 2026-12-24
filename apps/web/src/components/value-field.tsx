@@ -12,11 +12,7 @@ import {
   isOffSystem,
   type OffSystemKind,
 } from "@ultrapaint/design-document/off-system";
-import {
-  isToken,
-  tokenName,
-  tokenRef,
-} from "@ultrapaint/design-document/tokens";
+import { isToken, tokenRef } from "@ultrapaint/design-document/tokens";
 import type * as React from "react";
 import { useState } from "react";
 import {
@@ -25,6 +21,7 @@ import {
   type WaysOnto,
 } from "../lib/new-token.ts";
 import type { FieldTokenKind } from "../lib/token-options.tsx";
+import { displayOf, type ValueWriting } from "../lib/value-writing.ts";
 import { makeTokenFor } from "../state/design-system.ts";
 import { ensureEditable } from "../state/setup.ts";
 import { NewTokenPopover } from "./new-token-popover.tsx";
@@ -32,6 +29,7 @@ import { StyleCombobox, type StyleOption } from "./style-combobox.tsx";
 
 const NUMBER_RE = /^-?\d*\.?\d+$/;
 const PX_RE = /^(-?\d*\.?\d+)px$/;
+
 /** What the option list offers to take the value off the node. */
 const UNSET = "__unset";
 
@@ -126,17 +124,6 @@ export const isOutsideDesignSystem = (
   );
 };
 
-/** How a value reads in a field: a token by its name, pixels as a number. */
-export const displayOf = (value: JsonValue | undefined): string => {
-  if (value === undefined || value === null) {
-    return "";
-  }
-  if (typeof value === "number") {
-    return String(Math.round(value * 100) / 100);
-  }
-  return isToken(value) ? tokenName(value) : String(value);
-};
-
 export const ValueField = ({
   plainPixels = false,
   autoOpen,
@@ -154,6 +141,7 @@ export const ValueField = ({
   className,
   name,
   title,
+  writing,
 }: {
   /**
    * Its values are pixels no token stands for, a position (ADR 0009), so none is marked outside
@@ -191,9 +179,16 @@ export const ValueField = ({
   name?: string;
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
+  /** How it writes and reads its values, where they are not shown as they are saved. */
+  writing?: ValueWriting;
 }) => {
   const current = optionOf(value);
-  const custom = (query: string) => typedValue(query, accept);
+  const custom = (query: string) =>
+    writing ? optionOf(writing.read(query)) || null : typedValue(query, accept);
+  const shown =
+    writing && value !== undefined && value !== null
+      ? writing.text(value)
+      : displayOf(value);
   const withUnset = clearable ? withClear(options, current) : [...options];
   const ways = useWaysOnto(kind, colors);
   // The field a new token is being named for, which its popover is drawn by.
@@ -222,7 +217,7 @@ export const ValueField = ({
         className={className}
         current={current}
         custom={custom}
-        display={displayOf(value) || (placeholder ?? "")}
+        display={shown || (placeholder ?? "")}
         hint={hint}
         leading={leading}
         name={name}
@@ -249,6 +244,7 @@ export const ValueField = ({
         outside={(option) =>
           !plainPixels && isOutsideDesignSystem(option, options, ways?.field)
         }
+        textOf={writing && ((option) => writing.text(parseValue(option)))}
         title={title}
       />
       {naming && ways ? (

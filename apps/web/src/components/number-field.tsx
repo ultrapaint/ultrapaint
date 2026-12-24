@@ -28,6 +28,9 @@ const FORMAT = { maximumFractionDigits: 20, useGrouping: false } as const;
 /** How a scrub ends when it is let go; it is taken back when it ends any other way. */
 const LET_GO = new Set(["pointermove", "pointerup"]);
 
+/** Why a value is committed when it was typed: followed as it was, or read on leaving. */
+const TYPED = new Set(["input-change", "input-commit"]);
+
 const decimalsOf = (n: number) => {
   const text = String(n);
   const dot = text.indexOf(".");
@@ -112,7 +115,11 @@ export const NumberField = ({
   min?: number;
   /** What a screen reader calls it, where the title says more than its name. */
   name?: string;
-  onCommit: (value: number | undefined) => void;
+  /**
+   * Told the value, and whether it is a bare number: typed without the field's unit, not stepped
+   * or scrubbed to.
+   */
+  onCommit: (value: number | undefined, bare: boolean) => void;
   /** Emptied, it unsets the value rather than refusing. */
   optional?: boolean;
   placeholder?: string;
@@ -138,6 +145,8 @@ export const NumberField = ({
   const shown = live === undefined ? saved : live;
   /** While Escape leaves the field: what is typed is not taken. */
   const dropping = useRef<boolean>(false);
+  /** Whether the field's unit was typed after its number: refused as text, since it is drawn there. */
+  const unitTyped = useRef<boolean>(false);
 
   /**
    * What a step or a scrub starts from: what is typed when it reads as a number, else the value,
@@ -174,13 +183,15 @@ export const NumberField = ({
 
   const commit: Handler<"onValueCommit"> = (next, { event, reason }) => {
     setLive(undefined);
+    const bare = TYPED.has(reason) && !unitTyped.current;
+    unitTyped.current = false;
     const takenBack =
       dropping.current ||
       (reason === "scrub" && !LET_GO.has(event?.type ?? "")) ||
       (next === null && !optional);
     const settled = next === null ? undefined : settle(next, bounds);
     if (!takenBack && settled !== value) {
-      onCommit(settled);
+      onCommit(settled, bare);
     }
   };
 
@@ -220,6 +231,7 @@ export const NumberField = ({
               field.value = field.value.replaceAll(",", ".");
               field.setSelectionRange(caret, caret);
             }
+            unitTyped.current = false;
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -230,6 +242,8 @@ export const NumberField = ({
               dropping.current = false;
             } else if (e.key === "Home" || e.key === "End") {
               moveCaret(e);
+            } else if (e.key === suffix) {
+              unitTyped.current = true;
             }
           }}
           placeholder={placeholder}

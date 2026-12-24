@@ -4,7 +4,6 @@
  * given back to the main component or made a property; and the instance's way to its main
  * component, with its instance overrides reset or applied to every instance.
  */
-import type { JsonValue } from "@ultrapaint/contracts/base";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import {
@@ -29,6 +28,7 @@ import {
   resetInstanceOverride,
   resetInstanceOverrides,
 } from "../lib/instance-overrides.ts";
+import { opacityText } from "../lib/opacity.ts";
 import { openBoard } from "../state/board.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
 import { rootOfFrame, useDocuments } from "../state/documents.ts";
@@ -87,7 +87,10 @@ export const InstanceLayerNote = ({
 };
 
 /** How a field's value reads in one line. */
-const shown = (value: JsonValue): string => {
+const shown = ({ field, value }: OverriddenField): string => {
+  if (field === "opacity") {
+    return opacityText(value);
+  }
   if (typeof value === "string") {
     return value;
   }
@@ -134,7 +137,7 @@ export const InstanceOverridesSection = ({
             className="min-w-0 flex-1 truncate px-2 font-body"
             data-override={f.field}
           >
-            {shown(f.value)}
+            {shown(f)}
           </span>
           {canBeProperty(f) ? (
             <IconButton
