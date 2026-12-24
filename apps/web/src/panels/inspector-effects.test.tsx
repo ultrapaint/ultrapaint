@@ -252,7 +252,7 @@ describe("the Effects section's shadows", () => {
 
   it("takes one shadow off with its −, the others kept, in one edit", () => {
     show({ box: `$shadow-md, ${RING}` });
-    pressInRow(1, "Remove shadow");
+    pressInRow(1, "Remove shadow 1");
     expect(edits()).toBe(1);
     expect(sets()).toEqual([{ shadow: RING }]);
   });
@@ -320,7 +320,7 @@ describe("the Effects section's shadows", () => {
       },
     });
     show({ box: `$shadow-md, ${RING}` }, "box", TABLET);
-    pressInRow(2, "Remove shadow");
+    pressInRow(2, "Remove shadow 2");
     expect(applied()?.edits[0]?.ops).toEqual([
       { at: "md", id: "box", op: "update", set: { shadow: "$shadow-md" } },
     ]);
@@ -373,7 +373,7 @@ describe("the Effects section's shadows", () => {
     );
     act(() => select({ frame: HOME, nodeId: "promo/box" }));
     expect(rows()).toEqual(["shadow-md", RING]);
-    pressInRow(1, "Remove shadow");
+    pressInRow(1, "Remove shadow 1");
     expect(applied()?.edits).toEqual([
       {
         doc: HOME,

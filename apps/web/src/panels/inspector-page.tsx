@@ -120,20 +120,20 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
       selectPage(view);
     }
   };
+  const views = count === 0 ? "None" : `${count} view${count === 1 ? "" : "s"}`;
   return (
     <Row label="Views">
       <Menu>
         <MenuTrigger
           render={
             <button
+              aria-label={`Views: ${views}`}
               className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-open:border-input-hover"
               type="button"
             />
           }
         >
-          <span className="min-w-0 flex-1 truncate">
-            {count === 0 ? "None" : `${count} view${count === 1 ? "" : "s"}`}
-          </span>
+          <span className="min-w-0 flex-1 truncate">{views}</span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </MenuTrigger>
         <MenuContent align="end" className="w-56">

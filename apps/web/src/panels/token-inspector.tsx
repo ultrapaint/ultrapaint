@@ -435,6 +435,7 @@ export const TokenInspector = ({
       {name === "spacing" ? null : (
         <Section title="Description">
           <TextInput
+            label="Description"
             multiline
             onChange={(description) =>
               commitEdits([{ description, name, op: "setDescription" }])
@@ -727,6 +728,7 @@ export const TextStyleInspector = ({
       <StepsSection ds={ds} style={style} />
       <Section title="Description">
         <TextInput
+          label="Description"
           multiline
           onChange={(description) => {
             const { description: _was, ...rest } = style;

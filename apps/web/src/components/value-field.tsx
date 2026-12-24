@@ -152,6 +152,7 @@ export const ValueField = ({
   leading,
   accept,
   className,
+  name,
   title,
 }: {
   /**
@@ -186,7 +187,9 @@ export const ValueField = ({
   /** Whether a typed value may be used; pixels and tokens always may. */
   accept?: (query: string) => boolean;
   className?: string;
-  /** The field's name, shown in the system tooltip over it. */
+  /** What a screen reader calls it, where the title says more than its name. */
+  name?: string;
+  /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
 }) => {
   const current = optionOf(value);
@@ -195,21 +198,21 @@ export const ValueField = ({
   const ways = useWaysOnto(kind, colors);
   // The field a new token is being named for, which its popover is drawn by.
   const [naming, setNaming] = useState<HTMLElement | null>(null);
-  const addToken = (name: string) => {
+  const addToken = (token: string) => {
     setNaming(null);
     if (!ways || value === undefined || value === null) {
       return;
     }
     makeTokenFor(
       {
-        name,
+        name: token,
         op: "addToken",
         value: asTokenValue(
           ways.field.kind,
           typeof value === "number" ? value : String(value)
         ),
       },
-      () => onChange(tokenRef(name))
+      () => onChange(tokenRef(token))
     );
   };
   return (
@@ -222,6 +225,7 @@ export const ValueField = ({
         display={displayOf(value) || (placeholder ?? "")}
         hint={hint}
         leading={leading}
+        name={name}
         nearest={ways ? () => ways.nearest(value) : undefined}
         onNewToken={
           ways

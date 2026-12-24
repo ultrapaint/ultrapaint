@@ -443,6 +443,7 @@ export const TextSection = ({
       className={style && !overrides(key) ? "text-muted-foreground" : undefined}
       kind={kind}
       leading={icon}
+      name={name}
       numeric={key !== "font"}
       onChange={onSetting(key)}
       title={titleOf(key, name)}
@@ -472,6 +473,7 @@ export const TextSection = ({
     >
       <div className="pb-1">
         <TextInput
+          label="Text"
           multiline
           // A text whose words link or are underlined keeps them on its words (ADR 0009).
           onChange={(v) =>

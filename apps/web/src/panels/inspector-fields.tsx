@@ -2,11 +2,18 @@
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { Minus, Plus, TriangleAlert } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  Children,
+  createContext,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
+import { RowLabel, useFieldName } from "../components/field-name.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { SidesIcon } from "../components/sides-icon.tsx";
 import { ValueField } from "../components/value-field.tsx";
@@ -99,15 +106,19 @@ export const useEachSide = (split: boolean): readonly [boolean, () => void] => {
 
 /** The toggle that opens a section's fields to one per side, and joins them again. */
 export const EachSide = ({
+  of,
   on,
   onToggle,
 }: {
+  /** What the sides are of, which tells a screen reader this toggle from another section's. */
+  of: string;
   on: boolean;
   onToggle: () => void;
 }) => (
   <IconButton
     aria-pressed={on}
     className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+    label={`Each side of the ${of}`}
     onClick={onToggle}
     size="icon-sm"
     tooltip="Each side"
@@ -116,10 +127,6 @@ export const EachSide = ({
   </IconButton>
 );
 
-/**
- * A row of a section: its label in a column of its own, muted, and its controls; two fields share
- * the row half and half. A row without a label lines its controls up under the ones above.
- */
 /**
  * The fields of the layer inspected that its instance overrides (ADR 0015), with a breakpoint's,
  * and how some of them are given back to the main component; null while what is inspected is no
@@ -168,6 +175,13 @@ export const OverrideMark = ({
   );
 };
 
+/**
+ * A row of a section: its label in a column of its own, muted, and its controls; two fields share
+ * the row half and half. A row without a label lines its controls up under the ones above.
+ *
+ * For a screen reader the label names the row's field, when it has no name of its own (`RowLabel`);
+ * over several, it names their group, and each says which one it is by its own title.
+ */
 export const Row = ({
   children,
   fields,
@@ -180,37 +194,58 @@ export const Row = ({
   label?: string;
   /** The label on the field's first line, for a field of several lines. */
   top?: boolean;
-}) => (
-  <div
-    className={cn(
-      "grid min-h-7 grid-cols-[72px_minmax(0,1fr)] gap-x-2",
-      top ? "items-start" : "items-center"
-    )}
-  >
-    <div className={cn("flex min-w-0 items-center gap-0.5", top && "h-7")}>
-      <CutText className="truncate font-body-small text-muted-foreground">
-        {label}
-      </CutText>
-      {fields ? (
-        <OverrideMark fields={fields} label={label || fields.join(", ")} />
-      ) : null}
+}) => {
+  const several = label && Children.toArray(children).length > 1;
+  return (
+    <div
+      className={cn(
+        "grid min-h-7 grid-cols-[72px_minmax(0,1fr)] gap-x-2",
+        top ? "items-start" : "items-center"
+      )}
+    >
+      <div className={cn("flex min-w-0 items-center gap-0.5", top && "h-7")}>
+        <CutText className="truncate font-body-small text-muted-foreground">
+          {label}
+        </CutText>
+        {fields ? (
+          <OverrideMark fields={fields} label={label || fields.join(", ")} />
+        ) : null}
+      </div>
+      <div
+        className="flex min-w-0 items-center gap-2"
+        {...(several && { "aria-label": label, role: "group" })}
+      >
+        <RowLabel value={label || undefined}>{children}</RowLabel>
+      </div>
     </div>
-    <div className="flex min-w-0 items-center gap-2">{children}</div>
-  </div>
-);
+  );
+};
 
-/** A section's action: a quiet icon, named by its tooltip. */
+/** Which of a list's rows one is, from 0, and how many are drawn, the one being added included. */
+export interface RowPosition {
+  readonly index: number;
+  readonly of: number;
+}
+
+/** What a row of a list calls its field or its button: with its number among several, "Shadow 2". */
+export const numbered = (name: string, { index, of }: RowPosition) =>
+  of > 1 ? `${name} ${index + 1}` : name;
+
+/** A section's action: a quiet icon, named by its tooltip, or by `label` where several share it. */
 export const SectionAction = ({
   children,
+  label,
   onClick,
   tooltip,
 }: {
   children: ReactNode;
+  label?: string;
   onClick: () => void;
   tooltip: string;
 }) => (
   <IconButton
     className="text-muted-foreground"
+    label={label}
     onClick={onClick}
     size="icon-sm"
     tooltip={tooltip}
@@ -345,7 +380,7 @@ export const TextInput = ({
   placeholder,
   multiline = false,
 }: {
-  /** What a screen reader calls it. */
+  /** What a screen reader calls it; the label of its row when left out. */
   label?: string;
   value: string | undefined;
   onChange: (value: string) => void;
@@ -353,6 +388,7 @@ export const TextInput = ({
   multiline?: boolean;
 }) => {
   const [draft, setDraft] = useDraft<string>();
+  const name = useFieldName(label);
   const commit = () => {
     if (draft !== null && draft !== (value ?? "")) {
       onChange(draft);
@@ -360,7 +396,7 @@ export const TextInput = ({
     setDraft(null);
   };
   const common = {
-    "aria-label": label,
+    "aria-label": name,
     onBlur: commit,
     placeholder,
     value: draft ?? value ?? "",
@@ -405,6 +441,7 @@ export const TokenField = ({
   onChange,
   className,
   leading,
+  name,
   title,
 }: {
   kind: FieldTokenKind;
@@ -415,7 +452,9 @@ export const TokenField = ({
   className?: string;
   /** What leads the field inside it: the icon that names a field drawn without a label. */
   leading?: ReactNode;
-  /** The field's name, its tooltip and what a screen reader calls it. */
+  /** What a screen reader calls it, where the title says more than its name. */
+  name?: string;
+  /** Its tooltip, and what a screen reader calls it unless `name` says it. */
   title?: string;
 }) => {
   const options = useTokenOptions(kind);
@@ -425,6 +464,7 @@ export const TokenField = ({
       className={className}
       kind={kind}
       leading={leading}
+      name={name}
       onChange={onChange}
       options={options}
       placeholder={placeholder ?? "Default"}

@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/cn";
 import { splitPalettes } from "../lib/token-options.tsx";
 import { CutText } from "./cut-text.tsx";
+import { useFieldName } from "./field-name.tsx";
 
 export interface StyleOption {
   /** Muted text after the label, e.g. the size the step resolves to. */
@@ -193,6 +194,11 @@ interface StyleComboboxProps {
   hint?: string;
   leading?: React.ReactNode;
   /**
+   * What a screen reader calls it, where the title says more than its name (where its value comes
+   * from); its title, else its row's label, when left out.
+   */
+  name?: string;
+  /**
    * The nearest token to the value while it is outside the design system, offered first as Use
    * nearest; asked for when the list opens.
    */
@@ -211,7 +217,7 @@ interface StyleComboboxProps {
   options: readonly StyleOption[];
   /** Whether a value is outside the design system, marked so; none is when it is left out. */
   outside?: (value: string) => boolean;
-  /** The field's name, shown in the system tooltip over it. */
+  /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
 }
 
@@ -231,10 +237,11 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
   const [activated, setActivated] = useState<Activation | null>(
     props.autoOpen ? "open" : null
   );
+  const name = useFieldName(props.name ?? props.title);
   return activated ? (
-    <ActiveCombobox {...props} activated={activated} />
+    <ActiveCombobox {...props} activated={activated} name={name} />
   ) : (
-    <IdleCombobox {...props} onActivate={setActivated} />
+    <IdleCombobox {...props} name={name} onActivate={setActivated} />
   );
 };
 
@@ -242,6 +249,10 @@ const INPUT_CLASS =
   "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-body tabular-nums outline-none placeholder:text-muted-foreground focus:cursor-text disabled:cursor-not-allowed";
 const TRIGGER_CLASS =
   "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
+
+/** What the button that opens a field's list is called, told apart from every other field's. */
+const openLabel = (name: string | undefined) =>
+  name ? `Open ${name}` : "Open";
 
 /** The field as it looks closed: what it shows, and nothing to set up. */
 const IdleCombobox = ({
@@ -251,6 +262,7 @@ const IdleCombobox = ({
   display,
   hint,
   leading,
+  name,
   onActivate,
   options,
   outside,
@@ -277,6 +289,7 @@ const IdleCombobox = ({
         <input
           aria-expanded={false}
           aria-haspopup="listbox"
+          aria-label={name}
           className={INPUT_CLASS}
           data-name="input-group-control"
           disabled={disabled}
@@ -295,7 +308,7 @@ const IdleCombobox = ({
           ) : null}
           {current && outside?.(current) ? <ArbitraryDot /> : null}
           <button
-            aria-label="Open"
+            aria-label={openLabel(name)}
             className={TRIGGER_CLASS}
             disabled={disabled}
             onPointerDown={open}
@@ -320,6 +333,7 @@ const ActiveCombobox = ({
   display,
   hint,
   leading,
+  name,
   nearest,
   onNewToken,
   onPick,
@@ -426,6 +440,7 @@ const ActiveCombobox = ({
             </InputGroupAddon>
           ) : null}
           <ComboboxInput
+            aria-label={name}
             className={INPUT_CLASS}
             data-name="input-group-control"
             onFocus={selectAll}
@@ -443,7 +458,7 @@ const ActiveCombobox = ({
             ) : null}
             {arbitrary ? <ArbitraryDot /> : null}
             <ComboboxTrigger
-              aria-label="Open"
+              aria-label={openLabel(name)}
               className={TRIGGER_CLASS}
               disabled={disabled}
             >

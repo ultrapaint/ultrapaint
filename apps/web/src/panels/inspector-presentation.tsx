@@ -68,6 +68,9 @@ import {
 } from "./inspector-fields.tsx";
 import { InstanceOverrideMarks } from "./inspector-instance.tsx";
 
+/** What the Route reads for a page served nowhere. */
+const NO_ROUTE = "None: a draft";
+
 /** A page's route: the URL the presentation serves it at, changed in a dialog. */
 const RouteSection = ({ frame }: { frame: string }) => {
   const page = useProject((s) => s.pages.find((p) => p.id === frame));
@@ -81,6 +84,7 @@ const RouteSection = ({ frame }: { frame: string }) => {
           <TooltipTrigger
             render={
               <button
+                aria-label={`Route: ${page.route ?? NO_ROUTE}`}
                 className={cn(
                   "h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
                   page.route === undefined && "text-muted-foreground"
@@ -90,7 +94,7 @@ const RouteSection = ({ frame }: { frame: string }) => {
               />
             }
           >
-            {page.route ?? "None: a draft"}
+            {page.route ?? NO_ROUTE}
           </TooltipTrigger>
           <TooltipContent className="max-w-64">
             {page.route === undefined ? DRAFT_HINT : "Change the route"}

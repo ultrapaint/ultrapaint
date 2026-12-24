@@ -602,7 +602,10 @@ export const SpacingSection = ({
   );
   const [four, toggle] = useEachSide(split);
   return (
-    <Section action={<EachSide on={four} onToggle={toggle} />} title="Spacing">
+    <Section
+      action={<EachSide of="padding and margin" on={four} onToggle={toggle} />}
+      title="Spacing"
+    >
       <SidesRows field="padding" four={four} nodes={nodes} write={write} />
       <SidesRows field="margin" four={four} nodes={nodes} write={write} />
     </Section>

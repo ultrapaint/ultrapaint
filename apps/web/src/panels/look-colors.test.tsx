@@ -173,7 +173,7 @@ describe("a system component's colour variables, in its look (ADR 0013)", () => 
 
   it("puts a variable pointed elsewhere back to its default's role", () => {
     const back = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Back to color-primary-foreground"]'
+      'button[aria-label="Text: back to color-primary-foreground"]'
     );
     expect(back).not.toBeNull();
     act(() => back?.click());
