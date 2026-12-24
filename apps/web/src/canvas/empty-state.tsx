@@ -7,7 +7,12 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
-import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useContext,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { newCanvas } from "../lib/canvas-actions.ts";
 import { pickFigmaFile } from "../lib/import-figma.ts";
@@ -17,6 +22,13 @@ import { startPrompt } from "../lib/start-thread.ts";
 import { useEditor } from "../state/editor.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
+
+/**
+ * How much of the canvas the side columns cover, in px. A context, not a variable on what
+ * holds the canvas: each node of every page would inherit it, and be styled again as a
+ * column comes or goes.
+ */
+export const Covers = createContext({ left: 0, right: 0 });
 
 // What is pressed on the canvas is the button's, not the start of a pan or a marquee.
 const keepFromCanvas = (e: ReactPointerEvent) => e.stopPropagation();
@@ -101,12 +113,13 @@ const NO_CANVAS: readonly {
 ];
 
 /**
- * Shown over a canvas with nothing on it, centred in the part the side panels leave to be seen.
+ * Shown over a canvas with nothing on it, centred in the part the side columns leave to be seen.
  * Only what can be pressed takes the pointer; around it the canvas still takes a drop or a pan.
  */
 export const EmptyState = () => {
   const configured = useProject((s) => s.info.configured);
   const canvas = useEditor((s) => s.canvas);
+  const covers = useContext(Covers);
   let content = (
     <Lead
       description="Choose a folder to design in, with an app in it or none yet."
@@ -137,10 +150,7 @@ export const EmptyState = () => {
   return (
     <div
       className="@container pointer-events-none absolute inset-0 flex items-center justify-center"
-      style={{
-        paddingLeft: "var(--cover-left, 0px)",
-        paddingRight: "var(--cover-right, 0px)",
-      }}
+      style={{ paddingLeft: covers.left, paddingRight: covers.right }}
     >
       {content}
     </div>

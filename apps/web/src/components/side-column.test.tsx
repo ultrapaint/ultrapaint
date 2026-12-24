@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { type Bounds, SideColumn, usePanelWidth } from "./side-column.tsx";
+import { Resizable, ResizableHandle, ResizablePanel } from "./ui/resizable.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -168,6 +169,49 @@ describe("a side panel sized from its handle with the keyboard", () => {
     expect(usePanels.getState().left).toBe(true);
     await pressKey("Enter");
     expect(usePanels.getState().left).toBe(false);
+  });
+});
+
+describe("a side panel sized in pixels", () => {
+  it("never asks for the page's own font size", async () => {
+    // Asked for while the page is being changed, it has every frame's styles worked out at once.
+    const styles = vi.spyOn(window, "getComputedStyle");
+    handle().focus();
+    await pressKey("ArrowRight");
+    act(() => mounted.unmount());
+    await open();
+    expect(
+      styles.mock.calls.filter(([el]) => el === document.documentElement)
+    ).toHaveLength(0);
+  });
+});
+
+describe("a panel sized in rem", () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("goes no narrower than its least width at the font size the page has now", async () => {
+    act(() =>
+      mounted.render(
+        <Resizable>
+          <ResizablePanel defaultSize={50} minSize="10rem" />
+          <ResizableHandle aria-label="Width" />
+          <ResizablePanel />
+        </Resizable>
+      )
+    );
+    await settled();
+    const least = () => Number(handle().getAttribute("aria-valuenow"));
+    handle().focus();
+    await pressKey("Home");
+    expect(least()).toBe(16);
+    act(() => handle().blur());
+
+    document.documentElement.style.fontSize = "20px";
+    handle().focus();
+    await pressKey("Home");
+    expect(least()).toBe(20);
   });
 });
 
