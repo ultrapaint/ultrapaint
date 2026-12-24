@@ -4,7 +4,7 @@ description: Ask what to do with a request, and get walked through it. The route
 disable-model-invocation: true
 metadata:
   pack: epicparty/skills
-  version: 0.11.0
+  version: 0.12.0
 ---
 
 # EP
@@ -46,6 +46,7 @@ Done when you can name the issue this work came from or say it has none, name wh
 | What is outdated, or what a new release brings | `/up-outdated`. Ends in a report, not a PR |
 | Dependencies to upgrade — named packages, or all of them | `/up-upgrade` → `/up-to-pr` → `/up-ship`. No story |
 | A branch to understand before reading its diff — what it changed, the calls made, where to look | `/up-recap`. Ends in a page to read, not a PR |
+| An app to prove by using it — "verify this", "click through it", "is any screen broken?" — or a harness to build for that | `/up-verify`. Exploring ends in findings; building the harness ends in a branch, then `/up-to-pr` → `/up-ship` |
 | A committed branch with no PR | `/up-to-pr` → `/up-ship` |
 | An open PR that needs carrying to merged | `/up-ship` |
 | An old thread to pick back up — "catch me up", "is anything left?", "can we settle this?" | `/up-catch-up`. Clears the thread out when its work merged or is no longer needed, or brings it up to date and names the next step. It never merges |
