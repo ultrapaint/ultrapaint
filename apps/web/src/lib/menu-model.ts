@@ -818,7 +818,7 @@ export const canvasListEntries = (
     item({ by: -1, kind: "move" }, "Move up", { disabled: f.first }),
     item({ by: 1, kind: "move" }, "Move down", { disabled: f.last }),
     separator,
-    item({ kind: "delete" }, "Delete canvas…", {
+    item({ kind: "delete" }, "Delete canvas", {
       destructive: true,
       disabled: f.only,
     }),
