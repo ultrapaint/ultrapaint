@@ -307,7 +307,10 @@ A change to any document reaches editors as a `DocumentPatch` against the state 
 published (`from`): the nodes new or changed (`changedNodes`), a node no one names gone. The
 whole `DocumentState` goes the first time, on an id repeated, or when the change is about as big
 as the tree. An editor applies a patch only at `from` (`withChangedNodes`) and reads the document
-again otherwise. The server holds each document's last published tree to diff once.
+again otherwise. What it is told of the document meanwhile, a patch or the whole, waits and is taken
+once that read is answered or fails: the answer may be the older of the two, and a hash does not
+say which is. The canvas's documents read whole after it, or a point of the history shown, are
+newer than both, and take their place. The server holds each document's last published tree to diff once.
 
 ## Agents read a component compactly and learn how the product uses it
 

@@ -35,7 +35,7 @@ import { useMemo } from "react";
 import { sizeForPreset } from "../lib/presets.ts";
 import { api } from "./connection.ts";
 import { currentBreakpoints, useThemes } from "./design-system.ts";
-import { canvasNodes, useDocuments } from "./documents.ts";
+import { canvasNodes, takeAnswered, useDocuments } from "./documents.ts";
 import { type EditorState, pagesOfCanvas, useEditor } from "./editor.ts";
 import {
   frameRefOf,
@@ -561,9 +561,7 @@ export const placePicked = async (
         label,
         nodes,
       });
-      for (const change of changes) {
-        useDocuments.getState().take(change);
-      }
+      takeAnswered(changes);
     }
   );
 };
