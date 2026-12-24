@@ -309,3 +309,27 @@ describe("a field's name", () => {
     );
   });
 });
+
+describe("the size of the selected node, in the right panel's header", () => {
+  it("is whole in its tooltip when the panel is too narrow for it", () => {
+    render(<Inspector />);
+    act(() =>
+      useEditor.getState().setRects(HOME, {
+        box: { height: 146.2, width: 380, x: 0, y: 0 },
+      })
+    );
+    show(column({ name: "Card" }));
+    const size = [...container.querySelectorAll("span")].find(
+      (s) => s.childElementCount === 0 && s.textContent === "380 × 146"
+    );
+    // happy-dom lays nothing out, so the sizes are given.
+    Object.defineProperty(size, "scrollWidth", { value: 60 });
+    Object.defineProperty(size, "clientWidth", { value: 40 });
+    act(() => {
+      size?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    });
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]')?.textContent
+    ).toBe("380 × 146");
+  });
+});
