@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { childrenOf } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
@@ -7,6 +7,7 @@ import { DocumentService } from "./services/documents.ts";
 import { EditService } from "./services/edit.ts";
 import { PagesService } from "./services/pages.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** Runs against the open project. */
 const project = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>

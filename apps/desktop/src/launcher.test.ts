@@ -3,6 +3,7 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { launcherScript, shippedLauncherScript } from "./launcher.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 /** A stand-in for the server's bundle: says what it was given, and which app it is. */
 const echo = (app: string) =>
@@ -65,7 +66,9 @@ console.log(JSON.stringify({ app: "relay", args: process.argv.slice(2), node: pr
   return ["--facts", path.join(server, "relay", "relay.json"), "mcp"];
 });
 
-describe("the ultrapaint command the macOS app ships (ADR 0005)", () => {
+describe("the ultrapaint command the macOS app ships (ADR 0005)", {
+  timeout: PROCESSES_TIMEOUT_MS,
+}, () => {
   it.effect(
     "finds the app from where it is, through the links that lead to it",
     () =>
@@ -177,7 +180,9 @@ describe("the ultrapaint command the macOS app ships (ADR 0005)", () => {
   );
 });
 
-describe("the ultrapaint command the app writes (ADR 0003)", () => {
+describe("the ultrapaint command the app writes (ADR 0003)", {
+  timeout: PROCESSES_TIMEOUT_MS,
+}, () => {
   it.effect("runs an agent's mcp as the relay itself", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

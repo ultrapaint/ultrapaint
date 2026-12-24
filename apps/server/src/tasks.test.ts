@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it as test } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import {
   APP_FROM,
   type AppComponentFile,
@@ -44,6 +44,7 @@ import {
   ProjectFixture,
   ProjectTest,
 } from "./testing/project.ts";
+import { slowIt as test } from "./testing/slow-it.ts";
 
 /** What the Implement task and the implement thread say of marking, notes and replies (UP-235). */
 const OWN_FILES_LINE =

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
   type GitReference,
@@ -19,8 +19,8 @@ import { ReferenceCopies } from "./services/reference-copies.ts";
 import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { makeRepository } from "./testing/harness.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const tempDir = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -174,7 +174,7 @@ describe("git references (ADR 0028)", () => {
         const kept = yield* fs.readFileString(`${repo}/ultrapaint.config.json`);
         assert.notInclude(kept, "copy");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -201,7 +201,7 @@ describe("git references (ADR 0028)", () => {
           "Inter."
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -237,7 +237,7 @@ describe("git references (ADR 0028)", () => {
           "Ink is #14161a."
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -263,7 +263,7 @@ describe("git references (ADR 0028)", () => {
         assert.isUndefined(state.at);
         assert.deepStrictEqual(readable, []);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -290,7 +290,7 @@ describe("git references (ADR 0028)", () => {
           [true]
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -324,7 +324,7 @@ describe("git references (ADR 0028)", () => {
         assert.isFalse(early);
         assert.isTrue(late);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -344,7 +344,7 @@ describe("git references (ADR 0028)", () => {
           "Repository brand has a key in its address: remove it, and sign in to git instead",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -362,7 +362,7 @@ describe("git references (ADR 0028)", () => {
           "Repository brand folder must be inside it: ../home",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -382,7 +382,7 @@ describe("git references (ADR 0028)", () => {
             "Repository brand has a key in its address: remove it, and sign in to git instead",
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -402,7 +402,7 @@ describe("git references (ADR 0028)", () => {
           "Repository brand must be owner/name, an https://, ssh:// or git@ address, or a path",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -566,7 +566,7 @@ describe("S3 references (ADR 0028)", () => {
           assert.notInclude(JSON.stringify(request.headers), "wJalrXUtnFEMI");
         }
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -607,7 +607,7 @@ describe("S3 references (ADR 0028)", () => {
           "session-token"
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -632,7 +632,7 @@ describe("S3 references (ADR 0028)", () => {
           "Bucket not-there answered 404 NoSuchBucket"
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -676,7 +676,7 @@ describe("S3 references (ADR 0028)", () => {
           [true, false, false]
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   /** The problems the settings of `repo` would have with `references`. */
@@ -704,7 +704,7 @@ describe("S3 references (ADR 0028)", () => {
           "Bucket assets is shared: each person keeps their own keys",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -718,7 +718,7 @@ describe("S3 references (ADR 0028)", () => {
           'Bucket assets must be named in lower-case letters, digits, "." or "-": Brand_Assets',
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -732,7 +732,7 @@ describe("S3 references (ADR 0028)", () => {
           "Bucket assets would send your key in the clear: its endpoint on another computer must start with https://",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -752,7 +752,7 @@ describe("S3 references (ADR 0028)", () => {
             "Bucket assets would send your key in the clear: its endpoint on another computer must start with https://",
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -792,6 +792,6 @@ describe("S3 references (ADR 0028)", () => {
         });
         assert.deepStrictEqual(readable, []);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

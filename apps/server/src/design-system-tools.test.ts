@@ -4,7 +4,7 @@
  * a one-line change does not send the whole design system back.
  */
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { tokenOf } from "@ultrapaint/contracts/token-table";
 import { colorTemplate } from "@ultrapaint/design-document/color-system";
@@ -26,6 +26,7 @@ import {
   type ProjectTest,
   withProject,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A test of the tools, on a project of its own. */
 const toolTest = <A, E>(

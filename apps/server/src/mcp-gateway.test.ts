@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NodeHttpServer, NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { McpServerConfig } from "@ultrapaint/acp/acp-agent";
 import { Effect, Exit, Layer, Scope } from "effect";
 import { HttpRouter } from "effect/http";
@@ -12,7 +12,7 @@ import {
   ReferenceGateway,
   ReferenceGatewayRoute,
 } from "./services/mcp/reference-gateway.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const KEY = "Bearer tk-0123456789-wxyz";
 
@@ -132,7 +132,7 @@ describe("the gateway to a project's MCP servers (ADR 0028)", () => {
         assert.strictEqual(heard.headers.authorization, KEY);
         assert.isUndefined(heard.headers[GATEWAY_TOKEN_HEADER]);
       }).pipe(Effect.scoped, Effect.provide(GatewayLayer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -154,7 +154,7 @@ describe("the gateway to a project's MCP servers (ADR 0028)", () => {
         });
         assert.strictEqual(other.status, 403);
       }).pipe(Effect.scoped, Effect.provide(GatewayLayer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -173,7 +173,7 @@ describe("the gateway to a project's MCP servers (ADR 0028)", () => {
         const after = yield* send(url, { [GATEWAY_TOKEN_HEADER]: token });
         assert.strictEqual(after.status, 403);
       }).pipe(Effect.scoped, Effect.provide(GatewayLayer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -188,6 +188,6 @@ describe("the gateway to a project's MCP servers (ADR 0028)", () => {
         const response = yield* send(url, { [GATEWAY_TOKEN_HEADER]: token });
         assert.strictEqual(response.status, 502);
       }).pipe(Effect.scoped, Effect.provide(GatewayLayer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

@@ -1,10 +1,11 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { BadRequest } from "@ultrapaint/contracts/errors";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Path } from "effect";
 import { SettingsService } from "./services/settings.ts";
 import { SetupService } from "./services/setup.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** What an instruction file names once the procedure is in it. */
 const PROCEDURE = "ultrapaint check";

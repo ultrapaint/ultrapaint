@@ -9,6 +9,7 @@ import {
   mergePaths,
   shellCandidates,
 } from "./login-shell.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 describe("the login shell's environment", () => {
   it("is read between marks, whatever the startup files print around it", () => {
@@ -29,19 +30,26 @@ describe("the login shell's environment", () => {
     });
   });
 
-  it.effect("comes back from a real shell as it went in", () =>
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const output = yield* spawner.string(
-        ChildProcess.make("/bin/sh", ["-c", captureCommand(["PATH", "NOPE"])], {
-          env: { PATH: "/a b/bin:/usr/bin:/bin" },
-          extendEnv: false,
-        })
-      );
-      assert.deepStrictEqual(extractEnvironment(output, ["PATH", "NOPE"]), {
-        PATH: "/a b/bin:/usr/bin:/bin",
-      });
-    }).pipe(Effect.provide(NodeServices.layer))
+  it.effect(
+    "comes back from a real shell as it went in",
+    () =>
+      Effect.gen(function* () {
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const output = yield* spawner.string(
+          ChildProcess.make(
+            "/bin/sh",
+            ["-c", captureCommand(["PATH", "NOPE"])],
+            {
+              env: { PATH: "/a b/bin:/usr/bin:/bin" },
+              extendEnv: false,
+            }
+          )
+        );
+        assert.deepStrictEqual(extractEnvironment(output, ["PATH", "NOPE"]), {
+          PATH: "/a b/bin:/usr/bin:/bin",
+        });
+      }).pipe(Effect.provide(NodeServices.layer)),
+    PROCESSES_TIMEOUT_MS
   );
 
   it("puts the login shell's PATH first, each directory once", () => {

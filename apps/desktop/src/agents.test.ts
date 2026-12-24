@@ -12,15 +12,9 @@ import { AgentSettings } from "./agent-settings.ts";
 import { Agents, electronReads, makeRuntime, signInHint } from "./agents.ts";
 import { LoginShell } from "./login-shell.ts";
 import { Secrets } from "./secrets.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 const layout = { adaptersDir: "/opt/app/adapters", node: "/opt/app/electron" };
-
-/**
- * The cap on a test that starts the fake agents and adapters as real processes and waits for them:
- * on a loaded machine starting them takes seconds, so vitest's 5 s cap failed tests that were only
- * slow (docs/TESTING.md rule 7). It catches a test that hangs; it measures nothing.
- */
-const PROCESSES_TIMEOUT_MS = 30_000;
 
 describe("the agent runtime the app hands its servers", () => {
   it("starts each built-in adapter, told where its agent is", () => {

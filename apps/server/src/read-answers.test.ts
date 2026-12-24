@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { Effect, type Layer, type Scope } from "effect";
@@ -9,6 +9,7 @@ import {
   ProjectTest,
   type ProjectTestOptions,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /**
  * What the read tools answer (ADR 0003): the words an agent gets, small unless it asks for more,

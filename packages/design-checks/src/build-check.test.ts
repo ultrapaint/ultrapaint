@@ -22,8 +22,8 @@ import {
 import { type RecordedElement, recordInBrowser } from "./record.ts";
 
 /**
- * The cap on a test that drives the browser: starting it and laying a page out takes seconds on a
- * loaded machine, and the cap catches one that hangs.
+ * The cap on a test that drives the browser, and on opening and closing it: starting it, laying a page
+ * out and closing it take seconds on a loaded machine, and the cap catches one that hangs.
  */
 const BROWSER_TIMEOUT = 30_000;
 
@@ -250,7 +250,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_TIMEOUT);
 
 /** Runs a function of this module in the page, sent as its source. */
 const inPage = <A, R>(page: Page, fn: (arg: A) => R, arg: A): Promise<R> =>

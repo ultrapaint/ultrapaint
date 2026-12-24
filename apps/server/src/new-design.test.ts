@@ -1,6 +1,6 @@
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it, layer } from "@effect/vitest";
+import { assert, describe, layer } from "@effect/vitest";
 import type {
   NewDesignOptions,
   NewDesignProgress,
@@ -13,6 +13,7 @@ import { NewDesignService } from "./services/new-design.ts";
 import { SetupService } from "./services/setup.ts";
 import { resolveStorage } from "./storage-resolve.ts";
 import { makeTestServer, TestEnv } from "./testing/harness.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 // Git knows no one but the one named here, whatever this machine's configuration says.
 process.env.GIT_CONFIG_GLOBAL = "/dev/null";
@@ -336,7 +337,8 @@ layer(OnNewDesign, { excludeTestServices: true, timeout: "60 seconds" })(
           // What a second start, the command's or the desktop app's, finds and attaches to.
           const run = yield* readRunFile(path.join(folder, ".ultrapaint"));
           assert.strictEqual(Option.getOrThrow(run).port, port);
-        })
+        }),
+      SLOW_TEST_TIMEOUT_MS
     );
   }
 );

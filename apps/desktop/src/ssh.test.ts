@@ -15,6 +15,7 @@ import {
   sshEnv,
   sshFailure,
 } from "./ssh.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 /** Runs a remote command string as sshd would: the login shell's `-c`. */
 const runRemote = (command: string, home: string) =>
@@ -24,7 +25,7 @@ const runRemote = (command: string, home: string) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-describe("shell quoting", () => {
+describe("shell quoting", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   it("quotes a word so that a shell reads it back as it was", () => {
     for (const word of [
       "plain",

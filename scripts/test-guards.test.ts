@@ -3,8 +3,9 @@
  * file that sleeps, runs on the live clock or retries says why, in a `// real clock:` comment
  * (the real clock is the behaviour under test: a real watcher, a process, a socket) or a
  * `// fake clock:` one (a timer `vi.useFakeTimers` fakes), on the line itself or in the comment
- * just above it. And no package depends on a library ui-sdk took the place of (ADR 0023). Run by
- * the root's `pnpm test`, with Node's own test runner.
+ * just above it. A server test that builds a world has the cap of a slow test (rule 7). And no
+ * package depends on a library ui-sdk took the place of (ADR 0023). Run by the root's `pnpm test`,
+ * with Node's own test runner.
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -19,6 +20,12 @@ const TIMED_RE =
 const REASON_RE = /\/\/ (real|fake) clock:/;
 const COMMENT_RE = /^\s*\/\//;
 const SELF = path.relative(ROOT, import.meta.filename);
+
+/** An import of what builds a server's world in a test's body. */
+const WORLD_RE = /from "[./]+\/testing\/(harness|project|threads)\.ts"/;
+/** The runner's own `it`, and the name a file gives it. */
+const RUNNER_IT_RE =
+  /import \{[^}]*\bit\b(?: as (\w+))?[^}]*\} from "@effect\/vitest"/;
 
 /** The libraries ui-sdk took the place of (ADR 0023): Biome refuses their import, this file their install. */
 const REPLACED_RE = /^(@base-ui\/|@floating-ui\/|sonner$)/;
@@ -75,6 +82,19 @@ const unexplainedWaits = (root: string): string[] =>
         : []
     );
   });
+
+/**
+ * Whether a server test file builds worlds and writes its Effect tests with the runner's `it`,
+ * whose cap is 5 s, not with `slowIt`, whose cap is a slow test's (docs/TESTING.md rule 7).
+ */
+const worldsUncapped = (source: string): boolean => {
+  const runner = source.match(RUNNER_IT_RE);
+  if (runner === null || !WORLD_RE.test(source)) {
+    return false;
+  }
+  const [, name = "it"] = runner;
+  return new RegExp(`\\b${name}\\.(effect|live)\\b`).test(source);
+};
 
 /** The replaced libraries a `package.json` asks for, in any of its lists. */
 const replacedIn = (manifest: Record<string, unknown>): string[] =>
@@ -141,5 +161,36 @@ test("the guard finds a wait with no reason, and passes one that gives it", () =
       TIMED_RE.test(line) && !explained(lines, i) ? [i + 1] : []
     ),
     [1, 7]
+  );
+});
+
+test("a server test that builds a world takes its `it` from slow-it.ts", () => {
+  const files = filesOf(ROOT, "apps/server/src/*.test.ts");
+  assert.ok(files.some((file) => WORLD_RE.test(readFileSync(file, "utf8"))));
+  assert.deepEqual(
+    files
+      .filter((file) => worldsUncapped(readFileSync(file, "utf8")))
+      .map((file) => path.relative(ROOT, file)),
+    []
+  );
+});
+
+test("the guard finds a world under the runner's own cap, whatever its `it` is called", () => {
+  const world = 'import { withProject } from "./testing/project.ts";';
+  const slow = 'import { slowIt as it } from "./testing/slow-it.ts";';
+  const effect = 'it.effect("x", () => body);';
+  assert.deepEqual(
+    [
+      ['import { assert, it } from "@effect/vitest";', world, effect],
+      [
+        'import { it as check } from "@effect/vitest";',
+        'import { ThreadTest } from "../../testing/threads.ts";',
+        'check.live("x", () => body);',
+      ],
+      ['import { assert } from "@effect/vitest";', world, slow, effect],
+      ['import { it as plain } from "@effect/vitest";', world, slow, effect],
+      ['import { assert, it } from "@effect/vitest";', effect],
+    ].map((lines) => worldsUncapped(lines.join("\n"))),
+    [true, true, false, false, false]
   );
 });

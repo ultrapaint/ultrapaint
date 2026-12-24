@@ -1,7 +1,7 @@
 import { request } from "node:http";
 import { connect, type Socket } from "node:net";
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import {
   type DocumentChange,
   type DocumentState,
@@ -31,6 +31,7 @@ import {
   TestServer,
 } from "./testing/harness.ts";
 import { toolCaller } from "./testing/mcp.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /**
  * A test of what only the wire does, on a server of its own over a socket. The real clock: what
@@ -608,8 +609,7 @@ describe("stopping", () => {
         );
         assert.isDefined(elapsed);
         assert.isBelow(elapsed ?? Number.POSITIVE_INFINITY, STOP_BOUND_MS);
-      }),
-    10_000
+      })
   );
 
   // real clock: the time a real server takes to stop is what is under test.
@@ -627,8 +627,7 @@ describe("stopping", () => {
         );
         assert.isDefined(elapsed);
         assert.isBelow(elapsed ?? Number.POSITIVE_INFINITY, STOP_BOUND_MS);
-      }),
-    10_000
+      })
   );
 
   // real clock: the time a real server takes to stop is what is under test.
@@ -657,8 +656,7 @@ describe("stopping", () => {
         );
         assert.isDefined(elapsed);
         assert.isBelow(elapsed ?? Number.POSITIVE_INFINITY, STOP_BOUND_MS);
-      }),
-    10_000
+      })
   );
 });
 

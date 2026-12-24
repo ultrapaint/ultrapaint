@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { onGrid, overlapsOf } from "@ultrapaint/contracts/canvas-layout";
 import type { CanvasLayout } from "@ultrapaint/contracts/pages";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
@@ -13,6 +13,7 @@ import { EditService } from "./services/edit.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { PagesService } from "./services/pages.ts";
 import { callTool, ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const THEME = `@theme {
   --color-ink: #111827;

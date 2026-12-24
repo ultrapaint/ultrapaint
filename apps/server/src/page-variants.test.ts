@@ -4,7 +4,7 @@
  * first change (ADR 0007), and a state's `@name` file is left as it is.
  */
 import path from "node:path";
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
@@ -13,6 +13,7 @@ import { EditService } from "./services/edit.ts";
 import { PagesService } from "./services/pages.ts";
 import { VariationsService } from "./services/variations.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A page whose heading says `words`. */
 const pageSaying = (words: string) =>

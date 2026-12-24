@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { mapTokens, tokenOf } from "@ultrapaint/contracts/token-table";
@@ -15,6 +15,7 @@ import { OpenProject, type ProjectServices } from "./project.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { EditService } from "./services/edit.ts";
 import { ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** An effect of the open project's services, run in it. */
 const inProject = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>

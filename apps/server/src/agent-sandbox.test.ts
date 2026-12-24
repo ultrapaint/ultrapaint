@@ -2,12 +2,12 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
 import { runCommand } from "./process.ts";
 import { AgentSandbox } from "./services/threads/agent-sandbox.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { skipUnlessConfined } from "./testing/sandbox.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const machine = {
   home: homedir(),
@@ -170,7 +170,7 @@ describe("AgentSandbox, on a Linux machine with bubblewrap", () => {
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -228,7 +228,7 @@ describe("AgentSandbox, in a folder without .git", () => {
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -287,7 +287,7 @@ describe("AgentSandbox, for a home directory under /tmp", () => {
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -342,7 +342,7 @@ describe("AgentSandbox, with the project's references (ADR 0028)", () => {
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -457,6 +457,6 @@ describe("AgentSandbox, with code sources outside the repository (ADR 0028)", ()
           Layer.provideMerge(AgentSandbox.layerFor(machine), NodeServices.layer)
         )
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

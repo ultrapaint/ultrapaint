@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it as plain } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { AppLog, redact } from "./app-log.ts";
 import { ServerConfig } from "./config.ts";
@@ -10,7 +10,7 @@ import {
   SECRET_TOOL,
   SecretStore,
 } from "./services/secret-store.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const TOKEN = "tk-0123456789-wxyz";
 
@@ -105,7 +105,7 @@ describe("the person's keys in the keychain (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -123,7 +123,7 @@ describe("the person's keys in the keychain (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -141,7 +141,7 @@ describe("the person's keys in the keychain (ADR 0028)", () => {
           assert.deepStrictEqual(yield* store.told(ID), { set: false });
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -162,7 +162,7 @@ describe("the person's keys in the keychain (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -178,7 +178,7 @@ describe("the person's keys in the keychain (ADR 0028)", () => {
           assert.deepStrictEqual(yield* store.told(ID), { set: false });
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -195,7 +195,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -210,7 +210,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           assert.strictEqual(missing.message, "WIKI_TOKEN is not set");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -228,7 +228,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -250,7 +250,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -271,7 +271,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -286,7 +286,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           assert.strictEqual(silent.message, "true printed nothing");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -301,7 +301,7 @@ describe("the person's keys outside the store (ADR 0028)", () => {
           assert.strictEqual(missing.message, "no key of yours is kept for it");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -319,7 +319,7 @@ describe("what the log and the editor are shown of a key (ADR 0028)", () => {
           assert.strictEqual(line?.text, "the server answered [redacted]");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -335,26 +335,32 @@ describe("what the log and the editor are shown of a key (ADR 0028)", () => {
           assert.strictEqual(line?.text, "token [redacted] refused");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
-  it("hints a key by its token's last characters, and a short token not at all", () => {
-    assert.strictEqual(hintOf(`Bearer ${TOKEN}`), "wxyz");
-    assert.strictEqual(hintOf("Bearer tk-12345"), undefined);
-  });
+  plain(
+    "hints a key by its token's last characters, and a short token not at all",
+    () => {
+      assert.strictEqual(hintOf(`Bearer ${TOKEN}`), "wxyz");
+      assert.strictEqual(hintOf("Bearer tk-12345"), undefined);
+    }
+  );
 
-  it("hides an authorization header, a credential in a query, and every key it was told", () => {
-    assert.strictEqual(
-      redact('{"Authorization": "Bearer abc.def"}', []),
-      '{"Authorization": "[redacted]"}'
-    );
-    assert.strictEqual(
-      redact("GET /v1?api_key=abc123&page=2", []),
-      "GET /v1?api_key=[redacted]&page=2"
-    );
-    assert.strictEqual(
-      redact(`sent ${TOKEN} twice: ${TOKEN}`, [TOKEN]),
-      "sent [redacted] twice: [redacted]"
-    );
-  });
+  plain(
+    "hides an authorization header, a credential in a query, and every key it was told",
+    () => {
+      assert.strictEqual(
+        redact('{"Authorization": "Bearer abc.def"}', []),
+        '{"Authorization": "[redacted]"}'
+      );
+      assert.strictEqual(
+        redact("GET /v1?api_key=abc123&page=2", []),
+        "GET /v1?api_key=[redacted]&page=2"
+      );
+      assert.strictEqual(
+        redact(`sent ${TOKEN} twice: ${TOKEN}`, [TOKEN]),
+        "sent [redacted] twice: [redacted]"
+      );
+    }
+  );
 });

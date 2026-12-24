@@ -1,9 +1,10 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 import { OpenProject } from "./project.ts";
 import { PagesService } from "./services/pages.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** The open project's pages, in a project of the test's own. */
 const pages = <A, E>(

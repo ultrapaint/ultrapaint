@@ -179,6 +179,7 @@ test("the server's build has jq beside the bundle with the licences of the relea
 test("the package's command answers --version, and refuses --dev, which needs a checkout's sources", () => {
   const run = (...args: readonly string[]) =>
     spawnSync(process.execPath, [command, ...args], {
+      ...CAPPED,
       cwd: project,
       encoding: "utf8",
       env: environment(),
@@ -377,6 +378,7 @@ test("the package's mcp says when the build has none for the system", () => {
   }
   try {
     const asked = spawnSync(process.execPath, [command, "mcp"], {
+      ...CAPPED,
       cwd: project,
       encoding: "utf8",
       env: environment(),
@@ -392,6 +394,7 @@ test("the package's mcp says when the build has none for the system", () => {
 
 test("a subcommand of the package's command takes no notice of --no-open", () => {
   const asked = spawnSync(process.execPath, [command, "inspect", "--no-open"], {
+    ...CAPPED,
     cwd: project,
     encoding: "utf8",
     env: environment(),
@@ -402,6 +405,7 @@ test("a subcommand of the package's command takes no notice of --no-open", () =>
 test("with no home to keep it in, the server's compiled code is not kept in the project", () => {
   const { XDG_STATE_HOME: _, ...env } = environment();
   const asked = spawnSync(process.execPath, [command, "--version"], {
+    ...CAPPED,
     cwd: project,
     encoding: "utf8",
     env: { ...env, HOME: "" },

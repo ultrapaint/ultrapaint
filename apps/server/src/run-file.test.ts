@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it, layer } from "@effect/vitest";
+import { assert, describe, layer } from "@effect/vitest";
 import {
   Deferred,
   Effect,
@@ -14,6 +14,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { liveRun, RUN_FILE_NAME, readRunFile } from "./run-file.ts";
 import { makeTestServer, TestEnv, TestServer } from "./testing/harness.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const TOKEN_RE = /^[0-9a-f]{32}$/;
 
@@ -23,33 +24,36 @@ const NO_SUCH_PID = 99_999_999;
 layer(TestServer, { excludeTestServices: true, timeout: "60 seconds" })(
   "the run file",
   (test) => {
-    test.effect("says where the server is, and which run it is", () =>
-      Effect.gen(function* () {
-        const { home, port } = yield* TestEnv;
-        const run = yield* readRunFile(home);
-        assert.isTrue(Option.isSome(run));
-        const value = Option.getOrThrow(run);
-        assert.deepStrictEqual(value, {
-          pid: process.pid,
-          port,
-          token: "test",
-          url: `http://127.0.0.1:${port}`,
-        });
-        const health = yield* Effect.promise(() =>
-          fetch(`${value.url}/api/health`).then(
-            (r) =>
-              r.json() as Promise<{
-                readonly token?: string;
-                readonly working?: number;
-              }>
-          )
-        );
-        assert.strictEqual(health.token, "test");
-        // No agent is at work: the server can be stopped without cutting one off.
-        assert.strictEqual(health.working, 0);
-        // The server it names answers as that run: a second start attaches to it.
-        assert.deepStrictEqual(yield* liveRun(home), run);
-      })
+    test.effect(
+      "says where the server is, and which run it is",
+      () =>
+        Effect.gen(function* () {
+          const { home, port } = yield* TestEnv;
+          const run = yield* readRunFile(home);
+          assert.isTrue(Option.isSome(run));
+          const value = Option.getOrThrow(run);
+          assert.deepStrictEqual(value, {
+            pid: process.pid,
+            port,
+            token: "test",
+            url: `http://127.0.0.1:${port}`,
+          });
+          const health = yield* Effect.promise(() =>
+            fetch(`${value.url}/api/health`).then(
+              (r) =>
+                r.json() as Promise<{
+                  readonly token?: string;
+                  readonly working?: number;
+                }>
+            )
+          );
+          assert.strictEqual(health.token, "test");
+          // No agent is at work: the server can be stopped without cutting one off.
+          assert.strictEqual(health.working, 0);
+          // The server it names answers as that run: a second start attaches to it.
+          assert.deepStrictEqual(yield* liveRun(home), run);
+        }),
+      SLOW_TEST_TIMEOUT_MS
     );
 
     test.effect(
@@ -79,7 +83,8 @@ layer(TestServer, { excludeTestServices: true, timeout: "60 seconds" })(
             "{ not json"
           );
           assert.isTrue(Option.isNone(yield* liveRun(dir)));
-        })
+        }),
+      SLOW_TEST_TIMEOUT_MS
     );
   }
 );
@@ -98,7 +103,8 @@ layer(
         assert.strictEqual(run.port, port);
         const connection = yield* client["mcp.connection"](undefined);
         assert.strictEqual(new URL(connection.url).port, String(port));
-      })
+      }),
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 

@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { REVIEW_TABLE_FILE } from "@ultrapaint/contracts/review";
 import { skillFrontMatter } from "@ultrapaint/contracts/skills";
 import { Effect, FileSystem, Path } from "effect";
@@ -13,6 +13,7 @@ import { checkoutSkill, readSkillSource } from "./skills/source.ts";
 import { perTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectFixture, ProjectRpc, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A file a text names by its absolute path: `` `/home/…/references/layout.md` ``. */
 const MENTIONED_RE = /`(\/[^`]+\.md)`/g;

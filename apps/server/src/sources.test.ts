@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
   type FolderReference,
@@ -22,9 +22,9 @@ import {
   opensHome,
   readableReferences,
 } from "./services/your-layer.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { makeFixture, makeRepository } from "./testing/harness.ts";
 import { ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const PROJECT_ID_RE = /^p_[a-z0-9]{12}$/;
 
@@ -125,7 +125,7 @@ describe("references are the person's own (ADR 0028)", () => {
           [reference]
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -139,7 +139,7 @@ describe("references are the person's own (ADR 0028)", () => {
           0o600
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -156,7 +156,7 @@ describe("references are the person's own (ADR 0028)", () => {
         assert.strictEqual(teammate?.id, id);
         assert.deepStrictEqual(teammate?.references, []);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   /** The problems saving one reference meets, in a repository, for a person whose home is `home`. */
@@ -192,7 +192,7 @@ describe("references are the person's own (ADR 0028)", () => {
           `Reference folder would open your whole home folder: ${chosen}`,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -206,7 +206,7 @@ describe("references are the person's own (ADR 0028)", () => {
           `Reference folder would open your whole home folder: ${chosen}`,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -226,7 +226,7 @@ describe("references are the person's own (ADR 0028)", () => {
           `Reference folder would open your whole home folder: ${chosen}`,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -240,7 +240,7 @@ describe("references are the person's own (ADR 0028)", () => {
           "Reference folder must be absolute: moodboards",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -254,7 +254,7 @@ describe("references are the person's own (ADR 0028)", () => {
           `Reference folder does not exist: ${chosen}`,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -278,7 +278,7 @@ describe("the code sources", () => {
           "Application has no package.json: ui",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -344,7 +344,7 @@ describe("code sources outside the repository", () => {
         assert.deepStrictEqual(yours.clones, { [API_REMOTE]: api.folder });
         assert.deepStrictEqual(yours.code, [own]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -364,7 +364,7 @@ describe("code sources outside the repository", () => {
           { ...REPOSITORY_CODE, name: "api", remote: API_REMOTE },
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -386,7 +386,7 @@ describe("code sources outside the repository", () => {
           own,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -413,7 +413,7 @@ describe("code sources outside the repository", () => {
           `Code folder holds the project’s repository or is in it: ${around}`,
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -457,7 +457,7 @@ describe("code sources outside the repository", () => {
           ]
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -652,7 +652,7 @@ describe("the project file's state", () => {
           state: "untracked",
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -665,7 +665,7 @@ describe("the project file's state", () => {
           "committed"
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -677,7 +677,7 @@ describe("the project file's state", () => {
         yield* fs.writeFileString(file, '{ "designsDir": "designs" }\n');
         assert.strictEqual((yield* projectFileOf(path, file)).state, "changed");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -695,7 +695,7 @@ describe("the project file's state", () => {
           state: "local",
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -712,7 +712,7 @@ describe("the project file's state", () => {
           state: "local",
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect("is this computer's in a home of its own", () =>

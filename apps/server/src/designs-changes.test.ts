@@ -1,6 +1,6 @@
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it as plain } from "@effect/vitest";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
   Deferred,
@@ -21,10 +21,11 @@ import {
 } from "./services/design-files.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 describe("a file of the designs", () => {
-  it("is classified once, by what it is", () => {
+  plain("is classified once, by what it is", () => {
     assert.deepStrictEqual(
       [
         "home.page.json",
@@ -231,44 +232,40 @@ describe("the designs' changes", () => {
             )
           )
         );
-      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-    15_000
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped)
   );
 });
 
 describe("a change to the designs from outside the editor", () => {
   // real clock: the real watcher, as what is under test is that a file written by hand is seen,
   // which only the file system can say.
-  it.live(
-    "of design.tokens.json reaches the editor as the design system",
-    () =>
-      Effect.gen(function* () {
-        const { repo } = yield* ProjectFixture;
-        const events = yield* EventBus;
-        const fs = yield* FileSystem.FileSystem;
-        const told = yield* Ref.make(0);
-        yield* events.subscribe("designSystem").pipe(
-          Stream.runForEach(() => Ref.update(told, (n) => n + 1)),
-          Effect.forkScoped
-        );
-        const file = path.join(repo, "designs/design.tokens.json");
-        let written = 0;
-        // Written again until the watcher, which starts with the project, has seen one.
-        yield* waitFor(
-          Effect.gen(function* () {
-            written += 1;
-            yield* fs.writeFileString(
-              file,
-              `${JSON.stringify({ color: { brand: { $type: "color", $value: `#00000${written % 10}` } } }, null, 2)}\n`
-            );
-            return yield* Ref.get(told);
-          }),
-          (n) => n > 0,
-          { every: "200 millis", within: "10 seconds" }
-        );
-        assert.isAbove(yield* Ref.get(told), 0);
-      }).pipe(Effect.provide(ProjectTest({ watch: true })), Effect.scoped),
-    15_000
+  it.live("of design.tokens.json reaches the editor as the design system", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const events = yield* EventBus;
+      const fs = yield* FileSystem.FileSystem;
+      const told = yield* Ref.make(0);
+      yield* events.subscribe("designSystem").pipe(
+        Stream.runForEach(() => Ref.update(told, (n) => n + 1)),
+        Effect.forkScoped
+      );
+      const file = path.join(repo, "designs/design.tokens.json");
+      let written = 0;
+      // Written again until the watcher, which starts with the project, has seen one.
+      yield* waitFor(
+        Effect.gen(function* () {
+          written += 1;
+          yield* fs.writeFileString(
+            file,
+            `${JSON.stringify({ color: { brand: { $type: "color", $value: `#00000${written % 10}` } } }, null, 2)}\n`
+          );
+          return yield* Ref.get(told);
+        }),
+        (n) => n > 0,
+        { every: "200 millis", within: "10 seconds" }
+      );
+      assert.isAbove(yield* Ref.get(told), 0);
+    }).pipe(Effect.provide(ProjectTest({ watch: true })), Effect.scoped)
   );
 
   // real clock: the real watcher, and the real wait for a directory that is not there yet.
@@ -396,7 +393,6 @@ describe("a change to the designs from outside the editor", () => {
             )
           )
         );
-      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-    15_000
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped)
   );
 });

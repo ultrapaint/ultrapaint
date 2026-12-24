@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { userFolderLocationFile } from "@ultrapaint/contracts/user-folder";
 import { Effect, Fiber, FileSystem } from "effect";
 import { KEPT_TOOLS_FILE } from "./services/mcp/kept-tools.ts";
@@ -16,7 +16,6 @@ import {
 import { designSkillOf } from "./skills/index.ts";
 import { checkoutSkill, readSkillSource } from "./skills/source.ts";
 import { STATE_DIR_NAME } from "./storage-resolve.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { TestEnv, TestServer } from "./testing/harness.ts";
 import { askMcp } from "./testing/mcp.ts";
 import {
@@ -29,6 +28,7 @@ import {
   startRelay,
   TOKEN,
 } from "./testing/relay.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 const STATELESS = "2026-07-28";
@@ -182,7 +182,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           assert.isDefined(called.result);
           assert.isUndefined(called.error);
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and its answer is compared with a real server's.
@@ -218,7 +218,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             assert.deepStrictEqual(relayed.result, direct.result, name);
           }
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -232,7 +232,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           const { skills } = result as { skills: { uri: string }[] };
           assert.strictEqual(skills[0]?.uri, "skill://ultrapaint/SKILL.md");
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -248,7 +248,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           const listed = yield* mcp.ask(line({ id: 2, method: "tools/list" }));
           assert.include(namesIn(listed), "create_page");
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -274,7 +274,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.strictEqual(server.starts(), 0);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -297,7 +297,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             name: "read_page",
           });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the servers answer it over sockets.
@@ -320,7 +320,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             ["initialize", "notifications/initialized", "tools/call"]
           );
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -349,7 +349,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             ]
           );
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -367,7 +367,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           assert.include(error?.message, "may have been carried out");
           assert.strictEqual(server.sent().length, 1);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -391,7 +391,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.strictEqual(server.starts(), 0);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -409,7 +409,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             MCP_INSTRUCTIONS
           );
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 
@@ -433,7 +433,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             );
           }
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and its answer is compared with a real server's.
@@ -456,7 +456,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           assert.property(capabilities?.extensions, SKILLS_EXTENSION);
           yield* waitFor(Effect.sync(started.starts), (starts) => starts === 1);
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and starts another.
@@ -478,7 +478,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             "kept words"
           );
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and starts another.
@@ -510,7 +510,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.strictEqual(server.starts(), 1);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -537,7 +537,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* started.open;
           yield* mcp.saidThat((message) => message.method === LIST_CHANGED);
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -572,7 +572,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             MCP_INSTRUCTIONS
           );
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -612,7 +612,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             LIST_CHANGED
           );
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the server answers it over a socket.
@@ -633,7 +633,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* started.open;
           assert.include(namesIn(yield* Fiber.join(listing)), "create_page");
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 
@@ -672,7 +672,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* mcp.ask(call(3, {}));
           assert.strictEqual(yield* starts, 2);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -694,7 +694,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* mcp.end;
           assert.strictEqual(mcp.said().length, 1);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 
@@ -730,7 +730,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* mcp.ask(callIn(2, { [FOLDER_ARG]: shop.dir }));
           assert.deepStrictEqual(calls(), { acme: 1, shop: 1 });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the servers answer it over sockets.
@@ -747,7 +747,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           // `initialize` and `notifications/initialized` once each, then its calls.
           assert.deepStrictEqual(calls(), { acme: 4, shop: 4 });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and the servers answer it over sockets.
@@ -769,7 +769,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* mcp.ask(callIn(3, { [FOLDER_ARG]: acme.dir }));
           assert.deepStrictEqual(calls(), { acme: 1, shop: 2 });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -790,7 +790,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.include(why(yield* mcp.ask(callIn(3, {}))), elsewhere);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 
@@ -832,7 +832,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           yield* mcp.end;
           assert.strictEqual(mcp.said().length, 3);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -846,7 +846,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.deepStrictEqual(result, { tools: [] });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -876,7 +876,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           const listed = yield* mcp.ask(line({ id: 1, method: "tools/list" }));
           assert.deepStrictEqual(namesIn(listed), ["old_tool"]);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -897,7 +897,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           });
           assert.include(result?.instructions as string, why);
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     /** A result without who answered it: the command names its build, a server the editor. */
@@ -952,7 +952,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
             (yield* askStateless("skills/get", unknown)).error
           );
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process.
@@ -973,7 +973,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
           );
           assert.deepStrictEqual(templates.result, { resourceTemplates: [] });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 
@@ -992,7 +992,7 @@ describe.skipIf(relay === undefined)("ultrapaint mcp (ADR 0003)", () => {
         const { error } = yield* mcp.saidThat((said) => said.id === null);
         assert.strictEqual(error?.code, -32_700);
       }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });
 
@@ -1017,7 +1017,7 @@ describe.skipIf(relay === undefined)(
           });
           assert.strictEqual(started.starts(), 0);
         }).pipe(Effect.provide(TestServer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     // real clock: the relay is a process, and starts another.
@@ -1038,7 +1038,7 @@ describe.skipIf(relay === undefined)(
             url: `${server.origin}/mcp`,
           });
         }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   }
 );
@@ -1069,6 +1069,6 @@ describe("a server as it starts (ADR 0003)", () => {
         // What it says at initialize, which the command says before a server has started.
         assert.strictEqual(file.instructions, MCP_INSTRUCTIONS);
       }).pipe(Effect.provide(TestServer), Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

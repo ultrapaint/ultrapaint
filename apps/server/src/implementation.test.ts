@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, Fiber, FileSystem, Stream } from "effect";
 import { EventBus } from "./events.ts";
@@ -10,6 +10,7 @@ import {
 } from "./project.ts";
 import { ImplementationService } from "./services/implementation.ts";
 import { ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const HOME = "home.page.json";
 const ABOUT = "about.page.json";

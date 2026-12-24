@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it as plain } from "@effect/vitest";
 import { Conflict } from "@ultrapaint/contracts/errors";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
@@ -27,6 +27,7 @@ import { Storage } from "./services/storage.ts";
 import { eachTest } from "./testing/each-test.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { ProjectRpc } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 eachTest(ProjectRpc())("undo with comments", (test) => {
   test.effect(
@@ -418,7 +419,7 @@ describe("undo across a stop of the server (ADR 0005)", () => {
 });
 
 describe("the undo journal", () => {
-  it("keeps the newest steps that fit, and always the newest", () => {
+  plain("keeps the newest steps that fit, and always the newest", () => {
     const step = (label: string, chars: number) => ({
       changes: [{ after: "x".repeat(chars), before: null, file: "a.json" }],
       label,

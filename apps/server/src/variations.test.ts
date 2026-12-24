@@ -1,4 +1,4 @@
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
   VARIATIONS_EXTENSION,
@@ -8,6 +8,7 @@ import { findNode } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, type Layer, type Scope } from "effect";
 import { nextEvent, TestEnv } from "./testing/harness.ts";
 import { heardOf, inAProject, type ProjectRpc } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const HOME = "home.page.json";
 

@@ -39,7 +39,7 @@ console.log(JSON.stringify(restingMarkupOf("Button", {}, [])[0]?.tag));
     const out = execFileSync(
       process.execPath,
       [tsx, "--tsconfig", path.join(SERVER, "tsconfig.json"), script],
-      { cwd: SERVER, encoding: "utf8" }
+      { cwd: SERVER, encoding: "utf8", timeout: 30_000 }
     );
     assert.equal(out.trim(), '"button"');
   } finally {
