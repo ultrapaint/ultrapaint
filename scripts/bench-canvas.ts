@@ -19,17 +19,18 @@
  *
  * Without `--url` it finds the editor where `pnpm dev` puts it for this checkout.
  *
- * Two more (`bench-canvas-hand.ts`) are played with the mouse and the keys alone, on a canvas with
- * a chosen number of pages, all of them on screen. They measure a built editor too:
+ * Three more (`bench-canvas-hand.ts`) are played with the mouse and the keys alone, on a canvas
+ * with a chosen number of pages, all of them on screen at first. They measure a built editor too:
  *
  * - wheel: the canvas zoomed in twice and out twice at a hand's pace, 25 wheel events each time,
  *   whether or not the last was answered: how long the frames took, and how late the last event
  *   was handled;
- * - undo: an element duplicated and undone: the longest frame of each.
+ * - undo: an element duplicated and undone: the longest frame of each;
+ * - wheel-few: the zoom of `wheel` from 64%, with a few of the pages on screen.
  *
  *   pnpm bench:canvas --write <dir> [--pages 300]   the project to measure, written there
  *   pnpm dev -- --config <dir>/ultrapaint.config.json
- *   pnpm bench:canvas --scenarios wheel,undo [--runs 3] [--url …] [--out …] [--chrome …]
+ *   pnpm bench:canvas --scenarios wheel,undo,wheel-few [--runs 3] [--url …] [--out …] [--chrome …]
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -50,6 +51,7 @@ import {
   undoByHand,
   writePages,
   zoomByHand,
+  zoomOverFew,
 } from "./bench-canvas-hand.ts";
 import { chromePath } from "./chrome-path.ts";
 
@@ -949,8 +951,13 @@ const benchLayers = async (page: Page, cdp: CDPSession): Promise<Result> => {
 };
 
 /** The scenarios played by hand, which need nothing of the development editor. */
-const BY_HAND = { undo: undoByHand, wheel: zoomByHand };
-const HANDS = ["wheel", "undo"] as const;
+const BY_HAND = {
+  undo: undoByHand,
+  wheel: zoomByHand,
+  "wheel-few": zoomOverFew,
+};
+/** In this order: `wheel-few` leaves only a few of the pages on screen. */
+const HANDS = ["wheel", "undo", "wheel-few"] as const;
 
 const saveResults = (results: Record<string, unknown>) => {
   if (args.out) {
@@ -963,14 +970,20 @@ const runByHand = async () => {
   const others = [...SCENARIOS].filter((n) => !(n in BY_HAND));
   if (others.length > 0) {
     throw new Error(
-      `${HANDS.join(" and ")} run on a canvas of their own: run ${others.join(", ")} apart.`
+      `${HANDS.join(", ")} run on a canvas of their own: run ${others.join(", ")} apart.`
     );
   }
   const { context, page, profile } = await launch();
-  const results: Record<string, unknown> & {
-    undo: unknown[];
-    wheel: unknown[];
-  } = { at: new Date().toISOString(), editor: EDITOR, undo: [], wheel: [] };
+  const measured: Record<(typeof HANDS)[number], unknown[]> = {
+    undo: [],
+    wheel: [],
+    "wheel-few": [],
+  };
+  const results: Record<string, unknown> = {
+    at: new Date().toISOString(),
+    editor: EDITOR,
+    ...measured,
+  };
   try {
     for (let i = 0; i < RUNS; i += 1) {
       // Opened again for each run: an undo lets go of the element the next one duplicates.
@@ -980,7 +993,7 @@ const runByHand = async () => {
       for (const name of HANDS.filter((n) => SCENARIOS.has(n))) {
         // biome-ignore lint/performance/noAwaitInLoops: one after the other, as a hand does.
         const result = await BY_HAND[name](page);
-        results[name].push(result);
+        measured[name].push(result);
         console.log(`${name} ${JSON.stringify(result)}`);
       }
     }

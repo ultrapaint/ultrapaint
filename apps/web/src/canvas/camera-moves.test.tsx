@@ -12,13 +12,16 @@ import { useKeymap } from "../lib/keymap.ts";
 import { useBoard } from "../state/board.ts";
 import { canvasPoint, viewTarget, windowPoint } from "../state/camera.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
+import { useComments } from "../state/comments.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { select } from "../state/selection.ts";
+import { useVariations } from "../state/variations.ts";
 import { keyEventOf } from "../testing/key-events.ts";
 import { CanvasGround } from "./canvas-ground.tsx";
+import { useDrag } from "./drag.ts";
 import { putBackGesture } from "./pointer-gesture.ts";
 
 vi.mock(
@@ -55,11 +58,15 @@ const root = createRoot(host);
 /** A button of a panel beside the canvas. */
 const beside = document.createElement("button");
 
+/** The canvas, a bare element in the place of each frame. */
 const Canvas = () => {
   useKeymap();
+  const placed = useEditor((s) => s.frames);
   return (
     <CanvasGround background="page" onContextMenu={() => undefined}>
-      {null}
+      {Object.keys(placed).map((id) => (
+        <div data-frame={id} key={id} />
+      ))}
     </CanvasGround>
   );
 };
@@ -94,6 +101,20 @@ const wheel = (init: {
     ground().dispatchEvent(e);
   });
   return e;
+};
+
+/** What holds the frames, moved and scaled by the view. */
+const layer = () =>
+  ground().firstElementChild?.firstElementChild as HTMLElement;
+const inv = () => Number(layer().style.getPropertyValue("--inv"));
+
+/** One frame of a pinch to `zoom`, in moves too small for a mouse wheel's notch. */
+const zoomTo = (zoom: number) => {
+  const deltaY = (-100 * Math.log(zoom / view().zoom)) / 4;
+  for (let i = 0; i < 4; i += 1) {
+    wheel({ ctrlKey: true, deltaY });
+  }
+  frames(1);
 };
 
 /** A pointer event at a point, on the fake clock, the button held but for a release. */
@@ -149,6 +170,9 @@ const said = () =>
   document.querySelector('[data-ui-sdk-announcer=""]')?.textContent ?? "";
 
 const preferences = usePreferences.getState();
+const variations = useVariations.getState();
+const comments = useComments.getState();
+const drag = useDrag.getState();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -193,6 +217,9 @@ afterEach(() => {
   act(() => vi.advanceTimersByTime(10_000));
   beside.remove();
   usePreferences.setState(preferences, true);
+  useVariations.setState(variations, true);
+  useComments.setState(comments, true);
+  useDrag.setState(drag, true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -256,17 +283,6 @@ describe("how closely the canvas follows a zoom that goes on", () => {
         ),
       });
     });
-  };
-  const layer = () =>
-    ground().firstElementChild?.firstElementChild as HTMLElement;
-  const inv = () => Number(layer().style.getPropertyValue("--inv"));
-  /** One frame of a pinch to `zoom`, in moves too small for a mouse wheel's notch. */
-  const zoomTo = (zoom: number) => {
-    const deltaY = (-100 * Math.log(zoom / view().zoom)) / 4;
-    for (let i = 0; i < 4; i += 1) {
-      wheel({ ctrlKey: true, deltaY });
-    }
-    frames(1);
   };
   /** Zooms there in frames of 5%, and answers with the zooms the layer was drawn again at. */
   const drawnAgain = (zoom: number) => {
@@ -339,21 +355,15 @@ describe("how closely the canvas follows a zoom that goes on", () => {
     expect(inv()).toBeCloseTo(1);
   });
 
-  it("keeps to those steps when a zoom that began with more than 100 ends on a few", () => {
+  it("has its titles back at their size within 15% once a zoom that began with more than 100 has a few on screen", () => {
     pagesOnScreen(300);
-    // A few are left on screen by the end.
     drawnAgain(100);
-    const sizes = new Set<number>();
     for (let i = 0; i < 12; i += 1) {
       zoomTo(view().zoom * 1.05);
-      sizes.add(inv());
+      expect(Math.abs(Math.log(inv() * view().zoom))).toBeLessThanOrEqual(
+        Math.log(1.15)
+      );
     }
-    expect(sizes.size).toBeLessThanOrEqual(2);
-
-    act(() => vi.advanceTimersByTime(300));
-    zoomTo(view().zoom * 1.05);
-    zoomTo(view().zoom * 1.2);
-    expect(inv()).toBeCloseTo(1 / view().zoom, 5);
   });
 
   it("sharpens a page zoomed far into as closely as a canvas of few, once few are on screen", () => {
@@ -390,6 +400,113 @@ describe("how closely the canvas follows a zoom that goes on", () => {
     act(() => vi.advanceTimersByTime(300));
     expect(layer().style.willChange).toBe("");
     expect(inv()).toBeCloseTo(1 / view().zoom);
+  });
+});
+
+describe("what is around a page while the view moves", () => {
+  const OTHER: Page = {
+    ...HOME,
+    id: "about.page.json",
+    name: "about",
+    route: "/about",
+  };
+  /** Home on screen, and another page this far to its right. */
+  const pageAt = (x: number) =>
+    act(() => {
+      useProject.setState({ pages: [HOME, OTHER] });
+      useEditor.setState({
+        frames: { [HOME.id]: SMALL, [OTHER.id]: { ...SMALL, x } },
+      });
+    });
+  /** The size a page's title is drawn for: `--inv` as the page's element has it. */
+  const invOf = (page: Page) => {
+    const el = ground().querySelector<HTMLElement>(
+      `[data-frame="${page.id}"]`
+    ) as HTMLElement;
+    return Number(el.style.getPropertyValue("--inv") || inv());
+  };
+  const rest = () => act(() => vi.advanceTimersByTime(300));
+
+  it("does not follow a zoom far off screen, and is exact once the view rests", () => {
+    pageAt(5000);
+    zoomTo(1.05);
+    zoomTo(1.3);
+    zoomTo(1.6);
+    expect(invOf(HOME)).toBeCloseTo(1 / 1.6);
+    expect(invOf(OTHER)).toBe(1);
+
+    rest();
+    expect(invOf(HOME)).toBeCloseTo(1 / 1.6);
+    expect(invOf(OTHER)).toBeCloseTo(1 / 1.6);
+  });
+
+  it.each([
+    ["a zoom out", () => zoomTo(0.3)],
+    ["a pan", () => wheel({ deltaX: 3700 })],
+  ])(
+    "has the others' size once %s of the same gesture brings it near",
+    (_, bring) => {
+      pageAt(3000);
+      zoomTo(1.05);
+      zoomTo(1.4);
+      expect(invOf(OTHER)).not.toBe(inv());
+      bring();
+      frames(1);
+      expect(layer().style.willChange).toBe("transform");
+      expect(invOf(OTHER)).toBe(inv());
+      zoomTo(view().zoom * 1.3);
+      expect(invOf(OTHER)).toBe(inv());
+    }
+  );
+
+  it.each([
+    [
+      "moved aside onto the screen by open variations",
+      () => useVariations.setState({ room: { [OTHER.id]: -4900 } }),
+    ],
+    [
+      "that a comment's card hangs from, however far",
+      () =>
+        useComments.setState({
+          draft: {
+            element: null,
+            frame: OTHER.id,
+            nodeId: null,
+            pageId: OTHER.id,
+            x: 0,
+            y: 0,
+          },
+        }),
+    ],
+    [
+      "dragged on the canvas, which is where the pointer is",
+      () =>
+        useDrag.setState({
+          dragged: {
+            frame: OTHER.id,
+            kind: "loose",
+            nodeId: "x",
+            origin: { x: 5000, y: 100 },
+          },
+        }),
+    ],
+  ])("has the others' size on one %s", (_, put) => {
+    pageAt(5000);
+    act(put);
+    zoomTo(1.05);
+    zoomTo(1.4);
+    expect(invOf(OTHER)).toBe(invOf(HOME));
+  });
+
+  it("is let go of in time where it has grown since it was far", () => {
+    pageAt(3000);
+    zoomTo(1.05);
+    zoomTo(1.4);
+    zoomTo(4);
+    // 700 pixels off screen, where what is around it reaches four times as far as it did.
+    wheel({ deltaX: 3000 * 4 + view().x - 1000 - 700 });
+    frames(1);
+    expect(invOf(OTHER)).toBe(inv());
   });
 });
 

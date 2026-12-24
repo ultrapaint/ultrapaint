@@ -71,24 +71,32 @@ drawn at, `--inv` written again 15% from what it was written for, in or out. Wit
 frames on screen (`MANY_FRAMES`) the steps are 3 times and twice: with 300, a step took longer than
 the time to the next, and the canvas fell behind the hand. The cost: with that many on screen, while
 the view moves, frames are up to three times enlarged, and titles, a selected page's handles and
-the comments' pins up to twice or half their size. Zoomed in until few are left on
-screen, what is drawn is sharpened at 1.5 times again; `--inv` stays at twice until the view rests,
-for a write of it styles what is around every frame of the canvas, on screen or not. What must not
-change size at all keeps an exact `--inv` of its own (ADR 0024).
+the comments' pins up to twice or half their size. Zoomed in until few are left on screen, what is
+drawn is sharpened at 1.5 times again, and `--inv` is written at 15% again once few are left near it
+(`NEAR_MARGIN`), as a write is paid for by those. What must not change size at all keeps an exact
+`--inv` of its own (ADR 0024).
+
+While the view moves, a write of `--inv` styles what is around the frames near the screen, and no
+others. What is around a page (its title, its handles, its comments' pins) stays in the document
+wherever the page is, for Tab and a screen reader, so with 300 pages a write reached all of them, a
+few on screen or not, and the zoom stuttered. So before the layer's `--inv` is written, each frame
+further than `NEAR_MARGIN` off screen is given the one it had as its own (`farFrames`), which stops
+the new one there. It lets go of it as it comes near, in the same gesture, and at the latest when
+the view rests. All of it is done straight on the elements, without a render. The cost: each move
+goes over the frames that keep one, and what is around them is of an old size until then, unseen.
 
 At rest everything is sharp and exact. The view rests 200 ms after its last move, and never before
 the browser has drawn that move (`restAfter`): where a frame takes longer than that, the hand's next
 move is waiting behind it, and a rest there would have the whole canvas drawn sharp in the middle of
 a gesture.
 
-Every frame pays for what is around it, seen or not. At each step of a zoom the browser goes over
-every element with a transform of its own, so a corner's handle is scaled only while it is drawn,
-and until then is an unseen area of the same size and place, which is taken out while a zoom of more
-than 100 frames goes on (`data-zooming-many`), but on the page under the pointer, and is back once it
-rests. Nor is anything that changes as a
-person edits a custom property above the frames: all of them inherit it, and a write to it styles
-every node of every page again. So how far the side columns cover the canvas is a context
-(`Covers`), read by the one thing that needs it.
+Every frame pays for the transforms around it, seen or not. At each step of a zoom the browser goes
+over every element with a transform of its own, so a corner's handle is scaled only while it is
+drawn, and until then is an unseen area of the same size and place, which is taken out while a zoom
+of more than 100 frames goes on (`data-zooming-many`), but on the page under the pointer, and is
+back once it rests. Nor is anything that changes as a person edits a custom property above the
+frames: all of them inherit it, and a write to it styles every node of every page again. So how far
+the side columns cover the canvas is a context (`Covers`), read by the one thing that needs it.
 
 ## The canvas's ground is a layer of its own, and its frames are still while they are pictures
 

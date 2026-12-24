@@ -31,16 +31,18 @@ import {
   zoomAt,
   zoomNotches,
 } from "../state/camera.ts";
+import { cardFrame, useComments } from "../state/comments.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { allFrames } from "../state/surface.ts";
+import { asideBy, useVariations } from "../state/variations.ts";
 import { useDrag } from "./drag.ts";
 import { isWarm, LOADING_MAX, letFind, onPoolChange } from "./editor-frame.ts";
 import { pixelGridBackground } from "./grid.ts";
-import { framesNear, framesToShow, NEAR_MARGIN } from "./mounting.ts";
+import { framesNear, framesToShow, isNear, NEAR_MARGIN } from "./mounting.ts";
 import { holdsKeys } from "./placed-text.ts";
 
 /**
@@ -56,6 +58,9 @@ export const UNZOOM = "scale(var(--inv))";
 /** A length of the canvas as it is on screen, in what `UNZOOM` scales back to screen size. */
 export const onScreen = (n: number) => `calc(${n}px / var(--inv))`;
 
+const writeInv = (el: HTMLElement, zoom: number) =>
+  el.style.setProperty("--inv", String(1 / zoom));
+
 /**
  * Keeps `--inv` exact on one element at every frame of a gesture, where the layer's follows the
  * zoom only once it has drifted: for the few things that must not grow or shrink as the view
@@ -68,12 +73,10 @@ export const useExactInv = (ref: RefObject<HTMLElement | null>) => {
     if (!el) {
       return;
     }
-    const write = (zoom: number) =>
-      el.style.setProperty("--inv", String(1 / zoom));
-    write(useEditor.getState().view.zoom);
+    writeInv(el, useEditor.getState().view.zoom);
     return useEditor.subscribe((s, prev) => {
       if (s.view.zoom !== prev.view.zoom) {
-        write(s.view.zoom);
+        writeInv(el, s.view.zoom);
       }
     });
   }, [ref]);
@@ -115,14 +118,86 @@ const restAfter = (ms: number, rested: () => void) => {
  */
 const MANY_FRAMES = 100;
 
-const hasMany = (view: View) =>
-  framesNear(allFrames(), shownFrom(view), 0).size > MANY_FRAMES;
+/** Whether more than that are on screen, or within `margin` of it, in the canvas's pixels. */
+const hasMany = (view: View, margin = 0) =>
+  framesNear(allFrames(), shownFrom(view), margin).size > MANY_FRAMES;
 
 /** How far past the zoom it was drawn at the moving layer is zoomed in before it is drawn again. */
 const SHARPEN_AT = { few: 1.5, many: 3 };
 
 /** How far the zoom of a moving view drifts, in or out, before `--inv` follows it (in log scale). */
 const INV_DRIFT = { few: Math.log(1.15), many: Math.log(2) };
+
+/**
+ * Whether what is around a frame could be seen at a view, by the frame's element and the zoom what
+ * is around it is sized for. Zoomed in since, that has grown with the frame, and reaches as much
+ * farther. Always for a frame without a box, just made or on its way out, for the one a comment's
+ * card hangs from, however far, and for a node dragged on the canvas, which is not at its box.
+ */
+const nearAt = (view: View) => {
+  const boxes = allFrames();
+  const shown = shownFrom(view);
+  const { room } = useVariations.getState();
+  const { dragged } = useDrag.getState();
+  const card = cardFrame(useComments.getState());
+  return (el: HTMLElement, zoom: number) => {
+    const id = el.dataset.frame ?? "";
+    const box = boxes[id];
+    return (
+      !box ||
+      id === card ||
+      (dragged?.kind === "loose" && id === dragged.frame) ||
+      isNear(
+        asideBy(box, room[id]),
+        shown,
+        NEAR_MARGIN / Math.min(zoom, view.zoom)
+      )
+    );
+  };
+};
+
+/**
+ * Keeps a write of `--inv` on the layer from styling what is around the frames far off screen while
+ * the view moves: each keeps the one it had, as its own, until it comes near.
+ */
+const farFrames = (layerEl: HTMLElement) => {
+  /** The frames with an `--inv` of their own, and the zoom it is for. */
+  const kept = new Map<HTMLElement, number>();
+  const letGo = (el: HTMLElement) => {
+    el.style.removeProperty("--inv");
+    kept.delete(el);
+  };
+  return {
+    /** Has the far frames keep the layer's `--inv`, which is for `zoom` and about to change. */
+    keepInv: (view: View, zoom: number) => {
+      const near = nearAt(view);
+      for (const el of layerEl.querySelectorAll<HTMLElement>("[data-frame]")) {
+        if (!(kept.has(el) || near(el, zoom))) {
+          writeInv(el, zoom);
+          kept.set(el, zoom);
+        }
+      }
+    },
+    /** Has every frame follow the layer again. */
+    letGoAll: () => {
+      for (const el of kept.keys()) {
+        letGo(el);
+      }
+    },
+    /** Has the frames that have come near follow the layer again. */
+    letGoNear: (view: View) => {
+      if (kept.size === 0) {
+        return;
+      }
+      const near = nearAt(view);
+      for (const [el, zoom] of kept) {
+        if (near(el, zoom)) {
+          letGo(el);
+        }
+      }
+    },
+  };
+};
 
 const GRID_STYLES = [
   "backgroundImage",
@@ -203,9 +278,9 @@ const foundInPage = (pane: HTMLElement, redrawn: () => void) => {
  * what is already drawn rather than drawing it again each frame; zoomed in far past what it was
  * drawn at, it is drawn again, so it does not blur, and once the view rests the promotion goes and
  * the browser draws the layer sharp at its zoom. What keeps its size on screen (`--inv`) follows the
- * zoom a few times a gesture, and exactly at rest. How often is by how many frames are on
- * screen (`MANY_FRAMES`); with many, the layer is marked `data-zooming-many` until the zoom rests, for what
- * can do without being there meanwhile.
+ * zoom a few times a gesture, off screen only once it comes near (`farFrames`), and exactly at rest.
+ * How often is by how many frames are on screen (`MANY_FRAMES`); with many, the layer is marked
+ * `data-zooming-many` until the zoom rests, for what can do without being there meanwhile.
  */
 const follow = (
   {
@@ -223,8 +298,9 @@ const follow = (
 ): (() => void) => {
   let drawnZoom: number | null = null;
   let moving = false;
+  const far = farFrames(layerEl);
   // Whether many frames were on screen since the view last rested. Zoomed in to a few of them, a
-  // redraw draws those few, but a write of `--inv` still styles what is around every frame.
+  // redraw draws those few, but a write of `--inv` styles what is around all that are near.
   let manySinceRest = false;
   // How far the pane is scrolled, while the browser may find a text in it (`foundInPage`).
   let scrolled = { x: 0, y: 0 };
@@ -235,18 +311,25 @@ const follow = (
       layerEl.dataset.zoomingMany = "";
     }
     layerEl.style.transform = `translate(${x + scrolled.x}px, ${y + scrolled.y}px) scale(${zoom})`;
-    // Every element of the layer is styled again when `--inv` changes: while the view moves it
-    // follows the zoom only once it has drifted, a few times a gesture rather than every frame.
+    // What is around every frame but the far ones is styled again when `--inv` changes: while the
+    // view moves it follows the zoom only once it has drifted, a few times a gesture rather than
+    // every frame.
     if (
       zoom !== drawnZoom &&
       (!moving ||
         drawnZoom === null ||
         Math.abs(Math.log(zoom / drawnZoom)) >
-          INV_DRIFT[manySinceRest ? "many" : "few"])
+          INV_DRIFT[
+            manySinceRest && hasMany(view, NEAR_MARGIN / zoom) ? "many" : "few"
+          ])
     ) {
+      if (moving && drawnZoom !== null) {
+        far.keepInv(view, drawnZoom);
+      }
       drawnZoom = zoom;
-      layerEl.style.setProperty("--inv", String(1 / zoom));
+      writeInv(layerEl, zoom);
     }
+    far.letGoNear(view);
     if (background) {
       paint(canvasEl, background(view));
     }
@@ -266,6 +349,7 @@ const follow = (
     manySinceRest = false;
     rasterZoom = null;
     delete layerEl.dataset.zoomingMany;
+    far.letGoAll();
     draw(useEditor.getState().view);
     layerEl.style.willChange = "";
   };
@@ -297,6 +381,7 @@ const follow = (
     // A promotion still waiting for its frame would outlast the gesture.
     moving = false;
     delete layerEl.dataset.zoomingMany;
+    far.letGoAll();
     layerEl.style.willChange = "";
     paint(canvasEl);
     if (pixelsEl) {

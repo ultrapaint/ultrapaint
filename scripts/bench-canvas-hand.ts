@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 /**
- * The two parts of `pnpm bench:canvas` played by hand on a canvas of a chosen number of pages, all
- * of them on screen: the wheel zoomed at a hand's pace, and an element duplicated and undone. Both
- * use the mouse and the keys alone, so they measure a built editor as well as `pnpm dev`.
+ * The parts of `pnpm bench:canvas` played by hand on a canvas of a chosen number of pages: the
+ * wheel zoomed at a hand's pace, over all of them or over a few, and an element duplicated and
+ * undone. They use the mouse and the keys alone, so they measure a built editor as well as
+ * `pnpm dev`.
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -227,6 +228,32 @@ export const zoomByHand = async (page: Page) => {
     mostBehindMs: round(Math.max(...wheels.map((w) => w.late))),
     tookMs: Math.round(last.t - started),
   };
+};
+
+/** How many of the canvas's pages are on screen, whole or in part, in any editor, built or not. */
+const pagesOnScreen = (page: Page) =>
+  page.locator("[data-canvas]").evaluate((canvas) => {
+    const on = canvas.getBoundingClientRect();
+    return [...canvas.querySelectorAll("[data-frame]")].filter((f) => {
+      const r = f.getBoundingClientRect();
+      return (
+        r.right > on.left &&
+        r.left < on.right &&
+        r.bottom > on.top &&
+        r.top < on.bottom
+      );
+    }).length;
+  });
+
+/** Zooms as `zoomByHand` does, from 64%, where a few pages are on screen whatever the canvas holds. */
+export const zoomOverFew = async (page: Page) => {
+  await page.keyboard.press("Shift+0");
+  await page.keyboard.press("ControlOrMeta+-");
+  await page.keyboard.press("ControlOrMeta+-");
+  // The pages it brought near are drawn, and the view rests.
+  await page.waitForTimeout(3000);
+  const onScreen = await pagesOnScreen(page);
+  return { ...(await zoomByHand(page)), onScreen };
 };
 
 /** Duplicates the selected element and undoes it: the frames of each. */

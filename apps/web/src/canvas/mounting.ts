@@ -13,21 +13,27 @@ interface Box {
 /** How far off screen, in screen pixels, a frame still counts as near it. */
 export const NEAR_MARGIN = 400;
 
-/** The frames whose box is within `margin` of `shown`, the part of the canvas on screen. */
-export const framesNear = (
-  boxes: Readonly<Record<string, Box>>,
+/** Whether a box is within `margin` of `shown`, the part of the canvas on screen. */
+export const isNear = (
+  box: Box,
   shown: CanvasRect,
   /** In the canvas's pixels. */
   margin: number
+) =>
+  box.x + box.width > shown.left - margin &&
+  box.y + box.height > shown.top - margin &&
+  box.x < shown.right + margin &&
+  box.y < shown.bottom + margin;
+
+/** The frames whose box is within `margin` of `shown` (`isNear`). */
+export const framesNear = (
+  boxes: Readonly<Record<string, Box>>,
+  shown: CanvasRect,
+  margin: number
 ): Set<string> => {
   const near = new Set<string>();
-  for (const [id, f] of Object.entries(boxes)) {
-    if (
-      f.x + f.width > shown.left - margin &&
-      f.y + f.height > shown.top - margin &&
-      f.x < shown.right + margin &&
-      f.y < shown.bottom + margin
-    ) {
+  for (const [id, box] of Object.entries(boxes)) {
+    if (isNear(box, shown, margin)) {
       near.add(id);
     }
   }
