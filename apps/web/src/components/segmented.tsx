@@ -20,6 +20,7 @@ export const Segmented = <T extends string>({
   options,
   className,
   disabled,
+  id,
 }: {
   /** The group's name where no label names it: a settings row's title. */
   "aria-label"?: string;
@@ -28,11 +29,14 @@ export const Segmented = <T extends string>({
   options: readonly { value: T; label: React.ReactNode; title?: string }[];
   className?: string;
   disabled?: boolean;
+  /** For the label of a field that holds other controls too. */
+  id?: string;
 }) => (
   <SegmentedControl<T>
     aria-label={ariaLabel}
     className={className}
     disabled={disabled}
+    id={id}
     onValueChange={(next) => next !== null && onChange(next)}
     value={value}
   >

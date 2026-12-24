@@ -864,3 +864,50 @@ describe("Settings › Sources: repositories and buckets (ADR 0028)", () => {
     expect(sets()).toEqual([]);
   });
 });
+
+describe("Settings › Sources: the labels of the Add source dialog (ADR 0023)", () => {
+  /** Presses a choice of the dialog, a card or a segment, by its first words. */
+  const choose = (words: string) => {
+    const choice = [
+      ...document.querySelectorAll<HTMLElement>("[role=radio]"),
+    ].find((radio) => radio.textContent?.startsWith(words));
+    if (!choice) {
+      throw new Error(`no choice ${words}`);
+    }
+    act(() => choice.click());
+  };
+  /** The name of the control the label `words` points at. */
+  const target = (words: string) => {
+    const label = [...document.querySelectorAll("label")].find(
+      (l) => l.textContent === words
+    );
+    return document
+      .getElementById(label?.htmlFor ?? "")
+      ?.getAttribute("aria-label");
+  };
+
+  it.each([
+    ["Server", "Server", ["MCP server"]],
+    ["Server", "Server", ["MCP server", "Command"]],
+    ["Credentials", "Credentials", ["S3-compatible"]],
+    ["Credentials", "Credentials", ["S3-compatible", "Access key"]],
+    [
+      "Credentials",
+      "Credentials",
+      ["S3-compatible", "Access key", "Environment"],
+    ],
+    ["Credentials", "Access key", ["S3-compatible", "Everyone"]],
+  ])(
+    "points %s at %s once %j are chosen, and gives no two elements one id",
+    async (label, control, choices) => {
+      await open(null);
+      act(() => button("Add source")?.click());
+      for (const choice of choices) {
+        choose(choice);
+      }
+      expect(target(label)).toBe(control);
+      const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+      expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    }
+  );
+});
