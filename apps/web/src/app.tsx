@@ -843,12 +843,24 @@ export const App = () => {
               <SnapshotBanner />
             </div>
             {/* Centred on the window: the right panel comes and goes with the selection, and the
-                tools stay where they are. */}
+                tools stay where they are, unless a card would cover them. */}
             {workspace === "presentation" ? (
               <ActionsOverPresentation />
             ) : (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex flex-col items-center gap-2 px-4">
-                <Toolbar />
+                <div className="flex w-full">
+                  <div
+                    className="flex-1"
+                    style={{ minWidth: Math.max(leftCover - 16, 0) }}
+                  />
+                  <div className="shrink-0">
+                    <Toolbar />
+                  </div>
+                  <div
+                    className="flex-1"
+                    style={{ minWidth: Math.max(rightCover - 16, 0) }}
+                  />
+                </div>
                 {/* The Animations place's timeline, under the tools, over the part of the canvas
                     the cards leave, in a column rather than across it (ADR 0012). */}
                 {timeline === null ? null : (
