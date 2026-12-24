@@ -86,6 +86,30 @@ describe("reading an element's classes", () => {
     });
   });
 
+  it("reads a drawing's paint: its fill, its stroke and the stroke's width", () => {
+    expect(read("fill-current stroke-primary stroke-2")).toEqual({
+      declarations: {
+        fill: "currentColor",
+        stroke: "$color-primary",
+        strokeWidth: 2,
+      },
+      unread: [],
+      variants: [],
+    });
+    expect(
+      read("fill-none stroke-none stroke-[1.5px]").declarations
+    ).toMatchObject({ fill: "none", stroke: "none", strokeWidth: 1.5 });
+    expect(read("fill-primary/50 stroke-[#123456]").declarations).toEqual({
+      fill: "color-mix(in oklab, var(--color-primary) 50%, transparent)",
+      stroke: "#123456",
+    });
+    expect(read("fill-nothing stroke stroke-thick").unread).toEqual([
+      "fill-nothing",
+      "stroke",
+      "stroke-thick",
+    ]);
+  });
+
   it("reads a default of Tailwind's theme the design system does not declare as its value", () => {
     expect(
       read("bg-blue-500 rounded-md shadow-lg text-sm font-semibold")

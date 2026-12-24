@@ -455,6 +455,176 @@ describe("pasting HTML as layers", () => {
     ]);
   });
 
+  /** The vectors pasted for icons in a row of coloured text, each given its attributes. */
+  const icons = (...attributes: string[]) => {
+    const drawn = attributes.map(
+      (said) => `<svg viewBox="0 0 16 16" ${said}><path d="M0 0H16V16Z"/></svg>`
+    );
+    const [row] = paste(
+      `<div class="flex text-primary">${drawn.join("")}</div>`
+    ).nodes;
+    return row && "children" in row ? row.children : [];
+  };
+
+  it("draws an icon in the colour of the text around it, as a token where it has one", () => {
+    expect(
+      icons(
+        'fill="none" stroke="currentColor"',
+        'fill="currentColor" class="text-ink"',
+        'fill="currentColor" style="color: #123456"',
+        'fill="currentColor" color="#123456"',
+        'fill="currentColor" class="text-current"',
+        'fill="currentColor" class="text-inherit"'
+      )
+    ).toMatchObject([
+      { fill: "none", stroke: "$color-primary" },
+      { fill: "$color-ink" },
+      { fill: "#123456" },
+      { fill: "#123456" },
+      { fill: "$color-primary" },
+      { fill: "$color-primary" },
+    ]);
+  });
+
+  it("leaves an icon the page's own text colour where the markup says none", () => {
+    expect(
+      paste(
+        `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M0 0H16V16Z"/></svg>`
+      ).nodes
+    ).toMatchObject([{ fill: "currentColor" }]);
+  });
+
+  it("fills an icon a class it cannot read may colour with the text's colour, and one with none black", () => {
+    expect(icons('class="icon"', "")).toMatchObject([
+      { fill: "$color-primary" },
+      { fill: "#000000" },
+    ]);
+    expect(
+      paste(
+        `<svg class="logo" viewBox="0 0 16 16"><path fill="#f00" d="M0 0H16V16Z"/><path d="M0 0H8V8Z"/></svg>`
+      ).nodes
+    ).toMatchObject([{ paths: [{ fill: "#f00" }, { fill: "#000000" }] }]);
+  });
+
+  it("names a token by its variable where a see-through icon mixes its colour", () => {
+    expect(icons('stroke="currentColor" stroke-opacity="0.5"')).toMatchObject([
+      { stroke: "color-mix(in srgb, var(--color-primary) 50%, transparent)" },
+    ]);
+  });
+
+  it("gives an SVG the opacity its style says once", () => {
+    expect(
+      icons(
+        'fill="#123456" style="opacity: 0.5"',
+        'fill="#123456" opacity="0.5"'
+      )
+    ).toMatchObject([
+      { fill: "#123456", opacity: 0.5 },
+      { fill: "color-mix(in srgb, #123456 50%, transparent)" },
+    ]);
+  });
+
+  it("reads an SVG's classes for its paint, on it, on its shapes and around it", () => {
+    expect(
+      paste(
+        `<svg class="fill-none stroke-primary stroke-[0.125rem]" viewBox="0 0 16 16" fill="#f00"><path d="M0 0H16V16Z"/><path class="fill-[#111111]" fill="#0f0" d="M0 0H8V8Z"/></svg>`
+      )
+    ).toMatchObject({
+      nodes: [
+        {
+          paths: [{ fill: "none" }, { fill: "$color-ink" }],
+          stroke: "$color-primary",
+          strokeWidth: 2,
+        },
+      ],
+      warnings: [],
+    });
+    expect(
+      paste(
+        `<div class="fill-primary"><svg viewBox="0 0 16 16"><path d="M0 0H16V16Z"/></svg></div>`
+      ).nodes
+    ).toMatchObject([{ children: [{ fill: "$color-primary" }] }]);
+  });
+
+  it("counts the classes of an SVG's shapes it cannot read", () => {
+    expect(
+      warned(
+        `<svg viewBox="0 0 16 16"><path class="hover:fill-white weird" d="M0 0H16V16Z"/></svg>`
+      )
+    ).toEqual({ unread: 1, variant: 1 });
+  });
+
+  describe("an SVG's size", () => {
+    const sized = (attributes: string, shapes = '<path d="M0 0H24V12Z"/>') =>
+      paste(`<svg viewBox="0 0 24 12" ${attributes}>${shapes}</svg>`);
+    const own = 'width="24" height="12"';
+
+    it("is its style's, over its own width and height", () => {
+      expect(sized(`${own} class="h-4 w-8"`).nodes).toMatchObject([
+        { height: 16, width: 32 },
+      ]);
+      expect(sized(`${own} style="width: 48px"`).nodes).toMatchObject([
+        { height: 12, width: 48 },
+      ]);
+    });
+
+    it("follows on an auto axis what the other says", () => {
+      const wide = [{ height: 24, width: 48 }];
+      expect(sized(`${own} class="h-6 w-auto"`).nodes).toMatchObject(wide);
+      expect(sized('class="h-6"').nodes).toMatchObject(wide);
+      expect(sized(`${own} class="size-auto"`).nodes).toMatchObject([
+        { height: 12, width: 24 },
+      ]);
+    });
+
+    it("fills its room on both axes or says it does not", () => {
+      expect(sized(`${own} class="size-full"`)).toMatchObject({
+        nodes: [{ height: "fill", width: "fill" }],
+        warnings: [],
+      });
+      expect(sized(`${own} class="w-full h-auto"`)).toMatchObject({
+        nodes: [{ height: 12, width: 24 }],
+        warnings: [{ kind: "size" }],
+      });
+    });
+
+    it("scales its strokes and its parts with it", () => {
+      expect(
+        sized(`${own} class="h-6 w-12" stroke="#111" stroke-width="1.5"`).nodes
+      ).toMatchObject([{ strokeWidth: 3 }]);
+      expect(
+        sized(
+          `${own} class="h-6 w-12"`,
+          '<g><path d="M0 0H12V12Z"/></g><g><path d="M12 0H24V12Z"/></g>'
+        ).nodes
+      ).toMatchObject([
+        {
+          children: [
+            { height: 24, width: 24, x: 0 },
+            { height: 24, width: 24, x: 24 },
+          ],
+          height: 24,
+          width: 48,
+        },
+      ]);
+    });
+  });
+
+  it("leaves an SVG's background and corners out of its paint", () => {
+    const [node] = paste(
+      `<svg class="rounded-lg bg-primary" viewBox="0 0 16 16"><path fill="#111" d="M0 0H16V16Z"/><path fill="#222" d="M0 0H8V8Z"/></svg>`
+    ).nodes;
+    expect(node).not.toHaveProperty("fill");
+    expect(node).not.toHaveProperty("radius");
+  });
+
+  it("gives a text set to the current colour the one around it", () => {
+    expect(
+      paste(`<div class="text-primary"><p class="text-current">x</p></div>`)
+        .nodes
+    ).toMatchObject([{ children: [{ color: "$color-primary" }] }]);
+  });
+
   it("keeps a button's look and says its behaviour is not carried", () => {
     const { nodes, warnings } = paste(
       `<button class="rounded-lg bg-primary px-4 py-2 text-white">Buy</button>`

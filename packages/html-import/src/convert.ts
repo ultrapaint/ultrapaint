@@ -20,7 +20,6 @@ import type {
 } from "@ultrapaint/contracts/document";
 import type { ClassReader } from "@ultrapaint/contracts/node-style";
 import { type IdGenerator, idPrefix } from "@ultrapaint/design-document/ids";
-import { importSvg } from "@ultrapaint/design-document/svg-import";
 import {
   type RunFields,
   settleRuns,
@@ -42,6 +41,7 @@ import {
   styleOf,
 } from "./element-style.ts";
 import { type BoxFields, type Layout, makeFields, URL_RE } from "./fields.ts";
+import { inlineSvg } from "./inline-svg.ts";
 import {
   type Drawn,
   type Holder,
@@ -184,6 +184,9 @@ const TEXT_SETTINGS = [
   "lineHeight",
   "textAlign",
 ] as const;
+
+/** The paint a drawing inherits from the elements around it. */
+const PAINT_SETTINGS = ["fill", "stroke", "strokeWidth"] as const;
 
 /** A converted child, with whether it is positioned absolutely. */
 interface Converted {
@@ -486,12 +489,18 @@ export const convertHtml = (
     };
   };
 
-  /** The settings a text inherits from an element, its own over those around it. */
+  /** What a text or a drawing inherits from an element, its own settings over those around it. */
   const inherit = (around: ElementStyle, own: ElementStyle): ElementStyle => {
     const settings: ElementStyle = { ...around };
-    for (const name of TEXT_SETTINGS) {
-      if (own[name] !== undefined) {
-        settings[name] = own[name];
+    for (const name of [...TEXT_SETTINGS, ...PAINT_SETTINGS]) {
+      const said = own[name];
+      if (
+        said !== undefined &&
+        said !== "inherit" &&
+        // As a text's colour, the one around it.
+        !(name === "color" && said === "currentColor")
+      ) {
+        settings[name] = said;
       }
     }
     return settings;
@@ -674,14 +683,30 @@ export const convertHtml = (
   function svgNode(
     element: Element,
     own: ElementStyle,
+    settings: ElementStyle,
     parent: Layout
   ): DesignNode | null {
-    const imported = importSvg(element.outerHTML, next);
-    if (!imported.ok) {
+    const box = fields.box(own, parent);
+    const node = inlineSvg(
+      element,
+      {
+        box,
+        settings,
+        unread: classes.read([...element.classList]).unread.length > 0,
+      },
+      { colorOf: fields.colorOf, next, styleOf: style }
+    );
+    if (!node) {
       warn("svg");
       return null;
     }
-    return { ...fields.box(own, parent), ...imported.node };
+    // A drawing fills its room on both axes or neither: on one, it would be stretched.
+    const lost = (["width", "height"] as const).some(
+      (axis) =>
+        box[axis] === "fill" && node[axis] !== "fill" && own[axis] !== undefined
+    );
+    warn("size", lost ? 1 : 0);
+    return node;
   }
 
   const warnOf = (left: Named["left"]) => {
@@ -1089,7 +1114,7 @@ export const convertHtml = (
       return imageNode(element, own, parent);
     }
     if (tag === "svg") {
-      return svgNode(element, own, parent);
+      return svgNode(element, own, settings, parent);
     }
     const label =
       tag === "label" ? labelNode(element, own, settings, parent) : null;
