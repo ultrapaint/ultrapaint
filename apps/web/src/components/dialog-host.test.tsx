@@ -124,6 +124,16 @@ describe("a prompt", () => {
     act(() => typed(document.activeElement as HTMLInputElement, text));
 
   it.each([
+    ["one line", false],
+    ["several lines", true],
+  ])("names its field of %s by its title", async (_what, multiline) => {
+    await ask(() => promptDialog({ multiline, title: "Name the page" }));
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Name the page"
+    );
+  });
+
+  it.each([
     ["Enter submits", "Pricing", () => pressEnter()],
     ["Escape cancels", null, () => pressKey("Escape")],
   ])("is typed over at once: %s it", async (_how, answer, act_) => {

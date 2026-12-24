@@ -1578,10 +1578,11 @@ const ServerFields = ({ form, keeping, set }: FieldsProps) => {
         </FieldDescription>
       </Field>
       <Field>
-        <FieldLabel>Server</FieldLabel>
+        <FieldLabel htmlFor="add-source-kind">Server</FieldLabel>
         <div className="rounded-lg border">
           <OptionList
             aria-label="Server"
+            id="add-source-kind"
             onChange={chooseKind}
             options={SERVER_KINDS}
             value={form.kind}
@@ -1589,6 +1590,7 @@ const ServerFields = ({ form, keeping, set }: FieldsProps) => {
         </div>
         <Input
           aria-label={address ? "Address" : "Command"}
+          id="add-source-place"
           onChange={(e) => set("place")(e.target.value)}
           placeholder={
             address ? "https://mcp.tickets.example/v1" : "npx -y tickets-mcp"
@@ -1603,6 +1605,7 @@ const ServerFields = ({ form, keeping, set }: FieldsProps) => {
           <Input
             aria-label={address ? "Header" : "Variable"}
             className="w-2/5"
+            id="add-source-key-name"
             onChange={(e) => set("keyName")(e.target.value)}
             placeholder={address ? "Authorization" : "TICKETS_TOKEN"}
             spellCheck={false}
@@ -1683,6 +1686,7 @@ const OtherCredentials = ({ form, set }: FieldsProps) =>
     <>
       <Input
         aria-label="AWS profile"
+        id="add-source-profile"
         onChange={(e) => set("profile")(e.target.value)}
         placeholder={DEFAULT_PROFILE}
         spellCheck={false}
@@ -1741,10 +1745,15 @@ const BucketFields = (props: FieldsProps) => {
         </Field>
       </div>
       <Field>
-        <FieldLabel>Credentials</FieldLabel>
+        <FieldLabel
+          htmlFor={shared ? "add-source-access-key" : "add-source-credentials"}
+        >
+          Credentials
+        </FieldLabel>
         {shared ? null : (
           <Segmented
             aria-label="Credentials"
+            id="add-source-credentials"
             onChange={set("credentials")}
             options={S3_CREDENTIALS}
             value={form.credentials}
@@ -1756,6 +1765,7 @@ const BucketFields = (props: FieldsProps) => {
               aria-label="Access key"
               autoComplete="off"
               data-agent-secret
+              id="add-source-access-key"
               onChange={(e) => set("keyId")(e.target.value)}
               placeholder="Access key"
               spellCheck={false}
@@ -1765,6 +1775,7 @@ const BucketFields = (props: FieldsProps) => {
               aria-label="Secret"
               autoComplete="off"
               data-agent-secret
+              id="add-source-secret"
               onChange={(e) => set("secret")(e.target.value)}
               placeholder="Secret"
               spellCheck={false}

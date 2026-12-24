@@ -244,6 +244,7 @@ const PromptForm = ({
       ) : null}
       {request.multiline ? (
         <Textarea
+          aria-label={request.title}
           autoFocus
           className="min-h-24"
           onChange={onChange}
@@ -253,6 +254,7 @@ const PromptForm = ({
         />
       ) : (
         <Input
+          aria-label={request.title}
           autoFocus
           onChange={onChange}
           onFocus={selectOnFocus}

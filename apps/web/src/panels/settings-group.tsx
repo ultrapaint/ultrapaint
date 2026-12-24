@@ -268,6 +268,7 @@ export interface Choice<T extends string> {
 export const OptionList = <T extends string>({
   "aria-label": ariaLabel,
   children,
+  id,
   onChange,
   options,
   value,
@@ -275,6 +276,8 @@ export const OptionList = <T extends string>({
   "aria-label": string;
   /** Under the chosen option, indented to its words. */
   children?: React.ReactNode;
+  /** For the label of a field that holds other controls too. */
+  id?: string;
   onChange: (value: T) => void;
   options: readonly Choice<T>[];
   /** Null before one is chosen. */
@@ -283,6 +286,7 @@ export const OptionList = <T extends string>({
   <RadioGroup
     aria-label={ariaLabel}
     className="gap-0 divide-y"
+    id={id}
     onValueChange={(next) => next !== null && onChange(next as T)}
     value={value}
   >
