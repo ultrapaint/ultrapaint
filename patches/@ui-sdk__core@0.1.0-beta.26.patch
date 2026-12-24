@@ -265,7 +265,7 @@ index da3b0f5..133246e 100644
 +function deepestAt(root, x, y) {
 +  const top = root.elementFromPoint(x, y);
 +  const inner = top?.shadowRoot;
-+  return inner ? deepestAt(inner, x, y) ?? top : top;
++  return inner && inner !== root ? deepestAt(inner, x, y) ?? top : top;
 +}
  function listen(doc) {
    if (listening.has(doc)) {
