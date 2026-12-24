@@ -163,7 +163,7 @@ export const ControlsPage = ({
       >
         {controls.map(({ name }) => (
           <a
-            className="flex min-h-control items-center rounded-md px-2 font-control text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="flex min-h-row items-center rounded-md px-2 font-control text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             href={`#${name}`}
             key={name}
           >

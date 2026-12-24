@@ -2,8 +2,8 @@
  * The editor's `cn`: the `cn` package's merge, told the type tokens of `styles.css` (ADR 0023,
  * 0072). The tokens are one group, so a later token replaces an earlier one, `cn("font-body",
  * "font-heading-xsmall")` the heading alone, as it would replace any of Tailwind's own type
- * utilities, which the editor's theme draws nothing for. The control heights are spacing steps, so
- * `cn("h-control", "h-full")` keeps `h-full`.
+ * utilities, which the editor's theme draws nothing for. A control's and a row's heights are spacing
+ * steps, so `cn("h-control", "h-full")` keeps `h-full`.
  */
 import { createCn } from "cn/config";
 
@@ -27,8 +27,8 @@ export const TYPE_TOKENS = [
   "code",
 ] as const;
 
-/** The control heights, as `styles.css` defines them in its spacing (`h-control`). */
-export const CONTROL_HEIGHTS = ["control", "control-sm", "control-lg"] as const;
+/** A control's heights and a row's, as `styles.css` defines them in its spacing (`h-control`). */
+export const HEIGHTS = ["control", "control-sm", "control-lg", "row"] as const;
 
 export const cn = createCn({
   extend: {
@@ -42,6 +42,6 @@ export const cn = createCn({
         "tracking",
       ],
     },
-    theme: { spacing: [...CONTROL_HEIGHTS] },
+    theme: { spacing: [...HEIGHTS] },
   },
 });

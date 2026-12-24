@@ -749,7 +749,7 @@ const RunTimeline = ({
               return (
                 <div
                   className={cn(
-                    "group flex h-7 items-center gap-1 pr-1 pl-3 font-body-small",
+                    "group flex h-row items-center gap-1 pr-1 pl-3 font-body-small",
                     isSelected(r) && "bg-accent",
                     solo && t.id !== solo.id && "opacity-40"
                   )}
@@ -907,7 +907,7 @@ const ChangeLabel = ({
   const name = (id: string) => pages.find((p) => p.id === id)?.name ?? id;
   const label = `${name(segment.from)} → ${name(segment.to)}`;
   return (
-    <div className="flex h-7 items-center pr-1 pl-3 font-body-small text-muted-foreground">
+    <div className="flex h-row items-center pr-1 pl-3 font-body-small text-muted-foreground">
       <button
         className="min-w-0 flex-1 truncate text-left"
         onClick={() => {
@@ -932,7 +932,7 @@ const ChangeBar = ({
   perMs: number;
   segment: ChangeSegment;
 }) => (
-  <div className="relative h-7">
+  <div className="relative h-row">
     <div
       className="pointer-events-none absolute top-1.5 h-4 rounded-sm bg-primary/15 ring-1 ring-primary/40"
       data-change={segment.change.style}
@@ -986,7 +986,7 @@ const TrackBars = ({
   const press = (e: PointerEvent<HTMLElement>) =>
     timeline.press(e, bar.id, () => select({ frame, nodeId: track.id }));
   return (
-    <div className="pointer-events-none relative h-7">
+    <div className="pointer-events-none relative h-row">
       {again.map((at) => (
         <div
           className="absolute top-1.5 h-4 rounded-sm bg-foreground/8 ring-1 ring-foreground/12"

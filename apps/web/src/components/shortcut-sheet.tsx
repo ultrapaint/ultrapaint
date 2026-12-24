@@ -62,7 +62,7 @@ export const ShortcutSheet = () => {
               </h3>
               {group.keys.map(({ keys, title }) => (
                 <div
-                  className="flex min-h-7 items-center justify-between gap-4 py-1 font-body"
+                  className="flex min-h-row items-center justify-between gap-4 py-1 font-body"
                   key={title}
                 >
                   <span className="text-pretty">{title}</span>

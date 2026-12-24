@@ -643,7 +643,7 @@ const ReplyInput = ({ comment }: { comment: Comment }) => {
         {...tag.popup}
         aria-label="Reply"
         autoFocus
-        className="max-h-32 min-h-8 py-1.5 pr-9"
+        className="max-h-32 min-h-control py-[5px] pr-9"
         onChange={onChange}
         onKeyDown={onKeyDown}
         onSelect={tag.onSelect}

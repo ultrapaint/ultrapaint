@@ -100,3 +100,33 @@ it("chooses nothing while it is disabled", async () => {
   await click("Center");
   expect(given).toEqual([]);
 });
+
+it("shows a cut label whole while the keyboard's focus is on its option", async () => {
+  act(() =>
+    root.render(
+      <Segmented
+        aria-label="Type"
+        onChange={() => undefined}
+        options={[
+          { label: "Group", value: "group" },
+          { label: "Column", value: "column" },
+        ]}
+        value="column"
+      />
+    )
+  );
+  await settled();
+  const option = host.querySelector<HTMLElement>('[aria-checked="true"]');
+  const text = option?.querySelector("span") as HTMLElement;
+  // happy-dom lays nothing out, so the sizes are given.
+  Object.defineProperty(text, "scrollWidth", { value: 60 });
+  Object.defineProperty(text, "clientWidth", { value: 40 });
+  const tooltip = () =>
+    document.querySelector('[data-slot="tooltip-content"]')?.textContent;
+  act(() => option?.focus());
+  await settled();
+  expect(tooltip()).toBe("Column");
+  act(() => option?.blur());
+  await settled();
+  expect(tooltip()).toBeUndefined();
+});

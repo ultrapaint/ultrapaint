@@ -144,7 +144,7 @@ const FacesProblem = () => {
 const ItemRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
   <button
     aria-current={open ? "page" : undefined}
-    className="mx-2 flex h-7 w-[calc(100%-1rem)] items-center gap-2 rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+    className="mx-2 flex h-row w-[calc(100%-1rem)] items-center gap-2 rounded-md px-2 text-left font-body-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
     onClick={() => openBoard({ item: item.id, view: "system" })}
     type="button"
   >
@@ -331,7 +331,7 @@ const LoadingRows = () => (
     role="status"
   >
     {[56, 80, 64, 52, 72].map((width) => (
-      <div className="mx-2 flex h-7 items-center px-2" key={width}>
+      <div className="mx-2 flex h-row items-center px-2" key={width}>
         <span
           className="h-2.5 animate-pulse rounded-full bg-muted"
           style={{ width }}

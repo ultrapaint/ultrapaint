@@ -262,9 +262,16 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
 };
 
 const INPUT_CLASS =
-  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-body tabular-nums outline-none placeholder:text-muted-foreground focus:cursor-text disabled:cursor-not-allowed";
+  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-muted-foreground focus:cursor-text disabled:cursor-not-allowed";
 const TRIGGER_CLASS =
-  "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
+  "flex size-5 @max-[11rem]/fields:-mx-0.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
+
+/** In a narrow row of the inspector, what stands around the value gives its room to it. */
+const GROUP_CLASS =
+  "min-w-0 flex-1 @max-[11rem]/fields:has-[>[data-align=inline-start]]:[&>input]:pl-1 @max-[11rem]/fields:has-[>[data-align=inline-end]]:[&>input]:pr-0";
+const LEADING_CLASS = "py-0 pr-0 pl-2 font-field @max-[11rem]/fields:pl-1";
+const TRAILING_CLASS =
+  "min-w-0 gap-1 py-0 pr-1 @max-[11rem]/fields:gap-0.5 @max-[11rem]/fields:pr-0.5";
 
 /** What the button that opens a field's list is called, told apart from every other field's. */
 const openLabel = (name: string | undefined) =>
@@ -293,14 +300,9 @@ const IdleCombobox = ({
   };
   return (
     <NamedGroup title={title}>
-      <InputGroup
-        aria-label={title}
-        className={cn("min-w-0 flex-1", className)}
-      >
+      <InputGroup aria-label={title} className={cn(GROUP_CLASS, className)}>
         {leading ? (
-          <InputGroupAddon className="py-0 pr-0 pl-2 font-body">
-            {leading}
-          </InputGroupAddon>
+          <InputGroupAddon className={LEADING_CLASS}>{leading}</InputGroupAddon>
         ) : null}
         <input
           aria-expanded={false}
@@ -316,7 +318,7 @@ const IdleCombobox = ({
           role="combobox"
           value={selected?.label ?? display}
         />
-        <InputGroupAddon align="inline-end" className="min-w-0 gap-1 py-0 pr-1">
+        <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
           {hint && !selected ? (
             <CutText className="min-w-0 max-w-24 truncate font-body-small">
               {hint}
@@ -448,11 +450,11 @@ const ActiveCombobox = ({
       <NamedGroup title={title}>
         <InputGroup
           aria-label={title}
-          className={cn("min-w-0 flex-1", className)}
+          className={cn(GROUP_CLASS, className)}
           ref={group}
         >
           {leading ? (
-            <InputGroupAddon className="py-0 pr-0 pl-2 font-body">
+            <InputGroupAddon className={LEADING_CLASS}>
               {leading}
             </InputGroupAddon>
           ) : null}
@@ -464,10 +466,7 @@ const ActiveCombobox = ({
             onKeyDown={onKeyDown}
             placeholder={selected?.label ?? display}
           />
-          <InputGroupAddon
-            align="inline-end"
-            className="min-w-0 gap-1 py-0 pr-1"
-          >
+          <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
             {hint && !selected ? (
               <CutText className="min-w-0 max-w-24 truncate font-body-small">
                 {hint}

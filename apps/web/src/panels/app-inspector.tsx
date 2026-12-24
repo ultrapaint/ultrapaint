@@ -21,6 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import {
   APP_DEFAULT_BOARD,
   type AppVariant,
@@ -28,6 +29,7 @@ import {
   appInPlace,
   appVariantsOf,
 } from "../boards/library-boards.ts";
+import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import {
@@ -48,7 +50,7 @@ import {
   newProperty,
   PropertyRow,
 } from "./inspector-component.tsx";
-import { EmptyState, Section } from "./inspector-fields.tsx";
+import { EmptyState, ROW_COLUMNS, Section } from "./inspector-fields.tsx";
 import { VariationsSection } from "./inspector-variations.tsx";
 
 /** The app component's file, by name. */
@@ -141,7 +143,7 @@ const VariantRow = ({
         render={
           <button
             aria-current={editing ? "true" : undefined}
-            className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-accent"
+            className="-mx-2 flex h-row items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-accent"
             onClick={() =>
               isolate(frame, inPlace.instance, { variant: inPlace.variant })
             }
@@ -224,10 +226,13 @@ const AppBody = ({ file }: { file: AppComponentFile }) => {
         ) : (
           file.slots.map((slot) => (
             <div
-              className="grid min-h-7 grid-cols-[72px_minmax(0,1fr)] items-center gap-x-2 font-body"
+              className={cn(
+                "grid min-h-row items-center font-body",
+                ROW_COLUMNS
+              )}
               key={slot.name}
             >
-              <span className="truncate">{slot.name}</span>
+              <CutText className="truncate">{slot.name}</CutText>
               <span className="truncate text-muted-foreground">
                 {slotHolder(file, slot.node)}
                 {slot.default ? " · default" : ""}

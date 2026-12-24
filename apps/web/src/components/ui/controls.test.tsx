@@ -183,7 +183,18 @@ const menu = (
   </Menu>
 );
 
-/** Each control and the height class that draws it 28px. */
+const openSelect = (
+  <Select defaultValue="fill" open>
+    <SelectTrigger>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="fill">Fill</SelectItem>
+    </SelectContent>
+  </Select>
+);
+
+/** Each control and the class that gives it a control's height. */
 const HEIGHTS: (Part & { height: string })[] = [
   {
     height: "h-control",
@@ -217,7 +228,7 @@ const HEIGHTS: (Part & { height: string })[] = [
   },
   { height: "h-control", name: "a text field", node: <Input />, slot: "input" },
   {
-    height: "data-[size=default]:h-control",
+    height: "h-control",
     name: "a select",
     node: select,
     slot: "select-trigger",
@@ -234,12 +245,12 @@ const HEIGHTS: (Part & { height: string })[] = [
     node: numberField,
     slot: "number-input-group",
   },
-  {
-    height: "min-h-control",
-    name: "a menu item",
-    node: menu,
-    slot: "menu-item",
-  },
+];
+
+/** What a list or a menu holds: a row, which keeps its height when a control's changes. */
+const ROWS: Part[] = [
+  { name: "a menu item", node: menu, slot: "menu-item" },
+  { name: "a select's option", node: openSelect, slot: "select-item" },
 ];
 
 /** Each control and its text style: a control's label, or the value a field holds. */
@@ -269,6 +280,12 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
     slot: "menu-item",
     text: "font-control",
   },
+  {
+    name: "a select's option",
+    node: openSelect,
+    slot: "select-item",
+    text: "font-field",
+  },
   { name: "a text field", node: <Input />, slot: "input", text: "font-field" },
   {
     name: "a text area",
@@ -290,6 +307,37 @@ const TEXTS: (Part & { text: "font-control" | "font-field" })[] = [
   },
 ];
 
+/** Each small control, at the weight of its own size's text. */
+const SMALL: (Part & { text: string; over: string })[] = [
+  {
+    name: "a small button",
+    node: <Button size="sm">Save</Button>,
+    over: "font-control",
+    slot: "button",
+    text: "font-body-small-medium",
+  },
+  {
+    name: "a small toggle",
+    node: <Toggle size="sm">Bold</Toggle>,
+    over: "font-control",
+    slot: "toggle",
+    text: "font-body-small-medium",
+  },
+  {
+    name: "a small select",
+    node: (
+      <Select>
+        <SelectTrigger size="sm">
+          <SelectValue />
+        </SelectTrigger>
+      </Select>
+    ),
+    over: "font-field",
+    slot: "select-trigger",
+    text: "font-body-small",
+  },
+];
+
 /** Each field: it holds a value. */
 const FIELDS: Part[] = [
   { name: "a text field", node: <Input />, slot: "input" },
@@ -306,6 +354,18 @@ describe("the editor's controls", () => {
 
   it.each(TEXTS)("$name takes $text", (part) => {
     expect(classesOf(part)).toContain(part.text);
+  });
+
+  it.each(ROWS)("$name is a row's height, not a control's", (part) => {
+    const classes = classesOf(part);
+    expect(classes).toContain("min-h-row");
+    expect(classes).not.toContain("min-h-control");
+  });
+
+  it.each(SMALL)("$name takes $text, not $over", (part) => {
+    const classes = classesOf(part);
+    expect(classes).toContain(part.text);
+    expect(classes).not.toContain(part.over);
   });
 
   it.each(FIELDS)("$name is a grey fill with no edge at rest", (part) => {
@@ -357,7 +417,7 @@ const PARTS: Record<string, Look> = {
   bubble: { "bubble-content": "rounded-lg" },
   button: { button: "font-control" },
   calendar: {
-    "calendar-day": "size-7",
+    "calendar-day": "size-row",
     "calendar-grid": "border-separate",
     "calendar-heading": "font-control",
     "calendar-month-select": "bg-muted",
@@ -424,7 +484,7 @@ const PARTS: Record<string, Look> = {
   "file-input": {
     "file-input": "flex-col",
     "file-input-dropzone": "border-dashed",
-    "file-input-item": "min-h-control",
+    "file-input-item": "min-h-row",
     "file-input-item-remove": "size-control-sm",
     "file-input-list": "flex-col",
     "file-input-trigger": "h-control",
@@ -468,7 +528,8 @@ const PARTS: Record<string, Look> = {
   "navigation-menu": {
     "navigation-menu": "w-fit",
     "navigation-menu-indicator": "bg-primary",
-    "navigation-menu-link": "min-h-control",
+    "navigation-menu-link":
+      "[[data-slot=navigation-menu-list]>li>&]:min-h-control",
     "navigation-menu-list": "gap-0.5",
     "navigation-menu-trigger": "font-control",
     "navigation-menu-viewport": "bg-popover",
@@ -568,7 +629,7 @@ const PARTS: Record<string, Look> = {
   toggle: { toggle: "font-control" },
   "token-input": {
     "token-input-editor": "bg-muted",
-    "token-input-token": "font-control",
+    "token-input-token": "font-body-small-medium",
     "token-input-token-remove": "size-4",
   },
   toolbar: {
@@ -594,7 +655,7 @@ const PARTS: Record<string, Look> = {
   "virtual-rows": { "virtual-rows": "relative" },
   waterfall: {
     waterfall: "grid",
-    "waterfall-axis": "h-control",
+    "waterfall-axis": "h-row",
     "waterfall-bar": "rounded-sm",
     "waterfall-cell": "tabular-nums",
     "waterfall-column-header": "font-body-small",

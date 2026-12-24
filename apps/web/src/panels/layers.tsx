@@ -517,7 +517,7 @@ const LayersLoading = () => (
   >
     {SKELETON.map((row, i) => (
       <div
-        className="mx-2 flex h-7 items-center gap-1"
+        className="mx-2 flex h-row items-center gap-1"
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never changes.
         key={i}
         style={{
@@ -1165,7 +1165,7 @@ const FOCUS_RING =
  * hover fades in; a selection the keyboard moves is filled at once.
  */
 const ROW =
-  "group relative mx-2 flex h-7 cursor-default items-center gap-1 rounded-md pr-1 hover:transition-colors hover:duration-100";
+  "group relative mx-2 flex h-row cursor-default items-center gap-1 rounded-md pr-1 hover:transition-colors hover:duration-100";
 const rowTone = (selected: boolean, hovered: boolean) => {
   if (selected) {
     return "bg-accent";

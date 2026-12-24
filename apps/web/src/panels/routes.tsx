@@ -148,7 +148,7 @@ export const Routes = () => {
 /** A row, filled while the presentation is on its page. */
 const rowClass = (active: boolean) =>
   cn(
-    "flex h-7 w-full items-center gap-2 rounded-md pr-2 text-left font-body outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring",
+    "flex h-row w-full items-center gap-2 rounded-md pr-2 text-left font-body outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring",
     active ? "bg-accent text-foreground" : "text-foreground hover:bg-accent/50"
   );
 

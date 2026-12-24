@@ -151,7 +151,7 @@ const ShortcutLine = ({
 
   return (
     <div className="flex flex-col gap-2 px-4 py-1.5">
-      <div className="flex min-h-7 items-center gap-1">
+      <div className="flex min-h-control items-center gap-1">
         <span className="min-w-0 text-pretty font-body">{binding.title}</span>
         {changed ? (
           <IconButton
@@ -172,7 +172,7 @@ const ShortcutLine = ({
         ) : null}
         <div className="ml-auto flex shrink-0 items-center pl-4">
           {fixed ? (
-            <span className="inline-flex h-7 items-center px-1.5">
+            <span className="inline-flex h-control items-center px-1.5">
               <Caps keys={keys} />
             </span>
           ) : (
@@ -184,7 +184,7 @@ const ShortcutLine = ({
                   : `Change the shortcut for ${binding.title}: ${keysSaid(keys)}`
               }
               className={cn(
-                "inline-flex h-7 items-center rounded-md px-1.5 outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-control items-center rounded-md px-1.5 outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
                 recording && "bg-accent ring-2 ring-ring"
               )}
               onBlur={() => {

@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
@@ -33,6 +34,7 @@ import { type RightTab, useEditor } from "../state/editor.ts";
 import { showPageCanvas, showRightPanel, usePanels } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { useWindowChrome } from "../state/window-controls.ts";
+import { CutText } from "./cut-text.tsx";
 import { Logo } from "./logo.tsx";
 import { ProjectMenu } from "./project-menu.tsx";
 import { CommandKeys } from "./shortcut-sheet.tsx";
@@ -120,7 +122,7 @@ const TopButton = ({
         <button
           aria-label={label}
           aria-pressed={pressed}
-          className="window-no-drag flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:size-4"
+          className="window-no-drag flex size-control shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:size-4"
           data-top-button={name}
           onClick={onClick}
           type="button"
@@ -158,7 +160,7 @@ export const WayOut = ({
       <TooltipTrigger
         render={
           <button
-            className="window-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md pr-2.5 pl-2 font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:text-muted-foreground"
+            className="window-no-drag flex h-control shrink-0 items-center gap-1.5 rounded-md pr-2.5 pl-2 font-control outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:text-muted-foreground"
             onClick={onClick}
             type="button"
           />
@@ -299,23 +301,37 @@ export const RightPanelToggle = () => {
   );
 };
 
+/** A tab's sides in the right panel: they give first in a panel narrower than it starts. */
+const RIGHT_TAB = "px-2 @max-[300px]:px-1";
+
 /**
  * The right panel's tabs, Design, Code and Presentation (ADR 0016), in a `Tabs` that says which one
- * is open.
+ * is open. At the panel's narrowest the longest name is cut, so Play and the toggle keep their place.
  */
-export const RightTabsList = () => (
-  <TabsList data-right-tabs variant="default">
-    <TabsTab className="px-2.5" value="design">
-      Design
-    </TabsTab>
-    <TabsTab className="px-2.5" value="code">
-      Code
-    </TabsTab>
-    <TabsTab className="px-2.5" value="presentation">
-      Presentation
-    </TabsTab>
-  </TabsList>
-);
+export const RightTabsList = () => {
+  // The keyboard's focus is on Presentation, the one tab a narrow panel cuts.
+  const [focused, setFocused] = useState(false);
+  return (
+    <TabsList className="min-w-0" data-right-tabs variant="default">
+      <TabsTab className={cn("shrink-0", RIGHT_TAB)} value="design">
+        Design
+      </TabsTab>
+      <TabsTab className={cn("shrink-0", RIGHT_TAB)} value="code">
+        Code
+      </TabsTab>
+      <TabsTab
+        className={cn("min-w-0 flex-auto", RIGHT_TAB)}
+        onBlur={() => setFocused(false)}
+        onFocus={(e) => setFocused(e.currentTarget.matches(":focus-visible"))}
+        value="presentation"
+      >
+        <CutText className="block truncate" reveal={focused}>
+          Presentation
+        </CutText>
+      </TabsTab>
+    </TabsList>
+  );
+};
 
 const showTab = (value: unknown) =>
   keepFocus(

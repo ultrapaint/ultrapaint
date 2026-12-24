@@ -64,7 +64,7 @@ export const Notes = ({
         <ul className="flex flex-col">
           {notes.map((n) => (
             <li
-              className="group/note flex min-h-7 items-start gap-1.5 py-1"
+              className="group/note flex min-h-row items-start gap-1.5 py-1"
               key={n.id}
             >
               <span className="min-w-0 flex-1">

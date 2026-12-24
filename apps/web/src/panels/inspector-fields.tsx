@@ -175,9 +175,15 @@ export const OverrideMark = ({
   );
 };
 
+/** A row's two columns: its label's, which gives some of its room in a narrow panel, and its controls'. */
+export const ROW_COLUMNS = "grid-cols-[min(72px,31.5%)_minmax(0,1fr)] gap-x-2";
+
 /**
  * A row of a section: its label in a column of its own, muted, and its controls; two fields share
  * the row half and half. A row without a label lines its controls up under the ones above.
+ *
+ * In a narrow panel the label's column gives some of its room to the controls, and they read how
+ * wide theirs is (`@container/fields`) to draw their sides in.
  *
  * For a screen reader the label names the row's field, when it has no name of its own (`RowLabel`);
  * over several, it names their group, and each says which one it is by its own title.
@@ -199,11 +205,14 @@ export const Row = ({
   return (
     <div
       className={cn(
-        "grid min-h-7 grid-cols-[72px_minmax(0,1fr)] gap-x-2",
+        "grid min-h-control",
+        ROW_COLUMNS,
         top ? "items-start" : "items-center"
       )}
     >
-      <div className={cn("flex min-w-0 items-center gap-0.5", top && "h-7")}>
+      <div
+        className={cn("flex min-w-0 items-center gap-0.5", top && "h-control")}
+      >
         <CutText className="truncate font-body-small text-muted-foreground">
           {label}
         </CutText>
@@ -212,7 +221,7 @@ export const Row = ({
         ) : null}
       </div>
       <div
-        className="flex min-w-0 items-center gap-2"
+        className="@container/fields flex min-w-0 items-center gap-2"
         {...(several && { "aria-label": label, role: "group" })}
       >
         <RowLabel value={label || undefined}>{children}</RowLabel>

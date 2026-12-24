@@ -326,7 +326,7 @@ const CustomTheme = ({
         <Label>Contrast</Label>
         <NumberSlider
           aria-label={`Contrast in ${name}`}
-          className="h-7"
+          className="h-control"
           max={EDITOR_CONTRAST.max}
           min={EDITOR_CONTRAST.min}
           onCommit={(contrast) => {

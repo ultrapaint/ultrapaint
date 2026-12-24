@@ -48,7 +48,7 @@ export const popupListClass =
 
 /** A row of a list the keyboard and the pointer highlight. */
 export const rowClass =
-  "relative flex min-h-control w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-field outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+  "relative flex min-h-row w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-field outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 /** An icon at the start of a row, and the room it takes in the rows of the list without one. */
 export const rowIconClass =

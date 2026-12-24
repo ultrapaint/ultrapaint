@@ -52,6 +52,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { type Pick, pickId } from "../boards/pick.ts";
 import { FOUNDATIONS } from "../boards/system-boards.ts";
 import { ColorPick } from "../components/color-pick.tsx";
@@ -79,7 +80,13 @@ import {
 import { useDocuments } from "../state/documents.ts";
 import { useProject } from "../state/project.ts";
 import { useUnsent } from "../state/unsent-forms.ts";
-import { Row, Section, TextInput, TokenField } from "./inspector-fields.tsx";
+import {
+  ROW_COLUMNS,
+  Row,
+  Section,
+  TextInput,
+  TokenField,
+} from "./inspector-fields.tsx";
 
 const FIRST_STEP = /-50$/;
 const NOT_SLUG = /[^a-z0-9]+/g;
@@ -227,7 +234,7 @@ export const UsesSection = ({
       ) : null}
       {uses.slice(0, SHOWN).map((use) => (
         <span
-          className="flex h-7 items-center gap-2 font-body [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+          className="flex h-row items-center gap-2 font-body [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
           key={`${use.kind}:${use.name}`}
         >
           {use.kind === "page" ? <File /> : null}
@@ -628,7 +635,7 @@ const StepsSection = ({
           // A row as the inspector's, its removal beside the breakpoint's name so the two
           // fields keep their room.
           <div
-            className="grid min-h-7 grid-cols-[72px_minmax(0,1fr)] items-center gap-x-2"
+            className={cn("grid min-h-control items-center", ROW_COLUMNS)}
             key={name}
           >
             <div className="flex min-w-0 items-center gap-0.5">
@@ -644,7 +651,7 @@ const StepsSection = ({
                 <X className="size-3.5" />
               </IconButton>
             </div>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="@container/fields flex min-w-0 items-center gap-2">
               <TokenField
                 kind="fontSize"
                 leading={<ALargeSmall />}

@@ -194,10 +194,10 @@ tokens are tracked 0, and a small heading is set apart from the text by weight, 
 - `font-heading-xxsmall` 12/16 at 600.
 - `font-body-large` 16/24: a page's lead, where there is one.
 - `font-body` 14/20: everything read.
-- `font-control` 13/18 at 500: control text (a button's, a tab's, a toggle's, a segmented
-  item's, a menu item's, a heading typed among a list's items). `font-field` 13/18 at 400: the value a field, a select or an option
-  holds. Both sit under the 14px floor for interface text on purpose: 13 in a 28px control
-  leaves the room around its text a dense editor's controls have.
+- `font-control` 14/20 at 500: control text (a button's, a tab's, a toggle's, a segmented
+  item's, a menu item's, a heading typed among a list's items). `font-field` 14/20 at 400: the
+  value a field, a select or an option holds. In a small control they are `font-body-small-medium`
+  and `font-body-small`.
 - `font-body-medium` 14/20 at 500: names in a list, a word set apart in running text.
 - `font-body-semibold` 14/20 at 600: bold in running text, a table's header.
 - `font-body-small` 12/16: what qualifies its neighbour: a size, a route, a time, a hint, a
@@ -215,7 +215,10 @@ names is `font-body-small` muted, quieter than the names it groups.
 
 ## Layout
 
-A 4px scale. Controls 28px (24 small, 32 large: `h-control`, `h-control-sm`, `h-control-lg`), list rows 28px, menu rows 28px, panel headers 44px.
+A 4px scale. Controls 32px (24 small, 36 large: `h-control`, `h-control-sm`, `h-control-lg`), a
+list's and a menu's rows 28px (`h-row`), panel headers 44px.
+At a side panel's narrowest, its controls keep their size: their gaps and padding give first, then a
+label is cut, with the whole of it in its tooltip.
 The main controls around the canvas are larger: the rail's items 40px with a 20px icon on a 48px
 rail, the canvas's tools 36px with an 18px icon.
 Panel padding 8px around rows, 16px for text: a panel's title starts on its rows' text edge. A

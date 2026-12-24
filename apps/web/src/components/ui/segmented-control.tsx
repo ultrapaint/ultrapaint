@@ -48,6 +48,7 @@ function SegmentedControlIndicator({
   );
 }
 
+/** One option. Its sides give first in a narrow row of the inspector (`@container/fields`). */
 function SegmentedControlItem({
   className,
   ...props
@@ -55,7 +56,7 @@ function SegmentedControlItem({
   return (
     <ItemPrimitive
       className={cn(
-        "inline-flex in-data-[orientation=vertical]:min-h-control-sm min-w-fit flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[calc(var(--radius-md)-2px)] px-1.5 font-control text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:pointer-events-none data-checked:text-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "inline-flex in-data-[orientation=vertical]:min-h-row min-w-fit flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[calc(var(--radius-md)-2px)] @max-[11rem]/fields:px-px px-1.5 font-control text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:pointer-events-none data-checked:text-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}

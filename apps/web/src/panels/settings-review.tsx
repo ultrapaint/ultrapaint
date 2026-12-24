@@ -309,7 +309,6 @@ const ReviewModelsPicker = ({
         aria-label={`Review models: ${summary}`}
         // A select's look, as the row's other controls: it opens the list of models.
         className={cn(selectTriggerClass, "w-full min-w-0", rowField)}
-        data-size="default"
       >
         <span className="truncate">{summary}</span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -426,7 +425,7 @@ const ReviewModelsPicker = ({
                   ) : null}
                   {unchosen.map((c) => (
                     <button
-                      className="flex h-7 items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      className="flex h-row items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                       disabled={word !== null}
                       key={c.value}
                       onClick={() =>

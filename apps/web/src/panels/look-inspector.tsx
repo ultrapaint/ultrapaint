@@ -621,7 +621,7 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
           <span className="font-body-small text-muted-foreground">Shown</span>
           {optional.map((part) => (
             // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is a control
-            <label className="flex h-7 items-center gap-2" key={part.name}>
+            <label className="flex h-row items-center gap-2" key={part.name}>
               <Checkbox
                 checked={!hidden.has(part.name)}
                 onCheckedChange={(shown) => show(part.name, shown === true)}
@@ -639,7 +639,7 @@ const LookExtras = ({ file }: { file: SystemComponentFile }) => {
           {holding.map((slot) => {
             const held = file.content?.[slot.name] ?? [];
             return (
-              <div className="flex h-7 items-center gap-1.5" key={slot.name}>
+              <div className="flex h-row items-center gap-1.5" key={slot.name}>
                 <span className="min-w-0 flex-1 truncate">
                   {slot.label}{" "}
                   <span className="font-body-small text-muted-foreground">

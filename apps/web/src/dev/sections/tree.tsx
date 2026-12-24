@@ -69,7 +69,7 @@ const Row = ({ landings, name }: { landings: LandingStore; name: string }) => {
     <TreeItem className="outline-none" value={name}>
       <TreeItemLabel
         className={cn(
-          "flex h-7 items-center rounded-md px-2 font-body [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-ring [:focus-visible>&]:ring-inset",
+          "flex h-row items-center rounded-md px-2 font-body [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-ring [:focus-visible>&]:ring-inset",
           landing && landingClass[landing]
         )}
         data-row={name}

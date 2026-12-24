@@ -211,12 +211,7 @@ const DraftNotice = ({ draft }: { draft: Page }) => {
       <Button onClick={giveRoute} size="sm" variant="secondary">
         Give it a route
       </Button>
-      <IconButton
-        className="size-7"
-        onClick={dismissDraft}
-        side="top"
-        tooltip="Dismiss"
-      >
+      <IconButton onClick={dismissDraft} side="top" tooltip="Dismiss">
         <X />
       </IconButton>
     </div>
@@ -575,7 +570,7 @@ const AddressField = () => {
   };
   return (
     <form
-      className="group/address mx-1 flex h-8 w-64 min-w-0 shrink items-center gap-1.5 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover"
+      className="group/address mx-1 flex h-control w-64 min-w-0 shrink items-center gap-1.5 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring hover:border-input-hover"
       onSubmit={go}
     >
       <ToolbarInput

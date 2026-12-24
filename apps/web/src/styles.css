@@ -71,10 +71,12 @@
 }
 
 @theme {
-  /* A control's height: a button, a field, a tab list, a segmented control, a menu row. */
-  --spacing-control: 1.75rem;
+  /* A control's height: a button, a field, a tab list, a segmented control. */
+  --spacing-control: 2rem;
   --spacing-control-sm: 1.5rem;
-  --spacing-control-lg: 2rem;
+  --spacing-control-lg: 2.25rem;
+  /* A row's height, under a control's: a menu's item, a select's option, a list's row. */
+  --spacing-row: 1.75rem;
   --animate-ray: ray 1s ease-in-out infinite;
   --animate-agent-sweep: agent-sweep 1.8s linear infinite;
   /* A task under way with no known end: a third of the track passes along it. */
@@ -251,22 +253,23 @@
   letter-spacing: 0;
 }
 
-/* Control text: a button's, a tab's, a toggle's, a segmented item's, a menu item's. Set a
-   size under running text, so a control's text sits inside its height with room around it. */
+/* Control text: a button's, a tab's, a toggle's, a segmented item's, a menu item's. A small
+   control's is body-small-medium. */
 @utility font-control {
   font-family: var(--face-text);
-  font-size: calc(0.8125rem * var(--text-scale, 1));
+  font-size: calc(0.875rem * var(--text-scale, 1));
   font-weight: 500;
-  line-height: calc(1.125rem * var(--text-scale, 1));
+  line-height: calc(1.25rem * var(--text-scale, 1));
   letter-spacing: 0;
 }
 
-/* A value in a control: what a field, a select or a select's option holds. */
+/* A value in a control: what a field, a select or a select's option holds. In a small one it is
+   body-small. */
 @utility font-field {
   font-family: var(--face-text);
-  font-size: calc(0.8125rem * var(--text-scale, 1));
+  font-size: calc(0.875rem * var(--text-scale, 1));
   font-weight: 400;
-  line-height: calc(1.125rem * var(--text-scale, 1));
+  line-height: calc(1.25rem * var(--text-scale, 1));
   letter-spacing: 0;
 }
 

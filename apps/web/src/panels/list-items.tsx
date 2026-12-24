@@ -78,7 +78,7 @@ import {
 } from "./inspector-fields.tsx";
 
 /** A field and the gap under it, the same between any two rows of the inspector. */
-const ROW = 30;
+const ROW = 34;
 /** Room above the first field for its ring. */
 const PAD = 2;
 /** The key of the field a new item is typed in. */
@@ -620,7 +620,7 @@ const ItemRow = ({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: its field and buttons are the controls, whose keys come up here
     <div
-      className="group/item relative -ml-3 flex h-7 items-center pl-3"
+      className="group/item relative -ml-3 flex h-control items-center pl-3"
       data-details={drawsDetails || undefined}
       data-reached={(reached && actions !== undefined) || undefined}
       data-row={rowKey}

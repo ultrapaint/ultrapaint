@@ -421,7 +421,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             />
           )}
           {/* Attach at the start; the pickers of how it is done, then Send, at the end. */}
-          <div className="@container flex min-w-0 items-center gap-1 p-2 pt-0">
+          <div className="@container flex min-w-0 items-center gap-0.5 p-2 pt-0">
             <AttachMenu
               attachShot={attachShot}
               onAttachShot={setAttachShot}

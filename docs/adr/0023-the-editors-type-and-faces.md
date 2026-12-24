@@ -10,12 +10,16 @@ draw in shadow roots with their own sheets. Its controls are ui-sdk's, wrapped i
 `styles.css` defines a semantic scale, one utility per token: `font-heading-xxlarge` to
 `font-heading-xxsmall`, `font-body-large`, `font-body` and `font-body-small`. Emphasis is a token,
 not a weight after one (`font-body-medium`, `font-body-semibold`, `font-body-small-medium`).
-A control's text has its own two tokens, 13/18: `font-control` at 500 for a button's, a tab's, a
+A control's text has its own two tokens, 14/20: `font-control` at 500 for a button's, a tab's, a
 toggle's, a segmented item's or a menu item's label, and `font-field` at 400 for the value a field, a
-select or an option holds. They are the only 13px; a line that qualifies another is
-`font-body-small`, 12/16. A control's height is a spacing step, `h-control` (28px), with
-`h-control-sm` (24) and `h-control-lg` (32), so a button, a field, a tab list and a menu row read one
-height.
+select or an option holds. They are the size of the text around them and stay tokens of their own,
+so a control's text is set in one place. A small control's text, and a line that qualifies another,
+is 12/16: `font-body-small-medium`, `font-body-small`.
+
+A control's height is a spacing step, `h-control` (32px), with `h-control-sm` (24) and
+`h-control-lg` (36), so a button, a field and a tab list on one line read one height. A row of a
+menu, a select or a list has its own, `h-row` (28px): under a control's, so a list shows as many at
+once as its text allows. `cn` knows the steps too.
 
 The theme clears Tailwind's own type (`--text-*`, `--font-*`, `--font-weight-*`, `--leading-*`,
 `--tracking-*` are `initial`), so `text-sm` or `font-medium` draw nothing; what it cannot clear
