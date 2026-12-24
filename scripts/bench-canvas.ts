@@ -18,6 +18,18 @@
  *     [--scenarios load,pan,zoom,goto,switch,layers] [--out result.json] [--chrome /path/to/chrome]
  *
  * Without `--url` it finds the editor where `pnpm dev` puts it for this checkout.
+ *
+ * Two more (`bench-canvas-hand.ts`) are played with the mouse and the keys alone, on a canvas with
+ * a chosen number of pages, all of them on screen. They measure a built editor too:
+ *
+ * - wheel: the canvas zoomed in twice and out twice at a hand's pace, 25 wheel events each time,
+ *   whether or not the last was answered: how long the frames took, and how late the last event
+ *   was handled;
+ * - undo: an element duplicated and undone: the longest frame of each.
+ *
+ *   pnpm bench:canvas --write <dir> [--pages 300]   the project to measure, written there
+ *   pnpm dev -- --config <dir>/ultrapaint.config.json
+ *   pnpm bench:canvas --scenarios wheel,undo [--runs 3] [--url …] [--out …] [--chrome …]
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -32,6 +44,13 @@ import {
   chromium,
   type Page,
 } from "playwright-core";
+import {
+  HAND_FLAG,
+  openPages,
+  undoByHand,
+  writePages,
+  zoomByHand,
+} from "./bench-canvas-hand.ts";
 import { chromePath } from "./chrome-path.ts";
 
 const { values: args } = parseArgs({
@@ -40,10 +59,26 @@ const { values: args } = parseArgs({
     chrome: { type: "string" },
     other: { default: "samples", type: "string" },
     out: { type: "string" },
+    pages: { default: "300", type: "string" },
+    runs: { default: "3", type: "string" },
     scenarios: { type: "string" },
     url: { type: "string" },
+    write: { type: "string" },
   },
 });
+
+/** `--pages` or `--runs`: how many, one at least. */
+const countOf = (option: "pages" | "runs") => {
+  const count = Number(args[option]);
+  if (!(Number.isSafeInteger(count) && count > 0)) {
+    throw new Error(
+      `--${option} takes a whole number from 1 up, not "${args[option]}".`
+    );
+  }
+  return count;
+};
+const PAGES = countOf("pages");
+const RUNS = countOf("runs");
 
 /** Where `pnpm dev` serves the editor for this checkout (see `dev-runner.ts`). */
 const devUrl = () => {
@@ -354,13 +389,13 @@ const launch = async () => {
     args: [
       "--disable-renderer-backgrounding",
       "--disable-background-timer-throttling",
+      HAND_FLAG,
     ],
     executablePath: chromePath(args.chrome),
     headless: true,
     viewport: { height: 1000, width: 1600 },
   });
   const page = context.pages()[0] ?? (await context.newPage());
-  await page.addInitScript(instrument);
   // A page loaded again mid-run measures nothing: said, so it is not taken for a slow canvas.
   let loads = 0;
   page.on("load", () => {
@@ -913,6 +948,50 @@ const benchLayers = async (page: Page, cdp: CDPSession): Promise<Result> => {
   };
 };
 
+/** The scenarios played by hand, which need nothing of the development editor. */
+const BY_HAND = { undo: undoByHand, wheel: zoomByHand };
+const HANDS = ["wheel", "undo"] as const;
+
+const saveResults = (results: Record<string, unknown>) => {
+  if (args.out) {
+    writeFileSync(args.out, `${JSON.stringify(results, null, 2)}\n`);
+    console.log(`written to ${args.out}`);
+  }
+};
+
+const runByHand = async () => {
+  const others = [...SCENARIOS].filter((n) => !(n in BY_HAND));
+  if (others.length > 0) {
+    throw new Error(
+      `${HANDS.join(" and ")} run on a canvas of their own: run ${others.join(", ")} apart.`
+    );
+  }
+  const { context, page, profile } = await launch();
+  const results: Record<string, unknown> & {
+    undo: unknown[];
+    wheel: unknown[];
+  } = { at: new Date().toISOString(), editor: EDITOR, undo: [], wheel: [] };
+  try {
+    for (let i = 0; i < RUNS; i += 1) {
+      // Opened again for each run: an undo lets go of the element the next one duplicates.
+      // biome-ignore lint/performance/noAwaitInLoops: runs at once would slow each other.
+      results.pages = await openPages(page, EDITOR);
+      console.log(`${results.pages} pages on screen`);
+      for (const name of HANDS.filter((n) => SCENARIOS.has(n))) {
+        // biome-ignore lint/performance/noAwaitInLoops: one after the other, as a hand does.
+        const result = await BY_HAND[name](page);
+        results[name].push(result);
+        console.log(`${name} ${JSON.stringify(result)}`);
+      }
+    }
+  } finally {
+    await context.close();
+    await rm(profile, { force: true, recursive: true });
+    // What was measured before a run failed is kept.
+    saveResults(results);
+  }
+};
+
 const run = async () => {
   const results: Record<string, unknown> = {
     at: new Date().toISOString(),
@@ -920,6 +999,7 @@ const run = async () => {
     editor: EDITOR,
   };
   const { context, page, profile } = await launch();
+  await page.addInitScript(instrument);
   const cdp = await (page.context() as BrowserContext).newCDPSession(page);
   const step = async (name: string, fn: () => Promise<Result>) => {
     if (!SCENARIOS.has(name)) {
@@ -951,10 +1031,14 @@ const run = async () => {
     await context.close();
     await rm(profile, { force: true, recursive: true });
   }
-  if (args.out) {
-    writeFileSync(args.out, `${JSON.stringify(results, null, 2)}\n`);
-    console.log(`written to ${args.out}`);
-  }
+  saveResults(results);
 };
 
-await run();
+if (args.write) {
+  writePages(path.resolve(args.write), PAGES);
+  console.log(`${PAGES} pages written to ${args.write}`);
+} else if (HANDS.some((name) => SCENARIOS.has(name))) {
+  await runByHand();
+} else {
+  await run();
+}
