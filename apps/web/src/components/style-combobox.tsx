@@ -442,7 +442,11 @@ const ActiveCombobox = ({
               </CutText>
             ) : null}
             {arbitrary ? <ArbitraryDot /> : null}
-            <ComboboxTrigger className={TRIGGER_CLASS} disabled={disabled}>
+            <ComboboxTrigger
+              aria-label="Open"
+              className={TRIGGER_CLASS}
+              disabled={disabled}
+            >
               <ChevronDownIcon className="size-3" />
             </ComboboxTrigger>
           </InputGroupAddon>
