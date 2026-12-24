@@ -108,7 +108,7 @@ function FileInputItem({
   return (
     <ItemPrimitive
       className={classed(
-        `${fadedClass} flex min-h-control w-full min-w-0 items-center gap-2 rounded-md pl-2 font-field outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0`,
+        `${fadedClass} flex min-h-row w-full min-w-0 items-center gap-2 rounded-md pl-2 font-field outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0`,
         className
       )}
       {...props}

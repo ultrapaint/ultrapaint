@@ -121,7 +121,7 @@ const VariationRow = ({
       render={
         <button
           aria-label={variation.name}
-          className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mx-2 flex h-row items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           data-variation-row={variation.id}
           onClick={() => openVariations(thing, variation.id)}
           type="button"

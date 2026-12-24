@@ -160,12 +160,12 @@ const ChooseIconBody = ({
         {PROJECT_ICON_COLORS.map((c) => (
           <RadioCard
             aria-label={c}
-            className="flex size-7 items-center justify-center rounded-full border-2 border-transparent data-checked:border-foreground"
+            className="flex size-control items-center justify-center rounded-full border-2 border-transparent data-checked:border-foreground"
             key={c}
             value={c}
           >
             <span
-              className="size-5 rounded-full"
+              className="size-6 rounded-full"
               style={{ background: PROJECT_ICON_HEX[c] }}
             />
           </RadioCard>
@@ -176,7 +176,7 @@ const ChooseIconBody = ({
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search icons"
-            className="h-9 pl-8"
+            className="h-control-lg pl-8"
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search icons"
             value={query}

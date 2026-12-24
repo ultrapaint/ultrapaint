@@ -34,7 +34,7 @@ function AccordionTrigger({
   return (
     <TriggerPrimitive
       className={cn(
-        "group/accordion-trigger flex min-h-control w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-control outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-disabled:pointer-events-none data-disabled:opacity-50",
+        "group/accordion-trigger flex min-h-row w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 text-left font-control outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}

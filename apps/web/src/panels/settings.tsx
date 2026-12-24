@@ -324,7 +324,7 @@ const SettingsLoading = () => {
                   <Bone className="h-3 w-28" />
                   <Bone className="h-3 w-48" />
                 </div>
-                <Bone className="h-7 @xl:w-52 w-full rounded-md" />
+                <Bone className="h-control @xl:w-52 w-full rounded-md" />
               </div>
             ))}
           </Group>
@@ -769,7 +769,7 @@ const Sidebar = ({
                       // The section shown is raised as the groups are, as the left card's rail
                       // raises its place; the focus is the ring alone, 2px off the row.
                       className={cn(
-                        "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-rail",
+                        "flex h-row shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-rail",
                         active
                           ? "bg-sidebar text-foreground not-focus-visible:ring-1 not-focus-visible:ring-border"
                           : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground"

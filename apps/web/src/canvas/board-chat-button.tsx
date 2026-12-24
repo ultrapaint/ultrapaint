@@ -94,7 +94,7 @@ const chatAction = (
 };
 
 const AGENT_BUTTON =
-  "relative flex h-7 shrink-0 items-center justify-center rounded-md outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring";
+  "relative flex size-control shrink-0 items-center justify-center rounded-md outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * Solid to add, to the open thread or a new one; outlined when attached to the open thread, which a
@@ -159,7 +159,7 @@ export const BoardChatButton = ({ chip }: { chip: BoardAttachment }) => {
         render={
           <button
             aria-label={label}
-            className={cn(AGENT_BUTTON, "w-7", LOOK[action])}
+            className={cn(AGENT_BUTTON, LOOK[action])}
             onClick={onClick}
             type="button"
             {...handlers}

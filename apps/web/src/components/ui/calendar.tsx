@@ -100,7 +100,7 @@ function CalendarNext({
 
 /** The browser's own select, so its list is the system's. */
 const selectClass =
-  "h-control-sm w-full min-w-0 cursor-pointer appearance-none rounded-md border border-transparent bg-muted pr-6 pl-2 font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&_option]:bg-popover [&_option]:text-popover-foreground";
+  "h-control-sm w-full min-w-0 cursor-pointer appearance-none rounded-md border border-transparent bg-muted pr-6 pl-2 font-body-small outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&_option]:bg-popover [&_option]:text-popover-foreground";
 
 /** As wide as its longest name: `monthFormat="short"` keeps a calendar as narrow as its days. */
 const SelectBox = ({
@@ -179,7 +179,7 @@ function CalendarWeekday({
   return (
     <WeekdayPrimitive
       className={cn(
-        "size-7 p-0 text-center font-body-small text-muted-foreground",
+        "size-row p-0 text-center font-body-small text-muted-foreground",
         className
       )}
       {...props}
@@ -200,7 +200,7 @@ function CalendarDay({ className, ...props }: Styled<typeof DayPrimitive>) {
     <DayPrimitive
       className={cn(
         ringOffClass,
-        "size-7 cursor-pointer select-none rounded-md p-0 text-center font-field tabular-nums hover:bg-accent focus-visible:relative data-disabled:pointer-events-none data-range-middle:rounded-none data-range-start:not-data-range-end:rounded-r-none data-range-end:not-data-range-start:rounded-l-none data-preview:bg-accent data-range-end:bg-primary data-range-middle:bg-accent data-range-start:bg-primary data-selected:not-data-range-middle:bg-primary data-outside:not-data-selected:text-muted-foreground data-range-end:text-primary-foreground data-range-start:text-primary-foreground data-selected:not-data-range-middle:text-primary-foreground data-unavailable:text-muted-foreground data-unavailable:line-through data-disabled:opacity-50 data-today:not-data-selected:ring-1 data-today:not-data-selected:ring-input-hover data-today:not-data-selected:ring-inset",
+        "size-row cursor-pointer select-none rounded-md p-0 text-center font-field tabular-nums hover:bg-accent focus-visible:relative data-disabled:pointer-events-none data-range-middle:rounded-none data-range-start:not-data-range-end:rounded-r-none data-range-end:not-data-range-start:rounded-l-none data-preview:bg-accent data-range-end:bg-primary data-range-middle:bg-accent data-range-start:bg-primary data-selected:not-data-range-middle:bg-primary data-outside:not-data-selected:text-muted-foreground data-range-end:text-primary-foreground data-range-start:text-primary-foreground data-selected:not-data-range-middle:text-primary-foreground data-unavailable:text-muted-foreground data-unavailable:line-through data-disabled:opacity-50 data-today:not-data-selected:ring-1 data-today:not-data-selected:ring-input-hover data-today:not-data-selected:ring-inset",
         className
       )}
       {...props}

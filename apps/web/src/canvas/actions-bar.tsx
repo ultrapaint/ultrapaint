@@ -307,7 +307,7 @@ const ListTabs = ({
       {TABS.map((t) => (
         <TabsTab
           aria-controls="action-list"
-          className="h-7 flex-none font-body-medium data-selected:bg-accent dark:data-selected:bg-accent"
+          className="h-control flex-none data-selected:bg-accent dark:data-selected:bg-accent"
           key={t.id}
           value={t.id}
         >
@@ -454,7 +454,7 @@ const AskButton = ({
       render={
         <ToolbarButton
           aria-label="Ask an agent"
-          className="size-7 rounded-full data-disabled:bg-foreground/10 data-disabled:text-muted-foreground data-disabled:opacity-100"
+          className="rounded-full data-disabled:bg-foreground/10 data-disabled:text-muted-foreground data-disabled:opacity-100"
           disabled={disabled}
           // With nothing to ask the arrows stay in the field, where typing goes on.
           focusableWhenDisabled={false}

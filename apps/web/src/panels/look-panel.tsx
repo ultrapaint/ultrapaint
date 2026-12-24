@@ -232,7 +232,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
           </div>
         ) : null}
         <textarea
-          className="field-sizing-content min-h-14 w-full resize-none bg-transparent px-2 py-2 pr-16 font-body-small outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="field-sizing-content min-h-14 w-full resize-none bg-transparent px-2 py-2 pr-18 font-body-small outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           id="look-description"
           onChange={(e) => {
@@ -251,7 +251,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
         />
         <div className="absolute right-1 bottom-1 flex items-center">
           <IconButton
-            className="size-7 text-muted-foreground"
+            className="text-muted-foreground"
             disabled={busy}
             onClick={() => picker.open()}
             tooltip="Add a picture"
@@ -259,7 +259,6 @@ const Describe = ({ busy }: { busy: boolean }) => {
             <ImagePlus />
           </IconButton>
           <IconButton
-            className="size-7"
             disabled={busy}
             onClick={send}
             tooltip="Ask an agent for this look"

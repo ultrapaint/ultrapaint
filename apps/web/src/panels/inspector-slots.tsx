@@ -103,7 +103,7 @@ export const SlotsSection = ({
                   render={
                     <button
                       aria-label={`${slot.label}: ${holds}`}
-                      className="h-7 min-w-0 flex-1 truncate rounded-md px-2 text-left font-body transition-colors hover:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"
+                      className="h-control min-w-0 flex-1 truncate rounded-md px-2 text-left font-field transition-colors hover:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"
                       disabled={!first}
                       onClick={() =>
                         first && select({ frame, nodeId: first.id })
@@ -124,7 +124,7 @@ export const SlotsSection = ({
                     render={
                       <MenuTrigger
                         aria-label={`Add to the ${slot.label.toLowerCase()}`}
-                        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-foreground"
+                        className="flex size-control shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-foreground"
                       />
                     }
                   >

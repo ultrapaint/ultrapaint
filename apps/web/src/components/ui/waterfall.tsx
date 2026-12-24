@@ -34,11 +34,11 @@ const axisInset = {
 
 const look = partsLook<WaterfallPrimitive>(
   {
-    axis: "relative h-control w-full",
+    axis: "relative h-row w-full",
     bar: `relative h-5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${axisInset.bar}`,
     cell: cn(cellClass, "text-muted-foreground tabular-nums"),
     "column-header": cn(
-      "relative flex min-h-control min-w-0 items-center px-2 font-body-small text-muted-foreground first:pl-6 has-data-[slot=waterfall-mark]:mb-5",
+      "relative flex min-h-row min-w-0 items-center px-2 font-body-small text-muted-foreground first:pl-6 has-data-[slot=waterfall-mark]:mb-5",
       axisInset.header
     ),
     "header-row": cn(rowGridClass, "items-start"),
@@ -48,7 +48,7 @@ const look = partsLook<WaterfallPrimitive>(
     root: "relative grid w-full min-w-0 grid-cols-[minmax(--spacing(24),auto)_minmax(0,1fr)] gap-y-0.5 overflow-clip font-field",
     row: cn(
       rowGridClass,
-      "min-h-control rounded-md outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-selected:bg-accent"
+      "min-h-row rounded-md outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-selected:bg-accent"
     ),
     "row-header": cn(
       cellClass,

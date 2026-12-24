@@ -291,7 +291,7 @@ const ListItem = ({
 }) => (
   <li
     className={cn(
-      "group/item mx-2 flex h-7 items-center rounded-md pr-1 transition-colors hover:bg-accent",
+      "group/item mx-2 flex h-row items-center rounded-md pr-1 transition-colors hover:bg-accent",
       ITEM_FOCUS,
       lit && "bg-accent"
     )}
@@ -593,7 +593,7 @@ const Unread = ({ failed }: { failed: boolean }) =>
       <Group busy first={i === 0} key={group.title} title={group.title}>
         <ul>
           {group.rows.map((width) => (
-            <li className="mx-2 flex h-7 items-center px-2" key={width}>
+            <li className="mx-2 flex h-row items-center px-2" key={width}>
               <span
                 className={`h-3 rounded-sm bg-foreground/10 motion-safe:animate-pulse ${width}`}
               />
@@ -731,7 +731,7 @@ const NoAppComponents = () => {
   const fromSelection =
     selection !== null && pageOfRef(frameRefOf(selection.frame)) !== null;
   return (
-    <div className="mx-2 flex h-7 items-center justify-between gap-2 pl-2">
+    <div className="mx-2 flex h-row items-center justify-between gap-2 pl-2">
       <span className="truncate font-body-small text-muted-foreground">
         None yet
       </span>
@@ -751,7 +751,7 @@ const NoAppComponents = () => {
 const OverviewRow = ({ lit }: { lit: boolean }) => (
   <button
     aria-current={lit ? "page" : undefined}
-    className="mx-2 flex h-7 w-[calc(100%-1rem)] shrink-0 items-center rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent"
+    className="mx-2 flex h-row w-[calc(100%-1rem)] shrink-0 items-center rounded-md px-2 text-left font-body-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent"
     onClick={() => openBoard({ item: OVERVIEW, view: "library" })}
     type="button"
   >

@@ -106,7 +106,7 @@ function TokenInputToken({
   return (
     <TokenPrimitive
       className={cn(
-        "my-0.5 inline-flex h-5 max-w-full select-none items-center gap-0.5 whitespace-nowrap rounded-sm bg-background px-1.5 align-middle font-control text-foreground ring-1 ring-border ring-inset not-in-data-disabled:not-in-data-readonly:has-data-[slot=token-input-token-remove]:pr-0.5 data-selected:bg-primary data-pending:text-muted-foreground data-selected:text-primary-foreground data-unresolved:text-destructive data-selected:ring-primary data-unresolved:ring-destructive [&_svg:not([class*='size-'])]:size-3 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "my-0.5 inline-flex h-5 max-w-full select-none items-center gap-0.5 whitespace-nowrap rounded-sm bg-background px-1.5 align-middle font-body-small-medium text-foreground ring-1 ring-border ring-inset not-in-data-disabled:not-in-data-readonly:has-data-[slot=token-input-token-remove]:pr-0.5 data-selected:bg-primary data-pending:text-muted-foreground data-selected:text-primary-foreground data-unresolved:text-destructive data-selected:ring-primary data-unresolved:ring-destructive [&_svg:not([class*='size-'])]:size-3 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}

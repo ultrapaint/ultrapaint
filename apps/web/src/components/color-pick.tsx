@@ -395,7 +395,7 @@ export const ColorPick = ({ drawn, ...picker }: ColorPickProps) => (
                 aria-label={`Pick ${picker.label}`}
                 className={cn(
                   ringOffClass,
-                  "relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)]"
+                  "relative size-control shrink-0 cursor-pointer overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-input)]"
                 )}
                 style={{ background: drawn ? drawn.css : picker.value }}
                 type="button"

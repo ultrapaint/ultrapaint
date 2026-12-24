@@ -99,7 +99,7 @@ const TagSuggestion = ({ id, onPick }: { id: string; onPick: () => void }) => (
   >
     <div
       aria-selected
-      className="flex min-h-control cursor-pointer select-none items-center gap-2 rounded-md bg-accent px-2 py-1 text-accent-foreground"
+      className="flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md bg-accent px-2 py-1 text-accent-foreground"
       id={`${id}-option`}
       // The field keeps the focus, and its caret.
       onMouseDown={(e) => {

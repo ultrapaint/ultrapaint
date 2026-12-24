@@ -130,7 +130,10 @@ export const ProfileRow = () => {
       {status.kind === "loading" ? (
         <div
           aria-hidden
-          className={cn("h-7 w-full rounded-md bg-foreground/10", rowField)}
+          className={cn(
+            "h-control w-full rounded-md bg-foreground/10",
+            rowField
+          )}
         />
       ) : (
         <Input

@@ -17,8 +17,8 @@ export const composerText =
 
 /** A control in the tray under the composer, filled as a field: its muted name, then its value and a chevron. */
 export const trayTrigger =
-  "h-control-sm min-w-0 shrink gap-1.5 border border-transparent bg-muted px-1.5 font-field text-muted-foreground hover:border-input-hover hover:bg-muted has-data-[icon=inline-end]:pr-1";
+  "h-control-sm min-w-0 shrink gap-1.5 border border-transparent bg-muted px-1.5 font-body-small text-muted-foreground hover:border-input-hover hover:bg-muted has-data-[icon=inline-end]:pr-1";
 
 /** A menu's or a select's trigger in the composer's own row: its value and a chevron, no field around it. */
 export const quietTrigger =
-  "min-w-0 shrink gap-1 px-1.5 text-muted-foreground has-data-[icon=inline-end]:pr-1";
+  "min-w-0 shrink gap-1 px-1.5 @max-[14rem]:px-1 text-muted-foreground has-data-[icon=inline-end]:pr-1";

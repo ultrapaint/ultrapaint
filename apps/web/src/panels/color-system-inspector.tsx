@@ -333,7 +333,7 @@ const FamilyRow = ({
         />
         <button
           aria-expanded={open}
-          className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-row min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => onOpen(open ? null : family.name)}
           type="button"
         >

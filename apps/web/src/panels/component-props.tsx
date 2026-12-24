@@ -336,7 +336,6 @@ const ChosenControl = ({
         aria-label={`${name}: ${shown}`}
         className={cn(selectTriggerClass, "w-full min-w-0")}
         data-placeholder={chosen.length === 0 ? "" : undefined}
-        data-size="default"
         disabled={choices.length === 0}
       >
         <CutText className="truncate">{shown}</CutText>

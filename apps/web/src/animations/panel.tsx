@@ -214,7 +214,7 @@ const ItemRows = ({
       <button
         aria-current={open ? "true" : undefined}
         className={cn(
-          "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left font-body-small-medium hover:bg-foreground/6",
+          "flex h-row w-full items-center gap-2 rounded-md px-2 text-left font-body-medium hover:bg-foreground/6",
           open && "bg-accent"
         )}
         onClick={() => openStage(item.key)}
@@ -231,14 +231,14 @@ const ItemRows = ({
           <li key={`${t.id}:${t.index}`}>
             <button
               className={cn(
-                "flex h-7 w-full items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body-small hover:bg-foreground/6",
+                "flex h-row w-full items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body hover:bg-foreground/6",
                 t.id === selected && "bg-accent"
               )}
               onClick={() => pick(t.id)}
               type="button"
             >
               <CutText className="min-w-0 flex-1 truncate">{t.name}</CutText>
-              <span className="shrink-0 text-muted-foreground">
+              <span className="shrink-0 font-body-small text-muted-foreground">
                 {whatMoves(t.animation)}
               </span>
             </button>
@@ -288,13 +288,13 @@ const SavedRows = ({
     <section aria-label={animation.name}>
       <div
         className={cn(
-          "group flex h-7 items-center rounded-md hover:bg-foreground/6",
+          "group flex h-row items-center rounded-md hover:bg-foreground/6",
           open && "bg-accent"
         )}
       >
         <button
           aria-current={open ? "true" : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left font-body-small-medium"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left font-body-medium"
           onClick={() => openStage(item.key)}
           type="button"
         >
@@ -343,7 +343,7 @@ const SavedRows = ({
           <li className="group flex items-center" key={press.index}>
             <button
               className={cn(
-                "flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body-small hover:bg-foreground/6",
+                "flex h-row min-w-0 flex-1 items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body hover:bg-foreground/6",
                 press.page === null && "text-muted-foreground",
                 press.page?.id === selectedPage &&
                   selection?.nodeId === press.node &&
@@ -360,7 +360,7 @@ const SavedRows = ({
               <CutText className="min-w-0 flex-1 truncate">
                 {press.label}
               </CutText>
-              <span className="shrink-0 text-muted-foreground">
+              <span className="shrink-0 font-body-small text-muted-foreground">
                 {press.page?.name ?? "Not reached"}
               </span>
             </button>
@@ -405,7 +405,7 @@ const NextPress = ({ item }: { item: SavedItem }) => {
   }
   return (
     <button
-      className="flex h-7 w-full items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body-small text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+      className="flex h-row w-full items-center gap-2 rounded-md pr-2 pl-[1.875rem] text-left font-body text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
       onClick={() => addSavedPress(item.animation.id, node.id)}
       type="button"
     >

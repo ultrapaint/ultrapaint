@@ -309,19 +309,21 @@ export const BoardInspector = ({ open }: { open: BoardPlace }) => {
   const subtitle = picked ? subtitleOf(picked) : kind;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b pr-1.5 pl-3">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-3">
         <PickSwatch picked={picked} />
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+        <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <h2 className="min-w-0 shrink truncate font-heading-xsmall">
             <CutText className="block truncate">{title}</CutText>
           </h2>
-          <span className="min-w-0 flex-1 truncate font-body-small text-muted-foreground">
+          <CutText className="min-w-0 flex-1 truncate font-body-small text-muted-foreground">
             {subtitle}
-          </span>
+          </CutText>
         </div>
-        {chip ? <BoardChatButton chip={chip} /> : null}
-        <HeaderMenu open={open} picked={picked} />
-        <RightPanelToggle />
+        <div className="flex shrink-0 items-center gap-0.5">
+          {chip ? <BoardChatButton chip={chip} /> : null}
+          <HeaderMenu open={open} picked={picked} />
+          <RightPanelToggle />
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         <InspectedKey.Provider

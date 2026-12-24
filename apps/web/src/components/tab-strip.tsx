@@ -273,7 +273,7 @@ const NewTab = ({
     >
       <MenuTrigger
         aria-label="Open a project"
-        className="window-no-drag flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent data-open:text-foreground"
+        className="window-no-drag flex size-control shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent data-open:text-foreground"
       >
         <Plus className="size-4" />
       </MenuTrigger>

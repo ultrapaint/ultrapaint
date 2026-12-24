@@ -561,7 +561,7 @@ const RightPanel = () => {
         onValueChange={onRightTabChange}
         value={rightTab}
       >
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-1.5">
+        <div className="@container flex h-11 shrink-0 items-center justify-between gap-1 border-b px-1.5">
           <RightTabsList />
           <RightPanelToggle />
         </div>

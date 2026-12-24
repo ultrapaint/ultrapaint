@@ -93,7 +93,7 @@ function NavigationMenuLink({
   return (
     <LinkPrimitive
       className={cn(
-        "flex min-h-control cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-field outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-current:bg-accent data-current:text-foreground [[data-slot=navigation-menu-list]>li>&]:px-[11px] [[data-slot=navigation-menu-list]>li>&]:font-control [[data-slot=navigation-menu-list]>li>&]:not-data-current:not-hover:text-muted-foreground",
+        "flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-field outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-current:bg-accent data-current:text-foreground [[data-slot=navigation-menu-list]>li>&]:min-h-control [[data-slot=navigation-menu-list]>li>&]:px-[11px] [[data-slot=navigation-menu-list]>li>&]:font-control [[data-slot=navigation-menu-list]>li>&]:not-data-current:not-hover:text-muted-foreground",
         className
       )}
       {...props}

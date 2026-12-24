@@ -158,7 +158,7 @@ const CanvasRow = ({
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: the row's buttons raise the menu from the keyboard, and it bubbles here.
     <div
       className={cn(
-        "group relative flex h-7 items-center gap-2 rounded-md pr-1 pl-2 font-body has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-row-button]:focus-visible]:ring-inset",
+        "group relative flex h-row items-center gap-2 rounded-md pr-1 pl-2 font-body has-[[data-row-button]:focus-visible]:ring-2 has-[[data-row-button]:focus-visible]:ring-ring has-[[data-row-button]:focus-visible]:ring-inset",
         current ? "bg-accent text-foreground" : "hover:bg-accent"
       )}
       draggable={!renaming}
@@ -247,7 +247,7 @@ export const CanvasPicker = () => {
 };
 
 const MENU_ROW =
-  "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-left font-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-4 [&_svg]:text-muted-foreground";
+  "flex h-row shrink-0 items-center gap-2 rounded-md px-2 text-left font-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-4 [&_svg]:text-muted-foreground";
 
 /** The canvas shown, which opens the list of canvases and what makes a new one, over the panel. */
 const CanvasPickerPopover = ({
@@ -263,7 +263,7 @@ const CanvasPickerPopover = ({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        className="group mx-2 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-md bg-foreground/5 px-2 text-left outline-none ring-1 ring-border transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring data-open:bg-foreground/8"
+        className="group mx-2 mb-2 flex h-control shrink-0 items-center gap-2 rounded-md bg-foreground/5 px-2 text-left outline-none ring-1 ring-border transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring data-open:bg-foreground/8"
         title="Canvases"
       >
         <Frame className="size-4 shrink-0 text-muted-foreground" />

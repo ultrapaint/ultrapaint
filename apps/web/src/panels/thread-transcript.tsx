@@ -170,7 +170,7 @@ const Disclosure = ({
 }) => (
   <CollapsibleTrigger
     className={cn(
-      "group/button -mx-1.5 flex h-7 w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+      "group/button -mx-1.5 flex h-row w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
       className
     )}
     disabled={disabled}

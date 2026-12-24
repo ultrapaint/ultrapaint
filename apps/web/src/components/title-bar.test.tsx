@@ -240,4 +240,17 @@ describe("the focus as the right panel comes and goes (ADR 0016)", () => {
     press('[aria-label="Hide the right panel"]');
     expect(focused()).toBe("Show the right panel");
   });
+
+  it("shows the Presentation tab's name whole while the keyboard's focus is on it, cut", () => {
+    draw(false);
+    const tab = container.querySelector<HTMLElement>("[role=tab]:nth-child(3)");
+    const text = tab?.querySelector("span") as HTMLElement;
+    // happy-dom lays nothing out, so the sizes are given.
+    Object.defineProperty(text, "scrollWidth", { value: 80 });
+    Object.defineProperty(text, "clientWidth", { value: 40 });
+    act(() => tab?.focus());
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]')?.textContent
+    ).toBe("Presentation");
+  });
 });
