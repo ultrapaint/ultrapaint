@@ -314,6 +314,25 @@ describe("a text typed in before it is drawn", () => {
     expect(tool()).toBe("select");
   });
 
+  it("opens on the canvas though the canvas's document is still being read again", async () => {
+    // The answer to an edit of a document being read again is left out: the read brings it.
+    fakeApi.respond(
+      "documents.apply",
+      () => ({ changes: [], created: ["words"] }) as never
+    );
+    place(2000);
+    type("Hello");
+    await passes(0);
+    type(" there");
+    expect(tool()).toBe("select");
+    const loose = openFrame(LOOSE).body;
+    draw(loose);
+    await passes(100);
+    expect(loose.querySelector("[contenteditable]")?.textContent).toBe(
+      "Hello there"
+    );
+  });
+
   it("leaves a chord to run as it does", async () => {
     fakeApi.respond("edit.undo", () => ({ changes: [] }) as never);
     placeAndType("a");

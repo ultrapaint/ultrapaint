@@ -12,12 +12,15 @@ import { newElement } from "@ultrapaint/design-document/factories";
 import { idPrefix, makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
-import { docOfPlace, insertNodesAt } from "../lib/node-actions.ts";
+import {
+  docOfPlace,
+  frameOfPlace,
+  insertNodesAt,
+} from "../lib/node-actions.ts";
 import { canvasPoint } from "../state/camera.ts";
 import { placeOnCanvas } from "../state/canvas-grid.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
-import { nodeFrameOf } from "../state/frame-ref.ts";
 import { type Drop, placementAt, placeOfDrop } from "./drag.ts";
 import { type HeldKeys, holdKeys, openPlacedText } from "./placed-text.ts";
 
@@ -241,7 +244,7 @@ export const endCreate = async (tool: CreateTool) => {
   if (id && typing) {
     await openPlacedText(typing, {
       doc: docOfPlace(place, canvas),
-      frame: place.kind === "into" ? place.frame : nodeFrameOf(id),
+      frame: frameOfPlace(place, id),
       nodeId: id,
     });
   } else {

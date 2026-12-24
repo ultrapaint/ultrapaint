@@ -704,6 +704,25 @@ describe("inserting", () => {
     expect(selected()).toEqual([{ frame: "node:one", nodeId: "one" }]);
   });
 
+  it("selects what landed on the canvas though its document is still being read again", async () => {
+    // The answer to an edit of a document being read again is left out: the read brings it.
+    fakeApi.respond("documents.apply", () => ({
+      changes: [],
+      created: ["one"],
+    }));
+    await insertNodesAt({ at: { x: 0, y: 0 }, kind: "canvas" }, [text("one")]);
+    expect(selected()).toEqual([{ frame: "node:one", nodeId: "one" }]);
+  });
+
+  it("selects nothing on another canvas opened before the insert is answered", async () => {
+    const inserted = insertNodesAt({ at: { x: 0, y: 0 }, kind: "canvas" }, [
+      text("one"),
+    ]);
+    useEditor.setState({ canvas: "other", selection: null });
+    await inserted;
+    expect(selected()).toEqual([]);
+  });
+
   it("inserts in a page's own frame without views at the base", async () => {
     await insertNodesAt(
       { frame: ABOUT, index: 0, kind: "into", parent: "about" },
@@ -826,6 +845,18 @@ describe("moving", () => {
       label: "Move onto the canvas",
     });
     expect(selected()).toEqual([{ frame: "node:title", nodeId: "title" }]);
+  });
+
+  it("selects a node moved onto the canvas though its document is still being read again", async () => {
+    fakeApi.respond("documents.apply", () => ({
+      changes: [],
+      created: ["moved"],
+    }));
+    await moveNode(
+      { frame: ABOUT, nodeId: "intro" },
+      { at: { x: 0, y: 0 }, kind: "canvas" }
+    );
+    expect(selected()).toEqual([{ frame: "node:moved", nodeId: "moved" }]);
   });
 
   it("only places a node on the canvas moved around it, keeping the selection", async () => {
