@@ -519,6 +519,22 @@ describe("goBack in the presentation (ADR 0012)", () => {
     expect(fakeBrowser.history().at).toBe(1);
   });
 
+  it("goes back again a moment after a step the browser never made", () => {
+    vi.useFakeTimers();
+    goTo({ route: "/pricing" });
+    // Chrome drops a step back asked in the same instant as a forward.
+    const back = vi
+      .spyOn(window.history, "back")
+      .mockImplementationOnce(() => undefined);
+    onTestFinished(() => back.mockRestore());
+    goBack();
+    goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    goBack();
+    expect(at().route).toBe("/");
+  });
+
   it("goes back again from a route followed after a step the browser made late", () => {
     goTo({ route: "/pricing" });
     const browserGoes = slowBrowser();
