@@ -174,19 +174,24 @@ export const commentLayoutNow = (): CommentLayout => {
 };
 
 /**
- * Whether a frame of the page canvas, or the canvas itself (null), holds the card that is open or
- * the comment being written: it is lifted over its neighbours, so they do not cover the card.
+ * The frame of the page canvas, or the canvas itself (null), that holds the card that is open or
+ * the comment being written; undefined with neither.
  */
+export const cardFrame = (
+  s: Pick<CommentsStore, "comments" | "draft" | "open">
+): string | null | undefined => {
+  if (s.draft) {
+    return s.draft.frame;
+  }
+  const open = s.open === null ? null : s.comments.find((c) => c.id === s.open);
+  return open ? commentFrame(open, commentLayoutNow()) : undefined;
+};
+
+/** Whether a frame, or the canvas (null), does: it is lifted over its neighbours, so they do not cover the card. */
 export const holdsCard = (
   s: Pick<CommentsStore, "comments" | "draft" | "open">,
   frame: string | null
-): boolean => {
-  if (s.draft) {
-    return s.draft.frame === frame;
-  }
-  const open = s.open === null ? null : s.comments.find((c) => c.id === s.open);
-  return open ? commentFrame(open, commentLayoutNow()) === frame : false;
-};
+): boolean => cardFrame(s) === frame;
 
 /**
  * The open behaviour notes on one thing of a page, oldest first: on the page as a whole
