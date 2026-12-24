@@ -91,7 +91,7 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | Make an animation | **Animations** → **New animation** | The Stage opens, at `view=stage&item=…` | |
 | Save and restore a version | **Changes** → **Save version**; a version → **Restore** | The designs are as they were in that version | A canvas made after the version goes too |
 | Commit | **Changes** → Git | The commit is in `git log` of `{run}/shop` | |
-| Presentation | **Play presentation**, at the top right | The page fills the window, at `mode=presentation`; the routes panel and **Mobile** change what it shows | |
+| Presentation | **Play presentation**, at the top right | The page fills the window, at `mode=presentation`; the routes panel and **Mobile** change what it shows; **Back** is disabled until a link or a route is followed, and after a reload it still goes back | |
 | The Actions bar | Ctrl+K, or **Actions** in the toolbar | The action chosen runs | |
 | Settings | The gear → a section, or `settings=<id>` | Dark theme, the canvas's grid and the project's name are kept after a reload | The ids are in `apps/web/src/panels/settings-sections.ts` |
 | Import from Figma | The canvas's name → **Import a Figma file…** | The browser's file chooser opens | **Not driven** past it: the copy holds no Figma file |
@@ -114,7 +114,3 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | Two pages of a canvas never serve one route | [ADR 0011](../../adr/0011-canvases-hold-pages-routes-and-views.md) | In the presentation's **Routes** panel (the `aside` whose `h2` is "Routes") no route is there twice. A route is the first `span` of a button, where its text starts with `/`: the other rows are states, whose names may repeat | With the first route listed twice, 24 December 2026 |
 
 Not checked: none is left out.
-
-Broken today, so an exploration that meets it ends there, whatever the change was:
-
-- `staysInTheApp`: **Back** in the presentation leaves for `about:blank` (UP-118).

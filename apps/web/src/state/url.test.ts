@@ -42,10 +42,12 @@ describe("a board view in the URL", () => {
 
   it("stays while the editor catches up with its place", () => {
     writeBoard({ item: "color", view: "system" }, false);
-    writeUrl({ canvas: "main", page: null, route: "/" }, false, {
-      item: "color",
-      view: "system",
-    });
+    writeUrl(
+      { canvas: "main", page: null, route: "/" },
+      false,
+      { item: "color", view: "system" },
+      false
+    );
     expect(readUrl()).toMatchObject({
       board: { item: "color", view: "system" },
       route: "/",

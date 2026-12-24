@@ -1046,7 +1046,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 ## Editor and shell
 
 - **Location**: where the editor is: canvas, page, route, board view, with the URL. A navigation from a board view leaves it as part of arriving (`goTo`, `toPageCanvas`), one
-  entry of the history.
+  entry of the history. One made in the presentation says how many steps lie behind it
+  (`stepsBehind`), which its Back walks and never passes (`goBack`, ADR 0012).
 - **Frame ref**: what a frame's id names, a page, a view of one, a node on the canvas or a board
   (the web's `frame-ref`), and what each allows: comments, presentation links, the document shown,
   the width its breakpoint is read at.

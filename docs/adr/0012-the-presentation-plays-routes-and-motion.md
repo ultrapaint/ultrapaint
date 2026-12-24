@@ -16,6 +16,15 @@ through (below).
 Its bar, at the bottom where the canvas has its tools, is one stop of Tab: the arrows go through the
 history, the address (left from the ends of its text), the devices, the hotspots and Comment.
 
+The browser's history is the presentation's, and the browser's own back and forward walk it
+whichever way it leads. The bar's **Back**, and a design's `back` link, stay in the presentation:
+they go through the routes it has shown, to the first and no further, since the entry before that
+one may be another page than the editor. There the bar's Back is disabled, in its place, and a
+`back` link leads nowhere. A Back that closed the presentation on its first route was rejected: one
+button would do two things. How many steps there are is kept in the history itself, each entry the
+presentation puts there saying one more than the entry behind it, so a reload and the browser's own
+back and forward find it; the history's length counts other pages too, and cannot say it.
+
 ## A link is made in a field or on the canvas
 
 While the Presentation tab is open, an element of a page selected alone has a **link handle** at its
