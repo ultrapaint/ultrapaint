@@ -124,6 +124,9 @@ describe("a scroll area", () => {
 });
 
 describe("resizable panels", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   /** The first panel's share, as the handle says it. */
   const share = (at: TestFrame) =>
     part(at, "resizable-handle")?.getAttribute("aria-valuenow");
@@ -157,6 +160,19 @@ describe("resizable panels", () => {
     part(at, "resizable-handle")?.focus();
     await pressKey("ArrowRight", at.shadow);
     expect(share(at)).toBe("30");
+  });
+
+  it("looks for its handle under a pointer on the frame itself, which a browser gives for the document and for the frame alike", async () => {
+    const at = await drawn(true, panels({ split: 30 }));
+    const { host } = at.shadow;
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(host);
+    const inFrame = vi.fn(() => host);
+    at.shadow.elementFromPoint = inFrame;
+    host.dispatchEvent(
+      new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" })
+    );
+    await settled();
+    expect(inFrame).toHaveBeenCalledTimes(1);
   });
 });
 
