@@ -4,6 +4,8 @@
  * to the server as operations and comes back as the documents it produced, so there is one
  * truth, and an undo or an agent's edit reaches the editor the same way.
  */
+import { isDropped } from "@ultrapaint/client-runtime/connection";
+import { componentOfDoc } from "@ultrapaint/contracts/component-names";
 import {
   type DesignNode,
   type DocumentChange,
@@ -48,7 +50,8 @@ interface DocumentsStore {
   put: (state: DocumentState) => void;
   /**
    * Takes a change the server reports (ADR 0015): the whole document, or its changed nodes put
-   * into the copy they were made over; a copy at another state reads the document again.
+   * into the copy they were made over; a copy at another state reads the document again, and
+   * what is told meanwhile waits for the answer.
    */
   take: (change: DocumentChange) => void;
 }
@@ -78,6 +81,13 @@ export const useDocuments = create<DocumentsStore>((set) => ({
       return { docs: { ...s.docs, [state.doc]: sharedWith(s.docs, state) } };
     }),
   take: (change) => {
+    // Before anything else: the answer may be older than a whole document, or than a change back
+    // to the copy held, and a hash does not say which is newer.
+    const waiting = reading.get(change.doc);
+    if (waiting) {
+      waiting.push(change);
+      return;
+    }
     const { docs, put } = useDocuments.getState();
     const known = docs[change.doc];
     if (known?.hash === change.hash) {
@@ -85,11 +95,6 @@ export const useDocuments = create<DocumentsStore>((set) => ({
     }
     if (isWholeDocument(change)) {
       put(change);
-      return;
-    }
-    const waiting = reading.get(change.doc);
-    if (waiting) {
-      waiting.push(change);
       return;
     }
     const root =
@@ -114,30 +119,60 @@ const reading = new Map<string, DocumentChange[]>();
 
 /**
  * A document read again, its copy having missed a change: what was reported while it was read is
- * taken after it, so nothing reported meanwhile is lost. A snapshot on screen reads every
- * document again when the editor goes back to now.
+ * taken once it is answered or fails. A read cut off with its connection is no failure: every
+ * document is read again at the next open. A snapshot on screen reads them all again when the
+ * editor goes back to now. A read the canvas's documents were read after, or a snapshot shown
+ * after, is older than they are (`documentsData`): its answer is dropped.
  */
 const readAgain = (doc: string) => {
   if (reading.has(doc) || viewedSnapshot()) {
     return;
   }
-  reading.set(doc, []);
+  const waiting: DocumentChange[] = [];
+  reading.set(doc, waiting);
+  const takeFrom = (first: number) => {
+    for (const change of waiting.slice(first)) {
+      useDocuments.getState().take(change);
+    }
+  };
+  /** Ends the read: false when a newer one took its place. */
+  const end = () => reading.get(doc) === waiting && reading.delete(doc);
   api()
     .request("documents.get", { doc })
     .then(
-      (state) => {
-        const waiting = reading.get(doc) ?? [];
-        reading.delete(doc);
-        useDocuments.getState().put(state);
-        for (const change of waiting) {
-          useDocuments.getState().take(change);
+      (answer) => {
+        if (end()) {
+          useDocuments.getState().put(answer);
+          // What the answer already has is not taken over it: it would read the document again.
+          takeFrom(waiting.findLastIndex((c) => c.hash === answer.hash) + 1);
         }
       },
       (error: unknown) => {
-        reading.delete(doc);
-        reportError(error);
+        if (!end()) {
+          return;
+        }
+        // A whole document told meanwhile is all the read was for.
+        const whole = waiting.findLastIndex(isWholeDocument);
+        if (whole === -1 && !isDropped(error)) {
+          reportError(error);
+        }
+        // With none, the last change alone (-1) reads the document again, once for all of them.
+        takeFrom(whole);
       }
     );
+};
+
+/**
+ * Takes what the person's own edit answered with. Each change comes as an event too, in its
+ * order: for a document being read again that one is enough, and the answer, which may come after
+ * newer events, is left out.
+ */
+export const takeAnswered = (changes: readonly DocumentChange[]) => {
+  for (const change of changes) {
+    if (!reading.has(change.doc)) {
+      useDocuments.getState().take(change);
+    }
+  }
 };
 
 /**
@@ -157,20 +192,32 @@ const sharedWith = (
  * snapshot on screen shows the ones it kept.
  */
 const documentsData = follow({
-  apply: (states: readonly DocumentState[]) =>
+  apply: (states: readonly DocumentState[]) => {
+    // Newer than any of its documents read again before it, and than what waits for those. An app
+    // component's is not among them, and goes on being read.
+    for (const doc of reading.keys()) {
+      if (componentOfDoc(doc) === null) {
+        reading.delete(doc);
+      }
+    }
     useDocuments.setState(({ docs }) => ({
       docs: Object.fromEntries(states.map((s) => [s.doc, sharedWith(docs, s)])),
       failed: false,
       loaded: true,
-    })),
+    }));
+  },
   key: () => useDocuments.getState().canvas,
   // A change told while the list is read is taken after it: the list may be older.
   news: ["document"],
   on: {
     document: (change) => {
       const { docs, canvas } = useDocuments.getState();
-      // A page of another canvas is not ours to show; one we already have is.
-      if (docs[change.doc] || belongsTo(change.doc, canvas)) {
+      // A page of another canvas is not ours to show; one we already have, or are reading, is.
+      if (
+        docs[change.doc] ||
+        reading.has(change.doc) ||
+        belongsTo(change.doc, canvas)
+      ) {
         useDocuments.getState().take(change);
       }
     },
@@ -217,9 +264,7 @@ export const applyEdits = async (
           edits,
           ...(label !== undefined && { label }),
         });
-    for (const change of result.changes) {
-      useDocuments.getState().take(change);
-    }
+    takeAnswered(result.changes);
     return result;
   } catch (error) {
     reportError(error);
