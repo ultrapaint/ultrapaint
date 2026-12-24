@@ -469,6 +469,19 @@ const wentTo = (url: UrlRead) => {
 
 /** The steps back asked of the browser that it has not made yet: it makes each one later. */
 let stepsAsked = 0;
+/** The steps behind the entry the browser was at when it last changed. */
+let stepsShown = 0;
+
+/**
+ * Takes off the steps asked those the browser has made: as many as the entry it is at now has
+ * fewer behind it. A forward made in between takes off none.
+ */
+const settleSteps = () => {
+  const now = stepsBehind();
+  const made = Math.max(0, stepsShown - now);
+  stepsAsked = now === 0 ? 0 : Math.max(0, stepsAsked - made);
+  stepsShown = now;
+};
 
 /** Whether the presentation has a route it showed before to go back to (ADR 0012). */
 export const canGoBack = (): boolean => stepsBehind() > stepsAsked;
@@ -498,10 +511,15 @@ export const goBack = () => {
 export const followHistory = (): (() => void) => {
   tidyUrl();
   stepsAsked = 0;
-  return onUrlChange((url) => {
-    stepsAsked = Math.max(0, stepsAsked - 1);
+  stepsShown = stepsBehind();
+  const stopSettling = onEntryChange(settleSteps);
+  const stopFollowing = onUrlChange((url) => {
     wentTo(url);
     // Back and forward walk the places, not the workspace: an older entry may name another.
     writeMode(useEditor.getState().workspace);
   });
+  return () => {
+    stopSettling();
+    stopFollowing();
+  };
 };

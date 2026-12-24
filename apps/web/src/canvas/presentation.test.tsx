@@ -560,11 +560,30 @@ describe("going back in the presentation", () => {
     expect(canGoBack()).toBe(false);
   });
 
-  it("stays on the first route shown when a design's own back link is pressed there", () => {
+  it("stays on the first route shown when a design's own back link is pressed there, the press still playing", async () => {
+    const pressed = {
+      animation: {
+        from: { opacity: 0 },
+        on: { press: "back" },
+        transition: STRAIGHT,
+      },
+      children: [],
+      id: "pressed",
+      type: "group",
+    };
+    const { children } = aboutRoot as unknown as { children: DesignNode[] };
+    const about = { ...aboutRoot, children: [...children, pressed] };
+    useDocuments.setState({
+      docs: { [ABOUT]: docOf(ABOUT, about as DesignNode) },
+    });
     goTo({ route: "/about" }, { push: false });
     present();
+    await wait(400);
     const { search } = window.location;
     press(["root", "back"], "back");
+    expect(opacityOf(MAIN, "pressed")).toBe(0);
+    await wait(150);
+    expect(opacityOf(MAIN, "pressed")).toBeCloseTo(0.5, 1);
     expect(useEditor.getState().route).toBe("/about");
     expect(window.location.search).toBe(search);
   });
