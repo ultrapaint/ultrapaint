@@ -373,11 +373,12 @@ const Kinds = ({
     node.name !== undefined && node.name !== "" && node.name !== kind;
   return (
     <span className="flex min-w-0 items-center gap-2 font-body-small text-muted-foreground tabular-nums">
-      {named ? <span className="truncate">{kind}</span> : null}
+      {/* Beside the actions of a narrow panel the kind gives way first, then the size is cut. */}
+      {named ? <span className="shrink-1000 truncate">{kind}</span> : null}
       {rect ? (
-        <span className="shrink-0">
-          {Math.round(rect.width)} × {Math.round(rect.height)}
-        </span>
+        <CutText className="min-w-0 truncate">
+          {`${Math.round(rect.width)} × ${Math.round(rect.height)}`}
+        </CutText>
       ) : null}
     </span>
   );
