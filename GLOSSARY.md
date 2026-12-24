@@ -723,16 +723,17 @@ The file is longer than one read, so search it for a term's bold name or read it
   look, then all check), or Custom for any other settings or a goal (contracts' `levelOf`,
   `withLevel`). A **first look** sends the designer blockers and majors only; the **second look**
   says which of them aren't fixed, gives back one the designer declined only as a blocker, and adds
-  only new blockers; two rounds at most. A review model gives every blocker and major and at most
-  three minors a page. A round of more than five pages is given to each model in **parts** of at
-  most five, each a session with its own time limit, merged as its one answer (`partsOf`,
-  `partsResult`, UP-249). A satisfied first look while every model is to approve hands the pages to
-  the **closing round**, the models that weren't in it; a designer that declined every finding and
-  changed no page ends the run **declined** (ADR 0020). A round looks at the pages whose tree the
-  turns it covers changed, a page only moved, renamed or copied left out, and is told the **touched
-  nodes** on each (design-document's `touchedNodes`), which a first look judges, and the **fixes
-  asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0020). Set per project in
-  Settings › Settings › Review and per design by the **Review chip** in the composer's tray.
+  only new blockers and the majors a fix caused; two rounds at most. A review model gives every
+  blocker and major and at most three minors a page. A round of more than five pages is given to
+  each model in **parts** of at most five, each a session with its own time limit, merged as its one
+  answer (`partsOf`, `partsResult`, UP-249). A satisfied first look while every model is to approve
+  hands the pages to the **closing round**, the models that weren't in it; a designer that declined
+  every finding and changed no page ends the run **declined** (ADR 0020). A round looks at the pages
+  whose tree the turns it covers changed, a page only moved, renamed or copied left out, and is told
+  the **touched nodes** on each (design-document's `touchedNodes`), which a first look judges, and
+  the **fixes asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0020). Set per
+  project in Settings › Settings › Review and per design by the **Review chip** in the composer's
+  tray.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
   review loop adds, shown together as the **run card** (`apps/web/src/lib/design-run.ts`). A round

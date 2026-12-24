@@ -45,9 +45,11 @@ Fresh looks never converged: each found new majors once the last were fixed, at 
 cost. So only blockers and majors go to the designer; minors stay in the round for the person to
 see. A review model gives every blocker and major, at most three minors a page and no nits
 (`REVIEWER_ROLE`). Round 1 is a first look; round 2 a second look, told what the designer fixed
-and declined with its reasons, giving back only what is not fixed and any new blocker (a decline
-comes back only as a blocker). Two rounds at most (`MAX_ROUNDS`); at the cap, blockers and majors
-left are sent once more.
+and declined with its reasons, giving back only what is not fixed, any new blocker, and any new
+major a fix caused, which names an element the designer changed (`causedBy`; without it, a new major
+is let go as one that was there before, as is any on a page looked at whole, which has no list of
+what changed). A decline comes back only as a blocker. Two rounds at most (`MAX_ROUNDS`); at the
+cap, blockers and majors left are sent once more.
 
 A second look gets only the pages with a finding it checks (`secondLookPages`). When a first look
 is satisfied and every model is to approve, the closing round is the models not in the first look;

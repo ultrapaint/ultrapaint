@@ -233,11 +233,17 @@ export const roundOf = (item: ReviewItem): Round => ({
 
 // ---- a reviewer's answer ----
 
-/** A finding as a model writes it: the rule may be left out when the skill has none. */
+/**
+ * A finding as a model writes it: the rule may be left out when the skill has none, and in a
+ * second look `causedBy` is the id of the changed element that brought this one (ADR 0020).
+ */
 const AnsweredFinding = Schema.Struct({
   ...Finding.fields,
+  causedBy: Schema.optional(Schema.NullOr(Schema.String)),
   rule: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed(""))),
 });
+
+type GivenFinding = Finding & Pick<typeof AnsweredFinding.Type, "causedBy">;
 
 /** What a review model says of one page. */
 export const PageAnswer = Schema.Struct({
@@ -822,13 +828,25 @@ export const fixedBeforeOf = (
 
 /**
  * In a round that looks again (the second), what a model may give: a finding it was sent before
- * and finds not fixed, by its title, or a new blocker. Everything new and less is let go.
+ * and finds not fixed, by its title, a new blocker, or a new major a fix caused, naming an element
+ * the designer changed (`causedBy`). Everything else new was there before, or is less, and is let
+ * go.
  */
-export const keptOnSecondLook =
-  (open: readonly Pick<RoundFinding, "title">[]) =>
-  (finding: Finding): boolean =>
+export const keptOnSecondLook = (
+  open: readonly Pick<RoundFinding, "title">[],
+  /** The ids of the elements the designer's answer changed; none in a closing round. */
+  changed: ReadonlySet<string>
+) => {
+  const sent = new Set(open.map((o) => normal(o.title)));
+  // Named as the model was told it, `text "Title" (t_1)`, or by its id alone.
+  const causedByFix = (finding: GivenFinding) =>
+    (finding.causedBy ?? "").split(NOT_ID_RE).some((id) => changed.has(id));
+  return (finding: GivenFinding): boolean =>
     finding.severity === "blocker" ||
-    open.some((o) => normal(o.title) === normal(finding.title));
+    sent.has(normal(finding.title)) ||
+    (finding.severity === "major" && causedByFix(finding));
+};
+const NOT_ID_RE = /[^\w-]+/;
 
 /** A review model's answer, for the round: `name` is how the designer is told who said what. */
 export const reviewerResult = (
@@ -836,7 +854,7 @@ export const reviewerResult = (
   given: readonly PageAnswer[],
   who: { readonly key: string; readonly name: string },
   /** What of its findings counts; all of them when absent. */
-  keep: (finding: Finding) => boolean = () => true
+  keep: (finding: GivenFinding) => boolean = () => true
 ): ReviewerResult => {
   const answered = given.map((a) => ({
     ...a,
@@ -952,7 +970,7 @@ export const partsResult = (
   parts: readonly PartAnswer[],
   who: { readonly key: string; readonly name: string },
   /** What of its findings counts; all of them when absent. */
-  keep?: (finding: Finding) => boolean
+  keep?: (finding: GivenFinding) => boolean
 ): ReviewerResult | undefined => {
   const answered: AnsweredPart[] = [];
   const failed: FailedPart[] = [];
