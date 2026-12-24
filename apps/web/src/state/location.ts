@@ -12,7 +12,8 @@
  * The history: a navigation (`goTo` without a canvas, `{ push: false }` aside) is an entry of
  * its own, which back walks; opening a canvas, following the frame worked in and catching up with
  * the page list replace the entry, being nowhere the user went. A navigation starts with nothing
- * selected; the others keep the selection.
+ * selected; the others keep the selection. An entry made in the presentation also says how many
+ * steps its Back can walk (`goBack`).
  *
  * A board view (ADR 0016) is shown in the page canvas's place: where a navigation goes is on the
  * page canvas, so it leaves one open, in the same entry of the history (`arrive`'s `board`), and
@@ -21,6 +22,7 @@
  */
 import type { Page } from "@ultrapaint/contracts/pages";
 import { matchRoute, normaliseRoute } from "@ultrapaint/shared/route";
+import { useSyncExternalStore } from "react";
 import { keepOfPageSelection, leaveBoard, useBoard } from "./board.ts";
 import { nodeIn, useDocuments } from "./documents.ts";
 import {
@@ -33,8 +35,10 @@ import { frameRefOf, pageOfRef } from "./frame-ref.ts";
 import { layoutOf, openedCanvas } from "./page-layout.ts";
 import { reportError, useProject } from "./project.ts";
 import {
+  onEntryChange,
   onUrlChange,
   readUrl,
+  stepsBehind,
   tidyUrl,
   type UrlRead,
   writeMode,
@@ -105,7 +109,8 @@ const arrive = (
       route: place.route,
     },
     history === "push",
-    board === "leave" ? null : boardKept()
+    board === "leave" ? null : boardKept(),
+    useEditor.getState().workspace === "presentation"
   );
 };
 
@@ -462,13 +467,39 @@ const wentTo = (url: UrlRead) => {
   });
 };
 
+/** The steps back asked of the browser that it has not made yet: it makes each one later. */
+let stepsAsked = 0;
+
+/** Whether the presentation has a route it showed before to go back to (ADR 0012). */
+export const canGoBack = (): boolean => stepsBehind() > stepsAsked;
+
+/**
+ * Whether the route shown has one before it, followed by a component. Unlike `canGoBack` it leaves
+ * out the steps asked and not made yet: the button follows the route on screen, and changes with it.
+ */
+export const useCanGoBack = (): boolean =>
+  useSyncExternalStore(onEntryChange, () => stepsBehind() > 0);
+
+/**
+ * Goes back to the route the presentation showed before; nowhere on the first one, as the entry
+ * before it may be another page than the editor.
+ */
+export const goBack = () => {
+  if (canGoBack()) {
+    stepsAsked += 1;
+    window.history.back();
+  }
+};
+
 /**
  * Follows the browser's back and forward buttons, which are the presentation's, until the answer
  * is called. The URL is tidied first: what an older or hand-written link carries at its default.
  */
 export const followHistory = (): (() => void) => {
   tidyUrl();
+  stepsAsked = 0;
   return onUrlChange((url) => {
+    stepsAsked = Math.max(0, stepsAsked - 1);
     wentTo(url);
     // Back and forward walk the places, not the workspace: an older entry may name another.
     writeMode(useEditor.getState().workspace);

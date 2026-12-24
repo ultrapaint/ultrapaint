@@ -45,6 +45,7 @@ import { type Playing, playRun } from "../animations/player.ts";
 import { followLink } from "../lib/links.ts";
 import { useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, useEditor } from "../state/editor.ts";
+import { canGoBack } from "../state/location.ts";
 import { motionReduced } from "../state/preferences.ts";
 import { frameOf } from "./editor-frame.ts";
 
@@ -470,7 +471,7 @@ export const startPresentationMotion = (
         findNode(rootOf(press.page), press.linked)?.link === link
           ? press.linked
           : null;
-      const back = linkTargetOf(link)?.kind === "back";
+      const back = linkTargetOf(link)?.kind === "back" && canGoBack();
       if (at !== null) {
         // A press on a linked element held its tracks back for the page it leads to.
         intent = {
@@ -483,7 +484,8 @@ export const startPresentationMotion = (
       const from = at;
       followLink(link, { push: !replace });
       if (intent !== null && at === from && !back) {
-        // It led nowhere in the presentation (another site, a draft): its press still plays.
+        // It led nowhere in the presentation (another site, a draft, back from the first route
+        // shown): its press still plays.
         const { nodes } = intent;
         intent = null;
         playPress(nodes);

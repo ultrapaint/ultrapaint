@@ -73,12 +73,42 @@ export const readUrl = (): UrlRead => {
 };
 
 /**
+ * How many entries of the browser's history, right behind the one it is at, the presentation can
+ * go back through (ADR 0012): each entry it puts there says one more than the entry it was put
+ * on. Kept in the entry, so a reload and the browser's own back and forward find it; an entry the
+ * presentation did not put there says none.
+ */
+export const stepsBehind = (): number => {
+  const state: unknown = window.history.state;
+  return typeof state === "object" &&
+    state !== null &&
+    "steps" in state &&
+    typeof state.steps === "number"
+    ? state.steps
+    : 0;
+};
+
+const entryListeners = new Set<() => void>();
+
+/** Told when the browser's history is at another entry, or the one it is at was written. */
+export const onEntryChange = (listener: () => void) => {
+  entryListeners.add(listener);
+  window.addEventListener("popstate", listener);
+  return () => {
+    entryListeners.delete(listener);
+    window.removeEventListener("popstate", listener);
+  };
+};
+
+/**
  * Applies `update` to the current query and writes it back without the parameters that are
- * empty or at their default: an editor on its home route reads as a bare URL.
+ * empty or at their default: an editor on its home route reads as a bare URL. An entry pushed is
+ * `steps` from where the presentation can go back to; one written in place keeps its own.
  */
 const writeQuery = (
   update: (params: URLSearchParams) => void,
-  push: boolean
+  push: boolean,
+  steps = 0
 ) => {
   const params = new URLSearchParams(window.location.search);
   update(params);
@@ -90,9 +120,12 @@ const writeQuery = (
   const query = params.toString();
   const url = `${window.location.pathname}${query ? `?${query}` : ""}`;
   if (push && url !== `${window.location.pathname}${window.location.search}`) {
-    window.history.pushState(null, "", url);
+    window.history.pushState(steps > 0 ? { steps } : null, "", url);
   } else {
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  for (const listener of entryListeners) {
+    listener();
   }
 };
 
@@ -180,21 +213,27 @@ export const writeMode = (mode: string) =>
  * `push` for a navigation the user made (a link, a route in the panel), `replace` for state
  * the editor is only catching up with, so back does not walk through it. The board view open in
  * the canvas's place, or none, is written with it: one entry for a navigation that leaves one.
+ * One made in the presentation (`presenting`) is a step its Back walks.
  */
 export const writeUrl = (
   state: UrlState,
   push: boolean,
-  board: { item: string; view: string } | null
+  board: { item: string; view: string } | null,
+  presenting: boolean
 ) =>
-  writeQuery((params) => {
-    params.set("canvas", state.canvas ?? "");
-    params.set("route", state.route ?? "");
-    params.set("page", state.route === null ? (state.page ?? "") : "");
-    // Read once, as the editor got there: not a place it stays at.
-    params.delete("variant");
-    params.set("view", board?.view ?? "");
-    params.set("item", board?.item ?? "");
-  }, push);
+  writeQuery(
+    (params) => {
+      params.set("canvas", state.canvas ?? "");
+      params.set("route", state.route ?? "");
+      params.set("page", state.route === null ? (state.page ?? "") : "");
+      // Read once, as the editor got there: not a place it stays at.
+      params.delete("variant");
+      params.set("view", board?.view ?? "");
+      params.set("item", board?.item ?? "");
+    },
+    push,
+    presenting ? stepsBehind() + 1 : 0
+  );
 
 export const onUrlChange = (listener: (state: UrlRead) => void) => {
   const handle = () => listener(readUrl());

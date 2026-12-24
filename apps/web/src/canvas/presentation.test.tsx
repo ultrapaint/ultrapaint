@@ -278,6 +278,8 @@ beforeEach(() => {
     docs: { [ABOUT]: docOf(ABOUT, aboutRoot), [HOME]: docOf(HOME, homeRoot) },
   });
   useEditor.setState({ canvas: "main", workspace: "presentation" });
+  // The editor just opened in a tab that showed another page before it.
+  window.history.pushState(null, "", "/?mode=presentation&canvas=main");
   goTo({ route: "/" }, { push: false });
   stopFollowing = followHistory();
   frames = fakePreview();
@@ -534,6 +536,63 @@ describe("the presentation's motion", () => {
   });
 });
 
+describe("going back in the presentation", () => {
+  const backButton = () =>
+    document.querySelector<HTMLElement>('button[aria-label="Back"]');
+  const canGoBack = () =>
+    backButton()?.getAttribute("aria-disabled") !== "true";
+  const pressBack = () => act(() => backButton()?.click());
+
+  it("offers no Back on the first route shown", () => {
+    present();
+    expect(canGoBack()).toBe(false);
+    pressBack();
+    expect(useEditor.getState().route).toBe("/");
+    expect(window.location.search).toContain("mode=presentation");
+  });
+
+  it("goes back through the links followed, to the first route shown", () => {
+    present();
+    press(["root", "buy"], "about.page.json");
+    expect(canGoBack()).toBe(true);
+    pressBack();
+    expect(useEditor.getState().route).toBe("/");
+    expect(canGoBack()).toBe(false);
+  });
+
+  it("stays on the first route shown when a design's own back link is pressed there", () => {
+    goTo({ route: "/about" }, { push: false });
+    present();
+    const { search } = window.location;
+    press(["root", "back"], "back");
+    expect(useEditor.getState().route).toBe("/about");
+    expect(window.location.search).toBe(search);
+  });
+
+  it("knows how far back it can go after a reload", () => {
+    present();
+    press(["root", "buy"], "about.page.json");
+    // A reload: the editor starts again on the entry the browser kept.
+    act(() => root?.unmount());
+    stopFollowing();
+    stopFollowing = followHistory();
+    goTo({ route: "/about" }, { push: false });
+    present();
+    expect(canGoBack()).toBe(true);
+    pressBack();
+    expect(useEditor.getState().route).toBe("/");
+    expect(canGoBack()).toBe(false);
+  });
+
+  it("counts no step made on the canvas before Play", () => {
+    act(() => useEditor.getState().setWorkspace("design"));
+    goTo({ route: "/about" });
+    act(() => useEditor.getState().setWorkspace("presentation"));
+    present();
+    expect(canGoBack()).toBe(false);
+  });
+});
+
 describe("the presentation's bar from the keyboard", () => {
   beforeEach(() => {
     vi.useRealTimers();
@@ -546,13 +605,11 @@ describe("the presentation's bar from the keyboard", () => {
     );
   const focused = () => document.activeElement?.getAttribute("aria-label");
 
-  it("is one stop of Tab, the arrows going through it by way of the address", async () => {
-    present();
-    await settled();
+  /** How many stops of Tab the bar is, and what the right arrow goes through from the first. */
+  const walk = async () => {
     const stops = [
       ...(bar()?.querySelectorAll<HTMLElement>("button, input") ?? []),
     ].filter((control) => control.tabIndex === 0);
-    expect(stops).toHaveLength(1);
     act(() => stops[0]?.focus());
     const walked = [focused()];
     for (let i = 0; i < 8; i += 1) {
@@ -565,17 +622,37 @@ describe("the presentation's bar from the keyboard", () => {
       await pressKey("ArrowRight");
       walked.push(focused());
     }
-    expect(walked).toEqual([
-      "Back",
-      "Forward",
-      "Restart",
-      "URL",
-      "Mobile",
-      "Tablet",
-      "Desktop",
-      "Show hotspots",
-      "Comment",
-    ]);
+    return { stops: stops.length, walked };
+  };
+
+  const AFTER_BACK = [
+    "Forward",
+    "Restart",
+    "URL",
+    "Mobile",
+    "Tablet",
+    "Desktop",
+    "Show hotspots",
+    "Comment",
+  ];
+
+  it("is one stop of Tab, the arrows going through it by way of the address", async () => {
+    goTo({ route: "/about" });
+    present();
+    await settled();
+    expect(await walk()).toEqual({
+      stops: 1,
+      walked: ["Back", ...AFTER_BACK],
+    });
+  });
+
+  it("is entered past Back on the first route, the arrows still reaching it", async () => {
+    present();
+    await settled();
+    expect(await walk()).toEqual({
+      stops: 1,
+      walked: [...AFTER_BACK, "Back"],
+    });
   });
 
   it("follows the route typed in its address on Enter", async () => {

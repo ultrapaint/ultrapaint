@@ -51,7 +51,7 @@ import { toggleCommenting, useComments } from "../state/comments.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
-import { goTo } from "../state/location.ts";
+import { goBack, goTo, useCanGoBack } from "../state/location.ts";
 import { useFrameDefaults } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
 import {
@@ -554,8 +554,7 @@ export const Presentation = () => {
 };
 
 const reload = () => window.dispatchEvent(new CustomEvent(RELOAD_EVENT));
-// The editor's own history is the presentation's: every navigation put an entry in it.
-const back = () => window.history.back();
+// The browser's history is the presentation's: every navigation put an entry in it.
 const forward = () => window.history.forward();
 
 /**
@@ -658,13 +657,19 @@ const BarDivider = () => (
 const PresentationControls = () => {
   const canvas = useEditor((s) => s.canvas);
   const commenting = useEditor((s) => s.mode === "comment");
+  const canGoBack = useCanGoBack();
 
   return (
     <Toolbar
       aria-label="Presentation"
       className="floating pointer-events-auto min-w-0 gap-0.5 p-1"
     >
-      <ToolButton className={BAR_BUTTON} onClick={back} tooltip="Back">
+      <ToolButton
+        className={BAR_BUTTON}
+        disabled={!canGoBack}
+        onClick={goBack}
+        tooltip="Back"
+      >
         <ArrowLeft />
       </ToolButton>
       <ToolButton className={BAR_BUTTON} onClick={forward} tooltip="Forward">

@@ -15,7 +15,12 @@ const location = {
   search: "",
 };
 
-const entries: string[] = ["/"];
+interface Entry {
+  state: unknown;
+  url: string;
+}
+
+const entries: Entry[] = [{ state: null, url: "/" }];
 let at = 0;
 const popListeners = new Set<() => void>();
 
@@ -32,7 +37,7 @@ const go = (delta: number) => {
     return;
   }
   at = to;
-  show(entries[at] as string);
+  show((entries[at] as Entry).url);
   for (const listener of popListeners) {
     listener();
   }
@@ -51,14 +56,17 @@ const fakeWindow = {
     get length() {
       return entries.length;
     },
-    pushState: (_state: unknown, _title: string, url: string) => {
-      entries.splice(at + 1, entries.length, url);
+    pushState: (state: unknown, _title: string, url: string) => {
+      entries.splice(at + 1, entries.length, { state, url });
       at = entries.length - 1;
       show(url);
     },
-    replaceState: (_state: unknown, _title: string, url: string) => {
-      entries[at] = url;
+    replaceState: (state: unknown, _title: string, url: string) => {
+      entries[at] = { state, url };
       show(url);
+    },
+    get state() {
+      return entries[at]?.state ?? null;
     },
   },
   location,
@@ -87,10 +95,10 @@ globals.localStorage ??= fakeStorage;
 /** What a test drives the fake browser with, in node, where it is the window. */
 export const fakeBrowser = {
   /** The entries of the history, oldest first, and which one is shown. */
-  history: () => ({ at, entries: [...entries] }),
+  history: () => ({ at, entries: entries.map((e) => e.url) }),
   /** Starts over at `url`, an entry of its own, as a page loaded there. */
   visit: (url: string) => {
-    entries.splice(0, entries.length, url);
+    entries.splice(0, entries.length, { state: null, url });
     at = 0;
     show(url);
   },

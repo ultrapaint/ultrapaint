@@ -13,7 +13,7 @@ import { matchRoute, pathOfAddress } from "@ultrapaint/shared/route";
 import { toast } from "@/components/ui/toast";
 import { useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, type Selection, useEditor } from "../state/editor.ts";
-import { goTo } from "../state/location.ts";
+import { goBack, goTo } from "../state/location.ts";
 import { updateSelection } from "./node-actions.ts";
 import {
   basePageOf,
@@ -25,15 +25,15 @@ import { reveal } from "./reveal.ts";
 
 /**
  * Goes where a link pressed in the presentation leads: a page of the canvas, at its URL or as its
- * state, in the variant the presentation is in; a URL; back; or another site, beside it. A draft has
- * no route, and the presentation never shows it (ADR 0011): the link says so, and offers to give it
- * one.
+ * state, in the variant the presentation is in; a URL; back, which leads nowhere on the first
+ * route shown (ADR 0012); or another site, beside it. A draft has no route, and the presentation
+ * never shows it (ADR 0011): the link says so, and offers to give it one.
  */
 export const followLink = (link: string, options?: { push?: boolean }) => {
   const target = linkTargetOf(link);
   const editor = useEditor.getState();
   if (target?.kind === "back") {
-    window.history.back();
+    goBack();
     return;
   }
   if (target?.kind === "external") {

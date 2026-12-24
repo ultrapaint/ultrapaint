@@ -1,7 +1,15 @@
 import "../testing/fake-browser.ts";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import { matchRoute } from "@ultrapaint/shared/route";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { fakeBrowser } from "../testing/fake-browser.ts";
 import { until } from "../testing/until.ts";
@@ -15,7 +23,9 @@ import {
 import { useDocuments } from "./documents.ts";
 import { pagesOfCanvas, useEditor } from "./editor.ts";
 import {
+  canGoBack,
   followHistory,
+  goBack,
   goTo,
   landingOf,
   openStartCanvas,
@@ -434,6 +444,70 @@ describe("goTo", () => {
       1
     );
     expect(outOfStep()).toEqual([]);
+  });
+});
+
+describe("goBack in the presentation (ADR 0012)", () => {
+  beforeEach(() => {
+    // The tab showed another page before the editor was opened in it.
+    fakeBrowser.visit("/another-page");
+    window.history.pushState(null, "", "/?mode=presentation&canvas=main");
+    useEditor.getState().setWorkspace("presentation");
+    goTo({ route: "/" }, { push: false });
+  });
+
+  /** A browser that goes back later, not as it is asked: calling the answer makes it go. */
+  const slowBrowser = () => {
+    const { back } = window.history;
+    const asked: (() => void)[] = [];
+    const spy = vi
+      .spyOn(window.history, "back")
+      .mockImplementation(() => asked.push(back));
+    onTestFinished(() => spy.mockRestore());
+    return () => {
+      for (const go of asked.splice(0)) {
+        go();
+      }
+    };
+  };
+
+  it("stays on the first route shown", () => {
+    expect(canGoBack()).toBe(false);
+    goBack();
+    expect(fakeBrowser.history().at).toBe(1);
+  });
+
+  it("knows its place as the browser's own back and forward walk the history", () => {
+    goTo({ route: "/pricing" });
+    goTo({ route: "/" });
+    window.history.back();
+    window.history.back();
+    expect(canGoBack()).toBe(false);
+    window.history.forward();
+    expect(canGoBack()).toBe(true);
+    goBack();
+    expect(at().route).toBe("/");
+    expect(canGoBack()).toBe(false);
+  });
+
+  it("stops at the first route shown, pressed again before the browser went back", () => {
+    goTo({ route: "/pricing" });
+    const browserGoes = slowBrowser();
+    goBack();
+    goBack();
+    browserGoes();
+    expect(fakeBrowser.history().at).toBe(1);
+  });
+
+  it("goes back again from a route followed after a step the browser made late", () => {
+    goTo({ route: "/pricing" });
+    const browserGoes = slowBrowser();
+    goBack();
+    browserGoes();
+    goTo({ route: "/pricing" });
+    goBack();
+    browserGoes();
+    expect(at().route).toBe("/");
   });
 });
 
