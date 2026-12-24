@@ -59,7 +59,7 @@ it("walks the values under the field with the arrows, and Enter picks one", asyn
   expect(onPick).toHaveBeenCalledExactlyOnceWith("$spacing-gap");
 });
 
-it("names the button that opens the list, before the list loads and after", async () => {
+it("names the button that opens the list by its field, before the list loads and after", async () => {
   // fake clock: ui-sdk places its list a frame after it opens.
   vi.useFakeTimers();
   act(() =>
@@ -77,8 +77,8 @@ it("names the button that opens the list, before the list loads and after", asyn
     [...host.querySelectorAll("button")].map((b) =>
       b.getAttribute("aria-label")
     );
-  expect(names()).toEqual(["Open"]);
+  expect(names()).toEqual(["Open Padding"]);
   act(() => field().focus());
   await settled();
-  expect(names()).toEqual(["Open"]);
+  expect(names()).toEqual(["Open Padding"]);
 });

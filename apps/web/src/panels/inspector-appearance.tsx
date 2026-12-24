@@ -42,7 +42,9 @@ import {
   EachSide,
   NodeValueField,
   nullIfMixed,
+  numbered,
   Row,
+  type RowPosition,
   Section,
   SectionAction,
   set,
@@ -339,7 +341,9 @@ const BorderSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
     <Section
       action={
         <>
-          {bordered ? <EachSide on={four} onToggle={toggle} /> : null}
+          {bordered ? (
+            <EachSide of="border" on={four} onToggle={toggle} />
+          ) : null}
           <AddOrRemove
             name="border"
             onAdd={() =>
@@ -439,10 +443,12 @@ const acceptsShadow = (q: string) => {
 /** One shadow's field, a token or CSS, picked from the shadows of the design system. */
 const ShadowValue = ({
   autoOpen,
+  name,
   onChange,
   value,
 }: {
   autoOpen?: boolean;
+  name: string;
   onChange: (value: JsonValue) => void;
   value: string | undefined;
 }) => {
@@ -452,6 +458,7 @@ const ShadowValue = ({
       accept={acceptsShadow}
       autoOpen={autoOpen}
       kind={SHADOW.options}
+      name={name}
       onChange={onChange}
       options={options}
       placeholder="None"
@@ -464,25 +471,34 @@ const ShadowValue = ({
 /** A row of the Effects section: one shadow's field and the − that takes it off. */
 const ShadowRow = ({
   autoOpen,
-  first,
   onChange,
   onRemove,
+  position,
   value,
 }: {
   autoOpen?: boolean;
-  /** Whether it is the section's first row, which the instance's override mark is on. */
-  first: boolean;
   onChange: (value: JsonValue) => void;
   onRemove: () => void;
+  /** The section's first row has the instance's override mark. */
+  position: RowPosition;
   value: string | undefined;
 }) => (
-  <Row fields={first ? ["shadow"] : undefined} label="Shadow">
+  <Row fields={position.index === 0 ? ["shadow"] : undefined} label="Shadow">
     <div
       className="flex min-w-0 flex-1 items-center gap-1"
       data-shadow={value === undefined ? "new" : "shadow"}
     >
-      <ShadowValue autoOpen={autoOpen} onChange={onChange} value={value} />
-      <SectionAction onClick={onRemove} tooltip="Remove shadow">
+      <ShadowValue
+        autoOpen={autoOpen}
+        name={numbered("Shadow", position)}
+        onChange={onChange}
+        value={value}
+      />
+      <SectionAction
+        label={numbered("Remove shadow", position)}
+        onClick={onRemove}
+        tooltip="Remove shadow"
+      >
         <Minus />
       </SectionAction>
     </div>
@@ -581,6 +597,7 @@ const EffectsSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   // `none` is no shadow of a list but the whole of one: a shadow added takes its place.
   const listed =
     shadows.length === 1 && shadows[0]?.toLowerCase() === "none" ? [] : shadows;
+  const rows = shadows.length + (adding ? 1 : 0);
   /** The shadows with the one at `index` as `value`, or without it for null. */
   const replace = (index: number, value: JsonValue) =>
     writeShadows([
@@ -622,7 +639,6 @@ const EffectsSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
         <>
           {shadows.map((shadow, i) => (
             <ShadowRow
-              first={i === 0}
               // A row is its place in this list: every row starts afresh once the list changes, so
               // that a new token's naming open on one never names the shadow taking its place,
               // even one the same as it.
@@ -630,13 +646,13 @@ const EffectsSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
               key={`${i}\0${shared}`}
               onChange={(value) => replace(i, value)}
               onRemove={() => replace(i, null)}
+              position={{ index: i, of: rows }}
               value={shadow}
             />
           ))}
           {adding ? (
             <ShadowRow
               autoOpen
-              first={shadows.length === 0}
               onChange={(value) => {
                 add(false);
                 if (value !== null) {
@@ -644,6 +660,7 @@ const EffectsSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
                 }
               }}
               onRemove={() => add(false)}
+              position={{ index: shadows.length, of: rows }}
               value={undefined}
             />
           ) : null}

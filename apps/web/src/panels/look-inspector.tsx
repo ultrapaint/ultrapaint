@@ -194,6 +194,7 @@ const Field = ({
       {...(leading !== undefined && { leading })}
       {...(inherited && !half && { hint: `from ${inherited.from}` })}
       className="min-w-0 flex-1"
+      name={label}
       onChange={onChange}
       {...(onPreview && { onPreview })}
       options={options}
@@ -781,6 +782,7 @@ const LookColors = ({ file }: { file: SystemComponentFile }) => {
             {pointed ? (
               <IconButton
                 className="text-muted-foreground"
+                label={`${label}: back to ${shown(defaults[variable] ?? "")}`}
                 onClick={() => point(variable, null)}
                 size="icon-sm"
                 tooltip={`Back to ${shown(defaults[variable] ?? "")}`}

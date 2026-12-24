@@ -84,14 +84,13 @@ export const ColoursUsedSection = ({ frame }: { frame: string }) => {
           Nothing here sets a colour.
         </p>
       ) : (
-        used.map((colour) => (
-          <Row
-            key={colour.value}
-            label={
-              colour.uses.length === 1 ? "1 use" : `${colour.uses.length} uses`
-            }
-          >
-            <ColourUsedField colour={colour} frame={frame} />
+        used.map((colour, i) => (
+          <Row key={colour.value} label={usesOf(colour)}>
+            <ColourUsedField
+              colour={colour}
+              frame={frame}
+              name={`Colour ${i + 1}, ${usesOf(colour)}`}
+            />
           </Row>
         ))
       )}
@@ -99,13 +98,20 @@ export const ColoursUsedSection = ({ frame }: { frame: string }) => {
   );
 };
 
+/** How many times a colour is used, which its row is labelled. */
+const usesOf = (colour: ColourUsed) =>
+  colour.uses.length === 1 ? "1 use" : `${colour.uses.length} uses`;
+
 /** A colour used, changed everywhere it is used; never cleared, which would take it off nodes wholesale. */
 const ColourUsedField = ({
   colour,
   frame,
+  name,
 }: {
   colour: ColourUsed;
   frame: string;
+  /** Which of the colours it is: a count of uses alone is no name. */
+  name: string;
 }) => {
   const options = useTokenOptions("color");
   const swatch = useColorOf(colour.value);
@@ -120,6 +126,7 @@ const ColourUsedField = ({
       clearable={false}
       kind="color"
       leading={<Swatch color={swatch} />}
+      name={name}
       onChange={change}
       options={options}
       value={colour.value}

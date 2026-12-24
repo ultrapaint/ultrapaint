@@ -69,7 +69,9 @@ import { useEditor } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";
 import {
   NodeValueField,
+  numbered,
   Row,
+  type RowPosition,
   Section,
   SectionAction,
   TextInput,
@@ -298,6 +300,7 @@ const ColorValue = ({
   autoOpen,
   extra = [],
   leading,
+  name,
   onChange,
   title,
   value,
@@ -307,6 +310,7 @@ const ColorValue = ({
   /** Options offered after the design system's colours. */
   extra?: readonly StyleOption[];
   leading?: ReactNode;
+  name?: string;
   onChange: (value: JsonValue) => void;
   title?: string;
   value: string | undefined;
@@ -320,6 +324,7 @@ const ColorValue = ({
       colors="background"
       kind="color"
       leading={leading}
+      name={name}
       onChange={onChange}
       options={[...colors, ...extra]}
       placeholder="None"
@@ -506,6 +511,7 @@ const GradientFields = ({
           <IconButton
             className="shrink-0 text-muted-foreground"
             disabled={layer.stops.length <= 2}
+            label={`Remove stop ${i + 1}`}
             onClick={() => stops(placed(layer).filter((_, j) => j !== i))}
             size="icon-sm"
             tooltip="Remove stop"
@@ -675,11 +681,13 @@ const LayerSwatch = ({
   layer,
   onChange,
   open,
+  position,
 }: {
   children?: ReactNode;
   layer: FillLayer;
   onChange: (layer: FillLayer) => void;
   open: OpenState;
+  position: RowPosition;
 }) => {
   const preview = usePreview();
   return (
@@ -687,7 +695,10 @@ const LayerSwatch = ({
       <PopoverTrigger
         render={
           <button
-            aria-label={`Edit the ${titleOf(layer).toLowerCase()} layer`}
+            aria-label={numbered(
+              `Edit the ${titleOf(layer).toLowerCase()} layer`,
+              position
+            )}
             className={cn(
               "flex min-w-0 items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
               // A summary beside the swatch is cut to the row rather than run under its −.
@@ -712,11 +723,13 @@ const LayerContent = ({
   onChange,
   onReplace,
   open,
+  position,
 }: {
   layer: FillLayer;
   onChange: (layer: FillLayer) => void;
   onReplace: (layers: readonly FillLayer[]) => void;
   open: OpenState;
+  position: RowPosition;
 }) => {
   const preview = usePreview();
   const colors = useTokenOptions("color");
@@ -726,8 +739,14 @@ const LayerContent = ({
         <ColorValue
           accept={acceptsBackground}
           leading={
-            <LayerSwatch layer={layer} onChange={onChange} open={open} />
+            <LayerSwatch
+              layer={layer}
+              onChange={onChange}
+              open={open}
+              position={position}
+            />
           }
+          name={numbered("Fill colour", position)}
           onChange={(value) => onReplace(layersOfValue(value))}
           title="Colour"
           value={layer.color}
@@ -737,7 +756,12 @@ const LayerContent = ({
       // A picture is no colour: it shows no off-system dot (ADR 0009).
       return (
         <div className="flex h-control min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
-          <LayerSwatch layer={layer} onChange={onChange} open={open}>
+          <LayerSwatch
+            layer={layer}
+            onChange={onChange}
+            open={open}
+            position={position}
+          >
             <span className="min-w-0 truncate font-field">
               {fileName(layer.src).split("/").at(-1)}
             </span>
@@ -747,7 +771,12 @@ const LayerContent = ({
     case "gradient":
       return (
         <div className="flex h-control min-w-0 flex-1 items-center gap-1 rounded-md bg-muted px-2">
-          <LayerSwatch layer={layer} onChange={onChange} open={open}>
+          <LayerSwatch
+            layer={layer}
+            onChange={onChange}
+            open={open}
+            position={position}
+          >
             <span className="min-w-0 truncate font-field">
               {layer.stops.map((s) => colorName(s.color)).join(" → ")}
             </span>
@@ -764,6 +793,7 @@ const LayerContent = ({
         <ValueField
           accept={acceptsBackground}
           leading={<Swatch color={preview(layer.css)} />}
+          name={numbered("Fill", position)}
           onChange={(value) => setField(FILL, value)}
           options={colors}
           title="Fill"
@@ -777,9 +807,11 @@ const LayerContent = ({
 const LayerRow = ({
   index,
   layers,
+  position,
 }: {
   index: number;
   layers: readonly FillLayer[];
+  position: RowPosition;
 }) => {
   // The row's, so that its popover stays open while Kind makes the layer another kind.
   const open = useState(false);
@@ -801,8 +833,13 @@ const LayerRow = ({
           onChange={edit}
           onReplace={replace}
           open={open}
+          position={position}
         />
-        <SectionAction onClick={() => replace([])} tooltip="Remove fill layer">
+        <SectionAction
+          label={numbered("Remove fill layer", position)}
+          onClick={() => replace([])}
+          tooltip="Remove fill layer"
+        >
           <Minus />
         </SectionAction>
       </div>
@@ -818,6 +855,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
   const [adding, add] = useReveal();
   const shared = sharedField(FILL, nodes);
   const layers = typeof shared === "string" ? fillLayers(shared) : [];
+  const rows = layers.length + (adding ? 1 : 0);
   const action =
     shared === MIXED ? (
       <SectionAction onClick={() => setField(FILL, null)} tooltip="Remove fill">
@@ -853,6 +891,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
                 <ColorValue
                   accept={acceptsBackground}
                   autoOpen
+                  name={numbered("Fill colour", { index: 0, of: rows })}
                   onChange={(value) => {
                     add(false);
                     if (value !== null) {
@@ -863,6 +902,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
                   value={undefined}
                 />
                 <SectionAction
+                  label={numbered("Remove fill layer", { index: 0, of: rows })}
                   onClick={() => add(false)}
                   tooltip="Remove fill layer"
                 >
@@ -879,6 +919,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
               // biome-ignore lint/suspicious/noArrayIndexKey: a layer is its place in the stack
               key={`${layers.length}:${i}`}
               layers={layers}
+              position={{ index: adding ? i + 1 : i, of: rows }}
             />
           ))}
         </>

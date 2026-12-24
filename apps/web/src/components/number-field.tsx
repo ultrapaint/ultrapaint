@@ -91,6 +91,7 @@ export const NumberField = ({
   label,
   max,
   min,
+  name,
   onCommit,
   optional = false,
   placeholder,
@@ -109,6 +110,8 @@ export const NumberField = ({
   label?: React.ReactNode;
   max?: number;
   min?: number;
+  /** What a screen reader calls it, where the title says more than its name. */
+  name?: string;
   onCommit: (value: number | undefined) => void;
   /** Emptied, it unsets the value rather than refusing. */
   optional?: boolean;
@@ -118,7 +121,7 @@ export const NumberField = ({
   step?: number;
   /** The unit after the value: ms, °. */
   suffix?: string;
-  /** What the field is, for its tooltip and a screen reader. */
+  /** What the field is, for its tooltip, and for a screen reader unless `name` says it. */
   title: string;
   value: number | undefined;
 }) => {
@@ -206,7 +209,7 @@ export const NumberField = ({
           </NumberInputScrubArea>
         ) : null}
         <NumberInputControl
-          aria-label={title}
+          aria-label={name ?? title}
           className={label ? "pr-1 pl-0" : undefined}
           onBlur={() => setLive(undefined)}
           onChange={(e) => {

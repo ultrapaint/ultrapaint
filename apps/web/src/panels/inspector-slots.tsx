@@ -91,6 +91,10 @@ export const SlotsSection = ({
       {slots.map((slot) => {
         const filling = fills.get(slot.name)?.nodes ?? [];
         const [first] = filling;
+        const holds =
+          filling.length === 0
+            ? "Empty"
+            : `${filling.length} layer${filling.length === 1 ? "" : "s"}${slot.holds === "default" ? " · default" : ""}`;
         return (
           <Row key={slot.name} label={slot.label}>
             <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -98,6 +102,7 @@ export const SlotsSection = ({
                 <TooltipTrigger
                   render={
                     <button
+                      aria-label={`${slot.label}: ${holds}`}
                       className="h-7 min-w-0 flex-1 truncate rounded-md px-2 text-left font-body transition-colors hover:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"
                       disabled={!first}
                       onClick={() =>
@@ -107,9 +112,7 @@ export const SlotsSection = ({
                     />
                   }
                 >
-                  {filling.length === 0
-                    ? "Empty"
-                    : `${filling.length} layer${filling.length === 1 ? "" : "s"}${slot.holds === "default" ? " · default" : ""}`}
+                  {holds}
                 </TooltipTrigger>
                 {first ? (
                   <TooltipContent>Select what fills it</TooltipContent>

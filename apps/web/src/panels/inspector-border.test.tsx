@@ -192,7 +192,7 @@ describe("the Border section, side by side (ADR 0009)", () => {
 
   it("splits a border into its sides with the sides control, and changes one side alone", async () => {
     showWith({ box: { border: { color: RED, width: 1 } } });
-    press("Each side");
+    press("Each side of the border");
     expect(value("Border width, top")).toBe("1");
     await setField("Border width, bottom", "2");
     expect(sets()).toEqual([
@@ -213,7 +213,7 @@ describe("the Border section, side by side (ADR 0009)", () => {
         border: { bottom: { width: 3 }, style: "dashed", top: { width: 1 } },
       },
     });
-    press("Each side");
+    press("Each side of the border");
     expect(value("Border width")).toBe("Mixed");
     await setField("Border width", "2");
     expect(sets()).toEqual([{ border: { style: "dashed", width: 2 } }]);

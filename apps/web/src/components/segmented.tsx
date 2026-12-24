@@ -8,6 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useFieldName } from "./field-name.tsx";
 
 /**
  * A segmented control drawn from its options. An option drawn as an icon is named by its `title`,
@@ -22,7 +23,7 @@ export const Segmented = <T extends string>({
   disabled,
   id,
 }: {
-  /** The group's name where no label names it: a settings row's title. */
+  /** The group's name; the label of the inspector's row it is in when left out. */
   "aria-label"?: string;
   value: T | null;
   onChange: (v: T) => void;
@@ -33,7 +34,7 @@ export const Segmented = <T extends string>({
   id?: string;
 }) => (
   <SegmentedControl<T>
-    aria-label={ariaLabel}
+    aria-label={useFieldName(ariaLabel)}
     className={className}
     disabled={disabled}
     id={id}

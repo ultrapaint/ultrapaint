@@ -511,6 +511,7 @@ const PointsSection = ({
           disabled={off}
           label="R"
           min={0}
+          name="Radius"
           onCommit={(v) =>
             commitLayers(
               setRadius(layers, selected, v ?? null),

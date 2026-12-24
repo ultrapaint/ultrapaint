@@ -167,13 +167,7 @@ const openSwatch = async () => {
 
 /** Presses the remove button of the stop numbered `n`, from 1. */
 const removeStop = (n: number) => {
-  const remove = [...document.querySelectorAll("button")].filter(
-    (b) => b.getAttribute("aria-label") === "Remove stop"
-  )[n - 1];
-  if (!remove) {
-    throw new Error(`no stop ${n}`);
-  }
-  act(() => remove.click());
+  press(`Remove stop ${n}`);
 };
 
 /** Opens a field's list, as a click on it does. */
@@ -291,7 +285,7 @@ describe("the Fill section's layers (ADR 0009)", () => {
 
   it("takes a layer off with its −, in one edit", () => {
     show({ box: `${GRADIENT}, $color-card` });
-    pressIn('[data-fill-layer="gradient"]', "Remove fill layer");
+    pressIn('[data-fill-layer="gradient"]', "Remove fill layer 1");
     expect(edits()).toBe(1);
     expect(fills()).toEqual([{ fill: "$color-card" }]);
   });
@@ -461,7 +455,7 @@ describe("the Fill section's layers (ADR 0009)", () => {
       box: "linear-gradient(in oklab, $color-primary, $color-accent, transparent)",
     });
     await openSwatch();
-    press("Remove stop");
+    removeStop(1);
     expect(edits()).toBe(1);
     expect(fills()).toEqual([
       { fill: "linear-gradient(in oklab, $color-accent 50%, transparent)" },
@@ -596,7 +590,7 @@ describe("the Fill section's layers (ADR 0009)", () => {
       },
     });
     show({ box: `${GRADIENT}, $color-card` }, "box", TABLET);
-    pressIn('[data-fill-layer="gradient"]', "Remove fill layer");
+    pressIn('[data-fill-layer="gradient"]', "Remove fill layer 1");
     expect(applied()?.edits[0]?.ops).toEqual([
       { at: "md", id: "box", op: "update", set: { fill: "$color-card" } },
     ]);
@@ -649,7 +643,7 @@ describe("the Fill section's layers (ADR 0009)", () => {
     );
     act(() => select({ frame: HOME, nodeId: "promo/box" }));
     expect(rows()).toEqual(["gradient", "color"]);
-    pressIn('[data-fill-layer="gradient"]', "Remove fill layer");
+    pressIn('[data-fill-layer="gradient"]', "Remove fill layer 1");
     expect(applied()?.edits).toEqual([
       {
         doc: HOME,

@@ -527,6 +527,7 @@ const ItemDetails = ({
         render={
           <IconButton
             className="text-muted-foreground"
+            label={`Details of ${shownLabel(item)}`}
             ref={setButton}
             size="icon-xs"
             tabIndex={tab ? 0 : -1}

@@ -96,7 +96,7 @@ const rename = async (name: string, text: string) => {
 const details = (row: number, list = "items") =>
   field(`${list} ${row}`)
     .closest("[data-row]")
-    ?.querySelector<HTMLElement>('[aria-label="Details"]') ?? null;
+    ?.querySelector<HTMLElement>('[aria-label^="Details of "]') ?? null;
 
 const openDetails = async (row: number, list?: string) => {
   act(() => field(`${list ?? "items"} ${row}`).focus());
@@ -381,7 +381,7 @@ describe("a component's list edited in the inspector (ADR 0015)", () => {
     expect(
       field("Heading, items 1")
         .closest("[data-row]")
-        ?.querySelector('[aria-label="Details"]')
+        ?.querySelector('[aria-label^="Details of "]')
     ).toBeNull();
   });
 
